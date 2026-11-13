@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Jeeker - Find work</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@100..900&family=Plus+Jakarta+Sans:wght@100..900&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error": "#ba1a1a",
+            "background": "#f3fbfc",
+            "primary": "#002dc4",
+            "error-container": "#ffdad6",
+            "on-secondary-fixed": "#1a1e00",
+            "surface-tint": "#274aea",
+            "surface-container-lowest": "#ffffff",
+            "inverse-surface": "#2a3233",
+            "on-surface-variant": "#444656",
+            "outline": "#747687",
+            "secondary-container": "#dbe786",
+            "on-secondary-container": "#5e6814",
+            "surface": "#f3fbfc",
+            "on-primary-fixed-variant": "#002fc9",
+            "surface-container-highest": "#dce4e5",
+            "secondary-fixed-dim": "#c2ce70",
+            "primary-fixed": "#dee0ff",
+            "on-secondary-fixed-variant": "#434b00",
+            "secondary": "#5a6410",
+            "on-error-container": "#93000a",
+            "surface-container-high": "#e1eaeb",
+            "surface-dim": "#d3dcdc",
+            "tertiary-container": "#535e60",
+            "tertiary": "#3c4648",
+            "outline-variant": "#c4c5d8",
+            "inverse-on-surface": "#eaf2f3",
+            "surface-variant": "#dce4e5",
+            "on-secondary": "#ffffff",
+            "surface-container": "#e7eff0",
+            "on-tertiary-fixed": "#131d1f",
+            "primary-container": "#2447e8",
+            "on-primary-container": "#cdd2ff",
+            "secondary-fixed": "#deea89",
+            "surface-container-low": "#edf5f6",
+            "tertiary-fixed": "#d9e5e7",
+            "on-background": "#151d1e",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#bac3ff",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "on-primary": "#ffffff",
+            "on-surface": "#151d1e",
+            "on-primary-fixed": "#00105b",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#ccd7d9",
+            "surface-bright": "#f3fbfc",
+            "inverse-primary": "#bac3ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "0.875rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "gutter-sm": "0.75rem",
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "margin-sm": "1rem",
+            "space-lg": "1.5rem",
+            "margin": "1.25rem",
+            "space-xl": "2rem"
+          },
+          "fontFamily": {
+            "label-md": ["Plus Jakarta Sans"],
+            "body-md": ["DM Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "body-sm": ["DM Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    body {
+      background-color: #F7F7F2;
+      color: #182021;
+      -webkit-font-smoothing: antialiased;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="min-h-screen flex justify-center bg-[#F7F7F2] font-body-md text-[#182021]">
+<!-- Mobile Viewport Container (Target 390px) -->
+<div class="w-full max-w-[390px] min-h-screen bg-[#F7F7F2] flex flex-col relative pb-28">
+<!-- TopAppBar (Shared Component Execution) -->
+<header class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-margin h-14 bg-surface-container-lowest border-b border-surface-container-highest max-w-[390px] left-1/2 -translate-x-1/2">
+<!-- Brand anchor -->
+<span class="font-headline-md text-headline-md font-extrabold tracking-tight text-primary lowercase">jeeker</span>
+<!-- Location selector & notifications -->
+<div class="flex items-center gap-space-sm">
+<button aria-label="Select location" class="flex items-center gap-1 py-1.5 px-2.5 rounded-full bg-surface-container-low hover:bg-surface-container-high transition-colors text-on-surface font-title-sm text-title-sm border border-surface-container-highest active:scale-95 duration-150">
+<span class="material-symbols-outlined text-[16px] text-primary">location_on</span>
+<span>Johannesburg</span>
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">arrow_drop_down</span>
+</button>
+<button aria-label="Notifications" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-transform duration-150">
+<span class="material-symbols-outlined text-[22px]">notifications</span>
+</button>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 px-margin pt-20">
+<!-- Hero Area -->
+<section class="mb-space-lg">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile tracking-tight text-[#182021] mb-space-xs">
+          Find your next gig
+        </h1>
+<p class="font-body-md text-body-md text-on-surface-variant">
+          Fair one-time jobs across Gauteng, paid on completion
+        </p>
+</section>
+<!-- Search & Filters -->
+<section class="space-y-space-md mb-space-lg">
+<!-- Search Input -->
+<div class="relative flex items-center w-full">
+<div class="absolute left-3.5 flex items-center pointer-events-none text-on-surface-variant">
+<span class="material-symbols-outlined text-[20px]">search</span>
+</div>
+<input class="w-full h-12 pl-11 pr-4 bg-surface-container-lowest border border-[#E5E5DC] rounded-xl text-on-surface font-body-md text-body-md placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-0 transition-colors" placeholder="Search by role, skill, or suburb" type="text"/>
+</div>
+<!-- Filter Chips -->
+<div aria-label="Category filters" class="flex items-center gap-space-sm overflow-x-auto no-scrollbar py-0.5" role="tablist">
+<button aria-selected="true" class="h-9 px-4 rounded-full bg-[#182021] text-surface-container-lowest font-label-md text-label-md shrink-0 transition-colors active:scale-95 duration-150" role="tab">
+            All
+          </button>
+<button aria-selected="false" class="h-9 px-4 rounded-full bg-[#EFEFE9] text-[#182021] hover:bg-surface-container-high font-label-md text-label-md shrink-0 transition-colors active:scale-95 duration-150" role="tab">
+            DJ
+          </button>
+<button aria-selected="false" class="h-9 px-4 rounded-full bg-[#EFEFE9] text-[#182021] hover:bg-surface-container-high font-label-md text-label-md shrink-0 transition-colors active:scale-95 duration-150" role="tab">
+            Cleaning
+          </button>
+<button aria-selected="false" class="h-9 px-4 rounded-full bg-[#EFEFE9] text-[#182021] hover:bg-surface-container-high font-label-md text-label-md shrink-0 transition-colors active:scale-95 duration-150" role="tab">
+            Events
+          </button>
+</div>
+</section>
+<!-- Job Feed -->
+<section class="space-y-space-md">
+<!-- Card 1: Featured Job (DJ for 21st birthday) -->
+<article class="bg-surface-container-lowest border border-[#E5E5DC] rounded-2xl p-space-md flex flex-col transition-colors">
+<!-- Recommendation Badge -->
+<div class="mb-space-sm">
+<span class="inline-flex items-center gap-1 py-1 px-2.5 rounded-full bg-secondary-container text-on-secondary-fixed font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[13px]" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+              Suggested based on your DJ profile sample
+            </span>
+</div>
+<!-- Header Region -->
+<div class="flex justify-between items-start gap-space-sm mb-space-xs">
+<div>
+<h2 class="font-title-md text-title-md text-[#182021]">DJ for 21st birthday party</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Posted by Lindiwe</p>
+</div>
+<!-- Slots needed pill -->
+<span class="shrink-0 font-label-sm text-label-sm py-1 px-2.5 rounded-full bg-surface-container-low text-on-surface border border-[#E5E5DC]">
+              2 workers needed
+            </span>
+</div>
+<!-- Schedule & Location -->
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm mt-1 mb-space-md">
+<span class="material-symbols-outlined text-[16px] text-tertiary">schedule</span>
+<span>Rosebank · Sat 12 Dec · 17:00–21:00 (4 hrs)</span>
+</div>
+<!-- Nested Details Container -->
+<div class="bg-[#EFEFE9] rounded-xl p-space-sm mb-space-md">
+<div class="flex items-start gap-2 text-on-surface font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0 mt-0.5">tune</span>
+<span>Own basic sound controller requested · Indoor venue</span>
+</div>
+</div>
+<!-- Footer Region: Pay & Action Button -->
+<div class="flex items-center justify-between pt-space-sm border-t border-[#E5E5DC]">
+<div>
+<span class="font-headline-sm text-headline-sm text-[#182021] block tracking-tight">R1,000</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Fixed pay</span>
+</div>
+<button class="h-12 px-5 bg-primary-container hover:bg-primary text-surface-container-lowest font-label-md text-label-md rounded-xl transition-colors active:scale-95 duration-150 inline-flex items-center justify-center">
+              View details
+            </button>
+</div>
+</article>
+<!-- Card 2: Cleaning Apartment -->
+<article class="bg-surface-container-lowest border border-[#E5E5DC] rounded-2xl p-space-md flex flex-col transition-colors">
+<!-- Header Region -->
+<div class="flex justify-between items-start gap-space-sm mb-space-xs">
+<div>
+<h2 class="font-title-md text-title-md text-[#182021]">End-of-lease apartment cleaning</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Posted by Sipho</p>
+</div>
+<span class="shrink-0 font-label-sm text-label-sm py-1 px-2.5 rounded-full bg-surface-container-low text-on-surface border border-[#E5E5DC]">
+              1 worker needed
+            </span>
+</div>
+<!-- Schedule & Location -->
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm mt-1 mb-space-md">
+<span class="material-symbols-outlined text-[16px] text-tertiary">schedule</span>
+<span>Melville · Sun 13 Dec · 09:00–12:00 (3 hrs)</span>
+</div>
+<!-- Nested Details Container -->
+<div class="bg-[#EFEFE9] rounded-xl p-space-sm mb-space-md">
+<div class="flex items-start gap-2 text-on-surface font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0 mt-0.5">check_circle</span>
+<span>2-bedroom flat, supplies provided on site</span>
+</div>
+</div>
+<!-- Footer Region: Pay & Action Button -->
+<div class="flex items-center justify-between pt-space-sm border-t border-[#E5E5DC]">
+<div>
+<span class="font-headline-sm text-headline-sm text-[#182021] block tracking-tight">R350</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Fixed pay</span>
+</div>
+<button class="h-12 px-5 bg-primary-container hover:bg-primary text-surface-container-lowest font-label-md text-label-md rounded-xl transition-colors active:scale-95 duration-150 inline-flex items-center justify-center">
+              View details
+            </button>
+</div>
+</article>
+<!-- Card 3: Subtle Listing Snippet -->
+<article class="bg-surface-container-lowest border border-[#E5E5DC] rounded-2xl p-space-md flex items-center justify-between transition-colors">
+<div class="space-y-1">
+<h2 class="font-title-md text-title-md text-[#182021]">Event runner & setup</h2>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[15px] text-tertiary">calendar_today</span>
+<span>Braamfontein · Fri 18 Dec · 14:00–20:00</span>
+</div>
+<p class="font-headline-sm text-headline-sm text-[#182021] pt-1">
+              R600 <span class="font-label-sm text-label-sm text-on-surface-variant font-normal">fixed pay</span>
+</p>
+</div>
+<button class="h-12 px-4 rounded-xl border-[1.5px] border-[#182021] text-[#182021] font-label-md text-label-md hover:bg-[#EFEFE9] active:scale-95 transition-transform duration-150 shrink-0 ml-space-sm">
+            View details
+          </button>
+</article>
+</section>
+</main>
+<!-- BottomNavBar (Shared Component Execution) -->
+<!-- Screen intent: "Find work" -> Exactly maps to tab index 0 'Find work' -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-margin pt-2 pb-4 bg-surface-container-lowest border-t border-surface-container-highest max-w-[390px] left-1/2 -translate-x-1/2">
+<!-- Tab 1: Find work (Active) -->
+<a aria-current="page" class="flex flex-col items-center justify-center text-primary font-bold relative after:content-[''] after:absolute after:top-0 after:w-8 after:h-0.5 after:bg-primary min-w-[56px] min-h-[48px] pt-1 transition-transform active:scale-95 duration-150" href="#find-work">
+<span class="material-symbols-outlined text-[24px]">search</span>
+<span class="font-label-sm text-label-sm mt-0.5">Find work</span>
+</a>
+<!-- Tab 2: Applications (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors duration-150 min-w-[56px] min-h-[48px] pt-1 active:scale-95" href="#applications">
+<span class="material-symbols-outlined text-[24px]">description</span>
+<span class="font-label-sm text-label-sm mt-0.5">Applications</span>
+</a>
+<!-- Tab 3: My work (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors duration-150 min-w-[56px] min-h-[48px] pt-1 active:scale-95" href="#my-work">
+<span class="material-symbols-outlined text-[24px]">work</span>
+<span class="font-label-sm text-label-sm mt-0.5">My work</span>
+</a>
+<!-- Tab 4: Profile (Inactive) -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors duration-150 min-w-[56px] min-h-[48px] pt-1 active:scale-95" href="#profile">
+<span class="material-symbols-outlined text-[24px]">person</span>
+<span class="font-label-sm text-label-sm mt-0.5">Profile</span>
+</a>
+</nav>
+</div>
+</body></html>

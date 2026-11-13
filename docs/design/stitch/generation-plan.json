@@ -1,0 +1,300 @@
+[
+  {
+    "batch": "worker-support",
+    "device": "MOBILE",
+    "screens": [
+      {
+        "id": "WK-01",
+        "title": "Set up / edit worker profile",
+        "description": "Collects the introduction, city, skills and multiple work categories in one profile. Shows what is still needed before applying. A worker can become ready without media, a CV or previous Jeeker work."
+      },
+      {
+        "id": "WK-02",
+        "title": "Manage portfolio",
+        "description": "Lets the worker add captioned samples, tag them by category, arrange their order and control visibility. Shows upload progress, failures and moderation notices. Media remains optional."
+      },
+      {
+        "id": "WK-03",
+        "title": "Qualifications and credentials",
+        "description": "Lets the worker record a qualification, issuer, relevant categories and expiry date. Separates self-declared information from an independent check and shows expired evidence honestly. The checking process must be agreed before verified badges are offered."
+      },
+      {
+        "id": "WK-04",
+        "title": "Availability and travel areas",
+        "description": "Records when and roughly where the worker wants to work across South African cities. Helps assess schedule and travel fit without exposing the worker's private availability to clients."
+      },
+      {
+        "id": "WK-08",
+        "title": "My applications",
+        "description": "Lists submitted, withdrawn, selected and closed applications, with their job/date and current outcome. Provides an application detail view and withdrawal where allowed. Does not reveal the client's private shortlist or pass decisions."
+      },
+      {
+        "id": "WK-09",
+        "title": "My work",
+        "description": "Lists the worker's upcoming, active, completed and cancelled bookings. Makes the next commitment and work awaiting confirmation or payment easy to identify. Recurring dates appear as independent commitments."
+      },
+      {
+        "id": "WK-11",
+        "title": "Payout setup and status",
+        "description": "Explains whether the worker is ready to receive payouts and what setup remains. Starts the provider's hosted onboarding and shows pending, ready or action-required status after return. Does not expose bank details on the public profile."
+      },
+      {
+        "id": "WK-12",
+        "title": "Invitations",
+        "description": "Lists replacement invitations and shows each date's terms, response and final outcome. Lets the worker accept or decline privately. Acceptance means interest in that date; the worker is hired only after client confirmation. The same surface can later support rehire invitations."
+      }
+    ]
+  },
+  {
+    "batch": "client",
+    "device": "MOBILE",
+    "screens": [
+      {
+        "id": "CL-01",
+        "title": "My hiring",
+        "description": "Summarises the client's postings and work needing attention, such as new applicants, upcoming bookings, completion requests and unpaid completed work. Offers a clear starting point for posting another job."
+      },
+      {
+        "id": "CL-02",
+        "title": "Create a job",
+        "description": "Collects the work description, category, required skills, city/area, private meeting details, fixed pay per worker and number of workers needed per date. Supports a one-time date or a bounded weekly series. Can use several form steps while remaining one logical screen."
+      },
+      {
+        "id": "CL-03",
+        "title": "Review and publish job",
+        "description": "Shows the complete posting and every proposed date before publication. Itemises worker pay, the 15% client fee, total per worker and maximum cost at full staffing for each date. Makes clear that published material terms are fixed."
+      },
+      {
+        "id": "CL-04",
+        "title": "Manage posting",
+        "description": "Shows the published terms and all dates belonging to a posting. Summarises staffing and booking progress per date, including recurring work. Keeps private meeting details available to the owner without suggesting that published terms can be freely edited."
+      },
+      {
+        "id": "CL-05",
+        "title": "Manage job date",
+        "description": "Focuses on one date's worker cap, filled/open places, applicants and hired workers. Makes each worker's booking status visible. Closing applications stops further intake without cancelling already hired workers or other dates."
+      },
+      {
+        "id": "CL-07",
+        "title": "Worker booking details",
+        "description": "Shows the client's agreement with one selected worker for one date, including pay, fee and progress. Lets the client confirm requested completion, cancel where permitted or raise an issue. Managing one worker does not change the other workers' bookings."
+      },
+      {
+        "id": "CL-08",
+        "title": "Review payment",
+        "description": "Shows the completed worker's payable amount, client fee and final total before starting hosted checkout. Explains a support-approved adjustment where applicable. Includes processing, failed and already-collected states so the client can recover safely from an interrupted payment."
+      },
+      {
+        "id": "CL-09",
+        "title": "Receipt and refund progress",
+        "description": "Displays the itemised receipt only after collection is confirmed. Shows requested remedies and any approved refund's work/fee split and progress. A refund request, an accepted provider operation and a confirmed refund have distinct labels."
+      },
+      {
+        "id": "CL-10",
+        "title": "Find a replacement",
+        "description": "Shows a cancelled worker's vacant place and eligible interested shortlisted applicants for that date. Lets the client send invitations, review responses and confirm one replacement against current capacity. Other invitees see when that place has been filled."
+      }
+    ]
+  },
+  {
+    "batch": "shared-access",
+    "device": "MOBILE",
+    "screens": [
+      {
+        "id": "SH-01",
+        "title": "Welcome to Jeeker",
+        "description": "Introduces finding one-time work and hiring people through their profiles. Explains the basic experience and offers account creation or sign-in. The website and app can use different presentations of this introduction."
+      },
+      {
+        "id": "SH-02",
+        "title": "Sign in / create account",
+        "description": "Lets someone access or create their account through the chosen sign-in method. Uses one identity for client and worker capabilities. The exact email, phone or other sign-in options are still to be selected."
+      },
+      {
+        "id": "SH-03",
+        "title": "Verify access / recover account",
+        "description": "Completes the selected verification or recovery process and explains expired links, failed verification and retry options. Its controls depend on the chosen authentication method."
+      },
+      {
+        "id": "SH-04",
+        "title": "Account setup and role choice",
+        "description": "Collects the display name and lets someone enable finding work, hiring people or both. Explains that they can add the other marketplace role later. Admin access is provisioned separately."
+      },
+      {
+        "id": "SH-06",
+        "title": "Notifications",
+        "description": "Shows relevant application, booking, support and payment updates, including pilot invitations and reminders. Makes the date, affected work and required action clear. Sensitive messages and exact meeting details stay out of notification previews."
+      },
+      {
+        "id": "SH-07",
+        "title": "Account and access settings",
+        "description": "Lets the person edit their display name, manage access using the chosen authentication method, enable the other marketplace role and sign out. Provides account privacy and deletion controls. Role switching never grants admin powers."
+      },
+      {
+        "id": "SH-08",
+        "title": "Help and my queries",
+        "description": "Explains how to get help and lists the member's own open and resolved questions. Supports asking a general question before any booking exists. Shows the latest reply and whether a response is needed."
+      }
+    ]
+  },
+  {
+    "batch": "shared-support",
+    "device": "MOBILE",
+    "screens": [
+      {
+        "id": "SH-09",
+        "title": "Support conversation",
+        "description": "Shows one private query, the member's follow-ups, staff replies and its resolution. Resolved conversations remain readable. Being the other party to a booking does not grant access to the reporter's private thread."
+      },
+      {
+        "id": "SH-10",
+        "title": "Report a problem",
+        "description": "Collects a general description of a booking or profile problem, such as safety, quality, nonpayment, refund or inappropriate content. Makes the affected person/date clear and confirms the report reference. Does not imply that submitting a report automatically grants a refund."
+      },
+      {
+        "id": "SH-11",
+        "title": "Booking conversation",
+        "description": "Lets the client and one confirmed worker discuss arrival and that booking's practical details. Each hired worker has a separate conversation. Part of the first-pilot experience, with closed bookings retaining readable history under the agreed retention policy."
+      },
+      {
+        "id": "SH-12",
+        "title": "Terms, privacy and service policies",
+        "description": "Presents the applicable terms, privacy information, 15% client fee explanation, cancellation/refund policy and support information. Displays policy versions where relevant. Member-facing legal wording remains subject to counsel review."
+      },
+      {
+        "id": "SH-13",
+        "title": "Delete account",
+        "description": "Explains the deletion request, any outstanding bookings or cases, and records that may need retention. Lets the person submit a request and follow its status. The in-app and web experience must accommodate the approved deletion process."
+      },
+      {
+        "id": "SH-14",
+        "title": "Blocked accounts",
+        "description": "Lets a member review and remove their own blocks. Explains how blocking affects future contact while preserving existing work, payment obligations and access to support. Exact discovery and hiring effects remain a product decision."
+      }
+    ]
+  },
+  {
+    "batch": "admin-support",
+    "device": "DESKTOP",
+    "screens": [
+      {
+        "id": "AD-01",
+        "title": "Support queue",
+        "description": "Lists questions and reports from both clients and workers with type, age and open/resolved status. Helps staff identify cases needing a reply and distinguish general questions from booking, safety and payment issues."
+      },
+      {
+        "id": "AD-02",
+        "title": "Support case",
+        "description": "Shows the report, authorised conversation and relevant context. Lets staff reply and record a reasoned resolution with their identity and time. Resolving the conversation does not itself change a booking or move money."
+      },
+      {
+        "id": "AD-03",
+        "title": "Member directory",
+        "description": "Finds accounts across the marketplace using the permitted operational fields. Shows whether each account has client, worker or admin membership. Does not display authentication or payment credentials."
+      },
+      {
+        "id": "AD-04",
+        "title": "Member record",
+        "description": "Presents one member's allowed account, profile and marketplace information for investigation. Keeps operational inspection distinct from the public-facing worker profile. Staff cannot use it to impersonate the member or grant themselves a role."
+      },
+      {
+        "id": "AD-05",
+        "title": "Jobs and dates explorer",
+        "description": "Searches published jobs and their individual dates across clients and cities. Shows terms, capacity, intake status and staffing context to help explain a booking or hiring problem."
+      },
+      {
+        "id": "AD-06",
+        "title": "Applications explorer",
+        "description": "Shows permitted application and client-review records across job dates. Helps staff investigate missing applications or selection problems. Does not let staff shortlist or hire on behalf of a client."
+      }
+    ]
+  },
+  {
+    "batch": "admin-money",
+    "device": "DESKTOP",
+    "screens": [
+      {
+        "id": "AD-07",
+        "title": "Bookings and payments explorer",
+        "description": "Lists bookings across the marketplace with worker/client context and completion, collection and payout status. Supports finding a specific transaction or pattern of stalled work without exposing payment secrets."
+      },
+      {
+        "id": "AD-08",
+        "title": "Booking case and remedy review",
+        "description": "Shows the booking's event history, related authorised cases and financial summary. Supports reasoned booking outcomes, approved settlements and refund actions through the separate authorised workflows. Other parties' private report text is not automatically copied into a shared outcome."
+      },
+      {
+        "id": "AD-09",
+        "title": "Payment delays",
+        "description": "Presents work awaiting completion confirmation, client payment or provider payout, longest wait first. Shows who needs to act and any blocking dispute. Helps staff follow up without confusing a collected payment with a completed payout."
+      },
+      {
+        "id": "AD-10",
+        "title": "Refunds",
+        "description": "Lists requested/approved remedies and pending, confirmed or failed provider refunds with their booking references and work/fee amounts. Helps staff explain the current stage and investigate failures. Post-payout recovery requires the separately agreed provider process."
+      },
+      {
+        "id": "AD-11",
+        "title": "Content moderation",
+        "description": "Shows reported profile/work-sample content through authorised review access. Lets staff record a reason for hiding or restoring content and preserve the action history. Moderation flags cannot be cleared by the content owner."
+      },
+      {
+        "id": "AD-12",
+        "title": "Credential review",
+        "description": "Supports the agreed process for examining qualification evidence and recording an independent check, its basis and expiry implications. This screen remains provisional until the checking owner, evidence access and permitted outcomes are decided. AI does not verify credentials."
+      }
+    ]
+  },
+  {
+    "batch": "responsive-web",
+    "device": "DESKTOP",
+    "screens": [
+      {
+        "id": "WK-05",
+        "title": "Find work",
+        "description": "A social-style feed of open dated opportunities showing fixed worker pay, approximate area, hours, category and client identity. Supports search/filtering and AI-assisted suggestions with reasons. Remains usable without images or AI and preserves position after viewing a job."
+      },
+      {
+        "id": "SH-05",
+        "title": "Worker profile",
+        "description": "Presents the worker's introduction, multiple categories, skills, chosen work samples, credentials and opted-in completed work. This is the reusable profile that does the work of a CV. The owner can preview what other signed-in members see."
+      },
+      {
+        "id": "CL-06",
+        "title": "Review applicants",
+        "description": "Presents applicants in switchable swipe and compact-list views with the same shortlist, pass, undo and profile controls. Shows relevant evidence and optional AI comparisons with unknowns clearly identified. Every applicant remains available for manual review, and hiring needs an explicit confirmation."
+      },
+      {
+        "id": "CL-03",
+        "title": "Review and publish job",
+        "description": "Shows the complete posting and every proposed date before publication. Itemises worker pay, the 15% client fee, total per worker and maximum cost at full staffing for each date. Makes clear that published material terms are fixed."
+      },
+      {
+        "id": "CL-08",
+        "title": "Review payment",
+        "description": "Shows the completed worker's payable amount, client fee and final total before starting hosted checkout. Explains a support-approved adjustment where applicable. Includes processing, failed and already-collected states so the client can recover safely from an interrupted payment."
+      }
+    ]
+  },
+  {
+    "batch": "hosted-later",
+    "device": "MOBILE",
+    "screens": [
+      {
+        "id": "HP-01",
+        "title": "Secure checkout",
+        "description": "Collects the client's payment details after completion and the Jeeker payment review. Returns to Jeeker, where the actual payment status is checked. A successful-looking return page alone is not proof of collection."
+      },
+      {
+        "id": "HP-02",
+        "title": "Worker payout onboarding",
+        "description": "Collects the identity, beneficiary or banking information required by the selected provider. Returns to Jeeker's payout-status screen. Required fields and any extra checks depend on the provider and eligibility decisions."
+      },
+      {
+        "id": "LT-01",
+        "title": "Rehire previous workers",
+        "description": "Lets a client choose one or more previously hired workers and invite them to newly published dates at the displayed terms. Workers accept or decline each date independently using the invitations experience. Acceptance does not reserve a place or automatically confirm the whole group."
+      }
+    ]
+  }
+]

@@ -1,0 +1,887 @@
+{
+  "project_id": "13730198092916696104",
+  "project_url": "https://stitch.withgoogle.com/projects/13730198092916696104",
+  "title": "Jeeker — Product design review",
+  "direction": "Modern white and blue light mode; black and blue dark mode",
+  "status": "awaiting-theme-alignment",
+  "screens": [
+    {
+      "id": "SH-01",
+      "group": "SH",
+      "title": "Welcome to Jeeker",
+      "description": "Introduces finding one-time work and hiring people through their profiles. Explains the basic experience and offers account creation or sign-in. The website and app can use different presentations of this introduction.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-01-mobile.png",
+          "html": "stitch/screens/SH-01-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/40736c1221244395a1f7f6dcc669fdb8",
+          "source_batch": "batch-z-shared-final.json",
+          "source_prompt": "Apply these precise corrections to SH-01 Welcome:\n1. Replace subtitle under 'Your skills. Your next gig.' with: 'Find one-time work or hire people through their profiles.'\n2. Remove 'VERIFIED ID', verified_user badges, 'verified work evidence', 'zero guesswork', and 'verified local helpers'.\n3. Remove 'Last gig completed 2 days ago', 'Completed in ZAR', and any last-gig or completion time statistics.\n4. Kagiso card: Categories should be 'Events · Sound' (remove 'Crew'). Work sample label should say 'Self-uploaded sample' (remove 'Self-Declared Project Proof'). Rate 'R650 / gig'. No verification badge or completion metric.\n5. In 'How Jeeker operates' (or feature list):\n   - 'One universal profile': 'Switch freely between doing gigs and hiring people from a single login.'\n   - Payment item MUST state: 'Client pays after confirming completion. Payment collection and worker payout are separate steps.' Absolutely no immediate bank payout claim, no '+15% fee' pill, and no guarantee.\n   - Self-declared evidence: 'Real photo and audio samples of past work.'\n   - Nationwide coverage: 'Available across South African cities.'\n6. Remove 'Direct Gig Marketplace' pill badge.\n7. Remove company/legal suffix and city headquarters footer (e.g., 'Jeeker Platform (Pty) Ltd · Cape Town & Johannesburg'). Keep simple clean branding or minimal footer.\n8. Action buttons: 'Find work', 'Hire workers', and 'Sign in' link.\n9. Keep Screen ID 'SH-01' in header/tag and warm light/cobalt/citrus style.",
+          "width": "780",
+          "height": "2232",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-02",
+      "group": "SH",
+      "title": "Sign in / create account",
+      "description": "Lets someone access or create their account through the chosen sign-in method. Uses one identity for client and worker capabilities. The exact email, phone or other sign-in options are still to be selected.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-02-mobile.png",
+          "html": "stitch/screens/SH-02-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/859cc5662f7f4acc884b2887ceee355f",
+          "source_batch": "batch-z-shared-final.json",
+          "source_prompt": "Apply these precise corrections to SH-02 Sign in / create account:\n1. Make this a simple email entry concept with button 'Continue with email'.\n2. Remove 'POPIA Compliant Identity', province badge ('Access all 9 provinces'), and all provider/configuration engineering notes ('Authentication method subject to final platform selection...', 'SIGN IN METHOD (PROPOSED EXAMPLE: EMAIL / MAGIC LINK)', etc.).\n3. Do not describe magic link and OTP together. Present a clean, simple email entry flow: 'Enter your email address to sign in or create an account.'\n4. Remove published-terms acceptance claim ('By continuing, you agree to Jeeker\\'s published terms of service and review draft policies').\n5. Footer must have simple 'Terms · Privacy' links only.\n6. Keep 'One Unified Profile' note: 'One single account to find work and hire workers across South Africa.'\n7. Keep Screen ID 'SH-02' and warm light/cobalt styling.",
+          "width": "780",
+          "height": "1768",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-03",
+      "group": "SH",
+      "title": "Verify access / recover account",
+      "description": "Completes the selected verification or recovery process and explains expired links, failed verification and retry options. Its controls depend on the chosen authentication method.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-03-mobile.png",
+          "html": "stitch/screens/SH-03-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/15685070129a42b4b66149954744aba7",
+          "source_batch": "batch-z-access-final.json",
+          "source_prompt": "Apply precise corrections to SH-03:\n1. Warm canvas styling: Use background #F7F7F2 with cobalt #2447E8 primary action button and dark readable text (#151D1E / #182021).\n2. Header tag: Replace top-right 'ID VERIFY' badge (with shield icon) with a plain badge 'Account access' (no shield or verified icon).\n3. Title & Subtitle:\n   - Heading: 'Check your email'\n   - Supporting text: 'Enter the code sent to your email to continue.'\n   - Remove any identity verification badge or shield/verified icon.\n4. Proposed Sign-In Flow Note:\n   - Mark clearly with label/banner: 'Email code — proposed sign-in flow' with subtitle noting that authentication method is undecided / illustrative.\n   - Show one method only: 6-digit email code as an illustrative proposal.\n   - Remove magic-link mentions and remove hard-coded 15-minute expiry promises.\n5. Email address display:\n   - Target account shows example address: 'thando.m@example.co.za'.\n   - Show 'Code sent' on its own line below the example address with clean wrapping so it never clips at 390px mobile viewport width.\n6. Actions & Recovery:\n   - 6-digit code input boxes.\n   - Resend link.\n   - Primary cobalt button: 'Verify and proceed' (or 'Continue').\n   - Keep recovery options: 'Expired code?', 'Lost access to this email?', 'Need assistance?'.\n   - Footer security note: 'Jeeker will never ask for your code or banking details.' (plain, no unneeded claims).\n7. Retain title prefix 'SH-03 Verify access / recover account'.",
+          "width": "780",
+          "height": "2062",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-04",
+      "group": "SH",
+      "title": "Account setup and role choice",
+      "description": "Collects the display name and lets someone enable finding work, hiring people or both. Explains that they can add the other marketplace role later. Admin access is provisioned separately.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-04-mobile.png",
+          "html": "stitch/screens/SH-04-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/6aa5e25f34c04ef5992710c20960c6bb",
+          "source_batch": "batch-z-shared-final.json",
+          "source_prompt": "Apply these precise corrections to SH-04 Account setup and role choice:\n1. Profile details: Display Name / Full Name input ('Thando Mokoena').\n2. City / Region: Change from a fixed city dropdown to a searchable city input / search field across all South African cities with helper text: 'Helps you find work near you.' Remove 'Used to prioritize local shifts and verified student gigs'.\n3. Roles: Clean user-facing options:\n   - 'Find work' (Offer services, showcase self-uploaded work samples, apply for one-time gigs)\n   - 'Hire people' (Post gigs, review applicant evidence, hire workers per date)\n   - 'Both' (Switch between finding work and hiring people at any time)\n4. Remove 'Strict Choice' badge, remove 'Recommended' badge from 'Both', and remove 'verified student gigs'.\n5. Remove the admin card / internal admin provisioning explanation ('One account holds all your gigs and postings. Platform admin access is strictly provisioned...'). Admin is not a selectable option and shouldn't have internal backend disclaimers.\n6. Remove 'By continuing, you agree to Jeeker\\'s Community Fair Work Standards'.\n7. Main CTA button must be 'Continue' (not 'Complete account setup').\n8. Keep Screen ID 'SH-04' and warm light/cobalt/citrus style.",
+          "width": "780",
+          "height": "1790",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-05",
+      "group": "SH",
+      "title": "Worker profile",
+      "description": "Presents the worker's introduction, multiple categories, skills, chosen work samples, credentials and opted-in completed work. This is the reusable profile that does the work of a CV. The owner can preview what other signed-in members see.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-05-mobile.png",
+          "html": "stitch/screens/SH-05-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/67e2d8642183499da3fcf88edeb8e472",
+          "source_batch": "batch-core-corrected.json",
+          "source_prompt": "Factual corrections for SH-05 Worker profile:\n1. Remove all verified identity badges, 'SA ID Verified' badge, or rating claims.\n2. Under Thando Mokoena: Location 'Johannesburg, Gauteng'. Badges MUST use ONLY 'New to Jeeker' and 'No completed Jeeker jobs yet'. Remove 'No prior rating required / No rating penalty applied' fluff.\n3. Remove 'In-app escrow protection' and 'Punctual arrival guaranteed'. Replace with factual trust notes: 'Client pays after confirming completion · Direct booking communication'.\n4. Past work sample / portfolio: Tag must say 'Self-uploaded sample'. Description: remove any claims of independent verification or check. State: 'Live set sample (Self-uploaded) · 30-minute demo mix linked. Evidence is self-declared (no independent check performed).'\n5. Declared qualifications: 'Certificate in Audio Production · Soul Candi Institute (2024)' - badge 'Self-declared'. Note: 'Self-declared by worker; not independently checked with provenance.'\n6. Equipment Declared: 'Pioneer DDJ-FLX4 controller, headphones' - badge 'Self-declared'. Note: 'Worker-stated equipment.'\n7. Bottom note: Replace 'All gigs booked on Jeeker are secured via escrow...' with: 'Client pays after confirming completion. Track collection and payout separately.'\n8. Completed work visibility explanation: 'When you complete gigs, your public profile shows only job title and completion month. Client name, area, exact address, and pay remain confidential.'\n9. Maintain top app bar, owner preview banner, and bottom navigation bar intact.",
+          "width": "780",
+          "height": "3546",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-06",
+      "group": "SH",
+      "title": "Notifications",
+      "description": "Shows relevant application, booking, support and payment updates, including pilot invitations and reminders. Makes the date, affected work and required action clear. Sensitive messages and exact meeting details stay out of notification previews.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-06-mobile.png",
+          "html": "stitch/screens/SH-06-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/aa7e803802984b128036bf8bb9c90597",
+          "source_batch": "batch-z-shared-final.json",
+          "source_prompt": "Apply these precise corrections to SH-06 Notifications:\n1. Remove all direct-rehire invitations (later feature) and all 'pilot invitation', 'Shield verified pilot client', shield icons, and estimated pay ('R1,850 est.').\n2. Show a replacement invitation with fixed R1,000 pay:\n   - 'Replacement invitation: DJ at a birthday party'\n   - Details: Rosebank · Sat 12 Dec 2026 (17:00–21:00) · Fixed agreed pay R1,000\n   - Primary action: 'Review invitation' (and private 'Decline')\n3. Show distinct separate payment notifications:\n   - 'Completion confirmed — client payment still due' (Gig completed and confirmed by client; client payment is being processed/awaited).\n   - Separate 'Payment collected — payout pending' (Client payment collected. Payout to your account is pending provider confirmation).\n   - Do NOT imply completion itself confirms collection or instant payout. No guessed dates for payout.\n4. Keep applicant notification: 'New applicant received' for DJ shift.\n5. Keep support query update: 'Support query update #JK-4821'.\n6. Keep screen ID 'SH-06' and bottom navigation bar.",
+          "width": "780",
+          "height": "3218",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-07",
+      "group": "SH",
+      "title": "Account and access settings",
+      "description": "Lets the person edit their display name, manage access using the chosen authentication method, enable the other marketplace role and sign out. Provides account privacy and deletion controls. Role switching never grants admin powers.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-07-mobile.png",
+          "html": "stitch/screens/SH-07-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/43930de53c8c4add926f88782d9c889b",
+          "source_batch": "batch-z-access-final.json",
+          "source_prompt": "Apply precise corrections to SH-07:\n1. Warm canvas styling: Use background #F7F7F2 with cobalt #2447E8 accents and dark readable text (#151D1E / #182021).\n2. Profile Header:\n   - Thando Mokoena: REMOVE the verified rosette/checkmark badge beside Thando Mokoena.\n   - Subtitle: proposed auth example 'thando.m@example.co.za' and role pill 'Worker & Client (Dual Mode)'.\n3. Account & Profile Section:\n   - Edit display name ('Thando Mokoena').\n   - Primary work city / base ('Johannesburg, Gauteng').\n   - Marketplace roles: simple worker/client role toggle/settings. REMOVE internal admin-provisioning commentary / note ('Note: Role switching never grants admin powers...'). Keep simple, user-facing role configuration.\n4. Sign-in & Security Section:\n   - Sign-in method: explicitly labeled as a proposed email example ('Email code (Proposed example)').\n   - Connected devices (1 active session).\n   - Blocked accounts (Manage blocked members).\n5. Privacy & Data:\n   - Public profile history (Shows job title and completion month only; private fare, client name, exact address remain confidential).\n   - Download my data (Request copy of account records).\n6. Account Actions:\n   - Sign out button.\n   - Delete account button.\n7. Footer:\n   - Remove the invented legal entity 'Jeeker South Africa (Pty) Ltd · Terms & Policies'.\n   - Footer text must be exactly: 'Jeeker · Terms & policies'.\n8. Retain title prefix 'SH-07 Account and access settings'.",
+          "width": "780",
+          "height": "2242",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-08",
+      "group": "SH",
+      "title": "Help and my queries",
+      "description": "Explains how to get help and lists the member's own open and resolved questions. Supports asking a general question before any booking exists. Shows the latest reply and whether a response is needed.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/SH-08-mobile.png",
+          "html": "stitch/screens/SH-08-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/467dc7674c624a67a71fd601337034ee",
+          "source_batch": "batch-z-shared-final.json",
+          "source_prompt": "Apply these precise corrections to SH-08 Help and my queries:\n1. Header / Intro banner: Remove standard response SLA ('Standard Response SLA: Under 2 Hours', 'Direct South African staff available 7 days a week, 07:00 – 21:00 SAST').\n2. Replace description with: 'Send a question and track replies here.'\n3. Keep private reporter/support thread mechanism:\n   - Button: '+ Ask a general question'\n   - Inquiries list:\n     - Case #JK-5104 (General account inquiry)\n     - Case #JK-4821 (Regarding Booking #JK-88219 · Resolved)\n4. Help Articles:\n   - Replace payment protection claim and 'zero worker deductions guarantee' with: 'Understanding payments and payouts'.\n   - Include 'Adding self-uploaded work samples and audio proof'.\n   - Include 'Booking communication and address disclosure rules'.\n   - Include 'How completion and separate payouts work'.\n5. Absolutely no bank/provider promises, no SLA guarantees, no invented customer support promises.\n6. Keep Screen ID 'SH-08' and warm light/cobalt styling.",
+          "width": "780",
+          "height": "2624",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "SH-09",
+      "group": "SH",
+      "title": "Support conversation",
+      "description": "Shows one private query, the member's follow-ups, staff replies and its resolution. Resolved conversations remain readable. Being the other party to a booking does not grant access to the reporter's private thread.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "SH-10",
+      "group": "SH",
+      "title": "Report a problem",
+      "description": "Collects a general description of a booking or profile problem, such as safety, quality, nonpayment, refund or inappropriate content. Makes the affected person/date clear and confirms the report reference. Does not imply that submitting a report automatically grants a refund.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "SH-11",
+      "group": "SH",
+      "title": "Booking conversation",
+      "description": "Lets the client and one confirmed worker discuss arrival and that booking's practical details. Each hired worker has a separate conversation. Part of the first-pilot experience, with closed bookings retaining readable history under the agreed retention policy.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "SH-12",
+      "group": "SH",
+      "title": "Terms, privacy and service policies",
+      "description": "Presents the applicable terms, privacy information, 15% client fee explanation, cancellation/refund policy and support information. Displays policy versions where relevant. Member-facing legal wording remains subject to counsel review.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "SH-13",
+      "group": "SH",
+      "title": "Delete account",
+      "description": "Explains the deletion request, any outstanding bookings or cases, and records that may need retention. Lets the person submit a request and follow its status. The in-app and web experience must accommodate the approved deletion process.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "SH-14",
+      "group": "SH",
+      "title": "Blocked accounts",
+      "description": "Lets a member review and remove their own blocks. Explains how blocking affects future contact while preserving existing work, payment obligations and access to support. Exact discovery and hiring effects remain a product decision.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "WK-01",
+      "group": "WK",
+      "title": "Set up / edit worker profile",
+      "description": "Collects the introduction, city, skills and multiple work categories in one profile. Shows what is still needed before applying. A worker can become ready without media, a CV or previous Jeeker work.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-01-mobile.png",
+          "html": "stitch/screens/WK-01-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/8d9b5f38d16b44398a7b2e009dfc3beb",
+          "source_batch": "batch-recovery-worker-support-1.json",
+          "source_prompt": "Screen WK-01 Set up / edit worker profile for Jeeker South Africa mobile app.\nMust strictly respect:\n- Title: \"WK-01 Set up / edit worker profile\"\n- Design aesthetics: Warm light background #F7F7F2, cobalt primary #2447E8, text near-black #182021, restrained citrus accent #E3EF8D. Plus Jakarta Sans for headings, DM Sans for body. 12px rounded corners, 48px touch targets, generous spacing, clean borders, no heavy shadows or glassmorphism.\n- Navigation header: Top app bar with back navigation arrow and title \"Set up your profile\", with step badge or indicator \"WK-01\".\n- Worker identity: Thando Mokoena, Johannesburg, Gauteng.\n- Key product feature: Collects introduction / short bio, city (supports all South African cities via selector e.g. Johannesburg, Cape Town, Durban, Pretoria, Gqeberha), skills tags, and multiple work categories in ONE unified profile (e.g., DJ & Sound as primary, Event setup, Cleaning).\n- Readiness checklist: Displays \"Ready to apply\" or onboarding progress showing what is required vs optional. Explicit notice: \"New to Jeeker: No previous completed jobs, CV file, or portfolio media required to apply. Media and qualifications are optional.\" Show required items checked off (e.g. Basic intro & city [Done], At least 1 work category [Done], Contact email [Done]).\n- Profile inputs:\n  1. Personal Information: Full Name (\"Thando Mokoena\"), City/Region dropdown (\"Johannesburg, Gauteng\"), Short Bio (\"Creative DJ, sound technician and event assistant based in Jo'burg. Passionate about Afrobeats and Amapiano sets, dependable equipment and punctual setups.\").\n  2. Active Work Categories: Chips/pills for multiple categories: [🎧 DJ (Primary) ★] [🎪 Event setup ✕] [✨ Cleaning ✕] [+ Add category button].\n  3. Category skills tag input for selected category (e.g. Pioneer Rekordbox, Live mixing, PA setup, Amapiano & Afrobeats, with an inline \"+ Add skill\" input).\n  4. Privacy & Data statement: \"Your personal details are hidden until you confirm a gig.\"\n- Bottom action: A solid cobalt primary CTA button \"Save profile changes\" (48px high, 12px radius) and standard worker bottom tabs or back action.\n- Strictly NO escrow, deposits, wallet, guarantees, verified badges (no SA ID verified badge), ratings, or hourly billing. Clean, realistic, functional mobile UI.",
+          "width": "780",
+          "height": "3404",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-02",
+      "group": "WK",
+      "title": "Manage portfolio",
+      "description": "Lets the worker add captioned samples, tag them by category, arrange their order and control visibility. Shows upload progress, failures and moderation notices. Media remains optional.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-02-mobile.png",
+          "html": "stitch/screens/WK-02-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/8dfdd6f47c6b42ef90d556d396de68d0",
+          "source_batch": "batch-recovery-worker-support-1.json",
+          "source_prompt": "Screen WK-02 Manage portfolio for Jeeker South Africa mobile app.\nMust strictly respect:\n- Title: \"WK-02 Manage portfolio\"\n- Design aesthetics: Warm light background #F7F7F2, cobalt primary #2447E8, text near-black #182021, restrained citrus accent #E3EF8D. Plus Jakarta Sans for headings, DM Sans for body. 12px rounded corners, 48px touch targets, generous spacing, clean borders.\n- Navigation header: Top app bar with back navigation arrow and title \"Manage portfolio\", screen tag \"WK-02\".\n- Clear rule notice: \"Media is optional. You can apply and get hired without uploaded audio, video, or photos.\"\n- Filter by category tabs: [All (3)] [DJ (2)] [Event setup (1)] [Cleaning (0)].\n- Upload area & active progress:\n  - Drag/tap upload card: \"Upload audio demo or work photo\" (Supports MP3, WAV, JPG, PNG up to 25MB) with \"Choose files\" button.\n  - Active upload progress item: \"Uploading 'Deep House Club Mix.mp3'\" showing progress bar (68% completed · 4.2 MB of 6.1 MB) with cancel (✕) button.\n  - Upload failure / error state card: \"Rehearsal room soundcheck clip\" with error banner: \"Flagged: File format audio codec error – upload failed. Please encode as standard MP3 or 16-bit WAV\" with \"Tap to retry\" button.\n- Arranged portfolio items list with reorder handle, category tag, caption, and visibility toggle:\n  1. Item 1 (DJ): Audio sample · Self-uploaded. Title: \"Live set at Maboneng Rooftop (Nov 2026)\". Subtext: \"3-hour sunset Amapiano set, crowd of 120 guests. Brought own DDJ-FLX4 controller.\" Playable audio bar with waveform and timestamp (02:45 · DDJ-FLX4 Line-in). Toggle switch: \"Public on profile\" [Active]. Edit and delete icons.\n  2. Item 2 (Event setup): Photo sample · Self-uploaded. Title: \"Festival stage setup & cable runs (Oct 2026)\". Subtext: \"Outdoor rig wiring and stage boundary safety checks in Newtown.\" Image thumbnail preview showing stage setup. Toggle switch: \"Public on profile\" [Active]. Edit and delete icons.\n- Moderation notice banner: \"Notice: Uploaded media undergoes basic automated checks for platform guidelines before public display. Evidence remains self-uploaded.\"\n- Bottom actions: \"Save portfolio order\" primary cobalt button and \"Done\" secondary action.\n- Strictly NO verified checkmarks or claims that sound samples are independently verified. Truthful self-declared tags only. No escrow or payment promises.",
+          "width": "780",
+          "height": "4054",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-03",
+      "group": "WK",
+      "title": "Qualifications and credentials",
+      "description": "Lets the worker record a qualification, issuer, relevant categories and expiry date. Separates self-declared information from an independent check and shows expired evidence honestly. The checking process must be agreed before verified badges are offered.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-03-mobile.png",
+          "html": "stitch/screens/WK-03-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/96387e69a382467083554933cfab0202",
+          "source_batch": "batch-recovery-worker-support-1.json",
+          "source_prompt": "Screen WK-03 Qualifications and credentials for Jeeker South Africa mobile app.\nMust strictly respect:\n- Title: \"WK-03 Qualifications and credentials\"\n- Design aesthetics: Warm light background #F7F7F2, cobalt primary #2447E8, text near-black #182021, restrained citrus accent #E3EF8D. Plus Jakarta Sans for headings, DM Sans for body. 12px rounded corners, 48px touch targets, clean borders.\n- Navigation header: Top app bar with back navigation arrow and title \"Qualifications & credentials\", screen tag \"WK-03\".\n- Trust & Verification Policy notice: \"Verified trust framework: Record training, certificates, or trade licenses. Jeeker clearly separates self-declared qualifications from independently checked records. Independent verification process must be agreed before any verified badge is issued.\"\n- Section 1: \"Self-declared records\" (Count: 2)\n  - Card 1 (Active self-declared):\n    - Category: AUDIO & PRODUCTION\n    - Title: \"Certificate in Audio Production\"\n    - Institution: \"Soul Candi Institute (Johannesburg)\"\n    - Year completed: 2024\n    - Relevant category tag: \"DJ & Sound\"\n    - Provenance status pill: \"Self-declared by worker\" (restrained citrus/neutral pill)\n    - Clarification note: \"Record uploaded by worker. Not independently confirmed with institution records.\"\n    - Actions: \"Edit record\" link and \"Request independent check >\"\n  - Card 2 (Expired qualification shown honestly):\n    - Category: HEALTH, SAFETY & STAGING\n    - Title: \"Stage Rigging & Safety Level 1\"\n    - Institution: \"SA Event Technical Academy\"\n    - Expiry status pill: \"Expired qualification\" (soft red/amber warning styling)\n    - Validity dates: \"Expired (Valid Oct 2023 – Oct 2025)\"\n    - Honest policy note: \"Expired records are labeled honestly so clients have accurate information.\"\n    - Actions: \"Upload renewal\" and \"Manage record\"\n- Section 2: \"Independent Check Status\"\n  - Card explaining independent check status:\n    - Status: \"Zero Verified Badges Assigned\"\n    - Explanatory copy: \"No independent check performed on current records. An independent verification requires written worker agreement and direct registrar check. Verified badges are never assigned automatically.\"\n    - Action: \"Learn how independent verification works >\"\n- Add new credential action:\n  - Primary bottom CTA button: \"+ Add qualification or license\" in solid cobalt #2447E8 (48px target, 12px rounded).\n- Footer note: \"Jeeker South Africa · Trust, Transparency & Fair Work\"\n- Strictly NO fake verified badges, NO SA ID verified badge, NO automated scoring or claims of accredited partnership without agreements. Pure truthful self-declared UI.",
+          "width": "780",
+          "height": "2854",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-04",
+      "group": "WK",
+      "title": "Availability and travel areas",
+      "description": "Records when and roughly where the worker wants to work across South African cities. Helps assess schedule and travel fit without exposing the worker's private availability to clients.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-04-mobile.png",
+          "html": "stitch/screens/WK-04-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/cdb0fe353ae44aed808dcfbcb5f33a3a",
+          "source_batch": "batch-recovery-worker-support-2.json",
+          "source_prompt": "Design WK-04 Availability and travel areas for the Jeeker worker mobile app.\nTitle: 'WK-04 Availability and travel areas'.\nDevice: mobile (~390px width).\nDesign System & Style: Warm light background #F7F7F2, cobalt primary #2447E8, text near-black #182021, restrained citrus accent #E3EF8D. Clean typography (Plus Jakarta Sans / DM Sans), minimum 48px touch targets, rounded-xl (12px), generous whitespace, flat authentic aesthetic (no glassmorphism, no artificial gradients). Not a uniform stack of cards — varied editorial layouts, lists, divider-separated sections, toggles and chips.\n\nScreen Content & Exact Requirements:\n- Header: Back arrow navigation 'Back', screen title 'Availability & travel', subscreen header badge 'WK-04'.\n- Intro/Notice box: Subtle warm container stating privacy: 'Private availability & travel fit. Clients cannot see your master schedule or live location. Used strictly to filter matching gig postings and calculate your private transit estimate.'\n- Section 1: Preferred Work Cities & Suburbs\n  - Primary Metro selector: South African metros dropdown (e.g. 'Johannesburg, Gauteng' with option for Cape Town, Durban, Pretoria, Gqeberha, Bloemfontein).\n  - Selected zones chips: Rosebank, Sandton, Braamfontein, Melville, Maboneng, + Add suburb/zone.\n  - Travel radius slider or toggle control: 'Travel radius limit: 25 km' (range 5 km - 60 km).\n  - Optional transit calculation helper: 'Private transit calculation (device-only)': Selected: Minibus taxi & rail (~R60 return average). Explicitly notes this fare is never shared with clients or organizers.\n- Section 2: Weekly Schedule Availability (When you can take gigs)\n  - Monday - Thursday: Evening availability (17:00 – 23:00) toggle / chip.\n  - Friday: Afternoon & Night (14:00 – 02:00) toggle / chip.\n  - Saturday: Full day & Night (Available) - active highlight.\n  - Sunday: Afternoon (12:00 – 19:00).\n  - Quick action to edit time windows per day.\n- Section 3: Specific Blackout Dates (Unavailable dates)\n  - List of scheduled unavailable days: '24 Dec 2026 – Family holiday', '31 Dec 2026 – Personal event' with remove icon.\n  - '+ Add blackout date' secondary action button.\n- Bottom docked / floating CTA: Primary full-width button 'Save availability settings' (48px height, #2447E8 cobalt, text white), with caption 'Updates your gig feed filtering immediately'.\n- NO escrow, wallet, guarantees, verified badges, or unverified claims.",
+          "width": "780",
+          "height": "3658",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-05",
+      "group": "WK",
+      "title": "Find work",
+      "description": "A social-style feed of open dated opportunities showing fixed worker pay, approximate area, hours, category and client identity. Supports search/filtering and AI-assisted suggestions with reasons. Remains usable without images or AI and preserves position after viewing a job.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-05-mobile.png",
+          "html": "stitch/screens/WK-05-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/9e3a6130c6ec42e3ac7d82850013a461",
+          "source_batch": "batch-core-corrected.json",
+          "source_prompt": "Factual corrections for WK-05 Find work:\n1. Header / Subtitle:\n   Headline: 'Find your next gig'\n   Replace subtitle with EXACTLY: 'One-time work that fits your skills and schedule'\n   (Remove 'Fair one-time jobs across Gauteng, paid on completion').\n2. Location / City Selector in Top App Bar:\n   The city selector must support South African cities, not a Gauteng-only launch (e.g. dropdown shows 'Johannesburg', with options for 'Cape Town', 'Durban', 'Pretoria', 'Gqeberha').\n3. Gig listings:\n   - Ensure all pay labels and terms follow platform rules: no escrow, no guaranteed wallet balances.\n   - For DJ for 21st birthday party: 'R1,000 Agreed worker pay' or 'R1,000 fixed pay'. Client Lindiwe. Rosebank.\n   - All card badges remain clean ('Suggested based on your DJ profile sample').\n4. Keep the bottom navigation intact (Find work, Applications, My work, Profile).",
+          "width": "780",
+          "height": "2210",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-06",
+      "group": "WK",
+      "title": "Job details",
+      "description": "Explains the work, requirements, date, hours, approximate area, pay and available places for one opportunity. Shows schedule clashes and lets the worker privately estimate pay after transport. Exact arrival details become available only after a confirmed hire.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-06-mobile.png",
+          "html": "stitch/screens/WK-06-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/c368fefa890143d7916302e1f7c8f592",
+          "source_batch": "batch-z-core-final.json",
+          "source_prompt": "Apply these specific corrections to WK-06:\n1. Fixed worker pay: Agreed worker pay is strictly FIXED R1,000 per booking. Remove 'R250 / hour', 'R250/hr', and any hourly rate equivalents or calculations anywhere on the screen.\n2. Travel cost is an optional MANUAL user input field, blank initially, device-only calculation, NEVER inferred from profile or user location. Remove all claims of auto-estimation, Gautrain/taxi pre-fills, or ~R60 calculations. Show an empty Rand input field with placeholder or helper 'Enter your own estimate (optional)' and label 'Your private travel estimate'. When empty, do not subtract R60 or show R940. Note clearly: 'Device-only calculation. Not shared with clients.'\n3. Client details: keep Lindiwe M. · Rosebank, no verified badge, no 100% completion rate or ratings.\n4. Payment terms: client pays after confirming completion; no deposit, no escrow, no wallet, no guarantee.\n5. Setup and soundcheck are included within the posted hours (Sat 12 Dec 2026 · 17:00–21:00).\n6. Keep button 'Review application' in warm cobalt, matching the design system.",
+          "width": "780",
+          "height": "2708",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-07",
+      "group": "WK",
+      "title": "Review and send application",
+      "description": "Lets the worker choose the profile evidence that leads this application and write or edit a short statement. AI may draft from their actual information. Shows the date and terms before the worker explicitly submits.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-07-mobile.png",
+          "html": "stitch/screens/WK-07-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/50418854d8bf43fc9b21b254ba411611",
+          "source_batch": "batch-z-core-final.json",
+          "source_prompt": "Apply these specific corrections to WK-07:\n1. Bottom layout & CTA: Fix layout so sticky CTA or bottom container NEVER overlaps, obscures, or covers the payment terms, commitment checkbox, or any content. Either provide generous bottom content padding (e.g. pb-36 or pb-40) or place the final 'Send application' button and 'Save draft and exit' directly in normal document flow below the terms so everything is 100% visible and uncluttered on mobile.\n2. Pay: Fixed worker pay R1,000 (no hourly rates).\n3. Application submission model: Explicitly state that the application is user-submitted and review-required ('Application is explicitly user-submitted. AI only drafts suggestions upon request and never auto-applies.').\n4. Candidate note: keep verbatim: 'I can bring my Pioneer DDJ-FLX4 controller and headphones. My profile includes a sample DJ set. I am available for the stated time.'\n5. Draft Assistant facts used: 'Facts used: Self-declared controller and headphones; selected DJ sample; selected date'.\n6. Client header: 'Lindiwe M. · Rosebank' (no verified badges).\n7. Payment terms: 'Client pays after confirming completion. Track collection and payout separately.' Zero deductions, no escrow, no wallet, no guarantee. Button: 'Send application' with acceptance of published platform terms.",
+          "width": "780",
+          "height": "3138",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-08",
+      "group": "WK",
+      "title": "My applications",
+      "description": "Lists submitted, withdrawn, selected and closed applications, with their job/date and current outcome. Provides an application detail view and withdrawal where allowed. Does not reveal the client's private shortlist or pass decisions.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-08-mobile.png",
+          "html": "stitch/screens/WK-08-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/161dee23b3d2459cba8e104253919f96",
+          "source_batch": "batch-recovery-worker-support-2.json",
+          "source_prompt": "Design WK-08 My applications for the Jeeker worker mobile app.\nTitle: 'WK-08 My applications'.\nDevice: mobile (~390px width).\nDesign System & Style: Warm light background #F7F7F2, primary cobalt #2447E8, near-black #182021, citrus accent #E3EF8D. Clean typography, 48px touch targets, rounded-xl (12px), natural spacing, no repetitive heavy card stacks.\nBottom navigation bar: Find work, Applications (active with indicator), My work, Profile.\n\nScreen Content & Exact Requirements:\n- Top bar: Jeeker wordmark brand logo, screen title 'My applications', screen code badge 'WK-08', filter icon. Subtitle: 'Track your gig offers, selections, and submission history'.\n- Status filter pills: 'All (4)', 'Submitted (1)', 'Selected (1)', 'Withdrawn (1)', 'Closed (1)'.\n- Transparency notice banner: 'Transparent Marketplace Policy: We never display client shortlists or internal candidate rankings. Status changes reflect direct client decisions.'\n- Application List:\n  1. Selected by client:\n     - Gig: 'Sound tech for acoustic evening'\n     - Client: 'Sipho K. · Braamfontein'\n     - Date & time: 'Fri 18 Dec 2026 · 18:00–22:00'\n     - Agreed worker pay: 'R850'\n     - Banner / status: 'Selected by client · Review terms to confirm booking'\n     - Action button: Primary cobalt 'Review hire terms'\n  2. Submitted (Awaiting client):\n     - Gig: 'DJ at a birthday party'\n     - Client: 'Lindiwe M. · Rosebank'\n     - Date & time: 'Sat 12 Dec 2026 · 17:00–21:00 (4 hrs)'\n     - Agreed worker pay: 'R1,000'\n     - Status note: 'Submitted 2 days ago · Awaiting client review'\n     - Actions: 'View application details' and outline secondary button 'Withdraw application'\n  3. Closed:\n     - Gig: 'End-of-lease apartment cleaning'\n     - Client: 'Melville · Sun 13 Dec 2026'\n     - Status: 'Closed · Positions filled by client' (independent hire confirmed with other applicant)\n  4. Withdrawn by you:\n     - Gig: 'Wedding assistant · Pretoria'\n     - Status note: 'Withdrawn on 28 Nov at your request'\n- Factual adherence:\n  - NO escrow, deposits, wallet, payment protection, or guarantees.\n  - Zero mention of client shortlists, pass reasons, popularity count, or match scores.\n  - No verified identity badges or client rating percentages.\n  - Fixed worker pay figures shown clearly (e.g. R1,000, R850).",
+          "width": "780",
+          "height": "2840",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-09",
+      "group": "WK",
+      "title": "My work",
+      "description": "Lists the worker's upcoming, active, completed and cancelled bookings. Makes the next commitment and work awaiting confirmation or payment easy to identify. Recurring dates appear as independent commitments.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-09-mobile.png",
+          "html": "stitch/screens/WK-09-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/d6981f7386c14b0ab19a523a5584bd6e",
+          "source_batch": "batch-recovery-worker-support-2.json",
+          "source_prompt": "Design WK-09 My work for the Jeeker worker mobile app.\nTitle: 'WK-09 My work'.\nDevice: mobile (~390px width).\nDesign System & Style: Warm light background #F7F7F2, cobalt #2447E8, near-black #182021, citrus #E3EF8D. Clean typography, 48px touch targets, rounded-xl (12px), natural rhythm and spacing without uniform giant cards.\nBottom navigation bar: Find work, Applications, My work (active indicator), Profile.\n\nScreen Content & Exact Requirements:\n- Top bar: Jeeker wordmark logo, screen code badge 'WK-09', title 'My work', subtitle 'Track your confirmed bookings, completion sign-offs, and payouts.'\n- Category filter pills: 'Upcoming (1)', 'Awaiting completion (1)', 'Payout pending (1)', 'Completed'.\n- Next Upcoming Gig Highlight (Prominent actionable section):\n  - Badge: 'Next upcoming gig · Confirmed'\n  - Title: 'DJ at a birthday party'\n  - Host/Client: 'Lindiwe M. · Rosebank'\n  - Shift date & hours: 'Sat 12 Dec 2026 · 17:00–21:00 (4 hrs)'\n  - Security note: 'Exact address unlocks on gig day while booking active.'\n  - Financial line: 'Agreed worker pay: R1,000' (Client pays 15% fee on top = R1,150 total client charge. Zero deductions from worker).\n  - Actions: 'Booking details & chat' (Cobalt button) and secondary 'Get directions'.\n- Section 2: Awaiting completion confirmation (Work finished, pending client sign-off):\n  - Job: 'Event runner & setup'\n  - Client: 'Kagiso T. · Newtown'\n  - Completed: 'Fri 4 Dec 21:00'\n  - Agreed worker pay: 'R600'\n  - Status box: 'Completion requested. Client signs off after verifying completion.'\n- Section 3: Client payment collected (Distinct payout pending stage):\n  - Job: 'Soundcheck & DJ set'\n  - Client: 'Sipho K. · Braamfontein'\n  - Date: 'Sat 28 Nov 2026'\n  - Agreed worker pay: 'R1,200'\n  - Status badge: 'Payout pending'\n  - Explanatory copy: 'Client payment collected. Payment provider has not confirmed payout release yet. Collection and worker payout are separate steps.'\n  - Action link: 'Track payment progress >'\n- Note footer: 'Recurring dates appear as distinct, independent commitments. Each worker booking is separate.'\n- Factual adherence:\n  - Strict multi-stage payment: Client pays after confirming completion; payment collection and worker payout are separate steps.\n  - NO escrow, wallet balances, prepayments, guaranteed payout dates, or named banks.\n  - No client ratings, stars, or verified identity badges.",
+          "width": "780",
+          "height": "3040",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-10",
+      "group": "WK",
+      "title": "Booking details and payment progress",
+      "description": "Shows one confirmed assignment, its agreed pay, accessible arrival information and lifecycle timeline. Lets the worker request completion after the scheduled end, cancel where permitted, report a problem and choose whether completed work appears on their profile. Clearly distinguishes client collection from confirmed worker payout.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-10-mobile.png",
+          "html": "stitch/screens/WK-10-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/ad6fcf83cec846108d961e5902d02e49",
+          "source_batch": "batch-z-core-final.json",
+          "source_prompt": "Apply these specific corrections to WK-10:\n1. Completed work history / public portfolio section: The toggle / card for 'Show this gig in your public portfolio' must state that opted-in completed work history shows ONLY the job title and completion month (e.g. 'DJ at a birthday party · Completed Dec 2026'). Remove Rosebank and any location, remove client identity (Lindiwe), remove exact date (12 Dec 2026), and remove any private details from the portfolio description. Clarify: 'Public completed work shows only job title and completion month.'\n2. Current booking status card at top: retain booking ID #JK-88219, title 'DJ at a birthday party', Sat 12 Dec 2026 · 17:00–21:00, with client name Lindiwe M. and exact address hidden as appropriate for completed booking state.\n3. Keep the 4 timeline stages exactly: Completion requested (12 Dec 21:05), Completion confirmed (12 Dec 21:12), Client payment collected (12 Dec 21:20), Payout pending ('The payment provider has not confirmed your payout yet.').\n4. Keep R1,000 agreed worker pay, 15% client fee paid on top, no escrow, no wallet, no bank promises, no guarantee terms. Keep warm-light/cobalt/citrus style.",
+          "width": "780",
+          "height": "2818",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-11",
+      "group": "WK",
+      "title": "Payout setup and status",
+      "description": "Explains whether the worker is ready to receive payouts and what setup remains. Starts the provider's hosted onboarding and shows pending, ready or action-required status after return. Does not expose bank details on the public profile.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-11-mobile.png",
+          "html": "stitch/screens/WK-11-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/67e1301690c04f85a3fc01f6e47e5363",
+          "source_batch": "batch-recovery-worker-support-3.json",
+          "source_prompt": "Create mobile screen titled \"WK-11 Payout setup and status\" for Jeeker.\nVisual style:\n- Background: Warm light #F7F7F2 canvas. Primary accent: cobalt #2447E8. Dark readable text: near-black #182021. Subtle citrus badge: #E3EF8D.\n- Rounded corners 12px, clean borders (#E2E8F0 / #CBD5E1), generous spacing, 48px touch targets, compact Plus Jakarta Sans headings, 16px DM Sans body. No glassmorphism, no gradient blur stacks.\n- Top bar: back button, screen title \"Payout setup & status\" or \"WK-11 Payout setup\", and subscreen back navigation.\nContent and product facts:\n- Sub-screen explaining whether worker Thando Mokoena is ready to receive payouts and what setup remains.\n- Current Status Banner: Action required / Setup incomplete.\n- Core explanation: Explains that to receive earnings from confirmed jobs, worker completes onboarding with the payment provider. Note: \"Payment provider has not been selected — external hosted onboarding layout will be determined upon selection.\"\n- CTA button (48px min height, cobalt #2447E8): \"Start hosted provider setup\" (with external link icon or arrow).\n- Status states explanation / preview: Cleanly indicates what happens after returning: Pending verification, Ready to receive payouts, or Action required.\n- Privacy & public profile guarantee: \"Private financial details: Bank accounts and payment details are hosted securely with the authorized payment provider. Jeeker never stores or displays your bank account number on your public profile.\"\n- Strict marketplace facts:\n  * \"No fees deducted from worker pay: Client pays 15% platform fee on top (e.g. R1,000 worker pay + R150 fee = R1,150 client total).\"\n  * \"Payment collection and worker payout are separate stages: Client pays only AFTER confirming completion. Payout provider processes transfers as a separate subsequent stage.\"\n  * \"No wallet or escrow: Funds do not sit in a Jeeker balance or digital wallet.\"\n  * \"No named bank or guaranteed payout date.\"\n- Support link: \"Have questions about payout setup? Chat with Jeeker support.\"\n- Clean layout, naturally scrollable, compact and professional.",
+          "width": "780",
+          "height": "3112",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "WK-12",
+      "group": "WK",
+      "title": "Invitations",
+      "description": "Lists replacement invitations and shows each date's terms, response and final outcome. Lets the worker accept or decline privately. Acceptance means interest in that date; the worker is hired only after client confirmation. The same surface can later support rehire invitations.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/WK-12-mobile.png",
+          "html": "stitch/screens/WK-12-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/cdbaa0cbd365423b9ed3477b4ed219a2",
+          "source_batch": "batch-recovery-worker-support-3.json",
+          "source_prompt": "Create mobile screen titled \"WK-12 Invitations\" for Jeeker.\nVisual style:\n- Background: Warm light #F7F7F2 canvas. Primary accent: cobalt #2447E8. Dark readable text: near-black #182021. Subtle citrus accent #E3EF8D for informative chips.\n- Rounded corners 12px, crisp 1px borders, generous spacing, 48px touch targets, compact Plus Jakarta Sans headings, 16px DM Sans body. Avoid repetitive stacked card clones.\n- Top bar: back button or tab context, screen title \"Gig invitations\", screen badge \"WK-12\", notification bell.\n- Tabs / Filter chips: \"Pending (1)\", \"Accepted (1)\", \"Declined (1)\".\nContent and product facts:\n- Explanatory banner at top: \"Replacement invitations: Clients needing a replacement worker can send direct invitations. Accepting an invitation expresses your interest in that date. You are hired only after client review and confirmation. Exact address unlocks only once hire is confirmed.\"\n- Also includes a discreet note: \"Direct rehire invitations across newly published dates will also appear on this surface in a future update.\"\n- Card 1 (Pending Replacement Invite):\n  * Tag: \"Replacement invite · Pending response\" (citrus #E3EF8D or clean pill)\n  * Job: \"DJ at a birthday party\"\n  * Client: \"Lindiwe M. · Rosebank (Approximate area)\"\n  * Schedule: \"Sat 12 Dec 2026 · 17:00–21:00 (4 hrs)\"\n  * Agreed worker pay: \"R1,000\" (with footnote: \"Client pays 15% fee on top = R1,150 total. Zero deductions from worker pay.\")\n  * Client note: \"Looking for an Amapiano DJ with own controller. Soundcheck included within booked hours.\"\n  * Action buttons (side by side or clear row, 48px target):\n    - \"Accept invitation\" (solid cobalt #2447E8)\n    - \"Decline privately\" (outline / neutral button)\n  * Clarification helper: \"Declining is private. The client is not informed of your other schedule.\"\n- Card 2 (Accepted · Awaiting client confirmation):\n  * \"Event assistant & runner\" · Kagiso T. · Braamfontein · Sat 19 Dec · 13:00–18:00 · R750 agreed pay.\n  * Status: \"Accepted by you · Awaiting client confirmation. You are officially booked only when client confirms hire.\"\n- Card 3 (Declined / Resolved):\n  * \"Sound setup · Pretoria Central\" · Sun 20 Dec · Status: \"Declined privately\".\n- Bottom worker navigation bar:\n  * Tabs: Find work, Applications, My work, Profile (with Applications active).\n- Strict constraints: No escrow, no deposit, no wallet, no guaranteed hire upon accept, no verified badges. Exact address hidden.",
+          "width": "780",
+          "height": "2870",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "CL-01",
+      "group": "CL",
+      "title": "My hiring",
+      "description": "Summarises the client's postings and work needing attention, such as new applicants, upcoming bookings, completion requests and unpaid completed work. Offers a clear starting point for posting another job.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/CL-01-mobile.png",
+          "html": "stitch/screens/CL-01-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/94fa3df022c14d949cb5db546f84b1d9",
+          "source_batch": "batch-recovery-client-1.json",
+          "source_prompt": "Mobile UI for Jeeker, titled \"CL-01 My hiring\".\nRole: Client Mode.\nTop header: Jeeker logo in lower-case bold cobalt, role indicator pill \"Client Mode\", notification bell icon and location pill \"Johannesburg\".\nSub-header: \"My hiring\" with subtitle \"Postings, applicant reviews, and booking management\".\nPrimary CTA button: \"+ Post a job\" in vibrant cobalt #2447E8 with 12px rounded corners and 48px height.\n\nSections:\n1. \"Needs attention\" section (2 items requiring client action):\n   - Card 1: Completion sign-off & payment pending. \"DJ at a birthday party\" • Sat 12 Dec 2026. Worker: Thando Mokoena. Status tag: \"Completion requested\". Detail: \"Worker marked gig completed at 21:05. Review work and confirm to trigger payment collection.\" Breakdown preview: R1,000 agreed pay + R150 client fee (15%) = R1,150 total. Primary button: \"Review completion & pay\" (cobalt).\n   - Card 2: New candidates waiting review. \"DJ at a birthday party\" • Spot 2 of 2 open. \"4 applicants waiting review\" (e.g. Kagiso T., Lerato S., Sibusiso D.). Secondary action button: \"Review applicants\".\n\n2. \"Active postings\" section (2 active listings):\n   - Posting 1: \"DJ at a birthday party\" • Rosebank, Johannesburg • Sat 12 Dec 2026 17:00–21:00. Status pill: \"Active\". Staffing progress: \"1 of 2 spots filled\" (progress bar 50%). Agreed rate: \"R1,000 / worker\". Actions to manage posting.\n   - Posting 2: \"End-of-lease apartment cleaning\" • Melville, Johannesburg • Sun 13 Dec 2026 09:00–12:00. Status pill: \"Booking confirmed\". Staffing: \"1 of 1 spot filled\" (100%). Agreed rate: \"R350 / worker\".\n\n3. Transparent Payment Principle banner:\n   - \"How payment works on Jeeker\": \"Clients pay only AFTER confirming completion. 15% platform fee is added on top. Zero upfront deposits or escrow lockups. Payout to worker is a separate subsequent step.\"\n\nBottom navigation bar: Exactly 3 tabs for Client Mode: \"My hiring\" (active, cobalt indicator), \"Updates\" (icon bell/chat), \"Profile\" (icon person).\nStyle: Warm light background #F7F7F2, clean borders, 12px corners, dark #182021 text, no escrow, no ratings, no verified badges.",
+          "width": "780",
+          "height": "3268",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "CL-02",
+      "group": "CL",
+      "title": "Create a job",
+      "description": "Collects the work description, category, required skills, city/area, private meeting details, fixed pay per worker and number of workers needed per date. Supports a one-time date or a bounded weekly series. Can use several form steps while remaining one logical screen.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/CL-02-mobile.png",
+          "html": "stitch/screens/CL-02-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/b4772e6fad3a4c9d9ba0c170f7437b9a",
+          "source_batch": "batch-recovery-client-1.json",
+          "source_prompt": "Mobile UI for Jeeker, titled \"CL-02 Create a job\".\nRole: Client Mode.\nTop navigation: Back arrow icon, title \"Post a job\", step indicator \"Step 1 of 3: Job setup\".\nForm flow on a single naturally scrollable page organized in logical numbered cards with 12px rounded corners on warm #F7F7F2 canvas:\n\nSection 1: Basic Details\n- Job title input field: \"DJ at a birthday party\" (prefilled or placeholder \"e.g. DJ at a birthday party\")\n- Primary category selector pills: \"DJ & Sound\" (selected), \"Event Setup\", \"Cleaning\", \"Hospitality\"\n- Required skills / gear tags: \"Pioneer Rekordbox\", \"Live mixing\", \"Amapiano & Deep House\" with \"+ Add skill tag\"\n- Job description textarea: \"Looking for an Amapiano DJ with own controller for a private birthday party. Soundcheck and setup are included within the posted hours.\" Note: \"Workers review this description before applying. State all equipment and music requirements clearly.\"\n\nSection 2: Location & Schedule\n- City / Metro selector: Johannesburg, Gauteng (with dropdown indicator for all South African cities)\n- Suburb / Approximate area input: \"Rosebank\" with label \"Public approximate area (shown to nearby workers to calculate travel)\"\n- Exact address & arrival notes: \"14 Oxford Rd, Rosebank. Access via garden gate.\" Lock icon note: \"Private: Exact address is unlocked ONLY to confirmed hired workers while booking is active. Never shown publicly.\"\n- Schedule type toggle: \"One-time date\" (selected) vs \"Bounded weekly series\"\n- Shift Date: Sat 12 Dec 2026\n- Shift Hours: 17:00 – 21:00 (4 hours)\n- Notice: \"Setup and soundcheck must be included within the posted hours.\"\n\nSection 3: Staffing & Worker Pay\n- Number of workers needed for this date: Stepper control [-] 2 workers [+] (labeled \"Clients hire up to chosen number per date. Each worker has an independent booking agreement.\")\n- Agreed pay per worker (ZAR): Fixed input \"R 1,000\" (Clear note: \"Fixed worker pay. No hourly billing or guessing.\")\n- Transparent cost calculation preview box:\n  - Worker pay: R1,000 per worker\n  - Jeeker platform fee: 15% (R150 per worker, paid on top by client)\n  - Total per worker: R1,150\n  - Maximum commitment for 2 workers: R2,300\n  - Notice: \"No deposit or prepayment. You are charged only after you confirm satisfactory completion.\"\n\nFooter action: Fixed/bottom-docked button \"Continue to review\" (Cobalt #2447E8, 48px height, 12px rounded) + text \"You can review and make changes before publishing.\"\nNo escrow, no ratings, strictly ZAR.",
+          "width": "780",
+          "height": "4464",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "CL-03",
+      "group": "CL",
+      "title": "Review and publish job",
+      "description": "Shows the complete posting and every proposed date before publication. Itemises worker pay, the 15% client fee, total per worker and maximum cost at full staffing for each date. Makes clear that published material terms are fixed.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/CL-03-mobile.png",
+          "html": "stitch/screens/CL-03-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/953dab470766429c82a4d0578737cc56",
+          "source_batch": "batch-recovery-client-1.json",
+          "source_prompt": "Mobile UI for Jeeker, titled \"CL-03 Review and publish job\".\nRole: Client Mode.\nTop navigation: Back arrow \"Edit details\", title \"Review posting\", tag \"CL-03\".\nHeader: \"Review and publish job\" with subtext \"Review your gig details and proposed dates before publishing. Material terms are fixed once published.\"\n\nClean structured layout on warm #F7F7F2 canvas:\n\n1. Job Summary Card:\n   - Category pill \"DJ & Sound\" • Location \"Rosebank, Johannesburg (Approximate)\"\n   - Title: \"DJ at a birthday party\"\n   - Date & Hours: Sat 12 Dec 2026 • 17:00–21:00 (4 hrs)\n   - Staff allocation: \"2 workers per date\"\n   - Required skills & gear:\n     ✓ Own DJ deck / controller with RCA/XLR outputs\n     ✓ Amapiano & Deep House curation playlist capability\n     ✓ Sound check & setup included within scheduled hours\n   - Exact Address box (with lock icon): \"14 Oxford Rd, Rosebank\" (Hidden from applicants until hire is confirmed).\n\n2. Cost Per Worker Breakdown Card:\n   - Agreed worker pay: R1,000\n   - Jeeker client fee (15% added on top): R150\n   - Total per worker: R1,150\n   - Highlight box (Citrus accent #E3EF8D / soft yellow tint):\n     - Maximum commitment for this date (2 workers): R2,300 (2 × R1,150)\n     - Explanatory note: \"No funds are charged or held at publication. Each worker is paid individually upon client confirmation of work.\"\n\n3. Strict Material Terms & Independent Hires Policy Note:\n   - \"Independent bookings per worker: Each worker accepts or declines independently. You review and confirm each hire separately.\"\n   - \"Fixed terms lock: Material terms (pay rate, shift hours, and core tasks) cannot be altered once workers apply or are hired.\"\n   - \"Payment terms: Client pays only AFTER confirming completion. Payment collection and worker payout are separate steps.\"\n\nFooter Primary Action:\n- Primary button: \"Publish job posting\" (Cobalt #2447E8, 48px height, 12px rounded corners)\n- Secondary action: \"Save as draft\"\n- Terms agreement caption: \"By publishing, you agree to Jeeker's posting terms and community guidelines.\"\nStyle: Warm light #F7F7F2 background, 12px radius, dark #182021 typography, cobalt #2447E8 accents, crisp non-gradient surfaces, comfortable spacing and mobile scroll.",
+          "width": "780",
+          "height": "3262",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "CL-04",
+      "group": "CL",
+      "title": "Manage posting",
+      "description": "Shows the published terms and all dates belonging to a posting. Summarises staffing and booking progress per date, including recurring work. Keeps private meeting details available to the owner without suggesting that published terms can be freely edited.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "CL-05",
+      "group": "CL",
+      "title": "Manage job date",
+      "description": "Focuses on one date's worker cap, filled/open places, applicants and hired workers. Makes each worker's booking status visible. Closing applications stops further intake without cancelling already hired workers or other dates.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "CL-06",
+      "group": "CL",
+      "title": "Review applicants",
+      "description": "Presents applicants in switchable swipe and compact-list views with the same shortlist, pass, undo and profile controls. Shows relevant evidence and optional AI comparisons with unknowns clearly identified. Every applicant remains available for manual review, and hiring needs an explicit confirmation.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "MOBILE",
+          "label": "Mobile",
+          "image": "stitch/screens/CL-06-mobile.png",
+          "html": "stitch/screens/CL-06-mobile.html",
+          "stitch_name": "projects/13730198092916696104/screens/1f0ed9a936854c6d8fea359bd92fe35f",
+          "source_batch": "batch-z-core-final.json",
+          "source_prompt": "Apply these specific corrections to CL-06:\n1. Header tag: Update header status badge to '1 of 2 workers hired' (replacing '1 of 2 places filled').\n2. Add a prominent, clearly visible 'View profile' link / action button alongside candidate card for Thando Mokoena (e.g. in the top header of the candidate card next to name/location or as an action button).\n3. Qualification provenance: Mark the qualification 'Certificate in Audio Production (Soul Candi Institute)' strictly as 'Self-declared' (no verified badge, no independent check performed). Note: 'Self-declared credential · Not independently checked'.\n4. Candidate actions: Keep Pass, Undo, and Shortlist buttons clearly distinct from 'Review hire (Thando Mokoena)' and explicit hire confirmation.\n5. AI requirement note: strictly explains job-related evidence only (e.g., 'Matches stated DJ controller and Amapiano equipment requirements'). NO score, match percentage, ranking, age, gender, or photo suitability ranking.\n6. Remove any verified ID badges, wallet, escrow, or guarantee claims. Keep warm-light/cobalt/citrus style and mobile layout.",
+          "width": "780",
+          "height": "2368",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "CL-07",
+      "group": "CL",
+      "title": "Worker booking details",
+      "description": "Shows the client's agreement with one selected worker for one date, including pay, fee and progress. Lets the client confirm requested completion, cancel where permitted or raise an issue. Managing one worker does not change the other workers' bookings.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "CL-08",
+      "group": "CL",
+      "title": "Review payment",
+      "description": "Shows the completed worker's payable amount, client fee and final total before starting hosted checkout. Explains a support-approved adjustment where applicable. Includes processing, failed and already-collected states so the client can recover safely from an interrupted payment.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "CL-09",
+      "group": "CL",
+      "title": "Receipt and refund progress",
+      "description": "Displays the itemised receipt only after collection is confirmed. Shows requested remedies and any approved refund's work/fee split and progress. A refund request, an accepted provider operation and a confirmed refund have distinct labels.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "CL-10",
+      "group": "CL",
+      "title": "Find a replacement",
+      "description": "Shows a cancelled worker's vacant place and eligible interested shortlisted applicants for that date. Lets the client send invitations, review responses and confirm one replacement against current capacity. Other invitees see when that place has been filled.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "AD-01",
+      "group": "AD",
+      "title": "Support queue",
+      "description": "Lists questions and reports from both clients and workers with type, age and open/resolved status. Helps staff identify cases needing a reply and distinguish general questions from booking, safety and payment issues.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-01-desktop.png",
+          "html": "stitch/screens/AD-01-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/850386440cef42c39b7177d79f04666b",
+          "source_batch": "batch-recovery-admin-support-1.json",
+          "source_prompt": "Desktop admin screen for Jeeker Ops South Africa.\nTitle: \"AD-01 Support queue\"\nVisual Style: Warm light background #F7F7F2, cobalt #2447E8 primary actions, near-black #182021 text, restrained citrus #E3EF8D accents for informational highlights, 12px corners, generous spacing, 48px touch/click targets, compact Plus Jakarta Sans headings, 16px DM Sans body. No glassmorphism, no flashy gradient KPI dashboard tiles. Calm operational workspace with readable columns and details.\n\nSidebar & Header Layout:\n- Persistent left sidebar (Jeeker Ops / SA Workspace): Tabs for Support (active), Members, Jobs, Applications, Bookings, Payment delays, Refunds, Moderation. Footer with Settings, Logout.\n- Top navigation bar: \"Jeeker Admin\", universal ticket/member/booking search input on left, \"Staff Status: Online\" indicator, notifications icon, help icon, officer Sipho Ndlovu (Tier-2 Operations avatar).\n\nMain Workspace Content:\n- Page Header:\n  - Title: \"AD-01 Support queue\" with a subtle badge \"OPERATIONAL CONSOLE\"\n  - Operational explanation: \"Inquiries, disputes, and incident reports from clients and workers across South Africa. Helps staff identify cases needing a reply and distinguish general inquiries from booking, safety, and payment issues.\"\n  - Critical Policy Notice Banner: \"Notice: Resolving a support case answers the member inquiry and records an audit log. It does not automatically alter booking contracts or execute financial disbursements.\"\n\n- Filter & View Toolbar:\n  - Status tabs: All (18), Open / Action needed (7) [active/highlighted], Under review (4), Awaiting provider (3), Resolved (44).\n  - Issue category filter dropdown: \"All types\" (Options: All types, General question, Booking inquiry, Payment delay, Safety / Conduct concern).\n  - Quick Search bar within queue: \"Search ticket #, member name, email or gig ID...\".\n\n- Calm Operational Table (Readable, spacious, clear borders, no dense clutter):\n  Columns:\n  1. Case ID (monospace link e.g. #JK-4821)\n  2. Type (Badge: Payment delay [citrus/amber tint], Booking inquiry [neutral grey], Safety / Conduct [soft red tag], General question [soft blue])\n  3. Reporter (Name and role badge: Thando Mokoena [Worker], Lindiwe M. [Client], Kagiso T. [Worker], Sipho K. [Client], Naledi D. [Worker])\n  4. Subject & Summary (Clear plain language, e.g. \"Payout pending after client completion on DJ gig #JK-88219\", \"Need to verify soundcheck hours included in shift terms for Rosebank\", \"Report regarding Melville apartment cleaning location access\", \"Explaining 15% platform fee calculation on R1,000 agreed worker pay\", \"Updating audio qualification documents and self-declared gear\")\n  5. Age / SLA (e.g. \"4 hrs ago\", \"7 hrs ago\", \"1 day ago\", \"2 days ago\", \"3 days ago\")\n  6. Priority (Badge: Medium, Low, High, Low, Low)\n  7. Status & Action: Status pill (\"Awaiting staff reply\", \"Open\", \"Under review\", \"Resolved\") with a clean button: \"Open Case\" or \"Inspect\".\n\n  Specific Rows (realistic Jeeker data):\n  - Row 1 (Highlight / Action needed): #JK-4821 | Payment delay | Thando Mokoena (Worker) | \"Payout pending after client completion on DJ gig #JK-88219 (Rosebank)\" | 4 hrs ago | Medium | \"Awaiting staff reply\" | [Open Case]\n  - Row 2: #JK-4820 | Booking inquiry | Lindiwe M. (Client) | \"Need to verify soundcheck hours included in shift terms for Rosebank gig\" | 7 hrs ago | Low | \"Open\" | [Open Case]\n  - Row 3: #JK-4818 | Safety / Conduct | Kagiso T. (Worker) | \"Report regarding Melville apartment cleaning location access issue\" | 1 day ago | High | \"Under review\" | [Open Case]\n  - Row 4: #JK-4814 | Payment inquiry | Sipho K. (Client) | \"Explaining 15% platform fee calculation on R1,000 agreed worker pay\" | 2 days ago | Low | \"Resolved\" | [View Transcript]\n  - Row 5: #JK-4809 | General question | Naledi D. (Worker) | \"Updating audio qualification documents and self-declared gear\" | 3 days ago | Low | \"Resolved\" | [View Transcript]\n\n- Operational Queue Summary strip (calm, grounded metadata, NOT KPI marketing graphs):\n  - Pagination: \"Showing 1 to 5 of 18 tickets\" with Prev/Next buttons.\n  - Informational SLA footer strip: \"Standard First Reply Target: < 4 Hours · Direct South African operations staff available 07:00 – 21:00 SAST. Support threads are strictly private between reporter and Jeeker staff.\"",
+          "width": "2560",
+          "height": "2048",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-02",
+      "group": "AD",
+      "title": "Support case",
+      "description": "Shows the report, authorised conversation and relevant context. Lets staff reply and record a reasoned resolution with their identity and time. Resolving the conversation does not itself change a booking or move money.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-02-desktop.png",
+          "html": "stitch/screens/AD-02-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/d89a770befcb4823b62dd4cde37706f0",
+          "source_batch": "batch-recovery-admin-support-1.json",
+          "source_prompt": "Desktop admin screen for Jeeker Ops South Africa.\nTitle: \"AD-02 Support case\"\nVisual Style: Warm light background #F7F7F2, cobalt #2447E8 primary actions, near-black #182021 text, restrained citrus #E3EF8D accents for status pills and highlights, 12px corners, generous spacing, 48px targets, compact Plus Jakarta Sans headings, 16px DM Sans body. No glassmorphism, no marketing tiles.\n\nSidebar & Header Layout:\n- Persistent left sidebar: Support (active), Members, Jobs, Applications, Bookings, Payment delays, Refunds, Moderation. Bottom: Settings, Logout.\n- Top bar: Breadcrumb \"Support queue > Case #JK-4821\", Search bar, \"Staff Status: Online\", notifications, Sipho Ndlovu (Tier-2 Operations).\n\nMain Workspace Content (Two-Column Layout: Left Case Thread & Resolution, Right Scoped Booking Context):\n- Case Header:\n  - Title: \"AD-02 Support case #JK-4821\" with status pills: \"Open · Worker inquiry\" and \"Awaiting staff reply\"\n  - Reporter info: \"Reported by Thando Mokoena (Worker) · Johannesburg · Case opened 13 Dec 2026 09:15\"\n  - Escalation / Tagging actions top right: \"Escalate\", \"Tag\"\n  - Important operational rule banner: \"Operational guideline: Resolving this conversation documents staff guidance and closes the operational inquiry ticket. It does not alter active booking commitments or trigger financial disbursement.\"\n\n- Left Column (Thread & Staff Reply / Resolution):\n  - Authorized Communication Thread (Private reporter/admin only):\n    - Message 1 (Thando Mokoena - Worker, 13 Dec 2026 09:15):\n      \"Hi support, the client confirmed completion yesterday evening at 21:12, but my status shows payout pending. Just want to confirm if any further input is needed from my side?\"\n    - Message 2 (Jeeker Support - Staff, 13 Dec 2026 10:40):\n      \"Hello Thando, thanks for reaching out. No further action is required from you. Once the client confirms completion, Jeeker collects client payment and provider payout is processed as a separate subsequent stage. You will see the status update once the payment provider confirms disbursement.\"\n  - Staff Reply & Resolution Box:\n    - Textarea with draft staff message: \"The payment provider processing run is queued for standard daily settlement. Your completed booking #JK-88219 is confirmed without discrepancies and funds will disburse automatically. No additional submission is required.\"\n    - Resolution Checkbox: \"[X] Resolve case with this response\"\n    - Reason dropdown: \"Informational guidance provided\" (options: Informational guidance provided, Booking policy clarified, Technical assistance provided, Escalated to payout specialist).\n    - Staff Identity Stamp: \"Recorded by Staff ID: #ADM-084 (Sipho Ndlovu) · Timestamped UTC+2\"\n    - Action buttons: Primary Cobalt button \"Send reply & resolve case\" and secondary outline button \"Send reply without resolving\".\n\n- Right Column (Operational Context & Booking Audit):\n  - Scoped Data Boundary card: \"Private Thread · No booking counterparts have access to this communication.\"\n  - Related Booking Reference:\n    - Booking ID: #JK-88219 [Inspect link]\n    - Gig title: \"DJ at a birthday party\"\n    - Date & Hours: Sat 12 Dec 2026, 17:00–21:00 (4.0 hrs scheduled)\n    - Location: Rosebank approximate area (South Africa)\n    - Financial Ledger:\n      - Agreed worker pay: R1,000 (Fixed)\n      - Client fee (15% on top): R150\n      - Total billed to client: R1,150\n    - Milestone Statuses:\n      - Completion requested by worker: 12 Dec 2026 21:05\n      - Completion confirmed by client (Lindiwe M.): 12 Dec 2026 21:12\n      - Client payment collected: 12 Dec 2026 21:20\n      - Provider payout status: Pending provider batch disbursement (Unselected licensed provider)\n  - Reporter Profile Snapshot:\n    - Member: Thando Mokoena (Worker) · Johannesburg\n    - Account status: Active · New to Jeeker (No ratings or rating percentages)\n    - Verification badges: Zero verified badges (Self-declared qualifications only)\n  - Policy Governance reference: \"Client pays post-completion, separate payout stage. Disbursements occur sequentially following settlement verification by designated payment processing rails.\"",
+          "width": "2560",
+          "height": "3330",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-03",
+      "group": "AD",
+      "title": "Member directory",
+      "description": "Finds accounts across the marketplace using the permitted operational fields. Shows whether each account has client, worker or admin membership. Does not display authentication or payment credentials.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-03-desktop.png",
+          "html": "stitch/screens/AD-03-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/c7bcb736488d439e8ac504fd9a9ef5e1",
+          "source_batch": "batch-recovery-admin-support-1.json",
+          "source_prompt": "Desktop admin screen for Jeeker Ops South Africa.\nTitle: \"AD-03 Member directory\"\nVisual Style: Warm light background #F7F7F2, cobalt #2447E8 primary actions, near-black #182021 text, restrained citrus #E3EF8D badges and highlights, 12px corners, generous spacing, 48px click targets, compact Plus Jakarta Sans headings, 16px DM Sans body. No glassmorphism, no flashy marketing tiles.\n\nSidebar & Header Layout:\n- Persistent left sidebar: Support, Members (active), Jobs, Applications, Bookings, Payment delays, Refunds, Moderation. Bottom: Settings, Logout.\n- Top bar: \"Jeeker Admin\", universal search input, \"Staff Status: Online\", notifications, officer Sipho Ndlovu (Tier-2 Operations).\n\nMain Workspace Content:\n- Page Header:\n  - Title: \"AD-03 Member directory\"\n  - Operational subtitle: \"Search and review marketplace accounts using permitted operational fields. Shows client, worker, or administrative membership. Direct credential and banking views are restricted.\"\n  - Strict Governance Notice Banner: \"Strict Governance Notice: Member directory displays permitted operational identifiers only. Staff cannot impersonate members, view passwords/auth tokens, inspect bank account digits, or grant administrative privileges. Admin roles cannot be assigned through directory tools.\"\n\n- Operational Search & Filter Toolbar:\n  - Search input: \"Search by full name, member ID, or registered city...\"\n  - Membership Role filter tabs/pills: All memberships (1,420) [active], Worker only (890), Client only (480), Dual client/worker (48), Admin staff (2 - strictly provisioned by system administrators).\n  - City / Region filter dropdown: \"All South African metros\" (Johannesburg, Cape Town, Durban, Pretoria, Gqeberha).\n  - Account State filter: \"All account states\" (Active, Suspended, Under review).\n  - Actions on right: Secondary button \"Export Audit View\", Primary button \"Sync Directory\".\n\n- Calm Operational Table (Readable, spacious, strict data protection):\n  Columns:\n  1. Member ID (Monospace #MEM-0914)\n  2. Name (Full legal / display name e.g. Thando Mokoena)\n  3. Memberships (Role pills: Worker [citrus pill], Client [neutral outline pill], Worker & Client [dual pill], Admin staff [specialist dark badge])\n  4. City / Metro (e.g. Johannesburg, Gauteng; Pretoria, Gauteng; Durban, KZN; Cape Town, Western Cape)\n  5. Joined (e.g. Nov 2026, Oct 2025, Aug 2026, Dec 2026)\n  6. Active Gigs / Postings (e.g. \"1 completed\", \"1 posted (1 confirmed hire)\", \"2 completed\", \"0 active\", \"0 (New to Jeeker)\")\n  7. Account State (Active green dot pill)\n  8. Action (Button: \"Inspect record ->\")\n\n  Specific Realistic Records:\n  - Row 1: #MEM-0914 | Thando Mokoena | [Worker (Primary)] | Johannesburg, Gauteng | Nov 2026 | 1 completed | Active | [Inspect record]\n  - Row 2: #MEM-0432 | Lindiwe M. | [Client] | Johannesburg, Gauteng | Oct 2025 | 1 posted (1 confirmed hire) | Active | [Inspect record]\n  - Row 3: #MEM-1108 | Kagiso T. | [Worker & Client] | Johannesburg, Gauteng | Aug 2026 | 2 completed | Active | [Inspect record]\n  - Row 4: #MEM-0284 | Sipho K. | [Client] | Pretoria, Gauteng | Jul 2026 | 0 active | Active | [Inspect record]\n  - Row 5: #MEM-1901 | Naledi D. | [Worker] | Durban, KwaZulu-Natal | Dec 2026 | 0 (New to Jeeker) | Active | [Inspect record]\n\n- Bottom Summary & Data Protection Card:\n  - Pagination: \"Showing 1 – 5 of 1,420 verified marketplace records\" with [1] [2] [3] ... [284] Next buttons.\n  - Three calm operational audit cards:\n    - Card 1: Active Hustlers (Workers): 890 (62.6% of verified accounts)\n    - Card 2: Hiring Clients: 480 (33.8% of verified accounts)\n    - Card 3: Compliance Redactions: 100% Enforced (Zero payment or authentication credentials displayed in administrative directory view per POPIA guidelines)\n  - Footer compliance note: \"Jeeker Admin Console · System Release 2026.4 · Operational Zone: ZA-North (JHB) · Session authenticated under ISO-27001 operational review standard.\"",
+          "width": "2560",
+          "height": "2778",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-04",
+      "group": "AD",
+      "title": "Member record",
+      "description": "Presents one member's allowed account, profile and marketplace information for investigation. Keeps operational inspection distinct from the public-facing worker profile. Staff cannot use it to impersonate the member or grant themselves a role.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-04-desktop.png",
+          "html": "stitch/screens/AD-04-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/acf54991872e48f297c05d07aa0a7cb8",
+          "source_batch": "batch-recovery-admin-support-2.json",
+          "source_prompt": "Desktop Admin screen AD-04 Member record for Jeeker Ops back-office.\nTitle: 'AD-04 Member record'.\nVisual theme & tokens:\n- Background: #F7F7F2 (warm light)\n- Primary/Action: Cobalt blue #2447E8\n- Text: Near-black #182021, muted #535E60, borders #E5E5DC or #DCE4E5\n- Restrained citrus accent: #E3EF8D / #DBE786\n- Typography: Plus Jakarta Sans for headings, DM Sans for body text (14-16px readable)\n- Layout: Fixed desktop sidebar w-64 with Jeeker Ops branding, SA Workspace, tabs: Support, Members (ACTIVE), Jobs, Applications, Bookings, Payment delays, Refunds, Moderation, and Settings/Logout at bottom.\n- Top bar with Jeeker Admin, search input, staff status online indicator, Sipho Ndlovu (Tier-2 Ops).\n\nMain Content for AD-04 Member record:\n- Breadcrumb: Members / Member record #MEM-0914 (Thando Mokoena)\n- Screen Header: 'AD-04 Member record' with tags 'Member ID: #MEM-0914', 'Account state: Active', 'Registered: Johannesburg, Gauteng'.\n- Strict Operational Governance Notice: 'Operational Inspection Boundary: Displays permitted operational records only. Staff cannot impersonate members, alter credentials, grant administrative privileges, or access unmasked banking details. Admin access is strictly provisioned by internal system administrators.'\n- Clean 2-column or structured calm workspace layout (not noisy dashboard tiles):\n  Column 1 (Left / Core Member Info):\n  - Account & Contact Profile:\n    * Full legal / display name: Thando Mokoena\n    * Contact email: thando.m@example.co.za (Operational ID)\n    * Primary metro: Johannesburg, Gauteng (Travel radius limit: 25 km)\n    * Enabled marketplace roles: Find work (Primary) & Hire people (Dual role configured)\n    * Joined: Nov 2026\n  - Self-declared Profile & Evidence on file:\n    * Category: DJ & Sound (Primary), Event setup, Cleaning\n    * Self-declared credentials: 'Certificate in Audio Production (Soul Candi Institute, 2024)' - Explicit label: 'Self-declared by worker · Not independently checked with institution records'.\n    * Declared hardware: Pioneer DDJ-FLX4 controller, headphones (Self-declared).\n    * Work sample: 'Live set at Maboneng Rooftop (Nov 2026)' - Self-uploaded audio sample (Unverified provenance).\n    * Verification status: 'Zero verified badges assigned' (No independent check requested or recorded).\n  - Completed Work History on file:\n    * Discloses strictly: 'DJ at a birthday party (Dec 2026)' — note explaining: 'Public profile history discloses only job title and completion month. Client identity, venue address, and financial amounts are protected.'\n\n  Column 2 (Right / Financial, Booking & Support Context):\n  - Financial & Settlement State:\n    * Provider onboarding status: 'Hosted provider account intake completed' (Payment provider has not confirmed payout release for recent gig).\n    * Banking credentials: '[Masked / Protected - Not accessible to operations staff]'\n    * Balances: 'Non-custodial architecture — No platform wallet, escrow balance, or stored funds held.'\n    * Recent booking reconciliation: '#JK-88219 (DJ at a birthday party, Rosebank) · Worker pay: R1,000 agreed (Client billed R1,150 incl. 15% platform fee) · Payout status: Payout pending (Provider processing batch)'.\n  - Support & Ticket Activity:\n    * Case #JK-4821: 'Question on payout stage after client completion' (Resolved informational guidance)\n    * Link to open full case in Support console.\n  - Staff Audit & Actions:\n    * Audit log timestamp: 'Inspected by Sipho Ndlovu (Tier-2 Ops) on 13 Dec 2026 14:22 SAST'\n    * Action buttons: 'Flag for moderation review' (Secondary outline), 'Add staff investigation note' (Secondary outline), 'Request proof of credential' (Secondary button). Note: 'Staff cannot impersonate or execute direct payments.'\n\nSpacious, meticulous table/panel styling with 12px corners, clean borders, generous whitespace, legible text.",
+          "width": "2560",
+          "height": "2856",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-05",
+      "group": "AD",
+      "title": "Jobs and dates explorer",
+      "description": "Searches published jobs and their individual dates across clients and cities. Shows terms, capacity, intake status and staffing context to help explain a booking or hiring problem.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-05-desktop.png",
+          "html": "stitch/screens/AD-05-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/63b8b74b81414b3f8b3c0b5821e74652",
+          "source_batch": "batch-recovery-admin-support-2.json",
+          "source_prompt": "Desktop Admin screen AD-05 Jobs and dates explorer for Jeeker Ops back-office.\nTitle: 'AD-05 Jobs and dates explorer'.\nVisual theme & tokens:\n- Background: #F7F7F2 (warm light)\n- Primary/Action: Cobalt blue #2447E8\n- Text: Near-black #182021, muted #535E60, borders #E5E5DC or #DCE4E5\n- Restrained citrus accent: #E3EF8D / #DBE786\n- Typography: Plus Jakarta Sans for headings, DM Sans for body text\n- Layout: Fixed desktop sidebar w-64 with Jeeker Ops branding, SA Workspace, tabs: Support, Members, Jobs (ACTIVE), Applications, Bookings, Payment delays, Refunds, Moderation, and Settings/Logout at bottom.\n- Top bar with Jeeker Admin, search, staff status online, Sipho Ndlovu profile.\n\nMain Content for AD-05 Jobs and dates explorer:\n- Breadcrumb: Field Operations / Jobs and dates explorer\n- Header: 'AD-05 Jobs and dates explorer' with subtitle: 'Investigate published job postings and their independent shift dates across South African cities. Helps staff diagnose staffing capacity, application intake, and booking status without exposing private venue addresses.'\n- Operational Boundary Notice: 'Independent Date & Capacity Model: Each shift date operates on its own staffing quota. Clients hire up to their chosen number of workers per date under independent booking agreements. Exact street addresses remain hidden until a specific worker hire is confirmed and active.'\n- Search & Filter Bar:\n  * Search input: 'Search by job title, job ref, client name, suburb...'\n  * Dropdowns: 'City: All Metros (Johannesburg, Cape Town, Durban, Pretoria, Gqeberha)', 'Work Category: All Categories', 'Shift Status: All Statuses (Receiving applications, Staffing full, Completed)'\n  * Filter chips: 'All shifts (18)', 'Open for applications (8)', 'Fully staffed (6)', 'Completed shifts (4)'\n- Calm Operational Data Table (Clear columns, not KPI cards):\n  Columns:\n  1. Job Ref & Title:\n     - #JOB-5102: DJ at a birthday party (DJ & Sound)\n     - #JOB-5105: Sound tech for acoustic evening (Event setup & Sound)\n     - #JOB-5110: Event assistant & runner (Hospitality & Logistics)\n     - #JOB-5088: End-of-lease apartment cleaning (Cleaning)\n     - #JOB-5124: Acoustic set & sound setup (DJ & Sound)\n  2. Shift Date & Hours:\n     - Sat 12 Dec 2026 · 17:00–21:00 (4 hrs)\n     - Fri 18 Dec 2026 · 18:00–22:00 (4 hrs)\n     - Sat 19 Dec 2026 · 13:00–18:00 (5 hrs)\n     - Sun 13 Dec 2026 · 09:00–12:00 (3 hrs)\n     - Sat 19 Dec 2026 · 17:00–21:00 (4 hrs)\n  3. Client & Area:\n     - Lindiwe M. · Rosebank approximate area (Johannesburg)\n     - Sipho K. · Braamfontein approximate area (Johannesburg)\n     - Kagiso T. · Braamfontein approximate area (Johannesburg)\n     - Sipho K. · Melville approximate area (Johannesburg)\n     - Lindiwe M. · Rosebank approximate area (Johannesburg)\n  4. Agreed Pay / Total:\n     - R1,000 / worker (Total client charge: R1,150 incl. 15% fee)\n     - R850 / worker (Total client charge: R977.50 incl. 15% fee)\n     - R750 / worker (Total client charge: R862.50 incl. 15% fee)\n     - R350 / worker (Total client charge: R402.50 incl. 15% fee)\n     - R1,000 / worker (Total client charge: R1,150 incl. 15% fee)\n  5. Staffing Capacity:\n     - '1 of 2 spots filled (50%)' · 1 spot open · 4 applicants waiting review\n     - '1 of 1 spot filled (100%)' · Fully staffed · 1 confirmed hire\n     - '0 of 2 spots filled (0%)' · 2 spots open · 3 applicants waiting review\n     - '1 of 1 spot filled (100%)' · Completed · Payout pending\n     - '0 of 1 spot filled (0%)' · 1 spot open · 2 applicants waiting review\n  6. Intake & Date Status:\n     - 'Applications open' (Citrus badge)\n     - 'Staffing locked' (Slate badge)\n     - 'Applications open' (Citrus badge)\n     - 'Completed shift' (Green badge)\n     - 'Applications open' (Citrus badge)\n  7. Actions:\n     - Button 'Inspect shift dates & capacity' (Cobalt text/link or clean button)\n\n- Inspection Sub-Panel / Selected Shift Snapshot:\n  Shows expanded details for selected #JOB-5102 (Sat 12 Dec 2026):\n  * Independent Hires: Spot 1 filled by Thando Mokoena (Agreed R1,000, completion confirmed 21:12, client payment collected, payout pending). Spot 2 open (4 applicants in queue).\n  * Address Protection: 'Exact venue address: 14 Oxford Rd, Rosebank (Disclosed solely to confirmed hired worker Thando Mokoena while booking is active. Hidden from other applicants).'\n  * Terms notice: 'Published terms are locked. Pay rate (R1,000 fixed) and 4-hour schedule cannot be altered once workers apply.'\n\nClean pagination and footer with ISO audit timestamp. No KPI blocks or glassmorphism.",
+          "width": "2560",
+          "height": "3504",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-06",
+      "group": "AD",
+      "title": "Applications explorer",
+      "description": "Shows permitted application and client-review records across job dates. Helps staff investigate missing applications or selection problems. Does not let staff shortlist or hire on behalf of a client.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-06-desktop.png",
+          "html": "stitch/screens/AD-06-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/a235c6446b294406a37c1d78957b80cb",
+          "source_batch": "batch-recovery-admin-support-2.json",
+          "source_prompt": "Desktop Admin screen AD-06 Applications explorer for Jeeker Ops back-office.\nTitle: 'AD-06 Applications explorer'.\nVisual theme & tokens:\n- Background: #F7F7F2 (warm light)\n- Primary/Action: Cobalt blue #2447E8\n- Text: Near-black #182021, muted #535E60, borders #E5E5DC or #DCE4E5\n- Restrained citrus accent: #E3EF8D / #DBE786\n- Typography: Plus Jakarta Sans for headings, DM Sans for body text\n- Layout: Fixed desktop sidebar w-64 with Jeeker Ops branding, SA Workspace, tabs: Support, Members, Jobs, Applications (ACTIVE), Bookings, Payment delays, Refunds, Moderation, and Settings/Logout at bottom.\n- Top bar with Jeeker Admin, search, staff status online, Sipho Ndlovu profile.\n\nMain Content for AD-06 Applications explorer:\n- Breadcrumb: Operations / Applications explorer\n- Header: 'AD-06 Applications explorer' with subtitle: 'Audit candidate application records and review stages across published shifts. Helps staff investigate submission inquiries, client review progress, or withdrawal reports.'\n- Strict Operational Governance Notice: 'Strict Operational Boundary: Staff view is provided for investigating submission issues and review workflows. Staff cannot shortlist, pass, or execute hires on behalf of clients. Direct hiring remains the exclusive decision of the posting client. No AI candidate scoring or automatic matching.'\n- Search & Filter Controls:\n  * Search: 'Search by worker name, application ID, job title, or client...'\n  * Metro filter: 'All Metros'\n  * Status filter chips: 'All applications (24)', 'Awaiting client review (11)', 'Selected by client (4)', 'Confirmed hire (6)', 'Passed / Withdrawn (3)'\n- Calm Operational Data Table:\n  Columns:\n  1. App ID & Worker:\n     - #APP-9021 · Thando Mokoena (Johannesburg) · [New to Jeeker]\n     - #APP-9028 · Kagiso T. (Johannesburg) · [New to Jeeker]\n     - #APP-8994 · Naledi D. (Johannesburg) · [New to Jeeker]\n     - #APP-8950 · Thando Mokoena (Johannesburg) · [New to Jeeker]\n     - #APP-8840 · Sipho N. (Johannesburg) · [New to Jeeker]\n  2. Shift & Date:\n     - DJ at a birthday party (Sat 12 Dec 2026, 17:00–21:00) · Ref #JOB-5102\n     - DJ at a birthday party (Sat 12 Dec 2026, 17:00–21:00) · Ref #JOB-5102\n     - Sound tech for acoustic evening (Fri 18 Dec 2026, 18:00–22:00) · Ref #JOB-5105\n     - Sound tech for acoustic evening (Fri 18 Dec 2026, 18:00–22:00) · Ref #JOB-5105\n     - End-of-lease apartment cleaning (Sun 13 Dec 2026, 09:00–12:00) · Ref #JOB-5088\n  3. Posting Client:\n     - Lindiwe M. (Rosebank approximate area)\n     - Lindiwe M. (Rosebank approximate area)\n     - Sipho K. (Braamfontein approximate area)\n     - Sipho K. (Braamfontein approximate area)\n     - Sipho K. (Melville approximate area)\n  4. Submitted Evidence & Note:\n     - 'Pioneer DDJ-FLX4 controller, headphones stated; Maboneng Rooftop audio sample attached (Self-declared)'\n     - 'Event setup background statement attached'\n     - 'Live sound mixing sample attached (Self-declared)'\n     - 'Audio Production certificate attached (Self-declared)'\n     - 'Residential cleaning background statement'\n  5. Review Status:\n     - 'Confirmed hire (Spot 1 of 2)' [Green badge] · Hired by client\n     - 'Awaiting client review' [Citrus badge] · In queue for Spot 2\n     - 'Awaiting client review' [Citrus badge] · Opened by client 3h ago\n     - 'Selected by client' [Blue badge] · Worker acceptance pending\n     - 'Confirmed hire (Spot 1 of 1)' [Green badge] · Shift completed\n  6. Audit Action:\n     - Button 'View application audit log'\n\n- Detailed Inspection Drawer/Panel for selected Application (#APP-9021 - Thando Mokoena on DJ at a birthday party):\n  * Cover statement verbatim: \"I can bring my Pioneer DDJ-FLX4 controller and headphones. My profile includes a sample DJ set. I am available for the stated time.\"\n  * Facts used: \"Self-declared controller and headphones; selected DJ sample; selected date\" (AI assistant drafted upon request; explicitly user-submitted).\n  * Milestone sequence:\n    1. Submitted by Thando Mokoena: 10 Dec 14:20\n    2. Shortlisted by client Lindiwe M.: 11 Dec 09:15\n    3. Selected by client: 11 Dec 10:00\n    4. Worker accepted terms: 11 Dec 10:30\n    5. Hire confirmed: 11 Dec 10:35 (Spot 1 of 2 locked. Booking #JK-88219 generated).\n  * Operational policy reminder: 'Neither staff nor platform algorithms can alter candidate rankings. Shortlist and hire are strictly manual client actions.'\n\nMeticulous typography, no card stacks, clear operational tables, 12px corners, warm-light #F7F7F2 canvas.",
+          "width": "2560",
+          "height": "3216",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-07",
+      "group": "AD",
+      "title": "Bookings and payments explorer",
+      "description": "Lists bookings across the marketplace with worker/client context and completion, collection and payout status. Supports finding a specific transaction or pattern of stalled work without exposing payment secrets.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-07-desktop.png",
+          "html": "stitch/screens/AD-07-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/a5f1df2ed5f24e6a86b3aaec7e63c983",
+          "source_batch": "batch-recovery-admin-money-1.json",
+          "source_prompt": "Create desktop web screen AD-07 titled \"AD-07 Bookings and payments explorer\" for Jeeker South Africa Ops backoffice.\nStyle and theme:\nWarm light canvas background #F7F7F2, clean architectural 1px borders (#DCE4E5 / #C4C5D8), dark text #182021, brand cobalt #2447E8 primary action buttons, muted citrus #E3EF8D subtle badge accents, Plus Jakarta Sans headings, 16px DM Sans body, 12px rounded corners, 48px touch/action targets. No gradients, no glassmorphism, no marketing cards or KPI dashboard tiles. Calm operational workspace.\n\nLayout & Shell:\n- Fixed persistent left sidebar (220px or 240px wide): Product logo 'Jeeker Ops - SA Workspace', navigation tabs with active indicator on 'Bookings' (#2447E8 text/active bar): Support, Members, Jobs, Applications, Bookings (Active), Payment delays, Refunds, Moderation. Footer with Settings, Logout.\n- Top navigation bar: 'Jeeker Admin', global search bar ('Search booking ref, job title, client or worker...'), status indicator ('Staff Status: Online' with small green dot), notifications icon, help icon, staff avatar 'Sipho Ndlovu (Tier-2 Ops)'.\n\nScreen Content & Functional Requirements:\n- Header: Breadcrumb 'Operations / Bookings' and page title 'AD-07 Bookings and payments explorer'. Subtitle: 'Lists bookings across the marketplace with worker/client context and completion, collection and payout status. Supports finding a specific transaction or pattern of stalled work without exposing payment secrets.'\n- Notice banner (neutral subtle container with lock/shield icon): 'Operational Data Protection: Direct banking tokens, card details, and personal arrival addresses remain masked. Financial status reflects external payment gateway stages without stored wallet balances. Direct debit mandates and worker transfers are cleared external to Jeeker databases.'\n- Operational Filter & Search Toolbar (calm, utilitarian table filter bar):\n  - Search input: prefilled with '#JK-88' or DJ at a birthday party\n  - Metro filter dropdown: All Metros (Johannesburg, Cape Town, Durban, Pretoria)\n  - Date Range: Last 14 days (Dec 2026)\n  - Quick status tabs: All bookings (1,842), Active / In-progress (42), Awaiting completion (9), Client payment due (6), Payout pending (14), Settled/Closed (1,771).\n- Operational Data Table (clean, dense, clear readable columns with spacious rows, 48px row actions):\n  Columns:\n  1. BOOKING REF & DATE: e.g. '#JK-88219' (12 Dec 2026)\n  2. GIG & LOCATION: 'DJ at a birthday party' - Rosebank (Approximate area)\n  3. CLIENT: 'Lindiwe M.' (ID: ••••4091)\n  4. WORKER: 'Thando Mokoena' (No fake verified badges; self-declared gear & sample)\n  5. COMPENSATION (WORKER / TOTAL): R1,000 agreed worker pay / R1,150 client total (15% platform fee = R150 added on top)\n  6. PROGRESS STAGE (calm badges showing distinct stages):\n     - Row 1: '#JK-88219' - DJ at a birthday party (Thando Mokoena / Lindiwe M.) -> Stage: 'Payout pending' (Client payment collected 12 Dec 21:20. Payout provider has not confirmed release yet.)\n     - Row 2: '#JK-88220' - End-of-lease apartment cleaning (Melville, JHB) - Sipho K. / Nomvula K. -> Stage: 'Awaiting completion confirmation' (Scheduled end 16:30 today)\n     - Row 3: '#JK-88214' - Event runner & setup (Braamfontein, JHB) - Kagiso T. / Sibusiso D. -> Stage: 'Client payment pending' (Completion confirmed 11 Dec 22:00. Card authorization awaited.)\n     - Row 4: '#JK-88208' - Acoustic evening sound technician (Rosebank) - Sipho K. / Lerato S. -> Stage: 'Settled' (Provider payout confirmed)\n     - Row 5: '#JK-88195' - Catering assistant (Durban Central) - Naledi D. / Bongani D. -> Stage: 'Remedy under review' (Pro-rata dispute logged)\n  7. ACTION: Primary action 'Inspect Booking & Remedies' (#2447E8 text or subtle button), 'Review Status', 'Audit log'\n- Table footer: Showing records 1–5 of 1,842, pagination controls (Previous, 1, 2, 3... Next), Refresh table button, Export Audit CSV button.\n- Strict platform facts: All figures in ZAR. No escrow, no wallet balance, no deposit claims. Separate client payment collection from worker payout. Exact venue addresses remain hidden. Everything grounded in realistic operations.",
+          "width": "2560",
+          "height": "3250",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-08",
+      "group": "AD",
+      "title": "Booking case and remedy review",
+      "description": "Shows the booking's event history, related authorised cases and financial summary. Supports reasoned booking outcomes, approved settlements and refund actions through the separate authorised workflows. Other parties' private report text is not automatically copied into a shared outcome.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-08-desktop.png",
+          "html": "stitch/screens/AD-08-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/bdb8a0c2d1724ed8a9d1344657b48429",
+          "source_batch": "batch-recovery-admin-money-1.json",
+          "source_prompt": "Create desktop web screen AD-08 titled \"AD-08 Booking case and remedy review\" for Jeeker South Africa Ops backoffice.\nStyle and theme:\nWarm light canvas background #F7F7F2, architectural 1px borders (#DCE4E5 / #C4C5D8), dark readable text #182021, brand cobalt #2447E8 primary button actions, restrained citrus #E3EF8D badge accents, Plus Jakarta Sans headings, 16px DM Sans body, 12px rounded corners, 48px interactive targets. No glassmorphism, no marketing cards, no KPI tiles. Utilitarian, calm administrative review console.\n\nLayout & Shell:\n- Fixed persistent left sidebar (220px or 240px wide): Product logo 'Jeeker Ops - SA Workspace', navigation tabs with active indicator on 'Bookings': Support, Members, Jobs, Applications, Bookings (Active), Payment delays, Refunds, Moderation. Footer with Settings, Logout.\n- Top navigation bar: 'Jeeker Admin', breadcrumb 'Bookings / Booking #JK-88219 / Remedy review', status indicator 'Staff Status: Online', notifications, staff avatar 'Sipho Ndlovu (Tier-2 Ops)'.\n\nScreen Content & Functional Requirements:\n- Title banner: 'AD-08 Booking case and remedy review'. Subtitle: 'Shows the booking’s event history, related authorised cases and financial summary. Supports reasoned booking outcomes, approved settlements and refund actions through the separate authorised workflows.'\n- Strict Governance Notice: 'Separated Workflow Notice: Other parties’ private report text is not automatically copied into a shared outcome. Financial remedies require a linked resolved support case and staff justification.'\n- 2-Column or Structured 3-Panel Main Workspace:\n  Left Panel (Event History & Audit Trail):\n  - Booking Reference: #JK-88219 · DJ at a birthday party (Sat 12 Dec 2026, 17:00–21:00, Rosebank)\n  - Parties: Worker: Thando Mokoena (ID: ••••087, self-declared DJ gear) | Client: Lindiwe M. (Johannesburg, GP) | Status: Completed (Flagged for remedy)\n  - Booking Event Audit Trail (ordered chronological milestone sequence):\n    • 12 Dec 21:05 - Worker Thando Mokoena requested completion sign-off (Submitted via Jeeker Worker Mobile app at Rosebank coordinates).\n    • 12 Dec 21:12 - Client Lindiwe M. confirmed completion (Generated completion sign-off).\n    • 12 Dec 21:20 - Client payment collected: R1,150 (R1,000 agreed worker pay + R150 client fee 15%). Transaction ref: PST-ZA-992104.\n    • 12 Dec 22:05 - Client filed inquiry case #JK-4820 regarding 30-min power outage / soundcheck delay between 17:00–17:30 due to venue generator switch.\n    • 13 Dec 09:15 - Worker filed inquiry case #JK-4821 regarding payout status (Provider has not released funds yet; verified attendance logs).\n  - Authorized Linked Case Box:\n    Shows linked Case #JK-4820 (Status: Resolved by Sipho Ndlovu). Agreed Remedy: 30-minute pro-rata fee adjustment of R200 worker refund + R30 platform fee = R230 client credit. Both parties consented in private support threads. Note: 'Case statements preserved internally; only sanitized remedy outcome dispatched to payment rails.'\n\n  Right Panel (Financial Ledger Breakdown & Remedy Execution Form):\n  - Financial Ledger Summary:\n    • Agreed worker pay: R1,000.00\n    • Jeeker platform fee (15% on top): R150.00\n    • Total collected from client: R1,150.00\n    • Proposed Remedy Refund: -R230.00 (R200.00 worker portion + R30.00 fee adjustment returning to client)\n    • Adjusted Net Worker Payout: R800.00 (Pending provider batch disbursement)\n  - Execute Authorized Financial Remedy Form:\n    • Mandatory Linked Case ID: Input '#JK-4820' (Verified Active)\n    • Staff Justification Category: Dropdown 'Pro-rata time adjustment agreed for localized load shedding/power cut'\n    • Remedy Notes / Banking Audit Reference: Textarea with audit rationale\n    • Checkbox: 'I confirm this adjustment follows policy and does not copy private reporter notes into public receipts.'\n    • Action buttons: Primary button 'Confirm and Dispatch Provider Refund Instruction (R230.00)', Secondary button 'Hold for Senior Review'\n- Strict platform facts: All in ZAR. Zero wallet balances or internal escrow pools. Separate collection and payout rails. Confidentiality preserved between private tickets and shared ledger entries.",
+          "width": "3000",
+          "height": "3192",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-09",
+      "group": "AD",
+      "title": "Payment delays",
+      "description": "Presents work awaiting completion confirmation, client payment or provider payout, longest wait first. Shows who needs to act and any blocking dispute. Helps staff follow up without confusing a collected payment with a completed payout.",
+      "scope": "first-release",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/AD-09-desktop.png",
+          "html": "stitch/screens/AD-09-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/885029d4028b4f2385488f630590d904",
+          "source_batch": "batch-recovery-admin-money-1.json",
+          "source_prompt": "Create desktop web screen AD-09 titled \"AD-09 Payment delays\" for Jeeker South Africa Ops backoffice.\nStyle and theme:\nWarm light canvas background #F7F7F2, architectural 1px borders (#DCE4E5 / #C4C5D8), dark text #182021, brand cobalt #2447E8 primary button actions, restrained citrus #E3EF8D subtle badge accents, Plus Jakarta Sans headings, 16px DM Sans body, 12px rounded corners, 48px touch/action targets. No gradients, no glassmorphism, no marketing cards or KPI dashboard tiles. Clean, utilitarian, high-clarity operational queue.\n\nLayout & Shell:\n- Fixed persistent left sidebar (220px or 240px wide): Product logo 'Jeeker Ops - SA Workspace', navigation tabs with active indicator on 'Payment delays' (#2447E8 active bar): Support, Members, Jobs, Applications, Bookings, Payment delays (Active), Refunds, Moderation. Footer with Settings, Logout.\n- Top navigation bar: 'Jeeker Admin', global operational search ('Search ref #JK, client, provider or gig...'), status indicator 'Staff Status: Online', notifications, staff avatar 'Sipho Ndlovu (Tier-2 Ops Specialist)'.\n\nScreen Content & Functional Requirements:\n- Title & Header: 'AD-09 Payment delays' with badge '19 Items in Queue'. Subtitle: 'Presents work awaiting completion confirmation, client payment or provider payout, longest wait first. Shows who needs to act and any blocking dispute. Helps staff follow up without confusing a collected payment with a completed payout.'\n- Core Operational Guidance Banner:\n  'Operational Rule: Do not confuse collected client payment with completed worker payout. Client collection and provider payout are distinct sequential stages handled by external banking rails. Verification of invoice clearance does not mean funds have left the platform or settled with the worker. Always verify the active Stage column before initiating client notices.'\n- Queue Stage Breakdown Tabs (compact, tabular stage counters, not giant KPI cards):\n  - All Delayed Items (19) [Active Tab]\n  - Stage 1: Awaiting Completion Confirmation (6 items)\n  - Stage 2: Client Payment Due (5 items)\n  - Stage 3: Provider Payout Pending (8 items)\n  - Sort control: 'Sorted: Longest Wait First' (Dropdown: Longest Wait First, Highest Value, Most Recent)\n- Main Delays Table (readable operational columns, clean row spacing, 48px action buttons):\n  Columns:\n  1. WAIT TIME & SLA:\n     - '42 hrs wait' (Overdue)\n     - '36 hrs wait'\n     - '28 hrs wait'\n     - '24 hrs wait'\n     - '18 hrs wait'\n  2. BOOKING REF & GIG:\n     - #JK-88182: Event catering assistant (Sandton) · Client: Apex Occasions · Agreed: R650\n     - #JK-88190: Sound technician (Pretoria East) · Client: Menlyn Venue · Agreed: R1,200\n     - #JK-88219: DJ at a birthday party (Rosebank) · Client: Lindiwe M. · Worker: Thando Mokoena · Agreed: R1,000 (R1,150 total)\n     - #JK-88204: Stage rig assembly (Newtown) · Client: Horizon Arts · Agreed: R950\n     - #JK-88215: Office deep cleaning (Cape Town CBD) · Client: Atlantic Tech · Agreed: R850\n  3. STAGE & STALLED STATE:\n     - Row 1: 'Stage 2: Client payment due' (Card authorization failed on 3DS; auto-reminder dispatched)\n     - Row 2: 'Stage 1: Awaiting completion confirmation' (Worker marked complete 36h ago; client pending sign-off)\n     - Row 3: 'Stage 3: Provider payout pending' (Client payment collected 28h ago; awaiting external payment provider batch processing run)\n     - Row 4: 'Stage 3: Provider payout pending' (Beneficiary account verification in progress by licensed payment provider)\n     - Row 5: 'Stage 1: Awaiting completion confirmation' (Shift concluded; facility manager sign-off pending)\n  4. RESPONSIBLE PARTY TO ACT:\n     - 'Client action required'\n     - 'Client action required'\n     - 'Payment provider batch processing' (Provider has not confirmed payout release yet)\n     - 'Payment provider verification' (External KYC/FICA check by provider)\n     - 'Client action required'\n  5. BLOCKING DISPUTE / CONTEXT:\n     - None (Payment gateway retry sent)\n     - Case #JK-4811: Client reviewing soundcheck audio logs\n     - Case #JK-4821 resolved: Standard clearance cycle; release queued\n     - Account updated: Worker updated payout details with provider\n     - None: Inspection photos requested\n  6. STAFF ACTION:\n     - 'Trigger Reminder / Contact Client'\n     - 'Review Case #JK-4811'\n     - 'Inspect Provider Queue'\n     - 'Verify Payout Status'\n     - 'Contact Reporter'\n- Bottom Pagination & Operational Controls: Showing 1 to 5 of 19 delayed payment cases across South Africa. Previous, 1, 2, 3, 4, Next. Buttons 'Export Audit CSV' and 'Run Batch Reconciliation'.\n- Strict platform facts: South African context (ZAR, SA metros). Zero escrow, wallet, or guarantee claims. Client payment collection and worker payout are separate stages. Provider has not been selected / external hosted provider. No marketing flair, pure backoffice utility.",
+          "width": "3000",
+          "height": "2562",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "AD-10",
+      "group": "AD",
+      "title": "Refunds",
+      "description": "Lists requested/approved remedies and pending, confirmed or failed provider refunds with their booking references and work/fee amounts. Helps staff explain the current stage and investigate failures. Post-payout recovery requires the separately agreed provider process.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "AD-11",
+      "group": "AD",
+      "title": "Content moderation",
+      "description": "Shows reported profile/work-sample content through authorised review access. Lets staff record a reason for hiding or restoring content and preserve the action history. Moderation flags cannot be cleared by the content owner.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "AD-12",
+      "group": "AD",
+      "title": "Credential review",
+      "description": "Supports the agreed process for examining qualification evidence and recording an independent check, its basis and expiry implications. This screen remains provisional until the checking owner, evidence access and permitted outcomes are decided. AI does not verify credentials.",
+      "scope": "first-release",
+      "designs": []
+    },
+    {
+      "id": "HP-01",
+      "group": "HP",
+      "title": "Secure checkout",
+      "description": "Collects the client's payment details after completion and the Jeeker payment review. Returns to Jeeker, where the actual payment status is checked. A successful-looking return page alone is not proof of collection.",
+      "scope": "provider",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/HP-01-desktop.png",
+          "html": "stitch/screens/HP-01-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/2e98615790ac4aba85eafd7c29a10767",
+          "source_batch": "batch-hosted-later.json",
+          "source_prompt": "HP-01 Secure checkout",
+          "width": "2560",
+          "height": "3158",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "HP-02",
+      "group": "HP",
+      "title": "Worker payout onboarding",
+      "description": "Collects the identity, beneficiary or banking information required by the selected provider. Returns to Jeeker's payout-status screen. Required fields and any extra checks depend on the provider and eligibility decisions.",
+      "scope": "provider",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/HP-02-desktop.png",
+          "html": "stitch/screens/HP-02-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/30385325372e419a9fcd3c2824921253",
+          "source_batch": "batch-hosted-later.json",
+          "source_prompt": "HP-02 Worker payout onboarding",
+          "width": "2560",
+          "height": "3064",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    },
+    {
+      "id": "LT-01",
+      "group": "LT",
+      "title": "Rehire previous workers",
+      "description": "Lets a client choose one or more previously hired workers and invite them to newly published dates at the displayed terms. Workers accept or decline each date independently using the invitations experience. Acceptance does not reserve a place or automatically confirm the whole group.",
+      "scope": "later",
+      "designs": [
+        {
+          "device": "DESKTOP",
+          "label": "Web / desktop",
+          "image": "stitch/screens/LT-01-desktop.png",
+          "html": "stitch/screens/LT-01-desktop.html",
+          "stitch_name": "projects/13730198092916696104/screens/22d5c89db697463696f9acc09026bfd8",
+          "source_batch": "batch-hosted-later.json",
+          "source_prompt": "LT-01 Rehire previous workers",
+          "width": "2560",
+          "height": "3534",
+          "review_note": "Static Stitch design. Product-copy and visual checks are recorded in the review notes. Interaction, native device and accessibility testing remain for implementation."
+        }
+      ]
+    }
+  ],
+  "historical_direction": "Warm light/citrus exploration — superseded on 11 November 2026",
+  "design_spec": "../../DESIGN.md"
+}

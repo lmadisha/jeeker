@@ -1,0 +1,92 @@
+{
+  "batch": "hosted-later",
+  "prompt": "# Rules supplied to Stitch\n\nCreate separate polished Jeeker screens, not a collage. Reuse design system assets/adaeeb51824c4c0db96b780eac6e5a3c. Keep exact screen ID prefixes in titles. Warm light background #F7F7F2, cobalt #2447E8, near-black #182021, restrained citrus #E3EF8D. Compact Plus Jakarta Sans headings, 16px DM Sans body, 48px targets, 12px corners, generous spacing. Prefer appropriate lists/forms/tables over identical card stacks. Plain task language. No decorative gradients or glass.\n\nProduct facts are strict: South Africa all cities, ZAR, one profile multiple categories. Clients hire up to their chosen number of workers per date. Independent bookings per worker. Clients pay only after completion confirmation, with 15% added on top of worker pay. R1,000 worker pay + R150 fee = R1,150 client total. Collection and worker payout are separate stages. Payment provider is unselected. No escrow, deposits, wallet, guarantee, prepayment, named bank, guaranteed payout date, verified identity badge, unsupported checkmark, employer rating, popularity count, match percentage, marketing metrics, subscription or hourly billing.\n\nNew workers can apply without past platform work. Evidence is self-declared unless a specific independently checked record with provenance is explicitly shown. AI drafts/comparisons are optional, grounded and require human confirmation. Exact address only after confirmed hire and while booking active. Fictional examples: Thando Mokoena (worker), Lindiwe (client), Johannesburg. Job DJ at a birthday party, Rosebank approximate area, 12 Dec 2026 17:00–21:00. No invented experience years or success metrics. Support threads private reporter/admin; booking chats only two participants. Private fare never shared with clients. Profile work history shows title/month only.\n\nWorker main tabs: Find work, Applications, My work, Profile. Client main tabs: My hiring, Updates, Profile. Subscreens use back and focused action. Admin is never a self-selectable signup role. Auth method undecided; email is a proposed example only. Legal wording is a review draft without invented deadlines or commitments. No schema/API terminology in product UI.\n\nCreate all 3 separate screens with exact ID titles. Device: 390px mobile.\nHP-01 Secure checkout: Collects the client's payment details after completion and the Jeeker payment review. Returns to Jeeker, where the actual payment status is checked. A successful-looking return page alone is not proof of collection.\nHP-02 Worker payout onboarding: Collects the identity, beneficiary or banking information required by the selected provider. Returns to Jeeker's payout-status screen. Required fields and any extra checks depend on the provider and eligibility decisions.\nLT-01 Rehire previous workers: Lets a client choose one or more previously hired workers and invite them to newly published dates at the displayed terms. Workers accept or decline each date independently using the invitations experience. Acceptance does not reserve a place or automatically confirm the whole group.\nThese are explicit review concepts. HP-01 neutral 'Secure payment' provider-handoff layout with visible 'Provider to be selected — concept' notice, order summary pay1000+fee150=1150, conventional payment-input placeholders, no real logos, no entered card/account data, no payment guarantee/escrow. HP-02 neutral payout onboarding entry with 'Provider to be selected — concept', identity/bank information handled by provider, no fabricated verification success or deadline. LT-01 visibly 'Later feature — concept': rehire2previous workers for two newly published dates, separate invite status perdate, no automatic hire or crew subscription. Retain common Jeeker visual language.",
+  "screens": [
+    {
+      "deviceType": "DESKTOP",
+      "generatedBy": "create_datastore_entry",
+      "height": "3064",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/2f6d3b2a95ba4cddac7a5845a9bc8682:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/2f6d3b2a95ba4cddac7a5845a9bc8682"
+      },
+      "id": "30385325372e419a9fcd3c2824921253",
+      "name": "projects/13730198092916696104/screens/30385325372e419a9fcd3c2824921253",
+      "prompt": "HP-02 Worker payout onboarding",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/cf37d1554f564f47b925af608094f92b:download",
+        "name": "projects/13730198092916696104/files/cf37d1554f564f47b925af608094f92b"
+      },
+      "title": "HP-02 Worker payout onboarding",
+      "width": "2560"
+    },
+    {
+      "deviceType": "DESKTOP",
+      "generatedBy": "create_datastore_entry",
+      "height": "3158",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/2f2776e33f7841e5a2beb6fd3623a06a:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/2f2776e33f7841e5a2beb6fd3623a06a"
+      },
+      "id": "2e98615790ac4aba85eafd7c29a10767",
+      "name": "projects/13730198092916696104/screens/2e98615790ac4aba85eafd7c29a10767",
+      "prompt": "HP-01 Secure checkout",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/485f51a769ad4e56bd64af705c6e9886:download",
+        "name": "projects/13730198092916696104/files/485f51a769ad4e56bd64af705c6e9886"
+      },
+      "title": "HP-01 Secure checkout",
+      "width": "2560"
+    },
+    {
+      "deviceType": "DESKTOP",
+      "generatedBy": "create_datastore_entry",
+      "height": "3534",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/9647359c8a5e45ec877b427c6ee08cd3:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/9647359c8a5e45ec877b427c6ee08cd3"
+      },
+      "id": "22d5c89db697463696f9acc09026bfd8",
+      "name": "projects/13730198092916696104/screens/22d5c89db697463696f9acc09026bfd8",
+      "prompt": "LT-01 Rehire previous workers",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/70b1edb4dd614bc2afdd11cf91ab0d7b:download",
+        "name": "projects/13730198092916696104/files/70b1edb4dd614bc2afdd11cf91ab0d7b"
+      },
+      "title": "LT-01 Rehire previous workers",
+      "width": "2560"
+    }
+  ],
+  "generatedText": [
+    {
+      "text": "I have created all three review-concept screens for Jeeker as requested, adhering strictly to the 390px mobile viewport, the Warm Social Marketplace design system (`#F7F7F2` warm light background, `#2447E8` cobalt primary, `#182021` near-black on-surface, and `#E3EF8D` restrained citrus accents), and all factual product constraints:\n\n---\n\n### 1. `HP-01 Secure checkout`\n- **Concept Notice:** Prominently displays the neutral notice banner: *\"Provider to be selected — concept: External hosted payment handoff layout. Exact provider, entry fields, and security checks are determined upon final provider selection.\"*\n- **Completed Gig Context:** Clarifies that payment is collected **only after completion confirmation** for worker Thando Mokoena on the Rosebank birthday party gig.\n- **Payment Summary Table:** Exact breakdown with **R1,000 agreed worker pay** + **R150 (15% platform fee)** = **R1,150.00 Total client charge in ZAR**.\n- **Neutral Placeholders:** Standard disabled payment-input fields (cardholder name, card/Instant EFT reference, MM/YY, CVV) with no real bank logos, entered card numbers, or mock credentials.\n- **Verification on Return & Segregated Payout:** Explicitly notes that after payment authorization the client returns to Jeeker where the collection status is checked (*\"A successful-looking return page alone is not proof of collection\"*), and confirms that collection and worker bank payout are two distinct, sequential stages.\n- **No Escrow or Guarantees:** Absolutely no claims of wallet balances, escrow accounts, deposits, or guaranteed payouts.\n\n---\n\n### 2. `HP-02 Worker payout onboarding`\n- **Concept Notice:** Prominently displays: *\"Provider to be selected — concept: Payout account setup entry. Identity, beneficiary and South African banking details are handled directly by the selected licensed payment provider.\"*\n- **Worker Profile Banner:** Displays Thando Mokoena with multi-category note for South Africa (ZAR).\n- **Neutral Provider Intake Form:** Clean placeholders for legal name, 13-digit SA ID / Passport number, bank account holder name, registered SA bank name, and account number/branch code.\n- **Return to Jeeker Status:** Directs the worker back to the Jeeker payout status screen upon completion, emphasizing that provider verification and eligibility timelines are set by the provider.\n- **Key Facts:** Reiterates that **zero fees** are deducted from worker pay (the client pays 15% on top), and that collection and bank payout are separate stages without an intermediary platform wallet.\n\n---\n\n### 3. `LT-01 Rehire previous workers`\n- **Concept Notice:** Visibly marked: *\"Later feature — concept: Direct rehire invites for previously engaged workers across newly published dates. No automatic hire, crew subscription, or block booking.\"*\n- **Client Workspace:** Hosted under client Lindiwe M. in Johannesburg.\n- **Step 1 (Select Published Dates):** Selection list for newly published gigs (Sat 19 Dec and Sun 20 Dec 2026, 4 hrs each at R1,000 worker pay / R1,150 client cost).\n- **Step 2 (Select Previous Workers):** Cards for previously hired workers (**Thando Mokoena** and **Kagiso T.**) displaying individual, per-date invitation statuses (*\"Sat 19 Dec invite: Ready to send\"*, *\"Sun 20 Dec invite: Ready to send\"*).\n- **Independent Rules & Transparency:** Explicitly outlines that accepting an invitation only expresses availability and interest; client must still confirm each hire; each date is independent; and exact venue addresses remain hidden until a specific worker's booking is confirmed and active.\n- **Action CTA:** Clear, non-destructive action button (*\"Send 4 rehire invitations\"*).\n\nAll three screens strictly use 48px touch targets, 12px rounded corners, standard DM Sans body typography, Plus Jakarta Sans headings, and consistent sub-page back navigation."
+    },
+    {
+      "suggestion": "Review the client checkout confirmation flow in HP-01"
+    },
+    {
+      "suggestion": "Add a mock external provider handoff interstitial for HP-02"
+    },
+    {
+      "suggestion": "Simulate receiving and responding to a rehire invite in WK-12"
+    }
+  ]
+}

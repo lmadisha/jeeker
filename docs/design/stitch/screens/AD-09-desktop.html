@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AD-09 Payment Delays - Jeeker Ops</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS with Forms and Container Queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Verbatim Tailwind Configuration -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#3e494b",
+            "surface-dim": "#d3dcdc",
+            "primary-container": "#2447e8",
+            "error": "#ba1a1a",
+            "outline": "#747687",
+            "inverse-primary": "#bac3ff",
+            "inverse-on-surface": "#eaf2f3",
+            "primary-fixed": "#dee0ff",
+            "inverse-surface": "#2a3233",
+            "on-tertiary-fixed": "#131d1f",
+            "secondary": "#5a6410",
+            "background": "#f3fbfc",
+            "error-container": "#ffdad6",
+            "surface-container-highest": "#dce4e5",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-secondary-fixed": "#1a1e00",
+            "on-tertiary-container": "#ccd7d9",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#bac3ff",
+            "on-error": "#ffffff",
+            "on-primary-fixed-variant": "#002fc9",
+            "on-primary-fixed": "#00105b",
+            "surface-bright": "#f3fbfc",
+            "secondary-container": "#dbe786",
+            "tertiary-container": "#535e60",
+            "on-surface-variant": "#444656",
+            "on-secondary-container": "#5e6814",
+            "secondary-fixed": "#deea89",
+            "on-primary": "#ffffff",
+            "surface-variant": "#dce4e5",
+            "surface-container-low": "#edf5f6",
+            "primary": "#002dc4",
+            "on-surface": "#151d1e",
+            "surface-container-high": "#e1eaeb",
+            "surface-container": "#e7eff0",
+            "outline-variant": "#c4c5d8",
+            "tertiary-fixed": "#d9e5e7",
+            "on-secondary-fixed-variant": "#434b00",
+            "surface-tint": "#274aea",
+            "on-background": "#151d1e",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#cdd2ff",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#c2ce70",
+            "tertiary": "#3c4648",
+            "surface": "#f3fbfc",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.25rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "gutter-sm": "0.75rem",
+            "margin-sm": "1rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "body-md": ["DM Sans"],
+            "body-sm": ["DM Sans"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    /* Architectural subtle focus states */
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #2447e8;
+      outline-offset: 1px;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased font-body-md selection:bg-secondary-container selection:text-on-secondary-fixed">
+<!-- SIDEBAR NAVIGATION (desktop_fixed, 220px) from Shared Components JSON -->
+<aside class="fixed top-0 left-0 h-screen w-[220px] flex flex-col justify-between bg-surface border-r border-surface-variant z-40">
+<div class="p-4 flex flex-col gap-6">
+<!-- Header Brand -->
+<div class="flex items-center gap-2.5 px-1 py-1">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary font-headline-sm text-headline-sm">
+          J
+        </div>
+<div class="flex flex-col">
+<span class="text-headline-sm font-headline-sm text-on-surface tracking-tight leading-tight">Jeeker Ops</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">South Africa Workspace</span>
+</div>
+</div>
+<!-- Navigation Tabs -->
+<nav aria-label="Main Backoffice Navigation" class="flex flex-col gap-1">
+<!-- Support -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">support_agent</span>
+<span>Support</span>
+</a>
+<!-- Members -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">group</span>
+<span>Members</span>
+</a>
+<!-- Jobs -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">work</span>
+<span>Jobs</span>
+</a>
+<!-- Applications -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">description</span>
+<span>Applications</span>
+</a>
+<!-- Bookings -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">calendar_month</span>
+<span>Bookings</span>
+</a>
+<!-- Payment delays (ACTIVE matching intent) -->
+<a aria-current="page" class="flex items-center gap-3 px-3 py-2 bg-surface-container text-primary font-label-md text-label-md rounded-lg relative cursor-pointer active:opacity-90" href="#">
+<span class="w-1 h-5 bg-primary-container rounded-full absolute -left-1"></span>
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">schedule</span>
+<span>Payment delays</span>
+</a>
+<!-- Refunds -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">payments</span>
+<span>Refunds</span>
+</a>
+<!-- Moderation -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">gavel</span>
+<span>Moderation</span>
+</a>
+</nav>
+</div>
+<!-- Footer Tabs -->
+<div class="p-4 border-t border-surface-variant flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-on-surface-variant">logout</span>
+<span>Logout</span>
+</a>
+</div>
+</aside>
+<!-- TOP APP BAR from Shared Components JSON -->
+<header class="fixed top-0 right-0 left-[220px] h-16 bg-surface-container-lowest border-b border-surface-variant flex justify-between items-center px-6 w-[calc(100%-220px)] ml-[220px] z-30">
+<div class="flex items-center gap-6 w-full max-w-xl">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline text-[18px]">search</span>
+<input class="w-full h-10 pl-10 pr-4 bg-surface rounded-lg border border-outline-variant font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:border-primary-container focus:ring-0 transition-colors" placeholder="Search ref #JK, client, provider or gig..." type="text"/>
+</div>
+</div>
+<!-- Trailing Actions & Profile -->
+<div class="flex items-center gap-4">
+<!-- Status Badge -->
+<div class="flex items-center gap-2 px-3 py-1 bg-surface-container rounded-full border border-surface-variant">
+<span class="w-2 h-2 rounded-full bg-[#1b873f]"></span>
+<span class="font-label-sm text-label-sm text-on-surface">Staff Status: Online</span>
+</div>
+<!-- Action Icons -->
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors" title="Notifications">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors" title="Help Documentation">
+<span class="material-symbols-outlined">help</span>
+</button>
+<div class="h-6 w-[1px] bg-surface-variant mx-1"></div>
+<!-- Staff Avatar & Identity -->
+<div class="flex items-center gap-2.5 pl-1">
+<div class="w-9 h-9 rounded-full bg-tertiary-fixed flex items-center justify-center border border-outline-variant text-tertiary font-title-sm text-title-sm font-bold">
+          SN
+        </div>
+<div class="flex flex-col text-left">
+<span class="font-title-sm text-title-sm text-on-surface leading-tight">Sipho Ndlovu</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Tier-2 Ops Specialist</span>
+</div>
+</div>
+</div>
+</header>
+<!-- MAIN CANVAS -->
+<main class="ml-[220px] pt-16 min-h-screen bg-surface p-8">
+<div class="max-w-[1440px] mx-auto flex flex-col gap-6">
+<!-- PAGE TITLE & HEADER BLOCK -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-3">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">AD-09 Payment delays</h1>
+<span class="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm tracking-wide">
+              19 Items in Queue
+            </span>
+</div>
+<div class="flex items-center gap-3">
+<button class="h-10 px-4 bg-surface-container-lowest text-on-surface border border-outline-variant rounded-xl font-label-md text-label-md flex items-center gap-2 hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-[18px]">file_download</span>
+<span>Export Audit CSV</span>
+</button>
+<button class="h-10 px-4 bg-primary-container text-on-primary rounded-xl font-label-md text-label-md flex items-center gap-2 hover:bg-primary transition-colors">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+<span>Run Batch Reconciliation</span>
+</button>
+</div>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-4xl">
+          Presents work awaiting completion confirmation, client payment or provider payout, longest wait first. Shows who needs to act and any blocking dispute. Helps staff follow up without confusing a collected payment with a completed payout.
+        </p>
+</div>
+<!-- CORE OPERATIONAL GUIDANCE BANNER -->
+<div class="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant flex items-start gap-3.5">
+<span class="material-symbols-outlined text-primary-container mt-0.5" style="font-variation-settings: 'FILL' 1;">info</span>
+<div class="flex flex-col gap-0.5">
+<span class="font-title-sm text-title-sm text-on-surface">Operational Rule: Do not confuse collected client payment with completed worker payout.</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Client collection and provider payout are distinct sequential stages handled by external banking rails. Verification of invoice clearance does not mean funds have left the platform or settled with the worker. Always verify the active Stage column before initiating client notices.
+          </p>
+</div>
+</div>
+<!-- QUEUE STAGE BREAKDOWN TABS & CONTROLS -->
+<div class="flex flex-wrap items-center justify-between gap-4 border-b border-surface-variant pb-2">
+<!-- Segmented Tab Counters -->
+<div class="flex items-center gap-2">
+<button class="h-10 px-3.5 py-1.5 rounded-lg bg-inverse-surface text-inverse-on-surface font-label-md text-label-md flex items-center gap-2">
+<span>All Delayed Items</span>
+<span class="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-bold">19</span>
+</button>
+<button class="h-10 px-3.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-2 transition-colors">
+<span>Stage 1: Awaiting Completion Confirmation</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant text-[10px] font-bold">6</span>
+</button>
+<button class="h-10 px-3.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-2 transition-colors">
+<span>Stage 2: Client Payment Due</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant text-[10px] font-bold">5</span>
+</button>
+<button class="h-10 px-3.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-2 transition-colors">
+<span>Stage 3: Provider Payout Pending</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant text-[10px] font-bold">8</span>
+</button>
+</div>
+<!-- Sorting Selector -->
+<div class="flex items-center gap-2.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Sorting:</span>
+<div class="relative">
+<select class="h-10 pl-3 pr-8 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-xl font-label-md text-label-md text-on-surface cursor-pointer appearance-none">
+<option selected="">Longest Wait First</option>
+<option>Highest Value</option>
+<option>Most Recent</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-outline text-[18px]">expand_more</span>
+</div>
+</div>
+</div>
+<!-- MAIN DELAYS TABLE CONTAINER -->
+<div class="bg-surface-container-lowest rounded-xl border border-surface-variant overflow-hidden shadow-none">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-surface-variant">
+<th class="py-3 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider w-[140px]">Wait Time &amp; SLA</th>
+<th class="py-3 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider min-w-[260px]">Booking Ref &amp; Gig</th>
+<th class="py-3 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider min-w-[280px]">Stage &amp; Stalled State</th>
+<th class="py-3 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider min-w-[200px]">Responsible Party to Act</th>
+<th class="py-3 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider min-w-[220px]">Blocking Dispute / Context</th>
+<th class="py-3 px-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider text-right min-w-[190px]">Staff Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-variant font-body-sm text-body-sm">
+<!-- ROW 1 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<!-- Wait Time & SLA -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-error font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-error" style="font-variation-settings: 'FILL' 1;">warning</span>
+                      42 hrs wait
+                    </span>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm w-fit">
+                      Overdue (SLA 24h)
+                    </span>
+</div>
+</td>
+<!-- Booking Ref & Gig -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-primary-container font-semibold">#JK-88182</span>
+<span class="font-body-md text-body-md text-on-surface font-medium leading-tight">Event catering assistant</span>
+<span class="text-on-surface-variant font-body-sm">Sandton · Client: <strong class="text-on-surface font-medium">Apex Occasions</strong></span>
+<div class="mt-1 flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface">Agreed: R650</span>
+</div>
+</div>
+</td>
+<!-- Stage & Stalled State -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-[#d97706]"></span>
+<span class="font-title-sm text-title-sm text-on-surface font-semibold">Stage 2: Client payment due</span>
+</div>
+<p class="text-on-surface-variant leading-relaxed">
+                      Card authorization failed on 3DS payment gateway; auto-reminder dispatched to client.
+                    </p>
+</div>
+</td>
+<!-- Responsible Party to Act -->
+<td class="py-4 px-4 align-top">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">person</span>
+<span>Client action required</span>
+</div>
+</td>
+<!-- Blocking Dispute / Context -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-0.5 text-on-surface-variant">
+<span class="font-label-md text-label-md text-on-surface">None</span>
+<span class="text-body-sm">Payment gateway retry sent (Attempt 2/3)</span>
+</div>
+</td>
+<!-- Staff Action (48px Touch Target) -->
+<td class="py-4 px-4 align-top text-right">
+<button class="h-12 px-4 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors flex items-center justify-center gap-2 ml-auto w-full sm:w-auto">
+<span class="material-symbols-outlined text-[18px]">send</span>
+<span>Contact Client</span>
+</button>
+</td>
+</tr>
+<!-- ROW 2 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<!-- Wait Time & SLA -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-on-surface font-bold">36 hrs wait</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm w-fit">
+                      Pending review
+                    </span>
+</div>
+</td>
+<!-- Booking Ref & Gig -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-primary-container font-semibold">#JK-88190</span>
+<span class="font-body-md text-body-md text-on-surface font-medium leading-tight">Sound technician</span>
+<span class="text-on-surface-variant font-body-sm">Pretoria East · Client: <strong class="text-on-surface font-medium">Menlyn Venue</strong></span>
+<div class="mt-1 flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface">Agreed: R1,200</span>
+</div>
+</div>
+</td>
+<!-- Stage & Stalled State -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-title-sm text-title-sm text-on-surface font-semibold">Stage 1: Awaiting completion confirmation</span>
+</div>
+<p class="text-on-surface-variant leading-relaxed">
+                      Worker marked gig complete 36h ago; client pending sign-off verification.
+                    </p>
+</div>
+</td>
+<!-- Responsible Party to Act -->
+<td class="py-4 px-4 align-top">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">person</span>
+<span>Client action required</span>
+</div>
+</td>
+<!-- Blocking Dispute / Context -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-0.5">
+<span class="font-label-md text-label-md text-error font-medium">Case #JK-4811</span>
+<span class="text-body-sm text-on-surface-variant">Client reviewing soundcheck audio logs</span>
+</div>
+</td>
+<!-- Staff Action (48px Touch Target) -->
+<td class="py-4 px-4 align-top text-right">
+<button class="h-12 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors flex items-center justify-center gap-2 ml-auto w-full sm:w-auto">
+<span class="material-symbols-outlined text-[18px]">gavel</span>
+<span>Review Case #JK-4811</span>
+</button>
+</td>
+</tr>
+<!-- ROW 3 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<!-- Wait Time & SLA -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-on-surface font-bold">28 hrs wait</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm w-fit">
+                      Batch cycle active
+                    </span>
+</div>
+</td>
+<!-- Booking Ref & Gig -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-primary-container font-semibold">#JK-88219</span>
+<span class="font-body-md text-body-md text-on-surface font-medium leading-tight">DJ at a birthday party</span>
+<span class="text-on-surface-variant font-body-sm">Rosebank · Client: <strong class="text-on-surface font-medium">Lindiwe M.</strong> · Worker: <strong class="text-on-surface font-medium">Thando Mokoena</strong></span>
+<div class="mt-1 flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface">Agreed: R1,000 (R1,150 total)</span>
+</div>
+</div>
+</td>
+<!-- Stage & Stalled State -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-title-sm text-title-sm text-on-surface font-semibold">Stage 3: Provider payout pending</span>
+</div>
+<p class="text-on-surface-variant leading-relaxed">
+                      Client payment collected 28h ago; awaiting external payment provider batch processing run.
+                    </p>
+</div>
+</td>
+<!-- Responsible Party to Act -->
+<td class="py-4 px-4 align-top">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-high border border-outline-variant font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">account_balance</span>
+<span>Provider batch processing</span>
+</div>
+<span class="block text-[11px] text-on-surface-variant mt-1">Provider has not confirmed payout release yet</span>
+</td>
+<!-- Blocking Dispute / Context -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-0.5">
+<span class="font-label-md text-label-md text-secondary font-medium">Case #JK-4821 resolved</span>
+<span class="text-body-sm text-on-surface-variant">Standard clearance cycle; release queued</span>
+</div>
+</td>
+<!-- Staff Action (48px Touch Target) -->
+<td class="py-4 px-4 align-top text-right">
+<button class="h-12 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors flex items-center justify-center gap-2 ml-auto w-full sm:w-auto">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+<span>Inspect Provider Queue</span>
+</button>
+</td>
+</tr>
+<!-- ROW 4 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<!-- Wait Time & SLA -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-on-surface font-bold">24 hrs wait</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm w-fit">
+                      Verification wait
+                    </span>
+</div>
+</td>
+<!-- Booking Ref & Gig -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-primary-container font-semibold">#JK-88204</span>
+<span class="font-body-md text-body-md text-on-surface font-medium leading-tight">Stage rig assembly</span>
+<span class="text-on-surface-variant font-body-sm">Newtown · Client: <strong class="text-on-surface font-medium">Horizon Arts</strong></span>
+<div class="mt-1 flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface">Agreed: R950</span>
+</div>
+</div>
+</td>
+<!-- Stage & Stalled State -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-title-sm text-title-sm text-on-surface font-semibold">Stage 3: Provider payout pending</span>
+</div>
+<p class="text-on-surface-variant leading-relaxed">
+                      Beneficiary account verification in progress by licensed external payment provider.
+                    </p>
+</div>
+</td>
+<!-- Responsible Party to Act -->
+<td class="py-4 px-4 align-top">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-high border border-outline-variant font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">verified_user</span>
+<span>Payment provider verification</span>
+</div>
+<span class="block text-[11px] text-on-surface-variant mt-1">External KYC/FICA check by provider</span>
+</td>
+<!-- Blocking Dispute / Context -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-0.5">
+<span class="font-label-md text-label-md text-on-surface">Account updated</span>
+<span class="text-body-sm text-on-surface-variant">Worker updated payout details with provider</span>
+</div>
+</td>
+<!-- Staff Action (48px Touch Target) -->
+<td class="py-4 px-4 align-top text-right">
+<button class="h-12 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors flex items-center justify-center gap-2 ml-auto w-full sm:w-auto">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+<span>Verify Payout Status</span>
+</button>
+</td>
+</tr>
+<!-- ROW 5 -->
+<tr class="hover:bg-surface-container-low transition-colors">
+<!-- Wait Time & SLA -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-on-surface font-bold">18 hrs wait</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm w-fit">
+                      In SLA
+                    </span>
+</div>
+</td>
+<!-- Booking Ref & Gig -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<span class="font-title-sm text-title-sm text-primary-container font-semibold">#JK-88215</span>
+<span class="font-body-md text-body-md text-on-surface font-medium leading-tight">Office deep cleaning</span>
+<span class="text-on-surface-variant font-body-sm">Cape Town CBD · Client: <strong class="text-on-surface font-medium">Atlantic Tech</strong></span>
+<div class="mt-1 flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container font-label-sm text-label-sm text-on-surface">Agreed: R850</span>
+</div>
+</div>
+</td>
+<!-- Stage & Stalled State -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-title-sm text-title-sm text-on-surface font-semibold">Stage 1: Awaiting completion confirmation</span>
+</div>
+<p class="text-on-surface-variant leading-relaxed">
+                      Shift concluded; facility manager sign-off pending verification checklist.
+                    </p>
+</div>
+</td>
+<!-- Responsible Party to Act -->
+<td class="py-4 px-4 align-top">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-label-md text-label-md text-on-surface">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">person</span>
+<span>Client action required</span>
+</div>
+</td>
+<!-- Blocking Dispute / Context -->
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-0.5">
+<span class="font-label-md text-label-md text-on-surface">None</span>
+<span class="text-body-sm text-on-surface-variant">Inspection photos requested</span>
+</div>
+</td>
+<!-- Staff Action (48px Touch Target) -->
+<td class="py-4 px-4 align-top text-right">
+<button class="h-12 px-4 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors flex items-center justify-center gap-2 ml-auto w-full sm:w-auto">
+<span class="material-symbols-outlined text-[18px]">contact_mail</span>
+<span>Contact Reporter</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- OPERATIONAL PAGINATION & SUMMARY -->
+<div class="px-6 py-4 bg-surface-container-lowest border-t border-surface-variant flex flex-wrap items-center justify-between gap-4">
+<span class="font-body-sm text-body-sm text-on-surface-variant">
+            Showing <strong class="text-on-surface font-medium">1 to 5</strong> of <strong class="text-on-surface font-medium">19</strong> delayed payment cases across South Africa
+          </span>
+<div class="flex items-center gap-1.5">
+<button class="h-9 px-3 rounded-lg border border-outline-variant bg-surface text-on-surface font-label-md text-label-md hover:bg-surface-container disabled:opacity-40 transition-colors" disabled="">
+              Previous
+            </button>
+<button class="h-9 w-9 rounded-lg bg-inverse-surface text-inverse-on-surface font-label-md text-label-md flex items-center justify-center">
+              1
+            </button>
+<button class="h-9 w-9 rounded-lg border border-outline-variant bg-surface text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors flex items-center justify-center">
+              2
+            </button>
+<button class="h-9 w-9 rounded-lg border border-outline-variant bg-surface text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors flex items-center justify-center">
+              3
+            </button>
+<button class="h-9 w-9 rounded-lg border border-outline-variant bg-surface text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors flex items-center justify-center">
+              4
+            </button>
+<button class="h-9 px-3 rounded-lg border border-outline-variant bg-surface text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors">
+              Next
+            </button>
+</div>
+</div>
+</div>
+<!-- AUDIT RECONCILIATION FOOTNOTE -->
+<div class="text-[12px] text-on-surface-variant flex items-center justify-between pb-8">
+<span>External Banking Partner Rails: Cleared batched payouts are executed at 14:00 and 22:00 SAST daily.</span>
+<span>Operational Queue Integrity: Live Synced (Johannesburg Core 1)</span>
+</div>
+</div>
+</main>
+</body></html>

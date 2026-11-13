@@ -1,0 +1,70 @@
+[
+  {
+    "id": "WK-07",
+    "device": "MOBILE",
+    "snippets": [
+      " Track collection and payout separately. Agreed worker pay R1,000 (no escrow, zero deductions). Send application send By sending, you accept published platform terms. No auto-a"
+    ]
+  },
+  {
+    "id": "HP-02",
+    "device": "DESKTOP",
+    "snippets": [
+      "ent payment collection and worker bank payout are separate stages. No wallet or stored balance. help_outline Provider verification: Acceptance and verification timelines are de"
+    ]
+  },
+  {
+    "id": "AD-07",
+    "device": "DESKTOP",
+    "snippets": [
+      "ancial status reflects external payment gateway stages without stored wallet balances. Direct debit mandates and worker transfers are cleared external to Jeeker databases. filt"
+    ]
+  },
+  {
+    "id": "AD-08",
+    "device": "DESKTOP",
+    "snippets": [
+      "ch disbursement R800.00 Jeeker holds zero wallet balances or internal escrow pools. Client refund and worker payout are dispatched separately via automated clearing batches. ap",
+      " Payout Pending provider batch disbursement R800.00 Jeeker holds zero wallet balances or internal escrow pools. Client refund and worker payout are dispatched separately via au"
+    ]
+  },
+  {
+    "id": "AD-05",
+    "device": "DESKTOP",
+    "snippets": [
+      "annot be altered once workers apply. Protects worker expectations and guarantees advertised rates under SA Gig Standards. View Shift Log Manage Intake #JOB-5105 Sound tech for acou"
+    ]
+  },
+  {
+    "id": "AD-04",
+    "device": "DESKTOP",
+    "snippets": [
+      "] enhanced_encryption Non-custodial architecture: No platform wallet, escrow balance, or stored funds held by Jeeker Operations. Recent booking reconciliation #JK-88219 DJ at a",
+      "rotected] enhanced_encryption Non-custodial architecture: No platform wallet, escrow balance, or stored funds held by Jeeker Operations. Recent booking reconciliation #JK-88219"
+    ]
+  },
+  {
+    "id": "CL-01",
+    "device": "MOBILE",
+    "snippets": [
+      "ompletion. 15% platform fee is added on top. Zero upfront deposits or escrow lockups. Payout to worker is a separate subsequent step. work My hiring notifications Updates perso"
+    ]
+  },
+  {
+    "id": "WK-11",
+    "device": "MOBILE",
+    "snippets": [
+      "s as a separate subsequent stage. account_balance_wallet No wallet or escrow Funds do not sit in a Jeeker balance or digital wallet. They go directly to your designated bank ac",
+      "account via the processor. schedule Payout schedules No named bank or guaranteed payout date. Processing speeds vary by clearing bank networks and settlement windows. Have question",
+      "s transfers as a separate subsequent stage. account_balance_wallet No wallet or escrow Funds do not sit in a Jeeker balance or digital wallet. They go directly to your designat",
+      "t No wallet or escrow Funds do not sit in a Jeeker balance or digital wallet. They go directly to your designated bank account via the processor. schedule Payout schedules No n"
+    ]
+  },
+  {
+    "id": "WK-07",
+    "device": "MOBILE",
+    "snippets": [
+      " Track collection and payout separately. Agreed worker pay R1,000 (no escrow, zero deductions). Send application send By sending, you accept published platform terms. No auto-a"
+    ]
+  }
+]

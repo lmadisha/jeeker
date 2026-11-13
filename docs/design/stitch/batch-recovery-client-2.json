@@ -1,0 +1,84 @@
+{
+  "batch": "recovery-client-2",
+  "prompt": "Create separate polished Jeeker screens, not a collage. Reuse design system assets/adaeeb51824c4c0db96b780eac6e5a3c. Keep exact screen ID prefixes in titles. Warm light background #F7F7F2, cobalt #2447E8, near-black #182021, restrained citrus #E3EF8D. Compact Plus Jakarta Sans headings, 16px DM Sans body, 48px targets, 12px corners, generous spacing, no gradients/glass. Credible youthful social marketplace with evidence and clear terms. Do not make every screen a stack of big rounded cards. Plain task language.\n\nPRODUCT FACTS ARE STRICT: South Africa all cities, ZAR, one profile multiple categories, clients hire up to their chosen number of workers PER DATE. Independent bookings per worker. Clients pay only AFTER completion confirmation, with 15% added on top of worker pay. R1,000 worker pay + R150 fee = R1,150 client total. Client payment collected and worker payout confirmed are different stages. Provider has not been selected. No escrow, deposits, wallet, guarantee, prepayment, named bank, guaranteed payout date, verified identity badge, unsupported checkmark, employer rating, popularity count, match percentage, marketing metrics, subscription or hourly billing. New workers can apply without prior platform jobs. Evidence is self-declared unless a specific independently checked record is explicitly shown. AI drafts/comparisons are optional, grounded and require human confirmation. Exact address only after confirmed hire and while booking active. All example people and work are fictional; use Thando Mokoena (worker) and Lindiwe (client), Johannesburg. Job: DJ at a birthday party, Rosebank approximate area, 12 Dec 2026 17:00–21:00. No invented experience years or past successes. Support threads are private reporter/admin, booking chats only the two participants. Private fare estimate never goes to clients. Profile work history shows title/month only.\n\nWorker main tabs: Find work, Applications, My work, Profile. Client main tabs: My hiring, Updates, Profile. Subscreens use a back action and focused primary action. Never make admin a self-selectable signup role. Auth method not decided: use email as a clearly proposed example only. Legal copy is summary draft for review, no invented statutory deadlines or commitments. Design screens as realistic UI, do not put implementation/API/schema text in product.\n\n\nFocused design set; return exactly these 3 separate screens, title each with exact screen ID. Keep each phone screen concise and naturally scrollable. No invented fees, payment guarantees or policy deadlines.\nCL-04 Manage posting: Shows the published terms and all dates belonging to a posting. Summarises staffing and booking progress per date, including recurring work. Keeps private meeting details available to the owner without suggesting that published terms can be freely edited.\nCL-05 Manage job date: Focuses on one date's worker cap, filled/open places, applicants and hired workers. Makes each worker's booking status visible. Closing applications stops further intake without cancelling already hired workers or other dates.\nCL-07 Worker booking details: Shows the client's agreement with one selected worker for one date, including pay, fee and progress. Lets the client confirm requested completion, cancel where permitted or raise an issue. Managing one worker does not change the other workers' bookings.",
+  "screens": [
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2630",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/d06e523c40fe4ec4ad47eaa11c0cd129:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/d06e523c40fe4ec4ad47eaa11c0cd129"
+      },
+      "id": "339fa683d2174cfcb175a7d03e7c661f",
+      "name": "projects/13730198092916696104/screens/339fa683d2174cfcb175a7d03e7c661f",
+      "prompt": "Mobile screen 'CL-07 Worker booking details'. Clean, realistic, warm light #F7F7F2 background, near-black #182021 text, cobalt #2447E8 primary actions, subtle citrus #E3EF8D accent badges. Plus Jakarta Sans headings, DM Sans body. 12px corners, 48px touch targets, no gradients or glass.\nHeader: Back button ('Back to Manage job date'), Title 'Worker booking details', sub-tag 'CL-07', Booking Ref '#JK-88219'.\nActive Booking Status Banner (Top):\n- 'Completion requested' · 21:05 SAST\n- Subtext: 'Worker marked gig completed at 21:05. Review work and confirm to trigger payment collection.'\n- Worker sign-off log: 'Set completed with Pioneer DDJ-FLX4 controller. Soundcheck and 4-hour Amapiano set concluded.'\nWorker Profile & Shift Card:\n- Thando Mokoena · 'New to Jeeker' badge · 'No completed Jeeker jobs yet'\n- Scheduled shift: Sat 12 Dec 2026 · 17:00–21:00 (4 hrs)\n- Venue location: UNLOCKED (Visible for confirmed active hire)\n  14 Oxford Rd, Rosebank · Access code #4092 shared with worker\nFinancial Agreement Breakdown:\n- Agreed worker pay: R1,000 (fixed)\n- Jeeker platform service fee (15% added on top): R150\n- Total payable by client: R1,150\n- Platform payment rule note: 'Client pays only AFTER confirming completion. Payment collection and worker payout are separate steps. No upfront deposits or wallet balances.'\nIndependent Booking Safeguard Notice:\n- 'Independent booking: Confirming completion, cancelling, or raising an issue applies strictly to Thando Mokoena and does not affect Spot 2 or any other hired worker.'\nAction Buttons (Primary & Secondary):\n- Primary button: 'Confirm completion & proceed to pay R1,150' (Cobalt #2447E8, 48px height)\n- Secondary button: 'Raise an issue / report discrepancy' (Outline/neutral)\n- Tertiary text link: 'Cancel booking (subject to cancellation terms)'\nAll content concise, clear, and perfectly readable.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/e1f823faefd14aba9dc466b62c6281cb:download",
+        "name": "projects/13730198092916696104/files/e1f823faefd14aba9dc466b62c6281cb"
+      },
+      "title": "CL-07 Worker booking details",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "3926",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/a979d1805790439ea892617a5d91ef1b:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/a979d1805790439ea892617a5d91ef1b"
+      },
+      "id": "5471be0f2c834348a8dfe89317c1d911",
+      "name": "projects/13730198092916696104/screens/5471be0f2c834348a8dfe89317c1d911",
+      "prompt": "Mobile screen 'CL-04 Manage posting'. Clean, realistic, warm light #F7F7F2 background, near-black #182021 text, cobalt #2447E8 primary actions, subtle citrus #E3EF8D accent pill for status. Plus Jakarta Sans headings, DM Sans body text. 12px card corners, 48px touch targets, no gradients or glassmorphism.\nHeader: Back button ('Back to My hiring'), Title 'Manage posting', sub-tag 'CL-04' with 'Active' status tag.\nTop Section: Posting Title 'DJ at a birthday party' (Category: DJ & Sound, Approximate area: Rosebank, Johannesburg).\nPublished Material Terms (Locked for applicant protection notice):\n- Agreed worker pay: R1,000 / worker\n- Jeeker platform fee: +15% (R150)\n- Total commitment per worker: R1,150\n- Note: 'Published terms are locked to protect applicant agreements. Pay and shift hours cannot be altered once published.'\nPrivate Venue & Access Notes (Visible only to posting owner/host):\n- Exact address: 14 Oxford Rd, Rosebank\n- Host access notes: 'Gate code #4092. Ask for Lindiwe at reception upon load-in at 16:30.'\nDates & Staffing Overview (Shows all dates belonging to this posting):\n- Date 1: Sat 12 Dec 2026, 17:00–21:00 (4 hrs) · Staffing progress: 1 of 2 spots filled (50%)\n  Hired: Thando Mokoena (Booking active / Confirmed)\n  Open spot: 1 place available (4 applicants waiting review)\n  Actions: 'Manage date & applicants' (primary button leading to CL-05), 'Close applications for this date' (secondary text/outline button)\n- Date 2 (recurring/series example): Sun 13 Dec 2026, 16:00–20:00 (4 hrs) · Staffing progress: 0 of 1 spot filled · 2 applicants waiting review · Action: 'Manage date & applicants'\nNotice: 'Independent bookings: Each worker has a distinct agreement. Changes or cancellations for one worker or date do not impact others.'\nSecondary Actions at bottom: 'Share posting link', 'Pause posting'. Fixed or natural scrollable bottom. No escrow, wallet, or guarantee claims.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/f650787ec84545c2a6e6093b4bb9623f:download",
+        "name": "projects/13730198092916696104/files/f650787ec84545c2a6e6093b4bb9623f"
+      },
+      "title": "CL-04 Manage posting",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "3028",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/ebcb4c6e51dc4509b5478363f18bdf62:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/ebcb4c6e51dc4509b5478363f18bdf62"
+      },
+      "id": "7839d08fd2ac41298a267026b3586bd7",
+      "name": "projects/13730198092916696104/screens/7839d08fd2ac41298a267026b3586bd7",
+      "prompt": "Mobile screen 'CL-05 Manage job date'. Clean, realistic, warm light #F7F7F2 background, near-black #182021 text, cobalt #2447E8 primary actions, subtle citrus #E3EF8D accent pills. Plus Jakarta Sans headings, DM Sans body text. 12px corners, 48px touch targets, no gradients or glassmorphism.\nHeader: Back button ('Back to Manage posting'), Title 'Manage job date', sub-tag 'CL-05'.\nJob & Date banner: 'DJ at a birthday party' · Rosebank (Approximate area) · Sat 12 Dec 2026, 17:00–21:00 (4 hrs).\nWorker Capacity Summary Card:\n- Staffing cap: 2 workers per date\n- Progress bar: 1 of 2 places filled (1 open spot remaining)\n- Applications status: 'Applications open' (Citrus status badge)\n- Button/Toggle: 'Close applications for this date' with explanation: 'Closing applications stops further applicant intake without cancelling already hired workers or affecting other job dates.'\nSection: Hired Workers (1 confirmed):\n- Card: Thando Mokoena · 'New to Jeeker' badge · DJ for birthday party\n  Booking state: 'Booking active · Setup at 17:00'\n  Agreed compensation: R1,000 worker pay (+R150 client fee = R1,150 total)\n  Actions: 'View booking agreement & progress' (links to CL-07), message icon button\nSection: Open Vacancy (Spot 2 of 2: Open):\n- Same schedule & pay terms: R1,000 / 4 hrs\n- Applicant queue: 4 applicants waiting review · 2 candidates shortlisted\n- Primary CTA: 'Review applicant queue (4)'\n- Secondary CTA: 'Find a replacement / invite'\nFooter policy note: 'Independent agreements: Each hired worker has an independent booking. Modifying or cancelling one worker does not impact others.' Natural scroll layout.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/966427acce774df5bda0c4e75dd32df5:download",
+        "name": "projects/13730198092916696104/files/966427acce774df5bda0c4e75dd32df5"
+      },
+      "title": "CL-05 Manage job date",
+      "width": "780"
+    }
+  ],
+  "generatedText": [
+    "I have created the 3 focused Jeeker client-side mobile screens with exact adherence to your factual constraints, typography rules, color tokens, and visual system:\n\n### Delivered Screens\n\n1. **CL-04 Manage posting** (`CL-04 Manage posting`)\n   - **Published Material Terms:** Outlines the locked terms (agreed worker pay: R1,000, 15% platform fee: R150, total commitment per worker: R1,150) with an explicit notice that material terms cannot be edited once published to protect applicant agreements.\n   - **Private Host Information:** Keeps private venue details (14 Oxford Rd, Rosebank) and load-in notes (Gate code #4092, check-in with Lindiwe) accessible to the client.\n   - **Multi-Date / Staffing Overview:** Shows distinct dates under the posting (e.g. Sat 12 Dec with 1 of 2 places filled, and Sun 13 Dec with 0 of 1 filled), confirming that each date manages its independent quota and applicants.\n   - **Action Controls:** Provides direct navigation to manage individual dates and applicants, alongside posting-level controls (share link, pause posting).\n\n2. **CL-05 Manage job date** (`CL-05 Manage job date`)\n   - **Single Date Focus:** Concentrates on the Sat 12 Dec shift (17:00–21:00) with a 2-worker cap.\n   - **Capacity & Intake Management:** Shows 1 confirmed hire and 1 remaining vacancy. Features an explicit action to **\"Close applications for this date\"**, with supporting copy explaining that closing applications halts new candidate intake without impacting already hired workers or other job dates.\n   - **Hired Worker Detail:** Highlights Thando Mokoena with active booking status and direct link to review individual booking details.\n   - **Open Vacancy Queue:** Displays the applicant intake queue (4 waiting, 2 shortlisted) with direct links to review applicants or invite replacements.\n\n3. **CL-07 Worker booking details** (`CL-07 Worker booking details`)\n   - **Milestone & Completion Status:** Displays the top status banner indicating **\"Completion requested (21:05 SAST)\"** along with Thando Mokoena's logged sign-off note regarding the concluded 4-hour Amapiano set.\n   - **Venue & Contact Unlocked:** Reflects that the exact physical address (14 Oxford Rd, Rosebank) is unlocked strictly because the booking is active and confirmed.\n   - **Financial Breakdown:** Clearly separates R1,000 worker pay and R150 platform fee (15% added on top) for a R1,150 total. Reinforces that client payment occurs only after confirming completion and that collection and worker payout are separate sequential stages.\n   - **Independent Booking Boundary:** Emphasizes that confirming completion, cancelling, or reporting an issue for Thando Mokoena has no bearing on Spot 2 or any other hired worker.\n   - **Action Hierarchy:** Features a primary cobalt `#2447E8` button to **\"Confirm completion & proceed to pay R1,150\"**, accompanied by an outline action to **\"Raise an issue / report discrepancy\"** and a cancel link.\n\nAll screens employ the warm `#F7F7F2` canvas, near-black `#182021` type, cobalt interactive elements, restrained `#E3EF8D` citrus tags, 12px corners, 48px touch targets, and zero invented guarantees or escrow claims.",
+    "Review applicant flow (CL-06) connected to Spot 2 of CL-05",
+    "Generate the post-completion payment review screen (CL-08) for this booking",
+    "Add the booking chat conversation modal between Lindiwe and Thando"
+  ]
+}

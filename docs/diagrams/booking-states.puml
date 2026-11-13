@@ -1,0 +1,17 @@
+@startuml
+!pragma layout smetana
+title Booking lifecycle
+skinparam shadowing false
+[*] --> Booked : client selects applicant
+Booked --> AwaitingConfirmation : worker requests completion
+AwaitingConfirmation --> Completed : client confirms
+Booked --> Cancelled : participant cancels before work
+Booked --> UnderReview : participant reports a booking issue
+AwaitingConfirmation --> UnderReview : participant escalates
+UnderReview --> Booked : admin resumes a booked job
+UnderReview --> AwaitingConfirmation : admin restores pending request
+UnderReview --> Completed : admin records verified completion
+UnderReview --> Cancelled : admin records cancellation
+Completed --> [*]
+Cancelled --> [*]
+@enduml

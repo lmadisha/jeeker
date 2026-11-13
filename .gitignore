@@ -7,3 +7,18 @@ dist/
 build/
 coverage/
 *.log
+
+# Local configuration, dependencies and generated analysis
+.env
+.env.*
+!.env.example
+node_modules/
+.expo/
+dist/
+coverage/
+.DS_Store
+__pycache__/
+*.pyc
+.claude/settings.local.json
+/graphify-out/
+/docs/engineering/codex-audit-metrics-*.json
