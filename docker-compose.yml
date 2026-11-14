@@ -1,0 +1,22 @@
+# Local development database. Not used in production.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: jeeker_dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - jeeker_pgdata:/var/lib/postgresql/data
+      # Runs once, on first start, as the admin user.
+      - ./database/roles/roles.sql:/docker-entrypoint-initdb.d/01_roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d jeeker_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  jeeker_pgdata:
