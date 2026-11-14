@@ -1,0 +1,17 @@
+{
+  "name": "jeeker",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:reset": "bash scripts/db-reset.sh",
+    "test:db": "bash scripts/test-db.sh",
+    "gen:types": "echo 'gen:types is set up in sprint 1, once the first tables exist.' && exit 1",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test"
+  }
+}
