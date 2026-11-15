@@ -1,0 +1,144 @@
+# Jeeker: permission matrix
+
+What a person may do in Jeeker depends on three things: their type, their level and whether the record is theirs.
+
+## User types and levels
+
+There are three user types. App users climb three levels, and admins hold one of four.
+
+| Type | Who | How they get it |
+| --- | --- | --- |
+| Client | Posts jobs and hires | Chosen at sign-up, or added later in settings |
+| Worker | Offers services and applies for jobs | Chosen at sign-up, or added later in settings |
+| Admin | Your team | Granted by a super admin. An admin account is separate from an app account |
+
+One account can be both client and worker. Its permissions are the two sets combined.
+
+**App user levels**
+
+| Level | Name | How it is reached | What it unlocks |
+| --- | --- | --- | --- |
+| 0 | Visitor | Not signed in | The welcome screen and the policies |
+| 1 | Registered | Phone number confirmed and basic details given | Browsing, building a profile and AI recommendations |
+| 2 | Verified | ID document approved by an admin | Posting jobs, applying, hiring, chat and bookings |
+| 3 | Payout-ready | Workers only: a payout account is registered | Receiving payouts |
+
+**Admin levels**
+
+| Level | What they do |
+| --- | --- |
+| Support | Looks up users and cases. Decides nothing |
+| Moderator | Decides on ID documents, certificates, jobs in review and reports, and suspends accounts |
+| Finance | Resolves disputes and sees the money trail |
+| Super admin | Everything, plus categories, admin levels and the audit log |
+
+A level is never typed in by anyone. Level 2 follows from `id_verified`, level 3 from a stored payout token, and the admin level is one field on the user.
+
+## App permission matrix
+
+Level 2 is the gate. Nothing that involves another person or money is allowed before ID verification.
+
+**Yes** means allowed. **Own** means allowed only on the user's own records, or on bookings they are part of. **No** means refused. A visitor at level 0 has none of these.
+
+| Permission | What it allows | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `account.manage` | Edit own profile and settings | Own | Own | Own | Own | Own |
+| `account.verify_id` | Submit an ID document | Yes | Yes | Yes | Yes | Yes |
+| `roles.switch` | Add or drop the client or worker type | Yes | Yes | Yes | Yes | Yes |
+| `reports.create` | Report or block a user | Yes | Yes | Yes | Yes | Yes |
+| `profiles.view` | View worker profiles | Yes | Yes | Yes | Yes | Yes |
+| `jobs.browse` | Browse open jobs | No | No | Yes | Yes | Yes |
+| `recommendations.view` | See AI job recommendations | No | No | Yes | Yes | Yes |
+| `offerings.manage` | Create and edit a profile per category | No | No | Own | Own | Own |
+| `certificates.submit` | Upload certificates | No | No | Own | Own | Own |
+| `applications.create` | Apply for a job, with an AI-drafted note | No | No | No | Yes | Yes |
+| `applications.withdraw` | Withdraw an application | No | No | No | Own | Own |
+| `payout_account.manage` | Register a payout account | No | No | No | Own | Own |
+| `bookings.mark_done` | Mark a job done | No | No | No | Own | Own |
+| `payouts.receive` | Receive a payout | No | No | No | No | Own |
+| `jobs.post` | Post, edit and cancel a job | No | Own | No | No | No |
+| `applicants.review` | See ranked applicants, shortlist and reject | No | Own | No | No | No |
+| `bookings.hire` | Hire an applicant and pay | No | Own | No | No | No |
+| `bookings.confirm` | Confirm a job is done | No | Own | No | No | No |
+| `bookings.view` | See a booking and the other person's contact details | No | Own | No | Own | Own |
+| `bookings.cancel` | Cancel a booking | No | Own | No | Own | Own |
+| `disputes.raise` | Raise a dispute | No | Own | No | Own | Own |
+| `reviews.create` | Review the other person | No | Own | No | Own | Own |
+| `chat.use` | Chat about an application | No | Own | No | Own | Own |
+
+A worker at level 2 can be hired and can mark a job done, but the payout waits until they reach level 3. The app should push a hired worker to add a payout account straight away.
+
+## Admin permission matrix
+
+No admin level below super admin can both judge people and move money. Moderators decide on people and content, and finance decides on money.
+
+| Permission | What it allows | Support | Moderator | Finance | Super admin |
+| --- | --- | --- | --- | --- | --- |
+| `admin.users.view` | Look up a user's account, level and history | Yes | Yes | Yes | Yes |
+| `admin.cases.view` | Read a job, booking and its chat for a case | Yes | Yes | Yes | Yes |
+| `admin.verifications.decide` | Approve or reject an ID document | No | Yes | No | Yes |
+| `admin.certificates.decide` | Approve or reject a certificate | No | Yes | No | Yes |
+| `admin.jobs.decide` | Release or remove a job held for review | No | Yes | No | Yes |
+| `admin.reports.decide` | Act on or dismiss a report | No | Yes | No | Yes |
+| `admin.users.suspend` | Suspend or restore an account | No | Yes | No | Yes |
+| `admin.disputes.resolve` | Release a payout, refund a client or split the amount | No | No | Yes | Yes |
+| `admin.ledger.view` | See the money trail and the daily payment check | No | No | Yes | Yes |
+| `admin.categories.manage` | Create and edit categories and their requirements | No | No | No | Yes |
+| `admin.levels.assign` | Grant, change or remove an admin level | No | No | No | Yes |
+| `admin.audit.view` | Read the audit log | No | No | No | Yes |
+
+Four levels is more structure than a small team needs on day one. Give the founders super admin at launch and hand out the narrower levels as you hire.
+
+## Rules that override the matrix
+
+A "Yes" or "Own" in the matrix is the starting point. Six rules can still refuse the action.
+
+| Rule | Effect |
+| --- | --- |
+| Suspended account | The user can read their own data and nothing else. Every write is refused |
+| Blocked pair | Two users where one has blocked the other cannot apply to, hire or message each other |
+| Ownership | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking |
+| Status | The record must be in the right state. A worker cannot mark a booking done before it is funded |
+| Category requirements | A worker can apply only if every certificate the category requires has been approved |
+| Conflict of interest | An admin cannot decide on their own ID, their own report or a dispute they are party to |
+
+Every admin action, including reading a chat, is written to the audit log with the admin's name and the time.
+
+## How it is enforced
+
+Two layers enforce the matrix, the API and the database. The app only mirrors it.
+
+| Layer | What it does |
+| --- | --- |
+| API | One function runs before every endpoint and checks type, level, ownership and the override rules |
+| Database | Row-level security repeats the ownership rules for everything the app reads or writes directly |
+| App | Hides what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted |
+
+```
+function can(user, permission, record):
+    if user.suspended and permission is a write: return false
+
+    if permission starts with "admin.":
+        if record belongs to or involves user: return false        // conflict of interest
+        return user.adminLevel == SUPER_ADMIN
+            or permission in ADMIN_MATRIX[user.adminLevel]
+
+    allowed = APP_MATRIX[CLIENT][level(user)] if user.isClient
+            + APP_MATRIX[WORKER][level(user)] if user.isWorker     // both types combine
+    if permission not in allowed: return false
+    if allowed[permission] == OWN: return isOwnerOrParty(user, record)
+    return true
+
+function level(user):
+    if user.idVerified and user.payoutRecipient: return 3
+    if user.idVerified: return 2
+    return 1
+```
+
+The two matrices live in one file in the API code. Changing who may do what is then one edit, not a search through every endpoint.
+
+## Open decisions
+
+- [ ] When ID verification is required. This matrix requires it before posting a job or applying. FR-02 says before a first hire or first payout, which means less friction but lets unverified people reach each other.
+- [ ] Whether all four admin levels are needed at launch.
+- [ ] Whether support may read chats, or only moderators and above.

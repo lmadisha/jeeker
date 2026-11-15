@@ -21,6 +21,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11 | Slogan "Seek. Job. Work." Work in progress | Not final |
 | 2026-11 | Database is plain PostgreSQL with PostGIS, portable across AWS and GCP. Not Supabase | Avoid vendor lock-in |
 | 2026-11 | Web and mobile release together. `apps/web` exists from the start | Founder's plan |
+| 2026-11-15 | Escrow at hire and plain PostgreSQL win over the PR #1 foundation docs, which describe pay-after-completion and Supabase. Those docs are kept for reference (`docs/*-foundation.md`, `docs/product-requirements.md`, `database/001_*.sql`) and are superseded where they disagree | Founder confirmed during the PR #2 rebase |
 | 2026-11 | Monorepo with pnpm workspaces | One place for shared types and the permission matrix |
 | 2026-11 | Work in two-week sprints, 0 to 12, with a walking skeleton first | See docs/roadmap.md |
 

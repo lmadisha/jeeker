@@ -267,11 +267,3 @@ migration then runs as `jeeker_migrator`.
 Because of the choices above, moving from one cloud to another is four steps:
 create the database, run `roles/roles.sql` as the admin user, run `dbmate up`, and copy the data across with the provider's transfer
 tool.
-
-## What changes in docs/database.md
-
-The schema in `docs/database.md` was written for Supabase. Two things in it
-must change to match this file:
-
-- `users.id` no longer refers to a vendor's sign-in table. It becomes a plain `uuid` with its own default, and sign-in details live in tables Jeeker owns.
-- Access policies use `current_setting('app.user_id', true)` in place of the vendor's function.
