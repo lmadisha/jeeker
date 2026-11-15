@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AD-12 Credential review - Jeeker Ops</title>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Fonts: Plus Jakarta Sans & DM Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-tint": "#274aea",
+            "error": "#ba1a1a",
+            "primary-fixed-dim": "#bac3ff",
+            "on-tertiary-container": "#ccd7d9",
+            "primary-fixed": "#dee0ff",
+            "surface-variant": "#dce4e5",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#1a1e00",
+            "on-error-container": "#93000a",
+            "surface-container-high": "#e1eaeb",
+            "inverse-primary": "#bac3ff",
+            "surface-container": "#e7eff0",
+            "primary": "#002dc4",
+            "on-primary-fixed": "#00105b",
+            "on-background": "#151d1e",
+            "surface-dim": "#d3dcdc",
+            "secondary-fixed-dim": "#c2ce70",
+            "on-tertiary": "#ffffff",
+            "inverse-surface": "#2a3233",
+            "primary-container": "#2447e8",
+            "on-secondary-fixed-variant": "#434b00",
+            "secondary-container": "#dbe786",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "tertiary-container": "#535e60",
+            "on-tertiary-fixed": "#131d1f",
+            "on-primary-container": "#cdd2ff",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "surface-container-highest": "#dce4e5",
+            "error-container": "#ffdad6",
+            "inverse-on-surface": "#eaf2f3",
+            "on-error": "#ffffff",
+            "secondary": "#5a6410",
+            "outline-variant": "#c4c5d8",
+            "on-surface": "#151d1e",
+            "tertiary": "#3c4648",
+            "surface": "#f3fbfc",
+            "on-secondary-container": "#5e6814",
+            "surface-bright": "#f3fbfc",
+            "tertiary-fixed": "#d9e5e7",
+            "outline": "#747687",
+            "on-surface-variant": "#444656",
+            "surface-container-lowest": "#ffffff",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#edf5f6",
+            "secondary-fixed": "#deea89",
+            "background": "#f3fbfc",
+            "on-primary-fixed-variant": "#002fc9"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter-sm": "0.75rem",
+            "margin": "1.25rem",
+            "margin-sm": "1rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-md": ["DM Sans"],
+            "body-sm": ["DM Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "title-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }]
+          }
+        },
+      },
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface antialiased font-body-md min-h-screen">
+<!-- Desktop Fixed SideNavBar -->
+<aside class="fixed top-0 left-0 h-screen w-[220px] flex flex-col justify-between border-r border-surface-variant bg-surface z-40 p-4">
+<div>
+<!-- Workspace Brand Header -->
+<div class="px-2 py-3 mb-4">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-sm text-headline-sm">
+            J
+          </div>
+<div>
+<h1 class="text-headline-sm font-headline-sm text-on-surface tracking-tight leading-none">Jeeker Ops</h1>
+<p class="text-label-sm font-label-sm text-on-surface-variant mt-1 leading-none">South Africa Workspace</p>
+</div>
+</div>
+</div>
+<!-- Navigation Tabs -->
+<nav class="flex flex-col gap-1">
+<!-- Support -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="support_agent">support_agent</span>
+<span>Support</span>
+</a>
+<!-- Members -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="group">group</span>
+<span>Members</span>
+</a>
+<!-- Jobs -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="work">work</span>
+<span>Jobs</span>
+</a>
+<!-- Applications -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="description">description</span>
+<span>Applications</span>
+</a>
+<!-- Bookings -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="calendar_month">calendar_month</span>
+<span>Bookings</span>
+</a>
+<!-- Payment delays -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="schedule">schedule</span>
+<span>Payment delays</span>
+</a>
+<!-- Refunds -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="payments">payments</span>
+<span>Refunds</span>
+</a>
+<!-- Moderation (ACTIVE: Credential review desk sits under Moderation) -->
+<a class="flex items-center gap-3 px-3 py-2 bg-surface-container text-primary font-label-md text-label-md rounded-lg cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="gavel" style="font-variation-settings: 'FILL' 1;">gavel</span>
+<span>Moderation</span>
+</a>
+</nav>
+</div>
+<!-- Footer Tabs -->
+<div class="border-t border-surface-variant pt-3 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="logout">logout</span>
+<span>Logout</span>
+</a>
+</div>
+</aside>
+<!-- TopNavBar Header -->
+<header class="fixed top-0 right-0 left-[220px] h-16 bg-surface-container-lowest border-b border-surface-variant flex justify-between items-center px-6 z-30">
+<!-- Left: Global Context Search Bar -->
+<div class="flex items-center gap-4 w-96">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]" data-icon="search">search</span>
+<input class="w-full h-10 pl-9 pr-3 text-body-sm font-body-sm bg-surface-container-lowest border border-surface-variant rounded-xl text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container" placeholder="Search credential ref #CRD, member ID, or qualification..." type="text"/>
+</div>
+</div>
+<!-- Right: Operational Controls & Staff Identity -->
+<div class="flex items-center gap-4">
+<!-- Staff Status indicator pill -->
+<div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-secondary-container border border-surface-variant">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="text-label-sm font-label-sm text-on-secondary-fixed">Online</span>
+</div>
+<!-- Action Icons -->
+<button class="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-surface-container-low text-on-surface-variant transition-colors cursor-pointer" title="Notifications">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+</button>
+<button class="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-surface-container-low text-on-surface-variant transition-colors cursor-pointer" title="Operational Guidance">
+<span class="material-symbols-outlined text-[20px]" data-icon="help">help</span>
+</button>
+<div class="h-6 w-px bg-surface-variant"></div>
+<!-- Admin Profile: Sipho Ndlovu Tier-2 Ops -->
+<div class="flex items-center gap-3">
+<div class="text-right">
+<p class="text-label-md font-label-md text-on-surface leading-tight">Sipho Ndlovu</p>
+<p class="text-label-sm font-label-sm text-outline leading-tight">Tier-2 Ops Admin</p>
+</div>
+<img class="w-9 h-9 rounded-full object-cover border border-surface-variant" data-alt="Professional studio portrait of Sipho Ndlovu, a South African male operations officer in his thirties wearing a crisp navy collared shirt against a warm neutral background, natural soft lighting with high contrast and dignified composure." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD5YYb5vuiL4RVJg8ZmpA-MihgKI6VgyjjpROHHqWUDfEMl3Xw_gqtLergcVmIhOYIScH0W8PgoK4Cyl12HriB3wr0AIGdpXivP1UgI6Mf_zOwYxv258SPv1tkSOYR4jFLeYjwluTH6yf3jHooQbC8KHLQWVTGXmGClSKVdhuuUJdGR-WQXdR3ju0nQvNL4NE8PAcfjvOxN8Rli6eM-jOG-OUcOfRo-3v-N9t2J5Cbo0gQey6ES1_yiGRSOeXRWl-xCJoNf966sKZB0"/>
+</div>
+</div>
+</header>
+<!-- Main Canvas / Viewport Content -->
+<main class="ml-[220px] pt-16 min-h-screen p-6">
+<div class="max-w-[1440px] mx-auto space-y-6">
+<!-- Breadcrumb and Page Title Module -->
+<div>
+<div class="flex items-center gap-2 text-label-sm font-label-sm text-outline mb-1">
+<span>Jeeker Ops</span>
+<span class="material-symbols-outlined text-[14px]" data-icon="chevron_right">chevron_right</span>
+<span>Moderation</span>
+<span class="material-symbols-outlined text-[14px]" data-icon="chevron_right">chevron_right</span>
+<span class="text-on-surface font-label-md">Credential examination</span>
+</div>
+<div class="flex items-start justify-between">
+<div>
+<h2 class="text-headline-lg font-headline-lg text-on-surface tracking-tight">AD-12 Credential review</h2>
+<p class="text-body-sm font-body-sm text-on-surface-variant max-w-4xl mt-1">
+              Supports the agreed process for examining qualification evidence and recording an independent check, its basis and expiry implications. This screen remains provisional until the checking owner, evidence access and permitted outcomes are decided. AI does not verify credentials.
+            </p>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<span class="px-2.5 py-1 bg-surface-container rounded-lg text-label-sm font-label-sm text-on-surface-variant border border-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px]" data-icon="policy">policy</span>
+              Standard SOP v2.4 (SA)
+            </span>
+</div>
+</div>
+</div>
+<!-- Policy Hold Notice Banner -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 flex items-start gap-3.5">
+<div class="w-8 h-8 rounded-lg bg-secondary-container text-on-secondary-fixed flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]" data-icon="shield">shield</span>
+</div>
+<div class="space-y-1">
+<h3 class="text-title-sm font-title-sm text-on-surface">PROVISIONAL SPECIFICATION: Verification process under review</h3>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
+            This workflow remains provisional until the checking owner, evidence access agreements, and permitted outcomes are formally established. AI does not verify credentials or issue universal verified-person badges. Records remain labeled as self-declared unless an explicit independent verification with institution provenance is confirmed.
+          </p>
+</div>
+</div>
+<!-- Operational Queue Filters -->
+<div class="flex items-center gap-2 border-b border-surface-variant pb-3">
+<button class="px-3.5 py-2 rounded-xl bg-on-surface text-surface-container-lowest font-label-md text-label-md flex items-center gap-2 transition-colors cursor-pointer">
+<span>Pending Verification Queue</span>
+<span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed text-label-sm font-label-sm">11</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-high transition-colors flex items-center gap-2 cursor-pointer">
+<span>Independently Checked Records</span>
+<span class="px-1.5 py-0.5 rounded-full bg-surface-variant text-on-surface text-label-sm font-label-sm">18</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-high transition-colors flex items-center gap-2 cursor-pointer">
+<span>Expired / Flagged Credentials</span>
+<span class="px-1.5 py-0.5 rounded-full bg-surface-variant text-on-surface text-label-sm font-label-sm">5</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-high transition-colors flex items-center gap-2 cursor-pointer">
+<span>All Submitted Qualifications</span>
+<span class="px-1.5 py-0.5 rounded-full bg-surface-variant text-on-surface text-label-sm font-label-sm">34</span>
+</button>
+</div>
+<!-- Asymmetric Two-Column Examination Workbench Layout -->
+<div class="grid grid-cols-12 gap-6 items-start">
+<!-- Left / Main: Operational Examination Table (7 Cols) -->
+<section class="col-span-7 bg-surface-container-lowest border border-surface-variant rounded-xl overflow-hidden">
+<div class="p-4 border-b border-surface-variant flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-outline text-[20px]" data-icon="fact_check">fact_check</span>
+<h3 class="text-title-md font-title-md text-on-surface">Incoming Submissions for Examination</h3>
+</div>
+<span class="text-label-sm font-label-sm text-outline">Showing 3 of 11 priority cases</span>
+</div>
+<div class="divide-y border-surface-variant">
+<!-- Row 1: Active Selected Record (#CRD-044) -->
+<div class="p-4 bg-surface-container-low border-l-4 border-l-primary-container transition-colors">
+<div class="flex items-start justify-between gap-4">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="text-title-sm font-title-sm text-primary">#CRD-044</span>
+<span class="text-label-sm font-label-sm text-outline">· Submitted 12 Dec 2026</span>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed text-label-sm font-label-sm">
+                      Self-declared / Unchecked
+                    </span>
+</div>
+<h4 class="text-title-md font-title-md text-on-surface">Certificate in Audio Production</h4>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                    Member: <span class="font-title-sm text-on-surface">Thando Mokoena</span> (Gig Sound Tech / Worker ID #JK-9041)
+                  </p>
+<p class="text-body-sm font-body-sm text-outline">
+                    Issuer: Soul Candi Institute (Johannesburg Campus) · Year: 2024
+                  </p>
+</div>
+<div class="shrink-0 flex flex-col items-end gap-2">
+<span class="inline-flex items-center gap-1 text-label-sm font-label-sm text-primary">
+<span class="material-symbols-outlined text-[16px]" data-icon="visibility">visibility</span>
+                    Currently Examining
+                  </span>
+<button class="h-10 px-4 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md flex items-center gap-1.5 cursor-pointer hover:bg-primary transition-colors">
+<span>Inspect Evidence</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Row 2: Secondary Pending Record (#CRD-038) -->
+<div class="p-4 hover:bg-surface-container-low transition-colors">
+<div class="flex items-start justify-between gap-4">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="text-title-sm font-title-sm text-on-surface">#CRD-038</span>
+<span class="text-label-sm font-label-sm text-outline">· Submitted 09 Dec 2026</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-variant text-on-surface-variant text-label-sm font-label-sm">
+                      Awaiting Issuer Letter
+                    </span>
+</div>
+<h4 class="text-title-md font-title-md text-on-surface">Stage Rigging &amp; Safety Level 1</h4>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                    Member: <span class="font-title-sm text-on-surface">Kagiso T.</span> (Staging Crew / Worker ID #JK-7822)
+                  </p>
+<p class="text-body-sm font-body-sm text-outline">
+                    Issuer: SA Event Technical Academy · Year: 2023
+                  </p>
+</div>
+<div class="shrink-0">
+<button class="h-10 px-4 rounded-xl border border-on-surface text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md flex items-center gap-1 cursor-pointer">
+<span>Inspect Evidence</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Row 3: Flagged / Expired Record (#CRD-031) -->
+<div class="p-4 hover:bg-surface-container-low transition-colors">
+<div class="flex items-start justify-between gap-4">
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="text-title-sm font-title-sm text-on-surface">#CRD-031</span>
+<span class="text-label-sm font-label-sm text-outline">· Submitted 02 Dec 2026</span>
+<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-label-sm font-label-sm">
+                      Expired License
+                    </span>
+</div>
+<h4 class="text-title-md font-title-md text-on-surface">Commercial Drivers License Code 10</h4>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                    Member: <span class="font-title-sm text-on-surface">Sibusiso Dlamini</span> (Logistics Driver / Worker ID #JK-5140)
+                  </p>
+<p class="text-body-sm font-body-sm text-outline">
+                    Issuer: Department of Transport (Gauteng DLTC) · Year: 2021
+                  </p>
+</div>
+<div class="shrink-0">
+<button class="h-10 px-4 rounded-xl border border-on-surface text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md flex items-center gap-1 cursor-pointer">
+<span>Inspect Evidence</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Table Auxiliary Info Footer -->
+<div class="p-3 bg-surface-container border-t border-surface-variant flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="info">info</span>
+              Evidence documents are retained strictly per POPIA compliance guidelines.
+            </span>
+<span class="text-label-sm font-label-sm text-outline">Page 1 of 4</span>
+</div>
+</section>
+<!-- Right: Evidence Inspection & Independent Check Panel (5 Cols) -->
+<section class="col-span-5 space-y-4">
+<!-- Inspection Workbench Card -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-5 space-y-5">
+<div class="flex items-center justify-between border-b border-surface-variant pb-3">
+<div>
+<span class="text-label-sm font-label-sm text-primary uppercase tracking-wider">Active Inspection Desk</span>
+<h3 class="text-title-md font-title-md text-on-surface">Ref #CRD-044 · Thando Mokoena</h3>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-fixed text-label-sm font-label-sm">
+                Awaiting Check
+              </span>
+</div>
+<!-- Document Inspection / Preview Artifact -->
+<div class="space-y-2">
+<div class="flex items-center justify-between">
+<label class="text-label-sm font-label-sm text-on-surface flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="file_present">file_present</span>
+                  Uploaded Qualification Proof (PDF)
+                </label>
+<button class="text-label-sm font-label-sm text-primary hover:underline flex items-center gap-1 cursor-pointer">
+<span>Inspect Full Resolution PDF</span>
+<span class="material-symbols-outlined text-[14px]" data-icon="open_in_new">open_in_new</span>
+</button>
+</div>
+<!-- Document Preview Card (Simulated Physical Certificate Verification Box) -->
+<div class="p-4 rounded-xl border border-surface-variant bg-surface-container-low space-y-3">
+<div class="flex items-start justify-between border-b border-surface-variant pb-2">
+<div>
+<p class="text-title-sm font-title-sm text-on-surface">Soul Candi Institute of Music</p>
+<p class="text-label-sm font-label-sm text-outline">Johannesburg Central Campus Accreditation</p>
+</div>
+<span class="px-2 py-0.5 bg-surface-container-lowest border border-surface-variant rounded text-label-sm font-label-sm text-on-surface">
+                    Serial: SC-2024-JHB-8991
+                  </span>
+</div>
+<div class="py-1">
+<p class="text-body-sm font-body-sm text-on-surface-variant">Awarded To: <strong class="text-on-surface font-title-sm">Thando Mokoena</strong></p>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Course: <strong class="text-on-surface font-title-sm">Certificate of Completion – Live Sound Engineering &amp; Stage Mix Masterclass</strong></p>
+<p class="text-body-sm font-body-sm text-outline mt-1">Date of Award: 15 November 2024 · Signatory: D. Botha (Academic Registrar)</p>
+</div>
+<div class="pt-2 border-t border-surface-variant flex items-center justify-between text-body-sm font-body-sm text-outline">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]" data-icon="lock">lock</span>
+                    SHA-256 Checksum Verified
+                  </span>
+<span>1.4 MB PDF</span>
+</div>
+</div>
+</div>
+<!-- Clear Policy Boundary Note -->
+<div class="p-3 bg-surface-container rounded-xl border border-surface-variant">
+<div class="flex items-start gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary shrink-0 mt-0.5" data-icon="verified_user">verified_user</span>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+<strong class="font-title-sm text-on-surface">Strict Verification Scope:</strong> Independent check does not grant a universal "SA ID Verified" or "Trusted Person" badge. It only marks this specific qualification record as independently confirmed with the issuing institution.
+                </p>
+</div>
+</div>
+<!-- Record Independent Check Operational Form -->
+<form class="space-y-4" onsubmit="event.preventDefault();">
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1">
+                  Checking Owner / Institutional Authority Contact
+                </label>
+<div class="relative">
+<select class="w-full h-12 px-3 bg-surface-container-lowest border border-surface-variant rounded-xl text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-0">
+<option value="soul_candi_reg">Soul Candi Registrar Liaison (Ms. D. Botha)</option>
+<option value="dhet_national">Department of Higher Education (DHET) National Registry</option>
+<option value="saqa_nqa">SAQA Verifications Desk (External Portal)</option>
+<option value="direct_phone">Direct Telephone Confirmation with Academic Office</option>
+</select>
+</div>
+<span class="text-label-sm font-label-sm text-outline mt-0.5 block">Record the exact institutional officer or API portal used.</span>
+</div>
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1">
+                  Provenance Basis &amp; Operational Reference
+                </label>
+<input class="w-full h-12 px-3 bg-surface-container-lowest border border-surface-variant rounded-xl text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-0" type="text" value="Written verification letter / portal transcript check (Ticket #SC-8921-VER)"/>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1">
+                    Credential Expiry
+                  </label>
+<input class="w-full h-12 px-3 bg-surface-container-lowest border border-surface-variant rounded-xl text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-0" type="date" value="2028-12-31"/>
+</div>
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1">
+                    Check Record Expiry
+                  </label>
+<select class="w-full h-12 px-3 bg-surface-container-lowest border border-surface-variant rounded-xl text-body-md font-body-md text-on-surface focus:border-primary-container focus:ring-0">
+<option>Valid for 24 Months</option>
+<option>Indefinite Qualification</option>
+<option>Annual Audit Required</option>
+</select>
+</div>
+</div>
+<!-- Staff Confirmation Checkbox -->
+<div class="pt-2">
+<label class="flex items-start gap-3 cursor-pointer min-h-[48px] p-2 rounded-xl hover:bg-surface-container-low transition-colors">
+<input checked="" class="w-5 h-5 rounded border-outline text-primary-container focus:ring-0 mt-0.5" type="checkbox"/>
+<span class="text-body-sm font-body-sm text-on-surface leading-tight select-none">
+                    I confirm independent check has been performed directly with the issuer. I understand AI does not verify credentials and records remain legally self-declared without direct institutional proof.
+                  </span>
+</label>
+</div>
+<!-- Form Action Buttons -->
+<div class="space-y-2 pt-2 border-t border-surface-variant">
+<button class="w-full h-12 rounded-xl bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-none" type="submit">
+<span class="material-symbols-outlined text-[18px]" data-icon="check_circle">check_circle</span>
+<span>Record Independent Verification</span>
+</button>
+<div class="grid grid-cols-2 gap-2">
+<button class="h-12 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 cursor-pointer transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="warning">warning</span>
+<span>Flag Incomplete</span>
+</button>
+<button class="h-12 rounded-xl border border-error text-error hover:bg-error-container hover:border-transparent font-label-md text-label-md flex items-center justify-center gap-1.5 cursor-pointer transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="block">block</span>
+<span>Reject Submission</span>
+</button>
+</div>
+</div>
+</form>
+</div>
+<!-- Operational Audit Footnote -->
+<div class="px-2 flex items-center justify-between text-body-sm font-body-sm text-outline">
+<span>Inspector ID: #OPS-ZA-092 (Sipho N.)</span>
+<span>Recorded at ZAST (UTC+2)</span>
+</div>
+</section>
+</div>
+</div>
+</main>
+</body></html>

@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AD-07 Bookings and payments explorer — Jeeker Ops</title>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Google Fonts: Plus Jakarta Sans & DM Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS with Forms and Container Queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#3e494b",
+            "surface-dim": "#d3dcdc",
+            "primary-container": "#2447e8",
+            "error": "#ba1a1a",
+            "outline": "#747687",
+            "inverse-primary": "#bac3ff",
+            "inverse-on-surface": "#eaf2f3",
+            "primary-fixed": "#dee0ff",
+            "inverse-surface": "#2a3233",
+            "on-tertiary-fixed": "#131d1f",
+            "secondary": "#5a6410",
+            "background": "#f3fbfc",
+            "error-container": "#ffdad6",
+            "surface-container-highest": "#dce4e5",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-secondary-fixed": "#1a1e00",
+            "on-tertiary-container": "#ccd7d9",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#bac3ff",
+            "on-error": "#ffffff",
+            "on-primary-fixed-variant": "#002fc9",
+            "on-primary-fixed": "#00105b",
+            "surface-bright": "#f3fbfc",
+            "secondary-container": "#dbe786",
+            "tertiary-container": "#535e60",
+            "on-surface-variant": "#444656",
+            "on-secondary-container": "#5e6814",
+            "secondary-fixed": "#deea89",
+            "on-primary": "#ffffff",
+            "surface-variant": "#dce4e5",
+            "surface-container-low": "#edf5f6",
+            "primary": "#002dc4",
+            "on-surface": "#151d1e",
+            "surface-container-high": "#e1eaeb",
+            "surface-container": "#e7eff0",
+            "outline-variant": "#c4c5d8",
+            "tertiary-fixed": "#d9e5e7",
+            "on-secondary-fixed-variant": "#434b00",
+            "surface-tint": "#274aea",
+            "on-background": "#151d1e",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#cdd2ff",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#c2ce70",
+            "tertiary": "#3c4648",
+            "surface": "#f3fbfc",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.25rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "gutter-sm": "0.75rem",
+            "margin-sm": "1rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "body-md": ["DM Sans"],
+            "body-sm": ["DM Sans"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    body {
+      background-color: #F7F7F2;
+      color: #151d1e;
+      font-family: 'DM Sans', sans-serif;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F7F7F2] text-on-surface antialiased flex">
+<!-- ========================================================================= -->
+<!-- SHARED COMPONENT: SideNavBar (desktop_fixed)                              -->
+<!-- ========================================================================= -->
+<aside class="fixed top-0 left-0 h-screen w-[220px] flex flex-col justify-between bg-surface border-r border-surface-variant z-40 p-4">
+<!-- Header Area -->
+<div class="flex flex-col gap-6">
+<div class="flex items-center gap-3 px-1">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-white flex items-center justify-center font-headline-sm text-headline-sm">
+          J
+        </div>
+<div class="flex flex-col">
+<span class="text-headline-sm font-headline-sm text-on-surface tracking-tight">Jeeker Ops</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">South Africa Workspace</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="flex flex-col gap-1">
+<!-- Support -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#support">
+<span class="material-symbols-outlined" data-icon="support_agent">support_agent</span>
+<span>Support</span>
+</a>
+<!-- Members -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#members">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span>Members</span>
+</a>
+<!-- Jobs -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#jobs">
+<span class="material-symbols-outlined" data-icon="work">work</span>
+<span>Jobs</span>
+</a>
+<!-- Applications -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#applications">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+<span>Applications</span>
+</a>
+<!-- Bookings (ACTIVE) -->
+<a class="flex items-center gap-3 px-3 py-2 bg-surface-container text-primary font-label-md text-label-md rounded-lg border-l-2 border-primary-container cursor-pointer active:opacity-90" href="#bookings">
+<span class="material-symbols-outlined text-primary-container" data-icon="calendar_month" style="font-variation-settings: 'FILL' 1;">calendar_month</span>
+<span class="font-bold">Bookings</span>
+</a>
+<!-- Payment delays -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#payment-delays">
+<span class="material-symbols-outlined" data-icon="schedule">schedule</span>
+<span>Payment delays</span>
+</a>
+<!-- Refunds -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#refunds">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span>Refunds</span>
+</a>
+<!-- Moderation -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#moderation">
+<span class="material-symbols-outlined" data-icon="gavel">gavel</span>
+<span>Moderation</span>
+</a>
+</nav>
+</div>
+<!-- Footer Area -->
+<div class="flex flex-col gap-1 pt-4 border-t border-surface-variant">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#settings">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#logout">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+<span>Logout</span>
+</a>
+</div>
+</aside>
+<!-- ========================================================================= -->
+<!-- MAIN WORKSPACE CANVAS                                                     -->
+<!-- ========================================================================= -->
+<div class="flex-1 flex flex-col ml-[220px] min-w-0">
+<!-- ======================================================================= -->
+<!-- SHARED COMPONENT: TopNavBar (admin_header)                              -->
+<!-- ======================================================================= -->
+<header class="fixed top-0 right-0 left-[220px] h-16 bg-surface-container-lowest border-b border-surface-variant flex items-center justify-between px-6 z-30">
+<!-- Search on Left -->
+<div class="flex items-center gap-4 w-96">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[18px]" data-icon="search">search</span>
+<input class="w-full h-10 pl-9 pr-3 text-body-sm font-body-sm bg-surface-container-low border border-surface-variant rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container" placeholder="Search booking ref, job title, client or worker..." type="text" value="#JK-88"/>
+</div>
+</div>
+<!-- Trailing Status and Actions -->
+<div class="flex items-center gap-5">
+<!-- Live Ops Status Indicator -->
+<div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-low border border-surface-variant">
+<span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+<span class="text-label-sm font-label-sm text-on-surface">Staff Status: Online</span>
+</div>
+<button class="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors" title="Notifications">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button class="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors" title="Ops Help Guide">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+</button>
+<div class="h-6 w-px bg-surface-variant mx-1"></div>
+<!-- Staff Profile Cluster -->
+<div class="flex items-center gap-3">
+<img class="w-8 h-8 rounded-full border border-surface-variant object-cover bg-surface-container" data-alt="Close-up professional workspace headshot of Sipho Ndlovu, an African male operations specialist wearing an indigo collar shirt in a modern minimalist daylight office, calm sharp editorial focus" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDQHmn8GEFKijpQ9PSpce-5d-GdXeguf2eVIPoH8axqTaT6PodFciPgoIpixmQH_ykFFFVDIy3hXV4J2JIF8877T-OOq-hKC0AHVOzbij9sk75VE5vISeDc568qix8woEK7hokjyUWQuBKXiHJgsZYuFM29d18Dmfu3B8NJBOQYKMWfLOEP6LqeSOL7QZhaI2r5YisU5EIwbEDfWwpQCVuMRFYq_z7PfZoQ72HCUFgV5esH3WRGq3cgOGWCoNtFlrzeg6B_susItmj-"/>
+<div class="flex flex-col text-left">
+<span class="text-title-sm font-title-sm text-on-surface leading-tight">Sipho Ndlovu</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Tier-2 Ops</span>
+</div>
+</div>
+</div>
+</header>
+<!-- Canvas Scrollable Body -->
+<main class="flex-1 mt-16 p-8 max-w-[1520px] w-full mx-auto space-y-6">
+<!-- Breadcrumbs & Headline -->
+<div class="space-y-1.5">
+<div class="flex items-center gap-2 text-label-sm font-label-sm text-on-surface-variant">
+<span>Operations</span>
+<span>/</span>
+<span class="text-on-surface font-semibold">Bookings</span>
+</div>
+<div class="flex items-baseline justify-between">
+<h1 class="text-headline-md font-headline-md text-on-surface tracking-tight">AD-07 Bookings and payments explorer</h1>
+<span class="text-label-sm font-label-sm text-on-surface-variant bg-surface-container px-2.5 py-1 rounded">South Africa Grid (ZAR Base)</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface-variant max-w-4xl">
+          Lists bookings across the marketplace with worker/client context and completion, collection and payout status. Supports finding a specific transaction or pattern of stalled work without exposing payment secrets.
+        </p>
+</div>
+<!-- Operational Notice Banner: Data Isolation -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 flex items-start gap-3.5">
+<span class="material-symbols-outlined text-primary-container shrink-0 mt-0.5" data-icon="verified_user">verified_user</span>
+<div class="text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
+<strong class="font-title-sm text-on-surface block sm:inline">Operational Data Protection:</strong>
+          Direct banking tokens, card details, and personal arrival addresses remain masked. Financial status reflects external payment gateway stages without stored wallet balances. Direct debit mandates and worker transfers are cleared external to Jeeker databases.
+        </div>
+</div>
+<!-- Filter & Search Operational Toolbar -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 space-y-4">
+<!-- Controls Row -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+<!-- Text Filter -->
+<div class="md:col-span-4 relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" data-icon="filter_alt">filter_alt</span>
+<input class="w-full h-11 pl-9 pr-3 text-body-md font-body-md rounded-lg border border-surface-variant bg-[#F7F7F2] text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container" placeholder="Search reference or gig label..." type="text" value="#JK-88"/>
+</div>
+<!-- Metro Selection -->
+<div class="md:col-span-3">
+<div class="relative">
+<select class="w-full h-11 pl-3 pr-8 text-body-md font-body-md rounded-lg border border-surface-variant bg-[#F7F7F2] text-on-surface focus:outline-none focus:border-primary-container appearance-none cursor-pointer">
+<option selected="">All Metros (GP, WC, KZN)</option>
+<option>Johannesburg (Rosebank, Melville, Sandton)</option>
+<option>Cape Town (City Bowl, Southern Suburbs)</option>
+<option>Durban (Central, Umhlanga)</option>
+<option>Pretoria (Centurion, Hatfield)</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<!-- Date Range Pill -->
+<div class="md:col-span-3">
+<div class="relative">
+<select class="w-full h-11 pl-3 pr-8 text-body-md font-body-md rounded-lg border border-surface-variant bg-[#F7F7F2] text-on-surface focus:outline-none focus:border-primary-container appearance-none cursor-pointer">
+<option selected="">Last 14 days (01 Dec - 14 Dec 2026)</option>
+<option>Today (14 Dec 2026)</option>
+<option>Previous 30 days (Nov - Dec 2026)</option>
+<option>Custom range...</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none" data-icon="calendar_today">calendar_today</span>
+</div>
+</div>
+<!-- Secondary Actions -->
+<div class="md:col-span-2 flex items-center justify-end gap-2">
+<button class="h-11 px-4 border border-surface-variant text-on-surface hover:bg-surface-container rounded-lg text-label-md font-label-md transition-colors flex items-center gap-1.5 cursor-pointer">
+<span class="material-symbols-outlined text-[18px]" data-icon="restart_alt">restart_alt</span>
+<span>Reset</span>
+</button>
+<button class="h-11 px-4 bg-primary-container text-white hover:bg-primary rounded-lg text-label-md font-label-md transition-colors flex items-center gap-1.5 cursor-pointer shadow-none">
+<span class="material-symbols-outlined text-[18px]" data-icon="tune">tune</span>
+<span>Filter</span>
+</button>
+</div>
+</div>
+<!-- Segmented Status Tabs -->
+<div class="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-surface-variant">
+<button class="h-9 px-3.5 rounded-full text-label-md font-label-md bg-on-surface text-white shrink-0 flex items-center gap-2">
+<span>All bookings</span>
+<span class="bg-white/20 text-white rounded-full px-1.5 py-0.2 text-[10px]">1,842</span>
+</button>
+<button class="h-9 px-3.5 rounded-full text-label-md font-label-md text-on-surface-variant bg-surface-container hover:text-on-surface shrink-0 flex items-center gap-2 transition-colors">
+<span>Active / In-progress</span>
+<span class="bg-surface-container-highest text-on-surface rounded-full px-1.5 py-0.2 text-[10px]">42</span>
+</button>
+<button class="h-9 px-3.5 rounded-full text-label-md font-label-md text-on-surface-variant bg-surface-container hover:text-on-surface shrink-0 flex items-center gap-2 transition-colors">
+<span>Awaiting completion</span>
+<span class="bg-surface-container-highest text-on-surface rounded-full px-1.5 py-0.2 text-[10px]">9</span>
+</button>
+<button class="h-9 px-3.5 rounded-full text-label-md font-label-md text-on-surface-variant bg-surface-container hover:text-on-surface shrink-0 flex items-center gap-2 transition-colors">
+<span>Client payment due</span>
+<span class="bg-secondary-container text-on-secondary-container rounded-full px-1.5 py-0.2 text-[10px] font-bold">6</span>
+</button>
+<button class="h-9 px-3.5 rounded-full text-label-md font-label-md text-on-surface-variant bg-surface-container hover:text-on-surface shrink-0 flex items-center gap-2 transition-colors">
+<span>Payout pending</span>
+<span class="bg-secondary-container text-on-secondary-container rounded-full px-1.5 py-0.2 text-[10px] font-bold">14</span>
+</button>
+<button class="h-9 px-3.5 rounded-full text-label-md font-label-md text-on-surface-variant bg-surface-container hover:text-on-surface shrink-0 flex items-center gap-2 transition-colors">
+<span>Settled / Closed</span>
+<span class="bg-surface-container-highest text-on-surface rounded-full px-1.5 py-0.2 text-[10px]">1,771</span>
+</button>
+</div>
+</div>
+<!-- Main Operational Data Table Structure -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse min-w-[1080px]">
+<thead>
+<tr class="bg-surface-container border-b border-surface-variant text-on-surface-variant font-label-sm text-label-sm tracking-wider uppercase">
+<th class="py-3.5 px-4 font-semibold">Booking Ref &amp; Date</th>
+<th class="py-3.5 px-4 font-semibold">Gig &amp; Location</th>
+<th class="py-3.5 px-4 font-semibold">Client</th>
+<th class="py-3.5 px-4 font-semibold">Worker</th>
+<th class="py-3.5 px-4 font-semibold">Compensation (Worker / Total)</th>
+<th class="py-3.5 px-4 font-semibold min-w-[280px]">Progress Stage</th>
+<th class="py-3.5 px-4 font-semibold text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-variant text-body-md font-body-md text-on-surface">
+<!-- ROW 1 -->
+<tr class="hover:bg-[#FBFBFA] transition-colors">
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-primary-container font-mono tracking-tight">#JK-88219</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">12 Dec 2026, 21:20</div>
+<div class="text-[11px] font-mono text-outline mt-0.5">AUTH: STG-7088-JHB</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">DJ at a birthday party</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="location_on">location_on</span>
+<span>Rosebank (Approximate area)</span>
+</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Lindiwe M.</div>
+<div class="text-body-sm font-body-sm text-outline font-mono">ID: ••••4091</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">Personal host</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Thando Mokoena</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">Self-declared gear &amp; sample</div>
+<div class="text-[11px] text-outline font-mono">TEL: +27 ••• ••39</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">R1,000 agreed worker pay</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
+                    R1,150 client total
+                  </div>
+<span class="inline-block mt-1 bg-surface-container text-on-surface-variant text-label-sm font-label-sm px-2 py-0.5 rounded">
+                    15% fee: R150
+                  </span>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary-container text-on-secondary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                        Payout pending
+                      </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-snug">
+                      Client payment collected 12 Dec 21:20. Payout provider has not confirmed release yet.
+                    </p>
+</div>
+</td>
+<td class="py-4 px-4 align-top text-right">
+<div class="flex flex-col items-end gap-1">
+<button class="h-9 px-3 bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md rounded border border-surface-variant flex items-center gap-1.5 transition-colors">
+<span class="material-symbols-outlined text-[16px]" data-icon="search">search</span>
+<span>Inspect Booking &amp; Remedies</span>
+</button>
+<div class="flex items-center gap-3 text-label-sm font-label-sm text-on-surface-variant pr-1">
+<a class="hover:text-primary underline" href="#review">Review Status</a>
+<span>•</span>
+<a class="hover:text-primary underline" href="#audit">Audit log</a>
+</div>
+</div>
+</td>
+</tr>
+<!-- ROW 2 -->
+<tr class="hover:bg-[#FBFBFA] transition-colors">
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-primary-container font-mono tracking-tight">#JK-88220</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">14 Dec 2026, 09:00</div>
+<div class="text-[11px] font-mono text-outline mt-0.5">AUTH: STG-7092-JHB</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">End-of-lease apartment cleaning</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="location_on">location_on</span>
+<span>Melville, JHB (Sector 4)</span>
+</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Nomvula K.</div>
+<div class="text-body-sm font-body-sm text-outline font-mono">ID: ••••8812</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">Tenant direct</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Sipho K.</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">Own chemical kit declared</div>
+<div class="text-[11px] text-outline font-mono">TEL: +27 ••• ••51</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">R450 agreed worker pay</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
+                    R517.50 client total
+                  </div>
+<span class="inline-block mt-1 bg-surface-container text-on-surface-variant text-label-sm font-label-sm px-2 py-0.5 rounded">
+                    15% fee: R67.50
+                  </span>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label-sm font-label-sm bg-surface-container text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+                        Awaiting completion confirmation
+                      </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-snug">
+                      Scheduled end 16:30 today. Neither worker nor client has submitted sign-off.
+                    </p>
+</div>
+</td>
+<td class="py-4 px-4 align-top text-right">
+<div class="flex flex-col items-end gap-1">
+<button class="h-9 px-3 bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md rounded border border-surface-variant flex items-center gap-1.5 transition-colors">
+<span class="material-symbols-outlined text-[16px]" data-icon="search">search</span>
+<span>Inspect Booking &amp; Remedies</span>
+</button>
+<div class="flex items-center gap-3 text-label-sm font-label-sm text-on-surface-variant pr-1">
+<a class="hover:text-primary underline" href="#review">Review Status</a>
+<span>•</span>
+<a class="hover:text-primary underline" href="#audit">Audit log</a>
+</div>
+</div>
+</td>
+</tr>
+<!-- ROW 3 -->
+<tr class="hover:bg-[#FBFBFA] transition-colors">
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-primary-container font-mono tracking-tight">#JK-88214</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">11 Dec 2026, 17:30</div>
+<div class="text-[11px] font-mono text-outline mt-0.5">AUTH: GATE-992-PRE</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Event runner &amp; setup</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="location_on">location_on</span>
+<span>Braamfontein, JHB (Cultural Quarter)</span>
+</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Sibusiso D.</div>
+<div class="text-body-sm font-body-sm text-outline font-mono">ID: ••••6102</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">Agency Coordinator</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Kagiso T.</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">Experienced student runner</div>
+<div class="text-[11px] text-outline font-mono">TEL: +27 ••• ••90</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">R600 agreed worker pay</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
+                    R690 client total
+                  </div>
+<span class="inline-block mt-1 bg-surface-container text-on-surface-variant text-label-sm font-label-sm px-2 py-0.5 rounded">
+                    15% fee: R90
+                  </span>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label-sm font-label-sm bg-error-container text-error">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                        Client payment pending
+                      </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-snug">
+                      Completion confirmed 11 Dec 22:00. Card authorization awaited from acquiring bank.
+                    </p>
+</div>
+</td>
+<td class="py-4 px-4 align-top text-right">
+<div class="flex flex-col items-end gap-1">
+<button class="h-9 px-3 bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md rounded border border-surface-variant flex items-center gap-1.5 transition-colors">
+<span class="material-symbols-outlined text-[16px]" data-icon="search">search</span>
+<span>Inspect Booking &amp; Remedies</span>
+</button>
+<div class="flex items-center gap-3 text-label-sm font-label-sm text-on-surface-variant pr-1">
+<a class="hover:text-primary underline" href="#review">Review Status</a>
+<span>•</span>
+<a class="hover:text-primary underline" href="#audit">Audit log</a>
+</div>
+</div>
+</td>
+</tr>
+<!-- ROW 4 -->
+<tr class="hover:bg-[#FBFBFA] transition-colors">
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-primary-container font-mono tracking-tight">#JK-88208</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">10 Dec 2026, 19:00</div>
+<div class="text-[11px] font-mono text-outline mt-0.5">AUTH: STG-6944-ROSE</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Acoustic evening sound technician</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="location_on">location_on</span>
+<span>Rosebank (Commercial venue)</span>
+</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Lerato S.</div>
+<div class="text-body-sm font-body-sm text-outline font-mono">ID: ••••1933</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">Boutique venue mgr</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Sipho K.</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">Mixing desk certified</div>
+<div class="text-[11px] text-outline font-mono">TEL: +27 ••• ••51</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">R1,200 agreed worker pay</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
+                    R1,380 client total
+                  </div>
+<span class="inline-block mt-1 bg-surface-container text-on-surface-variant text-label-sm font-label-sm px-2 py-0.5 rounded">
+                    15% fee: R180
+                  </span>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label-sm font-label-sm bg-surface-container-high text-on-surface">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-700"></span>
+                        Settled
+                      </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-snug">
+                      Provider payout confirmed. Cleared through standard external ACH clearing.
+                    </p>
+</div>
+</td>
+<td class="py-4 px-4 align-top text-right">
+<div class="flex flex-col items-end gap-1">
+<button class="h-9 px-3 bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md rounded border border-surface-variant flex items-center gap-1.5 transition-colors">
+<span class="material-symbols-outlined text-[16px]" data-icon="search">search</span>
+<span>Inspect Booking &amp; Remedies</span>
+</button>
+<div class="flex items-center gap-3 text-label-sm font-label-sm text-on-surface-variant pr-1">
+<a class="hover:text-primary underline" href="#review">Review Status</a>
+<span>•</span>
+<a class="hover:text-primary underline" href="#audit">Audit log</a>
+</div>
+</div>
+</td>
+</tr>
+<!-- ROW 5 -->
+<tr class="hover:bg-[#FBFBFA] transition-colors">
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-primary-container font-mono tracking-tight">#JK-88195</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">09 Dec 2026, 12:00</div>
+<div class="text-[11px] font-mono text-outline mt-0.5">AUTH: EFT-0044-DBN</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Catering assistant</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="location_on">location_on</span>
+<span>Durban Central (Conference site)</span>
+</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Bongani D.</div>
+<div class="text-body-sm font-body-sm text-outline font-mono">ID: ••••2371</div>
+<div class="text-[11px] text-on-surface-variant mt-0.5">Catering contractor</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Naledi D.</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">Hospitality student worker</div>
+<div class="text-[11px] text-outline font-mono">TEL: +27 ••• ••74</div>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">R350 in dispute</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant mt-0.5">
+                    Original total: R402.50
+                  </div>
+<span class="inline-block mt-1 bg-surface-container text-on-surface-variant text-label-sm font-label-sm px-2 py-0.5 rounded">
+                    15% fee: R52.50
+                  </span>
+</td>
+<td class="py-4 px-4 align-top">
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-label-sm font-label-sm bg-error-container text-on-error-container">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                        Remedy under review
+                      </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-snug">
+                      Pro-rata dispute logged: worker released 2 hours early by client due to rain.
+                    </p>
+</div>
+</td>
+<td class="py-4 px-4 align-top text-right">
+<div class="flex flex-col items-end gap-1">
+<button class="h-9 px-3 bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md rounded border border-surface-variant flex items-center gap-1.5 transition-colors">
+<span class="material-symbols-outlined text-[16px]" data-icon="search">search</span>
+<span>Inspect Booking &amp; Remedies</span>
+</button>
+<div class="flex items-center gap-3 text-label-sm font-label-sm text-on-surface-variant pr-1">
+<a class="hover:text-primary underline" href="#review">Review Status</a>
+<span>•</span>
+<a class="hover:text-primary underline" href="#audit">Audit log</a>
+</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer / Operational Pagination -->
+<div class="p-4 bg-surface-container-lowest border-t border-surface-variant flex flex-col md:flex-row items-center justify-between gap-4">
+<div class="text-body-sm font-body-sm text-on-surface-variant">
+            Showing records <span class="font-semibold text-on-surface">1–5</span> of <span class="font-semibold text-on-surface">1,842</span> matching transactions
+          </div>
+<div class="flex items-center gap-2">
+<button class="h-10 px-3 border border-surface-variant text-on-surface rounded-lg text-label-md font-label-md hover:bg-surface-container disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer" disabled="">
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_left">chevron_left</span>
+<span>Previous</span>
+</button>
+<div class="flex items-center gap-1">
+<button class="w-9 h-10 rounded-lg text-label-md font-label-md bg-on-surface text-white">1</button>
+<button class="w-9 h-10 rounded-lg text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors">2</button>
+<button class="w-9 h-10 rounded-lg text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors">3</button>
+<span class="px-1 text-outline">...</span>
+<button class="w-9 h-10 rounded-lg text-label-md font-label-md text-on-surface hover:bg-surface-container transition-colors">369</button>
+</div>
+<button class="h-10 px-3 border border-surface-variant text-on-surface rounded-lg text-label-md font-label-md hover:bg-surface-container flex items-center gap-1 cursor-pointer">
+<span>Next</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+<div class="flex items-center gap-2">
+<button class="h-10 px-3 border border-surface-variant text-on-surface rounded-lg text-label-md font-label-md hover:bg-surface-container flex items-center gap-1.5 transition-colors cursor-pointer" title="Refresh live records">
+<span class="material-symbols-outlined text-[16px]" data-icon="refresh">refresh</span>
+<span>Refresh</span>
+</button>
+<button class="h-10 px-3 border border-surface-variant text-on-surface rounded-lg text-label-md font-label-md hover:bg-surface-container flex items-center gap-1.5 transition-colors cursor-pointer" title="Export current search selection to CSV">
+<span class="material-symbols-outlined text-[16px]" data-icon="download">download</span>
+<span>Export Audit CSV</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Operational Context Card: Real-world Safeguards & Protocol -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 space-y-2">
+<div class="flex items-center gap-2 text-title-sm font-title-sm text-on-surface">
+<span class="material-symbols-outlined text-primary-container" data-icon="credit_card_off">credit_card_off</span>
+<span>Zero In-House Custody</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
+            Jeeker holds no customer deposits, wallets, or balances. Payout delays reflect payment rail latency between the client's debit card clearing house and the worker's destination bank account.
+          </p>
+</div>
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 space-y-2">
+<div class="flex items-center gap-2 text-title-sm font-title-sm text-on-surface">
+<span class="material-symbols-outlined text-primary-container" data-icon="lock_clock">lock_clock</span>
+<span>Settlement SLA Bounds</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
+            Direct card captures clear T+0 to T+1 via BankservAfrica integrations. Standard worker EFT batches run daily at 09:30, 14:00, and 20:00 SAST.
+          </p>
+</div>
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 space-y-2">
+<div class="flex items-center gap-2 text-title-sm font-title-sm text-on-surface">
+<span class="material-symbols-outlined text-primary-container" data-icon="shield">shield</span>
+<span>Safety &amp; Address Shielding</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant leading-relaxed">
+            Backoffice operators can inspect verified suburban polygons, but street-level residence numbers are sequestered in cryptographic storage accessible solely during physical dispatch incidents.
+          </p>
+</div>
+</div>
+</main>
+</div>
+<!-- Inline Script for Tab and Row Micro-Interactions -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Allow realistic quick status filtering switch
+      const filterPills = document.querySelectorAll('main .overflow-x-auto button');
+      filterPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          filterPills.forEach(p => {
+            p.classList.remove('bg-on-surface', 'text-white');
+            p.classList.add('bg-surface-container', 'text-on-surface-variant');
+          });
+          pill.classList.add('bg-on-surface', 'text-white');
+          pill.classList.remove('bg-surface-container', 'text-on-surface-variant');
+        });
+      });
+    });
+  </script>
+</body></html>

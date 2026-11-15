@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AD-05 Jobs and dates explorer — Jeeker Ops</title>
+<!-- Google Fonts: Plus Jakarta Sans & DM Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-tint": "#274aea",
+            "tertiary": "#3c4648",
+            "on-secondary": "#ffffff",
+            "on-tertiary-container": "#ccd7d9",
+            "on-primary-fixed-variant": "#002fc9",
+            "surface-bright": "#f3fbfc",
+            "tertiary-container": "#535e60",
+            "secondary": "#5a6410",
+            "outline": "#747687",
+            "on-surface": "#151d1e",
+            "surface-container-lowest": "#ffffff",
+            "on-surface-variant": "#444656",
+            "inverse-primary": "#bac3ff",
+            "surface": "#f3fbfc",
+            "surface-container-low": "#edf5f6",
+            "surface-container-highest": "#dce4e5",
+            "secondary-fixed": "#deea89",
+            "on-error": "#ffffff",
+            "outline-variant": "#c4c5d8",
+            "primary-fixed-dim": "#bac3ff",
+            "primary": "#002dc4",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "surface-container-high": "#e1eaeb",
+            "on-error-container": "#93000a",
+            "on-primary-fixed": "#00105b",
+            "error-container": "#ffdad6",
+            "on-primary-container": "#cdd2ff",
+            "secondary-container": "#dbe786",
+            "surface-variant": "#dce4e5",
+            "on-background": "#151d1e",
+            "on-secondary-fixed-variant": "#434b00",
+            "on-primary": "#ffffff",
+            "surface-dim": "#d3dcdc",
+            "on-secondary-container": "#5e6814",
+            "background": "#f3fbfc",
+            "primary-container": "#2447e8",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "inverse-surface": "#2a3233",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed": "#131d1f",
+            "inverse-on-surface": "#eaf2f3",
+            "secondary-fixed-dim": "#c2ce70",
+            "tertiary-fixed": "#d9e5e7",
+            "primary-fixed": "#dee0ff",
+            "surface-container": "#e7eff0",
+            "error": "#ba1a1a",
+            "on-secondary-fixed": "#1a1e00"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "margin-sm": "1rem",
+            "gutter-sm": "0.75rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1.25rem",
+            "gutter": "1rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "body-lg": ["DM Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-md": ["DM Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "body-sm": ["DM Sans"],
+            "headline-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }]
+          }
+        },
+      },
+    }
+  </script>
+</head>
+<body class="bg-background text-on-surface antialiased font-body-md selection:bg-primary selection:text-on-primary min-h-screen">
+<!-- ========================================================================= -->
+<!-- SIDE NAVIGATION (Shared Component: SideNavBar)                            -->
+<!-- ========================================================================= -->
+<aside class="fixed top-0 left-0 h-full w-[220px] flex flex-col justify-between z-40 bg-surface-container-lowest border-r border-outline-variant">
+<!-- Drawer Brand / Header -->
+<div>
+<div class="px-space-md py-4 border-b border-outline-variant flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-sm font-extrabold shadow-none">
+          J
+        </div>
+<div>
+<span class="block font-headline-sm text-headline-sm text-on-surface font-extrabold tracking-tight">Jeeker Admin</span>
+<span class="block font-body-sm text-body-sm text-tertiary font-medium">South Africa Ops</span>
+</div>
+</div>
+<!-- Navigation Tabs (8 Items from JSON, 'Jobs' ACTIVE) -->
+<nav aria-label="Main Admin Navigation" class="py-space-sm space-y-0.5">
+<!-- Support -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="support_agent">support_agent</span>
+<span class="font-label-md text-label-md">Support</span>
+</a>
+<!-- Members -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="group">group</span>
+<span class="font-label-md text-label-md">Members</span>
+</a>
+<!-- Jobs (ACTIVE TAB) -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 bg-surface-container-low text-primary font-bold border-l-2 border-primary transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-primary" data-icon="work" data-weight="fill" style="font-variation-settings: 'FILL' 1;">work</span>
+<span class="font-label-md text-label-md">Jobs</span>
+</a>
+<!-- Applications -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="description">description</span>
+<span class="font-label-md text-label-md">Applications</span>
+</a>
+<!-- Bookings -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="event_available">event_available</span>
+<span class="font-label-md text-label-md">Bookings</span>
+</a>
+<!-- Payment delays -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="schedule">schedule</span>
+<span class="font-label-md text-label-md">Payment delays</span>
+</a>
+<!-- Refunds -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="receipt_long">receipt_long</span>
+<span class="font-label-md text-label-md">Refunds</span>
+</a>
+<!-- Moderation -->
+<a class="flex items-center gap-space-sm px-space-md py-2.5 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="verified_user">verified_user</span>
+<span class="font-label-md text-label-md">Moderation</span>
+</a>
+</nav>
+</div>
+<!-- Drawer Footer Actions -->
+<div class="p-space-sm border-t border-outline-variant space-y-1">
+<a class="flex items-center gap-space-sm px-space-md py-2 text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-outline" data-icon="settings">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+<a class="flex items-center gap-space-sm px-space-md py-2 text-error font-medium hover:bg-error-container hover:text-on-error-container transition-all duration-150 ease-in-out" href="#">
+<span class="material-symbols-outlined text-error" data-icon="logout">logout</span>
+<span class="font-label-md text-label-md">Log out</span>
+</a>
+</div>
+</aside>
+<!-- ========================================================================= -->
+<!-- MAIN LAYOUT WRAPPER (Left offset by sidebar 220px)                        -->
+<!-- ========================================================================= -->
+<div class="pl-[220px] flex flex-col min-h-screen">
+<!-- ===================================================================== -->
+<!-- TOP NAVIGATION BAR (Shared Component: TopNavBar)                      -->
+<!-- ===================================================================== -->
+<header class="flex justify-between items-center w-full px-space-lg h-16 bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
+<!-- Left: Global Backoffice Search -->
+<div class="flex items-center gap-space-md w-full max-w-md">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]" data-icon="search">search</span>
+<input class="w-full h-10 pl-10 pr-4 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body-sm placeholder:text-outline focus:border-primary-container focus:bg-surface-container-lowest focus:outline-none transition-colors" placeholder="Search backoffice (Shift ref, Job ID, User ID, National ID)..." type="text"/>
+</div>
+</div>
+<!-- Right: Staff actions & Profile -->
+<div class="flex items-center gap-space-md">
+<!-- Live Staff Status Pill -->
+<div class="inline-flex items-center gap-1.5 px-3 py-1 bg-surface-container border border-outline-variant rounded-full">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-sm text-label-sm text-on-surface font-bold">Staff Status: Online</span>
+</div>
+<!-- Trailing Icon Actions -->
+<button aria-label="System Notifications" class="w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors duration-150" type="button">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button aria-label="Staff Knowledgebase and Help" class="w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low transition-colors duration-150" type="button">
+<span class="material-symbols-outlined" data-icon="help">help</span>
+</button>
+<!-- Divider -->
+<div class="h-6 w-px bg-outline-variant"></div>
+<!-- Staff Profile Avatar / Info -->
+<div class="flex items-center gap-space-sm pl-1">
+<img class="w-9 h-9 rounded-full object-cover border border-outline-variant" data-alt="Close up editorial portrait photo of Sipho Ndlovu, a professional South African operations manager in a tidy navy collared shirt against a clean warm daylight studio background, high contrast editorial lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDKO_QaiRusjSQlVrKYrWhD_s0_nT2N-uNgrXQBKb1XM8gdXCIGzy63up-1OBA31pD7vMSC1oADOY2bhLxFaNgaXVC7jufBEArYpr26_p6Eb-48ka6c_uAGelK8wK383HJ1Ff8S5D8UjLZ2H9iJXMlOiKrkLHx37xQxncOZGzjyRDSn6cUpTTC1s0NvW1LN0LspbshjIgKWFYY0FZSS8Wf1XerbJlXtRjgEtf-1P9W51sqiSdX-R8U5RpdVc-ahWC0kKWnD_DcC3VQy"/>
+<div class="text-left hidden lg:block">
+<span class="block font-title-sm text-title-sm text-on-surface leading-tight">Sipho Ndlovu</span>
+<span class="block font-body-sm text-body-sm text-tertiary">Senior Field Dispatcher</span>
+</div>
+</div>
+</div>
+</header>
+<!-- ===================================================================== -->
+<!-- CONTENT CANVAS                                                        -->
+<!-- ===================================================================== -->
+<main class="flex-1 p-space-lg space-y-space-lg max-w-[1580px] w-full mx-auto">
+<!-- BREADCRUMB & HEADER -->
+<section class="space-y-space-xs">
+<nav aria-label="Breadcrumb" class="flex items-center gap-2 font-body-sm text-body-sm text-tertiary">
+<span>Field Operations</span>
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="chevron_right">chevron_right</span>
+<span class="text-on-surface font-semibold">Jobs and dates explorer</span>
+</nav>
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-1">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">AD-05 Jobs and dates explorer</h1>
+<p class="font-body-md text-body-md text-tertiary mt-1 max-w-4xl">
+              Investigate published job postings and their independent shift dates across South African cities. Helps staff diagnose staffing capacity, application intake, and booking status without exposing private venue addresses.
+            </p>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="inline-flex items-center gap-2 px-3 py-2 bg-surface-container border border-outline-variant rounded-xl font-label-md text-label-md text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="download">download</span>
+<span>Export CSV</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-2 bg-primary-container text-on-primary rounded-xl font-label-md text-label-md hover:bg-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="refresh">refresh</span>
+<span>Sync Live Capacity</span>
+</button>
+</div>
+</div>
+</section>
+<!-- OPERATIONAL BOUNDARY NOTICE -->
+<section class="bg-surface-container-low border border-outline-variant rounded-xl p-space-md flex items-start gap-3">
+<span class="material-symbols-outlined text-primary text-[22px] mt-0.5 shrink-0" data-icon="shield">shield</span>
+<div class="space-y-1">
+<span class="font-title-sm text-title-sm text-on-surface block font-bold">Independent Date &amp; Capacity Model</span>
+<p class="font-body-md text-body-md text-tertiary leading-relaxed">
+            Each shift date operates on its own staffing quota. Clients hire up to their chosen number of workers per date under independent booking agreements. Exact street addresses remain hidden until a specific worker hire is confirmed and active.
+          </p>
+</div>
+</section>
+<!-- SEARCH, FILTERS & STATUS TABS -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-md space-y-space-md shadow-none">
+<!-- Search and Primary Dropdowns -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+<!-- Search input -->
+<div class="lg:col-span-5 relative">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline text-[20px]" data-icon="search">search</span>
+<input class="w-full h-12 pl-11 pr-4 bg-surface-container-lowest border border-outline-variant rounded-xl text-on-surface font-body-md placeholder:text-outline focus:border-primary-container focus:outline-none" placeholder="Search by job title, job ref, client name, suburb..." type="text" value="DJ at a birthday party"/>
+</div>
+<!-- Dropdown: City -->
+<div class="lg:col-span-3">
+<div class="relative">
+<select class="w-full h-12 px-3 bg-surface-container-lowest border border-outline-variant rounded-xl text-on-surface font-body-md focus:border-primary-container focus:outline-none appearance-none pr-8">
+<option selected="">City: All Metros (Johannesburg, Cape Town, Durban, Pretoria, Gqeberha)</option>
+<option>Johannesburg Metro</option>
+<option>Cape Town Metro</option>
+<option>eThekwini (Durban)</option>
+<option>Tshwane (Preoria)</option>
+<option>Nelson Mandela Bay (Gqeberha)</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<!-- Dropdown: Work Category -->
+<div class="lg:col-span-2">
+<div class="relative">
+<select class="w-full h-12 px-3 bg-surface-container-lowest border border-outline-variant rounded-xl text-on-surface font-body-md focus:border-primary-container focus:outline-none appearance-none pr-8">
+<option selected="">Category: All</option>
+<option>DJ &amp; Sound</option>
+<option>Hospitality &amp; Logistics</option>
+<option>Cleaning</option>
+<option>Event Setup</option>
+<option>Brand Ambassadors</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<!-- Dropdown: Shift Status -->
+<div class="lg:col-span-2">
+<div class="relative">
+<select class="w-full h-12 px-3 bg-surface-container-lowest border border-outline-variant rounded-xl text-on-surface font-body-md focus:border-primary-container focus:outline-none appearance-none pr-8">
+<option selected="">Shift Status: All</option>
+<option>Receiving applications</option>
+<option>Staffing full</option>
+<option>Completed</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Filter Chips Row -->
+<div class="flex items-center justify-between border-t border-outline-variant pt-3 flex-wrap gap-2">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-label-sm text-label-sm text-tertiary mr-1 font-bold">DATE SLICES:</span>
+<!-- All shifts active chip -->
+<button class="px-3 py-1.5 rounded-full bg-on-surface text-surface-container-lowest font-label-md text-label-md inline-flex items-center gap-1.5" type="button">
+<span>All shifts (18)</span>
+</button>
+<!-- Open for applications -->
+<button class="px-3 py-1.5 rounded-full bg-surface-container text-tertiary font-label-md text-label-md hover:bg-surface-container-high transition-colors inline-flex items-center gap-1.5" type="button">
+<span>Open for applications (8)</span>
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+</button>
+<!-- Fully staffed -->
+<button class="px-3 py-1.5 rounded-full bg-surface-container text-tertiary font-label-md text-label-md hover:bg-surface-container-high transition-colors inline-flex items-center gap-1.5" type="button">
+<span>Fully staffed (6)</span>
+</button>
+<!-- Completed shifts -->
+<button class="px-3 py-1.5 rounded-full bg-surface-container text-tertiary font-label-md text-label-md hover:bg-surface-container-high transition-colors inline-flex items-center gap-1.5" type="button">
+<span>Completed shifts (4)</span>
+</button>
+</div>
+<div class="font-body-sm text-body-sm text-tertiary">
+            Displaying <strong>5</strong> of 18 active shifts
+          </div>
+</div>
+</section>
+<!-- CALM OPERATIONAL DATA TABLE (No KPI cards, pure high-density layout) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-none">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<!-- Table Header -->
+<thead class="bg-surface-container-low border-b border-outline-variant">
+<tr>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface font-bold uppercase tracking-wider" scope="col">Job Ref &amp; Title</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface font-bold uppercase tracking-wider" scope="col">Shift Date &amp; Hours</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface font-bold uppercase tracking-wider" scope="col">Client &amp; General Area</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface font-bold uppercase tracking-wider" scope="col">Agreed Pay / Total</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface font-bold uppercase tracking-wider" scope="col">Staffing Capacity</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface font-bold uppercase tracking-wider" scope="col">Intake &amp; Date Status</th>
+<th class="py-3 px-4 font-label-md text-label-md text-on-surface font-bold uppercase tracking-wider text-right" scope="col">Inspect Action</th>
+</tr>
+</thead>
+<!-- Table Body -->
+<tbody class="divide-y divide-outline-variant font-body-sm text-body-sm">
+<!-- ROW 1: Selected / Expanded Shift (#JOB-5102) -->
+<tr class="bg-surface-bright/80 border-l-4 border-l-primary hover:bg-surface-container-low/60 transition-colors">
+<!-- Job Ref & Title -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-0.5">
+<span class="inline-block font-label-sm text-label-sm font-bold text-primary tracking-wide">#JOB-5102</span>
+<p class="font-title-sm text-title-sm text-on-surface font-bold">DJ at a birthday party</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-tertiary font-label-sm text-label-sm">
+                      DJ &amp; Sound
+                    </span>
+</div>
+</td>
+<!-- Shift Date & Hours -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Sat 12 Dec 2026</p>
+<p class="text-tertiary">17:00–21:00 (4 hrs)</p>
+<span class="text-primary font-medium text-[11px]">Primary shift day</span>
+</td>
+<!-- Client & Area -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Lindiwe M.</p>
+<p class="text-tertiary">Rosebank approximate area</p>
+<span class="text-tertiary font-body-sm">Johannesburg Metro</span>
+</td>
+<!-- Agreed Pay / Total -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-bold text-primary">R1,000 / worker</p>
+<p class="text-tertiary font-body-sm">Total client charge: R1,150</p>
+<span class="text-tertiary text-[11px]">incl. 15% platform fee</span>
+</td>
+<!-- Staffing Capacity -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-1">
+<div class="flex items-center justify-between text-on-surface font-medium">
+<span>1 of 2 spots filled</span>
+<span class="font-bold text-primary">50%</span>
+</div>
+<!-- Progress track -->
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+<div class="bg-primary-container h-1.5 rounded-full w-1/2"></div>
+</div>
+<p class="text-tertiary text-[11px]">1 spot open · 4 applicants waiting review</p>
+</div>
+</td>
+<!-- Intake & Date Status -->
+<td class="py-3.5 px-4 align-top">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm border border-secondary/20">
+                    Applications open
+                  </span>
+</td>
+<!-- Actions -->
+<td class="py-3.5 px-4 align-top text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary text-on-primary rounded-xl font-label-md text-label-md shadow-none hover:bg-primary/90 transition-colors" type="button">
+<span>Active Inspector</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="keyboard_arrow_up">keyboard_arrow_up</span>
+</button>
+</td>
+</tr>
+<!-- EXPANDED INSPECTION SUB-PANEL FOR #JOB-5102 -->
+<tr class="bg-surface-container-lowest">
+<td class="p-0" colspan="7">
+<div class="p-space-md bg-surface-container-low/50 border-y border-outline-variant space-y-space-md">
+<div class="flex items-center justify-between border-b border-outline-variant pb-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]" data-icon="analytics">analytics</span>
+<h2 class="font-title-md text-title-md text-on-surface font-bold">Shift Snapshot &amp; Independent Capacity: #JOB-5102 (Sat 12 Dec 2026)</h2>
+</div>
+<span class="text-tertiary font-body-sm">Audit Ref: JKR-OPS-JNB-8921</span>
+</div>
+<!-- 3-Column Inspection Grid -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+<!-- Col 1: Independent Hires -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p- space-md p-4 space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-title-sm text-title-sm text-on-surface font-bold">Worker Shift Quota</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-surface-container text-tertiary">2 Slots Max</span>
+</div>
+<!-- Spot 1: Filled -->
+<div class="p-3 rounded-lg border border-outline-variant bg-surface-bright/40 space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface font-bold">Spot 1 · Confirmed Hired</span>
+<span class="font-label-sm text-label-sm text-secondary font-bold">R1,000 agreed</span>
+</div>
+<p class="font-title-sm text-title-sm text-on-surface">Thando Mokoena</p>
+<p class="font-body-sm text-body-sm text-tertiary">Completion confirmed 21:12 · Client payment collected, payout pending via EFT batch.</p>
+</div>
+<!-- Spot 2: Open -->
+<div class="p-3 rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-primary font-bold">Spot 2 · Open Quota</span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-bold">Intake Active</span>
+</div>
+<p class="font-body-sm text-body-sm text-tertiary">4 applicants currently waiting client screening. No hire finalized yet.</p>
+</div>
+</div>
+<!-- Col 2: Address Protection & Geo Fence -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<div class="flex items-center gap-1.5 text-on-surface font-bold font-title-sm">
+<span class="material-symbols-outlined text-outline text-[18px]" data-icon="lock">lock</span>
+<span>Address Protection Protocol</span>
+</div>
+<div class="p-3 bg-surface-container-low rounded-lg border border-outline-variant space-y-2">
+<p class="font-body-sm text-body-sm text-tertiary leading-relaxed">
+<strong class="text-on-surface">Exact venue address:</strong> 14 Oxford Rd, Rosebank.
+                          </p>
+<div class="p-2 rounded bg-surface-container-lowest border border-outline-variant text-[11px] text-tertiary leading-normal">
+                            Disclosed solely to confirmed hired worker <strong>Thando Mokoena</strong> while booking is active. Hidden from other applicants to prevent unvetted on-site walk-ins.
+                          </div>
+</div>
+<div class="text-tertiary text-[12px] flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="check_circle">check_circle</span>
+<span>Suburb-only perimeter active in mobile feed</span>
+</div>
+</div>
+<!-- Col 3: Published Terms Lock -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<div class="flex items-center gap-1.5 text-on-surface font-bold font-title-sm">
+<span class="material-symbols-outlined text-outline text-[18px]" data-icon="gavel">gavel</span>
+<span>Terms &amp; Rate Lock</span>
+</div>
+<div class="p-3 bg-surface-container-low rounded-lg border border-outline-variant space-y-1.5">
+<p class="font-body-sm text-body-sm text-tertiary leading-relaxed">
+                            Published terms are locked. Pay rate <strong>(R1,000 fixed)</strong> and 4-hour schedule cannot be altered once workers apply.
+                          </p>
+<p class="text-[11px] text-tertiary">
+                            Protects worker expectations and guarantees advertised rates under SA Gig Standards.
+                          </p>
+</div>
+<div class="flex items-center gap-2 pt-1">
+<button class="w-full py-1.5 px-2 bg-surface-container border border-outline-variant rounded-lg font-label-sm text-label-sm text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+                            View Shift Log
+                          </button>
+<button class="w-full py-1.5 px-2 bg-primary-container text-on-primary rounded-lg font-label-sm text-label-sm hover:bg-primary transition-colors" type="button">
+                            Manage Intake
+                          </button>
+</div>
+</div>
+</div>
+</div>
+</td>
+</tr>
+<!-- ROW 2: #JOB-5105 -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<!-- Job Ref & Title -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-0.5">
+<span class="inline-block font-label-sm text-label-sm font-bold text-tertiary tracking-wide">#JOB-5105</span>
+<p class="font-title-sm text-title-sm text-on-surface font-bold">Sound tech for acoustic evening</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-tertiary font-label-sm text-label-sm">
+                      Event setup &amp; Sound
+                    </span>
+</div>
+</td>
+<!-- Shift Date & Hours -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Fri 18 Dec 2026</p>
+<p class="text-tertiary">18:00–22:00 (4 hrs)</p>
+</td>
+<!-- Client & Area -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Sipho K.</p>
+<p class="text-tertiary">Braamfontein approximate area</p>
+<span class="text-tertiary font-body-sm">Johannesburg Metro</span>
+</td>
+<!-- Agreed Pay / Total -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-bold">R850 / worker</p>
+<p class="text-tertiary font-body-sm">Total client charge: R977.50</p>
+<span class="text-tertiary text-[11px]">incl. 15% fee</span>
+</td>
+<!-- Staffing Capacity -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-1">
+<div class="flex items-center justify-between text-on-surface font-medium">
+<span>1 of 1 spot filled</span>
+<span class="font-bold text-secondary">100%</span>
+</div>
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+<div class="bg-secondary h-1.5 rounded-full w-full"></div>
+</div>
+<p class="text-tertiary text-[11px]">Fully staffed · 1 confirmed hire</p>
+</div>
+</td>
+<!-- Intake & Date Status -->
+<td class="py-3.5 px-4 align-top">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-tertiary-container text-on-surface-variant font-label-sm text-label-sm text-surface-container-lowest">
+                    Staffing locked
+                  </span>
+</td>
+<!-- Actions -->
+<td class="py-3.5 px-4 align-top text-right">
+<button class="inline-flex items-center gap-1 px-2.5 py-1.5 text-primary hover:bg-surface-container-low rounded-lg font-label-md text-label-md transition-colors" type="button">
+<span>Inspect shift dates &amp; capacity</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- ROW 3: #JOB-5110 -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<!-- Job Ref & Title -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-0.5">
+<span class="inline-block font-label-sm text-label-sm font-bold text-tertiary tracking-wide">#JOB-5110</span>
+<p class="font-title-sm text-title-sm text-on-surface font-bold">Event assistant &amp; runner</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-tertiary font-label-sm text-label-sm">
+                      Hospitality &amp; Logistics
+                    </span>
+</div>
+</td>
+<!-- Shift Date & Hours -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Sat 19 Dec 2026</p>
+<p class="text-tertiary">13:00–18:00 (5 hrs)</p>
+</td>
+<!-- Client & Area -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Kagiso T.</p>
+<p class="text-tertiary">Braamfontein approximate area</p>
+<span class="text-tertiary font-body-sm">Johannesburg Metro</span>
+</td>
+<!-- Agreed Pay / Total -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-bold">R750 / worker</p>
+<p class="text-tertiary font-body-sm">Total client charge: R862.50</p>
+<span class="text-tertiary text-[11px]">incl. 15% fee</span>
+</td>
+<!-- Staffing Capacity -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-1">
+<div class="flex items-center justify-between text-on-surface font-medium">
+<span>0 of 2 spots filled</span>
+<span class="font-bold text-outline">0%</span>
+</div>
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+<div class="bg-primary-container h-1.5 rounded-full w-0"></div>
+</div>
+<p class="text-tertiary text-[11px]">2 spots open · 3 applicants waiting review</p>
+</div>
+</td>
+<!-- Intake & Date Status -->
+<td class="py-3.5 px-4 align-top">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm border border-secondary/20">
+                    Applications open
+                  </span>
+</td>
+<!-- Actions -->
+<td class="py-3.5 px-4 align-top text-right">
+<button class="inline-flex items-center gap-1 px-2.5 py-1.5 text-primary hover:bg-surface-container-low rounded-lg font-label-md text-label-md transition-colors" type="button">
+<span>Inspect shift dates &amp; capacity</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- ROW 4: #JOB-5088 -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<!-- Job Ref & Title -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-0.5">
+<span class="inline-block font-label-sm text-label-sm font-bold text-tertiary tracking-wide">#JOB-5088</span>
+<p class="font-title-sm text-title-sm text-on-surface font-bold">End-of-lease apartment cleaning</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-tertiary font-label-sm text-label-sm">
+                      Cleaning
+                    </span>
+</div>
+</td>
+<!-- Shift Date & Hours -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Sun 13 Dec 2026</p>
+<p class="text-tertiary">09:00–12:00 (3 hrs)</p>
+</td>
+<!-- Client & Area -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Sipho K.</p>
+<p class="text-tertiary">Melville approximate area</p>
+<span class="text-tertiary font-body-sm">Johannesburg Metro</span>
+</td>
+<!-- Agreed Pay / Total -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-bold">R350 / worker</p>
+<p class="text-tertiary font-body-sm">Total client charge: R402.50</p>
+<span class="text-tertiary text-[11px]">incl. 15% fee</span>
+</td>
+<!-- Staffing Capacity -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-1">
+<div class="flex items-center justify-between text-on-surface font-medium">
+<span>1 of 1 spot filled</span>
+<span class="font-bold text-secondary">100%</span>
+</div>
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+<div class="bg-secondary h-1.5 rounded-full w-full"></div>
+</div>
+<p class="text-tertiary text-[11px]">Completed · Payout pending</p>
+</div>
+</td>
+<!-- Intake & Date Status -->
+<td class="py-3.5 px-4 align-top">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm border border-secondary/30">
+                    Completed shift
+                  </span>
+</td>
+<!-- Actions -->
+<td class="py-3.5 px-4 align-top text-right">
+<button class="inline-flex items-center gap-1 px-2.5 py-1.5 text-primary hover:bg-surface-container-low rounded-lg font-label-md text-label-md transition-colors" type="button">
+<span>Inspect shift dates &amp; capacity</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</td>
+</tr>
+<!-- ROW 5: #JOB-5124 -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<!-- Job Ref & Title -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-0.5">
+<span class="inline-block font-label-sm text-label-sm font-bold text-tertiary tracking-wide">#JOB-5124</span>
+<p class="font-title-sm text-title-sm text-on-surface font-bold">Acoustic set &amp; sound setup</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-tertiary font-label-sm text-label-sm">
+                      DJ &amp; Sound
+                    </span>
+</div>
+</td>
+<!-- Shift Date & Hours -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Sat 19 Dec 2026</p>
+<p class="text-tertiary">17:00–21:00 (4 hrs)</p>
+</td>
+<!-- Client & Area -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-semibold">Lindiwe M.</p>
+<p class="text-tertiary">Rosebank approximate area</p>
+<span class="text-tertiary font-body-sm">Johannesburg Metro</span>
+</td>
+<!-- Agreed Pay / Total -->
+<td class="py-3.5 px-4 align-top">
+<p class="font-title-sm text-title-sm text-on-surface font-bold">R1,000 / worker</p>
+<p class="text-tertiary font-body-sm">Total client charge: R1,150</p>
+<span class="text-tertiary text-[11px]">incl. 15% fee</span>
+</td>
+<!-- Staffing Capacity -->
+<td class="py-3.5 px-4 align-top">
+<div class="space-y-1">
+<div class="flex items-center justify-between text-on-surface font-medium">
+<span>0 of 1 spot filled</span>
+<span class="font-bold text-outline">0%</span>
+</div>
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+<div class="bg-primary-container h-1.5 rounded-full w-0"></div>
+</div>
+<p class="text-tertiary text-[11px]">1 spot open · 2 applicants waiting review</p>
+</div>
+</td>
+<!-- Intake & Date Status -->
+<td class="py-3.5 px-4 align-top">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm border border-secondary/20">
+                    Applications open
+                  </span>
+</td>
+<!-- Actions -->
+<td class="py-3.5 px-4 align-top text-right">
+<button class="inline-flex items-center gap-1 px-2.5 py-1.5 text-primary hover:bg-surface-container-low rounded-lg font-label-md text-label-md transition-colors" type="button">
+<span>Inspect shift dates &amp; capacity</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- PAGINATION & AUDIT BAR -->
+<div class="p-4 border-t border-outline-variant flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface-container-lowest">
+<div class="font-body-sm text-body-sm text-tertiary">
+            Showing records <strong>1 to 5</strong> of 18 independent shift dates
+          </div>
+<!-- Page Buttons -->
+<div class="flex items-center gap-1">
+<button class="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant text-outline bg-surface-container opacity-50 cursor-not-allowed" disabled="" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="chevron_left">chevron_left</span>
+</button>
+<button class="w-8 h-8 flex items-center justify-center rounded-lg bg-primary text-on-primary font-label-md text-label-md" type="button">
+              1
+            </button>
+<button class="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-low font-label-md text-label-md transition-colors" type="button">
+              2
+            </button>
+<button class="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-low font-label-md text-label-md transition-colors" type="button">
+              3
+            </button>
+<button class="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-low font-label-md text-label-md transition-colors" type="button">
+              4
+            </button>
+<button class="w-8 h-8 flex items-center justify-center rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-low font-label-md text-label-md transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+</div>
+</section>
+<!-- AUDIT & OPERATIONAL FOOTER -->
+<footer class="pt-2 pb-6 border-t border-outline-variant flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-body-sm text-body-sm text-tertiary">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span>Jeeker South Africa Backoffice · Node JNB-01</span>
+<span>·</span>
+<span>Audit Logged: 2026-12-10T14:38:09.124Z (SAST UTC+2)</span>
+</div>
+<div class="flex items-center gap-4 text-[12px]">
+<span>Shift ID Namespace: SHA-256</span>
+<span>POPIA Verified Compliance</span>
+</div>
+</footer>
+</main>
+</div>
+</body></html>

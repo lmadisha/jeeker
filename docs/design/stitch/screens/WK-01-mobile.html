@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>WK-01 Set up / edit worker profile</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#535e60",
+            "primary-container": "#2447e8",
+            "on-surface-variant": "#444656",
+            "on-secondary": "#ffffff",
+            "secondary": "#5a6410",
+            "error-container": "#ffdad6",
+            "on-tertiary-fixed": "#131d1f",
+            "on-secondary-container": "#5e6814",
+            "tertiary": "#3c4648",
+            "primary": "#002dc4",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-secondary-fixed": "#1a1e00",
+            "surface-bright": "#f3fbfc",
+            "on-primary": "#ffffff",
+            "inverse-on-surface": "#eaf2f3",
+            "error": "#ba1a1a",
+            "inverse-surface": "#2a3233",
+            "surface-dim": "#d3dcdc",
+            "on-surface": "#151d1e",
+            "on-secondary-fixed-variant": "#434b00",
+            "inverse-primary": "#bac3ff",
+            "on-background": "#151d1e",
+            "on-primary-fixed-variant": "#002fc9",
+            "on-tertiary-container": "#ccd7d9",
+            "primary-fixed-dim": "#bac3ff",
+            "surface": "#f3fbfc",
+            "secondary-container": "#dbe786",
+            "on-error-container": "#93000a",
+            "surface-tint": "#274aea",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "primary-fixed": "#dee0ff",
+            "outline": "#747687",
+            "on-tertiary": "#ffffff",
+            "surface-container": "#e7eff0",
+            "on-error": "#ffffff",
+            "background": "#f3fbfc",
+            "surface-container-low": "#edf5f6",
+            "outline-variant": "#c4c5d8",
+            "surface-container-highest": "#dce4e5",
+            "surface-variant": "#dce4e5",
+            "secondary-fixed": "#deea89",
+            "secondary-fixed-dim": "#c2ce70",
+            "on-primary-fixed": "#00105b",
+            "surface-container-high": "#e1eaeb",
+            "on-primary-container": "#cdd2ff",
+            "tertiary-fixed": "#d9e5e7",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "margin": "1.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter-sm": "0.75rem",
+            "space-md": "1rem",
+            "margin-sm": "1rem"
+          },
+          "fontFamily": {
+            "body-lg": ["DM Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "body-md": ["DM Sans"],
+            "body-sm": ["DM Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex justify-center selection:bg-secondary-container selection:text-on-surface">
+<!-- Mobile Viewport Wrapper (390px canonical) -->
+<main class="w-full max-w-[428px] min-h-screen bg-surface-container-low flex flex-col relative pb-36">
+<!-- Top Navigation Header (Derived from TopAppBar JSON anchor) -->
+<header class="sticky top-0 z-40 bg-surface flex justify-between items-center w-full px-5 py-3 h-14 border-b border-outline-variant">
+<div class="flex items-center gap-3">
+<button aria-label="Go back" class="flex items-center justify-center w-10 h-10 -ml-2 rounded-xl text-on-surface hover:bg-surface-container transition-colors active:scale-95 duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<h1 class="font-headline-sm text-headline-sm font-bold text-on-surface">Set up your profile</h1>
+<span class="bg-surface-container text-on-surface-variant font-label-sm text-label-sm px-1.5 py-0.5 rounded border border-outline-variant">WK-01</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Thando Mokoena</span>
+</div>
+</div>
+<button aria-label="Help and guidance" class="flex items-center justify-center w-10 h-10 rounded-xl text-on-surface-variant hover:bg-surface-container transition-colors active:scale-95 duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">help_outline</span>
+</button>
+</header>
+<!-- Main Content Flow -->
+<div class="px-5 pt-5 pb-6 space-y-5">
+<!-- Onboarding Readiness Checklist Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="flex items-center gap-2">
+<h2 class="font-title-md text-title-md text-on-surface">Ready to apply</h2>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full font-label-sm text-label-sm bg-secondary-container text-on-secondary-fixed">
+                3 of 3 required done
+              </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+              Fill these key fields to start browsing and applying to local gigs.
+            </p>
+</div>
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-on-surface shrink-0">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+</div>
+<!-- Required list -->
+<div class="bg-surface-container rounded-lg p-3 space-y-2 border border-outline-variant/60">
+<div class="flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-title-sm text-title-sm">Basic intro &amp; city</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary font-bold">Done</span>
+</div>
+<div class="flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-title-sm text-title-sm">At least 1 work category</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary font-bold">Done</span>
+</div>
+<div class="flex items-center justify-between text-on-surface">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-title-sm text-title-sm">Contact email</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary font-bold">Done</span>
+</div>
+</div>
+<!-- Friendly Youth Gig Worker Notice -->
+<div class="flex items-start gap-2.5 pt-1">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0 mt-0.5">info</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">
+<strong class="font-semibold text-on-surface">New to Jeeker:</strong> No previous completed jobs, CV file, or portfolio media required to apply. Media and qualifications are strictly optional.
+          </p>
+</div>
+</section>
+<!-- Section 1: Personal Information -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-4">
+<div class="border-b border-outline-variant/60 pb-2">
+<h2 class="font-title-md text-title-md text-on-surface">1. Personal Information</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">How clients and teams identify you in your area.</p>
+</div>
+<!-- Full Name -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="worker-fullname">
+            Full Name <span class="text-error">*</span>
+</label>
+<div class="relative">
+<input class="w-full h-12 px-3.5 bg-surface-container-lowest border border-outline-variant rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-0 transition-colors" id="worker-fullname" name="fullname" placeholder="e.g. Sipho Ndlovu" type="text" value="Thando Mokoena"/>
+</div>
+</div>
+<!-- South African City Selector -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="worker-city">
+            Base City / Region <span class="text-error">*</span>
+</label>
+<div class="relative">
+<select class="w-full h-12 px-3.5 pr-10 bg-surface-container-lowest border border-outline-variant rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-0 transition-colors appearance-none cursor-pointer" id="worker-city" name="city">
+<option selected="" value="Johannesburg, Gauteng">Johannesburg, Gauteng</option>
+<option value="Cape Town, Western Cape">Cape Town, Western Cape</option>
+<option value="Durban, KwaZulu-Natal">Durban, KwaZulu-Natal</option>
+<option value="Pretoria, Gauteng">Pretoria, Gauteng</option>
+<option value="Gqeberha, Eastern Cape">Gqeberha, Eastern Cape</option>
+<option value="Bloemfontein, Free State">Bloemfontein, Free State</option>
+<option value="East London, Eastern Cape">East London, Eastern Cape</option>
+<option value="Polokwane, Limpopo">Polokwane, Limpopo</option>
+</select>
+<div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-on-surface-variant">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</div>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant block">Shows you nearby opportunities across Johannesburg and surrounding nodes.</span>
+</div>
+<!-- Short Bio -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-baseline">
+<label class="block font-label-md text-label-md text-on-surface" for="worker-bio">
+              Short Bio <span class="text-error">*</span>
+</label>
+<span class="font-label-sm text-label-sm text-on-surface-variant">142 / 240 chars</span>
+</div>
+<textarea class="w-full p-3 bg-surface-container-lowest border border-outline-variant rounded-xl font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-0 transition-colors resize-none leading-relaxed" id="worker-bio" name="bio" placeholder="Share your experience, energy, and what gigs you thrive at..." rows="3">Creative DJ, sound technician and event assistant based in Jo'burg. Passionate about Afrobeats and Amapiano sets, dependable equipment and punctual setups.</textarea>
+</div>
+</section>
+<!-- Section 2: Active Work Categories -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-4">
+<div class="border-b border-outline-variant/60 pb-2">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">2. Active Work Categories</h2>
+<span class="font-label-sm text-label-sm bg-surface-container px-2 py-0.5 rounded text-on-surface font-semibold">3 active</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Pick all gig types you are open to take on in one unified profile.</p>
+</div>
+<!-- Category Pills List -->
+<div class="flex flex-wrap gap-2 pt-1">
+<!-- Primary category -->
+<div class="inline-flex items-center gap-1.5 pl-3 pr-2.5 py-2 bg-on-surface text-surface rounded-full border border-on-surface font-title-sm text-title-sm shadow-none">
+<span class="text-[15px]">🎧</span>
+<span>DJ</span>
+<span class="font-label-sm text-label-sm bg-secondary-container text-on-surface px-1.5 py-0.2 rounded-full font-bold ml-0.5">Primary ★</span>
+</div>
+<!-- Secondary category 1 -->
+<div class="inline-flex items-center gap-1.5 pl-3 pr-2 py-2 bg-surface-container text-on-surface rounded-full border border-outline-variant font-title-sm text-title-sm">
+<span class="text-[15px]">🎪</span>
+<span>Event setup</span>
+<button aria-label="Remove Event setup category" class="w-5 h-5 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-outline-variant/50 ml-0.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px]">close</span>
+</button>
+</div>
+<!-- Secondary category 2 -->
+<div class="inline-flex items-center gap-1.5 pl-3 pr-2 py-2 bg-surface-container text-on-surface rounded-full border border-outline-variant font-title-sm text-title-sm">
+<span class="text-[15px]">✨</span>
+<span>Cleaning</span>
+<button aria-label="Remove Cleaning category" class="w-5 h-5 flex items-center justify-center rounded-full text-on-surface-variant hover:text-on-surface hover:bg-outline-variant/50 ml-0.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px]">close</span>
+</button>
+</div>
+<!-- Add category button -->
+<button class="inline-flex items-center gap-1.5 px-3 py-2 bg-surface-container-lowest text-on-surface border border-dashed border-outline rounded-full font-label-md text-label-md hover:bg-surface-container transition-colors active:scale-95 duration-150" type="button">
+<span class="material-symbols-outlined text-[18px] text-primary">add</span>
+<span>Add category</span>
+</button>
+</div>
+</section>
+<!-- Section 3: Category Skills Tag Input -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 space-y-3">
+<div class="border-b border-outline-variant/60 pb-2">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">3. Category Skills &amp; Tools</h2>
+<span class="font-label-sm text-label-sm text-primary font-bold">DJ (Selected)</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Highlight specific gear or competencies organizers search for.</p>
+</div>
+<!-- Skills tags cluster -->
+<div class="flex flex-wrap gap-2 pt-1">
+<!-- Tag 1 -->
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-container text-on-surface rounded-lg border border-outline-variant font-body-md text-body-md">
+<span>Pioneer Rekordbox</span>
+<button aria-label="Remove Pioneer Rekordbox" class="text-on-surface-variant hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<!-- Tag 2 -->
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-container text-on-surface rounded-lg border border-outline-variant font-body-md text-body-md">
+<span>Live mixing</span>
+<button aria-label="Remove Live mixing" class="text-on-surface-variant hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<!-- Tag 3 -->
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-container text-on-surface rounded-lg border border-outline-variant font-body-md text-body-md">
+<span>PA setup</span>
+<button aria-label="Remove PA setup" class="text-on-surface-variant hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<!-- Tag 4 -->
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface-container text-on-surface rounded-lg border border-outline-variant font-body-md text-body-md">
+<span>Amapiano &amp; Afrobeats</span>
+<button aria-label="Remove Amapiano and Afrobeats" class="text-on-surface-variant hover:text-on-surface" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+</div>
+<!-- Inline add skill control -->
+<div class="flex items-center gap-2 pt-1">
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant">tag</span>
+<input class="w-full h-11 pl-9 pr-3 bg-surface-container-lowest border border-outline-variant rounded-xl font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container focus:ring-0 transition-colors" placeholder="e.g. Cable management, Serato, Mic check" type="text"/>
+</div>
+<button class="h-11 px-4 bg-surface-container border border-outline-variant text-on-surface font-label-md text-label-md rounded-xl hover:bg-surface-variant active:scale-95 duration-150 shrink-0 inline-flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>Add</span>
+</button>
+</div>
+</section>
+<!-- Privacy & Data Statement Box -->
+<section class="p-3.5 bg-surface-container rounded-xl border border-outline-variant/80 flex items-start gap-3">
+<span class="material-symbols-outlined text-[20px] text-on-surface shrink-0 mt-0.5">lock_outline</span>
+<div class="space-y-0.5">
+<p class="font-title-sm text-title-sm text-on-surface">Privacy &amp; Data Safeguard</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+            Your personal details are hidden until you confirm a gig. Hirers only see your first name, verified city, bio, and listed competencies before booking.
+          </p>
+</div>
+</section>
+<!-- Optional Media & Portfolio Teaser (Explicitly marked optional) -->
+<section class="p-4 bg-surface-container-lowest border border-outline-variant rounded-xl flex items-center justify-between">
+<div class="space-y-0.5">
+<div class="flex items-center gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface">Add photos or audio samples</h3>
+<span class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container px-1.5 py-0.2 rounded">Optional</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Optional boost for DJ sets and event gigs.</p>
+</div>
+<button class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-on-surface hover:bg-surface-variant transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">add_photo_alternate</span>
+</button>
+</section>
+</div>
+<!-- Floating Bottom Action Bar & Navigation Shell -->
+<div class="fixed bottom-0 left-0 right-0 z-50 flex justify-center pointer-events-none">
+<div class="w-full max-w-[428px] bg-surface border-t border-outline-variant pointer-events-auto shadow-[0_-4px_16px_rgba(24,32,33,0.04)]">
+<!-- Primary Action Container (48px high, 12px radius, Cobalt primary) -->
+<div class="px-5 pt-3 pb-2">
+<button class="w-full h-12 bg-primary-container text-on-primary font-label-md text-label-md rounded-xl flex items-center justify-center gap-2 hover:bg-primary active:scale-[0.98] transition-all duration-150 cursor-pointer shadow-none" type="button">
+<span>Save profile changes</span>
+</button>
+</div>
+<!-- Shared Bottom Navigation Bar (Derived directly from JSON anchor) -->
+<nav aria-label="Main Navigation" class="flex justify-around items-center px-4 py-2 bg-surface">
+<!-- Gigs -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors py-1 min-w-[64px]" href="#">
+<span class="material-symbols-outlined text-[22px]">work_outline</span>
+<span class="font-label-sm text-label-sm mt-0.5">Gigs</span>
+</a>
+<!-- Portfolio -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors py-1 min-w-[64px]" href="#">
+<span class="material-symbols-outlined text-[22px]">photo_library</span>
+<span class="font-label-sm text-label-sm mt-0.5">Portfolio</span>
+</a>
+<!-- Credentials -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors py-1 min-w-[64px]" href="#">
+<span class="material-symbols-outlined text-[22px]">verified</span>
+<span class="font-label-sm text-label-sm mt-0.5">Credentials</span>
+</a>
+<!-- Profile (Active match for Worker Profile WK-01) -->
+<a class="flex flex-col items-center justify-center text-primary font-bold relative after:content-[''] after:block after:w-5 after:h-0.5 after:bg-primary after:mt-1 py-1 min-w-[64px]" href="#">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">person</span>
+<span class="font-label-sm text-label-sm mt-0.5">Profile</span>
+</a>
+</nav>
+<!-- iOS Safe Area Spacing -->
+<div class="h-2"></div>
+</div>
+</div>
+</main>
+</body></html>

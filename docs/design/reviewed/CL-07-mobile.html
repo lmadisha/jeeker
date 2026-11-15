@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Worker Booking Details - Jeeker</title>
+<!-- Google Fonts: Plus Jakarta Sans & DM Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+
+
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  <link rel="stylesheet" href="../review-assets.css"><style>
+body{background:#f7f7f2!important;color:#182021}
+.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}
+.line-clamp-1,.line-clamp-2{-webkit-line-clamp:unset!important;overflow:visible!important}
+</style></head>
+<body data-review-source="Stitch layout; locally consolidated copy and warm palette" class="bg-surface text-on-surface antialiased font-body-md selection:bg-secondary-container min-h-screen flex justify-center">
+<!-- Mobile Container (Max 428px standard responsive shell) -->
+<main class="w-full max-w-[428px] bg-surface flex flex-col min-h-screen pb-12">
+<!-- Top Bar Navigation Shell based on Shared Components spec (Leading: Back, Trailing: notifications) -->
+<header class="flex justify-between items-center w-full px-5 py-3 h-14 bg-surface-container-lowest border-b border-surface-container-highest sticky top-0 z-40">
+<a aria-label="Back to Manage job date" class="min-w-[48px] min-h-[48px] -ml-2 inline-flex items-center justify-center text-on-surface hover:text-primary transition-colors active:scale-98" href="#">
+<span class="material-symbols-outlined text-[24px]">arrow_back</span>
+</a>
+<div class="flex items-center space-x-1.5">
+<span class="text-headline-sm font-headline-sm tracking-tight text-primary">Jeeker</span>
+</div>
+<button aria-label="Notifications" class="min-w-[48px] min-h-[48px] -mr-2 inline-flex items-center justify-center text-on-surface hover:text-primary transition-colors active:scale-98">
+<span class="material-symbols-outlined text-[22px]">notifications</span>
+</button>
+</header>
+<!-- Context Meta Header & Job Identity -->
+<div class="px-5 pt-4 pb-3 bg-surface-container-lowest border-b border-surface-container-highest">
+<div class="flex items-center justify-between mb-1">
+<span class="inline-flex items-center text-label-md font-label-md text-on-surface-variant">
+          Back to Manage job date
+        </span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm">
+          CL-07
+        </span>
+</div>
+<div class="flex items-baseline justify-between">
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">Worker booking details</h1>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">#JK-88219</span>
+</div>
+</div>
+<!-- Scrollable Content Stack -->
+<div class="px-5 pt-4 flex flex-col space-y-4">
+<!-- Active Booking Status Banner (Top) -->
+<section class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-4 flex flex-col space-y-3">
+<div class="flex items-center justify-between">
+<div class="inline-flex items-center gap-2">
+<span class="inline-block w-2.5 h-2.5 rounded-full bg-secondary-container"></span>
+<span class="font-title-sm text-title-sm text-on-surface">Completion requested</span>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container text-on-surface px-2 py-0.5 rounded-full">
+            21:05 SAST
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Worker marked gig completed at 21:05. Review work and confirm to trigger payment collection.
+        </p>
+<!-- Worker Sign-off Log -->
+<div class="bg-surface-container-low border border-surface-container-highest rounded-lg p-3">
+<div class="flex items-center gap-1.5 mb-1 text-primary">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Worker sign-off log</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface italic">
+            "Set completed with Pioneer DDJ-FLX4 controller. Soundcheck and 4-hour Amapiano set concluded."
+          </p>
+</div>
+</section>
+<!-- Worker Profile & Shift Card -->
+<section class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-4 flex flex-col space-y-4">
+<!-- Worker Profile Header -->
+<div class="flex items-center space-x-3">
+<div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary font-headline-sm text-headline-sm flex-shrink-0 border border-surface-container-highest">
+            TM
+          </div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-title-md text-title-md text-on-surface truncate">Thando Mokoena</h2>
+<span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">
+                New to Jeeker
+              </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[14px]">history</span>
+              No completed Jeeker jobs yet
+            </p>
+</div>
+</div>
+<div class="h-px bg-surface-container-highest w-full"></div>
+<!-- Shift & Venue Metadata Container -->
+<div class="space-y-3">
+<!-- Scheduled Shift -->
+<div class="flex items-start space-x-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-on-surface-variant flex-shrink-0">
+<span class="material-symbols-outlined text-[18px]">calendar_today</span>
+</div>
+<div class="flex-1">
+<span class="block font-label-sm text-label-sm text-on-surface-variant">Scheduled shift</span>
+<span class="block font-title-sm text-title-sm text-on-surface">Sat 12 Dec 2026 · 17:00–21:00</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">4 hrs total duration</span>
+</div>
+</div>
+<!-- Venue Location -->
+<div class="flex items-start space-x-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[18px]">location_on</span>
+</div>
+<div class="flex-1">
+<div class="flex items-center gap-1.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Venue location</span>
+<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-surface-container text-primary font-label-sm text-[10px]">
+<span class="material-symbols-outlined text-[12px]">lock_open</span> UNLOCKED
+                </span>
+</div>
+<p class="font-title-sm text-title-sm text-on-surface mt-0.5">14 Oxford Rd, Rosebank</p>
+<div class="mt-1 inline-flex items-center gap-1.5 bg-surface-container-low px-2 py-1 rounded text-on-surface font-body-sm text-body-sm border border-surface-container-highest">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant">key</span>
+                Access code <strong class="font-title-sm">#4092</strong> shared with worker
+              </div>
+</div>
+</div>
+</div>
+</section>
+<!-- Financial Agreement Breakdown -->
+<section class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-4 flex flex-col space-y-3">
+<h3 class="font-title-md text-title-md text-on-surface">Financial Agreement</h3>
+<div class="space-y-2 pt-1">
+<div class="flex justify-between items-center text-body-md font-body-md">
+<span class="text-on-surface-variant">Agreed worker pay</span>
+<span class="font-title-sm text-title-sm text-on-surface">R1,000 <span class="font-body-sm text-body-sm text-on-surface-variant">(fixed)</span></span>
+</div>
+<div class="flex justify-between items-center text-body-md font-body-md">
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span>Jeeker platform service fee</span>
+<span class="font-label-sm text-label-sm bg-surface-container px-1.5 py-0.5 rounded text-on-surface">15%</span>
+</div>
+<span class="font-title-sm text-title-sm text-on-surface">R150</span>
+</div>
+<div class="h-px bg-surface-container-highest w-full my-2"></div>
+<div class="flex justify-between items-baseline pt-1">
+<div>
+<span class="font-headline-sm text-headline-sm text-on-surface block">Total payable</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Billed upon confirmation</span>
+</div>
+<div class="text-right">
+<span class="font-headline-lg-mobile text-headline-lg-mobile font-headline-md text-primary">R1,150</span>
+</div>
+</div>
+</div>
+<!-- Payment Rule Box -->
+<div class="mt-2 bg-surface-container-low border border-surface-container-highest rounded-lg p-3 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-primary flex-shrink-0 mt-0.5">verified_user</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+<strong class="text-on-surface font-title-sm">Payment protection:</strong> Client pays only AFTER confirming completion. Payment collection and worker payout are separate steps. No upfront deposits or wallet balances.
+          </p>
+</div>
+</section>
+<!-- Independent Booking Safeguard Notice -->
+<section class="bg-surface-container-low border border-surface-container-highest rounded-xl p-4 flex items-start gap-3">
+<span class="material-symbols-outlined text-[20px] text-tertiary flex-shrink-0 mt-0.5">info</span>
+<div>
+<h4 class="font-title-sm text-title-sm text-on-surface mb-0.5">Independent booking guardrail</h4>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+            Confirming completion, cancelling, or raising an issue applies strictly to <strong class="text-on-surface">Thando Mokoena</strong> and does not affect Spot 2 or any other hired worker.
+          </p>
+</div>
+</section>
+<!-- Action Cluster -->
+<section class="flex flex-col space-y-3 pt-2">
+<!-- Primary Action Button -->
+<button class="w-full min-h-[48px] h-12 bg-primary-container hover:bg-primary text-on-primary font-label-md text-label-md rounded-xl flex items-center justify-center px-4 transition-all duration-150 active:scale-[0.98]" type="button">
+<span>Confirm completion &amp; proceed to pay R1,150</span>
+</button>
+<!-- Secondary Action Button -->
+<button class="w-full min-h-[48px] h-12 bg-transparent border border-on-surface text-on-surface font-label-md text-label-md rounded-xl flex items-center justify-center px-4 hover:bg-surface-container transition-all duration-150 active:scale-[0.98]" type="button">
+<span>Raise an issue / report discrepancy</span>
+</button>
+<!-- Tertiary Text Link -->
+<div class="text-center pt-1">
+<button class="min-h-[48px] inline-flex items-center justify-center px-3 text-body-sm font-body-sm text-on-surface-variant hover:text-error transition-colors" type="button">
+            Cancel booking (subject to cancellation terms)
+          </button>
+</div>
+</section>
+</div>
+</main>
+</body></html>

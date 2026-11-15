@@ -1,0 +1,188 @@
+{
+  "batch": "shared-access",
+  "prompt": "Create separate polished Jeeker screens, not a collage. Reuse design system assets/adaeeb51824c4c0db96b780eac6e5a3c. Keep exact screen ID prefixes in titles. Warm light background #F7F7F2, cobalt #2447E8, near-black #182021, restrained citrus #E3EF8D. Compact Plus Jakarta Sans headings, 16px DM Sans body, 48px targets, 12px corners, generous spacing, no gradients/glass. Credible youthful social marketplace with evidence and clear terms. Do not make every screen a stack of big rounded cards. Plain task language.\n\nPRODUCT FACTS ARE STRICT: South Africa all cities, ZAR, one profile multiple categories, clients hire up to their chosen number of workers PER DATE. Independent bookings per worker. Clients pay only AFTER completion confirmation, with 15% added on top of worker pay. R1,000 worker pay + R150 fee = R1,150 client total. Client payment collected and worker payout confirmed are different stages. Provider has not been selected. No escrow, deposits, wallet, guarantee, prepayment, named bank, guaranteed payout date, verified identity badge, unsupported checkmark, employer rating, popularity count, match percentage, marketing metrics, subscription or hourly billing. New workers can apply without prior platform jobs. Evidence is self-declared unless a specific independently checked record is explicitly shown. AI drafts/comparisons are optional, grounded and require human confirmation. Exact address only after confirmed hire and while booking active. All example people and work are fictional; use Thando Mokoena (worker) and Lindiwe (client), Johannesburg. Job: DJ at a birthday party, Rosebank approximate area, 12 Dec 2026 17:00–21:00. No invented experience years or past successes. Support threads are private reporter/admin, booking chats only the two participants. Private fare estimate never goes to clients. Profile work history shows title/month only.\n\nWorker main tabs: Find work, Applications, My work, Profile. Client main tabs: My hiring, Updates, Profile. Subscreens use a back action and focused primary action. Never make admin a self-selectable signup role. Auth method not decided: use email as a clearly proposed example only. Legal copy is summary draft for review, no invented statutory deadlines or commitments. Design screens as realistic UI, do not put implementation/API/schema text in product.\n\nDevice: 390px phone. Create ALL 7 separate screens below:\nSH-01 Welcome to Jeeker: Introduces finding one-time work and hiring people through their profiles. Explains the basic experience and offers account creation or sign-in. The website and app can use different presentations of this introduction.\nSH-02 Sign in / create account: Lets someone access or create their account through the chosen sign-in method. Uses one identity for client and worker capabilities. The exact email, phone or other sign-in options are still to be selected.\nSH-03 Verify access / recover account: Completes the selected verification or recovery process and explains expired links, failed verification and retry options. Its controls depend on the chosen authentication method.\nSH-04 Account setup and role choice: Collects the display name and lets someone enable finding work, hiring people or both. Explains that they can add the other marketplace role later. Admin access is provisioned separately.\nSH-06 Notifications: Shows relevant application, booking, support and payment updates, including pilot invitations and reminders. Makes the date, affected work and required action clear. Sensitive messages and exact meeting details stay out of notification previews.\nSH-07 Account and access settings: Lets the person edit their display name, manage access using the chosen authentication method, enable the other marketplace role and sign out. Provides account privacy and deletion controls. Role switching never grants admin powers.\nSH-08 Help and my queries: Explains how to get help and lists the member's own open and resolved questions. Supports asking a general question before any booking exists. Shows the latest reply and whether a response is needed.\nSH-01 welcome lead 'Your skills. Your next gig.' One concise introduction, Find work / Hire people actions, profile-led illustration or contextual work photo, no fictitious adoption/testimonials. SH-04 allows Worker/Client/Both, never Admin. SH-06 notifications have no exact addresses. SH-07 settings use a clean native list, not dashboard widgets. SH-08 has general questions before booking.",
+  "screens": [
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2492",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/554e0c6e96b74265b99ebfe104487ab2:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/554e0c6e96b74265b99ebfe104487ab2"
+      },
+      "id": "75376e8cb19043f790fb98ae046a6541",
+      "name": "projects/13730198092916696104/screens/75376e8cb19043f790fb98ae046a6541",
+      "prompt": "Screen SH-01 Welcome to Jeeker.\nMobile 390px.\nWarm light background #F7F7F2, cobalt #2447E8, near-black #182021, citrus accent #E3EF8D.\nCompact Plus Jakarta Sans headings, 16px DM Sans body, 12px corners, generous spacing, 48px targets. No gradients or glassmorphism.\nBrand title: jeeker lowercase bold.\nHeadline: \"Your skills. Your next gig.\"\nConcise introduction: Introduces finding one-time flexible work and hiring reliable local people across South Africa directly through evidence-based profiles.\nClean, authentic contextual photo or profile-led preview showing real self-declared media samples, zero fictitious adoption stats, zero testimonials, zero ratings.\nDual primary pathways:\n- \"Find work\" button (cobalt #2447E8 text-white h-12 w-full font-semibold rounded-xl)\n- \"Hire workers\" button (secondary outline border border-outline font-semibold h-12 w-full rounded-xl)\nFootnote/link: \"Already have an account? Sign in\"\nClear key value props in simple clean badges or succinct rows:\n- One profile for finding work & hiring\n- Direct client payment after completion confirmation (+15% fee)\n- Self-declared work evidence & transparent terms\n- Available across all South African cities in ZAR",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/c7b440f7b3434a83a9a5d372e0cdfb9f:download",
+        "name": "projects/13730198092916696104/files/c7b440f7b3434a83a9a5d372e0cdfb9f"
+      },
+      "title": "SH-01 Welcome to Jeeker",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "1970",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/9838d83ea2c848d4ae90b416532888f6:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/9838d83ea2c848d4ae90b416532888f6"
+      },
+      "id": "74e815a2ae8a4554a64ea8fb83b89df2",
+      "name": "projects/13730198092916696104/screens/74e815a2ae8a4554a64ea8fb83b89df2",
+      "prompt": "Screen SH-03 Verify access / recover account.\nMobile 390px. Back arrow button at top.\nTitle: \"Verify access & account recovery\".\nSubtitle: \"Complete verification to secure your Jeeker identity.\"\nContext card showing:\n- Sent to: \"thando.m@example.co.za\" (Proposed auth example)\n- Status badge: \"Code or Magic link sent\"\n6-digit verification code input slots (48px high, distinct single digit boxes) OR Magic link confirmation banner.\nHelper text explaining: \"Enter the 6-digit access code sent to your inbox. Links expire after 15 minutes.\"\nResend code action: \"Resend code in 42s\" (secondary subtle link).\nRecovery & trouble options section:\n- \"Expired link or code? Request a new verification link\"\n- \"Lost access to this email? Recover your account\"\n- \"Need verification assistance? Contact Jeeker support\"\nClear warning note: \"Jeeker will never ask for your verification code or banking credentials via message or call.\"\nPrimary action button: \"Verify and proceed\" (cobalt #2447E8, text-white, h-12 rounded-xl).",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/a86011afdd3b4f04ae04dfa7b4eff967:download",
+        "name": "projects/13730198092916696104/files/a86011afdd3b4f04ae04dfa7b4eff967"
+      },
+      "title": "SH-03 Verify access / recover account",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "1768",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/0ccd71e34137471da53d80a95f8123f1:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/0ccd71e34137471da53d80a95f8123f1"
+      },
+      "id": "7bc2e4cec5e34d688c99e6e882788a34",
+      "name": "projects/13730198092916696104/screens/7bc2e4cec5e34d688c99e6e882788a34",
+      "prompt": "Screen SH-02 Sign in / create account.\nMobile 390px. Back arrow button at top.\nTitle: \"Sign in or create account\".\nSubtitle: \"Use one identity to find gigs, hire workers, or both across South Africa.\"\nProposed email authentication method clearly labeled as a proposed example: \"Sign in method (Proposed example: Email / Magic link)\".\nInput field for Email Address with 48px touch target, clean label, placeholder \"name@example.co.za\".\nPrimary CTA button: \"Continue with email\" (cobalt #2447E8, text-white, h-12 rounded-xl font-medium).\nAlternative sign-in note: \"Authentication method subject to final platform selection. SMS / Mobile number option can be configured.\"\nHelpful note on identity: \"One single account supports both worker profiles and client job postings. No separate worker or client logins required.\"\nTerms statement: \"By continuing, you agree to Jeeker's published terms of service and review draft policies.\"\nZero escrow, zero deposits, zero wallet mentions. Realistic UI, no technical implementation schemas.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/6fd3c36eaf014d46bfca8dd2f9671a51:download",
+        "name": "projects/13730198092916696104/files/6fd3c36eaf014d46bfca8dd2f9671a51"
+      },
+      "title": "SH-02 Sign in / create account",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2186",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/30535c7a2cfa41ea86634afda7ba3218:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/30535c7a2cfa41ea86634afda7ba3218"
+      },
+      "id": "d651349d898a4902916f0263af2478c4",
+      "name": "projects/13730198092916696104/screens/d651349d898a4902916f0263af2478c4",
+      "prompt": "Screen SH-04 Account setup and role choice.\nMobile 390px. Back arrow button at top.\nTitle: \"Set up your account\".\nSubtitle: \"Enter your name and choose how you want to use Jeeker today. You can always add the other role later.\"\nSection 1: Personal Name\n- Input field: \"Display name / Full name\", filled with example \"Thando Mokoena\".\n- City / Region selector: \"Johannesburg, Gauteng\" (South African national scope).\nSection 2: Choose your marketplace role (Strict: Worker, Client, or Both. NEVER Admin. Admin access is provisioned separately).\n- Option 1: \"Find work (Worker)\" — Offer services, showcase self-declared work samples, apply for one-time gigs.\n- Option 2: \"Hire people (Client)\" — Post shifts, review applicant evidence, hire independent workers per date.\n- Option 3: \"Both: Find work & hire\" (Selected / Recommended) — Full dual-mode access. Switch seamlessly between Worker Mode and Client Mode at any time.\nInformational notice: \"One account holds all your gigs and postings. Platform admin access is strictly provisioned by internal system administrators and cannot be selected.\"\nPrimary CTA: \"Complete account setup\" (cobalt #2447E8, text-white, h-12 rounded-xl).",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/347686609fe8400598463547b24e5c86:download",
+        "name": "projects/13730198092916696104/files/347686609fe8400598463547b24e5c86"
+      },
+      "title": "SH-04 Account setup and role choice",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2630",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/fcfa34a0b8cb4d35a49d04690c0e1354:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/fcfa34a0b8cb4d35a49d04690c0e1354"
+      },
+      "id": "dc7dd96e43964f3c92c58e2130a949db",
+      "name": "projects/13730198092916696104/screens/dc7dd96e43964f3c92c58e2130a949db",
+      "prompt": "Screen SH-06 Notifications.\nMobile 390px.\nTop header: \"Notifications\", with back arrow or TopAppBar, action to \"Mark all read\".\nFilter tabs / chips: \"All (5)\", \"Work & Bookings\", \"Support\", \"Payments\".\nStrict constraints:\n- NO exact addresses or sensitive meeting locations anywhere in previews.\n- Clear affected work, date, and required action.\nNotification items:\n1. \"Pilot Invitation: Acoustic evening DJ set\"\n   - Rosebank approximate area · Sat 19 Dec 2026 (17:00–21:00)\n   - \"Client Lindiwe M. sent you a direct invitation. Review the terms and accept or decline privately.\"\n   - Action buttons: \"Review invite\", \"Decline\"\n   - Timestamp: \"10m ago\" · Unread dot (Citrus/Cobalt)\n2. \"Completion confirmed by client\"\n   - DJ at a birthday party · Sat 12 Dec 2026\n   - \"Lindiwe confirmed completion. Client payment collected. Provider payout status is now Payout Pending.\"\n   - Action: \"View payout status\"\n   - Timestamp: \"2h ago\"\n3. \"New applicant received\"\n   - DJ for 21st birthday party\n   - \"Kagiso applied for 1 of 2 spots. Review their self-declared gear and samples.\"\n   - Action: \"Review candidate\"\n   - Timestamp: \"Yesterday\"\n4. \"Support query update\"\n   - Ticket #JK-4821\n   - \"Support staff replied to your question regarding payout verification.\"\n   - Timestamp: \"2 days ago\"\nBottom navigation bar: Find work, Applications, My work, Profile.\nClean typography, 12px corners, warm light background #F7F7F2, cobalt #2447E8 accents, no gradients or glassmorphism.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/46be6ccfa14d4b96813d9316e9a7f808:download",
+        "name": "projects/13730198092916696104/files/46be6ccfa14d4b96813d9316e9a7f808"
+      },
+      "title": "SH-06 Notifications",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "3052",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/8500e40aea2f471380d0e568437a2dcf:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/8500e40aea2f471380d0e568437a2dcf"
+      },
+      "id": "1c226209e9894bb6a86005a00918d671",
+      "name": "projects/13730198092916696104/screens/1c226209e9894bb6a86005a00918d671",
+      "prompt": "Screen SH-08 Help and my queries.\nMobile 390px.\nTop bar with Back arrow, title \"Help & Support\".\nIntroduction explaining how to get help: \"Have questions about gigs, payouts, or your profile? Send a question anytime — even before a booking exists. Support threads are strictly private between you and platform staff.\"\n\nPrimary prominent action:\n- \"Ask a general question\" button (+ icon, cobalt #2447E8, text-white, h-12 rounded-xl font-medium). Helper text: \"No active booking required to ask for assistance.\"\n\nFilter tabs: \"All queries (3)\", \"Open (1)\", \"Resolved (2)\"\n\nQuery List Items:\n1. Case #JK-5104 (Open — Response needed from you)\n   - Subject: \"Question about adding a second audio equipment item\"\n   - Context: General account inquiry (No booking attached)\n   - Status badge: \"Awaiting your reply\" (Citrus badge #E3EF8D)\n   - Latest message: \"Staff (14:20): 'Hello Thando, you can list additional equipment under your DJ profile category directly...'\"\n   - Timestamp: \"Today 14:20\"\n\n2. Case #JK-4821 (Resolved)\n   - Subject: \"Clarification on payout stage after client completion\"\n   - Context: Regarding Booking #JK-88219 (DJ at a birthday party)\n   - Status badge: \"Resolved\" (Neutral gray tag)\n   - Latest message: \"Support: 'Glad to assist. Payout provider processes transfers as a separate subsequent stage.'\"\n   - Timestamp: \"13 Dec 2026\"\n\nQuick Help Articles / Topics (Clean list):\n- \"How client completion and separate payouts work\"\n- \"Adding self-declared work samples and audio proof\"\n- \"Booking communication and address disclosure rules\"\n- \"Payment protection: 15% client fee, zero worker deductions\"\n\nClean typography (Plus Jakarta Sans headlines, DM Sans body), 12px corners, warm light #F7F7F2, 48px touch targets, no gradients or glassmorphism.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/e263ba3ce92e4464a54777a3acfa6710:download",
+        "name": "projects/13730198092916696104/files/e263ba3ce92e4464a54777a3acfa6710"
+      },
+      "title": "SH-08 Help and my queries",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2348",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/95756a74765a46309528cad13300b354:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/95756a74765a46309528cad13300b354"
+      },
+      "id": "e8d9d8f5cd0e467eaeb343ca11d3c03e",
+      "name": "projects/13730198092916696104/screens/e8d9d8f5cd0e467eaeb343ca11d3c03e",
+      "prompt": "Screen SH-07 Account and access settings.\nMobile 390px.\nTop bar with Back arrow, title \"Settings & Privacy\".\nClean native iOS/Android style grouped list (not dashboard widgets, not a stack of oversized rounded cards).\nSections:\nHeader / Profile Identity snippet:\n- \"Thando Mokoena\"\n- Primary email: \"thando.m@example.co.za (Proposed auth example)\"\n- Role active: \"Worker & Client (Dual Mode)\"\n\nSection 1: Account & Profile\n- \"Edit display name\" -> Thando Mokoena\n- \"Primary work city / base\" -> Johannesburg, Gauteng\n- \"Marketplace roles\" -> Enabled for both finding work & hiring workers (Toggle or status indicator showing Worker & Client active; Note: Role switching never grants admin powers. Admin access is strictly provisioned by platform administrators).\n\nSection 2: Sign-in & Security\n- \"Sign-in method\" -> Email magic link (Configurable)\n- \"Connected devices\" -> 1 active session\n- \"Blocked accounts\" -> Manage 2 blocked members\n\nSection 3: Privacy & Data\n- \"Public profile history\" -> Shows job title and completion month only (Private fare, client name, exact address remain confidential)\n- \"Download my data\" -> Request copy of account records\n\nSection 4: Account Actions\n- \"Sign out\" (neutral text button with icon)\n- \"Delete account\" (destructive text button with red icon, leads to permanent account closure check)\n\nBottom note: \"Jeeker South Africa (Pty) Ltd · Terms & Policies\"\nClean borders, 12px corners where grouped, generous spacing, 48px touch targets, warm light #F7F7F2 background.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/27d9eeada3b84f56b981dfa762c9bc03:download",
+        "name": "projects/13730198092916696104/files/27d9eeada3b84f56b981dfa762c9bc03"
+      },
+      "title": "SH-07 Account and access settings",
+      "width": "780"
+    }
+  ],
+  "generatedText": [
+    {
+      "text": "All 7 requested Jeeker screens have been designed and generated as separate, polished mobile screens (390px phone viewport) adhering strictly to your product facts, design tokens, and factual rules:\n\n### Overview of Generated Screens\n\n1. **SH-01 Welcome to Jeeker — SH-01 Welcome to Jeeker**\n   - **Lead headline:** *\"Your skills. Your next gig.\"* with a concise introduction to finding flexible one-time work and hiring local helpers.\n   - **Authentic preview:** Features real self-declared project evidence (Kagiso M., sound setup) with clear rate tags, completely free of fictitious adoption counts, star ratings, or testimonials.\n   - **Dual pathways:** High-contrast 48px buttons for **Find work** and **Hire workers**, plus a direct sign-in link.\n   - **Marketplace rules:** Summarizes key tenets: one universal profile, 15% client fee paid only after completion confirmation, self-declared proof, and nationwide South African coverage in ZAR.\n\n2. **SH-02 Sign in / create account — SH-02 Sign in / create account**\n   - **Proposed auth method:** Clearly identified as a proposed example (*Email / Magic link*), noting that final authentication options (such as SMS/mobile) remain configurable.\n   - **Unified identity:** Explains that one single account supports both worker profiles and client job postings.\n   - **Clean UX:** 48px touch targets, standard national domain placeholder (`name@example.co.za`), and draft terms acceptance.\n\n3. **SH-03 Verify access / recover account — SH-03 Verify access / recover account**\n   - **Authentication status:** Displays sent confirmation to `thando.m@example.co.za` with 6-digit access code input slots and expiration timer.\n   - **Troubleshooting & recovery:** Direct actions for expired links, lost email access, and support requests.\n   - **Security guidance:** Explicit notice that Jeeker staff never ask for verification codes or banking details over messages or calls.\n\n4. **SH-04 Account setup and role choice — SH-04 Account setup and role choice**\n   - **Profile input:** Name capture for *Thando Mokoena* and South African city selection (*Johannesburg, Gauteng*).\n   - **Role selection:** Allows **Find work (Worker)**, **Hire people (Client)**, or **Both (Dual Mode)**.\n   - **Admin role restriction:** Explicit platform note explaining that admin access is strictly provisioned by internal system administrators and cannot be selected by members.\n\n5. **SH-06 Notifications — SH-06 Notifications**\n   - **Privacy preserved:** Notification previews omit exact street addresses and meeting specifics, showing approximate areas only (*Rosebank approximate area*).\n   - **Clear context & actions:** Structured cards for pilot invitations (*Acoustic evening DJ set* with Review invite / Decline), completion confirmation (*Payout Pending* status), applicant reviews, and support updates.\n   - **Tabs & persistent nav:** Work & Bookings, Support, and Payments filters paired with the standard worker bottom navigation.\n\n6. **SH-07 Account and access settings — SH-07 Account and access settings**\n   - **Clean list structure:** Built as a native settings list rather than oversized dashboard cards.\n   - **Key controls:** Display name editing, primary city/base, marketplace role management (Worker & Client active, with clear note that role switching never grants admin powers), configurable sign-in methods, and connected devices.\n   - **Privacy & security:** Details that public completed work history displays job title and completion month only. Includes data export and account deletion flows.\n\n7. **SH-08 Help and my queries — SH-08 Help and my queries**\n   - **Pre-booking support:** Prominent **\"Ask a general question\"** action with clear note that members can inquire at any time without needing an active gig.\n   - **Conversation tracking:** Lists member queries (#JK-5104 open & awaiting member reply; #JK-4821 resolved regarding post-completion payout separation).\n   - **Quick references:** Clean links covering client completion vs. separate payouts, uploading self-declared audio proof, and the 15% client fee structure.\n\nAll screens use the warm light palette (`#F7F7F2`), cobalt (`#2447E8`), near-black (`#182021`), and citrus accent (`#E3EF8D`) with 12px corners and zero escrow, wallet, or guarantee claims."
+    },
+    {
+      "suggestion": "Review the desktop counterpart screens for Jeeker"
+    },
+    {
+      "suggestion": "Add interactive state flows for accepting or declining invitations"
+    },
+    {
+      "suggestion": "Refine the support ticket conversation screen (SH-09)"
+    }
+  ]
+}

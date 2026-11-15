@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Jeeker - Post a job</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#deea89",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-container": "#535e60",
+            "on-tertiary-fixed": "#131d1f",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#002fc9",
+            "surface-dim": "#d3dcdc",
+            "primary-container": "#2447e8",
+            "on-tertiary": "#ffffff",
+            "secondary": "#5a6410",
+            "surface-container-low": "#edf5f6",
+            "surface": "#f3fbfc",
+            "surface-container": "#e7eff0",
+            "on-secondary-container": "#5e6814",
+            "outline": "#747687",
+            "surface-tint": "#274aea",
+            "primary-fixed-dim": "#bac3ff",
+            "error-container": "#ffdad6",
+            "surface-container-highest": "#dce4e5",
+            "on-secondary-fixed-variant": "#434b00",
+            "on-error-container": "#93000a",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#1a1e00",
+            "outline-variant": "#c4c5d8",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "background": "#f3fbfc",
+            "on-tertiary-container": "#ccd7d9",
+            "on-primary-container": "#cdd2ff",
+            "inverse-surface": "#2a3233",
+            "secondary-fixed-dim": "#c2ce70",
+            "on-primary": "#ffffff",
+            "surface-bright": "#f3fbfc",
+            "tertiary-fixed": "#d9e5e7",
+            "inverse-primary": "#bac3ff",
+            "on-surface-variant": "#444656",
+            "primary-fixed": "#dee0ff",
+            "primary": "#002dc4",
+            "surface-container-high": "#e1eaeb",
+            "on-error": "#ffffff",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-background": "#151d1e",
+            "tertiary": "#3c4648",
+            "secondary-container": "#dbe786",
+            "inverse-on-surface": "#eaf2f3",
+            "surface-variant": "#dce4e5",
+            "on-primary-fixed": "#00105b",
+            "on-surface": "#151d1e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "margin-sm": "1rem",
+            "space-xs": "0.25rem",
+            "margin": "1.25rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter-sm": "0.75rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "body-md": ["DM Sans"],
+            "body-sm": ["DM Sans"],
+            "headline-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    body {
+      background-color: #F7F7F2;
+      color: #151D1E;
+      font-family: 'DM Sans', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    input, textarea, select, button {
+      outline: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="min-h-screen flex flex-col items-center bg-[#F7F7F2] text-on-surface">
+<!-- Mobile Viewport Container (target 390px-428px, centered on desktop preview) -->
+<div class="w-full max-w-[428px] min-h-screen flex flex-col bg-[#F7F7F2] pb-32 relative">
+<!-- Top App Bar (Shared Components Schema aligned) -->
+<header class="sticky top-0 z-40 bg-surface-container-lowest border-b border-surface-container-highest px-5 py-3 h-16 flex items-center justify-between shadow-none">
+<div class="flex items-center space-x-3">
+<button aria-label="Back" class="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-container active:scale-95 transition-all text-on-surface" type="button">
+<span class="material-symbols-outlined text-[24px]">arrow_back</span>
+</button>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-headline-sm text-headline-sm tracking-tight text-on-surface font-bold">Post a job</span>
+<span class="bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm px-2 py-0.5 rounded-full">Client Mode</span>
+</div>
+<p class="font-label-sm text-label-sm text-on-surface-variant font-bold">Step 1 of 3: Job setup</p>
+</div>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-container text-on-surface-variant active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[22px]">notifications</span>
+</button>
+</header>
+<!-- Progress Indicator Bar -->
+<div class="w-full bg-surface-container-highest h-1">
+<div class="bg-primary-container h-1 w-1/3 transition-all duration-300"></div>
+</div>
+<!-- Main Content Form Body -->
+<main class="flex-1 px-5 pt-5 pb-8 space-y-6">
+<!-- SECTION 1: BASIC DETAILS -->
+<section class="bg-surface-container-lowest rounded-xl border border-surface-container-highest p-4 space-y-4">
+<!-- Section Header -->
+<div class="flex items-center gap-2.5 pb-2 border-b border-surface-container-highest">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary font-headline-sm text-headline-sm text-xs flex items-center justify-center">1</span>
+<h2 class="font-title-md text-title-md text-on-surface">Basic Details</h2>
+</div>
+<!-- Job Title -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="job-title">
+            Job Title <span class="text-error">*</span>
+</label>
+<div class="relative">
+<input class="w-full h-12 px-3.5 rounded-xl border border-surface-container-highest bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-0 transition-colors" id="job-title" placeholder="e.g. DJ at a birthday party" type="text" value="DJ at a birthday party"/>
+</div>
+</div>
+<!-- Primary Category Selector -->
+<div class="space-y-2">
+<label class="block font-label-md text-label-md text-on-surface">Primary Category</label>
+<div class="flex flex-wrap gap-2">
+<button class="px-3.5 py-2 rounded-full font-label-sm text-label-sm bg-on-surface text-surface-container-lowest transition-all" type="button">
+              DJ &amp; Sound
+            </button>
+<button class="px-3.5 py-2 rounded-full font-label-sm text-label-sm bg-[#EFEFE9] text-tertiary hover:bg-surface-container transition-all" type="button">
+              Event Setup
+            </button>
+<button class="px-3.5 py-2 rounded-full font-label-sm text-label-sm bg-[#EFEFE9] text-tertiary hover:bg-surface-container transition-all" type="button">
+              Cleaning
+            </button>
+<button class="px-3.5 py-2 rounded-full font-label-sm text-label-sm bg-[#EFEFE9] text-tertiary hover:bg-surface-container transition-all" type="button">
+              Hospitality
+            </button>
+</div>
+</div>
+<!-- Required Skills / Gear Tags -->
+<div class="space-y-2">
+<label class="block font-label-md text-label-md text-on-surface">Required Skills / Gear</label>
+<div class="flex flex-wrap gap-1.5 items-center">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFEFE9] text-on-surface font-label-sm text-label-sm border border-surface-container-highest">
+              Pioneer Rekordbox
+              <button class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFEFE9] text-on-surface font-label-sm text-label-sm border border-surface-container-highest">
+              Live mixing
+              <button class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFEFE9] text-on-surface font-label-sm text-label-sm border border-surface-container-highest">
+              Amapiano &amp; Deep House
+              <button class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[14px]">close</span>
+</button>
+</span>
+<button class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-dashed border-primary text-primary font-label-sm text-label-sm bg-surface-container-lowest hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+              Add skill tag
+            </button>
+</div>
+</div>
+<!-- Job Description -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="job-desc">Job Description</label>
+<textarea class="w-full p-3.5 rounded-xl border border-surface-container-highest bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-0 transition-colors leading-relaxed" id="job-desc" rows="4">Looking for an Amapiano DJ with own controller for a private birthday party. Soundcheck and setup are included within the posted hours.</textarea>
+<div class="p-2.5 rounded-lg bg-[#EFEFE9] border border-surface-container-highest flex items-start gap-2">
+<span class="material-symbols-outlined text-primary text-[18px] mt-0.5 shrink-0">info</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">
+              Workers review this description before applying. State all equipment and music requirements clearly.
+            </p>
+</div>
+</div>
+</section>
+<!-- SECTION 2: LOCATION & SCHEDULE -->
+<section class="bg-surface-container-lowest rounded-xl border border-surface-container-highest p-4 space-y-4">
+<!-- Section Header -->
+<div class="flex items-center gap-2.5 pb-2 border-b border-surface-container-highest">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary font-headline-sm text-headline-sm text-xs flex items-center justify-center">2</span>
+<h2 class="font-title-md text-title-md text-on-surface">Location &amp; Schedule</h2>
+</div>
+<!-- City / Metro Selector -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="city-select">City / Metro</label>
+<div class="relative">
+<select class="w-full h-12 px-3.5 pr-10 rounded-xl border border-surface-container-highest bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-0 appearance-none transition-colors" id="city-select">
+<option selected="">Johannesburg, Gauteng</option>
+<option>Pretoria, Gauteng</option>
+<option>Cape Town, Western Cape</option>
+<option>Durban, KwaZulu-Natal</option>
+<option>Gqeberha, Eastern Cape</option>
+<option>Bloemfontein, Free State</option>
+</select>
+<span class="material-symbols-outlined pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-tertiary">
+              arrow_drop_down
+            </span>
+</div>
+</div>
+<!-- Suburb / Approximate Area -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="suburb-input">Suburb / Approximate Area</label>
+<input class="w-full h-12 px-3.5 rounded-xl border border-surface-container-highest bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-0 transition-colors" id="suburb-input" type="text" value="Rosebank"/>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Public approximate area (shown to nearby workers to calculate travel)</p>
+</div>
+<!-- Exact Address & Arrival Notes with Lock Privacy -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="address-input">Exact Address &amp; Arrival Notes</label>
+<textarea class="w-full p-3.5 rounded-xl border border-surface-container-highest bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:border-primary-container focus:ring-0 transition-colors" id="address-input" rows="2">14 Oxford Rd, Rosebank. Access via garden gate.</textarea>
+<div class="p-2.5 rounded-lg bg-[#EFEFE9] border border-surface-container-highest flex items-start gap-2">
+<span class="material-symbols-outlined text-primary text-[18px] mt-0.5 shrink-0">lock</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">
+<strong class="text-on-surface font-title-sm text-xs">Private:</strong> Exact address is unlocked ONLY to confirmed hired workers while booking is active. Never shown publicly.
+            </p>
+</div>
+</div>
+<!-- Schedule Type Toggle -->
+<div class="space-y-2 pt-1">
+<label class="block font-label-md text-label-md text-on-surface">Schedule Type</label>
+<div class="grid grid-cols-2 gap-2 p-1 bg-[#EFEFE9] rounded-xl border border-surface-container-highest">
+<button class="py-2.5 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-primary shadow-sm border border-surface-container-highest transition-all text-center" type="button">
+              One-time date
+            </button>
+<button class="py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all text-center" type="button">
+              Bounded weekly series
+            </button>
+</div>
+</div>
+<!-- Shift Date & Hours Grid -->
+<div class="grid grid-cols-2 gap-3 pt-1">
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface">Shift Date</label>
+<div class="h-12 px-3 rounded-xl border border-surface-container-highest bg-surface-container-lowest flex items-center justify-between text-on-surface">
+<span class="font-body-md text-body-md font-medium">Sat 12 Dec 2026</span>
+<span class="material-symbols-outlined text-[18px] text-tertiary">calendar_today</span>
+</div>
+</div>
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface">Shift Hours</label>
+<div class="h-12 px-3 rounded-xl border border-surface-container-highest bg-surface-container-lowest flex items-center justify-between text-on-surface">
+<span class="font-body-md text-body-md font-medium">17:00 – 21:00</span>
+<span class="material-symbols-outlined text-[18px] text-tertiary">schedule</span>
+</div>
+</div>
+</div>
+<!-- Setup Notice -->
+<div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container-low border border-surface-container-highest">
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0">timer</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            4 hours duration. Setup and soundcheck must be included within the posted hours.
+          </p>
+</div>
+</section>
+<!-- SECTION 3: STAFFING & WORKER PAY -->
+<section class="bg-surface-container-lowest rounded-xl border border-surface-container-highest p-4 space-y-4">
+<!-- Section Header -->
+<div class="flex items-center gap-2.5 pb-2 border-b border-surface-container-highest">
+<span class="w-6 h-6 rounded-full bg-primary-container text-on-primary font-headline-sm text-headline-sm text-xs flex items-center justify-center">3</span>
+<h2 class="font-title-md text-title-md text-on-surface">Staffing &amp; Worker Pay</h2>
+</div>
+<!-- Workers Stepper Control -->
+<div class="space-y-2">
+<label class="block font-label-md text-label-md text-on-surface">Workers Needed</label>
+<div class="flex items-center justify-between p-2 rounded-xl border border-surface-container-highest bg-[#EFEFE9]">
+<div class="pl-2">
+<span class="font-title-md text-title-md text-on-surface block">2 workers</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Independent agreements</span>
+</div>
+<div class="flex items-center space-x-2">
+<button aria-label="Decrease workers" class="w-10 h-10 rounded-xl bg-surface-container-lowest border border-surface-container-highest flex items-center justify-center text-on-surface active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[20px]">remove</span>
+</button>
+<span class="w-8 text-center font-headline-sm text-headline-sm text-on-surface">2</span>
+<button aria-label="Increase workers" class="w-10 h-10 rounded-xl bg-surface-container-lowest border border-surface-container-highest flex items-center justify-center text-on-surface active:scale-95 transition-transform" type="button">
+<span class="material-symbols-outlined text-[20px]">add</span>
+</button>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            Clients hire up to chosen number per date. Each worker has an independent booking agreement.
+          </p>
+</div>
+<!-- Agreed Pay Per Worker (ZAR) -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface" for="pay-input">Agreed pay per worker (ZAR)</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+<span class="font-title-md text-title-md text-on-surface">R</span>
+</div>
+<input class="w-full h-12 pl-9 pr-3.5 rounded-xl border border-surface-container-highest bg-surface-container-lowest text-on-surface font-title-md text-title-md focus:border-primary-container focus:ring-0 transition-colors" id="pay-input" type="text" value="1,000"/>
+</div>
+<div class="flex items-center gap-1.5 text-secondary">
+<span class="material-symbols-outlined text-[16px]">check_circle</span>
+<p class="font-body-sm text-body-sm font-medium">Fixed worker pay. No hourly billing or guessing.</p>
+</div>
+</div>
+<!-- Transparent Cost Calculation Preview Box -->
+<div class="p-3.5 rounded-xl bg-[#EFEFE9] border border-surface-container-highest space-y-3">
+<div class="flex justify-between items-center pb-2 border-b border-surface-container-highest">
+<span class="font-label-md text-label-md text-on-surface">Cost Breakdown</span>
+<span class="font-label-sm text-label-sm bg-secondary-fixed text-on-secondary-fixed px-2 py-0.5 rounded-full">Transparent ZAR</span>
+</div>
+<div class="space-y-1.5 font-body-sm text-body-sm">
+<div class="flex justify-between text-on-surface">
+<span>Worker pay (1 worker)</span>
+<span class="font-medium">R1,000</span>
+</div>
+<div class="flex justify-between text-on-surface-variant">
+<span class="flex items-center gap-1">
+                Jeeker platform fee (15%)
+                <span class="material-symbols-outlined text-[14px]">info</span>
+</span>
+<span>+ R150</span>
+</div>
+<div class="flex justify-between text-on-surface font-medium pt-1 border-t border-surface-container-highest">
+<span>Total per worker</span>
+<span>R1,150</span>
+</div>
+</div>
+<!-- Total Highlight Banner -->
+<div class="pt-2 border-t border-surface-container-highest flex items-baseline justify-between">
+<div>
+<span class="font-title-sm text-title-sm text-on-surface block">Maximum commitment</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">For 2 confirmed workers</span>
+</div>
+<span class="font-headline-md text-headline-md text-primary font-extrabold tracking-tight">R 2,300</span>
+</div>
+<!-- Client Security Notice -->
+<div class="pt-1 flex items-start gap-1.5">
+<span class="material-symbols-outlined text-tertiary text-[16px] mt-0.5 shrink-0">verified_user</span>
+<p class="font-body-sm text-body-sm text-tertiary leading-snug">
+              No deposit or prepayment. You are charged only after you confirm satisfactory completion.
+            </p>
+</div>
+</div>
+</section>
+</main>
+<!-- Fixed Bottom Sticky Action Bar (Optimized touch container, no blur) -->
+<div class="fixed bottom-0 left-0 right-0 z-50 bg-surface-container-lowest border-t border-surface-container-highest py-3 px-5 shadow-sm max-w-[428px] mx-auto">
+<div class="space-y-1.5">
+<button class="w-full h-12 bg-primary-container text-on-primary rounded-xl font-label-md text-label-md flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.98] transition-all" type="button">
+<span>Continue to review</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+<p class="text-center font-body-sm text-body-sm text-on-surface-variant">
+          You can review and make changes before publishing.
+        </p>
+</div>
+</div>
+</div>
+</body></html>

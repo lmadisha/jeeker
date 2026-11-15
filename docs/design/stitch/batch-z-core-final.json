@@ -1,0 +1,107 @@
+{
+  "batch": "z-core-final",
+  "prompt": "Correct these FOUR existing Jeeker mobile screens. Preserve their screen IDs in titles and warm-light/cobalt/citrus visual style. Make these precise corrections:\nWK-10: Opted-in completed work history shows only job title and completion month. Remove Rosebank/any location, client identity, exact date or private detail from completed work portfolio/history. Current booking information may show only data appropriate to its state.\nWK-06: This is FIXED worker pay R1,000 per booking. Remove R250/hour and all hourly equivalents. Travel cost is optional MANUAL user input, blank initially, device-only, never inferred from profile/location. Example should show empty Rand field and 'Enter your own estimate'. Remove auto-estimation claims. Payment occurs after client confirms completion; no deposit or guarantee.\nCL-06: Add clearly visible 'View profile' action alongside candidate card. Mark qualification 'Self-declared' unless a visible independent checker and check date are actually provided (use self-declared). Keep Pass/Shortlist/Undo distinct from 'Review hire' and explicit hire confirmation. Header '1 of 2 workers hired'. AI only explains job-related evidence, no scores/age/gender/photo ranking.\nWK-07: Fix bottom layout so sticky CTA never covers payment terms or any content. Use enough bottom content padding/safe area or make final Apply button normal flow. Fixed R1,000 pay. Application is explicitly user-submitted, AI only drafts. No automatic application. Keep concise content and terms fully legible.\nDo not invent verified identity, guaranteed pay, wallet, escrow, bank/provider promises, ratings, AI suitability percentage or worker fee. Return four corrected screens.",
+  "screens": [
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2818",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/2a3756d6e0a84d03991e12d6b9077e26:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/2a3756d6e0a84d03991e12d6b9077e26"
+      },
+      "id": "ad6fcf83cec846108d961e5902d02e49",
+      "name": "projects/13730198092916696104/screens/ad6fcf83cec846108d961e5902d02e49",
+      "prompt": "Apply these specific corrections to WK-10:\n1. Completed work history / public portfolio section: The toggle / card for 'Show this gig in your public portfolio' must state that opted-in completed work history shows ONLY the job title and completion month (e.g. 'DJ at a birthday party · Completed Dec 2026'). Remove Rosebank and any location, remove client identity (Lindiwe), remove exact date (12 Dec 2026), and remove any private details from the portfolio description. Clarify: 'Public completed work shows only job title and completion month.'\n2. Current booking status card at top: retain booking ID #JK-88219, title 'DJ at a birthday party', Sat 12 Dec 2026 · 17:00–21:00, with client name Lindiwe M. and exact address hidden as appropriate for completed booking state.\n3. Keep the 4 timeline stages exactly: Completion requested (12 Dec 21:05), Completion confirmed (12 Dec 21:12), Client payment collected (12 Dec 21:20), Payout pending ('The payment provider has not confirmed your payout yet.').\n4. Keep R1,000 agreed worker pay, 15% client fee paid on top, no escrow, no wallet, no bank promises, no guarantee terms. Keep warm-light/cobalt/citrus style.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/7eb7bb986dd54b73a9f8721fe400eb5c:download",
+        "name": "projects/13730198092916696104/files/7eb7bb986dd54b73a9f8721fe400eb5c"
+      },
+      "title": "WK-10 Booking and payment progress",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2708",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/53c27fe105db4eefaff2e9ada464dec8:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/53c27fe105db4eefaff2e9ada464dec8"
+      },
+      "id": "c368fefa890143d7916302e1f7c8f592",
+      "name": "projects/13730198092916696104/screens/c368fefa890143d7916302e1f7c8f592",
+      "prompt": "Apply these specific corrections to WK-06:\n1. Fixed worker pay: Agreed worker pay is strictly FIXED R1,000 per booking. Remove 'R250 / hour', 'R250/hr', and any hourly rate equivalents or calculations anywhere on the screen.\n2. Travel cost is an optional MANUAL user input field, blank initially, device-only calculation, NEVER inferred from profile or user location. Remove all claims of auto-estimation, Gautrain/taxi pre-fills, or ~R60 calculations. Show an empty Rand input field with placeholder or helper 'Enter your own estimate (optional)' and label 'Your private travel estimate'. When empty, do not subtract R60 or show R940. Note clearly: 'Device-only calculation. Not shared with clients.'\n3. Client details: keep Lindiwe M. · Rosebank, no verified badge, no 100% completion rate or ratings.\n4. Payment terms: client pays after confirming completion; no deposit, no escrow, no wallet, no guarantee.\n5. Setup and soundcheck are included within the posted hours (Sat 12 Dec 2026 · 17:00–21:00).\n6. Keep button 'Review application' in warm cobalt, matching the design system.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/a1c7ef5c769945379054eb8a2d4775d3:download",
+        "name": "projects/13730198092916696104/files/a1c7ef5c769945379054eb8a2d4775d3"
+      },
+      "title": "WK-06 Job details",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "3138",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/028343f2ae234eb1a7f9480532042775:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/028343f2ae234eb1a7f9480532042775"
+      },
+      "id": "50418854d8bf43fc9b21b254ba411611",
+      "name": "projects/13730198092916696104/screens/50418854d8bf43fc9b21b254ba411611",
+      "prompt": "Apply these specific corrections to WK-07:\n1. Bottom layout & CTA: Fix layout so sticky CTA or bottom container NEVER overlaps, obscures, or covers the payment terms, commitment checkbox, or any content. Either provide generous bottom content padding (e.g. pb-36 or pb-40) or place the final 'Send application' button and 'Save draft and exit' directly in normal document flow below the terms so everything is 100% visible and uncluttered on mobile.\n2. Pay: Fixed worker pay R1,000 (no hourly rates).\n3. Application submission model: Explicitly state that the application is user-submitted and review-required ('Application is explicitly user-submitted. AI only drafts suggestions upon request and never auto-applies.').\n4. Candidate note: keep verbatim: 'I can bring my Pioneer DDJ-FLX4 controller and headphones. My profile includes a sample DJ set. I am available for the stated time.'\n5. Draft Assistant facts used: 'Facts used: Self-declared controller and headphones; selected DJ sample; selected date'.\n6. Client header: 'Lindiwe M. · Rosebank' (no verified badges).\n7. Payment terms: 'Client pays after confirming completion. Track collection and payout separately.' Zero deductions, no escrow, no wallet, no guarantee. Button: 'Send application' with acceptance of published platform terms.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/a9bc69746ec74f649f6d61a63143447a:download",
+        "name": "projects/13730198092916696104/files/a9bc69746ec74f649f6d61a63143447a"
+      },
+      "title": "WK-07 Review application",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2368",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/6b693e90e1954921b236fc8980d513a6:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/6b693e90e1954921b236fc8980d513a6"
+      },
+      "id": "1f0ed9a936854c6d8fea359bd92fe35f",
+      "name": "projects/13730198092916696104/screens/1f0ed9a936854c6d8fea359bd92fe35f",
+      "prompt": "Apply these specific corrections to CL-06:\n1. Header tag: Update header status badge to '1 of 2 workers hired' (replacing '1 of 2 places filled').\n2. Add a prominent, clearly visible 'View profile' link / action button alongside candidate card for Thando Mokoena (e.g. in the top header of the candidate card next to name/location or as an action button).\n3. Qualification provenance: Mark the qualification 'Certificate in Audio Production (Soul Candi Institute)' strictly as 'Self-declared' (no verified badge, no independent check performed). Note: 'Self-declared credential · Not independently checked'.\n4. Candidate actions: Keep Pass, Undo, and Shortlist buttons clearly distinct from 'Review hire (Thando Mokoena)' and explicit hire confirmation.\n5. AI requirement note: strictly explains job-related evidence only (e.g., 'Matches stated DJ controller and Amapiano equipment requirements'). NO score, match percentage, ranking, age, gender, or photo suitability ranking.\n6. Remove any verified ID badges, wallet, escrow, or guarantee claims. Keep warm-light/cobalt/citrus style and mobile layout.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/a196927d41c049299aad2ed76a821e79:download",
+        "name": "projects/13730198092916696104/files/a196927d41c049299aad2ed76a821e79"
+      },
+      "title": "CL-06 Review applicants — swipe",
+      "width": "780"
+    }
+  ],
+  "generatedText": [
+    "All four Jeeker mobile screens have been updated with exact adherence to your specifications, factual constraints, screen title prefixes, and the warm-light cobalt/citrus visual design:\n\n### Summary of Corrections Applied\n\n1. **WK-10 Booking and payment progress** (WK-10 Booking and payment progress)\n   - **Opted-In Completed Work Privacy:** Updated the portfolio visibility toggle description to disclose **only** the job title and completion month (*e.g., \"DJ at a birthday party · Completed Dec 2026\"*). Completely scrubbed Rosebank, location names, client identity (Lindiwe), exact dates, and financial details from the completed work history section.\n   - **State-Appropriate Booking Context:** Retained active booking reference `#JK-88219` with exact address hidden for completed state. Maintained the strict 4-stage timeline ending in *\"Payout pending\"* with explanatory note: *\"The payment provider has not confirmed your payout yet.\"*\n   - **Payment Integrity:** Preserved agreed worker pay of R1,000 with zero deductions and the 15% client fee paid on top, with no escrow or wallet balances.\n\n2. **WK-06 Job details** (WK-06 Job details)\n   - **Fixed Worker Pay:** Formatted compensation strictly as **fixed R1,000 agreed worker pay** per booking; completely removed `R250 / hour` and any hourly rate equivalents.\n   - **Manual Private Travel Entry:** Converted travel calculation into an optional manual user input field that starts blank with an input placeholder (*\"Enter your own estimate (optional)\"*). Removed all automatic inferences from profile/city, Gautrain defaults, or pre-calculated deductions. Explicitly noted: *\"Device-only calculation. Not shared with clients.\"*\n   - **Terms & Logistics:** Setup and soundcheck are confirmed within the posted hours (17:00–21:00). Reasserted that payment occurs only after client confirms completion, with no advance deposits or escrow locks.\n\n3. **CL-06 Review applicants — swipe** (CL-06 Review applicants — swipe)\n   - **Capacity Status Header:** Updated the top badge indicator to reflect **\"1 of 2 workers hired\"**.\n   - **Profile Action:** Added a clearly visible **\"View profile\"** action link directly within the candidate card header alongside Thando Mokoena's identity details.\n   - **Qualification Provenance:** Clarified credential as **\"Self-declared\"** (*\"Certificate in Audio Production (Soul Candi Institute) · Self-declared credential · Not independently checked\"*).\n   - **Separated Decisions:** Preserved distinct tactile controls for *Pass*, *Undo*, and *Shortlist* alongside the standalone *Review hire (Thando Mokoena)* primary action. AI requirement note focuses solely on job equipment fit without scores, rankings, or demographic evaluation.\n\n4. **WK-07 Review application** (WK-07 Review application)\n   - **Bottom CTA & Content Visibility:** Redesigned bottom action flow with proper container spacing and safe-area padding so the *Send application* button and *Save draft and exit* link never overlap or obscure the payment terms, commitment checkboxes, or summary notes.\n   - **Fixed Pay & Explicit Submission:** Retained agreed fixed pay of R1,000. Clarified the drafting role: *\"Application is explicitly user-submitted. AI only drafts suggestions upon request and never auto-applies.\"*\n   - **Strict Scope Statement:** Kept verbatim applicant statement and draft assistant facts (*\"Self-declared controller and headphones; selected DJ sample; selected date\"*), without unconfirmed experience claims or escrow references.",
+    "Would you like to review the desktop counterparts for these flows?",
+    "Shall we refine any additional worker or client onboarding screens?"
+  ]
+}

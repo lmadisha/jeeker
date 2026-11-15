@@ -1,0 +1,36 @@
+@startuml
+title From application to worker payout
+hide footbox
+skinparam shadowing false
+actor Client
+actor Worker
+actor Admin
+participant Jeeker as App
+participant "Payment provider" as PSP
+Client -> App : Publish pay per worker, hiring cap and dates
+App --> Worker : Suggest matching dates across categories
+Worker -> App : Review optional AI draft and confirm application
+App --> Client : Show applicants and optional fit evidence
+Client -> App : Shortlist in swipe or list view, then confirm hire
+App -> App : Reserve one place and snapshot terms
+App --> Worker : Show booking and arrival details
+Worker -> App : Request completion after work ends
+alt Client confirms
+  Client -> App : Confirm work complete
+  Client -> App : Pay worker amount plus 15% client fee
+  App -> PSP : Create hosted checkout
+  App --> Client : Open checkout
+  Client -> PSP : Authorise payment
+  PSP -> App : Signed collection event
+  App --> Client : Show receipt after verified collection
+  App --> Worker : Show payout pending
+  PSP -> App : Signed worker payout outcome
+  App --> Worker : Show paid out or payout issue
+else Completion contested
+  Client -> App : Report issue
+  App --> Worker : Show booking under review
+  Admin -> App : Open query and inspect booking records
+  Admin -> App : Reply and record resolution
+  App --> Client : Show reply and outcome
+end
+@enduml

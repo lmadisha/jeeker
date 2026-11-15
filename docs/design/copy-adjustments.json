@@ -1,0 +1,164 @@
+[
+  {
+    "screen": "CL-01",
+    "pattern": "to trigger payment collection",
+    "replacement": "then review and make the payment",
+    "matches": 1
+  },
+  {
+    "screen": "CL-03",
+    "pattern": "Each worker is paid individually upon client confirmation of work\\.",
+    "replacement": "After confirming each worker's completion, the client makes that booking's payment. Collection and payout are confirmed separately.",
+    "matches": 1
+  },
+  {
+    "screen": "CL-03",
+    "pattern": "cannot be altered once workers apply or are hired",
+    "replacement": "are locked when the posting is published",
+    "matches": 1
+  },
+  {
+    "screen": "SH-06",
+    "pattern": "3h ago",
+    "replacement": "30m ago",
+    "matches": 1
+  },
+  {
+    "screen": "WK-01",
+    "pattern": "3 of 3 required done",
+    "replacement": "Profile basics completed",
+    "matches": 1
+  },
+  {
+    "screen": "WK-01",
+    "pattern": "Fill these key fields to start browsing and applying to local gigs\\.",
+    "replacement": "Add your display name, city, introduction, categories and relevant skills.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-01",
+    "pattern": "Contact email",
+    "replacement": "Display name and skills",
+    "matches": 1
+  },
+  {
+    "screen": "WK-01",
+    "pattern": "Your personal details are hidden until you confirm a gig\\.[\\s\\S]*?before booking\\.",
+    "replacement": "Signed-in members can see your published profile before hiring. Contact details and private arrival information are not part of the public profile.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-02",
+    "pattern": "Uploaded media undergoes basic automated checks for platform guidelines before public display\\.",
+    "replacement": "Reported samples may be reviewed by support. Moderation processes remain to be defined.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-03",
+    "pattern": "Verified trust framework",
+    "replacement": "Qualifications and evidence",
+    "matches": 1
+  },
+  {
+    "screen": "WK-03",
+    "pattern": "Request independent check\\s*>?",
+    "replacement": "Independent checking: proposed",
+    "matches": 1
+  },
+  {
+    "screen": "WK-03",
+    "pattern": "An independent verification requires written worker agreement and direct registrar check\\.",
+    "replacement": "The independent-check process and permitted outcomes are still to be agreed.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-03",
+    "pattern": "Learn how independent verification works\\s*>?",
+    "replacement": "Checking process pending review",
+    "matches": 1
+  },
+  {
+    "screen": "WK-04",
+    "pattern": "Used strictly to filter matching gig postings and calculate your private transit estimate\\.",
+    "replacement": "Used for work suggestions and schedule-clash checks.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-04",
+    "pattern": "Private transit calculation",
+    "replacement": "Optional travel planning",
+    "matches": 1
+  },
+  {
+    "screen": "WK-04",
+    "pattern": "~R60 return average",
+    "replacement": "Enter your own estimate on a job",
+    "matches": 1
+  },
+  {
+    "screen": "WK-04",
+    "pattern": "This internal benchmark is stored on-device and is never shared with clients or gig organizers\\.",
+    "replacement": "Any travel estimate you enter stays on your device and is not shared with clients.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-04",
+    "pattern": "Specify active windows when you can accept gigs without manual confirmation\\.",
+    "replacement": "Set the times you prefer to work. Availability never applies for or accepts a job automatically.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-08",
+    "pattern": "Review terms to confirm booking directly with client\\.",
+    "replacement": "The client confirmed your hire. Open the booking for your agreed terms and arrival details.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-08",
+    "pattern": "Review hire terms",
+    "replacement": "View booking",
+    "matches": 1
+  },
+  {
+    "screen": "WK-08",
+    "pattern": "No worker selected",
+    "replacement": "You were not selected",
+    "matches": 1
+  },
+  {
+    "screen": "WK-08",
+    "pattern": "Job IDs logged on-device",
+    "replacement": "Your applications and bookings",
+    "matches": 1
+  },
+  {
+    "screen": "WK-09",
+    "pattern": "Exact address unlocks on gig day while booking active",
+    "replacement": "Exact address is available after confirmed hire while the booking remains active",
+    "matches": 1
+  },
+  {
+    "screen": "WK-11",
+    "pattern": "verified payment provider",
+    "replacement": "selected payment provider",
+    "matches": 1
+  },
+  {
+    "screen": "WK-11",
+    "pattern": "Your status automatically updates once you return from the provider portal\\.",
+    "replacement": "After your return, Jeeker checks the provider's actual setup status.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-11",
+    "pattern": "Typically reviewed in 24[\u2013-]48 hours\\.",
+    "replacement": "Timing depends on the selected provider.",
+    "matches": 1
+  },
+  {
+    "screen": "WK-11",
+    "pattern": "Completed jobs will trigger direct provider bank transfers automatically\\.",
+    "replacement": "Payout can proceed only after the client's payment is collected; provider confirmation is a separate event.",
+    "matches": 1
+  }
+]

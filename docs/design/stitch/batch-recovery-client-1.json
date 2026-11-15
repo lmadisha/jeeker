@@ -1,0 +1,84 @@
+{
+  "batch": "recovery-client-1",
+  "prompt": "Create separate polished Jeeker screens, not a collage. Reuse design system assets/adaeeb51824c4c0db96b780eac6e5a3c. Keep exact screen ID prefixes in titles. Warm light background #F7F7F2, cobalt #2447E8, near-black #182021, restrained citrus #E3EF8D. Compact Plus Jakarta Sans headings, 16px DM Sans body, 48px targets, 12px corners, generous spacing, no gradients/glass. Credible youthful social marketplace with evidence and clear terms. Do not make every screen a stack of big rounded cards. Plain task language.\n\nPRODUCT FACTS ARE STRICT: South Africa all cities, ZAR, one profile multiple categories, clients hire up to their chosen number of workers PER DATE. Independent bookings per worker. Clients pay only AFTER completion confirmation, with 15% added on top of worker pay. R1,000 worker pay + R150 fee = R1,150 client total. Client payment collected and worker payout confirmed are different stages. Provider has not been selected. No escrow, deposits, wallet, guarantee, prepayment, named bank, guaranteed payout date, verified identity badge, unsupported checkmark, employer rating, popularity count, match percentage, marketing metrics, subscription or hourly billing. New workers can apply without prior platform jobs. Evidence is self-declared unless a specific independently checked record is explicitly shown. AI drafts/comparisons are optional, grounded and require human confirmation. Exact address only after confirmed hire and while booking active. All example people and work are fictional; use Thando Mokoena (worker) and Lindiwe (client), Johannesburg. Job: DJ at a birthday party, Rosebank approximate area, 12 Dec 2026 17:00–21:00. No invented experience years or past successes. Support threads are private reporter/admin, booking chats only the two participants. Private fare estimate never goes to clients. Profile work history shows title/month only.\n\nWorker main tabs: Find work, Applications, My work, Profile. Client main tabs: My hiring, Updates, Profile. Subscreens use a back action and focused primary action. Never make admin a self-selectable signup role. Auth method not decided: use email as a clearly proposed example only. Legal copy is summary draft for review, no invented statutory deadlines or commitments. Design screens as realistic UI, do not put implementation/API/schema text in product.\n\n\nFocused design set; return exactly these 3 separate screens, title each with exact screen ID. Keep each phone screen concise and naturally scrollable. No invented fees, payment guarantees or policy deadlines.\nCL-01 My hiring: Summarises the client's postings and work needing attention, such as new applicants, upcoming bookings, completion requests and unpaid completed work. Offers a clear starting point for posting another job.\nCL-02 Create a job: Collects the work description, category, required skills, city/area, private meeting details, fixed pay per worker and number of workers needed per date. Supports a one-time date or a bounded weekly series. Can use several form steps while remaining one logical screen.\nCL-03 Review and publish job: Shows the complete posting and every proposed date before publication. Itemises worker pay, the 15% client fee, total per worker and maximum cost at full staffing for each date. Makes clear that published material terms are fixed.",
+  "screens": [
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "4464",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/ad3503ecb6f746f6947ab09909453c5a:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/ad3503ecb6f746f6947ab09909453c5a"
+      },
+      "id": "b4772e6fad3a4c9d9ba0c170f7437b9a",
+      "name": "projects/13730198092916696104/screens/b4772e6fad3a4c9d9ba0c170f7437b9a",
+      "prompt": "Mobile UI for Jeeker, titled \"CL-02 Create a job\".\nRole: Client Mode.\nTop navigation: Back arrow icon, title \"Post a job\", step indicator \"Step 1 of 3: Job setup\".\nForm flow on a single naturally scrollable page organized in logical numbered cards with 12px rounded corners on warm #F7F7F2 canvas:\n\nSection 1: Basic Details\n- Job title input field: \"DJ at a birthday party\" (prefilled or placeholder \"e.g. DJ at a birthday party\")\n- Primary category selector pills: \"DJ & Sound\" (selected), \"Event Setup\", \"Cleaning\", \"Hospitality\"\n- Required skills / gear tags: \"Pioneer Rekordbox\", \"Live mixing\", \"Amapiano & Deep House\" with \"+ Add skill tag\"\n- Job description textarea: \"Looking for an Amapiano DJ with own controller for a private birthday party. Soundcheck and setup are included within the posted hours.\" Note: \"Workers review this description before applying. State all equipment and music requirements clearly.\"\n\nSection 2: Location & Schedule\n- City / Metro selector: Johannesburg, Gauteng (with dropdown indicator for all South African cities)\n- Suburb / Approximate area input: \"Rosebank\" with label \"Public approximate area (shown to nearby workers to calculate travel)\"\n- Exact address & arrival notes: \"14 Oxford Rd, Rosebank. Access via garden gate.\" Lock icon note: \"Private: Exact address is unlocked ONLY to confirmed hired workers while booking is active. Never shown publicly.\"\n- Schedule type toggle: \"One-time date\" (selected) vs \"Bounded weekly series\"\n- Shift Date: Sat 12 Dec 2026\n- Shift Hours: 17:00 – 21:00 (4 hours)\n- Notice: \"Setup and soundcheck must be included within the posted hours.\"\n\nSection 3: Staffing & Worker Pay\n- Number of workers needed for this date: Stepper control [-] 2 workers [+] (labeled \"Clients hire up to chosen number per date. Each worker has an independent booking agreement.\")\n- Agreed pay per worker (ZAR): Fixed input \"R 1,000\" (Clear note: \"Fixed worker pay. No hourly billing or guessing.\")\n- Transparent cost calculation preview box:\n  - Worker pay: R1,000 per worker\n  - Jeeker platform fee: 15% (R150 per worker, paid on top by client)\n  - Total per worker: R1,150\n  - Maximum commitment for 2 workers: R2,300\n  - Notice: \"No deposit or prepayment. You are charged only after you confirm satisfactory completion.\"\n\nFooter action: Fixed/bottom-docked button \"Continue to review\" (Cobalt #2447E8, 48px height, 12px rounded) + text \"You can review and make changes before publishing.\"\nNo escrow, no ratings, strictly ZAR.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/30369a7636034f75b8dda1b696a7bf48:download",
+        "name": "projects/13730198092916696104/files/30369a7636034f75b8dda1b696a7bf48"
+      },
+      "title": "CL-02 Create a job",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "3268",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/841ba3d912b747a2a8d740dda05aec8e:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/841ba3d912b747a2a8d740dda05aec8e"
+      },
+      "id": "94fa3df022c14d949cb5db546f84b1d9",
+      "name": "projects/13730198092916696104/screens/94fa3df022c14d949cb5db546f84b1d9",
+      "prompt": "Mobile UI for Jeeker, titled \"CL-01 My hiring\".\nRole: Client Mode.\nTop header: Jeeker logo in lower-case bold cobalt, role indicator pill \"Client Mode\", notification bell icon and location pill \"Johannesburg\".\nSub-header: \"My hiring\" with subtitle \"Postings, applicant reviews, and booking management\".\nPrimary CTA button: \"+ Post a job\" in vibrant cobalt #2447E8 with 12px rounded corners and 48px height.\n\nSections:\n1. \"Needs attention\" section (2 items requiring client action):\n   - Card 1: Completion sign-off & payment pending. \"DJ at a birthday party\" • Sat 12 Dec 2026. Worker: Thando Mokoena. Status tag: \"Completion requested\". Detail: \"Worker marked gig completed at 21:05. Review work and confirm to trigger payment collection.\" Breakdown preview: R1,000 agreed pay + R150 client fee (15%) = R1,150 total. Primary button: \"Review completion & pay\" (cobalt).\n   - Card 2: New candidates waiting review. \"DJ at a birthday party\" • Spot 2 of 2 open. \"4 applicants waiting review\" (e.g. Kagiso T., Lerato S., Sibusiso D.). Secondary action button: \"Review applicants\".\n\n2. \"Active postings\" section (2 active listings):\n   - Posting 1: \"DJ at a birthday party\" • Rosebank, Johannesburg • Sat 12 Dec 2026 17:00–21:00. Status pill: \"Active\". Staffing progress: \"1 of 2 spots filled\" (progress bar 50%). Agreed rate: \"R1,000 / worker\". Actions to manage posting.\n   - Posting 2: \"End-of-lease apartment cleaning\" • Melville, Johannesburg • Sun 13 Dec 2026 09:00–12:00. Status pill: \"Booking confirmed\". Staffing: \"1 of 1 spot filled\" (100%). Agreed rate: \"R350 / worker\".\n\n3. Transparent Payment Principle banner:\n   - \"How payment works on Jeeker\": \"Clients pay only AFTER confirming completion. 15% platform fee is added on top. Zero upfront deposits or escrow lockups. Payout to worker is a separate subsequent step.\"\n\nBottom navigation bar: Exactly 3 tabs for Client Mode: \"My hiring\" (active, cobalt indicator), \"Updates\" (icon bell/chat), \"Profile\" (icon person).\nStyle: Warm light background #F7F7F2, clean borders, 12px corners, dark #182021 text, no escrow, no ratings, no verified badges.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/f71c0f5f8aa942d3bd4f048776f3e455:download",
+        "name": "projects/13730198092916696104/files/f71c0f5f8aa942d3bd4f048776f3e455"
+      },
+      "title": "CL-01 My hiring",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "3262",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/9c5fd5d350b548bf9f72e5dca55a598e:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/9c5fd5d350b548bf9f72e5dca55a598e"
+      },
+      "id": "953dab470766429c82a4d0578737cc56",
+      "name": "projects/13730198092916696104/screens/953dab470766429c82a4d0578737cc56",
+      "prompt": "Mobile UI for Jeeker, titled \"CL-03 Review and publish job\".\nRole: Client Mode.\nTop navigation: Back arrow \"Edit details\", title \"Review posting\", tag \"CL-03\".\nHeader: \"Review and publish job\" with subtext \"Review your gig details and proposed dates before publishing. Material terms are fixed once published.\"\n\nClean structured layout on warm #F7F7F2 canvas:\n\n1. Job Summary Card:\n   - Category pill \"DJ & Sound\" • Location \"Rosebank, Johannesburg (Approximate)\"\n   - Title: \"DJ at a birthday party\"\n   - Date & Hours: Sat 12 Dec 2026 • 17:00–21:00 (4 hrs)\n   - Staff allocation: \"2 workers per date\"\n   - Required skills & gear:\n     ✓ Own DJ deck / controller with RCA/XLR outputs\n     ✓ Amapiano & Deep House curation playlist capability\n     ✓ Sound check & setup included within scheduled hours\n   - Exact Address box (with lock icon): \"14 Oxford Rd, Rosebank\" (Hidden from applicants until hire is confirmed).\n\n2. Cost Per Worker Breakdown Card:\n   - Agreed worker pay: R1,000\n   - Jeeker client fee (15% added on top): R150\n   - Total per worker: R1,150\n   - Highlight box (Citrus accent #E3EF8D / soft yellow tint):\n     - Maximum commitment for this date (2 workers): R2,300 (2 × R1,150)\n     - Explanatory note: \"No funds are charged or held at publication. Each worker is paid individually upon client confirmation of work.\"\n\n3. Strict Material Terms & Independent Hires Policy Note:\n   - \"Independent bookings per worker: Each worker accepts or declines independently. You review and confirm each hire separately.\"\n   - \"Fixed terms lock: Material terms (pay rate, shift hours, and core tasks) cannot be altered once workers apply or are hired.\"\n   - \"Payment terms: Client pays only AFTER confirming completion. Payment collection and worker payout are separate steps.\"\n\nFooter Primary Action:\n- Primary button: \"Publish job posting\" (Cobalt #2447E8, 48px height, 12px rounded corners)\n- Secondary action: \"Save as draft\"\n- Terms agreement caption: \"By publishing, you agree to Jeeker's posting terms and community guidelines.\"\nStyle: Warm light #F7F7F2 background, 12px radius, dark #182021 typography, cobalt #2447E8 accents, crisp non-gradient surfaces, comfortable spacing and mobile scroll.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/32d044b007c242ed8c3367bf99059e1b:download",
+        "name": "projects/13730198092916696104/files/32d044b007c242ed8c3367bf99059e1b"
+      },
+      "title": "CL-03 Review and publish job",
+      "width": "780"
+    }
+  ],
+  "generatedText": [
+    "Here are the three polished, standalone Jeeker mobile client flow screens created with exact screen ID title prefixes, the warm light `#F7F7F2` canvas, cobalt `#2447E8` interactive actions, restrained citrus accents, 12px corners, and strict fidelity to all South African platform facts:\n\n### 1. **CL-01 My hiring** (CL-01 My hiring)\n- **Client Workspace & Navigation:** Features the dedicated client 3-tab navigation bar (*My hiring*, *Updates*, *Profile*) with active cobalt indicators, client mode pill, and quick \"+ Post a job\" CTA.\n- **Needs Attention:** Highlights operational actions needing client input:\n  - *Completion review & pay*: Thando Mokoena’s birthday party DJ gig with itemised R1,000 worker pay + R150 platform fee = R1,150 total, ready to confirm and trigger collection.\n  - *Applicant review*: Spot 2 of 2 open on the birthday gig with 4 waiting candidate submissions.\n- **Active Postings:** Shows live staffing progress for active listings (e.g. 1 of 2 spots filled on DJ gig; 1 of 1 spot filled on cleaning gig).\n- **Payment Clarity:** Explicit platform notice: *\"Clients pay only AFTER confirming completion. 15% platform fee is added on top. Zero upfront deposits or escrow lockups. Payout to worker is a separate subsequent step.\"*\n\n### 2. **CL-02 Create a job** (CL-02 Create a job)\n- **Form Architecture:** Structured single-screen flow organized into clear sections:\n  1. *Basic Details*: Job title, category selector pills (*DJ & Sound*, *Cleaning*, *Event Setup*, *Hospitality*), required gear tags (*Pioneer Rekordbox*, *Live mixing*), and worker-facing job description.\n  2. *Location & Schedule*: City/Metro selector supporting all South African cities, public approximate suburb (\"Rosebank\"), and confidential exact address (*\"Private: Exact address is unlocked ONLY to confirmed hired workers while booking is active\"*). Supports one-time dates and bounded weekly series.\n  3. *Staffing & Worker Pay*: Capacity stepper (2 workers needed per date) with independent booking agreements. Fixed worker pay input (R1,000) with live breakdown showing the 15% client fee (R150 per person) and the maximum commitment (R2,300 for 2 workers).\n- **Zero Prepayment Notice:** Reassures the hirer that no deposit or prepayment is held during creation.\n\n### 3. **CL-03 Review and publish job** (CL-03 Review and publish job)\n- **Comprehensive Publication Review:** Displays all shift parameters, staffing capacity (2 workers per date), required skills & soundcheck terms, and locked private venue address preview.\n- **Itemised Cost Transparency:** Clear per-worker accounting:\n  - Agreed worker pay: R1,000\n  - Jeeker client fee (15%): R150\n  - Total per worker: R1,150\n  - Maximum commitment for full staffing (2 workers): R2,300\n- **Policy Enforcement:** Reasserts that published material terms (hours, rate, scope) are locked once published, each worker booking is distinct and independent, and client payment is collected only post-completion. Primary CTA: *\"Publish job posting\"*.",
+    "Review CL-04 Manage posting and CL-05 Manage job date for consistency",
+    "Add the applicant review card flow (CL-06) for Spot 2 of 2",
+    "Generate the desktop versions of this hiring flow"
+  ]
+}

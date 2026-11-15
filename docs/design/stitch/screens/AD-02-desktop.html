@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AD-02 Support case #JK-4821 - Jeeker Ops</title>
+<!-- Google Fonts: Plus Jakarta Sans & DM Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#434b00",
+            "tertiary-container": "#535e60",
+            "on-tertiary-container": "#ccd7d9",
+            "primary-container": "#2447e8",
+            "surface": "#f3fbfc",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#002fc9",
+            "tertiary": "#3c4648",
+            "primary-fixed": "#dee0ff",
+            "inverse-primary": "#bac3ff",
+            "primary-fixed-dim": "#bac3ff",
+            "outline-variant": "#c4c5d8",
+            "on-primary-container": "#cdd2ff",
+            "surface-variant": "#dce4e5",
+            "on-tertiary": "#ffffff",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "secondary-fixed-dim": "#c2ce70",
+            "surface-container-high": "#e1eaeb",
+            "primary": "#002dc4",
+            "surface-bright": "#f3fbfc",
+            "secondary-fixed": "#deea89",
+            "on-surface": "#151d1e",
+            "on-error-container": "#93000a",
+            "on-secondary-container": "#5e6814",
+            "on-secondary-fixed": "#1a1e00",
+            "outline": "#747687",
+            "on-background": "#151d1e",
+            "surface-container-low": "#edf5f6",
+            "error-container": "#ffdad6",
+            "on-error": "#ffffff",
+            "on-surface-variant": "#444656",
+            "on-primary": "#ffffff",
+            "surface-tint": "#274aea",
+            "inverse-surface": "#2a3233",
+            "surface-container": "#e7eff0",
+            "secondary": "#5a6410",
+            "inverse-on-surface": "#eaf2f3",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "surface-container-highest": "#dce4e5",
+            "surface-dim": "#d3dcdc",
+            "error": "#ba1a1a",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#131d1f",
+            "tertiary-fixed": "#d9e5e7",
+            "background": "#f3fbfc",
+            "on-primary-fixed": "#00105b",
+            "secondary-container": "#dbe786"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin-sm": "1rem",
+            "gutter-sm": "0.75rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "margin": "1.25rem"
+          },
+          "fontFamily": {
+            "body-md": ["DM Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "body-sm": ["DM Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "label-md": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-[#F7F7F2] text-[#182021] font-body-md text-body-md antialiased min-h-screen flex selection:bg-secondary-container selection:text-on-secondary-fixed">
+<!-- ================= PERSISTENT SIDE NAVIGATION (FROM SHARED COMPONENTS) ================= -->
+<aside class="fixed top-0 left-0 h-screen w-64 flex flex-col justify-between bg-surface-container-lowest dark:bg-inverse-surface border-r border-outline-variant dark:border-outline z-30">
+<div class="p-4 flex flex-col gap-6">
+<!-- Workspace Brand & Entity Identification -->
+<div class="flex items-center gap-3 px-2">
+<div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary font-headline-sm text-headline-sm font-extrabold shadow-sm shrink-0">
+          JO
+        </div>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm font-extrabold text-on-surface dark:text-inverse-on-surface tracking-tight truncate">Jeeker Ops</span>
+<div class="flex items-center gap-1.5 mt-0.5">
+<span class="inline-block w-2 h-2 rounded-full bg-[#E3EF8D] border border-[#182021]/20"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant dark:text-surface-variant font-medium">SA Workspace</span>
+</div>
+</div>
+</div>
+<!-- Navigation Tabs (8 Top-level items) -->
+<nav aria-label="Operations Navigation" class="flex flex-col gap-1">
+<!-- Support (Active based on context) -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-surface-container-high dark:bg-surface-container text-primary dark:text-inverse-primary font-bold border-l-4 border-primary transition-colors duration-150 ease-in-out" href="#support">
+<span class="material-symbols-outlined text-[20px]" data-icon="support_agent">support_agent</span>
+<span class="font-label-md text-label-md">Support</span>
+<span class="ml-auto bg-[#E3EF8D] text-[#182021] text-[11px] font-bold px-2 py-0.5 rounded-full">14</span>
+</a>
+<!-- Members -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#members">
+<span class="material-symbols-outlined text-[20px]" data-icon="group">group</span>
+<span class="font-label-md text-label-md">Members</span>
+</a>
+<!-- Jobs -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#jobs">
+<span class="material-symbols-outlined text-[20px]" data-icon="work">work</span>
+<span class="font-label-md text-label-md">Jobs</span>
+</a>
+<!-- Applications -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#applications">
+<span class="material-symbols-outlined text-[20px]" data-icon="description">description</span>
+<span class="font-label-md text-label-md">Applications</span>
+</a>
+<!-- Bookings -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#bookings">
+<span class="material-symbols-outlined text-[20px]" data-icon="calendar_month">calendar_month</span>
+<span class="font-label-md text-label-md">Bookings</span>
+</a>
+<!-- Payment delays -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#delays">
+<span class="material-symbols-outlined text-[20px]" data-icon="pending_actions">pending_actions</span>
+<span class="font-label-md text-label-md">Payment delays</span>
+<span class="ml-auto bg-error-container text-on-error-container text-[11px] font-bold px-1.5 py-0.5 rounded-full">3</span>
+</a>
+<!-- Refunds -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#refunds">
+<span class="material-symbols-outlined text-[20px]" data-icon="currency_exchange">currency_exchange</span>
+<span class="font-label-md text-label-md">Refunds</span>
+</a>
+<!-- Moderation -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#moderation">
+<span class="material-symbols-outlined text-[20px]" data-icon="gavel">gavel</span>
+<span class="font-label-md text-label-md">Moderation</span>
+</a>
+</nav>
+</div>
+<!-- Footer Controls: Settings & Logout -->
+<div class="p-4 border-t border-outline-variant/60 dark:border-outline/40 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#settings">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant dark:text-surface-variant font-medium hover:bg-surface-container dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 ease-in-out" href="#logout">
+<span class="material-symbols-outlined text-[20px]" data-icon="logout">logout</span>
+<span class="font-label-md text-label-md">Logout</span>
+</a>
+</div>
+</aside>
+<!-- ================= MAIN LAYOUT CANVAS ================= -->
+<div class="ml-64 flex-1 flex flex-col min-w-0 bg-[#F7F7F2]">
+<!-- ================= TOP NAVIGATION BAR (FROM SHARED COMPONENTS) ================= -->
+<header class="h-16 w-full bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex items-center justify-between px-6 sticky top-0 z-20">
+<!-- Left: Breadcrumb & Contextual Search -->
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-2 text-on-surface-variant dark:text-surface-variant font-body-sm text-body-sm">
+<span class="font-title-sm text-title-sm font-bold text-on-surface dark:text-inverse-on-surface">Jeeker Admin</span>
+<span class="text-outline-variant">/</span>
+<span>Support queue</span>
+<span class="text-outline-variant">/</span>
+<span class="text-primary dark:text-inverse-primary font-bold">Case #JK-4821</span>
+</div>
+<!-- Search Bar -->
+<div class="relative w-80">
+<span class="material-symbols-outlined absolute left-3 top-2.5 text-outline text-[18px]" data-icon="search">search</span>
+<input class="w-full h-10 pl-9 pr-3 rounded-xl bg-surface-container-low border border-outline-variant text-[#182021] placeholder-[#5B6668] text-body-sm focus:border-primary focus:ring-0 focus:outline-none transition-colors" placeholder="Search tickets, workers, bookings..." type="text"/>
+</div>
+</div>
+<!-- Right: Operational Presence & Admin Persona Profile -->
+<div class="flex items-center gap-4">
+<!-- Live Status Pill -->
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant/60">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
+</span>
+<span class="font-label-sm text-label-sm text-on-surface font-semibold tracking-wide">Staff Status: Online</span>
+</div>
+<!-- Trailing Icon Action: Notifications -->
+<button aria-label="Notifications" class="relative w-10 h-10 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+<span class="material-symbols-outlined absolute top-2 right-2 text-error text-[8px]" data-icon="circle" data-weight="fill">circle</span>
+</button>
+<!-- Divider -->
+<div class="h-6 w-px bg-outline-variant"></div>
+<!-- Trailing Primary Action: Officer Identity -->
+<div class="flex items-center gap-3 pl-1">
+<div class="w-9 h-9 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs uppercase">
+            SN
+          </div>
+<div class="flex flex-col text-left">
+<span class="font-title-sm text-title-sm font-bold text-on-surface dark:text-inverse-on-surface leading-tight">Sipho Ndlovu</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant leading-tight">Tier-2 Operations</span>
+</div>
+</div>
+</div>
+</header>
+<!-- ================= WORKSPACE CONTENT (SCROLLABLE CANVAS) ================= -->
+<main class="p-8 max-w-[1560px] w-full mx-auto flex flex-col gap-6">
+<!-- ================= CASE HEADER SECTION ================= -->
+<div class="bg-white rounded-xl border border-[#E5E5DC] p-6 flex flex-col gap-4">
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center gap-3 flex-wrap">
+<h1 class="font-headline-md text-headline-md font-bold tracking-tight text-[#182021]">
+                AD-02 Support case #JK-4821
+              </h1>
+<!-- Status Pill 1 -->
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E3EF8D] text-[#182021] font-label-sm text-label-sm border border-[#182021]/15">
+<span class="w-1.5 h-1.5 rounded-full bg-[#182021]"></span>
+                Open · Worker inquiry
+              </span>
+<!-- Status Pill 2 -->
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]" data-icon="schedule">schedule</span>
+                Awaiting staff reply
+              </span>
+</div>
+<p class="font-body-md text-body-md text-[#5B6668]">
+              Reported by <strong class="text-[#182021]">Thando Mokoena</strong> (Worker) · Johannesburg · Case opened 13 Dec 2026 09:15
+            </p>
+</div>
+<!-- Escalation & Tagging Controls -->
+<div class="flex items-center gap-2.5">
+<button class="h-10 px-4 rounded-xl border border-[#182021] text-[#182021] font-label-md text-label-md flex items-center gap-2 hover:bg-[#EFEFE9] transition-colors">
+<span class="material-symbols-outlined text-[18px]" data-icon="label">label</span>
+              Tag
+            </button>
+<button class="h-10 px-4 rounded-xl border border-error/40 text-error font-label-md text-label-md flex items-center gap-2 hover:bg-error-container/30 transition-colors">
+<span class="material-symbols-outlined text-[18px]" data-icon="warning">warning</span>
+              Escalate
+            </button>
+</div>
+</div>
+<!-- Strict Operational Rule Banner -->
+<div class="bg-[#EFEFE9] border-l-4 border-primary rounded-lg p-3.5 flex items-start gap-3">
+<span class="material-symbols-outlined text-primary text-[20px] shrink-0 mt-0.5" data-icon="policy">policy</span>
+<div class="font-body-sm text-body-sm text-[#182021] leading-relaxed">
+<strong class="font-semibold text-primary">Operational guideline:</strong> Resolving this conversation documents staff guidance and closes the operational inquiry ticket. It does not alter active booking commitments or trigger financial disbursement.
+          </div>
+</div>
+</div>
+<!-- ================= TWO-COLUMN GRID: THREAD VS OPERATIONAL CONTEXT ================= -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+<!-- ================= LEFT COLUMN: THREAD & STAFF RESOLUTION (7 COLS) ================= -->
+<div class="lg:col-span-7 flex flex-col gap-6">
+<!-- Communication Thread Container -->
+<div class="bg-white rounded-xl border border-[#E5E5DC] p-6 flex flex-col gap-6">
+<div class="flex items-center justify-between border-b border-[#E5E5DC] pb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#182021] text-[20px]" data-icon="lock">lock</span>
+<h2 class="font-title-md text-title-md text-[#182021]">Authorized Communication Thread</h2>
+</div>
+<span class="font-label-sm text-label-sm text-[#5B6668] bg-[#EFEFE9] px-2.5 py-1 rounded-md">
+                Private reporter/admin only
+              </span>
+</div>
+<!-- Message List -->
+<div class="flex flex-col gap-6">
+<!-- Message 1: Worker (Thando Mokoena) -->
+<div class="flex flex-col gap-2 bg-[#F7F7F2] border border-[#E5E5DC] rounded-xl p-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-[#182021] text-white flex items-center justify-center font-bold text-xs">
+                      TM
+                    </div>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-[#182021]">Thando Mokoena <span class="text-[#5B6668] font-normal">(Worker)</span></span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">13 Dec 2026 09:15 · Mobile App (Johannesburg)</span>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-[#EFEFE9] text-[#182021]">Inquiry Initiator</span>
+</div>
+<div class="mt-2 text-[#182021] font-body-md text-body-md leading-relaxed">
+                  "Hi support, the client confirmed completion yesterday evening at 21:12, but my status shows payout pending. Just want to confirm if any further input is needed from my side?"
+                </div>
+</div>
+<!-- Message 2: Staff Response (Jeeker Support) -->
+<div class="flex flex-col gap-2 bg-surface-container-low border border-primary/20 rounded-xl p-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs">
+                      JS
+                    </div>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-primary">Jeeker Support <span class="text-on-surface-variant font-normal">(Staff Desk)</span></span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">13 Dec 2026 10:40 · Internal Workspace</span>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-primary-fixed text-on-primary-fixed">Tier-1 Dispatch</span>
+</div>
+<div class="mt-2 text-[#182021] font-body-md text-body-md leading-relaxed">
+                  "Hello Thando, thanks for reaching out. No further action is required from you. Once the client confirms completion, Jeeker collects client payment and provider payout is processed as a separate subsequent stage. You will see the status update once the payment provider confirms disbursement."
+                </div>
+</div>
+</div>
+</div>
+<!-- Staff Reply & Resolution Drafting Box -->
+<div class="bg-white rounded-xl border-2 border-primary/40 p-6 flex flex-col gap-5 shadow-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[22px]" data-icon="edit_note">edit_note</span>
+<h3 class="font-title-md text-title-md text-[#182021]">Staff Reply &amp; Resolution Action</h3>
+</div>
+<span class="text-xs font-semibold text-[#5B6668] uppercase tracking-wider">Tier-2 Ops Desk</span>
+</div>
+<!-- Draft Response Textarea -->
+<div class="flex flex-col gap-2">
+<label class="font-label-md text-label-md text-[#182021]" for="staff-reply">
+                Official Ticket Guidance Message
+              </label>
+<textarea class="w-full rounded-xl border border-[#E5E5DC] p-3 text-body-md text-[#182021] focus:border-primary focus:ring-0 focus:outline-none transition-colors leading-relaxed" id="staff-reply" rows="4">The payment provider processing run is queued for standard daily settlement. Your completed booking #JK-88219 is confirmed without discrepancies and funds will disburse automatically. No additional submission is required.</textarea>
+</div>
+<!-- Action Controls Group -->
+<div class="bg-[#F7F7F2] p-4 rounded-xl border border-[#E5E5DC] flex flex-col gap-4">
+<!-- Resolution Checkbox -->
+<label class="flex items-start gap-3 cursor-pointer select-none">
+<div class="pt-0.5">
+<input checked="" class="w-5 h-5 rounded text-primary focus:ring-0 border-2 border-[#5B6668] checked:bg-primary" type="checkbox"/>
+</div>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-[#182021]">Resolve case with this response</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">Applies resolution metadata, audits case logs, and moves status to closed.</span>
+</div>
+</label>
+<!-- Reason Dropdown -->
+<div class="flex flex-col gap-1.5 pt-2 border-t border-[#E5E5DC]">
+<label class="font-label-sm text-label-sm text-[#5B6668]" for="resolution-reason">
+                  Resolution Categorization Reason
+                </label>
+<div class="relative">
+<select class="w-full h-11 rounded-lg border border-[#E5E5DC] bg-white px-3 pr-8 font-body-md text-body-md text-[#182021] focus:border-primary focus:ring-0 appearance-none" id="resolution-reason">
+<option selected="">Informational guidance provided</option>
+<option>Booking policy clarified</option>
+<option>Technical assistance provided</option>
+<option>Escalated to payout specialist</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-3 text-[#5B6668] pointer-events-none text-[18px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<!-- Staff Identity Stamp -->
+<div class="flex items-center gap-2 text-[#5B6668] font-body-sm text-body-sm pt-1">
+<span class="material-symbols-outlined text-[16px] text-primary" data-icon="verified_user">verified_user</span>
+<span>Recorded by Staff ID: <strong class="text-[#182021]">#ADM-084 (Sipho Ndlovu)</strong> · Timestamped UTC+2</span>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex flex-wrap items-center gap-3 pt-2">
+<button class="h-12 px-6 rounded-xl bg-[#2447E8] hover:bg-primary text-white font-label-md text-label-md flex items-center justify-center transition-colors min-w-[220px]">
+                Send reply &amp; resolve case
+              </button>
+<button class="h-12 px-5 rounded-xl border-[1.5px] border-[#182021] text-[#182021] font-label-md text-label-md hover:bg-[#EFEFE9] transition-colors">
+                Send reply without resolving
+              </button>
+</div>
+</div>
+</div>
+<!-- ================= RIGHT COLUMN: OPERATIONAL CONTEXT & BOOKING AUDIT (5 COLS) ================= -->
+<div class="lg:col-span-5 flex flex-col gap-6">
+<!-- Scoped Data Boundary Callout Card -->
+<div class="bg-white rounded-xl border border-[#E5E5DC] p-4 flex items-center gap-3.5">
+<div class="w-9 h-9 rounded-xl bg-[#E3EF8D] flex items-center justify-center text-[#182021] shrink-0 border border-[#182021]/10">
+<span class="material-symbols-outlined text-[20px]" data-icon="shield">shield</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-[#182021]">Scoped Data Boundary</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">Private Thread · No booking counterparts have access to this communication.</span>
+</div>
+</div>
+<!-- Related Booking Reference Card -->
+<div class="bg-white rounded-xl border border-[#E5E5DC] p-6 flex flex-col gap-5">
+<!-- Header -->
+<div class="flex items-center justify-between border-b border-[#E5E5DC] pb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#182021] text-[20px]" data-icon="receipt_long">receipt_long</span>
+<h3 class="font-title-md text-title-md text-[#182021]">Related Booking Context</h3>
+</div>
+<a class="font-label-sm text-label-sm text-primary hover:underline flex items-center gap-1 font-bold" href="#inspect">
+                Inspect #JK-88219
+                <span class="material-symbols-outlined text-[14px]" data-icon="open_in_new">open_in_new</span>
+</a>
+</div>
+<!-- Gig Meta Details -->
+<div class="flex flex-col gap-3">
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm font-bold text-[#182021]">DJ at a birthday party</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">Booking ID: #JK-88219</span>
+</div>
+<div class="grid grid-cols-2 gap-3 bg-[#F7F7F2] p-3.5 rounded-xl border border-[#E5E5DC]">
+<div class="flex flex-col gap-0.5">
+<span class="font-label-sm text-label-sm text-[#5B6668]">Schedule &amp; Duration</span>
+<span class="font-title-sm text-title-sm text-[#182021]">Sat 12 Dec 2026</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">17:00–21:00 (4.0 hrs scheduled)</span>
+</div>
+<div class="flex flex-col gap-0.5">
+<span class="font-label-sm text-label-sm text-[#5B6668]">Location Scope</span>
+<span class="font-title-sm text-title-sm text-[#182021]">Rosebank area</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">Johannesburg, South Africa</span>
+</div>
+</div>
+</div>
+<!-- Financial Ledger Architecture -->
+<div class="flex flex-col gap-2.5 pt-2">
+<span class="font-label-md text-label-md text-[#182021]">Financial Ledger Reconciliation</span>
+<div class="flex flex-col divide-y divide-[#E5E5DC] border border-[#E5E5DC] rounded-xl overflow-hidden text-body-sm">
+<div class="flex justify-between items-center p-3 bg-white">
+<span class="text-[#5B6668]">Agreed worker pay (Fixed)</span>
+<span class="font-title-sm text-title-sm text-[#182021]">R1,000.00</span>
+</div>
+<div class="flex justify-between items-center p-3 bg-white">
+<span class="text-[#5B6668]">Client platform fee (15% on top)</span>
+<span class="text-[#182021]">R150.00</span>
+</div>
+<div class="flex justify-between items-center p-3 bg-[#EFEFE9] font-bold">
+<span class="text-[#182021]">Total billed to client</span>
+<span class="font-headline-sm text-headline-sm text-primary">R1,150.00</span>
+</div>
+</div>
+</div>
+<!-- Milestone Status Audit Timeline -->
+<div class="flex flex-col gap-3 pt-2">
+<span class="font-label-md text-label-md text-[#182021]">Milestone Status Sequence</span>
+<div class="relative pl-6 flex flex-col gap-4 border-l-2 border-[#E5E5DC] ml-2">
+<!-- Step 1 -->
+<div class="relative">
+<span class="absolute -left-[31px] top-0.5 w-4 h-4 rounded-full bg-emerald-600 flex items-center justify-center text-white text-[10px]">
+                    ✓
+                  </span>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-[#182021]">Completion requested by worker</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">12 Dec 2026 21:05 · Automated receipt logged</span>
+</div>
+</div>
+<!-- Step 2 -->
+<div class="relative">
+<span class="absolute -left-[31px] top-0.5 w-4 h-4 rounded-full bg-emerald-600 flex items-center justify-center text-white text-[10px]">
+                    ✓
+                  </span>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-[#182021]">Completion confirmed by client</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">12 Dec 2026 21:12 · Confirmed by Lindiwe M.</span>
+</div>
+</div>
+<!-- Step 3 -->
+<div class="relative">
+<span class="absolute -left-[31px] top-0.5 w-4 h-4 rounded-full bg-emerald-600 flex items-center justify-center text-white text-[10px]">
+                    ✓
+                  </span>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-[#182021]">Client payment collected</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">12 Dec 2026 21:20 · Card authorization captured</span>
+</div>
+</div>
+<!-- Step 4: Pending Payout -->
+<div class="relative">
+<span class="absolute -left-[31px] top-0.5 w-4 h-4 rounded-full bg-[#E3EF8D] border-2 border-[#182021] flex items-center justify-center">
+<span class="w-1.5 h-1.5 rounded-full bg-[#182021]"></span>
+</span>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-title-sm text-title-sm text-[#182021]">Provider payout status</span>
+<span class="bg-[#E3EF8D] text-[#182021] font-label-sm text-label-sm px-2 py-0.5 rounded-full">Pending batch</span>
+</div>
+<span class="font-body-sm text-body-sm text-[#5B6668] mt-0.5">Pending provider batch disbursement (Unselected licensed provider)</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Reporter Profile Snapshot Card -->
+<div class="bg-white rounded-xl border border-[#E5E5DC] p-6 flex flex-col gap-4">
+<div class="flex items-center justify-between border-b border-[#E5E5DC] pb-4">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#182021] text-[20px]" data-icon="badge">badge</span>
+<h3 class="font-title-md text-title-md text-[#182021]">Reporter Profile Snapshot</h3>
+</div>
+<span class="font-label-sm text-label-sm text-[#5B6668]">Worker #WK-9014</span>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-xl bg-[#182021] text-white flex items-center justify-center font-bold text-base">
+                TM
+              </div>
+<div class="flex flex-col">
+<span class="font-title-md text-title-md text-[#182021]">Thando Mokoena</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">Worker · Johannesburg Region</span>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3 pt-1">
+<div class="p-3 rounded-lg bg-[#F7F7F2] border border-[#E5E5DC]">
+<span class="font-label-sm text-label-sm text-[#5B6668] block">Account Status</span>
+<span class="font-title-sm text-title-sm text-[#182021] mt-0.5 block">Active · New to Jeeker</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">No ratings or rating percentages</span>
+</div>
+<div class="p-3 rounded-lg bg-[#F7F7F2] border border-[#E5E5DC]">
+<span class="font-label-sm text-label-sm text-[#5B6668] block">Verification Badges</span>
+<span class="font-title-sm text-title-sm text-[#182021] mt-0.5 block">Zero verified badges</span>
+<span class="font-body-sm text-body-sm text-[#5B6668]">Self-declared qualifications only</span>
+</div>
+</div>
+</div>
+<!-- Policy Governance Reference -->
+<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant/60 flex items-start gap-3">
+<span class="material-symbols-outlined text-outline text-[20px] shrink-0 mt-0.5" data-icon="info">info</span>
+<div class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+<strong class="text-[#182021] font-semibold">Policy Governance Reference:</strong> Client pays post-completion, separate payout stage. Disbursements occur sequentially following settlement verification by designated payment processing rails.
+            </div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

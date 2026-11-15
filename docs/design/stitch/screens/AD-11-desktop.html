@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AD-11 Content moderation - Jeeker Ops</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-tint": "#274aea",
+            "error": "#ba1a1a",
+            "primary-fixed-dim": "#bac3ff",
+            "on-tertiary-container": "#ccd7d9",
+            "primary-fixed": "#dee0ff",
+            "surface-variant": "#dce4e5",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#1a1e00",
+            "on-error-container": "#93000a",
+            "surface-container-high": "#e1eaeb",
+            "inverse-primary": "#bac3ff",
+            "surface-container": "#e7eff0",
+            "primary": "#002dc4",
+            "on-primary-fixed": "#00105b",
+            "on-background": "#151d1e",
+            "surface-dim": "#d3dcdc",
+            "secondary-fixed-dim": "#c2ce70",
+            "on-tertiary": "#ffffff",
+            "inverse-surface": "#2a3233",
+            "primary-container": "#2447e8",
+            "on-secondary-fixed-variant": "#434b00",
+            "secondary-container": "#dbe786",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "tertiary-container": "#535e60",
+            "on-tertiary-fixed": "#131d1f",
+            "on-primary-container": "#cdd2ff",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "surface-container-highest": "#dce4e5",
+            "error-container": "#ffdad6",
+            "inverse-on-surface": "#eaf2f3",
+            "on-error": "#ffffff",
+            "secondary": "#5a6410",
+            "outline-variant": "#c4c5d8",
+            "on-surface": "#151d1e",
+            "tertiary": "#3c4648",
+            "surface": "#f3fbfc",
+            "on-secondary-container": "#5e6814",
+            "surface-bright": "#f3fbfc",
+            "tertiary-fixed": "#d9e5e7",
+            "outline": "#747687",
+            "on-surface-variant": "#444656",
+            "surface-container-lowest": "#ffffff",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#edf5f6",
+            "secondary-fixed": "#deea89",
+            "background": "#f3fbfc",
+            "on-primary-fixed-variant": "#002fc9"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter-sm": "0.75rem",
+            "margin": "1.25rem",
+            "margin-sm": "1rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-md": ["DM Sans"],
+            "body-sm": ["DM Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "title-sm": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-lg-mobile": ["26px", { "lineHeight": "32px", "fontWeight": "800" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "700" }],
+            "label-md": ["13px", { "lineHeight": "16px", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "700" }],
+            "headline-lg": ["32px", { "lineHeight": "38px", "fontWeight": "800" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-background text-on-surface antialiased min-h-screen">
+<!-- Desktop Fixed SideNavBar from JSON Anchor -->
+<aside class="fixed top-0 left-0 h-screen w-[220px] flex flex-col justify-between bg-surface border-r border-surface-variant z-40">
+<div class="p-4 flex flex-col gap-6">
+<!-- Header Logo / Workspace Info -->
+<div class="px-2">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-sm text-headline-sm">
+            J
+          </div>
+<span class="text-headline-sm font-headline-sm text-on-surface tracking-tight">Jeeker Ops</span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant mt-1">South Africa Workspace</p>
+</div>
+<!-- Navigation Tabs -->
+<nav class="flex flex-col gap-1">
+<!-- 1. Support -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="support_agent">support_agent</span>
+<span>Support</span>
+</a>
+<!-- 2. Members -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="group">group</span>
+<span>Members</span>
+</a>
+<!-- 3. Jobs -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="work">work</span>
+<span>Jobs</span>
+</a>
+<!-- 4. Applications -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="description">description</span>
+<span>Applications</span>
+</a>
+<!-- 5. Bookings -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="calendar_month">calendar_month</span>
+<span>Bookings</span>
+</a>
+<!-- 6. Payment delays -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="schedule">schedule</span>
+<span>Payment delays</span>
+</a>
+<!-- 7. Refunds -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="payments">payments</span>
+<span>Refunds</span>
+</a>
+<!-- 8. Moderation (ACTIVE TAB) -->
+<a class="flex items-center gap-3 px-3 py-2 bg-surface-container text-primary font-label-md text-label-md rounded-lg cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="gavel" style="font-variation-settings: 'FILL' 1;">gavel</span>
+<span>Moderation</span>
+</a>
+</nav>
+</div>
+<!-- Footer Actions -->
+<div class="p-4 border-t border-surface-variant flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="logout">logout</span>
+<span>Logout</span>
+</a>
+</div>
+</aside>
+<!-- TopNavBar from JSON Anchor -->
+<header class="fixed top-0 right-0 left-[220px] h-16 bg-surface-container-lowest border-b border-surface-variant flex justify-between items-center px-6 z-30">
+<!-- Left Search Area -->
+<div class="flex items-center gap-4 w-96">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]" data-icon="search">search</span>
+<input class="w-full h-10 pl-9 pr-4 text-body-sm font-body-sm bg-surface-container-low border border-surface-variant rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container" placeholder="Search report reference #MOD, member name, or asset ID" type="text"/>
+</div>
+</div>
+<!-- Right Header Tools -->
+<div class="flex items-center gap-5">
+<!-- Status Badge -->
+<div class="flex items-center gap-2 px-2.5 py-1 bg-surface-container rounded-full">
+<span class="w-2 h-2 rounded-full bg-secondary-container"></span>
+<span class="text-label-sm font-label-sm text-on-surface">Online</span>
+</div>
+<!-- Quick Action Icons -->
+<div class="flex items-center gap-2">
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" title="Notifications">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+</button>
+<button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" title="Help &amp; Policies">
+<span class="material-symbols-outlined text-[20px]" data-icon="help">help</span>
+</button>
+</div>
+<div class="h-6 w-[1px] bg-surface-variant"></div>
+<!-- Staff Profile Pill -->
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-full object-cover border border-surface-variant" data-alt="Close up editorial portrait of Sipho Ndlovu, a South African male operations supervisor wearing a minimal navy work shirt in a clean daylight corporate workspace in Johannesburg." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDXKnG2-IPBkdsnMJNdryXS17MnXvlbjF50zaX3gw8NBLMC1h3JkpcDfTTPSY17VMXGWhfQgIPS1hW-PZoBVkzX4Q-bnXuBfGJCWWl8rTJagwZsjC8pHsBJ1SSTteZwkCyHLKYN2l50eJLiG1bwI5mfrOik_AZfL4scLfIOKYeaBIeM2F9mzOsSfv4p2KO5FRlXjgSHKwa0c_AGDfklm-r9M2oRiefPsMA_C-aS-y85PmhrQRIL1mR60UGg8P745ltek-3IP3Y56Ida"/>
+<div class="text-left">
+<p class="text-title-sm font-title-sm text-on-surface leading-tight">Sipho Ndlovu</p>
+<p class="text-label-sm font-label-sm text-on-surface-variant">Tier-2 Ops Admin</p>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Administrative Canvas -->
+<main class="ml-[220px] pt-20 p-6 min-h-screen">
+<!-- Header Block -->
+<div class="mb-5">
+<div class="flex items-baseline justify-between mb-1">
+<h1 class="text-headline-md font-headline-md text-on-surface">AD-11 Content moderation</h1>
+<span class="text-label-sm font-label-sm text-on-surface-variant bg-surface-container px-2.5 py-1 rounded">AUDIT TRAIL STRICT ARCHITECTURE</span>
+</div>
+<p class="text-body-md font-body-md text-on-surface-variant max-w-4xl">
+        Shows reported profile/work-sample content through authorised review access. Lets staff record a reason for hiding or restoring content and preserve the action history. Moderation flags cannot be cleared by the content owner.
+      </p>
+</div>
+<!-- Mandatory Policy Notice Banner -->
+<div class="mb-6 p-4 bg-surface-container-low border border-surface-variant rounded-xl flex items-start gap-3">
+<span class="material-symbols-outlined text-primary-container text-[22px] mt-0.5" data-icon="shield">shield</span>
+<div class="text-body-sm font-body-sm text-on-surface leading-relaxed">
+<strong class="font-title-sm text-title-sm text-on-surface">Administrative Integrity Protocol:</strong>
+        Moderation flags and content state changes cannot be overridden or cleared by the content owner. Staff must log a documented policy justification before hiding or restoring any sample or bio text. All modifications are permanently logged to the system audit ledger.
+      </div>
+</div>
+<!-- Filter Control Bar -->
+<div class="flex items-center justify-between gap-4 mb-4">
+<div class="flex items-center gap-2">
+<button class="px-3.5 py-2 rounded-xl bg-inverse-surface text-inverse-on-surface text-label-md font-label-md flex items-center gap-2 cursor-pointer">
+<span>Queue / Action Needed</span>
+<span class="px-1.5 py-0.5 bg-secondary-container text-on-secondary-fixed font-label-sm text-label-sm rounded-full">8</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors text-label-md font-label-md flex items-center gap-2 cursor-pointer">
+<span>Hidden Content</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">14</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors text-label-md font-label-md flex items-center gap-2 cursor-pointer">
+<span>Restored / Cleared by Ops</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">32</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors text-label-md font-label-md flex items-center gap-2 cursor-pointer">
+<span>All Reports</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">54</span>
+</button>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-label-sm font-label-sm text-on-surface-variant">Sort:</span>
+<div class="px-3 py-1.5 bg-surface-container-lowest border border-surface-variant rounded-lg text-body-sm font-body-sm text-on-surface flex items-center gap-2 cursor-pointer">
+<span>Age: Oldest First</span>
+<span class="material-symbols-outlined text-[16px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Operational Split View Workspace -->
+<div class="grid grid-cols-12 gap-5 items-start">
+<!-- Left: Case Review Table (7 cols) -->
+<div class="col-span-7 bg-surface-container-lowest border border-surface-variant rounded-xl overflow-hidden">
+<div class="px-4 py-3 border-b border-surface-variant bg-surface flex justify-between items-center">
+<div class="flex items-center gap-2">
+<span class="text-title-sm font-title-sm text-on-surface">Queue Registry</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">(Operational Feed)</span>
+</div>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Showing 4 of 8 pending</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-surface-variant bg-surface-container-low text-label-sm font-label-sm text-on-surface-variant">
+<th class="py-2.5 px-3">Case Ref</th>
+<th class="py-2.5 px-3">Reported Member &amp; Asset</th>
+<th class="py-2.5 px-3">Type</th>
+<th class="py-2.5 px-3">Flag Reason</th>
+<th class="py-2.5 px-3">State</th>
+<th class="py-2.5 px-3 text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-variant text-body-sm font-body-sm">
+<!-- Item 1 (Selected Row #MOD-108) -->
+<tr class="bg-surface-container-low/60 hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-3 align-top font-title-sm text-title-sm text-on-surface">
+<div class="flex flex-col">
+<span class="text-primary-container font-bold">#MOD-108</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">2 hrs ago</span>
+</div>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Thando Mokoena</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant truncate max-w-[170px]" title="Live set at Maboneng Rooftop">
+                    'Live set at Maboneng Rooftop'
+                  </div>
+<div class="text-label-sm font-label-sm text-outline mt-0.5">Johannesburg, GP</div>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">
+                    Audio Sample
+                  </span>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="text-body-sm font-body-sm text-on-surface line-clamp-2 max-w-[150px]">
+                    Suspected commercial copyright audio claim
+                  </div>
+<span class="text-label-sm font-label-sm text-outline">By: Client</span>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary-container text-on-secondary-fixed">
+                    Under Review
+                  </span>
+</td>
+<td class="py-3 px-3 align-top text-right">
+<button class="px-2.5 py-1.5 rounded-lg bg-inverse-surface text-inverse-on-surface text-label-sm font-label-sm hover:opacity-90 cursor-pointer inline-flex items-center gap-1">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[14px]" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Item 2 (#MOD-105) -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-3 px-3 align-top">
+<div class="flex flex-col">
+<span class="text-on-surface font-title-sm text-title-sm">#MOD-105</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">1 day ago</span>
+</div>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Kagiso T.</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant truncate max-w-[170px]">
+                    'Stage rigging outdoor truss'
+                  </div>
+<div class="text-label-sm font-label-sm text-outline mt-0.5">Cape Town, WC</div>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">
+                    Work Photo
+                  </span>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="text-body-sm font-body-sm text-on-surface line-clamp-2 max-w-[150px]">
+                    Safety gear compliance note (No harness)
+                  </div>
+<span class="text-label-sm font-label-sm text-outline">By: Anonymous Client</span>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary-container text-on-secondary-fixed">
+                    Under Review
+                  </span>
+</td>
+<td class="py-3 px-3 align-top text-right">
+<button class="px-2.5 py-1.5 rounded-lg border border-surface-variant text-on-surface text-label-sm font-label-sm hover:bg-surface-container-low cursor-pointer">
+                    Inspect
+                  </button>
+</td>
+</tr>
+<!-- Item 3 (#MOD-099) -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-3 px-3 align-top">
+<div class="flex flex-col">
+<span class="text-on-surface font-title-sm text-title-sm">#MOD-099</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">2 days ago</span>
+</div>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Sibusiso D.</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant truncate max-w-[170px]">
+                    Profile Bio Text
+                  </div>
+<div class="text-label-sm font-label-sm text-outline mt-0.5">Durban, KZN</div>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">
+                    Bio Text
+                  </span>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="text-body-sm font-body-sm text-on-surface line-clamp-2 max-w-[150px]">
+                    Off-platform payment contact text
+                  </div>
+<span class="text-label-sm font-label-sm text-outline">By: Worker Competitor</span>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-error-container text-on-error-container">
+                    Hidden by Staff
+                  </span>
+</td>
+<td class="py-3 px-3 align-top text-right">
+<button class="px-2.5 py-1.5 rounded-lg border border-surface-variant text-on-surface text-label-sm font-label-sm hover:bg-surface-container-low cursor-pointer">
+                    Inspect
+                  </button>
+</td>
+</tr>
+<!-- Item 4 (#MOD-094) -->
+<tr class="hover:bg-surface-container-low/40 transition-colors">
+<td class="py-3 px-3 align-top">
+<div class="flex flex-col">
+<span class="text-on-surface font-title-sm text-title-sm">#MOD-094</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">4 days ago</span>
+</div>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="font-title-sm text-title-sm text-on-surface">Nandi Zulu</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant truncate max-w-[170px]">
+                    'Pioneer CDJ-3000 Decks'
+                  </div>
+<div class="text-label-sm font-label-sm text-outline mt-0.5">Pretoria, GP</div>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-label-sm font-label-sm bg-surface-container text-on-surface-variant">
+                    Equipment Photo
+                  </span>
+</td>
+<td class="py-3 px-3 align-top">
+<div class="text-body-sm font-body-sm text-on-surface line-clamp-2 max-w-[150px]">
+                    Suspected stock photo from OEM website
+                  </div>
+<span class="text-label-sm font-label-sm text-outline">By: Client</span>
+</td>
+<td class="py-3 px-3 align-top">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-surface-container-highest text-on-surface-variant">
+                    Restored
+                  </span>
+</td>
+<td class="py-3 px-3 align-top text-right">
+<button class="px-2.5 py-1.5 rounded-lg border border-surface-variant text-on-surface text-label-sm font-label-sm hover:bg-surface-container-low cursor-pointer">
+                    Inspect
+                  </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="p-3 bg-surface border-t border-surface-variant flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span>Self-declared evidence only. No auto-verified identity state is implied.</span>
+<div class="flex gap-1">
+<button class="p-1 rounded border border-surface-variant hover:bg-surface-container-low disabled:opacity-30" disabled="">
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_left">chevron_left</span>
+</button>
+<button class="p-1 rounded border border-surface-variant hover:bg-surface-container-low">
+<span class="material-symbols-outlined text-[16px]" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Right: Active Review Dossier & Decision Panel (5 cols) -->
+<div class="col-span-5 flex flex-col gap-4">
+<!-- Review Card -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-5">
+<!-- Card Header -->
+<div class="flex items-start justify-between pb-3 border-b border-surface-variant mb-4">
+<div>
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 bg-primary-fixed text-on-primary-fixed text-label-sm font-label-sm rounded font-mono">CASE #MOD-108</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Status: Under Review</span>
+</div>
+<h2 class="text-title-md font-title-md text-on-surface mt-1">Dossier: Work Sample Audio Track</h2>
+</div>
+<span class="material-symbols-outlined text-outline" data-icon="verified_user">verified_user</span>
+</div>
+<!-- Subject Metadata Nest (Level 2 Container) -->
+<div class="p-3 bg-surface-container-low border border-surface-variant rounded-lg mb-4 flex flex-col gap-1.5">
+<div class="flex justify-between items-center text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Account holder:</span>
+<span class="font-title-sm text-title-sm text-on-surface">Thando Mokoena</span>
+</div>
+<div class="flex justify-between items-center text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Declared Role / Trade:</span>
+<span class="text-on-surface">DJ &amp; Live Event Audio Specialist</span>
+</div>
+<div class="flex justify-between items-center text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Location:</span>
+<span class="text-on-surface">Maboneng, Johannesburg (GP)</span>
+</div>
+<div class="flex justify-between items-center text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Reporting Source:</span>
+<span class="text-on-surface font-medium">Anonymous Client (Job #JB-4491)</span>
+</div>
+</div>
+<!-- Reported Asset Inspection Area -->
+<div class="mb-4">
+<label class="block text-label-md font-label-md text-on-surface mb-2">Reported Content Asset Preview</label>
+<div class="border border-surface-variant rounded-lg p-3 bg-surface">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-container" data-icon="audiotrack">audiotrack</span>
+<span class="font-title-sm text-title-sm text-on-surface">Live set at Maboneng Rooftop.mp3</span>
+</div>
+<span class="text-label-sm font-label-sm text-outline">Self-uploaded MP3 (44.1kHz)</span>
+</div>
+<!-- Audio Waveform / Scrubber Simulation -->
+<div class="p-2.5 bg-surface-container-low rounded border border-surface-variant mb-2">
+<div class="flex items-center justify-between text-label-sm font-label-sm text-on-surface-variant mb-1">
+<span>Timestamp Flagged: 14:22 – 17:40</span>
+<span>Duration: 30:00</span>
+</div>
+<!-- Track Timeline with Citrus Flag Segment -->
+<div class="relative w-full h-3 bg-surface-variant rounded-full overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 bg-outline w-[30%]"></div>
+<!-- Flagged interval highlight -->
+<div class="absolute left-[47%] top-0 bottom-0 w-[12%] bg-secondary-container border-x border-on-surface" title="Flagged Copyright Segment"></div>
+</div>
+</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant bg-surface-container-lowest p-2 rounded border border-surface-variant">
+<strong class="text-on-surface">Report Detail:</strong> "Includes full commercial track recording without attribution or performance clearing during minutes 14:22 to 17:40."
+              </div>
+</div>
+</div>
+<!-- Staff Policy Action Form -->
+<div class="border-t border-surface-variant pt-4 flex flex-col gap-3">
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1">Reason &amp; Policy Code Selection *</label>
+<select class="w-full h-10 px-3 text-body-sm font-body-sm bg-surface-container-lowest border border-surface-variant rounded-lg text-on-surface focus:outline-none focus:border-primary-container">
+<option selected="" value="pol-01">POL-08: Third-party commercial audio without fair use notice</option>
+<option value="pol-02">POL-04: Unverified safety gear claim or hazardous work depictions</option>
+<option value="pol-03">POL-12: Personal contact details / off-platform solicitation in public bio</option>
+<option value="pol-04">POL-19: OEM or non-original catalog imagery</option>
+</select>
+</div>
+<div>
+<label class="block text-label-md font-label-md text-on-surface mb-1">Staff Investigation Notes *</label>
+<textarea class="w-full p-2.5 text-body-sm font-body-sm bg-surface-container-lowest border border-surface-variant rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container resize-none" placeholder="Document factual findings: e.g., Confirmed commercial audio track present at 14:22 without license or transformation attribution..." rows="3"></textarea>
+</div>
+<!-- Mandatory SOP Confirmation Checkbox -->
+<div class="flex items-start gap-2.5 p-2.5 bg-surface-container-low border border-surface-variant rounded-lg">
+<input class="mt-1 h-4 w-4 rounded border-surface-variant text-primary-container focus:ring-0" id="sop_confirm" type="checkbox"/>
+<label class="text-body-sm font-body-sm text-on-surface cursor-pointer leading-tight" for="sop_confirm">
+                I verify that this action follows Jeeker Marketplace standard operating procedures and note that flags cannot be reset by worker self-service.
+              </label>
+</div>
+<!-- Operational Decision Buttons -->
+<div class="flex flex-col gap-2 pt-2">
+<button class="w-full min-h-[48px] bg-primary-container text-on-primary font-label-md text-label-md rounded-xl hover:opacity-95 transition-opacity flex items-center justify-center gap-2 cursor-pointer">
+<span class="material-symbols-outlined text-[18px]" data-icon="check_circle">check_circle</span>
+<span>Confirm Moderation Decision</span>
+</button>
+<div class="grid grid-cols-2 gap-2">
+<button class="min-h-[44px] bg-surface-container-lowest border border-error text-error font-label-md text-label-md rounded-xl hover:bg-error-container/20 transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+<span class="material-symbols-outlined text-[16px]" data-icon="visibility_off">visibility_off</span>
+<span>Hide Content</span>
+</button>
+<button class="min-h-[44px] bg-surface-container text-on-surface font-label-md text-label-md rounded-xl hover:bg-surface-container-high transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+<span class="material-symbols-outlined text-[16px]" data-icon="check">check</span>
+<span>Restore / Clear</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Immutable Action History Audit Log -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-4">
+<div class="flex items-center justify-between pb-2 mb-3 border-b border-surface-variant">
+<span class="text-title-sm font-title-sm text-on-surface">Audit History Log</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Cryptographic Record</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-start gap-2.5 text-body-sm font-body-sm">
+<span class="w-2 h-2 rounded-full bg-outline mt-1.5 shrink-0"></span>
+<div>
+<p class="text-on-surface"><strong class="font-medium">Report Filed</strong> by Client (Ref #MOD-108)</p>
+<p class="text-label-sm font-label-sm text-outline">Today, 09:12 SAST • System Intake Service</p>
+</div>
+</div>
+<div class="flex items-start gap-2.5 text-body-sm font-body-sm">
+<span class="w-2 h-2 rounded-full bg-primary-container mt-1.5 shrink-0"></span>
+<div>
+<p class="text-on-surface"><strong class="font-medium">Assigned to Tier-2 Review</strong> (Sipho Ndlovu)</p>
+<p class="text-label-sm font-label-sm text-outline">Today, 09:40 SAST • Auto-dispatch rule 11-A</p>
+</div>
+</div>
+<div class="flex items-start gap-2.5 text-body-sm font-body-sm">
+<span class="w-2 h-2 rounded-full bg-secondary-container mt-1.5 shrink-0"></span>
+<div>
+<p class="text-on-surface"><strong class="font-medium">Dossier Inspected</strong> &amp; Evidence Scrubber Accessed</p>
+<p class="text-label-sm font-label-sm text-outline">Today, 11:05 SAST • Staff Admin Portal</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>WK-04 Availability and travel areas - Jeeker</title>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Google Fonts: Plus Jakarta Sans & DM Sans -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+
+
+<style>
+    .material-symbols-outlined {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 20px;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-block;
+      white-space: nowrap;
+      word-wrap: normal;
+      direction: ltr;
+      -webkit-font-feature-settings: 'liga';
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Range input styling matching design tokens */
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent;
+    }
+    input[type=range]:focus {
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      cursor: pointer;
+      background: #e1e4d8;
+      border-radius: 9999px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      height: 24px;
+      width: 24px;
+      border-radius: 9999px;
+      background: #002dc4;
+      cursor: pointer;
+      -webkit-appearance: none;
+      margin-top: -9px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  <link rel="stylesheet" href="../review-assets.css"><style>
+body{background:#f7f7f2!important;color:#182021}
+.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}
+.line-clamp-1,.line-clamp-2{-webkit-line-clamp:unset!important;overflow:visible!important}
+</style></head>
+<body data-review-source="Stitch layout; locally consolidated copy and warm palette" class="bg-surface text-on-surface font-body-md antialiased selection:bg-secondary-container selection:text-on-secondary-container flex justify-center">
+<!-- Mobile Viewport Shell (390px targeted) -->
+<div class="w-full max-w-[412px] min-h-screen bg-surface flex flex-col relative pb-32">
+<!-- Top Navigation Bar (Task-Focused / Linear screen departure with Back CTA) -->
+<header class="sticky top-0 left-0 w-full z-40 bg-surface-container-lowest border-b border-surface-container-highest px-margin h-14 flex items-center justify-between">
+<button aria-label="Go back" class="flex items-center gap-1 text-on-surface active:scale-95 transition-transform duration-150 py-2 -ml-1 pr-3" type="button">
+<span class="material-symbols-outlined text-primary font-bold">arrow_back</span>
+<span class="font-title-sm text-title-sm font-bold">Back</span>
+</button>
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm text-on-surface">Availability &amp; travel</span>
+<span class="bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm px-2 py-0.5 rounded-full border border-surface-container-highest">
+          WK-04
+        </span>
+</div>
+<div class="w-8 flex justify-end">
+<!-- Balance layout -->
+</div>
+</header>
+<!-- Main Content Container -->
+<main class="px-margin pt-space-md flex flex-col gap-space-lg">
+<!-- Privacy & Data Notice Banner -->
+<section class="bg-surface-container-low border border-surface-container-highest rounded-xl p-space-md flex items-start gap-3">
+<span class="material-symbols-outlined text-primary flex-shrink-0 mt-0.5">lock</span>
+<div class="flex flex-col gap-1">
+<p class="font-title-sm text-title-sm text-on-surface">
+            Private availability &amp; travel fit
+          </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+            Clients cannot see your master schedule or live location. Used for work suggestions and schedule-clash checks.
+          </p>
+</div>
+</section>
+<!-- Section 1: Preferred Work Cities & Suburbs -->
+<section class="flex flex-col gap-space-md">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-primary">LOCATION CRITERIA</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Preferred Work Cities &amp; Suburbs</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Set the areas you're willing to commute to for gigs.</p>
+</div>
+<!-- Primary Metro Selector -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface" for="metro-select">Primary Metro</label>
+<div class="relative">
+<select class="w-full h-12 bg-surface-container-lowest border border-surface-container-highest rounded-xl px-3 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-0 appearance-none pr-10 cursor-pointer" id="metro-select">
+<option selected="" value="jhb">Johannesburg, Gauteng</option>
+<option value="cpt">Cape Town, Western Cape</option>
+<option value="dbn">Durban, KwaZulu-Natal</option>
+<option value="pta">Pretoria, Gauteng</option>
+<option value="plz">Gqeberha, Eastern Cape</option>
+<option value="bfn">Bloemfontein, Free State</option>
+</select>
+<div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-on-surface-variant">
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Selected Zones Chips -->
+<div class="flex flex-col gap-2">
+<label class="font-label-md text-label-md text-on-surface">Selected Suburbs &amp; Zones (5 selected)</label>
+<div class="flex flex-wrap gap-2">
+<span class="inline-flex items-center gap-1.5 bg-surface-container-lowest border border-surface-container-highest rounded-full px-3 py-1.5 font-label-md text-label-md text-on-surface">
+              Rosebank
+              <button aria-label="Remove Rosebank" class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 bg-surface-container-lowest border border-surface-container-highest rounded-full px-3 py-1.5 font-label-md text-label-md text-on-surface">
+              Sandton
+              <button aria-label="Remove Sandton" class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 bg-surface-container-lowest border border-surface-container-highest rounded-full px-3 py-1.5 font-label-md text-label-md text-on-surface">
+              Braamfontein
+              <button aria-label="Remove Braamfontein" class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 bg-surface-container-lowest border border-surface-container-highest rounded-full px-3 py-1.5 font-label-md text-label-md text-on-surface">
+              Melville
+              <button aria-label="Remove Melville" class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1.5 bg-surface-container-lowest border border-surface-container-highest rounded-full px-3 py-1.5 font-label-md text-label-md text-on-surface">
+              Maboneng
+              <button aria-label="Remove Maboneng" class="text-on-surface-variant hover:text-error flex items-center" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</span>
+<button class="inline-flex items-center gap-1 bg-surface-container-high hover:bg-surface-container-highest text-on-surface border border-dashed border-outline-variant rounded-full px-3 py-1.5 font-label-md text-label-md active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[16px] text-primary">add</span>
+              + Add suburb/zone
+            </button>
+</div>
+</div>
+<!-- Travel Radius Slider -->
+<div class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-space-md flex flex-col gap-3">
+<div class="flex justify-between items-center">
+<span class="font-title-sm text-title-sm text-on-surface">Travel radius limit</span>
+<span class="font-label-md text-label-md px-2.5 py-1 bg-secondary-container text-on-secondary-container rounded-full" id="radius-val">
+              25 km
+            </span>
+</div>
+<div class="flex items-center gap-3">
+<span class="font-body-sm text-body-sm text-on-surface-variant">5 km</span>
+<input aria-label="Travel radius limit in kilometers" id="radius-slider" max="60" min="5" oninput="document.getElementById('radius-val').innerText = this.value + ' km'" step="5" type="range" value="25"/>
+<span class="font-body-sm text-body-sm text-on-surface-variant">60 km</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Maximum one-way transit distance from your primary hub.</p>
+</div>
+<!-- Transit Calculation Helper -->
+<div class="bg-surface-container-low border border-surface-container-highest rounded-xl p-space-md flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">directions_bus</span>
+<span class="font-title-sm text-title-sm text-on-surface">Optional travel planning</span>
+</div>
+<span class="bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm px-2 py-0.5 rounded">Device-only</span>
+</div>
+<div class="flex items-baseline justify-between mt-1 pt-2 border-t border-surface-container-highest">
+<span class="font-body-sm text-body-sm text-on-surface">Selected: Minibus taxi &amp; rail</span>
+<span class="font-label-md text-label-md text-on-surface font-bold">Enter your own estimate on a job</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant italic">
+            Any travel estimate you enter stays on your device and is not shared with clients.
+          </p>
+</div>
+</section>
+<hr class="border-t border-surface-container-highest my-1"/>
+<!-- Section 2: Weekly Schedule Availability -->
+<section class="flex flex-col gap-space-md">
+<div class="flex justify-between items-end">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-primary">WEEKLY RECURRING</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Weekly Availability</h2>
+</div>
+<button class="font-label-md text-label-md text-primary hover:underline flex items-center gap-0.5" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+            Quick edit
+          </button>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant -mt-1">
+          Set the times you prefer to work. Availability never applies for or accepts a job automatically.
+        </p>
+<!-- Availability Blocks: List items -->
+<div class="flex flex-col gap-2.5">
+<!-- Mon - Thu -->
+<div class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-on-surface">Monday – Thursday</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Evening availability</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md bg-surface-container-high px-2.5 py-1 rounded-lg text-on-surface">
+                17:00 – 23:00
+              </span>
+<input aria-label="Toggle Monday to Thursday availability" checked="" class="w-5 h-5 rounded text-primary focus:ring-0 border-outline cursor-pointer" type="checkbox"/>
+</div>
+</div>
+<!-- Friday -->
+<div class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-on-surface">Friday</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Afternoon &amp; Night</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md bg-surface-container-high px-2.5 py-1 rounded-lg text-on-surface">
+                14:00 – 02:00
+              </span>
+<input aria-label="Toggle Friday availability" checked="" class="w-5 h-5 rounded text-primary focus:ring-0 border-outline cursor-pointer" type="checkbox"/>
+</div>
+</div>
+<!-- Saturday: Active highlight -->
+<div class="bg-surface-container-lowest border-2 border-primary rounded-xl p-3.5 flex items-center justify-between relative">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-title-sm text-title-sm text-on-surface">Saturday</span>
+<span class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm px-2 py-0.5 rounded-full font-bold">
+                  Peak demand
+                </span>
+</div>
+<span class="font-body-sm text-body-sm text-primary font-medium">Full day &amp; Night (Available)</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md bg-primary text-on-primary px-2.5 py-1 rounded-lg">
+                24 hrs
+              </span>
+<input aria-label="Toggle Saturday availability" checked="" class="w-5 h-5 rounded text-primary focus:ring-0 border-outline cursor-pointer" type="checkbox"/>
+</div>
+</div>
+<!-- Sunday -->
+<div class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-on-surface">Sunday</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Afternoon only</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md bg-surface-container-high px-2.5 py-1 rounded-lg text-on-surface">
+                12:00 – 19:00
+              </span>
+<input aria-label="Toggle Sunday availability" checked="" class="w-5 h-5 rounded text-primary focus:ring-0 border-outline cursor-pointer" type="checkbox"/>
+</div>
+</div>
+</div>
+</section>
+<hr class="border-t border-surface-container-highest my-1"/>
+<!-- Section 3: Specific Blackout Dates -->
+<section class="flex flex-col gap-space-md">
+<div class="flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-primary">CALENDAR OVERRIDES</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Specific Blackout Dates</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Days you are completely unavailable regardless of regular schedule.</p>
+</div>
+<!-- Blackout Items List -->
+<div class="flex flex-col gap-2">
+<!-- Blackout item 1 -->
+<div class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">event_busy</span>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-on-surface">24 Dec 2026</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Family holiday</span>
+</div>
+</div>
+<button aria-label="Remove 24 Dec 2026 blackout date" class="min-w-[48px] min-h-[48px] flex items-center justify-center text-outline hover:text-error transition-colors" type="button">
+<span class="material-symbols-outlined">delete</span>
+</button>
+</div>
+<!-- Blackout item 2 -->
+<div class="bg-surface-container-lowest border border-surface-container-highest rounded-xl p-3.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-outline">event_busy</span>
+<div class="flex flex-col">
+<span class="font-title-sm text-title-sm text-on-surface">31 Dec 2026</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Personal event</span>
+</div>
+</div>
+<button aria-label="Remove 31 Dec 2026 blackout date" class="min-w-[48px] min-h-[48px] flex items-center justify-center text-outline hover:text-error transition-colors" type="button">
+<span class="material-symbols-outlined">delete</span>
+</button>
+</div>
+</div>
+<!-- Add Blackout Date Secondary Action -->
+<button class="w-full h-12 bg-transparent border-[1.5px] border-on-surface text-on-surface hover:bg-surface-container-low rounded-xl font-label-md text-label-md flex items-center justify-center gap-2 active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-primary font-bold">add</span>
+          + Add blackout date
+        </button>
+</section>
+</main>
+<!-- Bottom Docked Floating Action Sheet (Task-completion CTA) -->
+<div class="fixed bottom-0 left-0 w-full z-50 flex justify-center bg-surface-container-lowest border-t border-surface-container-highest px-margin pt-3 pb-6 shadow-[0_-4px_16px_rgba(24,32,33,0.06)]">
+<div class="w-full max-w-[412px] flex flex-col gap-2 items-center">
+<button class="w-full h-12 bg-primary hover:bg-[#0025a3] text-on-primary rounded-xl font-label-md text-label-md flex items-center justify-center active:scale-95 transition-all duration-150 font-bold" onclick="alert('Availability settings saved successfully.')" type="button">
+          Save availability settings
+        </button>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-center">
+          Updates your gig feed filtering immediately
+        </span>
+</div>
+</div>
+</div>
+</body></html>

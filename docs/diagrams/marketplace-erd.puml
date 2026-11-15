@@ -1,0 +1,56 @@
+@startuml
+!pragma layout smetana
+title Jeeker · Marketplace relationships
+skinparam shadowing false
+hide circle
+entity accounts
+entity admins
+entity issue_replies
+entity clients
+entity workers
+entity categories
+entity worker_categories
+entity portfolio_items
+entity postings {
+  max_workers
+  worker_pay_minor
+  client_fee_bps
+}
+entity occurrences {
+  occupied
+  starts_at
+}
+entity applications {
+  worker_id
+  review_decision
+}
+entity bookings {
+  application_id <<unique>>
+  client_total_minor
+}
+entity payments
+entity issue_reports
+entity refunds
+entity payment_attempts
+accounts ||--o| admins
+accounts ||--o{ issue_reports : raises
+accounts ||--o{ issue_replies : authors
+issue_reports ||--o{ issue_replies
+accounts ||--o| clients
+accounts ||--o| workers
+workers ||--o{ worker_categories
+categories ||--o{ worker_categories
+workers ||--o{ portfolio_items
+clients ||--o{ postings
+categories ||--o{ postings
+postings ||--|{ occurrences
+occurrences ||--o{ applications
+workers ||--o{ applications
+applications ||--o| bookings
+occurrences ||--o{ bookings
+bookings ||--o| payments
+bookings |o--o{ issue_reports
+issue_reports ||--o{ refunds
+payments ||--o{ refunds
+payments ||--o{ payment_attempts
+@enduml

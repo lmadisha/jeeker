@@ -1,0 +1,59 @@
+{
+  "batch": "z-access-final",
+  "prompt": "Make a precise correction to TWO existing screens. Preserve screen title IDs and overall layout, but use a genuinely warm canvas #F7F7F2 with cobalt #2447E8 actions, dark readable text. SH-03: replace 'ID VERIFY' with plain 'Account access'. Heading 'Check your email'. Supporting text 'Enter the code sent to your email to continue.' No identity verification badge, no shield/verified icon. Mark clearly 'Email code — proposed sign-in flow' (authentication is undecided). Show one method only: 6-digit email code as an illustrative proposal; remove magic-link mentions and hard-coded 15-minute expiry promises. Show 'Code sent' on its own line below the example address with wrapping so it never clips at 390px. Resend and recovery links remain. SH-07: remove the verified rosette/check badge beside Thando. Remove the invented legal entity. Footer exactly 'Jeeker · Terms & policies'. Remove internal admin-provisioning commentary; simple worker/client role settings. Sign-in method is a proposed email example. Keep private-history settings, blocked accounts, sign out and delete account. Return only these two corrected screens. No added claims.",
+  "screens": [
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2062",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/7ac5c619579e4882be46d11b94c34c97:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/7ac5c619579e4882be46d11b94c34c97"
+      },
+      "id": "15685070129a42b4b66149954744aba7",
+      "name": "projects/13730198092916696104/screens/15685070129a42b4b66149954744aba7",
+      "prompt": "Apply precise corrections to SH-03:\n1. Warm canvas styling: Use background #F7F7F2 with cobalt #2447E8 primary action button and dark readable text (#151D1E / #182021).\n2. Header tag: Replace top-right 'ID VERIFY' badge (with shield icon) with a plain badge 'Account access' (no shield or verified icon).\n3. Title & Subtitle:\n   - Heading: 'Check your email'\n   - Supporting text: 'Enter the code sent to your email to continue.'\n   - Remove any identity verification badge or shield/verified icon.\n4. Proposed Sign-In Flow Note:\n   - Mark clearly with label/banner: 'Email code — proposed sign-in flow' with subtitle noting that authentication method is undecided / illustrative.\n   - Show one method only: 6-digit email code as an illustrative proposal.\n   - Remove magic-link mentions and remove hard-coded 15-minute expiry promises.\n5. Email address display:\n   - Target account shows example address: 'thando.m@example.co.za'.\n   - Show 'Code sent' on its own line below the example address with clean wrapping so it never clips at 390px mobile viewport width.\n6. Actions & Recovery:\n   - 6-digit code input boxes.\n   - Resend link.\n   - Primary cobalt button: 'Verify and proceed' (or 'Continue').\n   - Keep recovery options: 'Expired code?', 'Lost access to this email?', 'Need assistance?'.\n   - Footer security note: 'Jeeker will never ask for your code or banking details.' (plain, no unneeded claims).\n7. Retain title prefix 'SH-03 Verify access / recover account'.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/6d2d44807c52460781a2fa933833fbbf:download",
+        "name": "projects/13730198092916696104/files/6d2d44807c52460781a2fa933833fbbf"
+      },
+      "title": "SH-03 Verify access / recover account",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2242",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/fe0c8b5b1e8c43f78a3e4e2a1b17e141:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/fe0c8b5b1e8c43f78a3e4e2a1b17e141"
+      },
+      "id": "43930de53c8c4add926f88782d9c889b",
+      "name": "projects/13730198092916696104/screens/43930de53c8c4add926f88782d9c889b",
+      "prompt": "Apply precise corrections to SH-07:\n1. Warm canvas styling: Use background #F7F7F2 with cobalt #2447E8 accents and dark readable text (#151D1E / #182021).\n2. Profile Header:\n   - Thando Mokoena: REMOVE the verified rosette/checkmark badge beside Thando Mokoena.\n   - Subtitle: proposed auth example 'thando.m@example.co.za' and role pill 'Worker & Client (Dual Mode)'.\n3. Account & Profile Section:\n   - Edit display name ('Thando Mokoena').\n   - Primary work city / base ('Johannesburg, Gauteng').\n   - Marketplace roles: simple worker/client role toggle/settings. REMOVE internal admin-provisioning commentary / note ('Note: Role switching never grants admin powers...'). Keep simple, user-facing role configuration.\n4. Sign-in & Security Section:\n   - Sign-in method: explicitly labeled as a proposed email example ('Email code (Proposed example)').\n   - Connected devices (1 active session).\n   - Blocked accounts (Manage blocked members).\n5. Privacy & Data:\n   - Public profile history (Shows job title and completion month only; private fare, client name, exact address remain confidential).\n   - Download my data (Request copy of account records).\n6. Account Actions:\n   - Sign out button.\n   - Delete account button.\n7. Footer:\n   - Remove the invented legal entity 'Jeeker South Africa (Pty) Ltd · Terms & Policies'.\n   - Footer text must be exactly: 'Jeeker · Terms & policies'.\n8. Retain title prefix 'SH-07 Account and access settings'.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/1d433ee1e8b145228400ec3c56e9a9ce:download",
+        "name": "projects/13730198092916696104/files/1d433ee1e8b145228400ec3c56e9a9ce"
+      },
+      "title": "SH-07 Account and access settings",
+      "width": "780"
+    }
+  ],
+  "generatedText": [
+    "Both screens have been precisely updated and rendered with a warm `#F7F7F2` canvas background, cobalt `#2447E8` interactive actions, dark readable text, and strict removal of unverified claims and badges:\n\n### Summary of Corrections\n\n1. **SH-03 Verify access / recover account** (SH-03 Verify access / recover account)\n   - **Header & Badging:** Replaced the `ID VERIFY` badge with a plain, neutral `Account access` tag with no shield or checkmark icons.\n   - **Headings & Subtitle:** Updated to **\"Check your email\"** with supporting copy: *\"Enter the code sent to your email to continue.\"*\n   - **Proposed Auth Flow:** Added clear identification as **\"Email code — proposed sign-in flow\"** with illustrative note clarifying that authentication mechanisms remain under proposal review.\n   - **Code-Only Method:** Removed all magic link mentions and removed hard-coded 15-minute expiry guarantees.\n   - **Layout & Responsiveness:** Shifted the `Code sent` status badge to its own dedicated line beneath the example email address (`thando.m@example.co.za`) with natural wrapping so it never clips at 390px mobile viewports.\n   - **Recovery & Security:** Maintained clean links for expired code, lost email access, and support, with a plain footer notice: *\"Jeeker will never ask for your code or banking details.\"*\n\n2. **SH-07 Account and access settings** (SH-07 Account and access settings)\n   - **Profile Identity:** Completely removed the verified checkmark / rosette icon from beside Thando Mokoena's display name.\n   - **Marketplace Roles:** Stripped the internal administrative provisioning commentary (*\"Note: Role switching never grants admin powers...\"*), presenting clean, user-facing role configuration.\n   - **Proposed Sign-In Display:** Labeled the sign-in method explicitly as a proposed email example: *\"Email code (Proposed example)\"*.\n   - **Preserved Settings:** Retained primary city/metro settings, connected device count, blocked members shortcut, confidential work history controls, data export, sign out, and delete account.\n   - **Footer:** Removed the invented legal entity name (`Jeeker South Africa (Pty) Ltd`), setting the footer text verbatim to **\"Jeeker · Terms & policies\"**.",
+    "Review other shared authentication flows (e.g. SH-02 Sign in) for matching styling",
+    "Adjust spacing or input field sizes on mobile screens"
+  ]
+}

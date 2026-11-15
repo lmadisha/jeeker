@@ -1,0 +1,165 @@
+{
+  "projectId": "13730198092916696104",
+  "sessionId": "5510361120612433208",
+  "prompt": "Design six distinct polished mobile screens for Jeeker, a South African youth-oriented one-time-job marketplace, as one cohesive design family. Create actual separate screens, not a single collage. Use exact screen ID prefixes in their titles. This is a visual review prototype with fictional sample data.\n\nVISUAL DIRECTION: warm light social marketplace, confident cobalt #2447E8 actions, warm-white #F7F7F2 canvas, near-black #182021 text, restrained citrus #E3EF8D highlights. Bold compact Plus Jakarta Sans headings, DM Sans readable body. Youthful precise editorial hierarchy, generous spacing, legible 16px body, 48px targets, crisp understated icons, 12-16px card corners, no decorative gradients/glass, no corporate SaaS metrics dashboard, no emojis. Work samples and real-looking human photography used only as optional evidence. Avoid giant empty hero headers. Phone width 390px. Use consistent unobtrusive bottom tabs for worker main screens: Find work, Applications, My work, Profile. Client main tabs: My hiring, Updates, Profile. All actions have text labels.\n\nPRODUCT TRUTH: one profile supports multiple work categories; AI assists and never auto-applies or hires. No follower counts, likes, public comments, match scores or blanket verified badges. Client pays after completion with 15% ON TOP of worker pay. Exact address hidden until confirmed hire. Screen examples can use 12 Dec 2026 Johannesburg with times clear.\n\nGenerate:\n1. WK-05 Find work. Great first impression: small jeeker wordmark, Johannesburg location selector, natural heading 'Find your next gig', search, category filters All/DJ/Cleaning/Events, optional 'Suggested for you' with a simple reason. A leading job DJ at a birthday party, Rosebank, Sat 12 Dec 17:00–21:00, R1,000 fixed pay, 2 workers needed. Second job clean an apartment, Melville, Sun 13 Dec 09:00–12:00 R350. Key pay/date info visible with images off. No save-heart feature.\n2. WK-06 Job details. DJ birthday opportunity, posted by fictional client Lindiwe, approximate area Rosebank, times, R1,000 worker pay. Requirements, equipment expectations, 2 places. Private optional travel estimate drawer summary with example R60 fare => R940 after travel, explicitly 'Only you can see this estimate'. Button 'Review application'. No exact map pin/address.\n3. SH-05 Worker profile. Fictional Thando Mokoena, Johannesburg, introduction, category tabs DJ/Event setup/Cleaning, skills, captioned portfolio sample leading with DJ evidence. State 'New to Jeeker' with no rating penalty, no invented review score. Qualification shown 'Self-declared' with issuer/expiry if present. Include clear profile sections and owner preview treatment. No direct-message stranger button.\n4. WK-07 Review application. Job/date/pay summary; selected DJ evidence order, editable short statement, discreet 'Help me write' AI assistance showing facts used. Explicit 'Send application' action and terms acknowledgement. AI never silently submits. Include ability to edit without leaving.\n5. CL-06 Review applicants — swipe. Client header date and 1 of 2 places filled, tabs Cards/List. Focus on applicant skills, relevant work sample, self-declared/new-to-Jeeker evidence. Text actions Pass, Undo, Shortlist. A separate clear 'Review hire' action, never swipe-to-hire. AI note 'Matches your DJ and equipment requirements' with 'Equipment ownership not confirmed' and no suitability score.\n6. WK-10 Booking and payment progress. Completed DJ booking at agreed R1,000. Timeline: completion requested 12 Dec 21:05, confirmed 21:12, client payment collected 21:20, payout pending. Clear 'Payout pending' not 'Paid'. Client fee never deducted. Button 'Get payment help'. Separate completed-work profile visibility toggle. Do not show exact arrival address on completed booking.\n\nKeep typography, navigation, profile identity, pay style and state labels consistent. Make this a credible mature product with youthful energy, not a playful gamified hiring game. Return all six screens.",
+  "screens": [
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2642",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/198c061834024713a7b2381ac78a2e75:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/198c061834024713a7b2381ac78a2e75"
+      },
+      "id": "732ffa6a2982470090b85ff06997bf0f",
+      "name": "projects/13730198092916696104/screens/732ffa6a2982470090b85ff06997bf0f",
+      "prompt": "Design screen WK-06 Job details for Jeeker (South African youth one-time job marketplace).\nTarget device: mobile, phone width 390px.\nColor palette: Canvas #F7F7F2, cobalt #2447E8 action buttons, near-black #182021 text, citrus #E3EF8D highlights.\nTop Navigation: Contextual top bar with '← Back to gigs', role category pill 'DJ & Sound', and 'Share gig' text button.\nHeader Section:\n- Job Title: 'DJ at a birthday party'\n- Poster: 'Posted by Lindiwe M. · Member since Oct 2025 · 100% completion rate'\n- Spots: Badge '2 places available' (Citrus tint #E3EF8D border/fill)\n- Timing: 'Saturday 12 Dec 2026 · 17:00 – 21:00 (4 hours)'\n- Location: 'Approximate area: Rosebank, Johannesburg' with explicit notice 'Exact address shared once hire is confirmed'. (No map pin or exact address).\nPay & Payment Terms:\n- Prominent card: 'R1,000' with label 'Your take-home pay on completion'.\n- Transparent fee disclaimer: 'Client pays R1,150 (includes 15% platform fee on top). Worker pay is never deducted.'\nRequirements & Expectations:\n- Checklist:\n  * 'Own DJ deck / controller (Pioneer DDJ or similar) with RCA/XLR outputs'\n  * 'Music curation: Amapiano, Deep House, Afrobeats, R&B hits'\n  * 'Arrive 30 mins before start for soundcheck'\n  * 'No alcohol consumption during gig'\nPrivate Travel Estimate Drawer/Summary (Unique feature):\n- Highlighted warm container with security lock icon:\n  * Headline: 'Private travel estimate'\n  * Subtitle: 'Only you can see this estimate'\n  * Calculation: 'Gautrain / Taxi estimate: ~R60 return fare'\n  * Calculation result: 'Estimated net: R940 after travel'\n  * Edit button: 'Adjust transport'\nFixed Bottom Action Bar:\n- Primary button: 'Review application' in solid cobalt #2447E8 (48px height, full-width).\n- Helper microcopy below button: 'Application is reviewed before sending. No auto-apply.'",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/363d5625cbae4ec7867e357d3e642cb3:download",
+        "name": "projects/13730198092916696104/files/363d5625cbae4ec7867e357d3e642cb3"
+      },
+      "title": "WK-06 Job details",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2250",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/e4303ffa3ebd43048df3e71fab9bd4b4:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/e4303ffa3ebd43048df3e71fab9bd4b4"
+      },
+      "id": "37baf0637ad545969e3a159db8b03f6a",
+      "name": "projects/13730198092916696104/screens/37baf0637ad545969e3a159db8b03f6a",
+      "prompt": "Design screen WK-05 Find work for Jeeker (South African youth-oriented one-time-job marketplace).\nTarget device: mobile, phone width 390px.\nColor palette: Warm white #F7F7F2 background, cobalt #2447E8 primary actions, near-black #182021 text, muted neutral border #E5E5DC, citrus #E3EF8D badge accents.\nHeader: Minimal top bar with lowercase wordmark 'jeeker', location selector button 'Johannesburg ▾', and notification icon.\nHero area: Natural warm heading 'Find your next gig' with concise subtitle 'Fair one-time jobs across Gauteng, paid on completion'.\nSearch & Filters: Clean search input 'Search by role, skill, or suburb' with search icon. Horizontal category filter chips: 'All', 'DJ', 'Cleaning', 'Events' with 'All' active in cobalt style.\nJob Feed (Key date/pay info immediately legible without images):\n1. Featured card: DJ at a birthday party\n- Title: 'DJ for 21st birthday party'\n- Client: Posted by Lindiwe\n- Location & Time: 'Rosebank · Sat 12 Dec · 17:00–21:00 (4 hrs)'\n- Pay: 'R1,000 fixed pay' in bold prominent text\n- Slots: '2 workers needed' pill\n- 'Suggested for you' tag with reason: 'Suggested based on your DJ profile sample'\n- Key specs: 'Own basic sound controller requested · Indoor venue'\n- Quick text button: 'View details'\n- Note: No save-heart icon!\n2. Second card: Clean an apartment\n- Title: 'End-of-lease apartment cleaning'\n- Client: Posted by Sipho\n- Location & Time: 'Melville · Sun 13 Dec · 09:00–12:00 (3 hrs)'\n- Pay: 'R350 fixed pay'\n- Slots: '1 worker needed'\n- Details: '2-bedroom flat, supplies provided on site'\n- Quick text button: 'View details'\n3. Third subtle listing snippet:\n- Title: 'Event runner & setup'\n- Location & Time: 'Braamfontein · Fri 18 Dec · 14:00–20:00'\n- Pay: 'R600 fixed pay'\nBottom Navigation Bar: 4 worker tabs with icons & text labels: 'Find work' (active cobalt), 'Applications', 'My work', 'Profile'. All buttons have clear text labels, 48px height touch targets, 14px card corners.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/99e7c17a2eca4f26a2a6ddf27c759bc3:download",
+        "name": "projects/13730198092916696104/files/99e7c17a2eca4f26a2a6ddf27c759bc3"
+      },
+      "title": "WK-05 Find work",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "3394",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/b125aeeb3d674d2b95e0568c76087cd3:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/b125aeeb3d674d2b95e0568c76087cd3"
+      },
+      "id": "70ed8a53e26a42248923a7b888e40a10",
+      "name": "projects/13730198092916696104/screens/70ed8a53e26a42248923a7b888e40a10",
+      "prompt": "Design screen SH-05 Worker profile for Jeeker (South African youth one-time job marketplace).\nTarget device: mobile, 390px width.\nColor palette: Warm light #F7F7F2 canvas, cobalt #2447E8, near-black #182021, citrus #E3EF8D accents.\nHeader:\n- Wordmark 'jeeker' with 'Owner preview' mode indicator pill ('You are previewing how clients see your profile' with 'Edit profile' text button).\nProfile Summary:\n- Clean human portrait photo or initials placeholder for 'Thando Mokoena'.\n- Location: 'Johannesburg, Gauteng'\n- Badge: 'New to Jeeker' pill with supportive note: 'Fresh profile with verified identity · No rating penalty applied'.\n- Bio: 'Creative DJ, sound technician and event assistant based in Jo'burg. Passionate about Afrobeats and Amapiano sets, dependable equipment and punctual setups.'\n- Crucial rule: NO follower counts, NO likes, NO public comments, NO invented 5-star rating scores, NO direct-message stranger button!\nCategory Navigation Tabs (One profile supports multiple categories):\n- Segmented pills: 'DJ' (active), 'Event setup', 'Cleaning'\nContent for active 'DJ' tab:\n- Skills tags: 'Pioneer Rekordbox', 'Live mixing', 'Soundcheck & PA setup', 'Amapiano & Afrobeats'\n- Captioned Portfolio Sample: Card showcasing past work:\n  * Work sample label: 'Live set at Maboneng Rooftop (Nov 2026)'\n  * Caption: '3-hour sunset Amapiano set, crowd of 120 guests. Brought own DDJ-FLX4 controller.'\n  * Audio link snippet: '30-minute demo mix linked'\n- Qualifications & Equipment:\n  * 'Self-declared qualification: Certificate in Audio Production, Soul Candi Institute (2024)'\n  * Status tag: 'Self-declared' (neutral badge with issuer details)\n  * Equipment declared: 'Pioneer DDJ-FLX4, Sennheiser HD25 headphones'\nBottom Navigation Bar: 4 worker tabs: 'Find work', 'Applications', 'My work', 'Profile' (active). Clear text labels, 48px touch targets.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/f90d1d99501447a99addbcf6f5db43c8:download",
+        "name": "projects/13730198092916696104/files/f90d1d99501447a99addbcf6f5db43c8"
+      },
+      "title": "SH-05 Worker profile",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "3072",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/351ad791659c4afca95ce3ca0a611b1f:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/351ad791659c4afca95ce3ca0a611b1f"
+      },
+      "id": "c55bbd8bfde94327b0f375a9f6d77462",
+      "name": "projects/13730198092916696104/screens/c55bbd8bfde94327b0f375a9f6d77462",
+      "prompt": "Design screen WK-07 Review application for Jeeker (South African youth one-time job marketplace).\nTarget device: mobile, 390px width.\nColor palette: #F7F7F2 canvas, cobalt #2447E8, citrus #E3EF8D highlights, near-black #182021.\nHeader: Top bar with '← Back to gig' and title 'Review your application'.\nGig Summary Header Card:\n- Role: 'DJ at a birthday party'\n- Client: 'Lindiwe M. · Rosebank'\n- Date & Pay: 'Sat 12 Dec · 17:00–21:00 · R1,000 fixed pay'\nStep 1: Relevant Evidence Selected:\n- Section title: 'Your DJ evidence attached' with 'Reorder / Change' link.\n- Attached item: 'Maboneng Rooftop 30-min mix (Amapiano & Deep House)'\n- Equipment checklist tagged: 'DDJ-FLX4 controller confirmed in your kit'\nStep 2: Short Statement to Client (Editable in-place):\n- Label: 'Short note to Lindiwe'\n- Text area with draft message: 'Hi Lindiwe, I have 3 years experience DJing 21st birthdays and private events in Joburg. I bring my own Pioneer controller and can arrive by 16:30 for soundcheck. Looking forward to keeping your dance floor alive!'\n- Discreet AI Assistance Tool:\n  * Box with subtle badge: 'Help me write'\n  * Shows transparent facts used: 'Facts used: Your DDJ-FLX4 gear, 3 years DJ experience, punctual soundcheck commitment.'\n  * Explicit note: 'AI suggestions only assist your drafting. Jeeker never silently submits or alters your applications.'\nStep 3: Verification & Terms:\n- Checkbox: 'I confirm I have the required DJ controller and can attend in Rosebank on Sat 12 Dec from 17:00 to 21:00.'\n- Disclosure: 'Payment of R1,000 is held in Jeeker escrow and released upon completion. Client pays 15% platform fee on top.'\nBottom Action Section:\n- Primary button: 'Send application' (solid cobalt #2447E8, 48px height).\n- Secondary text button: 'Save draft and exit'. All actions have text labels.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/46c022fe4ceb4794a96765b8d6257c6d:download",
+        "name": "projects/13730198092916696104/files/46c022fe4ceb4794a96765b8d6257c6d"
+      },
+      "title": "WK-07 Review application",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2090",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/37d39ff421b3441d989288bc545d4c2a:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/37d39ff421b3441d989288bc545d4c2a"
+      },
+      "id": "49d4817464fd4be8b3bc2c7698472a6e",
+      "name": "projects/13730198092916696104/screens/49d4817464fd4be8b3bc2c7698472a6e",
+      "prompt": "Design screen CL-06 Review applicants — swipe for Jeeker (South African youth one-time job marketplace).\nTarget device: mobile, 390px width.\nClient Perspective (Client mode):\nColor palette: Canvas #F7F7F2, cobalt #2447E8, citrus #E3EF8D accents, near-black #182021.\nHeader:\n- Wordmark 'jeeker' with 'Client Mode' indicator\n- Job title: 'DJ at a birthday party'\n- Date & Progress: 'Sat 12 Dec · Rosebank · 1 of 2 places filled' (Progress pill: 1/2 hired)\n- View mode switcher tabs: 'Cards' (active) / 'List'\nApplicant Card (Candidate 1 of 4):\n- Name: 'Thando Mokoena' · Johannesburg\n- Status badge: 'New to Jeeker' (no rating penalty, no fake stars, no suitability score percentage!)\n- AI Requirement Matching Note (Transparent, objective fact matching):\n  * Citrus tinted box: 'AI match note: Matches your DJ and Amapiano equipment requirements.'\n  * Clear caveat: 'Equipment ownership not confirmed — verify before hire.' (Strictly no suitability score).\n- Relevant Skills: 'Pioneer Rekordbox', 'Live mixing', 'Amapiano & Deep House'\n- Work Evidence Preview:\n  * Mini player/audio card: 'Maboneng Rooftop Live Set (30 mins)'\n  * Self-declared credential: 'Certificate in Audio Production (Soul Candi Institute)'\n  * Equipment stated: 'Pioneer DDJ-FLX4 controller, headphones'\nExplicit Text Action Controls (No mysterious icon-only gestures):\n- Three side-by-side action buttons:\n  * 'Pass' (muted gray button)\n  * 'Undo' (light outline button)\n  * 'Shortlist' (citrus/cobalt tint button)\nSeparated Confirmation Action:\n- Distinct, prominent action card/button at bottom:\n  * 'Review hire (Thando Mokoena)' in solid cobalt #2447E8\n  * Clear warning microcopy: 'Never swipe-to-hire. Tapping takes you to review terms and confirm spot 2 of 2.'\nBottom Navigation Bar: Client tabs with text labels: 'My hiring' (active), 'Updates', 'Profile'.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/d78ebe5e47d54182a8c549f1ec32cffa:download",
+        "name": "projects/13730198092916696104/files/d78ebe5e47d54182a8c549f1ec32cffa"
+      },
+      "title": "CL-06 Review applicants — swipe",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "figaro_agent",
+      "height": "2928",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/82f2d943ca6e491086fea4a50f45f30d:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/82f2d943ca6e491086fea4a50f45f30d"
+      },
+      "id": "39551248ac3f409bb0eb0f1c7fcbada1",
+      "name": "projects/13730198092916696104/screens/39551248ac3f409bb0eb0f1c7fcbada1",
+      "prompt": "Design screen WK-10 Booking and payment progress for Jeeker (South African youth one-time job marketplace).\nTarget device: mobile, 390px width.\nWorker Perspective:\nColor palette: Canvas #F7F7F2, cobalt #2447E8, citrus #E3EF8D highlights, near-black #182021.\nTop Header: '← Back to My work' with title 'Booking progress & payout'.\nBooking Header:\n- Gig Title: 'DJ at a birthday party'\n- Client: 'Lindiwe M. · Rosebank (area only — exact address hidden on completed booking for privacy)'\n- Date: 'Sat 12 Dec 2026 · 17:00–21:00'\nPayment Status Card:\n- Big clear status pill: 'Payout pending' (NOT 'Paid' — clear amber/citrus badge)\n- Agreed Worker Pay: 'R1,000'\n- Fee Transparency Note: 'Client pays 15% on top (R150). Your agreed R1,000 is never reduced by platform fees.'\n- Payout ETA: 'Standard bank release: Mon 14 Dec by 12:00'\nTimeline of Completion & Payment:\n- Step 1: 'Gig completed' · 12 Dec 21:00 (Marked by worker)\n- Step 2: 'Completion requested' · 12 Dec 21:05\n- Step 3: 'Client confirmed satisfaction' · 12 Dec 21:12\n- Step 4: 'Client payment collected to escrow' · 12 Dec 21:20\n- Step 5: 'Payout processing to Capitec Bank (***402)' · In progress (Estimated release 14 Dec)\nWork Evidence & Profile Privacy Toggle:\n- Card with toggle switch: 'Show this gig in your public portfolio'\n- Subtitle: 'Clients can see you completed a DJ gig in Rosebank. Client name and private details remain confidential.' (Toggle: ON)\nSupport & Help:\n- Button: 'Get payment help' (outline secondary button with clear text label)\n- Reassurance microcopy: 'Jeeker payment guarantee protects your full R1,000 agreed wage.'\nBottom Navigation Bar: 4 worker tabs: 'Find work', 'Applications', 'My work' (active cobalt), 'Profile'. All buttons 48px height, text labels.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/271387b3487a43c5994453184c4a76f2:download",
+        "name": "projects/13730198092916696104/files/271387b3487a43c5994453184c4a76f2"
+      },
+      "title": "WK-10 Booking and payment progress",
+      "width": "780"
+    }
+  ],
+  "generatedText": [
+    {
+      "text": "Here is the complete six-screen cohesive mobile design family for **Jeeker**, the South African youth-oriented one-time-job marketplace.\n\n### Visual & System Foundation\n- **Palette**: Warm light canvas (`#F7F7F2`), confident action cobalt (`#2447E8`), restrained citrus accent (`#E3EF8D`), near-black editorial typography (`#182021`), and clean neutral borders (`#E5E5DC`).\n- **Typography & Scale**: Bold compact Plus Jakarta Sans for titles and headlines, legible DM Sans body text with 16px base font size, and 48px touch targets.\n- **Tone & Product Truth**: Mature, human, and transparent. No gamified hearts, no direct stranger DM spam, no corporate vanity scores, and no fake 5-star ratings for newcomers.\n\n---\n\n### Delivered Screens (All 390px Mobile)\n\n1. **WK-05 Find work**\n   - Understated lowercase `jeeker` wordmark with Johannesburg location picker.\n   - Natural heading *\"Find your next gig\"* with immediate category chips (All, DJ, Cleaning, Events).\n   - High-priority cards with legible pay and dates: **DJ at a birthday party** (Rosebank, Sat 12 Dec, 17:00–21:00, R1,000 fixed pay, 2 places needed) with a transparent *\"Suggested based on your DJ profile sample\"* reason, followed by **End-of-lease apartment cleaning** (Melville, Sun 13 Dec, R350).\n   - Standard 4-tab worker bottom bar (*Find work*, *Applications*, *My work*, *Profile*).\n\n2. **WK-06 Job details**\n   - Contextual navigation back to gigs, category tag `DJ & Sound`, and share button.\n   - Key specifications with spot count badge (*2 places available*) and client poster info (Lindiwe M.).\n   - Explicit approximate area notice (*Rosebank, Johannesburg — exact address shared once hire is confirmed*).\n   - Clear earnings breakdown: R1,000 take-home pay with 15% platform fee transparency note.\n   - **Private Travel Estimate Drawer Summary**: Private lock badge showing estimated return transit fare (~R60) calculating net earnings (~R940) visible only to the worker.\n   - Sticky primary action: *\"Review application\"*.\n\n3. **SH-05 Worker profile**\n   - Top owner preview banner (*\"You are previewing how clients see your profile\"*) with edit action.\n   - Thando Mokoena identity card with SA ID verified badge and supportive *\"New to Jeeker · No prior rating required\"* status.\n   - Multi-category segmented tabs (*DJ*, *Event setup*, *Cleaning*) proving one profile supports diverse skills.\n   - Concrete portfolio evidence: captioned *Live set at Maboneng Rooftop (Nov 2026)* with an audio demo mix preview.\n   - Transparent qualifications and declared gear (*Self-declared Certificate from Soul Candi Institute; Pioneer DDJ-FLX4 kit*).\n\n4. **WK-07 Review application**\n   - 3-step structured review without leaving the screen.\n   - Selected evidence and equipment checklist attached.\n   - Editable note to Lindiwe with a discreet **Jeeker Draft Assistant** (\"Help me write\") explicitly declaring the facts used and stating that AI never auto-applies or silently alters text.\n   - Escrow terms confirmation checkbox and full-width *\"Send application\"* action.\n\n5. **CL-06 Review applicants — swipe**\n   - Client mode header showing spot progress (*1 of 2 places filled*) with Cards / List toggle.\n   - Objective AI Requirement Match note (*\"Matches your DJ and equipment requirements — Equipment ownership not confirmed\"*) with zero opaque match percentages.\n   - Candidate portfolio snippet with self-declared credentials and gear list.\n   - Standard text-labeled review actions (*Pass*, *Undo*, *Shortlist*), paired with a dedicated separated *\"Review hire (Thando Mokoena)\"* button to enforce conscious hiring over swipe-to-hire.\n   - Dedicated client bottom navigation (*My hiring*, *Updates*, *Profile*).\n\n6. **WK-10 Booking and payment progress**\n   - Completed gig header with address privacy protection retained.\n   - Clear status card highlighting **\"Payout pending\"** (never falsely labeled as \"Paid\" while Capitec release is processing).\n   - Full 5-stage transparent timeline from completion request through client sign-off to escrow release.\n   - Public portfolio toggle giving the worker agency over showcasing completed work.\n   - Outlined *\"Get payment help\"* button backed by Jeeker's payment guarantee."
+    },
+    {
+      "suggestion": "Would you like an empty/first-time state for WK-05 Find work?"
+    },
+    {
+      "suggestion": "Should we design the List view alternative for CL-06 Review applicants?"
+    },
+    {
+      "suggestion": "Would you like to explore the client hire confirmation modal for spot 2 of 2?"
+    }
+  ]
+}
