@@ -1,0 +1,317 @@
+# Pseudocode
+
+## Posting and applying
+
+A job is the listing and a booking is one hire on it, so a job that needs three waiters has three bookings. All of this logic runs in the API, never on the phone.
+
+| Record | Statuses |
+| --- | --- |
+| Job | IN_REVIEW, OPEN, FILLED, COMPLETED, CANCELLED, EXPIRED |
+| Application | PENDING, HIRED, REJECTED, WITHDRAWN |
+| Booking | AWAITING_PAYMENT, FUNDED, MARKED_DONE, COMPLETED, DISPUTED, REFUNDED, CANCELLED |
+
+```
+function postJob(clientId, input):
+    client = users.get(clientId)
+    require can(client, "jobs.post", none)             // client type, level 2
+    category = categories.get(input.categoryId)
+    require category.isActive
+    require input has title, description, startsAt, location, price, workersNeeded
+    require input.startsAt > now
+
+    job = jobs.create({ ...input, clientId, status: OPEN })
+
+    if category.needsReview or containsFlaggedWords(input):
+        job.status = IN_REVIEW                         // "Other" and risky posts
+        notifyAdmins(job)
+    else:
+        notifyWorkersNear(job)                         // offering this category, in range
+    return job
+```
+
+```
+function applyToJob(workerId, jobId, note):
+    job = jobs.get(jobId)
+    require job.status == OPEN and job.acceptingApplications
+    require workerId != job.clientId
+    require not applications.exists(jobId, workerId)   // one application each
+    require can(users.get(workerId), "applications.create", job)   // level 2 and not blocked
+
+    offering = offerings.get(workerId, job.categoryId) // the profile for this category
+    require offering exists
+    for each requirement in job.category.requirements: // e.g. a lifeguard certificate
+        require offering.hasApproved(requirement)
+
+    application = applications.create({ jobId, workerId, note, status: PENDING })
+
+    if applications.count(jobId) >= job.applicantCap:  // FR-09
+        job.acceptingApplications = false
+    notify(job.clientId, "New applicant")
+    return application
+```
+
+The application stores no CV. The client's applicant list is built from each worker's offering for that category.
+
+## Hiring and escrow
+
+A hire becomes real only when the payment provider confirms the money, not when the client taps Hire. The app is never trusted to say that a payment succeeded.
+
+```
+function hireWorker(clientId, applicationId):
+    application = applications.get(applicationId)
+    job = jobs.get(application.jobId)
+    require job.clientId == clientId
+    require job.status == OPEN
+    require application.status == PENDING
+    require bookings.countActive(job.id) < job.workersNeeded
+
+    fee = round(job.price * PLATFORM_FEE_RATE)
+    booking = bookings.create({
+        jobId: job.id, clientId, workerId: application.workerId,
+        price: job.price, fee,
+        status: AWAITING_PAYMENT,
+        expiresAt: now + PAYMENT_WINDOW })
+
+    checkout = paymentProvider.startCharge({
+        amount: job.price + fee,
+        reference: booking.id })                       // same reference on retry, so no double charge
+    return checkout.url                                // the client pays on the provider's page
+```
+
+```
+function onPaymentMessage(event):                      // called by the provider, not by the app
+    require signatureIsValid(event)
+    if ledger.has(event.id): return                    // already handled
+    booking = bookings.get(event.reference)
+
+    if event.type == CHARGE_SUCCEEDED and booking.status == AWAITING_PAYMENT:
+        in one database transaction:
+            ledger.record(event.id, HOLD, booking.id, event.amount)
+            booking.status = FUNDED
+            application.status = HIRED
+            if bookings.countActive(job.id) == job.workersNeeded:
+                job.status = FILLED
+                reject every other PENDING application
+        revealAddressAndContact(booking)               // NFR-08: only now
+        notify(worker, "You are hired")
+        notify(client, "Payment is held until the job is done")
+
+    if event.type == CHARGE_FAILED:
+        booking.status = CANCELLED                     // the job stays OPEN
+```
+
+```
+scheduled every 5 minutes: expireUnpaidBookings()
+    for each booking where status == AWAITING_PAYMENT and expiresAt < now:
+        booking.status = CANCELLED                     // the worker is free for other jobs
+```
+
+PLATFORM_FEE_RATE is 0.15 for now. The client pays the fee on top of the job price, so the worker receives the full price. job.applicantCap is set by the client when posting.
+
+## Completion, payout and disputes
+
+A full payout to the worker goes through one function, `releasePayout`, whether the client confirms, the timer runs out or an admin decides.
+
+```
+function markDone(workerId, bookingId, proofMedia):
+    booking = bookings.get(bookingId)
+    require booking.workerId == workerId
+    require booking.status == FUNDED
+    require now >= booking.job.startsAt                // cannot finish before it starts
+    booking.status = MARKED_DONE
+    booking.proof = proofMedia                         // optional photos
+    booking.autoReleaseAt = now + AUTO_RELEASE_WINDOW
+    notify(client, "Confirm the job is done")
+
+function confirmDone(clientId, bookingId):
+    booking = bookings.get(bookingId)
+    require booking.clientId == clientId
+    require booking.status == MARKED_DONE
+    releasePayout(booking)
+```
+
+```
+function releasePayout(booking):
+    in one database transaction, with the booking locked:
+        require booking.status in [MARKED_DONE, DISPUTED]   // checked again inside the lock
+        booking.status = COMPLETED
+        ledger.record(newId(), RELEASE, booking.id, booking.price)
+        ledger.record(newId(), FEE, booking.id, booking.fee)
+
+    paymentProvider.transfer({
+        to: booking.worker.payoutAccount,
+        amount: booking.price,
+        reference: "payout-" + booking.id })           // a retry cannot pay twice
+
+    if every booking on the job is COMPLETED:
+        job.status = COMPLETED
+    openReviewWindow(booking)
+    notify(worker, "You have been paid")
+
+scheduled every hour: autoRelease()                   // FR-16
+    for each booking where status == MARKED_DONE and autoReleaseAt < now:
+        releasePayout(booking)
+```
+
+```
+function raiseDispute(userId, bookingId, reason, evidence):
+    booking = bookings.get(bookingId)
+    require userId in [booking.clientId, booking.workerId]
+    require booking.status in [FUNDED, MARKED_DONE]
+    booking.status = DISPUTED                          // this stops the automatic release
+    disputes.create({ bookingId, raisedBy: userId, reason, evidence, status: OPEN })
+    notifyAdmins(booking)
+
+function resolveDispute(adminId, disputeId, decision): // RELEASE, REFUND or SPLIT
+    require can(users.get(adminId), "admin.disputes.resolve", dispute)
+    booking = disputes.get(disputeId).booking
+    if decision.type == RELEASE: releasePayout(booking)
+    if decision.type == REFUND:  refund(booking, booking.price + booking.fee)
+    if decision.type == SPLIT:   refund(booking, decision.clientAmount)
+                                 payWorker(booking, decision.workerAmount)
+    auditLog.record(adminId, disputeId, decision)
+```
+
+```
+function cancelBooking(userId, bookingId):
+    booking = bookings.get(bookingId)
+    require userId in [booking.clientId, booking.workerId]
+    require booking.status == FUNDED
+    hoursLeft = hoursBetween(now, booking.job.startsAt)
+    amountBack = cancellationPolicy(cancelledBy: userId, hoursLeft, booking.price + booking.fee)
+
+    refund(booking, amountBack)                        // the rest goes to the other side
+    booking.status = REFUNDED
+    if userId == booking.workerId:
+        job.status = OPEN                              // the client can hire someone else
+        offerings.addCancellation(userId, job.categoryId)   // shown on the profile
+
+function refund(booking, amount):
+    ledger.record(newId(), REFUND, booking.id, amount)
+    paymentProvider.refund({ reference: booking.id, amount })
+    if booking.status == DISPUTED: booking.status = REFUNDED
+```
+
+```
+function cancellationPolicy(cancelledBy, hoursLeft, price):   // price = job price plus fee; returns the client's refund
+    if cancelledBy is the worker: return price          // always a full refund
+    if hoursLeft > 24: return price
+    if hoursLeft > 2:  return price * 0.75               // the worker receives 25%
+    return price * 0.50                                  // the worker receives 50%
+
+// Checked before this is called:
+//   a full refund within 10 minutes of paying
+//   a full refund after a death or hospitalisation
+//   hoursLeft counts from the original start time if the client rescheduled inside 24 hours
+```
+
+These numbers mirror the draft in `docs/cancellation-policy.md` and change with it. The refund is a share of everything the client paid, fee included. The worker receives the matching share of the job price, and Jeeker keeps its 15% on that share only.
+
+## Reviews and profile stats
+
+A worker never writes their track record. It is computed from completed bookings and published reviews, per category.
+
+```
+function submitReview(authorId, bookingId, stars, comment):
+    booking = bookings.get(bookingId)
+    require booking.status == COMPLETED
+    require authorId in [booking.clientId, booking.workerId]
+    require now < booking.reviewWindowEndsAt
+    require not reviews.exists(bookingId, authorId)
+
+    reviews.create({
+        bookingId, authorId,
+        subjectId: the other person on the booking,
+        categoryId: booking.job.categoryId,
+        stars, comment,
+        visible: false })                              // hidden until both sides are in
+
+    if reviews.count(bookingId) == 2:
+        publishReviews(bookingId)
+
+scheduled daily: closeReviewWindows()
+    for each booking where reviewWindowEndsAt < now and reviews are unpublished:
+        publishReviews(booking.id)                     // one-sided reviews still count
+```
+
+```
+function publishReviews(bookingId):
+    for each review on the booking:
+        review.visible = true
+        recalculateStats(review.subjectId, review.categoryId)
+
+function recalculateStats(userId, categoryId):
+    offering = offerings.get(userId, categoryId)
+    offering.jobsCompleted = count of COMPLETED bookings for userId in categoryId
+    offering.rating        = average stars of visible reviews for userId in categoryId
+    offering.cancellations = count of bookings userId cancelled in categoryId
+```
+
+```
+function buildProfile(workerId, viewerId):
+    worker = users.get(workerId)
+    profile = {
+        firstName: worker.firstName,
+        photo: worker.photo,
+        badges: [ idVerified, approved certificates ],
+        offerings: for each active offering of the worker: {
+            category, rate, areaServed, availability,
+            media,                                     // photos and clips of past work
+            jobsCompleted, rating, cancellations,
+            recentReviews: latest visible reviews in this category } }
+
+    if bookings.existsFunded(viewerId, workerId):      // hired by this viewer
+        profile.surname = worker.surname
+        profile.phone = worker.phone
+    return profile
+```
+
+Revealing both reviews together stops one side from holding a rating hostage or retaliating.
+
+## AI matching
+
+Scoring is plain arithmetic on job-related fields. The language model only writes the reason and drafts the note, and it never decides anything.
+
+```
+function scoreMatch(offering, job):                      // 0 to 1, needs no AI model
+    if offering.categoryId != job.categoryId: return 0
+    if not offering.hasApprovedAll(job.category.requirements): return 0
+    if distance(offering.areaServed, job.location) > offering.maxDistance: return 0
+    if not offering.isAvailable(job.startsAt): return 0
+
+    score  = 0.35 * closeness(offering, job)             // nearer is better
+    score += 0.30 * ratingOrCategoryAverage(offering)    // a new worker gets the category average
+    score += 0.20 * experience(offering.jobsCompleted)   // flattens out after a few jobs
+    score += 0.15 * reliability(offering.cancellations)
+    return score
+    // never used: photo, name, gender, age (NFR-12)
+```
+
+```
+function recommendJobs(workerId):                        // FR-24
+    jobs = OPEN jobs in every category the worker offers, within range
+    ranked = sort jobs by scoreMatch(the worker's offering for that category, job), highest first
+    for each of the first 20: job.reason = explain(offering, job)
+    return ranked
+
+function rankApplicants(clientId, jobId):                // FR-26
+    job = jobs.get(jobId)
+    require job.clientId == clientId
+    ranked = sort PENDING applications by scoreMatch(applicant's offering, job), highest first
+    if a newcomer applied: keep at least one newcomer in the first five
+    for each applicant: applicant.reason = explain(offering, job)
+    return ranked                                        // shown as swipe cards or a compact list
+```
+
+```
+function explain(offering, job):
+    facts = { distanceKm, rating, jobsCompleted, certificates, availability }   // no name, no photo
+    try:   return languageModel.write("One sentence on why this is a fit", facts)
+    catch: return "{jobsCompleted} jobs done, rated {rating}, {distanceKm} km away"   // NFR-13
+
+function draftNote(workerId, jobId):                     // FR-25
+    draft = languageModel.write("A short, honest note for this job", offering facts, job.description)
+    return draft                                         // the worker edits and sends it (FR-27)
+```
+
+The four weights are starting points to tune once real hires exist. Nothing here applies, hires or rejects without a person tapping.

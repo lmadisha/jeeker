@@ -1,0 +1,259 @@
+# Jeeker: API contract
+
+> **Needs an update before sprint 1.** This tab was written when the database was Supabase. The database is now plain PostgreSQL that only the API talks to (see `decisions.md`). So the Supabase token in the conventions, the sentence saying the app reads the database directly, and the whole "Straight to Supabase" section no longer hold. Browsing jobs, reading profiles, chat, uploads, push registration, blocking and sign-in each need an API endpoint or a provider adapter instead. The 37 endpoints below are unchanged.
+
+The API has 37 endpoints. It handles every action that moves money, changes a hire or calls the AI model, and the app does everything else straight against Supabase.
+
+## Conventions
+
+Every request carries the user's Supabase token, and every request that creates something or moves money carries a retry key.
+
+| Topic | Rule |
+| --- | --- |
+| Base path | `/v1`, JSON over HTTPS |
+| Who is calling | `Authorization: Bearer <Supabase access token>`. The API reads the user id from the token and never from the request body |
+| Safe retries | `Idempotency-Key: <uuid>` on every `POST`. The same key returns the first response again, so a retry on a weak connection cannot apply, hire or pay twice |
+| Money | Whole cents plus a currency code, as in the database |
+| Time | ISO 8601 in UTC |
+| Paging | `?cursor=` and `?limit=`, 20 by default and 50 at most |
+| Errors | An HTTP status plus one JSON shape, shown below |
+
+```json
+{
+  "error": {
+    "code": "applications_closed",
+    "message": "This job is no longer taking applications.",
+    "details": { "job_id": "b6f1..." }
+  }
+}
+```
+
+The app shows `message` to the user and decides what to do from `code`.
+
+## Jobs and applying
+
+Eight endpoints cover a job from posting to a shortlist. Browsing jobs is not here, because the app reads open jobs straight from Supabase.
+
+| Endpoint | Who | What it does | Requirement |
+| --- | --- | --- | --- |
+| `POST /v1/jobs` | Client | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review` | FR-05, FR-09 |
+| `PATCH /v1/jobs/{id}` | Client | Edits a job that has no funded booking yet | FR-05 |
+| `POST /v1/jobs/{id}/cancel` | Client | Cancels a job that has no funded booking. Nothing was charged, so nothing is refunded | FR-17 |
+| `POST /v1/jobs/{id}/applications` | Worker | Applies with the worker's profile for that category and an optional note | FR-08 |
+| `POST /v1/applications/{id}/withdraw` | Worker | Withdraws an application that has not been hired | FR-08 |
+| `GET /v1/jobs/{id}/applicants` | Client | Lists applicants ranked by fit, each with a one-line reason and a profile card. Feeds both the swipe view and the compact list | FR-10, FR-26 |
+| `POST /v1/applications/{id}/shortlist` | Client | Adds an applicant to the shortlist or removes them. A swipe right calls this | FR-10 |
+| `POST /v1/applications/{id}/reject` | Client | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this | FR-10, FR-27 |
+
+A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
+
+## Hiring, payment and completion
+
+Eight endpoints move a booking through its states. None of them reports that a payment succeeded, because only the payment provider's message can do that.
+
+| Endpoint | Who | What it does | Requirement |
+| --- | --- | --- | --- |
+| `POST /v1/applications/{id}/hire` | Client | Creates a booking that awaits payment and returns the amounts and a checkout link | FR-14 |
+| `GET /v1/bookings/{id}` | Client or worker | Returns the booking and its status. Once funded, it also returns the address and the other person's contact details | FR-14, FR-21 |
+| `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits | FR-17 |
+| `POST /v1/bookings/{id}/cancel` | Client or worker | Cancels a funded booking and applies the policy | FR-17 |
+| `POST /v1/bookings/{id}/mark-done` | Worker | Marks the job done, with optional photos, and starts the release timer | FR-15 |
+| `POST /v1/bookings/{id}/confirm` | Client | Confirms the job and releases the payout | FR-15 |
+| `POST /v1/bookings/{id}/dispute` | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout | FR-18 |
+| `POST /v1/bookings/{id}/review` | Client or worker | Submits stars and a comment, hidden until both sides have reviewed | FR-19 |
+
+**Hiring on a R1,000 job.** The client pays R1,150 and the worker will receive R1,000.
+
+```json
+POST /v1/applications/7c2e.../hire
+Idempotency-Key: 0b9d6c1e-...
+
+201 Created
+{
+  "booking": {
+    "id": "e41a...",
+    "status": "awaiting_payment",
+    "price_cents": 100000,
+    "fee_cents": 15000,
+    "total_cents": 115000,
+    "currency": "ZAR",
+    "expires_at": "2026-11-10T15:30:00Z"
+  },
+  "checkout_url": "https://..."
+}
+```
+
+**Cancellation quote for the same booking, 20 hours before the start.** The client gets back 75% of what they paid.
+
+```json
+GET /v1/bookings/e41a.../cancellation-quote
+
+200 OK
+{
+  "cancelled_by": "client",
+  "hours_left": 20,
+  "rule": "between_24h_and_2h",
+  "refund_cents": 86250,
+  "worker_receives_cents": 25000,
+  "platform_keeps_cents": 3750,
+  "currency": "ZAR"
+}
+```
+
+The three amounts add up to the R1,150 paid: R862.50 back to the client, R250 to the worker and R37.50 to Jeeker.
+
+## Account, AI matching and reports
+
+Four endpoints cover what a user needs outside a job. The two AI endpoints only suggest, and neither applies, hires or rejects.
+
+| Endpoint | Who | What it does | Requirement |
+| --- | --- | --- | --- |
+| `POST /v1/me/payout-account` | Worker | Sends bank details to the payment provider and stores only the token it returns | FR-15 |
+| `GET /v1/recommendations/jobs` | Worker | Lists open jobs across all the worker's categories, ranked by fit, each with a one-line reason | FR-24 |
+| `POST /v1/jobs/{id}/draft-note` | Worker | Returns a suggested note for an application. Nothing is sent until the worker applies | FR-25, FR-27 |
+| `POST /v1/reports` | Any user | Reports a user or a job to the admins | FR-20 |
+
+Bank details pass through the API on their way to the provider and are never written to the database or the logs.
+
+## Admin and system
+
+Six endpoints are for admins and five are called by machines, not people.
+
+| Endpoint | Who | What it does | Requirement |
+| --- | --- | --- | --- |
+| `POST /v1/admin/verifications/{id}/decision` | Admin | Approves or rejects an ID document | FR-02 |
+| `POST /v1/admin/certificates/{id}/decision` | Admin | Approves or rejects a certificate | FR-04 |
+| `POST /v1/admin/jobs/{id}/decision` | Admin | Releases or removes a job held for review | FR-23 |
+| `POST /v1/admin/disputes/{id}/resolve` | Admin | Releases the payout, refunds the client or splits the amount | FR-18 |
+| `POST /v1/admin/users/{id}/suspend` | Admin | Suspends or restores an account | FR-23 |
+| `PUT /v1/admin/categories/{id}` | Admin | Creates or edits a category and its requirements | FR-23 |
+| `POST /v1/webhooks/payments` | Payment provider | Reports a charge, transfer or refund. The API checks the provider's signature before trusting it | FR-14 |
+| `POST /v1/tasks/expire-unpaid` | Scheduler, every 5 minutes | Cancels bookings that were never paid | FR-14 |
+| `POST /v1/tasks/auto-release` | Scheduler, hourly | Releases payouts whose timer has run out | FR-16 |
+| `POST /v1/tasks/close-review-windows` | Scheduler, daily | Publishes one-sided reviews | FR-19 |
+| `POST /v1/tasks/reconcile` | Scheduler, daily | Compares the ledger with the provider's records and alerts on any difference | NFR-06 |
+
+The four task endpoints accept only the scheduler's service identity. Every admin call is written to the audit log.
+
+## Roles and permissions
+
+Six endpoints let a user see their own access and let admins manage accounts and each other's levels.
+
+| Endpoint | Who | What it does | Requirement |
+| --- | --- | --- | --- |
+| `GET /v1/me` | Any signed-in user | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show | FR-01 |
+| `POST /v1/me/roles` | Any signed-in user | Adds or drops the client or worker type | FR-01 |
+| `GET /v1/admin/users/{id}` | Support and above | Returns a user's account, level and history | FR-23 |
+| `PUT /v1/admin/users/{id}/admin-level` | Super admin | Grants, changes or removes an admin level | FR-23 |
+| `POST /v1/admin/reports/{id}/decision` | Moderator | Acts on a report or dismisses it | FR-20 |
+| `GET /v1/admin/audit-log` | Super admin | Returns admin actions and money movements in order | NFR-08 |
+
+**What a verified user who is both client and worker gets back.** The permission list is shortened here.
+
+```json
+GET /v1/me
+
+200 OK
+{
+  "id": "9f3c...",
+  "types": ["client", "worker"],
+  "level": 2,
+  "admin_level": null,
+  "suspended": false,
+  "permissions": {
+    "jobs.post": "own",
+    "bookings.hire": "own",
+    "applications.create": "yes",
+    "payouts.receive": "no"
+  }
+}
+```
+
+The app hides what this list refuses, but the API checks again on every request.
+
+## Access by endpoint
+
+Every endpoint needs exactly one permission. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller.
+
+| Endpoint | User type | Minimum level | Permission |
+| --- | --- | --- | --- |
+| `POST /v1/jobs` | Client | 2 Verified | `jobs.post` |
+| `PATCH /v1/jobs/{id}` | Client | 2 Verified | `jobs.post` |
+| `POST /v1/jobs/{id}/cancel` | Client | 2 Verified | `jobs.post` |
+| `POST /v1/jobs/{id}/applications` | Worker | 2 Verified | `applications.create` |
+| `POST /v1/applications/{id}/withdraw` | Worker | 2 Verified | `applications.withdraw` |
+| `GET /v1/jobs/{id}/applicants` | Client | 2 Verified | `applicants.review` |
+| `POST /v1/applications/{id}/shortlist` | Client | 2 Verified | `applicants.review` |
+| `POST /v1/applications/{id}/reject` | Client | 2 Verified | `applicants.review` |
+| `POST /v1/applications/{id}/hire` | Client | 2 Verified | `bookings.hire` |
+| `GET /v1/bookings/{id}` | Client or worker | 2 Verified | `bookings.view` |
+| `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | 2 Verified | `bookings.cancel` |
+| `POST /v1/bookings/{id}/cancel` | Client or worker | 2 Verified | `bookings.cancel` |
+| `POST /v1/bookings/{id}/mark-done` | Worker | 2 Verified | `bookings.mark_done` |
+| `POST /v1/bookings/{id}/confirm` | Client | 2 Verified | `bookings.confirm` |
+| `POST /v1/bookings/{id}/dispute` | Client or worker | 2 Verified | `disputes.raise` |
+| `POST /v1/bookings/{id}/review` | Client or worker | 2 Verified | `reviews.create` |
+| `POST /v1/me/payout-account` | Worker | 2 Verified | `payout_account.manage` |
+| `GET /v1/recommendations/jobs` | Worker | 1 Registered | `recommendations.view` |
+| `POST /v1/jobs/{id}/draft-note` | Worker | 2 Verified | `applications.create` |
+| `POST /v1/reports` | Client or worker | 1 Registered | `reports.create` |
+| `GET /v1/me` | Any signed-in user | 1 Registered | `account.manage` |
+| `POST /v1/me/roles` | Client or worker | 1 Registered | `roles.switch` |
+| `GET /v1/admin/users/{id}` | Admin | Support | `admin.users.view` |
+| `PUT /v1/admin/users/{id}/admin-level` | Admin | Super admin | `admin.levels.assign` |
+| `POST /v1/admin/reports/{id}/decision` | Admin | Moderator | `admin.reports.decide` |
+| `GET /v1/admin/audit-log` | Admin | Super admin | `admin.audit.view` |
+| `POST /v1/admin/verifications/{id}/decision` | Admin | Moderator | `admin.verifications.decide` |
+| `POST /v1/admin/certificates/{id}/decision` | Admin | Moderator | `admin.certificates.decide` |
+| `POST /v1/admin/jobs/{id}/decision` | Admin | Moderator | `admin.jobs.decide` |
+| `POST /v1/admin/disputes/{id}/resolve` | Admin | Finance | `admin.disputes.resolve` |
+| `POST /v1/admin/users/{id}/suspend` | Admin | Moderator | `admin.users.suspend` |
+| `PUT /v1/admin/categories/{id}` | Admin | Super admin | `admin.categories.manage` |
+| `POST /v1/webhooks/payments` | Payment provider | Valid signature | None |
+| `POST /v1/tasks/expire-unpaid` | Scheduler | Service identity | None |
+| `POST /v1/tasks/auto-release` | Scheduler | Service identity | None |
+| `POST /v1/tasks/close-review-windows` | Scheduler | Service identity | None |
+| `POST /v1/tasks/reconcile` | Scheduler | Service identity | None |
+
+A super admin passes every admin check. The payout itself has no endpoint: the API sends it once the worker reaches level 3.
+
+## Errors
+
+The app must handle 15 error codes. Four of the five codes with status 409 mean the record changed before the request arrived, so the app should refresh and not retry. The fifth, a retry key conflict, is a bug in the app.
+
+| Code | Status | When it happens |
+| --- | --- | --- |
+| `unauthenticated` | 401 | The token is missing or expired |
+| `forbidden` | 403 | The job, application or booking belongs to someone else |
+| `id_not_verified` | 403 | The user has not passed the ID check that the action needs |
+| `blocked` | 403 | One of the two users has blocked the other |
+| `account_suspended` | 403 | The account is suspended |
+| `not_found` | 404 | The record does not exist, or the user may not see it |
+| `validation_failed` | 422 | A field is missing or invalid. `details` names the field |
+| `requirement_missing` | 422 | The category needs a certificate the worker has not had approved |
+| `already_applied` | 409 | The worker has already applied to this job |
+| `applications_closed` | 409 | The applicant cap was reached |
+| `job_not_open` | 409 | The job was filled, cancelled or expired |
+| `invalid_state` | 409 | The booking is not in the status this action needs |
+| `idempotency_conflict` | 409 | The same retry key was sent with a different request |
+| `rate_limited` | 429 | Too many requests. The response says when to try again |
+| permission_denied | 403 | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
+
+A failed card payment is not an API error. The provider's page shows it, and the booking lapses when its payment window ends.
+
+## Straight to Supabase
+
+Reading, chatting and uploading skip the API, which saves a network hop on slow connections and keeps the API small.
+
+| What the app does | How |
+| --- | --- |
+| Sign in with a phone number and one-time PIN | Supabase Auth |
+| Browse and filter open jobs by distance, category and date | A database function over a view that leaves out the address |
+| Read profiles, offerings and published reviews | Views that expose only the public columns |
+| List the user's own applications and bookings | The tables, under row-level security |
+| Chat | The `messages` table with Supabase Realtime |
+| Upload photos, clips, certificates and ID documents | Supabase Storage, then a row in the matching table |
+| Edit the user's own profile and offerings | The tables, with column privileges that block the derived numbers and the verification flags |
+| Block a user, or register a phone for push | The `blocks` and `device_tokens` tables |
+
+**Not specified yet:** rescheduling a booking, hiring several workers on one job, instant booking and rehiring a past worker. Each needs its own endpoints, and rescheduling also needs two new booking columns.
