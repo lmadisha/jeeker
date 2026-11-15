@@ -23,6 +23,8 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11 | Web and mobile release together. `apps/web` exists from the start | Founder's plan |
 | 2026-11 | Monorepo with pnpm workspaces | One place for shared types and the permission matrix |
 | 2026-11 | Work in two-week sprints, 0 to 12, with a walking skeleton first | See docs/roadmap.md |
+| 2026-11 | Git workflow matches lifeguard-app: issue, Backlog, branch from `develop`, PR into `develop`, hooks block `main` and `develop` | One workflow across projects. See business-decisions.md |
+| 2026-11 | `document-maintainer` skill, `CHANGELOG.md` and `docs/business-decisions.md` keep docs current | Docs ship in the same commit as the change |
 
 ## Open
 

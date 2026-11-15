@@ -12,3 +12,6 @@ coverage/
 .turbo/
 database/schema/*.tmp
 .claude/settings.local.json
+
+# Graphify output (local only)
+graphify-out/

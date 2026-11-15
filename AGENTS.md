@@ -103,23 +103,63 @@ One task is one vertical slice: screen, endpoint and database together. A screen
 3. Write the tests from the acceptance steps before the implementation.
 4. Implement the smallest change that passes.
 5. Run the tests for the files you touched, then types and lint.
-6. If behaviour changed, update the matching file in `docs/` in the same pull request.
-7. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason.
+6. If behaviour changed, run the `document-maintainer` skill and update the matching docs in the same pull request.
+7. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason. If it affects the app or how it is built, also add it to `docs/business-decisions.md`.
 
 Stop and ask when a requirement is missing, two docs disagree, or the task needs a decision listed as open.
 
-## Git rules
+## GitHub issue, backlog, branch and PR workflow
 
-- `main` is always releasable. Never commit to it directly.
-- One branch per task, branched from `main`: `feat/s3-hire-checkout`, `fix/payout-retry`, `chore/ci-cache`. The `s3` is the sprint.
-- A branch lives three days at most. If it is bigger than that, split the task.
-- Commits follow Conventional Commits: `feat(api): add cancellation quote endpoint (FR-17)`.
-- One logical change per commit. Include the requirement ID when there is one.
-- Rebase on `main` before opening a pull request. Never force-push a branch someone else has pulled.
-- A pull request changes under 400 lines where possible, has one reviewer, and is squash-merged.
-- One migration per pull request. Never edit a migration that has been merged; write a new one.
-- Never commit `.env` files, keys, build output or generated files.
+Every implementation is tied to a GitHub issue and follows this sequence. The steps are mandatory and need no separate permission once the user has approved the task. Never add an agent as co-author of a commit.
+
+### Protected branches and topology
+
+- `main` and `develop` are protected. Never commit or push to either directly. They change only through pull-request merges.
+- Normal work branches start from an up-to-date `develop` and merge back into `develop` by PR.
+- Production promotion is a PR from `develop` into `main`. No other route.
+- A branch is based only on `main` or `develop`. Use `main` only for an explicitly requested hotfix. A hotfix PR targets `main`, then is synchronised back into `develop` by PR.
+- Linked git worktrees are allowed for issue branches. The same rules apply inside a worktree.
+
+### Steps
+
+1. **Find or create the issue before coding.** Search open issues for a match. If none fits, create one with problem, scope, acceptance criteria and intended verification. Never invent an issue number.
+2. **Put the issue in Backlog.** Add it to the repository's GitHub Project and set status `Backlog` before creating a branch. If no project is attached, several could apply, or GitHub access is unavailable, stop and ask.
+3. **Create an issue branch** from an up-to-date `develop`: `<type>/<issue-number>-<short-slug>`, for example `feat/123-hire-checkout`. Types: `feat`, `fix`, `chore`, `docs`. Move the issue to `In Progress` when work starts.
+4. **Implement only the ticketed scope.** File a separate Backlog issue for anything else found.
+5. **Review and verify before committing.** Read the full diff. Run the tests, types, lint and database checks for the area. Do not call work passing if a required check was not run. Run the `document-maintainer` skill (see Documentation).
+6. **Commit and push the issue branch.** Run `git branch --show-current` right before each commit batch and confirm it is the issue branch. Use Conventional Commits with the issue number: `feat(api): add cancellation quote endpoint (#123)`. One logical change per commit. Push to `origin`. Never force-push a shared branch.
+7. **Open the pull request** into `develop`. Title includes the issue number. Body: what changed, why, verification and results, and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending.
+8. **Close on merge, by hand.** `develop` is not the default branch, so `Closes #N` does not auto-close. After the user merges, close the issue with a comment naming the PR and move it to `Done`.
+
+Use `gh` or the GitHub integration. If neither is authenticated, report the exact blocker and stop. Never fake an issue, push or PR. Creating the issue, setting its status, committing, pushing and opening the PR are pre-authorised for an approved task. Merging, approving, and closing or deleting issues or PRs need explicit user authorisation.
+
+### Other rules
+
+- A branch lives three days at most. Split bigger work.
+- Rebase on `develop` before opening a PR. A PR changes under 400 lines where possible, has one reviewer, and is squash-merged.
+- One migration per pull request. Never edit a merged migration; write a new one.
+- Never commit `.env` files, keys, build output, generated files or `graphify-out/`.
 - Delete the branch after merging.
+
+### Git hooks
+
+Committed hooks in `.githooks/` are installed by the root `prepare` script (`core.hooksPath=.githooks`). Run `pnpm run prepare` to reinstall.
+
+- `pre-commit` blocks commits on `main` and `develop`, in any checkout or worktree.
+- `pre-push` blocks every push whose remote destination is `main` or `develop`.
+- Never bypass hooks with `--no-verify`. If a hook blocks you, fix the branch.
+
+### Post-merge graph refresh
+
+After every merge, run `/graphify . --update` before new work. Check that `graphify-out/` was updated. If it fails, report the failure. `graphify-out/` is git-ignored: never commit or push it.
+
+## Documentation
+
+At the end of any task that implemented, changed, removed or decided something, and before committing, run `.claude/skills/document-maintainer/SKILL.md`. Docs ship in the same commit as the change.
+
+- `CHANGELOG.md`: what changed, under `[Unreleased]`
+- `docs/business-decisions.md`: decisions that change cost, scope, risk, process or who is affected, as a narrative
+- `docs/decisions.md`: one-line log of every decision
 
 ## Definition of done
 

@@ -39,6 +39,16 @@ Rules in `.claude/rules/` load only when matching files are read:
 - `web.md` for `apps/web/**`
 - `db.md` for `database/**`
 
+## Git workflow
+
+Same as lifeguard-app. Full rules in `AGENTS.md` (issue, Backlog, `<type>/<issue>-<slug>` branch from `develop`, PR into `develop`, hand-close on merge).
+
+- Never commit or push to `main` or `develop`. `.githooks/` enforces it. Never use `--no-verify`.
+- Never add Claude as co-author of a commit.
+- Run `git branch --show-current` before each commit batch.
+- Before committing, load `.claude/skills/document-maintainer/SKILL.md`.
+- After every merge, run `/graphify . --update`. `graphify-out/` is git-ignored.
+
 ## Hooks in force
 
 Configured in `.claude/settings.json`. They run whether or not these instructions are followed.
@@ -53,3 +63,4 @@ Configured in `.claude/settings.json`. They run whether or not these instruction
 
 - Use the engineering skills for code review, debugging, test strategy and deploy checks when they apply.
 - Project skills live in `.claude/skills/`. Use `new-endpoint`, `new-migration` and `new-screen` when adding one of those.
+- Use `document-maintainer` at the end of every task that changes something, before the commit.
