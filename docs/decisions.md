@@ -24,6 +24,8 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11-15 | Escrow at hire and plain PostgreSQL win over the PR #1 foundation docs, which describe pay-after-completion and Supabase. Those docs are kept for reference (`docs/*-foundation.md`, `docs/product-requirements.md`, `database/001_*.sql`) and are superseded where they disagree | Founder confirmed during the PR #2 rebase |
 | 2026-11 | Monorepo with pnpm workspaces | One place for shared types and the permission matrix |
 | 2026-11 | Work in two-week sprints, 0 to 12, with a walking skeleton first | See docs/roadmap.md |
+| 2026-11 | Git workflow matches lifeguard-app: issue, Backlog, branch from `develop`, PR into `develop`, hooks block `main` and `develop` | One workflow across projects. See business-decisions.md |
+| 2026-11 | `document-maintainer` skill, `CHANGELOG.md` and `docs/business-decisions.md` keep docs current | Docs ship in the same commit as the change |
 
 ## Open
 

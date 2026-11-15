@@ -20,5 +20,8 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `cancellation-policy.md` | Here |
 | `screens.md` | Here |
 | `roadmap.md` | Here |
+| `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |
+
+The changelog is `CHANGELOG.md` in the repo root.
 
 In the Doc, open a tab, then use Export under the doc's name and choose Markdown.

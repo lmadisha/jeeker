@@ -14,5 +14,7 @@ database/schema/*.tmp
 __pycache__/
 *.pyc
 .claude/settings.local.json
-/graphify-out/
 /docs/engineering/codex-audit-metrics-*.json
+
+# Graphify output (local only)
+graphify-out/
