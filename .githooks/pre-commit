@@ -4,7 +4,7 @@ set -eu
 branch=$(git branch --show-current)
 
 case "$branch" in
-  main|develop)
+  main|master|staging|develop)
     printf 'Commit blocked: protected branch "%s" only accepts pull-request merges.\n' "$branch" >&2
     exit 1
     ;;

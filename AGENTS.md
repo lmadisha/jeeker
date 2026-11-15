@@ -112,13 +112,19 @@ Stop and ask when a requirement is missing, two docs disagree, or the task needs
 
 Every implementation is tied to a GitHub issue and follows this sequence. The steps are mandatory and need no separate permission once the user has approved the task. Never add an agent as co-author of a commit.
 
-### Protected branches and topology
+### Environments and branches
 
-- `main` and `develop` are protected. Never commit or push to either directly. They change only through pull-request merges.
-- Normal work branches start from an up-to-date `develop` and merge back into `develop` by PR.
-- Production promotion is a PR from `develop` into `main`. No other route.
-- A branch is based only on `main` or `develop`. Use `main` only for an explicitly requested hotfix. A hotfix PR targets `main`, then is synchronised back into `develop` by PR.
-- Linked git worktrees are allowed for issue branches. The same rules apply inside a worktree.
+| Branch | Environment | Who changes it |
+| --- | --- | --- |
+| `main` (also `master`, if it exists) | Production | Promotion PR from `staging` only |
+| `staging` | Staging, the pre-production copy | Promotion PR from `develop` only |
+| `develop` | Integration. Every PR lands here first | Issue-branch PRs only |
+
+- Nobody commits or pushes directly to `main`, `master`, `staging` or `develop`. Hooks enforce it. They change only through pull-request merges.
+- Every change goes to `develop` first, then `develop` -> `staging` -> `main` by promotion PRs. No hotfix shortcut: a hotfix is an ordinary issue branch into `develop`, promoted straight away.
+- Issue branches are based only on an up-to-date `develop`.
+- Every merge into `main` is a release: see Releases below.
+- Linked git worktrees are allowed. The same rules apply inside a worktree.
 
 ### Steps
 
@@ -128,7 +134,7 @@ Every implementation is tied to a GitHub issue and follows this sequence. The st
 4. **Implement only the ticketed scope.** File a separate Backlog issue for anything else found.
 5. **Review and verify before committing.** Read the full diff. Run the tests, types, lint and database checks for the area. Do not call work passing if a required check was not run. Run the `document-maintainer` skill (see Documentation).
 6. **Commit and push the issue branch.** Run `git branch --show-current` right before each commit batch and confirm it is the issue branch. Use Conventional Commits with the issue number: `feat(api): add cancellation quote endpoint (#123)`. One logical change per commit. Push to `origin`. Never force-push a shared branch.
-7. **Open the pull request** into `develop`. Title includes the issue number. Body: what changed, why, verification and results, and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending.
+7. **Open the pull request** into `develop`, never into `staging` or `main`. Title includes the issue number. Body: what changed, why, verification and results, and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending.
 8. **Close on merge, by hand.** `develop` is not the default branch, so `Closes #N` does not auto-close. After the user merges, close the issue with a comment naming the PR and move it to `Done`.
 
 Use `gh` or the GitHub integration. If neither is authenticated, report the exact blocker and stop. Never fake an issue, push or PR. Creating the issue, setting its status, committing, pushing and opening the PR are pre-authorised for an approved task. Merging, approving, and closing or deleting issues or PRs need explicit user authorisation.
@@ -145,9 +151,23 @@ Use `gh` or the GitHub integration. If neither is authenticated, report the exac
 
 Committed hooks in `.githooks/` are installed by the root `prepare` script (`core.hooksPath=.githooks`). Run `pnpm run prepare` to reinstall.
 
-- `pre-commit` blocks commits on `main` and `develop`, in any checkout or worktree.
-- `pre-push` blocks every push whose remote destination is `main` or `develop`.
+- `pre-commit` blocks commits on `main`, `master`, `staging` and `develop`, in any checkout or worktree.
+- `pre-push` blocks every push whose remote destination is `main`, `master`, `staging` or `develop`.
+- `pnpm run test:git-hooks` proves both hooks block those branches and allow others.
+- GitHub branch protection on those four branches is the second lock. Turn it on: require a PR, block direct pushes.
 - Never bypass hooks with `--no-verify`. If a hook blocks you, fix the branch.
+
+### Releases
+
+Every push to `main` (a merged `staging` -> `main` PR) creates a git tag `vX.Y.Z`, made by `.github/workflows/tag-release.yml`. The version comes from the `VERSION` file.
+
+Before the promotion PR into `main`:
+
+1. Bump `VERSION` and `version` in the root `package.json` (semver: breaking = major, feature = minor, fix = patch).
+2. In `RELEASES.md`, rename `[Unreleased]` to `[X.Y.Z] - date` and fill both parts: **What's new** in plain language for users and non-technical readers, and **Technical changes** for developers (PR numbers, migrations, config).
+3. The workflow fails if the tag exists, `VERSION` and `package.json` differ, or `RELEASES.md` has no entry for the version. Fix by a new PR through `develop`.
+
+`CHANGELOG.md` is the running developer log. `RELEASES.md` is the per-version record, written for both audiences.
 
 ### Post-merge graph refresh
 
