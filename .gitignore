@@ -11,3 +11,4 @@ coverage/
 .expo/
 .turbo/
 database/schema/*.tmp
+.claude/settings.local.json
