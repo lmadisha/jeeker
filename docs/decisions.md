@@ -26,6 +26,11 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11 | Work in two-week sprints, 0 to 12, with a walking skeleton first | See docs/roadmap.md |
 | 2026-11 | Git workflow matches lifeguard-app: issue, Backlog, branch from `develop`, PR into `develop`, hooks block `main` and `develop` | One workflow across projects. See business-decisions.md |
 | 2026-11 | `document-maintainer` skill, `CHANGELOG.md` and `docs/business-decisions.md` keep docs current | Docs ship in the same commit as the change |
+| 2026-11-15 | One token set. Colour, type and shape from `docs/design.md` (ultramarine `#2B3BF5`, Bricolage Grotesque plus the system font, pill buttons, true black). Role names and accessibility rules from the earlier `DESIGN.md`. Values live in `packages/design-tokens/src/tokens.ts` | Two docs disagreed. Founder chose "merge". Rejected: `DESIGN.md`'s `#2563EB` with Plus Jakarta Sans and DM Sans, as too generic |
+| 2026-11-15 | No status badges. Status is a line of text; colour and an icon only when it needs attention | Founder's brief: no badges, gradients or template look. Feed-style like X and Instagram |
+| 2026-11-15 | Every form control is drawn by Jeeker (date picker, select, checkbox, switch and the rest), on top of a real input. No browser or OS default pickers | Founder's brief. Same look on every phone and browser. See business-decisions.md |
+| 2026-11-15 | Web uses a three-column social layout at 1024 and wider, an icon rail from 640, bottom tabs below | Founder's references: X, LinkedIn. Same rows and components as the phone |
+| 2026-11-15 | Disabled controls use a quiet fill with readable text, not 40% opacity | Accessibility rule carried over from `DESIGN.md` |
 
 ## Open
 

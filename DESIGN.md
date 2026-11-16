@@ -1,318 +1,206 @@
 ---
 name: Jeeker
-description: A modern social marketplace for finding work and hiring, in white and blue or black and blue.
+description: A social marketplace for one-time jobs. White and one blue in light mode, true black and the same blue in dark mode.
 colors:
-  action: "#2563EB"
-  on-action: "#FFFFFF"
-  action-hover: "#1D4ED8"
-  action-pressed: "#1E40AF"
   light-canvas: "#FFFFFF"
-  light-surface: "#F8FAFC"
+  light-surface: "#F5F6FA"
   light-elevated: "#FFFFFF"
-  light-text: "#0F172A"
-  light-text-secondary: "#475569"
-  light-border: "#E2E8F0"
-  light-interactive-boundary: "#64748B"
-  light-selected: "#DBEAFE"
-  light-link-focus: "#1D4ED8"
-  light-success: "#166534"
-  light-warning: "#92400E"
-  light-error: "#B91C1C"
-  dark-canvas: "#080A0F"
-  dark-surface: "#11151D"
-  dark-elevated: "#191F2B"
-  dark-text: "#F8FAFC"
-  dark-text-secondary: "#A8B3C5"
-  dark-border: "#2A3443"
-  dark-interactive-boundary: "#64748B"
-  dark-selected: "#162A4D"
-  dark-link-focus: "#93C5FD"
-  dark-success: "#86EFAC"
-  dark-warning: "#FCD34D"
-  dark-error: "#FCA5A5"
+  light-text: "#08090D"
+  light-text-secondary: "#4B5165"
+  light-text-tertiary: "#6A7186"
+  light-border: "#ECEEF4"
+  light-border-strong: "#DDE0EA"
+  light-interactive-boundary: "#6A7186"
+  light-action: "#2B3BF5"
+  light-action-hover: "#2432DB"
+  light-action-pressed: "#1F2BCC"
+  light-on-action: "#FFFFFF"
+  light-link: "#2B3BF5"
+  light-focus: "#6B80FF"
+  light-selected: "#EEF1FF"
+  light-on-selected: "#1F2BCC"
+  light-success: "#0B7A3C"
+  light-success-surface: "#E7F6ED"
+  light-warning: "#9A5700"
+  light-warning-surface: "#FFF3DE"
+  light-error: "#C92222"
+  light-error-surface: "#FDECEC"
+  light-error-fill: "#C92222"
+  dark-canvas: "#000000"
+  dark-surface: "#111319"
+  dark-elevated: "#1E212C"
+  dark-text: "#F5F6FA"
+  dark-text-secondary: "#A9AFBF"
+  dark-text-tertiary: "#8A91A5"
+  dark-border: "#1E212C"
+  dark-border-strong: "#353A4A"
+  dark-interactive-boundary: "#6A7186"
+  dark-action: "#4A5CFF"
+  dark-action-hover: "#3D4EF7"
+  dark-action-pressed: "#2B3BF5"
+  dark-on-action: "#FFFFFF"
+  dark-link: "#94A6FF"
+  dark-focus: "#94A6FF"
+  dark-selected: "#0B1045"
+  dark-on-selected: "#BDC9FF"
+  dark-success: "#3DD68C"
+  dark-success-surface: "#06281A"
+  dark-warning: "#FFB84D"
+  dark-warning-surface: "#2E1D00"
+  dark-error: "#FF7A70"
+  dark-error-surface: "#330D0D"
+  dark-error-fill: "#D42A2A"
 typography:
+  hero:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "48px"
+    fontWeight: 700
+    lineHeight: "52px"
+    letterSpacing: "-1px"
   display:
-    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
-    fontSize: "clamp(2.25rem, 5vw, 3.5rem)"
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "34px"
     fontWeight: 700
-    lineHeight: 1.12
-    letterSpacing: "-0.025em"
-  headline:
-    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
-    fontSize: "2rem"
+    lineHeight: "38px"
+    letterSpacing: "-0.5px"
+  title1:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "28px"
     fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: "-0.02em"
-  title:
-    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 700
-    lineHeight: 1.3
-    letterSpacing: "-0.01em"
-  body:
-    fontFamily: "DM Sans, system-ui, sans-serif"
-    fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: "normal"
-  label:
-    fontFamily: "DM Sans, system-ui, sans-serif"
-    fontSize: "0.875rem"
+    lineHeight: "32px"
+    letterSpacing: "-0.4px"
+  title2:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "22px"
     fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: "normal"
-  supporting:
-    fontFamily: "DM Sans, system-ui, sans-serif"
-    fontSize: "0.875rem"
+    lineHeight: "28px"
+    letterSpacing: "-0.2px"
+  title3:
+    fontFamily: "Bricolage Grotesque, system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 600
+    lineHeight: "24px"
+  body-lg:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "16px"
     fontWeight: 400
-    lineHeight: 1.5
-    letterSpacing: "normal"
+    lineHeight: "24px"
+  body:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: "20px"
+  label:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 600
+    lineHeight: "20px"
+  button:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: "20px"
+  caption:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: "16px"
+    letterSpacing: "0.1px"
 rounded:
-  control: "12px"
-  card: "16px"
-  sheet: "24px"
-  pill: "999px"
+  none: "0px"
+  sm: "8px"
+  md: "14px"
+  lg: "20px"
+  xl: "28px"
+  full: "999px"
 spacing:
-  unit: "4px"
-  xs: "8px"
-  sm: "12px"
-  md: "16px"
-  lg: "24px"
-  xl: "32px"
-  xxl: "48px"
-  section: "64px"
+  "1": "4px"
+  "2": "8px"
+  "3": "12px"
+  "4": "16px"
+  "5": "20px"
+  "6": "24px"
+  "8": "32px"
+  "10": "40px"
+  "12": "48px"
+  "16": "64px"
 components:
   button-primary:
-    backgroundColor: "{colors.action}"
-    textColor: "{colors.on-action}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
-    padding: "12px 20px"
+    backgroundColor: "{colors.light-action}"
+    textColor: "{colors.light-on-action}"
+    typography: "{typography.button}"
+    rounded: "{rounded.full}"
+    height: "48px"
+    padding: "0 24px"
   button-primary-hover:
-    backgroundColor: "{colors.action-hover}"
-    textColor: "{colors.on-action}"
+    backgroundColor: "{colors.light-action-hover}"
   button-primary-pressed:
-    backgroundColor: "{colors.action-pressed}"
-    textColor: "{colors.on-action}"
-  card-light:
-    backgroundColor: "{colors.light-elevated}"
+    backgroundColor: "{colors.light-action-pressed}"
+  button-secondary:
+    backgroundColor: "transparent"
     textColor: "{colors.light-text}"
-    rounded: "{rounded.card}"
-    padding: "{spacing.md}"
-  card-dark:
-    backgroundColor: "{colors.dark-elevated}"
-    textColor: "{colors.dark-text}"
-    rounded: "{rounded.card}"
-    padding: "{spacing.md}"
+    borderColor: "{colors.light-interactive-boundary}"
+    rounded: "{rounded.full}"
+  input:
+    backgroundColor: "transparent"
+    textColor: "{colors.light-text}"
+    borderColor: "{colors.light-interactive-boundary}"
+    rounded: "{rounded.md}"
+    height: "56px"
+  list-row:
+    backgroundColor: "transparent"
+    borderColor: "{colors.light-border}"
+    rounded: "{rounded.none}"
 ---
 
 # Design System: Jeeker
 
 ## Overview
 
-**Status: proposed specification before development.** The user confirmed a modern white-and-blue light theme and black-and-blue dark theme. This direction supersedes the earlier warm/citrus proposal. Exact colour values, typefaces and dimensions below are proposed choices for review, not individually approved choices.
+**Status: consolidated on 15 November 2026.** This file and `docs/design.md` used to carry two different token sets. They were merged: colour, type and shape come from `docs/design.md`; the semantic role names and the accessibility rules come from the earlier version of this file.
 
-The frontmatter is the normative token source for this proposed system. It does not describe an implemented component library or certify that existing Stitch screens follow it. Once implementation exists, reconcile this document with the actual shared tokens and components.
+Where each thing lives:
 
-Jeeker should feel like a current social application: approachable people, useful work evidence, compact readable information and a clear next action. Use restrained blue, confident headings and generous separation between decisions. Avoid turning discovery into an enterprise dashboard of metric tiles.
+- **Token values in code:** `packages/design-tokens/src/tokens.ts`. This is the source of truth. The frontmatter above mirrors it for design tools.
+- **Rules, rationale and component specs:** [`docs/design.md`](docs/design.md). Read that for any visual work.
+- **Live component sheet:** the Jeeker design system canvas, linked from `docs/design/coverage.md`.
+- **Contrast check:** `packages/design-tokens/src/contrast.check.ts`.
 
-The same hierarchy must survive light mode, dark mode, small screens, larger text and missing images. The interface should help a first-time worker participate without a CV, previous platform jobs or media.
-
-**Key characteristics:**
-
-- White or near-black foundations with a consistent blue action language.
-- People and relevant work evidence presented with dignity.
-- Clear dates, locations, pay and commitments before action.
-- Optional AI assistance with explicit human confirmation.
-- Calm, responsive interaction that works with touch, keyboard and assistive technology.
+Jeeker should feel like a social app (X, Instagram, LinkedIn), not a dashboard: people and their work first, flat surfaces, rows divided by hairlines, one obvious next action.
 
 ## Colors
 
-### Primary
-
-Blue is the single brand accent. Use `action` for the main action, `action-hover` and `action-pressed` for interaction feedback, and `on-action` for their text. Preserve that relationship in both themes.
-
-Use a filled primary action for the most important decision in a region. Links, selected navigation and focus use the theme's `link-focus` token. Selection uses the theme's `selected` tint with a label, check or underline; blue alone must not communicate state.
-
-### Neutral
-
-Resolve these semantic roles at the theme boundary. Feature components consume the role rather than choosing light/dark values themselves.
-
-| Semantic role | Light token | Dark token | Use |
-| --- | --- | --- | --- |
-| `canvas` | `light-canvas` | `dark-canvas` | Page or screen foundation |
-| `surface` | `light-surface` | `dark-surface` | Grouped content and quiet supporting regions |
-| `elevated` | `light-elevated` | `dark-elevated` | Cards, menus, sheets and dialogs |
-| `text` | `light-text` | `dark-text` | Headings, body and essential amounts |
-| `text-secondary` | `light-text-secondary` | `dark-text-secondary` | Supporting details and helper text |
-| `border` | `light-border` | `dark-border` | Decorative separators and card outlines |
-| `interactive-boundary` | `light-interactive-boundary` | `dark-interactive-boundary` | Required field and control boundaries |
-| `selected` | `light-selected` | `dark-selected` | Selected items and filters |
-| `link-focus` | `light-link-focus` | `dark-link-focus` | Links, visible focus and active navigation |
-| `success` | `light-success` | `dark-success` | Confirmed successful outcomes |
-| `warning` | `light-warning` | `dark-warning` | Attention needed or approaching expiry |
-| `error` | `light-error` | `dark-error` | Failed actions, validation and destructive intent |
-
-The subtle decorative border is insufficient as the sole cue for an interactive control. Use `interactive-boundary`, an explicit label and a recognisable control shape where a boundary is necessary.
-
-### Theme and semantic states
-
-- Offer **System**, **Light** and **Dark** preferences; default to System and preserve an explicit user selection.
-- Map semantic tokens deliberately. Do not invert screenshots, media, brand marks or arbitrary component colours.
-- Use success, warning and error only for meaningful states, with readable text and an icon where useful. They are not extra brand accents.
-- Disabled controls use `surface`, `text-secondary` and an explicit disabled state. Explain unavailable actions when the reason matters; do not fade essential text with arbitrary opacity.
-- Use `link-focus` on the theme canvas/surface. Test any new placement, especially blue text on coloured fills.
-
-### Contrast targets
-
-Target at least **4.5:1 for normal text** and **3:1 for essential non-text control/state indicators** under [WCAG 2.2](https://www.w3.org/TR/WCAG22/). This is a design requirement, not a claim of whole-application compliance.
-
-Calculated opaque-colour pairs support the proposed baseline: action text on action (5.17:1), light link on light canvas (6.70:1), dark link on dark canvas (10.98:1), light secondary text on light surface (7.24:1), and dark secondary text on dark surface (8.63:1).
-
-The interactive boundary is 4.76:1 against light canvas and 3.84:1 against dark surface. Implementation must verify actual combinations, focus indicators, overlays and content at their rendered sizes.
+Three colours only: white, ink and one ultramarine blue. Every other colour on screen comes from people's photos. Blue means "you can act" and is never decoration. Success, warning and error appear only as text with an icon, or as an inline banner. Components consume the semantic roles in the frontmatter, never raw hex.
 
 ## Typography
 
-**Headings:** Plus Jakarta Sans, with a system sans-serif fallback.
-**Body, controls and supporting text:** DM Sans, with a system sans-serif fallback.
-
-This pairing carries forward the existing design proposal. Its rounded forms give the product warmth while compact headings and clear body text keep task screens practical; font selection still awaits final sign-off.
-
-### Hierarchy
-
-- `display`: expressive introductions and marketing headings; use sparingly in operational screens.
-- `headline`: screen titles and major sections, with natural wrapping on narrow layouts.
-- `title`: job, person and card headings.
-- `body`: default reading, form entry and important explanations; the proposed base is 16px.
-- `label`: buttons, tabs, fields and short status labels. Use sentence case.
-- `supporting`: secondary metadata and help; do not demote pay, dates, errors or required instructions to this role solely to save space.
-
-Keep prose to roughly 60–70 characters per line. Use weight and spacing before adding extra type sizes. Do not truncate the only visible copy of a critical amount, date, person name, job title or error.
-
-Use tabular numerals for aligned money and dates where supported. Format South African currency consistently, such as **R1,000**, while retaining the full amount in accessible text.
-
-Web text should respect browser zoom and reflow. Native typography should use platform font scaling and equivalent role sizes; CSS `clamp()` is a web expression, not a native implementation instruction.
+Bricolage Grotesque 600 and 700 for headings, names and prices. The system font for everything else. Sentence case, left aligned, tabular figures for columns of amounts.
 
 ## Layout
 
-Use the frontmatter spacing scale built on a 4px unit. Start with 16px screen padding on compact layouts, 24–32px on wider layouts, and clear 24–32px separation between decision groups.
-
-### Responsive structure
-
-- **Compact:** one readable content column; put essential job/person information before optional media. Keep primary actions reachable without obscuring content or the keyboard.
-- **Medium:** allow list/detail or content/supporting-panel arrangements when both remain readable. Collapse them when the task benefits from focus.
-- **Wide:** use a restrained content width of approximately 1200px for discovery and operational records; keep forms and long text narrower, approximately 680px.
-- Choose layout transitions when content stops fitting, using 640px and 1024px as initial web implementation checkpoints rather than device classifications.
-- Adapt navigation, sheets, dialogs, keyboard avoidance and safe areas to iOS and Android conventions. Shared hierarchy does not require identical platform chrome.
-
-### Interaction and density
-
-Use a minimum 48 × 48 CSS-pixel target on web and equivalent logical units on native platforms. Increase the hit area around compact icons and preserve separation between destructive and affirmative actions.
-
-Allow content to grow with text scaling. Prefer a scrollable screen over squeezed text, clipped controls or fixed-height cards. At narrow web widths, avoid page-level horizontal scrolling; a labelled data region may scroll when necessary.
-
-Keep task pages readable and selective. Admin tables can be denser than discovery feeds, but their actions, focus order and status labels must remain accessible.
-
-### Motion and media
-
-Use short, purposeful state transitions, approximately 120–200ms. Motion may explain selection, expansion or progress; it must not delay interaction or imply success before confirmation.
-
-Respect reduced-motion preferences with immediate state changes or gentle fades. Provide labelled shortlist/pass/undo controls and keyboard alternatives wherever swipe exists.
-
-Images and short work samples are optional evidence. Reserve their space to prevent layout jumps, supply useful alternatives and retain text-first core tasks on slow connections. Do not autoplay media.
+A 4-point grid. Phone: one column, 20 margin, bottom tabs, the main action fixed to the bottom. Web: a three-column social layout at 1024 and wider (260 sidebar, 640 feed, 340 context column), an icon rail between 640 and 1024, bottom tabs below 640.
 
 ## Elevation & Depth
 
-Use tonal separation, spacing and modest borders as the default depth system. Light mode should feel open and clean; dark mode should separate canvas, surface and elevated content without turning every card into a bright panel.
-
-Cards remain visually stable on hover. Use a border or tonal state change for interactivity rather than lifting every item. Menus, sheets and dialogs may use a restrained shadow to distinguish an overlay, supported by placement, border and an accessible dismissal mechanism.
-
-Focus is a distinct state: use a visible 2px `link-focus` outline with a 2px surface-coloured gap on web, or an equally clear native focus treatment. Keep it visible on filled blue controls and ensure sticky regions do not obscure it.
-
-Do not use decorative gradients, glass effects or heavy shadows as default surface treatments. They add little to the intended white/blue and black/blue hierarchy.
+Flat by default. One shadow at most, on an overlay (sheet, menu, popover, toast) in light mode. Dark mode uses the `elevated` surface and `border-strong` instead of shadows. No gradients, glass or glows.
 
 ## Shapes
 
-Use gently rounded controls (`control`), slightly softer cards (`card`), and larger top corners for sheets (`sheet`). Keep border thickness and corner treatment consistent within each component family.
-
-Reserve the pill radius for compact tags, filter chips and avatar cropping. Avoid turning every button or container into a pill.
-
-Use a consistent simple icon family, generally 20–24px inside the larger interaction target. Prefer labelled icons for unfamiliar actions. Avatar images must have a neutral fallback and must not be a prerequisite for applying.
+Radius depends on what the thing is: rows 0, thumbnails 8, inputs and menus 14, media and popovers 20, sheets 28, buttons, chips and avatars full.
 
 ## Components
 
-These are proposed component contracts for implementation, not an inventory of existing code.
-
-### Shared states
-
-| State | Required treatment |
-| --- | --- |
-| Default | Clear label, theme tokens and recognisable affordance |
-| Hover / pressed | Token-based feedback without moving surrounding content |
-| Focus | Visible outline, logical order and keyboard operation |
-| Selected | Tint plus explicit check, underline or selected label |
-| Disabled | Readable label, disabled semantics and relevant reason |
-| Loading | Stable layout, progress label and duplicate-submit protection |
-| Empty | State what is absent and offer a relevant next step |
-| Error | Explain what failed, preserve entered data and offer recovery |
-| Offline / stale | Label the state and explain which actions can be retried |
-| Success | Confirm the specific completed action using actual returned state |
-
-### Buttons, links and fields
-
-- Primary buttons use the frontmatter variants and the control radius; padding may grow with content and text scaling. Minimum target size comes from Layout, not a fixed button height.
-- Secondary actions use the theme surface and readable text with an interactive boundary where needed. Text actions use `link-focus`; inline links are underlined.
-- Use explicit destructive labels such as “Cancel booking”; pair destructive intent with `error` and an appropriate confirmation when consequences require it.
-- Fields have persistent labels, helper text and clear optional/required meaning. Place validation next to the field and connect it programmatically; placeholders are examples, not labels.
-- Keep visible loading text specific, such as “Saving profile…” or “Sending application…”. Preserve form values after failure.
-
-### Chips and navigation
-
-- Category chips support multiple selections where the product permits them. Selected filters use `selected`, clear text and a removable/selected indicator.
-- Separate informational tags from tappable filters. Credential states say **Declared**, **Checked** or **Expired**; do not substitute an unexplained verification badge.
-- Active navigation uses a blue indicator plus weight, icon treatment or a label cue. Keep mobile destinations labelled and preserve an accessible role switch for people who are both workers and clients.
-- Theme preference belongs in settings with System/Light/Dark options; all three should show the current selection clearly.
-
-### Job cards and job detail
-
-- Put the role, date/time, approximate area, agreed worker pay and relevant responsibilities in a predictable reading order. Media supports that information.
-- Make viewing a job, applying, shortlisting an applicant and confirming a hire distinct actions. A card tap opens detail; embedded actions must remain independently operable.
-- Show worker capacity and recurring dates without merging each worker's independent booking. Reveal private arrival details only in the permitted booking context.
-
-### Profiles and applications
-
-- One profile can show several work categories, skills and optional evidence. Avoid a visual requirement for a CV, portrait, ratings or previous Jeeker jobs.
-- Distinguish self-declared information, checked evidence and platform work history. Show “New to Jeeker” neutrally when appropriate.
-- Make AI assistance optional and label suggestions as drafts. Preserve editable text and a separate human-confirmed send/apply action.
-
-### Applicant review and hiring
-
-- Support swipe and compact list views with equivalent shortlist, pass and undo controls. Hiring remains a separate explicit confirmation.
-- Present relevant evidence and the applicant’s stated ability to attend the specific date consistently; do not expose the worker’s private availability calendar; do not invent a suitability score, popularity metric or guaranteed outcome.
-- Keep multiple hires legible per date, with one independent booking per selected worker. Show the selected person and terms in the confirmation.
-
-### Booking, messages and payment
-
-- Give each booking a readable status timeline. Keep completion requested, completion confirmed, client collection and worker payout as separate events.
-- Show **R1,000 worker pay + R150 client fee = R1,150 client total** as the standard example. The 15% client fee is added to worker pay, never deducted from it; client payment follows completion.
-- A collected payment is not a confirmed worker payout. Use exact state labels and relevant timestamps; do not imply a payment guarantee or provider capability before it is established.
-- Keep booking conversations private to their worker/client context. Label private support conversations and their audience distinctly.
-
-### Admin records and feedback
-
-- Use searchable, filterable operational lists with explicit statuses, readable timestamps and clear next actions. Keep the same theme semantics as client and worker surfaces.
-- Open row details for complex cases; do not hide important explanations behind colour, tiny icons or hover-only tooltips.
-- Make destructive actions distinct, show mutation progress and retain an honest result. Populate metrics only when defined and backed by data.
+Every control is drawn by Jeeker on top of a real input: buttons, text fields, PIN cells, select menus, the date and time picker, checkbox, radio, switch, segmented control, chips, tabs, stepper, slider and star rating. No browser or OS default pickers. Specs are in `docs/design.md` section 8.
 
 ## Do's and Don'ts
 
-- **Do** preserve the same information hierarchy in both themes through semantic tokens.
-- **Do** make people, relevant evidence and work terms the content focus.
-- **Do** keep pay, dates, errors and next actions readable before adding visual decoration.
-- **Do** verify contrast, keyboard access, screen-reader labels, larger text and native touch behaviour during implementation.
-- **Do** label fictional review fixtures and distinguish proposed designs from implemented behaviour.
-- **Don't** restore the superseded warm/citrus palette as a second brand language.
-- **Don't** imply that media, a CV, ratings or previous platform jobs are required to participate.
-- **Don't** rely on colour, swipe, hover or animation as the only way to understand or complete a task.
-- **Don't** automatically apply, hire, publish AI drafts or imply a verified credential without the required confirmation or evidence.
-- **Don't** combine payment collection with payout, invent testimonials or metrics, or advertise unconfirmed guarantees.
+- **Do** use lists with hairlines. Cards are for the swipe deck and media only.
+- **Do** show status as a line of text. Add colour and an icon only when the state needs attention.
+- **Do** keep one filled button per screen, labelled with exactly what happens.
+- **Do** show money as three plain lines: job price, Jeeker fee (15%), you pay.
+- **Do** keep a visible 2px focus ring, 48 touch targets and a button alternative to every swipe.
+- **Don't** use gradients, glows, glass, tinted cards, stat tiles or illustrations.
+- **Don't** use status badges or coloured pill labels.
+- **Don't** fade disabled controls with opacity. Use the `surface` fill with `text-secondary`.
+- **Don't** rely on colour, swipe, hover or animation alone to carry meaning.
+- **Don't** imply a rating, CV, media or past Jeeker jobs are needed to apply.

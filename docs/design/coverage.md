@@ -67,6 +67,48 @@
 - The same review found further hiring, provider, privacy and timing claims needing consolidation. Do not use the raw generated copy as a product or implementation contract.
 - DESIGN.md YAML, its eight canonical sections and token references were checked. The [contrast calculation record](token-contrast.json) checks 45 proposed opaque colour pairs. Rendered accessibility and native-device testing remain pending.
 
-## Remaining work
+## Design v2, 15 November 2026
+
+This pass supersedes the sections above for visual direction. Tokens were consolidated (see `docs/design.md`) and the pages were redrawn without badges, gradients or native controls. All people, jobs and photos are fictional fixtures; the one photo is AI-generated.
+
+**Design system canvas (Claude Design):** https://claude.ai/artifact/TMrE7Ve5vDfZipvKDX8p33 (private to the owner until shared)
+
+| Page | Board | What it holds |
+| --- | --- | --- |
+| Design system | Foundations | Colour roles in both themes, type, space, shape |
+| Design system | Buttons | Variants, sizes, six states, icons, bottom bar |
+| Design system | Text fields | Text, phone, PIN, search, money, select, long text |
+| Design system | Selection controls | Checkbox, radio, switch, segmented, chips, tabs, stepper, slider, stars |
+| Design system | Date and time picker | Working calendar: web popover and phone sheet |
+| Design system | Rows, navigation, money, feedback | Job and applicant rows, status text, price block, toast, banners, skeleton, tab bar, sidebar |
+| Screens | Mobile (14) | S-01 Welcome, S-03 One-time PIN, W-01 For you, W-04 Job detail, W-05 Apply, S-10 Public profile, C-01 My jobs, C-02 Post a job (date sheet), C-04 Applicants (swipe), C-06 Confirm hire, S-11 Booking detail, S-09 Chat thread, W-13 Earnings, S-16 Settings |
+| Screens | Web (14) | The same 14. C-04 is the compact list with a preview; S-09 is shown with the S-08 chat list beside it |
+| More mobile screens | Sign-up and shared (11) | S-02 Phone number, S-04 Role choice, S-05 Basic details, S-06 ID verification, S-07 Notifications, S-08 Chats, S-12 Cancel booking, S-13 Raise a dispute, S-14 Leave a review, S-15 Report or block, S-17 Help |
+| More mobile screens | Worker (10) | W-02 Browse jobs, W-03 Filters, W-06 My applications, W-07 My bookings, W-08 Mark job done, W-09 My profile, W-10 Add a category, W-11 Edit offering, W-12 Certificates, W-14 Payout account |
+| More mobile screens | Client (6) | C-03 Job detail, C-05 Shortlist, C-07 Payment (waiting state), C-08 My bookings, C-09 Confirm job done, C-10 Payments and receipts |
+
+Every screen board has a light/dark tweak.
+
+**Stitch project:** https://stitch.withgoogle.com/projects/2550011816836064594
+
+| Screen | Stitch screen ID | Checked |
+| --- | --- | --- |
+| S-01 Welcome, mobile | `68c02a1a94474ec5a9785e0f7cae0940` | Reviewed. Two faults: an empty gap between the wordmark and the photo, and the logo mark is a plain blue square |
+| C-06 Confirm hire, mobile | `b5adeba2c3a94e5ba43c9d8615e665ac` | Reviewed. Two faults: the title repeats in the top bar, and amounts are in a monospace font |
+| W-01 For you, mobile | `3edb47b6ab854627bdaa92b176e6a80e` | Reviewed. Two faults: the spark icon renders as broken text ("RK"), and the selected tab is an outlined heart, not a filled home icon |
+
+Ten more generation requests (S-03, W-04, S-10, C-02, S-11 mobile and W-01 web, some twice) timed out in the Stitch connector. They may exist in the project but could not be listed or fetched, so they are unchecked.
+
+**Not designed yet in v2:** on mobile, only the two later-release screens, W-15 Job alerts and C-11 Rehire. On web, the 27 screens in "More mobile screens" have no web board yet (S-08 exists only beside the thread). All nine admin screens are not designed. The five states (loading, empty, offline, error, not allowed yet) are drawn as components, not per screen.
+
+**Copy that depends on open decisions:** the refund percentages on Confirm hire and the 48-hour auto-release on the web Booking detail come from the draft cancellation policy, which is pending legal review.
+
+**Checked on 16 Nov 2026:** all 34 canvas boards were rendered in a desktop browser from a local copy (the canvas runtime plus the board files) and inspected: the 6 component boards in light and dark, every screen in light, and three screens in dark. Five faults were found and fixed: link-styled buttons and rows picked up the link colour, uneven spacing on status lines, a doubled space in two button labels, a clipped tab label on mobile My jobs, and an orphaned word in the web Welcome headline. Known and left: a selected card or calendar icon fills to a solid shape and loses its inner lines.
+
+**Checked on 16 Nov 2026, second batch:** the 27 "More mobile screens" boards were rendered the same way at 390 × 844 in light. Four faults were found and fixed: a doubled space in the Add a category button, the Add tile on Edit offering hidden under the bottom bar (the photo grid is now four across), the refund amount on Payments and receipts wrapping onto two lines, and a date splitting across lines on Payment. The second batch was not checked in dark.
+
+**Not verified:** the boards were not viewed inside the canvas page itself (it needs the owner's sign-in). Nothing here was tested on a device, with a screen reader, or on an entry-level Android phone.
+
+## Remaining work (v1 notes, superseded by the section above)
 
 Apply the current specification to the consolidated layouts, finish missing exports/pages, verify the revised copy and both themes, then present the completed visual pack for owner review. Exact colour values and fonts are proposed; navigation/API mapping remains a separate stage.

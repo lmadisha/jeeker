@@ -200,7 +200,7 @@ packages/
 ├── api-client/
 │   └── src/                     One method per endpoint, adds the token and the Idempotency-Key
 ├── design-tokens/
-│   └── src/                     palette.ts, light.ts, dark.ts, space.ts, radius.ts, type.ts, motion.ts
+│   └── src/                     tokens.ts (every token, one file) and contrast.check.ts
 ├── i18n/
 │   └── src/                     en.json and the lookup helper
 └── payments/

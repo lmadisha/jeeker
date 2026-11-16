@@ -10,8 +10,15 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `.githooks/pre-commit`, `.githooks/pre-push`: block commits and pushes to `main` and `develop`. Installed by the `prepare` script in `package.json`.
 - `.claude/skills/document-maintainer/SKILL.md`: checklist that keeps docs in sync before each commit.
 - `CHANGELOG.md` and `docs/business-decisions.md`.
+- `packages/design-tokens/src/tokens.ts`: the single token set (palette, light and dark roles, space, radius, type, sizes, breakpoints, motion, shadows).
+- `packages/design-tokens/src/contrast.check.ts`: fails if a token pair drops below WCAG 2.2 AA. 50 of 50 pass as of 2026-11-15.
+- Design system canvas and page designs for mobile and web, and the Stitch project "Jeeker — App design v2". Links in `docs/design/coverage.md`.
 
 ### Changed
+- `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.
+- `DESIGN.md`: rewritten as the tool-facing mirror of the merged tokens. Was `#2563EB` with Plus Jakarta Sans and DM Sans.
+- `PRODUCT.md`: payment and stack lines corrected to escrow at hire and plain PostgreSQL, matching `docs/decisions.md`.
+- `docs/file-structure.md`, `packages/design-tokens/README.md`: tokens are one file.
 - `AGENTS.md`, `CLAUDE.md`: git workflow now matches lifeguard-app (issue, Backlog, issue branch from `develop`, PR into `develop`, hand-close on merge).
 - `.gitignore`: `graphify-out/` is ignored.
 
