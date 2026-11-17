@@ -118,6 +118,10 @@ Ten more generation requests (S-03, W-04, S-10, C-02, S-11 mobile and W-01 web, 
 
 **Checked on 17 Nov 2026, later-release batch:** the 4 boards were rendered at 390 × 844 and 1440 × 900, both web boards in dark. Turning job alerts off was tried. Fixed before publishing: a two-line rating line on Rehire with the star out of line, the date cut off in the two-column web Rehire form (now one column), and no disabled look on the area picker, the distance slider and the switch labels (added to the shared styles).
 
+**Checked on 17 Nov 2026, mobile in dark:** all 43 mobile boards were rendered in dark at 390 × 844 and looked at, and a script measured the contrast of every piece of text against what is behind it (746 text elements). None fell below WCAG AA (4.5:1, or 3:1 for large text), and no board has a colour written in by hand except the white parts of the logo. No faults were found. Not measured: text drawn over photos.
+
+**Job history:** the worker's and the client's My bookings (W-07, C-08) each have a Completed tab, the client's My jobs (C-01) has one too, and Earnings (W-13) lists past payouts. As of 17 Nov 2026 the Completed tab of both My bookings screens is drawn on mobile and web (canvas version 64, at the end of the worker and client rows). The worker sees each past job with the client, "Paid" and the stars the client gave, or a link to leave a review while that is still open. The client sees each past job with the worker, the stars they gave and a Hire again button to C-11. Hire again belongs to C-11, which is a later release, so the button stays hidden until then. Both were checked in light and dark.
+
 **Not verified:** the boards were not viewed inside the canvas page itself (it needs the owner's sign-in). Nothing here was tested on a device, with a screen reader, or on an entry-level Android phone.
 
 ## Remaining work (v1 notes, superseded by the section above)
