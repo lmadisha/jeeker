@@ -87,6 +87,9 @@ This pass supersedes the sections above for visual direction. Tokens were consol
 | More mobile screens | Worker (10) | W-02 Browse jobs, W-03 Filters, W-06 My applications, W-07 My bookings, W-08 Mark job done, W-09 My profile, W-10 Add a category, W-11 Edit offering, W-12 Certificates, W-14 Payout account |
 | More mobile screens | Client (6) | C-03 Job detail, C-05 Shortlist, C-07 Payment (waiting state), C-08 My bookings, C-09 Confirm job done, C-10 Payments and receipts |
 | More web screens | All 27 above | The same screens in the web layout: sidebar, centre column, and a right-hand column holding the actions and a summary. S-02, S-04 to S-06 and C-07 use the centred single column, like S-03 |
+| Admin console | Sign in and overview (2) | A-01 Sign in, A-02 Overview (queue counts, the daily payment check alert, disputes by due date) |
+| Admin console | Queues (4) | A-03 Verifications (ID documents and certificates), A-04 Jobs in review, A-05 Disputes (claims, evidence, chat, money trail, and a release, refund or split decision that works out the amounts), A-06 Reports |
+| Admin console | Manage (3) | A-07 Users, A-08 Categories, A-09 Audit log |
 
 Every screen board has a light/dark tweak.
 
@@ -100,15 +103,17 @@ Every screen board has a light/dark tweak.
 
 Ten more generation requests (S-03, W-04, S-10, C-02, S-11 mobile and W-01 web, some twice) timed out in the Stitch connector. They may exist in the project but could not be listed or fetched, so they are unchecked.
 
-**Not designed yet in v2:** on mobile, only the two later-release screens, W-15 Job alerts and C-11 Rehire. Every other first-release screen now has a web board. All nine admin screens are not designed. The five states (loading, empty, offline, error, not allowed yet) are drawn as components, not per screen.
+**Not designed yet in v2:** on mobile, only the two later-release screens, W-15 Job alerts and C-11 Rehire. Every other first-release screen now has a web board, and the nine admin screens have boards as of 17 Nov 2026. The five states (loading, empty, offline, error, not allowed yet) are drawn as components, not per screen.
 
-**Copy that depends on open decisions:** the refund percentages on Confirm hire and the 48-hour auto-release on the web Booking detail come from the draft cancellation policy, which is pending legal review.
+**Copy that depends on open decisions:** the refund percentages on Confirm hire and the 48-hour auto-release on the web Booking detail come from the draft cancellation policy, which is pending legal review. On A-05 Disputes, the split keeps the fee only on the worker's share, as `docs/cancellation-policy.md` says. The admin console's look is still an open decision (`docs/design.md` section 12): the boards use its default, the same tokens with the system font throughout. The reasons a job post is held for review are not decided; the three on A-04 are examples. The category names on A-08 are placeholders, like the seed list.
 
 **Checked on 16 Nov 2026:** all 34 canvas boards were rendered in a desktop browser from a local copy (the canvas runtime plus the board files) and inspected: the 6 component boards in light and dark, every screen in light, and three screens in dark. Five faults were found and fixed: link-styled buttons and rows picked up the link colour, uneven spacing on status lines, a doubled space in two button labels, a clipped tab label on mobile My jobs, and an orphaned word in the web Welcome headline. Known and left: a selected card or calendar icon fills to a solid shape and loses its inner lines.
 
 **Checked on 16 Nov 2026, second batch:** the 27 "More mobile screens" boards were rendered the same way at 390 × 844 in light. Four faults were found and fixed: a doubled space in the Add a category button, the Add tile on Edit offering hidden under the bottom bar (the photo grid is now four across), the refund amount on Payments and receipts wrapping onto two lines, and a date splitting across lines on Payment. The second batch was not checked in dark.
 
 **Checked on 17 Nov 2026, web batch:** the 27 "More web screens" boards were rendered at 1440 × 900 in light, and three of them (Payments and receipts, ID verification, Confirm job done) in dark. Fixed before publishing: a repeated title on Notifications, a second search box on Help, a context column on Report that did not say who was being reported, and phone wording on ID verification and Payment ("photograph", "screen") changed for the web.
+
+**Checked on 17 Nov 2026, admin batch:** the 9 admin boards were rendered at 1440 wide in light, and Sign in, Overview, Verifications and Disputes in dark. The dispute split was tried with a valid and a too-large amount, and the Verifications tabs were switched. Fixed before publishing: an invalid split amount showed R0.00 to the worker and a full refund (it now shows dashes), a client in Users' booking history who was also the reporter, the audit log's bottom row cut off, and the certificate preview pushing the decision bar off the board.
 
 **Not verified:** the boards were not viewed inside the canvas page itself (it needs the owner's sign-in). Nothing here was tested on a device, with a screen reader, or on an entry-level Android phone.
 

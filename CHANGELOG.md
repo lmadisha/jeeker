@@ -14,6 +14,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `packages/design-tokens/src/contrast.check.ts`: fails if a token pair drops below WCAG 2.2 AA. 50 of 50 pass as of 2026-11-15.
 - Design system canvas and page designs for mobile and web, and the Stitch project "Jeeker — App design v2". Links in `docs/design/coverage.md`.
 - Web boards for the 27 remaining first-release screens on the design canvas ("More web screens", version 58). Every first-release screen now has a mobile and a web design, 41 each, as of 2026-11-17. Listed in `docs/design/coverage.md`.
+- Admin console boards A-01 to A-09 on the design canvas ("Admin console", version 60), with admin styles (sidebar with queue counts, list and detail split, tables, decision bar) in the canvas's `jeeker.css`. Listed in `docs/design/coverage.md`.
 
 ### Changed
 - `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.

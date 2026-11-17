@@ -507,5 +507,5 @@ is `jeeker.css` on the design system canvas. It moves into
 - [ ] The slogan. Working version: "Seek. Job. Work."
 - [ ] A simplified version of the logo for sizes under 32 px, where three objects will not stay legible.
 - [ ] Whether Bricolage Grotesque covers every character needed for the languages planned after English.
-- [ ] The admin console's look. It can use the same tokens with the system font throughout.
+- [ ] The admin console's look. It can use the same tokens with the system font throughout. As of 2026-11-17 the admin boards on the design canvas use this default, with denser controls (40 px buttons, 44 px fields).
 - [ ] A test of the palette on a real entry-level Android phone in sunlight, before the design is frozen.
