@@ -90,6 +90,7 @@ This pass supersedes the sections above for visual direction. Tokens were consol
 | Admin console | Sign in and overview (2) | A-01 Sign in, A-02 Overview (queue counts, the daily payment check alert, disputes by due date) |
 | Admin console | Queues (4) | A-03 Verifications (ID documents and certificates), A-04 Jobs in review, A-05 Disputes (claims, evidence, chat, money trail, and a release, refund or split decision that works out the amounts), A-06 Reports |
 | Admin console | Manage (3) | A-07 Users, A-08 Categories, A-09 Audit log |
+| Later release | Mobile (2) and web (2) | W-15 Job alerts (an on/off switch, the worker's categories, area and distance, and a one-line summary), C-11 Rehire (a direct offer to Lerato, copied from her last job, with the price worked out) |
 
 Every screen board has a light/dark tweak.
 
@@ -103,9 +104,9 @@ Every screen board has a light/dark tweak.
 
 Ten more generation requests (S-03, W-04, S-10, C-02, S-11 mobile and W-01 web, some twice) timed out in the Stitch connector. They may exist in the project but could not be listed or fetched, so they are unchecked.
 
-**Not designed yet in v2:** on mobile, only the two later-release screens, W-15 Job alerts and C-11 Rehire. Every other first-release screen now has a web board, and the nine admin screens have boards as of 17 Nov 2026. The five states (loading, empty, offline, error, not allowed yet) are drawn as components, not per screen.
+**Not designed yet in v2:** as of 17 Nov 2026 every screen in `docs/screens.md` has a board, on mobile and web, including the admin console and the two later-release screens. The five states (loading, empty, offline, error, not allowed yet) are drawn as components, not per screen.
 
-**Copy that depends on open decisions:** the refund percentages on Confirm hire and the 48-hour auto-release on the web Booking detail come from the draft cancellation policy, which is pending legal review. On A-05 Disputes, the split keeps the fee only on the worker's share, as `docs/cancellation-policy.md` says. The admin console's look is still an open decision (`docs/design.md` section 12): the boards use its default, the same tokens with the system font throughout. The reasons a job post is held for review are not decided; the three on A-04 are examples. The category names on A-08 are placeholders, like the seed list.
+**Copy that depends on open decisions:** the refund percentages on Confirm hire and the 48-hour auto-release on the web Booking detail come from the draft cancellation policy, which is pending legal review. On A-05 Disputes, the split keeps the fee only on the worker's share, as `docs/cancellation-policy.md` says. The admin console's look is still an open decision (`docs/design.md` section 12): the boards use its default, the same tokens with the system font throughout. The reasons a job post is held for review are not decided; the three on A-04 are examples. The category names on A-08 are placeholders, like the seed list. C-11 Rehire says nothing is charged until the worker accepts, and the client then pays to confirm the hire; when a direct offer is paid for is not decided, and this default follows FR-14 (the hire is confirmed only once payment succeeds). Whether an offer expires is not decided either, so the board doesn't say.
 
 **Checked on 16 Nov 2026:** all 34 canvas boards were rendered in a desktop browser from a local copy (the canvas runtime plus the board files) and inspected: the 6 component boards in light and dark, every screen in light, and three screens in dark. Five faults were found and fixed: link-styled buttons and rows picked up the link colour, uneven spacing on status lines, a doubled space in two button labels, a clipped tab label on mobile My jobs, and an orphaned word in the web Welcome headline. Known and left: a selected card or calendar icon fills to a solid shape and loses its inner lines.
 
@@ -114,6 +115,8 @@ Ten more generation requests (S-03, W-04, S-10, C-02, S-11 mobile and W-01 web, 
 **Checked on 17 Nov 2026, web batch:** the 27 "More web screens" boards were rendered at 1440 × 900 in light, and three of them (Payments and receipts, ID verification, Confirm job done) in dark. Fixed before publishing: a repeated title on Notifications, a second search box on Help, a context column on Report that did not say who was being reported, and phone wording on ID verification and Payment ("photograph", "screen") changed for the web.
 
 **Checked on 17 Nov 2026, admin batch:** the 9 admin boards were rendered at 1440 wide in light, and Sign in, Overview, Verifications and Disputes in dark. The dispute split was tried with a valid and a too-large amount, and the Verifications tabs were switched. Fixed before publishing: an invalid split amount showed R0.00 to the worker and a full refund (it now shows dashes), a client in Users' booking history who was also the reporter, the audit log's bottom row cut off, and the certificate preview pushing the decision bar off the board.
+
+**Checked on 17 Nov 2026, later-release batch:** the 4 boards were rendered at 390 × 844 and 1440 × 900, both web boards in dark. Turning job alerts off was tried. Fixed before publishing: a two-line rating line on Rehire with the star out of line, the date cut off in the two-column web Rehire form (now one column), and no disabled look on the area picker, the distance slider and the switch labels (added to the shared styles).
 
 **Not verified:** the boards were not viewed inside the canvas page itself (it needs the owner's sign-in). Nothing here was tested on a device, with a screen reader, or on an entry-level Android phone.
 
