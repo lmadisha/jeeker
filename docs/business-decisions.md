@@ -8,6 +8,18 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-11-18 — Logo animations for loading and error pages
+
+**Had:** a still logo only. Nothing defined what users see while the app starts or on a web error page.
+**Have:** a loading animation, where the j's dot winks and the magnifier searches the j, as reference videos in `docs/brand/` for issue #168. A web error logo, `docs/brand/logo-error.svg`, where the dot becomes a red X and the mark melts. Both use the existing mark and colour tokens.
+**Why:** the founder wanted the brand to have some character at the two moments users wait or hit a dead end.
+**Rejected:** "search comes up empty" as the error logo. The magnifier searches, finds an X and drops. The founder kept the melt.
+**Process exception:** this work is committed to the design v2 branch (issue #166) instead of a new branch from `develop`, because `develop` does not have the brand files yet.
+**Cost:** the loading screen still has to be rebuilt in code for mobile and web (issue #168). The error logo is a single file, about 6 KB.
+**Open:** the error logo is checked in Chrome only as of 2026-11-18, not yet in Safari or Firefox. Owner: founder. Default in force: use it as is.
+
+---
+
 ## 2026-11-15 — One token set, no status badges, controls drawn by Jeeker
 
 **Had:** two design documents with different tokens. `docs/design.md` (14 Nov) used ultramarine `#2B3BF5`, Bricolage Grotesque and pill buttons. `DESIGN.md` (15 Nov, from the PR #1 foundation) used `#2563EB`, Plus Jakarta Sans with DM Sans and 12px buttons. `packages/design-tokens` was empty. Status was shown as coloured badges, and nothing said whether form controls were custom or native.

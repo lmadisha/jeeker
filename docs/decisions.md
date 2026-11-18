@@ -31,6 +31,9 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11-15 | Every form control is drawn by Jeeker (date picker, select, checkbox, switch and the rest), on top of a real input. No browser or OS default pickers | Founder's brief. Same look on every phone and browser. See business-decisions.md |
 | 2026-11-15 | Web uses a three-column social layout at 1024 and wider, an icon rail from 640, bottom tabs below | Founder's references: X, LinkedIn. Same rows and components as the phone |
 | 2026-11-15 | Disabled controls use a quiet fill with readable text, not 40% opacity | Accessibility rule carried over from `DESIGN.md` |
+| 2026-11-18 | Loading screen animation: the j's dot winks, and the magnifier glides over the j, magnifies it and bounces home. Built for mobile and web in issue #168 | Founder's idea, plus the wink seen through the lens. Reference videos in `docs/brand/` |
+| 2026-11-18 | Web error pages use `docs/brand/logo-error.svg`: the j's dot becomes a red X (the `error` token), then the mark melts. Plays once, holds the melted state, and is still when reduced motion is on | Founder's idea. Rejected: "search comes up empty" (the magnifier searches, finds an X and drops), because the founder kept the melt |
+| 2026-11-18 | The logo animations ship in the design v2 PR (#167, issue #166), not on a new branch from `develop` | `develop` has none of the brand files yet. Founder's choice |
 
 ## Open
 

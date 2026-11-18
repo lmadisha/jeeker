@@ -225,7 +225,8 @@ docs/
 ├── decisions.md                 Dated decisions and their reasons
 ├── requirements.md  api.md  permissions.md  database.md  pseudocode.md
 ├── cancellation-policy.md  screens.md  design.md  roadmap.md
-└── repo-map.md  file-structure.md  database-structure.md
+├── repo-map.md  file-structure.md  database-structure.md
+└── brand/                       Logo files, logo animations and the error logo. List in brand/README.md
 
 scripts/
 ├── gen-types.sh                 Regenerates database.types.ts

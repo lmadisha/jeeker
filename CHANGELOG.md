@@ -17,6 +17,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - Admin console boards A-01 to A-09 on the design canvas ("Admin console", version 60), with admin styles (sidebar with queue counts, list and detail split, tables, decision bar) in the canvas's `jeeker.css`. Listed in `docs/design/coverage.md`.
 - W-15 Job alerts and C-11 Rehire, mobile and web, on a "Later release" canvas page (version 61). The canvas styles gained a disabled look for picker fields, sliders and switch rows.
 - Completed tab (job history) of W-07 and C-08 My bookings, mobile and web (canvas version 64). All 43 mobile boards were checked in dark: no contrast faults. Notes in `docs/design/coverage.md`.
+- `docs/brand/logo-error.svg`: animated error logo for web error pages. The j's dot becomes a red X, then the mark melts. Light, dark and reduced motion built in.
+- `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
 
 ### Changed
 - `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.
