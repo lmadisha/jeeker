@@ -11,6 +11,7 @@ Docs drift the moment code moves. Run this checklist before every commit. Docs s
 
 | Did the change... | Update |
 | --- | --- |
+| user-visible or release-worthy change | `RELEASES.md` `[Unreleased]`: one plain-language line under What's new, one technical line under Technical changes |
 | anything at all | `CHANGELOG.md` under `## [Unreleased]`: Added / Changed / Fixed / Removed / Noted, naming files |
 | add, move or delete a file or folder | `docs/file-structure.md` and `docs/repo-map.md` |
 | change an endpoint or error code | `docs/api.md` |
@@ -27,6 +28,7 @@ Docs drift the moment code moves. Run this checklist before every commit. Docs s
 | add an env var | `.env.example` |
 | change how to run, test or build | `AGENTS.md` Commands block and `README.md` |
 | change a never-broken rule or the git workflow | `AGENTS.md`, and the matching section of `CLAUDE.md` |
+| prepare a promotion into `main` (a release) | bump `VERSION` and `package.json`, and turn `RELEASES.md` `[Unreleased]` into `[X.Y.Z] - date` with a plain-language "What's new" and a "Technical changes" part |
 | add a doc file | the table in `docs/README.md` |
 
 ## Rules

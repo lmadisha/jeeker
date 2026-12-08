@@ -43,7 +43,8 @@ Rules in `.claude/rules/` load only when matching files are read:
 
 Same as lifeguard-app. Full rules in `AGENTS.md` (issue, Backlog, `<type>/<issue>-<slug>` branch from `develop`, PR into `develop`, hand-close on merge).
 
-- Never commit or push to `main` or `develop`. `.githooks/` enforces it. Never use `--no-verify`.
+- Branches: `develop` (all PRs land here) -> `staging` -> `main` (production). Never commit or push to `main`, `master`, `staging` or `develop`. `.githooks/` enforces it. Never use `--no-verify`.
+- Every push to `main` makes a `vX.Y.Z` tag. Before a promotion PR into `main`, bump `VERSION` and `package.json` and write the `RELEASES.md` entry (plain-language part and technical part).
 - Never add Claude as co-author of a commit.
 - Run `git branch --show-current` before each commit batch.
 - Before committing, load `.claude/skills/document-maintainer/SKILL.md`.
