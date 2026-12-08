@@ -15,7 +15,7 @@ jeeker/
 ├── package.json                 Workspace scripts: test, typecheck, lint, gen:types
 ├── pnpm-workspace.yaml          Lists apps/* and packages/*
 ├── tsconfig.base.json           Shared TypeScript settings
-├── eslint.config.js
+├── eslint.config.mjs            Lint rules, including who may import what
 ├── .prettierrc
 ├── .gitignore
 ├── .env.example                 Variable names only, never values

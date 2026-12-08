@@ -9,6 +9,9 @@ coverage/
 *.log
 .next/
 .expo/
+/apps/mobile/expo-env.d.ts
+/apps/web/next-env.d.ts
+*.tsbuildinfo
 .turbo/
 database/schema/*.tmp
 __pycache__/
