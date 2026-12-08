@@ -45,10 +45,10 @@ A worker's profile is one `offerings` row per category, which is what lets one p
 create table users (
   id                uuid primary key default gen_random_uuid(),
   phone             text unique not null,
-  first_name        text not null,
-  surname           text not null,
+  first_name        text,                          -- null until S-05; all three details set or all null
+  surname           text,
   photo_path        text,
-  date_of_birth     date not null,                 -- minimum age check
+  date_of_birth     date,                          -- minimum age check
   country           char(2) not null default 'ZA',
   is_client         boolean not null default false,   -- user type; an account can hold both
   is_worker         boolean not null default false,

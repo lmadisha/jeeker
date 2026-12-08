@@ -4,23 +4,104 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ageInYears,
   can,
+  E164_PATTERN,
   getLevel,
   MAX_NAME_LENGTH,
   MIN_AGE_YEARS,
   parseIsoDate,
+  PIN_LENGTH,
   permissionsFor,
   USER_TYPES,
   type MeResponse,
   type UserType,
 } from '@jeeker/shared';
 
-import { bearerToken, type AuthAdapter } from '../adapters/auth';
+import { bearerToken } from '../adapters/auth';
 import { readJson, sendError, sendJson } from '../http';
-import type { UserAccount, UserRepository } from '../repositories/users';
+import type { AccountService } from './account.service';
+import type { UserAccount } from './user.repository';
+
+export interface AuthDeps {
+  service: AccountService;
+}
+
+interface Stored {
+  fingerprint: string;
+  status: number;
+  body: unknown;
+}
+
+/**
+ * POST /v1/auth/pin and POST /v1/auth/session. The only routes that run with no signed-in
+ * user, so no can() applies: there is no user or record to check, and docs/permissions.md
+ * has no public sign-in permission. Nothing here logs a phone number, PIN or token.
+ */
+export function createAuthRoutes({ service }: AuthDeps) {
+  // ponytail: in-memory, per process. Replace with the database when the real provider lands.
+  const replays = new Map<string, Stored>();
+
+  return async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
+    if (request.method !== 'POST') {
+      response.setHeader('Allow', 'POST');
+      return sendError(response, 405, 'method_not_allowed', `Use POST for ${path}.`);
+    }
+    if (!service.signInAvailable) return sendError(response, 503, 'sign_in_unavailable', 'Sign-in is unavailable.');
+
+    const invalid = (message: string) => sendError(response, 422, 'validation_failed', message);
+    const body = (await readJson(request)) as { phone?: unknown; pin?: unknown } | null | undefined;
+    if (!body || typeof body !== 'object') return invalid('Send a JSON object.');
+    if (typeof body.phone !== 'string' || !E164_PATTERN.test(body.phone)) {
+      return invalid('phone must be in E.164 international format: + then the country code and number.');
+    }
+    const phone = body.phone;
+    const isPin = path === '/v1/auth/pin';
+    if (!isPin && !(typeof body.pin === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(body.pin))) {
+      return invalid(`pin must be ${PIN_LENGTH} digits.`);
+    }
+
+    const key = request.headers['idempotency-key'];
+    const replayKey = typeof key === 'string' && key ? `${path}\n${key}` : undefined;
+    const fingerprint = JSON.stringify(body);
+    const prior = replayKey && replays.get(replayKey);
+    if (prior) {
+      if (prior.fingerprint !== fingerprint) {
+        return sendError(response, 409, 'idempotency_conflict', 'This Idempotency-Key was used for a different request.');
+      }
+      response.setHeader('Idempotency-Replayed', 'true');
+      return reply(prior.status, prior.body);
+    }
+
+    function reply(status: number, result: unknown) {
+      if (status === 202) response.writeHead(202).end();
+      else sendJson(response, status, result);
+    }
+    const succeed = (status: number, result?: unknown) => {
+      if (replayKey) replays.set(replayKey, { fingerprint, status, body: result });
+      reply(status, result);
+    };
+
+    if (isPin) {
+      const tooSoon = await service.requestPin(phone);
+      if (tooSoon) {
+        response.setHeader('Retry-After', String(tooSoon.retryAfterSeconds));
+        return sendError(response, 429, 'pin_resend_too_soon', 'Wait before asking for another PIN.', {
+          retry_after_seconds: tooSoon.retryAfterSeconds,
+        });
+      }
+      return succeed(202);
+    }
+
+    const session = await service.signIn(phone, body.pin as string);
+    if (session === 'too_many_attempts') {
+      return sendError(response, 429, 'too_many_attempts', 'Too many wrong PINs. Ask for a new PIN.');
+    }
+    if (session === 'invalid_pin') return sendError(response, 401, 'invalid_pin', 'That PIN is not right.');
+    succeed(200, { token: session.token });
+  };
+}
 
 export interface MeDeps {
-  auth?: AuthAdapter;
-  users?: UserRepository;
+  service: AccountService;
   /** Replies already sent to POST /v1/me/roles, by user and Idempotency-Key. */
   replays?: Map<string, { body: string; response: MeResponse }>;
   /** Clock in ms, so tests can pin today's date. */
@@ -40,17 +121,11 @@ function meBody(user: UserAccount): MeResponse {
 }
 
 /** The signed-in account, or null after sending 401 or 503. */
-async function signedIn(request: IncomingMessage, response: ServerResponse, { auth, users }: MeDeps) {
-  const unauthenticated = () => sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
-
+async function signedIn(request: IncomingMessage, response: ServerResponse, { service }: MeDeps) {
   // No adapter configured (production before #61): every authenticated route is a 401.
-  const token = bearerToken(request.headers.authorization);
-  const userId = auth && token ? await auth.authenticate(token) : null;
-  if (!userId) return void unauthenticated();
-
-  if (!users) return void sendError(response, 503, 'users_unavailable', 'Accounts are unavailable.');
-  const user = await users.findById(userId);
-  if (!user) return void unauthenticated();
+  const user = await service.authenticate(bearerToken(request.headers.authorization));
+  if (user === 'unavailable') return void sendError(response, 503, 'users_unavailable', 'Accounts are unavailable.');
+  if (!user) return void sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
   return user;
 }
 
@@ -70,7 +145,7 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
 
 export async function handlePostRoles(request: IncomingMessage, response: ServerResponse, deps: MeDeps) {
   const user = await signedIn(request, response, deps);
-  if (!user || !deps.users) return;
+  if (!user) return;
 
   if (!can(user, 'roles.switch', { ownerId: user.id })) {
     return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
@@ -101,7 +176,7 @@ export async function handlePostRoles(request: IncomingMessage, response: Server
     return sendJson(response, 200, earlier.response);
   }
 
-  const updated = await deps.users.updateTypes(user.id, chosen);
+  const updated = await deps.service.setRoles(user.id, chosen);
   if (!updated) return sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
   const reply = meBody(updated);
   if (replayId) deps.replays?.set(replayId, { body, response: reply });
@@ -114,7 +189,7 @@ const invalid = (response: ServerResponse, field: string, reason?: string) =>
 
 export async function handlePatchMe(request: IncomingMessage, response: ServerResponse, deps: MeDeps) {
   const user = await signedIn(request, response, deps);
-  if (!user || !deps.users) return;
+  if (!user) return;
 
   if (!can(user, 'account.manage', { ownerId: user.id })) {
     return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
@@ -149,7 +224,8 @@ export async function handlePatchMe(request: IncomingMessage, response: ServerRe
     return sendJson(response, 200, earlier.response);
   }
 
-  const updated = await deps.users.updateDetails(user.id, { firstName, surname, dateOfBirth });
+  const updated = await deps.service.updateDetails(user.id, { firstName, surname, dateOfBirth });
+  if (updated === 'dob_locked') return invalid(response, 'date_of_birth', 'locked');
   if (!updated) return sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
   const reply = meBody(updated);
   if (replayId) deps.replays?.set(replayId, { body, response: reply });

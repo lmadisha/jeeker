@@ -1,8 +1,3 @@
-\restrict dbmate
-
--- Dumped from database version 16.4 (Debian 16.4-1.pgdg110+2)
--- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg11+2)
-
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -608,10 +603,10 @@ CREATE TABLE public.schema_migrations (
 CREATE TABLE public.users (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     phone text NOT NULL,
-    first_name text NOT NULL,
-    surname text NOT NULL,
+    first_name text,
+    surname text,
     photo_path text,
-    date_of_birth date NOT NULL,
+    date_of_birth date,
     country character(2) DEFAULT 'ZA'::bpchar NOT NULL,
     is_client boolean DEFAULT false NOT NULL,
     is_worker boolean DEFAULT false NOT NULL,
@@ -620,7 +615,8 @@ CREATE TABLE public.users (
     admin_level public.admin_level,
     suspended_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT users_check CHECK (((admin_level IS NULL) OR (NOT (is_client OR is_worker))))
+    CONSTRAINT users_check CHECK (((admin_level IS NULL) OR (NOT (is_client OR is_worker)))),
+    CONSTRAINT users_details_all_or_none CHECK ((((first_name IS NULL) AND (surname IS NULL) AND (date_of_birth IS NULL)) OR ((first_name IS NOT NULL) AND (surname IS NOT NULL) AND (date_of_birth IS NOT NULL))))
 );
 
 
@@ -1153,8 +1149,6 @@ CREATE POLICY users_api_update ON public.users FOR UPDATE TO jeeker_app USING ((
 -- PostgreSQL database dump complete
 --
 
-\unrestrict dbmate
-
 
 --
 -- Dbmate schema migrations
@@ -1163,4 +1157,5 @@ CREATE POLICY users_api_update ON public.users FOR UPDATE TO jeeker_app USING ((
 INSERT INTO public.schema_migrations (version) VALUES
     ('20261116090000'),
     ('20261208090000'),
-    ('20261208090100');
+    ('20261208090100'),
+    ('20261208133429');

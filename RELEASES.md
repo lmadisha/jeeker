@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- Sign-in, role choice and basic details now save to the real database instead of memory, and the date of birth cannot be changed once saved (#192).
 - New users enter their name and date of birth after choosing a role, and anyone under 18 cannot finish signing up (#64).
 - Sign-in with a phone number and a one-time PIN is built on mobile and web against a test stand-in; it goes live once a sign-in provider is chosen (#61).
 - New users can choose to be a client, a worker or both, and change it later, through `POST /v1/me/roles` and the role choice screen (#62).

@@ -5,9 +5,9 @@ import type { PaymentProvider } from '@jeeker/payments';
 
 import type { AuthAdapter } from './adapters/auth';
 import { sendError } from './http';
-import type { UserRepository } from './repositories/users';
-import { createAuthRoutes } from './routes/auth';
-import { handleGetMe, handlePatchMe, handlePostRoles, type MeDeps } from './routes/me';
+import { AccountService } from './accounts/account.service';
+import { createAuthRoutes, handleGetMe, handlePatchMe, handlePostRoles, type MeDeps } from './accounts/routes';
+import type { UserRepository } from './accounts/user.repository';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
@@ -62,7 +62,8 @@ export interface ApiServerOptions {
 export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, now }: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
   const replays: MeDeps['replays'] = new Map();
-  const authRoutes = createAuthRoutes({ auth, users, now });
+  const service = new AccountService(users, auth, now);
+  const authRoutes = createAuthRoutes({ service });
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
@@ -106,7 +107,7 @@ export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, 
         sendError(response, 405, 'method_not_allowed', 'Use GET or PATCH for /v1/me.');
         return;
       }
-      void (patch ? handlePatchMe : handleGetMe)(request, response, { auth, users, replays, now }).catch(() => {
+      void (patch ? handlePatchMe : handleGetMe)(request, response, { service, replays, now }).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the account.');
       });
       return;
@@ -118,7 +119,7 @@ export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, 
         sendError(response, 405, 'method_not_allowed', 'Use POST for /v1/me/roles.');
         return;
       }
-      void handlePostRoles(request, response, { auth, users, replays }).catch(() => {
+      void handlePostRoles(request, response, { service, replays }).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not change the account.');
       });
       return;

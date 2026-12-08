@@ -97,10 +97,10 @@ export interface Database {
         Row: {
           "id": string;
           "phone": string;
-          "first_name": string;
-          "surname": string;
+          "first_name": string | null;
+          "surname": string | null;
           "photo_path": string | null;
-          "date_of_birth": string;
+          "date_of_birth": string | null;
           "country": string;
           "is_client": boolean;
           "is_worker": boolean;
