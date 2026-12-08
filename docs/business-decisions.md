@@ -8,6 +8,16 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Every pull request shows the feature working
+
+**Had:** a pull request was ready once its automated tests, type checks and lint passed and a reviewer read the code. Nobody had to open the app. Several sign-up screens (sign-in, role choice, basic details) were merged that way and have still never been seen on a phone or in a browser.
+**Have:** before a pull request opens, someone goes through the changed flow as a user would and attaches the proof: screenshots of each step for web (Playwright or the browser pane) and for mobile (simulator), including error, empty and loading states in light and dark; the requests and responses for API-only work; the migrate, roll back and reapply run plus the access-rule tests for database-only work. Docs-only changes are exempt. When an agent builds the change, the reviewer does the walk-through. Mistakes found are fixed before the pull request opens. Rules in `AGENTS.md`, Walk-through evidence.
+**Why:** tests check the pieces the author thought of. A walk-through catches what joins them: screens in the wrong order, a missing state, wiring that never reaches the API, wrong text. Catching these before merge is cheaper than finding them at the sprint review on a real phone.
+**Cost:** roughly 10 to 30 minutes per pull request to run the app and API locally and take the screenshots, more for flows with many states. Screenshots live in the pull request, not the repository, so the repository does not grow. **Saved:** fewer broken flows reaching `develop` and the test environment, and less rework after sprint reviews.
+**Open:** the screens merged before this rule (#61, #62, #64) have no walk-through yet and need one. Flows that depend on a provider not yet chosen (sign-in, payments) can only be walked with the test stand-ins, which do not prove the real provider works. Evidence is not yet automated: a Playwright test suite run in CI would make it repeatable, and is not built.
+
+---
+
 ## 2026-12-08 — New users pick their role before they hold one
 
 **Had:** two docs disagreed. `POST /v1/me/roles` was open to any signed-in user in one table and needed the client or worker permission in another. A brand-new user holds neither, and `GET /v1/me` refused them with 403.

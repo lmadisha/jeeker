@@ -104,8 +104,9 @@ One task is one vertical slice: screen, endpoint and database together. A screen
 3. Write the tests from the acceptance steps before the implementation.
 4. Implement the smallest change that passes.
 5. Run the tests for the files you touched, then types and lint.
-6. If behaviour changed, run the `document-maintainer` skill and update the matching docs in the same pull request.
-7. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason. If it affects the app or how it is built, also add it to `docs/business-decisions.md`.
+6. Walk the changed flow as a user would and capture the evidence (see Walk-through evidence).
+7. If behaviour changed, run the `document-maintainer` skill and update the matching docs in the same pull request.
+8. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason. If it affects the app or how it is built, also add it to `docs/business-decisions.md`.
 
 Stop and ask when a requirement is missing, two docs disagree, or the task needs a decision listed as open.
 
@@ -143,7 +144,7 @@ Use `gh` or the GitHub integration. If neither is authenticated, report the exac
 ### Other rules
 
 - A branch lives three days at most. Split bigger work.
-- Rebase on `develop` before opening a PR. A PR changes under 400 lines where possible, has one reviewer, and is squash-merged.
+- Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). A PR changes under 400 lines where possible, has one reviewer, and is squash-merged.
 - One migration per pull request. Never edit a merged migration; write a new one.
 - Never commit `.env` files, keys, build output, generated files or `graphify-out/`.
 - Delete the branch after merging.
