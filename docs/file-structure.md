@@ -57,6 +57,7 @@ apps/mobile/
 │   │   ├── bookings.tsx         C-08
 │   │   └── payments.tsx         C-10
 │   ├── browse.tsx               W-02 Browse jobs
+│   ├── browse/[id].tsx          W-04 Open job detail
 │   ├── post-job.tsx             C-02 Post a job
 │   ├── jobs/
 │   │   ├── index.tsx            C-01 My jobs
@@ -80,7 +81,8 @@ apps/mobile/
 │   └── help.tsx                 S-17
 ├── src/
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
-│   ├── BrowseJobs.tsx           Worker feed, search and paging
+│   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
+│   ├── BrowseJobDetail.tsx      Public job detail and location retry
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
@@ -123,6 +125,7 @@ apps/web/
 │   ├── (worker)/                W-01, W-07, W-09
 │   ├── (client)/                C-08, C-10
 │   ├── browse/page.tsx          W-02 Browse jobs
+│   ├── browse/[id]/page.tsx     W-04 Open job detail
 │   ├── post-job/page.tsx        C-02 Post a job
 │   ├── jobs/
 │   │   ├── page.tsx             C-01 My jobs
@@ -133,10 +136,12 @@ apps/web/
 │   └── notifications/  settings/  help/
 ├── src/
 │   ├── StartupScreen.tsx        Loading mark in the initial HTML
-│   ├── BrowseJobs.tsx           Worker feed, search and paging
+│   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
+│   ├── BrowseJobDetail.tsx      Public job detail and location retry
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
-│   ├── BrowseJobs.test.tsx      Checks list, empty and location unavailable states
+│   ├── BrowseJobs.test.tsx      Checks list states and filter controls
+│   ├── BrowseJobDetail.test.tsx Checks public detail and unavailable jobs
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── startup-screen.css       SVG keyframes and reduced-motion rules
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker popover
@@ -239,6 +244,7 @@ packages/
 ```
 database/                        See docs/database-structure.md
 ├── migrations/                  Plain SQL, timestamped, up and down
+│   └── 20261208233000_add_job_area.sql  Optional worker-visible suburb
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/

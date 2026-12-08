@@ -1,7 +1,7 @@
 \restrict dbmate
 
 -- Dumped from database version 16.4 (Debian 16.4-1.pgdg110+2)
--- Dumped by pg_dump version 16.16
+-- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg13+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -548,10 +548,19 @@ CREATE TABLE public.jobs (
     accepting_applications boolean DEFAULT true NOT NULL,
     status public.job_status DEFAULT 'open'::public.job_status NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    area text,
     CONSTRAINT jobs_applicant_cap_check CHECK ((applicant_cap > 0)),
+    CONSTRAINT jobs_area_check CHECK (((char_length(area) >= 1) AND (char_length(area) <= 80))),
     CONSTRAINT jobs_price_cents_check CHECK ((price_cents > 0)),
     CONSTRAINT jobs_workers_needed_check CHECK ((workers_needed > 0))
 );
+
+
+--
+-- Name: COLUMN jobs.area; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.jobs.area IS 'Client-entered suburb or neighbourhood visible to workers before hire. The exact address remains private.';
 
 
 --
@@ -1165,4 +1174,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261116090000'),
     ('20261208090000'),
     ('20261208090100'),
-    ('20261208133429');
+    ('20261208133429'),
+    ('20261208233000');

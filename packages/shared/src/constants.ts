@@ -34,12 +34,16 @@ export const JOB_CURRENCY = 'ZAR';
 export const OPEN_JOBS_DEFAULT_LIMIT = 20;
 export const OPEN_JOBS_MAX_LIMIT = 100;
 export const OPEN_JOBS_MAX_QUERY_LENGTH = 100;
+export const OPEN_JOBS_MAX_DISTANCE_KM = 100;
+export const OPEN_JOBS_DISTANCE_CHOICES_KM = [5, 10, 25, 50] as const;
+export const OPEN_JOBS_MAX_MIN_PRICE_CENTS = 2_147_483_647;
 export const URGENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** Longest job title, description and address, after trimming. */
 export const MAX_JOB_TITLE_LENGTH = 100;
 export const MAX_JOB_DESCRIPTION_LENGTH = 2000;
 export const MAX_JOB_ADDRESS_LENGTH = 200;
+export const MAX_JOB_AREA_LENGTH = 80;
 
 /** Technical ceiling on a job price in cents, so price times the fee rate stays a safe integer. */
 export const MAX_JOB_PRICE_CENTS = 100_000_000_000;

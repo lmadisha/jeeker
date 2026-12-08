@@ -61,6 +61,7 @@ export function JobDetailView({ job, onEdit, onCancel, cancelling }: {
       <Title>{job.title}</Title>
       <p style={{ ...text(type.bodyLg), margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{job.description}</p>
       <Body>{formatJobStart(job.starts_at)}</Body>
+      {job.area && <Body>{job.area}</Body>}
       <Body>{job.address}</Body>
       <Body>{t.workers.replace('{count}', String(job.workers_needed))}</Body>
       <Body>{t.applicants.replace('{count}', String(job.applicant_count))}</Body>

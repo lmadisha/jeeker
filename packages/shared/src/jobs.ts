@@ -1,5 +1,5 @@
 import { localDateValue } from './calendar';
-import { FEE_RATE_BPS, JOB_CURRENCY, MAX_JOB_PRICE_CENTS } from './constants';
+import { FEE_RATE_BPS, JOB_CURRENCY, MAX_JOB_PRICE_CENTS, OPEN_JOBS_MAX_MIN_PRICE_CENTS } from './constants';
 
 /** The fee the client pays on top of the price, in whole cents. Integer maths only; halves round up. */
 export function feeCents(priceCents: number): number {
@@ -23,13 +23,15 @@ export interface JobInput {
   starts_at: string;
   location: { lat: number; lng: number };
   address: string;
+  area?: string;
   price_cents: number;
   currency: 'ZAR';
   workers_needed: number;
 }
 
 /** The 201 body of POST /v1/jobs: the client's own job. */
-export interface Job extends JobInput {
+export interface Job extends Omit<JobInput, 'area'> {
+  area: string | null;
   id: string;
   status: JobStatus;
   created_at: string;
@@ -64,18 +66,60 @@ export function localToIso(date: string, time: string): string | null {
 
 /** Only these fields may be sent to PATCH /v1/jobs/{id}. */
 export type JobUpdate = Partial<Pick<JobInput,
-  'title' | 'description' | 'starts_at' | 'location' | 'address' | 'price_cents' | 'workers_needed'
+  'title' | 'description' | 'starts_at' | 'location' | 'address' | 'area' | 'price_cents' | 'workers_needed'
 >>;
 
-export type JobSummary = Pick<Job, 'id' | 'title' | 'starts_at' | 'price_cents' | 'currency' | 'status'>;
+export type JobSummary = Pick<Job, 'id' | 'title' | 'starts_at' | 'price_cents' | 'currency' | 'status' | 'area'>;
 
 /** A worker's open job result, with distance rounded to the nearest 100 metres. */
 export type OpenJob = Pick<Job, 'id' | 'category_id' | 'title' | 'description' | 'starts_at'
-  | 'price_cents' | 'currency' | 'workers_needed'> & {
+  | 'price_cents' | 'currency' | 'workers_needed' | 'area'> & {
   category_name: string;
   urgent: boolean;
   distance_m: number;
 };
+
+export type OpenJobDetail = OpenJob & { client_rating: number | null };
+
+export interface OpenJobsFilters {
+  category_id?: string;
+  max_distance_km?: number;
+  starts_after?: string;
+  starts_before?: string;
+  min_price_cents?: number;
+}
+
+export interface OpenJobsFilterDraft {
+  category: string;
+  distance: string;
+  date: '' | 'today' | 'week';
+  minimumPay: string;
+}
+
+export const emptyOpenJobsFilterDraft: OpenJobsFilterDraft = {
+  category: '', distance: '', date: '', minimumPay: '',
+};
+
+export function openJobsFilters(draft: OpenJobsFilterDraft, now = new Date()): OpenJobsFilters | null {
+  const minimum = draft.minimumPay.trim();
+  if (minimum && !/^\d+$/.test(minimum)) return null;
+  const cents = minimum ? Number.parseInt(minimum, 10) * 100 : undefined;
+  if (cents !== undefined && cents > OPEN_JOBS_MAX_MIN_PRICE_CENTS) return null;
+
+  const filters: OpenJobsFilters = {};
+  if (draft.category) filters.category_id = draft.category;
+  if (draft.distance) filters.max_distance_km = Number(draft.distance);
+  if (cents !== undefined) filters.min_price_cents = cents;
+  // ponytail: presets only. Add a custom date range when requested.
+  if (draft.date === 'today') {
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    filters.starts_before = midnight.toISOString();
+  } else if (draft.date === 'week') {
+    filters.starts_before = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  }
+  return filters;
+}
 
 export interface OpenJobsPage {
   jobs: OpenJob[];
@@ -105,6 +149,7 @@ export function jobEditChanges(job: Job, input: JobInput): JobUpdate {
   if (input.description !== job.description) changes.description = input.description;
   if (input.starts_at !== job.starts_at) changes.starts_at = input.starts_at;
   if (input.address !== job.address) changes.address = input.address;
+  if (input.area !== undefined && input.area !== (job.area ?? '')) changes.area = input.area;
   if (input.location.lat !== job.location.lat || input.location.lng !== job.location.lng) changes.location = input.location;
   if (input.price_cents !== job.price_cents) changes.price_cents = input.price_cents;
   if (input.workers_needed !== job.workers_needed) changes.workers_needed = input.workers_needed;

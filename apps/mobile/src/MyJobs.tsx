@@ -61,6 +61,7 @@ function JobDetailView({ job, onEdit, onCancel, cancelling }: {
       <Title>{job.title}</Title>
       <Body secondary={false}>{job.description}</Body>
       <Body>{formatJobStart(job.starts_at)}</Body>
+      {job.area && <Body>{job.area}</Body>}
       <Body>{job.address}</Body>
       <Body>{t.workers.replace('{count}', String(job.workers_needed))}</Body>
       <Body>{t.applicants.replace('{count}', String(job.applicant_count))}</Body>

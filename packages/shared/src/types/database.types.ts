@@ -63,6 +63,7 @@ export interface Database {
           "accepting_applications": boolean;
           "status": Database['public']['Enums']["job_status"];
           "created_at": string;
+          "area": string | null;
         };
       };
       "ledger_entries": {

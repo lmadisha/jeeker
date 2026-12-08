@@ -12,6 +12,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+- W-03 filters and W-04 public job detail in `apps/*/src/BrowseJobs.tsx`, `BrowseJobDetail.tsx` and the new `/browse/[id]` routes. Added matching API, client, shared types, English copy and tests (#76).
+- Optional area on post, edit and client job detail in `apps/*/src/PostJob.tsx` and `MyJobs.tsx`. Added `jobs.area` and its update grant in `database/migrations/20261208233000_add_job_area.sql`, with a grant assertion in `jobs_access.test.sql` (#76).
 - W-02 Browse jobs on web and mobile (`apps/*/src/BrowseJobs.tsx`, the `/browse` routes and signed-in home). Browse and posting share each app's `src/location.ts` (#75).
 - `GET /v1/jobs/open` in `apps/api/src/jobs/` and `server.ts`, with shared types and settings, a typed client call, English copy and tests for permissions, search, ordering, privacy and pagination (#75).
 - My jobs and job detail on web and mobile (`apps/*/src/MyJobs.tsx` and the `/jobs` routes), with applicant counts, partial edits using `PostJob.tsx` and confirmed cancellation (#74).

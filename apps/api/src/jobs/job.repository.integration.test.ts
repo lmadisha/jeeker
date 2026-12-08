@@ -199,9 +199,9 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
       return service.browse(me, parsed.input);
     };
     const base = { ...job(plain.id), title: 'BrowseFixture move crates', starts_at: '2026-12-08T12:00:00Z' };
-    const near = await repo.create(other, { ...base, title: 'BrowseFixture 100% set up', location: { lat: -33.917, lng: 18.42 } });
+    const near = await repo.create(other, { ...base, title: 'BrowseFixture 100% set up', area: 'Gardens', location: { lat: -33.917, lng: 18.42 } });
     const far = await repo.create(other, {
-      ...base, title: 'Pack chairs', description: 'BrowseFixture finish 50% early', location: { lat: -33.91, lng: 18.42 },
+      ...base, title: 'Pack chairs', description: 'BrowseFixture finish 50% early', price_cents: 15000, location: { lat: -33.91, lng: 18.42 },
     });
     const tie = await repo.create(other, { ...base, location: near.location });
     const later = await repo.create(other, { ...base, starts_at: '2026-12-09T10:00:00.001Z' });
@@ -226,12 +226,32 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(matching).toContain(far.id);
     expect(matching).not.toContain(tie.id);
 
-    const page = new URLSearchParams(query);
-    page.set('limit', '1');
-    for (const id of expected) {
+    for (const [filters, ids] of [
+      [{ category_id: review.id }, []],
+      [{ category_id: plain.id }, expected],
+      [{ max_distance_km: '1' }, expected.filter((id) => id !== far.id)],
+      [{ starts_after: later.starts_at }, [later.id]],
+      [{ starts_before: later.starts_at }, expected.slice(0, -1)],
+      [{ min_price_cents: '25000' }, expected.filter((id) => id !== far.id)],
+    ] as const) {
+      const filtered = new URLSearchParams({ ...Object.fromEntries(query), ...filters });
+      expect((await browse(filtered)).jobs.map(({ id }) => id)).toEqual(ids);
+    }
+
+    expect(await service.openDetail(me, near.id, { lat: -33.92, lng: 18.42, now })).toMatchObject({
+      area: 'Gardens', distance_m: 300, client_rating: null,
+    });
+    expect(await service.openDetail(me, cancelled.id, { lat: -33.92, lng: 18.42, now })).toBeNull();
+
+    const page = new URLSearchParams({
+      ...Object.fromEntries(query), category_id: plain.id, max_distance_km: '1',
+      starts_before: later.starts_at, min_price_cents: '25000', limit: '1',
+    });
+    const filteredExpected = expected.slice(0, 2);
+    for (const id of filteredExpected) {
       const { jobs, next_cursor } = await browse(page);
       expect(jobs.map((row) => row.id)).toEqual([id]);
-      if (id === later.id) expect(next_cursor).toBeNull();
+      if (id === filteredExpected.at(-1)) expect(next_cursor).toBeNull();
       else {
         expect(next_cursor).toEqual(expect.any(String));
         page.set('cursor', next_cursor!);

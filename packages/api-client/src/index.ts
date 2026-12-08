@@ -1,4 +1,4 @@
-import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobsPage, UserType } from '@jeeker/shared';
+import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, UserType } from '@jeeker/shared';
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
@@ -136,14 +136,22 @@ export async function listMyJobs(options: ClientOptions): Promise<JobSummary[]> 
 
 export async function browseOpenJobs(
   options: ClientOptions,
-  { lat, lng, q, cursor, limit }: { lat: number; lng: number; q?: string; cursor?: string; limit?: number },
+  { lat, lng, q, cursor, limit, category_id, max_distance_km, starts_after, starts_before, min_price_cents }:
+    JobInput['location'] & OpenJobsFilters & { q?: string; cursor?: string; limit?: number },
 ): Promise<OpenJobsPage> {
   const token = await options.getToken();
   const params = [`lat=${lat}`, `lng=${lng}`];
-  if (q !== undefined) params.push(`q=${encodeURIComponent(q)}`);
-  if (cursor !== undefined) params.push(`cursor=${encodeURIComponent(cursor)}`);
-  if (limit !== undefined) params.push(`limit=${limit}`);
+  for (const [key, value] of Object.entries({ q, cursor, limit, category_id, max_distance_km, starts_after, starts_before, min_price_cents })) {
+    if (value !== undefined) params.push(`${key}=${encodeURIComponent(value)}`);
+  }
   return call<OpenJobsPage>(options, 'GET', `/v1/jobs/open?${params.join('&')}`, token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+export async function getOpenJob(options: ClientOptions, id: string, { lat, lng }: JobInput['location']): Promise<OpenJobDetail> {
+  const token = await options.getToken();
+  const result = await call<{ job: OpenJobDetail }>(options, 'GET', `/v1/jobs/open/${encodeURIComponent(id)}?lat=${lat}&lng=${lng}`,
+    token ? { Authorization: `Bearer ${token}` } : {});
+  return result.job;
 }
 
 export async function getJob(options: ClientOptions, id: string): Promise<JobDetail> {

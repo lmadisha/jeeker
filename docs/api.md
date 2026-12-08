@@ -60,7 +60,8 @@ These endpoints cover job discovery, posting and applications.
 | `GET /v1/categories` | Any signed-in user | Lists the active categories (`id`, `name`, `needs_review`) for step 1 of C-02 | FR-05 |
 | `POST /v1/jobs` | Client | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review`. See [posting a job](#posting-a-job) | FR-05, FR-09 |
 | `GET /v1/jobs` | Client | Lists the client's own jobs, newest first | FR-05 |
-| `GET /v1/jobs/open` | Worker | Lists open jobs by urgency and distance. See [browsing open jobs](#browsing-open-jobs) | FR-06 |
+| `GET /v1/jobs/open` | Worker | Lists and filters open jobs by urgency and distance. See [browsing open jobs](#browsing-open-jobs) | FR-06 |
+| `GET /v1/jobs/open/{id}` | Worker | Returns [public job details](#viewing-an-open-job) | FR-06 |
 | `GET /v1/jobs/{id}` | Client | Gets the client's job, including its applicant count | FR-05 |
 | `PATCH /v1/jobs/{id}` | Client | Edits an open job or a job in review with zero bookings | FR-05 |
 | `POST /v1/jobs/{id}/cancel` | Client | Cancels an open job with zero bookings | FR-05, FR-17 |
@@ -87,6 +88,7 @@ Idempotency-Key: 0b9d6c1e-...
   "starts_at": "2026-12-20T08:00:00Z",
   "location": { "lat": -33.92, "lng": 18.42 },
   "address": "1 Fictional Road, Cape Town",
+  "area": "Gardens",
   "price_cents": 25000,
   "currency": "ZAR",
   "workers_needed": 2
@@ -98,6 +100,7 @@ Idempotency-Key: 0b9d6c1e-...
 
 - **Order of checks:** sign-in (`401`), `can(user, 'jobs.post')` (`403 permission_denied` unless the user is a client at level 2), then the retry key, then the fields (`422`), then the category.
 - **Fields:** `starts_at` is an ISO 8601 instant with a zone, after now. `price_cents` is a whole number from 1 to `MAX_JOB_PRICE_CENTS`. `currency` is `ZAR`. `workers_needed` is a whole number of at least 1. Text is trimmed, and limited by `MAX_JOB_TITLE_LENGTH`, `MAX_JOB_DESCRIPTION_LENGTH` and `MAX_JOB_ADDRESS_LENGTH` (`packages/shared`).
+- **Area:** optional suburb or neighbourhood text. The API trims it, stores a blank value as null and returns 422 with `details.field: area` for text longer than 80 characters or a non-string value. Omitting it on create stores null.
 - **`422 validation_failed`** names the first bad field in `details.field`, and never echoes the value. An unknown or inactive category is `details.field: category_id`.
 - **Status:** `in_review` when the category has `needs_review`, else `open`. A flagged-word check is not decided (`decisions.md`).
 - **Fee:** the response does not carry the fee. The apps show it from `feeCents(price_cents)`, which is 15% in whole cents (`FEE_RATE_BPS`), halves rounded up.
@@ -107,20 +110,28 @@ Idempotency-Key: 0b9d6c1e-...
 
 ### Browsing open jobs
 
-`GET /v1/jobs/open?lat=&lng=&q=&cursor=&limit=` serves W-02 and requires `jobs.browse`. Sign-in and permission checks run before query validation. This read requires no idempotency key.
+`GET /v1/jobs/open?lat=&lng=&q=&cursor=&limit=` serves W-02 and W-03 and requires `jobs.browse`. Sign-in and permission checks run before query validation. This read requires no idempotency key.
 
 - `lat` and `lng` are required finite numbers in −90 to 90 and −180 to 180, respectively. `q` is optional and matches a case-insensitive literal substring in the title or description. The API trims it, allows up to 100 characters and treats a blank query as no search.
 - `limit` is a whole number from 1 to 100 and defaults to 20. Invalid inputs return `422 validation_failed` with the field name in `details.field`. The API does not echo the value.
-- Only future open jobs from other clients appear. Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. There is no radius cap in this release.
-- The response is `{ jobs: [...], next_cursor: string | null }`. Each job includes `id`, `category_id`, `category_name`, `title`, `description`, `starts_at`, `price_cents`, `currency`, `workers_needed`, `urgent` and `distance_m` rounded to the nearest 100 metres. Only the API talks to the database. Its projection leaves out the address, coordinates and client ID.
-- Send `next_cursor` unchanged with the same location and search to fetch another page. A null cursor means the end. The cursor is opaque; it carries only the distance rounded to 100 m, never the exact one. A job that crosses the 24-hour threshold between requests may appear twice or be skipped.
+- Optional filters combine with the search and with one another. `category_id` is a UUID. `max_distance_km` is a whole number from 1 to 100 km and is compared with the distance rounded to 100 m, so it cannot narrow a job's place further. `min_price_cents` is a whole number from 0 to 2,147,483,647 cents, inclusive.
+- `starts_after` is inclusive and `starts_before` is exclusive. Supply ISO 8601 timestamps with a zone. When both are present, the later bound must follow the earlier one. An invalid range reports `starts_before`. The device chooses local day boundaries.
+- Only future open jobs from other clients appear. Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. Omitting the distance filter leaves the radius unrestricted.
+- The response is `{ jobs: [...], next_cursor: string | null }`. Each job includes `id`, `category_id`, `category_name`, `title`, `description`, `starts_at`, `price_cents`, `currency`, `workers_needed`, `urgent`, nullable `area` and `distance_m` rounded to the nearest 100 metres. Only the API talks to the database. Its projection leaves out the address, coordinates and client ID.
+- Send `next_cursor` unchanged with the same location, search and filters to fetch another page. A null cursor means the end. The cursor is opaque; it carries only the distance rounded to 100 m, never the exact one. A job that crosses the 24-hour threshold between requests may appear twice or be skipped.
+
+### Viewing an open job
+
+`GET /v1/jobs/open/{id}?lat=&lng=` serves W-04. The same sign-in, `jobs.browse` and coordinate checks apply as on the list. A malformed ID or a missing, non-open, already started or caller-owned job returns `404 not_found`.
+
+The response is `{ job: { ...openJob, client_rating: null } }`. The job includes the same public fields as the list. `client_rating` is always null until reviews exist.
 
 ### Managing your jobs
 
-- `GET /v1/jobs` returns `{ jobs: [...] }`, ordered by creation time descending, without pagination. Rows include `id`, `title`, `starts_at`, `price_cents`, `currency` and `status`.
-- `GET /v1/jobs/{id}` returns the job, `category_name`, `has_booking` and an integer `applicant_count` that counts all applications except withdrawn ones.
+- `GET /v1/jobs` returns `{ jobs: [...] }`, ordered by creation time descending, without pagination. Rows include `id`, `title`, `starts_at`, `price_cents`, `currency`, `status` and nullable `area`.
+- `GET /v1/jobs/{id}` returns the job including nullable `area`, `category_name`, `has_booking` and an integer `applicant_count` that counts all applications except withdrawn ones.
 - All three routes with a job ID return `404 not_found` for malformed IDs, missing jobs and jobs owned by another user. For an owned job, the same `jobs.post` check as posting applies. Failure returns `403 permission_denied`.
-- `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
+- `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
 - Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Both require zero booking rows of any status and return `409 job_not_open` if these checks fail. Existing applications keep their status.
 - Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
 

@@ -1,7 +1,7 @@
 import { ApiError, listCategories, newIdempotencyKey, postJob, updateJob, type ClientOptions } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
+import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -28,17 +28,18 @@ interface Draft {
   date: string;
   time: string;
   address: string;
+  area: string;
   lat?: number;
   lng?: number;
   price: string;
   workers: string;
 }
 
-const emptyDraft: Draft = { categoryId: '', title: '', description: '', date: '', time: '', address: '', price: '', workers: '1' };
+const emptyDraft: Draft = { categoryId: '', title: '', description: '', date: '', time: '', address: '', area: '', price: '', workers: '1' };
 
 /** The step each API field lives on, so a 422 sends the person back to it. */
 const stepOfField: Record<string, number> = {
-  category_id: 0, title: 1, description: 1, starts_at: 1, location: 1, address: 1,
+  category_id: 0, title: 1, description: 1, starts_at: 1, location: 1, address: 1, area: 1,
   price_cents: 2, currency: 2, workers_needed: 2,
 };
 
@@ -86,7 +87,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   const [step, setStep] = useState(firstStep);
   const [draft, setDraft] = useState<Draft>(() => original ? {
     categoryId: original.category_id, title: original.title, description: original.description,
-    date: originalDate, time: originalTime, address: original.address,
+    date: originalDate, time: originalTime, address: original.address, area: original.area ?? '',
     ...original.location, price: formatMoney(original.price_cents).slice(1).replaceAll(',', ''), workers: String(original.workers_needed),
   } : emptyDraft);
   const [categories, setCategories] = useState<Category[] | 'loading' | { failed: string }>('loading');
@@ -138,6 +139,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
     starts_at: startsAt,
     location: { lat: draft.lat, lng: draft.lng },
     address: draft.address.trim(),
+    area: draft.area.trim(),
     price_cents: cents,
     currency: JOB_CURRENCY,
     workers_needed: workers,
@@ -255,6 +257,8 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
             />
             <DateField label={t.date} value={draft.date} min={localDateValue()} onChange={(date) => edit({ date })} />
             <TimeField label={t.time} value={draft.time} savedTime={originalTime} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
+            <Field label={t.area} hint={t.areaHint} value={draft.area} maxLength={MAX_JOB_AREA_LENGTH}
+              onChangeText={(area) => edit({ area })} error={problem?.field === 'area' ? problem.message : undefined} />
             <Field label={t.address} autoComplete="street-address" value={draft.address} onChangeText={(address) => edit({ address })} error={problem?.field === 'address' ? ' ' : undefined} />
             <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onPress={() => void locate()} />
             {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
@@ -281,6 +285,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
               <Row label={t.categoryTitle} value={chosen?.name ?? ''} />
               <Row label={t.jobTitle} value={draft.title} />
               <Row label={t.date} value={`${draft.date} ${draft.time}`} />
+              {!!draft.area.trim() && <Row label={t.area} value={draft.area.trim()} />}
               <Row label={t.address} value={draft.address} />
               <Row label={t.workersNeeded} value={String(workers ?? '')} />
             </View>
