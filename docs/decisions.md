@@ -34,6 +34,8 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11-18 | Loading screen animation: the j's dot winks, and the magnifier glides over the j, magnifies it and bounces home. Built for mobile and web in issue #168 | Founder's idea, plus the wink seen through the lens. Reference videos in `docs/brand/` |
 | 2026-11-18 | Web error pages use `docs/brand/logo-error.svg`: the j's dot becomes a red X (the `error` token), then the mark melts. Plays once, holds the melted state, and is still when reduced motion is on | Founder's idea. Rejected: "search comes up empty" (the magnifier searches, finds an X and drops), because the founder kept the melt |
 | 2026-11-18 | The logo animations ship in the design v2 PR (#167, issue #166), not on a new branch from `develop` | `develop` has none of the brand files yet. Founder's choice |
+| 2026-11 | Branches: `develop` (all PRs) -> `staging` -> `main` (production). No direct commits or pushes to any of them, no hotfix shortcut | Every change is integrated and tested in `develop` first. See business-decisions.md |
+| 2026-11 | Every push to `main` creates a `vX.Y.Z` tag and a `RELEASES.md` entry for developers and non-technical readers | Users and the team can see what shipped, and when |
 
 ## Open
 

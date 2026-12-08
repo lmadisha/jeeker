@@ -1,0 +1,25 @@
+name: Tag release
+# Every push to production (main/master) must carry a new version and release notes.
+on:
+  push:
+    branches: [main, master]
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check version, notes, then tag
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          pv=$(jq -r .version package.json)
+          [ "$v" = "$pv" ] || { echo "VERSION ($v) and package.json ($pv) differ"; exit 1; }
+          grep -q "^## \[$v\]" RELEASES.md || { echo "RELEASES.md has no entry for $v"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "Tag v$v already exists: bump VERSION"; exit 1; fi
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git tag -a "v$v" -m "Release v$v"
+          git push origin "v$v"

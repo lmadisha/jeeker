@@ -3,9 +3,8 @@ set -eu
 
 while read -r _local_ref _local_sha remote_ref _remote_sha; do
   case "$remote_ref" in
-    refs/heads/main|refs/heads/develop)
-      protected_branch=${remote_ref#refs/heads/}
-      printf 'Push blocked: protected branch "%s" only accepts pull-request merges.\n' "$protected_branch" >&2
+    refs/heads/main|refs/heads/master|refs/heads/staging|refs/heads/develop)
+      printf 'Push blocked: protected branch "%s" only accepts pull-request merges.\n' "${remote_ref#refs/heads/}" >&2
       exit 1
       ;;
   esac
