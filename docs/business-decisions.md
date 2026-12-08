@@ -8,6 +8,17 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Payment webhook verification
+
+The payment adapter could verify a message in a test. Issue #54 exposes that
+check through the API so the team can verify signed messages over HTTP using
+the existing fake, without a provider account or credentials for a real service.
+The API team still needs to wire a real provider and add transactional event
+processing. Until a provider is configured, the endpoint returns HTTP 503.
+See the [payment webhook contract](api.md#payment-webhook).
+
+---
+
 ## 2026-12-08 — Automated pull request checks
 
 The workspace checks previously ran locally. Issue #44 runs them on GitHub
