@@ -364,7 +364,7 @@ test('workers get only public job fields, default to 20, and can page or request
   const rows = first.body.jobs as Record<string, unknown>[];
   for (const row of rows) {
     expect(Object.keys(row).sort()).toEqual([
-      'category_id', 'category_name', 'currency', 'description', 'distance_m', 'id',
+      'area', 'category_id', 'category_name', 'currency', 'description', 'distance_m', 'id',
       'price_cents', 'starts_at', 'title', 'urgent', 'workers_needed',
     ]);
     expect(row).toMatchObject({ category_name: 'Event setup', urgent: false, distance_m: 0 });
@@ -380,4 +380,80 @@ test('workers get only public job fields, default to 20, and can page or request
   expect(last.status).toBe(200);
   expect(last.body.jobs).toHaveLength(1);
   expect(last.body.next_cursor).toBeNull();
+});
+
+test.each([
+  ['category_id', 'category_id=invalid'],
+  ['max_distance_km', 'max_distance_km=101'],
+  ['max_distance_km', 'max_distance_km=1.5'],
+  ['starts_after', 'starts_after=2026-02-30T08:00:00Z'],
+  ['starts_before', 'starts_before=tomorrow'],
+  ['starts_before', 'starts_after=2026-12-20T08:00:00Z&starts_before=2026-12-20T08:00:00Z'],
+  ['min_price_cents', 'min_price_cents=-1'],
+  ['min_price_cents', 'min_price_cents=2147483648'],
+])('rejects invalid browse filter %s', async (field, filter) => {
+  const result = await browse(`${point}&${filter}`);
+  expect(result.status).toBe(422);
+  expect(result.body.error).toMatchObject({ code: 'validation_failed', details: { field } });
+});
+
+test('each browse filter narrows results and the date bounds include only the lower endpoint', async () => {
+  const env = setup();
+  open.push(env);
+  const base = { ...valid, currency: 'ZAR', status: 'open' } as const;
+  const matching = await env.jobs.create('c1', base);
+  const other = await env.jobs.create('c1', {
+    ...base, category_id: REVIEW, location: { lat: -33, lng: 18.42 },
+    starts_at: '2026-12-21T08:00:00Z', price_cents: 10000,
+  });
+  expect((await browse(point, 'worker', env)).body.jobs).toHaveLength(2);
+  for (const [filter, id] of [
+    [`category_id=${OPEN}`, matching.id],
+    ['max_distance_km=5', matching.id],
+    ['starts_after=2026-12-21T08:00:00Z', other.id],
+    ['starts_before=2026-12-21T08:00:00Z', matching.id],
+    ['min_price_cents=25000', matching.id],
+  ]) {
+    const result = await browse(`${point}&${filter}`, 'worker', env);
+    expect(result.status).toBe(200);
+    expect(result.body.jobs).toMatchObject([{ id }]);
+  }
+});
+
+test('worker detail returns only public job fields and hides ineligible jobs', async () => {
+  const env = setup();
+  const saved = await post({ ...valid, area: 'Gardens' }, 'client', env);
+  const own = await post(valid, 'both', env);
+  const held = await post({ ...valid, category_id: REVIEW }, 'client', env);
+  const past = await env.jobs.create('c1', { ...valid, currency: 'ZAR', status: 'open', starts_at: '2026-12-08T09:00:00Z' });
+  const detail = (id: string, token = 'worker', query = point) =>
+    call('GET', `/v1/jobs/open/${id}?${query}`, { token }, env);
+  const result = await detail(saved.body.id!);
+  expect(result.status).toBe(200);
+  const job = result.body.job as Record<string, unknown>;
+  expect(job).toMatchObject({ id: saved.body.id, area: 'Gardens', client_rating: null, distance_m: 0 });
+  for (const key of ['address', 'location', 'lat', 'lng', 'client_id']) expect(job).not.toHaveProperty(key);
+  expect((await detail(saved.body.id!, 'client', '')).status).toBe(403);
+  expect((await detail(saved.body.id!, 'worker', 'lng=18')).body.error.details.field).toBe('lat');
+  for (const [id, token] of [[OPEN, 'worker'], ['bad', 'worker'], [own.body.id!, 'both'], [held.body.id!, 'worker'], [past.id, 'worker']] as const) {
+    const missing = await detail(id, token);
+    expect(missing.status).toBe(404);
+    expect(missing.body.error.code).toBe('not_found');
+  }
+});
+
+test('post and patch store trimmed area, clear it on blank, and reject overlong values', async () => {
+  const env = setup();
+  const saved = await post({ ...valid, area: ' Gardens  ' }, 'client', env);
+  expect(saved.body.area).toBe('Gardens');
+  const path = `/v1/jobs/${saved.body.id}`;
+  const patch = (area: string) => call('PATCH', path, { token: 'client', body: { area } }, env);
+  expect((await patch('  Sea Point ')).body.area).toBe('Sea Point');
+  expect((await call('GET', path, { token: 'client' }, env)).body.area).toBe('Sea Point');
+  expect((await call('GET', '/v1/jobs', { token: 'client' }, env)).body.jobs).toMatchObject([{ area: 'Sea Point' }]);
+  expect((await patch('   ')).body.area).toBeNull();
+  for (const result of [await post({ ...valid, area: 'a'.repeat(81) }, 'client', env), await patch('a'.repeat(81))]) {
+    expect(result.status).toBe(422);
+    expect(result.body.error).toMatchObject({ code: 'validation_failed', details: { field: 'area' } });
+  }
 });

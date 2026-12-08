@@ -8,6 +8,10 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Workers can see a job’s suburb before hire (#76)
+
+Clients can enter one extra optional field when posting or editing a job. Workers see the suburb when it is available, while the exact address stays private. Existing jobs show only the approximate distance until the client adds a suburb. Worker job details show “No reviews yet” until client reviews are available.
+
 ## 2026-12-08 — Workers browse urgent jobs first (#75)
 
 W-02 now shows jobs starting within the next 24 hours first, with the closest jobs first inside each group. Workers can spot jobs they need to act on soon and compare how far they would travel. The API contract previously described direct database reads. Web and mobile use the API for browsing, and only the API connects to PostgreSQL. The feed leaves out the address. The first release uses the existing database and defers radius and other filters to #76.

@@ -29,6 +29,7 @@ database/
 │   ├── 20261116090000_create_extensions.sql
 │   ├── 20261208090000_create_core_schema.sql
 │   ├── 20261208090100_add_core_access_policies.sql
+│   ├── 20261208233000_add_job_area.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -73,6 +74,8 @@ switching to work that lacks it.
 
 Read `schema/schema.sql` to understand the database. Never read the whole
 migrations folder to work out what a table looks like.
+
+`20261208233000_add_job_area.sql` adds the optional client-entered suburb or neighbourhood that workers can see before hire. The exact address stays private. See [Jobs and hiring](database.md#jobs-and-hiring).
 
 ## Settings
 

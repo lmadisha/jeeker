@@ -6,7 +6,7 @@ import { can } from '@jeeker/shared';
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import { readJson, sendError, sendJson } from '../http';
-import { isJobId, parseJobInput, parseJobUpdate, parseOpenJobsQuery } from './job.input';
+import { isJobId, parseJobInput, parseJobUpdate, parseOpenJobPoint, parseOpenJobsQuery } from './job.input';
 import type { JobMutation } from './job.repository';
 import type { JobService } from './job.service';
 
@@ -57,14 +57,22 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
     sendJson(response, 200, { jobs: await jobs.list(me.id) });
   }
 
-  async function browse(request: IncomingMessage, response: ServerResponse) {
+  async function browse(request: IncomingMessage, response: ServerResponse, id?: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'jobs.browse')) return denied(response, 'jobs.browse', 1);
     if (!jobs.available) return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
-    const query = parseOpenJobsQuery(new URL(request.url ?? '', 'http://localhost').searchParams, now());
-    if ('field' in query) return invalid(response, query.field);
+    const params = new URL(request.url ?? '', 'http://localhost').searchParams;
     response.setHeader('Cache-Control', 'no-store');
+    if (id !== undefined) {
+      if (!isJobId(id)) return missing(response);
+      const point = parseOpenJobPoint(params, now());
+      if ('field' in point) return invalid(response, point.field);
+      const job = await jobs.openDetail(me.id, id.toLowerCase(), point.input);
+      return job ? sendJson(response, 200, { job }) : missing(response);
+    }
+    const query = parseOpenJobsQuery(params, now());
+    if ('field' in query) return invalid(response, query.field);
     sendJson(response, 200, await jobs.browse(me.id, query.input));
   }
 

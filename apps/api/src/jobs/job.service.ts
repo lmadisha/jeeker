@@ -1,6 +1,6 @@
-import type { Job, JobInput, JobUpdate, OpenJobsPage } from '@jeeker/shared';
+import type { Job, OpenJobDetail, OpenJobsPage } from '@jeeker/shared';
 
-import type { JobRepository, OpenJobsQuery } from './job.repository';
+import type { JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 /**
  * Job business rules, with no HTTP in it. Routes check can() and validate the input first.
@@ -23,7 +23,7 @@ export class JobService {
    * client's own id. 'unknown_category' means the category does not exist or is not active.
    * Flagged-word review is not decided (docs/decisions.md), so only the category holds a job back.
    */
-  async post(userId: string, input: JobInput): Promise<Job | 'unknown_category'> {
+  async post(userId: string, input: Omit<NewJob, 'status'>): Promise<Job | 'unknown_category'> {
     const category = await this.jobs!.findCategory(userId, input.category_id);
     if (!category) return 'unknown_category';
     const job = await this.jobs!.create(userId, { ...input, status: category.needs_review ? 'in_review' : 'open' });
@@ -44,6 +44,12 @@ export class JobService {
     };
   }
 
+  async openDetail(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null> {
+    const job = await this.jobs!.findOpen(userId, id, point);
+    // ponytail: always null until reviews exist. Fill from the reviews aggregate then.
+    return job ? { ...job, client_rating: null } : null;
+  }
+
   list(userId: string) {
     return this.jobs!.listOwn(userId);
   }
@@ -56,7 +62,7 @@ export class JobService {
     return this.jobs!.detail(userId, id);
   }
 
-  update(userId: string, id: string, input: JobUpdate) {
+  update(userId: string, id: string, input: JobChanges) {
     return this.jobs!.updateOwn(userId, id, input);
   }
 

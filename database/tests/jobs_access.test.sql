@@ -1,5 +1,5 @@
 begin;
-select plan(23);
+select plan(24);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -73,6 +73,8 @@ select throws_ok(
 );
 
 -- UPDATE
+select ok(has_column_privilege(current_user, 'public.jobs', 'area', 'UPDATE'),
+  'the app role can update the public area column');
 set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select isnt_empty(

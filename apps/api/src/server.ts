@@ -130,7 +130,8 @@ export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOr
       return;
     }
 
-    const openJobsPath = path === '/v1/jobs/open';
+    const openJobId = path?.match(/^\/v1\/jobs\/open\/([^/]+)$/)?.[1];
+    const openJobsPath = path === '/v1/jobs/open' || openJobId !== undefined;
     const jobMatch = openJobsPath ? undefined : path?.match(/^\/v1\/jobs\/([^/]+)(\/cancel)?$/);
     const jobsPath = path === '/v1/jobs';
     if (path === '/v1/categories' || jobsPath || openJobsPath || jobMatch) {
@@ -145,7 +146,7 @@ export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOr
         ? (request.method === 'GET' ? jobRoutes.list : jobRoutes.post) : jobRoutes.categories;
       const pending = jobMatch
         ? jobRoutes.byId(request, response, jobMatch[1]!, cancel)
-        : route(request, response);
+        : route(request, response, openJobId);
       void pending.catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load jobs.');
       });

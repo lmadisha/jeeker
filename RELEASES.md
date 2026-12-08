@@ -7,11 +7,13 @@ The running developer log is `CHANGELOG.md`.
 ## [Unreleased]
 
 ### What's new
+- Workers can filter open jobs by category, distance, date and minimum pay, then open a job to see its details. Clients can add a suburb that workers can see before hire (#76).
 - Workers can browse and search open jobs on web and mobile, with urgent jobs first and approximate distances from their location.
 - In My jobs, clients can see how many people applied, edit a job before it has a booking, and cancel an open job before it has a booking.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+- `GET /v1/jobs/open` accepts filters and `GET /v1/jobs/open/{id}` uses the existing browse permission. Migration `20261208233000_add_job_area.sql` stores the optional suburb. Client rating is null until reviews exist (#76).
 - W-02 uses `GET /v1/jobs/open` with caller-scoped reads, literal search and cursor paging. The feed omits addresses and rounds displayed distances to 100 metres (#75).
 - Web and mobile C-01 and C-03 use owner-scoped job reads and retry-safe edits and cancellation. Both actions require zero booking rows (#74).
 - Web and mobile C-02 use reusable form controls and share the same calendar and half-hour slot helpers (#73).

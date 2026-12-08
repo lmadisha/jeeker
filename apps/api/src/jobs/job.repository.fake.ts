@@ -1,14 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
-import { URGENT_WINDOW_MS, type Category, type Job, type JobUpdate, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type OpenJob } from '@jeeker/shared';
 
-import type { JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobsQuery } from './job.repository';
+import type { JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 function publicJob(row: Job & { client_id: string }): Job {
   const job: Job & { client_id?: string } = { ...row };
   delete job.client_id;
   return job;
 }
+
+type SavedJob = Job & { client_id: string };
+
+const isOpenFor = (job: SavedJob, userId: string, now: number) =>
+  job.status === 'open' && job.client_id !== userId && Date.parse(job.starts_at) > now;
 
 const compare = (a: OpenJobCursor, b: OpenJobCursor) =>
   Number(b.urgent) - Number(a.urgent) || a.distance_m - b.distance_m || a.id.localeCompare(b.id);
@@ -24,7 +29,7 @@ function distanceMetres(a: Job['location'], b: Job['location']) {
 /** Fake for tests and local development without a database. Never imported by the production entry. */
 export class InMemoryJobRepository implements JobRepository {
   /** Saved jobs with their owner, so tests can check what was stored. */
-  readonly jobs: (Job & { client_id: string })[] = [];
+  readonly jobs: SavedJob[] = [];
 
   readonly applications: { job_id: string; status: string }[] = [];
   readonly bookings: { job_id: string; status: string }[] = [];
@@ -40,31 +45,51 @@ export class InMemoryJobRepository implements JobRepository {
   }
 
   async create(clientId: string, job: NewJob) {
-    const saved = { ...job, id: randomUUID(), created_at: new Date().toISOString(), client_id: clientId };
+    const saved = { ...job, area: job.area ?? null, id: randomUUID(), created_at: new Date().toISOString(), client_id: clientId };
     this.jobs.push(saved);
-    return { ...job, id: saved.id, created_at: saved.created_at };
+    return publicJob(saved);
   }
 
-  async listOpen(userId: string, { lat, lng, q, cursor, limit, now }: OpenJobsQuery) {
+  async listOpen(userId: string, query: OpenJobsQuery) {
+    const { q, cursor, limit, now, category_id, max_distance_km, starts_after, starts_before, min_price_cents } = query;
     const matches = q.toLowerCase();
     return this.jobs
-      .filter((job) => job.status === 'open' && job.client_id !== userId && Date.parse(job.starts_at) > now
-        && (job.title.toLowerCase().includes(matches) || job.description.toLowerCase().includes(matches)))
-      .map(({ id, category_id, title, description, starts_at, price_cents, currency, workers_needed, location }): OpenJob => ({
-        id, category_id, title, description, starts_at, price_cents, currency, workers_needed,
-        category_name: this.categories.find((category) => category.id === category_id)!.name,
-        urgent: Date.parse(starts_at) <= now + URGENT_WINDOW_MS,
-        distance_m: Math.round(distanceMetres(location, { lat, lng }) / 100) * 100,
-      }))
+      .filter((job) => {
+        const starts = Date.parse(job.starts_at);
+        return isOpenFor(job, userId, now)
+          && (job.title.toLowerCase().includes(matches) || job.description.toLowerCase().includes(matches))
+          && (category_id === undefined || job.category_id === category_id)
+          && (starts_after === undefined || starts >= Date.parse(starts_after))
+          && (starts_before === undefined || starts < Date.parse(starts_before))
+          && (min_price_cents === undefined || job.price_cents >= min_price_cents);
+      })
+      .map((job) => ({ job, distance: distanceMetres(job.location, query) }))
+      .filter(({ distance }) => max_distance_km === undefined || Math.round(distance / 100) * 100 <= max_distance_km * 1000)
+      .map(({ job, distance }) => this.toOpenJob(job, now, distance))
       .filter((job) => !cursor || compare(job, cursor) > 0)
       .sort(compare)
       .slice(0, limit);
   }
 
+  async findOpen(userId: string, id: string, point: OpenJobPoint) {
+    const job = this.jobs.find((row) => row.id === id && isOpenFor(row, userId, point.now));
+    return job ? this.toOpenJob(job, point.now, distanceMetres(job.location, point)) : null;
+  }
+
+  private toOpenJob(job: Job, now: number, distance: number): OpenJob {
+    const { id, category_id, title, description, starts_at, price_cents, currency, workers_needed, area } = job;
+    return {
+      id, category_id, title, description, starts_at, price_cents, currency, workers_needed, area,
+      category_name: this.categories.find((category) => category.id === category_id)!.name,
+      urgent: Date.parse(starts_at) <= now + URGENT_WINDOW_MS,
+      distance_m: Math.round(distance / 100) * 100,
+    };
+  }
+
   async listOwn(clientId: string) {
     return this.jobs.filter((job) => job.client_id === clientId)
       .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
-      .map(({ id, title, starts_at, price_cents, currency, status }) => ({ id, title, starts_at, price_cents, currency, status }));
+      .map(({ id, title, starts_at, price_cents, currency, status, area }) => ({ id, title, starts_at, price_cents, currency, status, area }));
   }
 
   async findOwn(clientId: string, id: string) {
@@ -82,7 +107,7 @@ export class InMemoryJobRepository implements JobRepository {
     };
   }
 
-  async updateOwn(clientId: string, id: string, input: JobUpdate): Promise<JobMutation> {
+  async updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation> {
     return this.change(clientId, id, input);
   }
 
@@ -98,7 +123,7 @@ export class InMemoryJobRepository implements JobRepository {
     return this.bookings.some((booking) => booking.job_id === id);
   }
 
-  private change(clientId: string, id: string, input: JobUpdate | { status: 'cancelled' }): JobMutation {
+  private change(clientId: string, id: string, input: JobChanges | { status: 'cancelled' }): JobMutation {
     const row = this.owned(clientId, id);
     if (!row) return 'not_found';
     if (this.hasBooking(id) || (row.status !== 'open' && (row.status !== 'in_review' || 'status' in input))) return 'job_not_open';

@@ -1,17 +1,19 @@
 import {
   JOB_CURRENCY,
   MAX_JOB_ADDRESS_LENGTH,
+  MAX_JOB_AREA_LENGTH,
   MAX_JOB_DESCRIPTION_LENGTH,
   MAX_JOB_PRICE_CENTS,
   MAX_JOB_TITLE_LENGTH,
   OPEN_JOBS_DEFAULT_LIMIT,
   OPEN_JOBS_MAX_LIMIT,
+  OPEN_JOBS_MAX_DISTANCE_KM,
+  OPEN_JOBS_MAX_MIN_PRICE_CENTS,
   OPEN_JOBS_MAX_QUERY_LENGTH,
   type JobInput,
-  type JobUpdate,
 } from '@jeeker/shared';
 
-import type { OpenJobCursor, OpenJobsQuery } from './job.repository';
+import type { JobChanges, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -27,13 +29,16 @@ const realDay = (iso: string) => {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 };
+const instant = (value: unknown) =>
+  typeof value === 'string' && ISO_INSTANT.test(value) && realDay(value) ? Date.parse(value) : NaN;
+
 const inRange = (value: unknown, limit: number) => typeof value === 'number' && Math.abs(value) <= limit;
 
 const editable = {
   title: (value: unknown) => text(value, MAX_JOB_TITLE_LENGTH),
   description: (value: unknown) => text(value, MAX_JOB_DESCRIPTION_LENGTH),
   starts_at: (value: unknown, now: number) => {
-    const time = typeof value === 'string' && ISO_INSTANT.test(value) && realDay(value) ? Date.parse(value) : NaN;
+    const time = instant(value);
     return time > now ? new Date(time).toISOString() : null;
   },
   location: (value: unknown) => {
@@ -41,6 +46,11 @@ const editable = {
     return inRange(loc.lat, 90) && inRange(loc.lng, 180) ? { lat: loc.lat as number, lng: loc.lng as number } : null;
   },
   address: (value: unknown) => text(value, MAX_JOB_ADDRESS_LENGTH),
+  area: (value: unknown) => {
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    return Array.from(trimmed).length <= MAX_JOB_AREA_LENGTH ? trimmed || null : undefined;
+  },
   price_cents: (value: unknown) =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_JOB_PRICE_CENTS ? value : null,
   workers_needed: (value: unknown) =>
@@ -52,7 +62,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Returns cleaned input or the first bad field. Never echoes submitted values. */
-export function parseJobInput(body: unknown, now: number): { input: JobInput } | { field: string } {
+export function parseJobInput(body: unknown, now: number): { input: Omit<JobInput, 'area'> & { area: string | null } } | { field: string } {
   const b = record(body);
   if (typeof b.category_id !== 'string' || !UUID.test(b.category_id)) return { field: 'category_id' };
 
@@ -66,6 +76,8 @@ export function parseJobInput(body: unknown, now: number): { input: JobInput } |
   if (location === null) return { field: 'location' };
   const address = editable.address(b.address);
   if (address === null) return { field: 'address' };
+  const area = editable.area(Object.hasOwn(b, 'area') ? b.area : '');
+  if (area === undefined) return { field: 'area' };
   const price_cents = editable.price_cents(b.price_cents);
   if (price_cents === null) return { field: 'price_cents' };
   if (b.currency !== JOB_CURRENCY) return { field: 'currency' };
@@ -73,20 +85,20 @@ export function parseJobInput(body: unknown, now: number): { input: JobInput } |
   if (workers_needed === null) return { field: 'workers_needed' };
   return {
     input: {
-      category_id: b.category_id.toLowerCase(), title, description, starts_at, location, address,
+      category_id: b.category_id.toLowerCase(), title, description, starts_at, location, address, area,
       price_cents, currency: JOB_CURRENCY, workers_needed,
     },
   };
 }
 
-export function parseJobUpdate(body: unknown, now: number): { input: JobUpdate } | { field: string } {
+export function parseJobUpdate(body: unknown, now: number): { input: JobChanges } | { field: string } {
   const entries = Object.entries(record(body));
   if (entries.length === 0) return { field: 'body' };
   const input: Record<string, unknown> = {};
   for (const [field, submitted] of entries) {
     if (!Object.hasOwn(editable, field)) return { field };
-    const value = editable[field as keyof JobUpdate](submitted, now);
-    if (value === null) return { field };
+    const value = editable[field as keyof JobChanges](submitted, now);
+    if (value === undefined || (value === null && field !== 'area')) return { field };
     input[field] = value;
   }
   return { input };
@@ -116,11 +128,17 @@ function queryNumber(raw: string | null): number {
   return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ? Number(value) : NaN;
 }
 
-export function parseOpenJobsQuery(params: URLSearchParams, now: number): { input: OpenJobsQuery } | { field: string } {
+export function parseOpenJobPoint(params: URLSearchParams, now: number): { input: OpenJobPoint } | { field: string } {
   const lat = queryNumber(params.get('lat'));
   if (!inRange(lat, 90)) return { field: 'lat' };
   const lng = queryNumber(params.get('lng'));
   if (!inRange(lng, 180)) return { field: 'lng' };
+  return { input: { lat, lng, now } };
+}
+
+export function parseOpenJobsQuery(params: URLSearchParams, now: number): { input: OpenJobsQuery } | { field: string } {
+  const point = parseOpenJobPoint(params, now);
+  if ('field' in point) return point;
   const q = params.get('q')?.trim() ?? '';
   if (q.length > OPEN_JOBS_MAX_QUERY_LENGTH) return { field: 'q' };
   const rawLimit = params.get('limit');
@@ -129,5 +147,30 @@ export function parseOpenJobsQuery(params: URLSearchParams, now: number): { inpu
   const rawCursor = params.get('cursor');
   const cursor = rawCursor === null ? null : decodeOpenJobsCursor(rawCursor);
   if (rawCursor !== null && !cursor) return { field: 'cursor' };
-  return { input: { lat, lng, q, limit, cursor, now } };
+  const category = params.get('category_id');
+  if (category !== null && !isJobId(category)) return { field: 'category_id' };
+  const distance = params.get('max_distance_km');
+  const km = distance === null ? undefined : queryNumber(distance);
+  if (km !== undefined && (!Number.isInteger(km) || km < 1 || km > OPEN_JOBS_MAX_DISTANCE_KM)) {
+    return { field: 'max_distance_km' };
+  }
+  const after = params.get('starts_after');
+  const before = params.get('starts_before');
+  const afterTime = after === null ? undefined : instant(after);
+  const beforeTime = before === null ? undefined : instant(before);
+  if (afterTime !== undefined && !Number.isFinite(afterTime)) return { field: 'starts_after' };
+  if (beforeTime !== undefined && (!Number.isFinite(beforeTime) || (afterTime !== undefined && afterTime >= beforeTime))) {
+    return { field: 'starts_before' };
+  }
+  const price = params.get('min_price_cents');
+  const cents = price === null ? undefined : queryNumber(price);
+  if (cents !== undefined && (!Number.isInteger(cents) || cents < 0 || cents > OPEN_JOBS_MAX_MIN_PRICE_CENTS)) {
+    return { field: 'min_price_cents' };
+  }
+  return { input: {
+    ...point.input, q, limit, cursor, category_id: category?.toLowerCase(), max_distance_km: km,
+    starts_after: afterTime === undefined ? undefined : new Date(afterTime).toISOString(),
+    starts_before: beforeTime === undefined ? undefined : new Date(beforeTime).toISOString(),
+    min_price_cents: cents,
+  } };
 }

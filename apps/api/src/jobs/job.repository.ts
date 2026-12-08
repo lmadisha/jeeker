@@ -1,19 +1,20 @@
-import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, OpenJob } from '@jeeker/shared';
+import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, OpenJob, OpenJobsFilters } from '@jeeker/shared';
 
 /** What gets saved: the validated input plus the status the service chose. */
-export type NewJob = JobInput & { status: 'open' | 'in_review' };
+export type NewJob = Omit<JobInput, 'area'> & { area?: string | null } & { status: 'open' | 'in_review' };
+
+export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 
 export type JobMutation = Job | 'not_found' | 'job_not_open';
 
 export type OpenJobCursor = Pick<OpenJob, 'urgent' | 'distance_m' | 'id'>;
 
-export interface OpenJobsQuery {
-  lat: number;
-  lng: number;
+export type OpenJobPoint = JobInput['location'] & { now: number };
+
+export interface OpenJobsQuery extends OpenJobPoint, OpenJobsFilters {
   q: string;
   cursor: OpenJobCursor | null;
   limit: number;
-  now: number;
 }
 
 /**
@@ -30,9 +31,10 @@ export interface JobRepository {
   create(clientId: string, job: NewJob): Promise<Job>;
   /** Distances are rounded to 100 m, and sorted on that, so the cursor cannot leak the exact place. */
   listOpen(userId: string, query: OpenJobsQuery): Promise<OpenJob[]>;
+  findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJob | null>;
   listOwn(clientId: string): Promise<JobSummary[]>;
   findOwn(clientId: string, id: string): Promise<{ client_id: string } | null>;
   detail(clientId: string, id: string): Promise<JobDetail | null>;
-  updateOwn(clientId: string, id: string, input: JobUpdate): Promise<JobMutation>;
+  updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation>;
   cancelOwn(clientId: string, id: string): Promise<JobMutation>;
 }

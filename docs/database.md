@@ -129,6 +129,8 @@ create table certificates (
 
 A booking stores the job price and the 15% fee as two separate columns, because the worker receives the first in full and the client pays the second on top.
 
+`jobs.area` is a nullable suburb or neighbourhood entered by the client. Workers may see it before hire. The exact `address` remains private. The API role has table-wide SELECT and INSERT and column-level UPDATE on `area`, like the other editable job columns.
+
 ```sql
 create table jobs (
   id                      uuid primary key default gen_random_uuid(),
@@ -139,6 +141,7 @@ create table jobs (
   starts_at               timestamptz not null,
   location                geography(Point, 4326) not null,
   address                 text not null,           -- shown only to the hired worker
+  area                    text check (char_length(area) between 1 and 80),
   country                 char(2) not null default 'ZA',
   price_cents             bigint not null check (price_cents > 0),
   currency                char(3) not null default 'ZAR',

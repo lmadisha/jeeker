@@ -1,5 +1,5 @@
 import { en } from '@jeeker/i18n';
-import { jobLocalTime, localDateValue, localToIso, offsetCalendarDay } from '@jeeker/shared';
+import { jobLocalTime, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, offsetCalendarDay } from '@jeeker/shared';
 import { isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -50,6 +50,7 @@ test('posts using a calendar date, a half-hour slot, a typed amount and the work
   form.type('tag', 'input', 'Set out tables');
   form.type('tag', 'textarea', 'Set out ten tables');
   form.type('autoComplete', 'street-address', 'Example address');
+  form.type('maxLength', MAX_JOB_AREA_LENGTH, 'Gardens');
   form.click('children', t.useLocation);
   form.click('aria-haspopup', 'dialog');
   if (!form.nodes().some((node) => node['data-date'] === date)) form.click('aria-label', en.formControls.nextMonth);
@@ -69,7 +70,7 @@ test('posts using a calendar date, a half-hour slot, a typed amount and the work
   const request = fetcher.mock.calls[1]?.[1];
   expect(JSON.parse(String(request?.body))).toEqual({
     category_id: category.id, title: 'Set out tables', description: 'Set out ten tables',
-    starts_at: localToIso(date, '08:30'), location: { lat: -26, lng: 28 }, address: 'Example address',
+    starts_at: localToIso(date, '08:30'), location: { lat: -26, lng: 28 }, address: 'Example address', area: 'Gardens',
     price_cents: 25050, currency: 'ZAR', workers_needed: 2,
   });
 });
@@ -200,7 +201,7 @@ function mount(element: ReactNode) {
 test('My jobs groups visible statuses in order and omits cancelled and expired jobs', async () => {
   const { MyJobsView } = await import('./MyJobs');
   const jobs = (['completed', 'filled', 'cancelled', 'in_review', 'expired', 'open'] as const).map((status) => ({
-    id: status, title: `Fixture ${status}`, status, starts_at: '2030-01-01T08:00:00Z', price_cents: 25000, currency: 'ZAR' as const,
+    id: status, title: `Fixture ${status}`, status, starts_at: '2030-01-01T08:00:00Z', price_cents: 25000, currency: 'ZAR' as const, area: null,
   }));
   const html = renderToStaticMarkup(<MyJobsView jobs={jobs} onOpen={noop} onPost={noop} onHome={noop} />);
   const positions = ['open', 'in_review', 'filled', 'completed'].map((status) => html.indexOf(`Fixture ${status}`));
@@ -216,10 +217,11 @@ test('detail displays applicants and only offers eligible actions', async () => 
     id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Fixture detail', description: 'Fixture description',
     starts_at: '2030-01-01T08:00:00Z', location: { lat: -26, lng: 28 }, address: 'Example address',
     price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2, status: 'in_review' as const,
-    created_at: '2026-12-08T00:00:00Z', applicant_count: 3, has_booking: false,
+    created_at: '2026-12-08T00:00:00Z', applicant_count: 3, has_booking: false, area: 'Gardens',
   };
   const render = (has_booking: boolean) =>
     renderToStaticMarkup(<JobDetailView job={{ ...job, has_booking }} onEdit={noop} onCancel={noop} />);
+  expect(render(false)).toContain('Gardens');
   expect(render(false)).toContain(en.myJobs.applicants.replace('{count}', '3'));
   expect(render(false)).toContain(`>${en.myJobs.edit}</button>`);
   expect(render(false)).not.toContain(`>${en.myJobs.cancel}</button>`);
@@ -231,7 +233,7 @@ test('edit is prefilled and sends a partial update without changing a past start
     id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables', description: 'Fixture description',
     starts_at: '2020-01-01T08:17:27Z', location: { lat: -26, lng: 28 }, address: 'Example address',
     price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2, status: 'open' as const,
-    created_at: '2019-12-08T00:00:00Z', applicant_count: 3, has_booking: false,
+    created_at: '2019-12-08T00:00:00Z', applicant_count: 3, has_booking: false, area: 'Gardens',
   };
   const fetcher = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => Response.json(saved));
   const onSaved = vi.fn();
@@ -241,6 +243,8 @@ test('edit is prefilled and sends a partial update without changing a past start
   expect(form.find('value', saved.title)).toBeTruthy();
   expect(form.find('children', jobLocalTime(saved.starts_at))).toBeTruthy();
   form.type('tag', 'input', 'Move chairs');
+  expect(form.find('maxLength', MAX_JOB_AREA_LENGTH).value).toBe('Gardens');
+  form.type('maxLength', MAX_JOB_AREA_LENGTH, '');
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
   expect(form.find('inputMode', 'decimal').value).toBe('250.00');
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
@@ -248,5 +252,5 @@ test('edit is prefilled and sends a partial update without changing a past start
   expect(fetcher).toHaveBeenCalledOnce();
   expect(fetcher.mock.calls[0]?.[0]).toBe('/v1/jobs/job');
   expect(fetcher.mock.calls[0]?.[1]?.method).toBe('PATCH');
-  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ title: 'Move chairs' });
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ title: 'Move chairs', area: '' });
 });

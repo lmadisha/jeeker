@@ -71,6 +71,14 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Web and mobile browse through the API (#75). The response leaves out the address | Only the API connects to PostgreSQL |
 | 2026-12-08 | Urgent means the job starts within 24 hours. The feed sorts urgent first, then nearest within each group (#75) | Workers see jobs with the shortest notice first |
 | 2026-12-08 | The open-jobs feed has no radius cap until filters (#76) | Keep the first browse release available across locations |
+| 2026-12-08 | #76 stores the client-typed suburb in nullable `jobs.area` without a geocoder | Show workers the neighbourhood while the address stays private |
+| 2026-12-08 | #76 serves worker detail at `GET /v1/jobs/open/{id}` under the existing `jobs.browse` permission | Use the same visibility rules as the feed |
+| 2026-12-08 | #76 returns `client_rating: null` until reviews exist | Show that there are no reviews yet |
+| 2026-12-08 | #76 offers distance presets of 5, 10, 25 and 50 km. The API maximum is 100 km | Keep the unfiltered feed available and allow callers to narrow by radius |
+| 2026-12-08 | The #76 distance filter compares the distance rounded to 100 m, not the exact distance | An exact radius test would let a caller narrow a job's place below 100 m by moving the search point |
+| 2026-12-08 | #76 uses date presets that send timestamps calculated on the device | Today follows the local day and Next 7 days uses the device clock |
+| 2026-12-08 | #76 filters pay by minimum only | Let workers set the lowest amount they will consider |
+| 2026-12-08 | #76 defers the W-04 requirements line and Apply button | Category requirements are deferred and applications arrive in #79 |
 | 2026-12-08 | Round the distance shown for open jobs to the nearest 100 metres (#75) | Reduce precision in the display |
 | 2026-12-08 | Browse uses literal substring search on title and description without a search index (#75) | Defer the index until job volume makes search slow |
 | 2026-12-08 | Hide the caller's own jobs and jobs that have already started (#75) | Browse shows future work from other clients |
