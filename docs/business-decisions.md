@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — New users pick their role before they hold one
+
+**Had:** two docs disagreed. `POST /v1/me/roles` was open to any signed-in user in one table and needed the client or worker permission in another. A brand-new user holds neither, and `GET /v1/me` refused them with 403.
+**Have:** a signed-in user with no type can read their own account (`types: []`) and pick their first types on S-04. After that the normal role-switch permission applies. A suspended user cannot change types. The rule sits in the one permission check, not in the endpoint.
+**Why:** the role choice screen is the first thing a new user sees, so it must work for someone with no role yet. Keeping the rule in the shared check means every endpoint treats it the same way.
+**Cost:** one extra case in the permission check and its tests. **Saved:** no special-case route for first sign-in.
+Admin-only staff accounts cannot pick app types themselves (deny by default); a staff member who also uses the app needs that set up separately.
+
 ## 2026-12-08 — Test environment on Vercel and Supabase
 
 **Had:** plain PostgreSQL on any managed AWS or GCP service, API in a container, and "not Supabase" (2026-11 row in `decisions.md`). No place to see a change running.

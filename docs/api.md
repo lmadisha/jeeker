@@ -170,7 +170,7 @@ Six endpoints let a user see their own access and let admins manage accounts and
 | Endpoint | Who | What it does | Requirement |
 | --- | --- | --- | --- |
 | `GET /v1/me` | Any signed-in user | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show | FR-01 |
-| `POST /v1/me/roles` | Any signed-in user | Adds or drops the client or worker type | FR-01 |
+| `POST /v1/me/roles` | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same body as `GET /v1/me`. A suspended user cannot change types | FR-01 |
 | `GET /v1/admin/users/{id}` | Support and above | Returns a user's account, level and history | FR-23 |
 | `PUT /v1/admin/users/{id}/admin-level` | Super admin | Grants, changes or removes an admin level | FR-23 |
 | `POST /v1/admin/reports/{id}/decision` | Moderator | Acts on a report or dismisses it | FR-20 |
@@ -204,10 +204,10 @@ The app hides what this list refuses, but the API checks again on every request.
 | Status | Code | When |
 | --- | --- | --- |
 | 401 | `unauthenticated` | No token, a bad or expired token, no sign-in provider configured, or no account for the token |
-| 403 | `permission_denied` | The account has no client or worker type and no admin level. `details` names the permission and the level required |
+| 403 | `permission_denied` | The account may not read itself. `details` names the permission and the level required |
 | 503 | `users_unavailable` | The API has no account store configured |
 
-An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
+A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
 
 ## Access by endpoint
 
@@ -235,8 +235,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/recommendations/jobs` | Worker | 1 Registered | `recommendations.view` |
 | `POST /v1/jobs/{id}/draft-note` | Worker | 2 Verified | `applications.create` |
 | `POST /v1/reports` | Client or worker | 1 Registered | `reports.create` |
-| `GET /v1/me` | Any signed-in user, admins included | 1 Registered | `account.manage` for app users. An admin-only account is admitted by its admin level |
-| `POST /v1/me/roles` | Client or worker | 1 Registered | `roles.switch` |
+| `GET /v1/me` | Any signed-in user, admins and users with no type yet included | 1 Registered | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
+| `POST /v1/me/roles` | Client or worker. A user with no type yet may pick their first types | 1 Registered | `roles.switch` |
 | `GET /v1/admin/users/{id}` | Admin | Support | `admin.users.view` |
 | `PUT /v1/admin/users/{id}/admin-level` | Admin | Super admin | `admin.levels.assign` |
 | `POST /v1/admin/reports/{id}/decision` | Admin | Moderator | `admin.reports.decide` |

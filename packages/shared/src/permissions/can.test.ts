@@ -74,9 +74,9 @@ describe('rules', () => {
     expect(can(user({ adminLevel: 'super_admin' }), 'admin.nothing' as Permission)).toBe(false);
   });
 
-  test('a user with no type or admin level holds nothing', () => {
+  test('a user with no type or admin level holds only the first role pick', () => {
     const u = user({ types: [] });
-    expect(PERMISSIONS_HELD(u)).toEqual([]);
+    expect(PERMISSIONS_HELD(u)).toEqual(['roles.switch']);
   });
 
   test('admin permission without an admin level is denied', () => {
@@ -171,3 +171,30 @@ function PERMISSIONS_HELD(u: PermissionUser): Permission[] {
     .filter(([, scope]) => scope !== 'no')
     .map(([p]) => p as Permission);
 }
+
+describe('user with no type yet', () => {
+  const fresh = user({ types: [] });
+  test('may read own account and pick types, on their own record only', () => {
+    expect(can(fresh, 'account.manage', { ownerId: me }, 'read')).toBe(true);
+    expect(can(fresh, 'roles.switch', { ownerId: me })).toBe(true);
+    expect(can(fresh, 'roles.switch', { ownerId: other })).toBe(false);
+    expect(can(fresh, 'roles.switch')).toBe(false);
+  });
+  test('gets nothing else', () => {
+    expect(can(fresh, 'account.manage', { ownerId: me })).toBe(false);
+    expect(can(fresh, 'jobs.post', { ownerId: me })).toBe(false);
+  });
+  test('suspended may not pick types or read', () => {
+    const s = { ...fresh, suspended: true };
+    expect(can(s, 'roles.switch', { ownerId: me })).toBe(false);
+    expect(can(s, 'account.manage', { ownerId: me }, 'read')).toBe(false);
+  });
+  test('admin-only staff accounts may not pick app types', () => {
+    const staff = user({ types: [], adminLevel: 'moderator' });
+    expect(can(staff, 'roles.switch', { ownerId: me })).toBe(false);
+    expect(permissionsFor(staff)['roles.switch']).toBe('no');
+  });
+  test('the permissions list offers roles.switch to match can()', () => {
+    expect(permissionsFor(fresh)['roles.switch']).toBe('own');
+  });
+});

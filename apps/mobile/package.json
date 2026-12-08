@@ -4,8 +4,10 @@
   "private": true,
   "main": "expo-router/entry",
   "dependencies": {
+    "@jeeker/api-client": "workspace:*",
     "@jeeker/design-tokens": "workspace:*",
     "@jeeker/i18n": "workspace:*",
+    "@jeeker/shared": "workspace:*",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",

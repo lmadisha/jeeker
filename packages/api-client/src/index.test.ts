@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, type FetchLike } from '.';
+import { ApiError, getMe, setRoles, type FetchLike } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, permissions: {} };
 
@@ -25,4 +25,19 @@ test('getMe throws the API error', async () => {
     code: 'unauthenticated',
   });
   await expect(getMe({ baseUrl: 'http://api', getToken: () => null, fetch })).rejects.toBeInstanceOf(ApiError);
+});
+
+test('setRoles posts the types with an idempotency key', async () => {
+  let seen: { url: string; method: string; headers: Record<string, string>; body?: string } | undefined;
+  const fetch: FetchLike = async (url, init) => {
+    seen = { url, ...init };
+    return { ok: true, status: 200, json: async () => me };
+  };
+  expect(await setRoles({ baseUrl: 'http://api', getToken: () => 't', fetch }, ['client', 'worker'], 'k1')).toEqual(me);
+  expect(seen).toEqual({
+    url: 'http://api/v1/me/roles',
+    method: 'POST',
+    headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json', 'Idempotency-Key': 'k1' },
+    body: '{"types":["client","worker"]}',
+  });
 });
