@@ -35,7 +35,7 @@ Product API requests carry the user's Supabase token, and requests that create s
 }
 ```
 
-The app shows `message` to the user and decides what to do from `code`.
+The app decides what to do from `code` and shows the matching text from `packages/i18n`, keyed by `code`. `message` is an English fallback for developers and logs; the API does not import the language files (`docs/repo-map.md`).
 
 ## Jobs and applying
 
@@ -199,6 +199,16 @@ GET /v1/me
 
 The app hides what this list refuses, but the API checks again on every request.
 
+`permissions` lists every permission in the matrix with `yes`, `own` or `no`. A suspended account is shown with `own` on read-only permissions and `no` on everything else. The response never includes the payout token or the date of birth.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | No token, a bad or expired token, no sign-in provider configured, or no account for the token |
+| 403 | `permission_denied` | The account has no client or worker type and no admin level. `details` names the permission and the level required |
+| 503 | `users_unavailable` | The API has no account store configured |
+
+An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
+
 ## Access by endpoint
 
 Every endpoint needs exactly one permission. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller.
@@ -225,7 +235,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/recommendations/jobs` | Worker | 1 Registered | `recommendations.view` |
 | `POST /v1/jobs/{id}/draft-note` | Worker | 2 Verified | `applications.create` |
 | `POST /v1/reports` | Client or worker | 1 Registered | `reports.create` |
-| `GET /v1/me` | Any signed-in user | 1 Registered | `account.manage` |
+| `GET /v1/me` | Any signed-in user, admins included | 1 Registered | `account.manage` for app users. An admin-only account is admitted by its admin level |
 | `POST /v1/me/roles` | Client or worker | 1 Registered | `roles.switch` |
 | `GET /v1/admin/users/{id}` | Admin | Support | `admin.users.view` |
 | `PUT /v1/admin/users/{id}/admin-level` | Admin | Super admin | `admin.levels.assign` |

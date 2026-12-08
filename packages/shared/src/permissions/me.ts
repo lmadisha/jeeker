@@ -1,0 +1,18 @@
+import type { AdminLevel, Permission, Scope, UserType } from './matrix';
+import type { AppLevel } from './can';
+
+/** Body of GET /v1/me. */
+export interface MeResponse {
+  id: string;
+  types: UserType[];
+  level: AppLevel;
+  admin_level: AdminLevel | null;
+  suspended: boolean;
+  permissions: Partial<Record<Permission, Scope>>;
+}
+
+/** For hiding UI. A convenience only: the API checks again on every request. */
+export function isPermitted(me: Pick<MeResponse, 'permissions'> | null | undefined, permission: Permission): boolean {
+  const scope = me?.permissions[permission];
+  return scope === 'yes' || scope === 'own';
+}

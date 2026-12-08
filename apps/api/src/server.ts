@@ -3,12 +3,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import type { PaymentProvider } from '@jeeker/payments';
 
-const MAX_WEBHOOK_BYTES = 1024 * 1024;
+import type { AuthAdapter } from './adapters/auth';
+import { sendError } from './http';
+import type { UserRepository } from './repositories/users';
+import { handleGetMe } from './routes/me';
 
-function sendError(response: ServerResponse, status: number, code: string, message: string) {
-  response.writeHead(status, { 'Content-Type': 'application/json' });
-  response.end(JSON.stringify({ error: { code, message } }));
-}
+const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
 async function handlePaymentWebhook(
   request: IncomingMessage,
@@ -48,7 +48,13 @@ async function handlePaymentWebhook(
   response.writeHead(200).end();
 }
 
-export function createApiHandler({ paymentProvider }: { paymentProvider?: PaymentProvider } = {}) {
+export interface ApiServerOptions {
+  paymentProvider?: PaymentProvider;
+  auth?: AuthAdapter;
+  users?: UserRepository;
+}
+
+export function createApiHandler({ paymentProvider, auth, users }: ApiServerOptions = {}) {
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (request.method === 'GET' && path === '/health') {
@@ -66,10 +72,22 @@ export function createApiHandler({ paymentProvider }: { paymentProvider?: Paymen
       return;
     }
 
+    if (path === '/v1/me') {
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        sendError(response, 405, 'method_not_allowed', 'Use GET for /v1/me.');
+        return;
+      }
+      void handleGetMe(request, response, { auth, users }).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the account.');
+      });
+      return;
+    }
+
     response.writeHead(404).end();
   };
 }
 
-export function createApiServer(options: { paymentProvider?: PaymentProvider } = {}) {
+export function createApiServer(options: ApiServerOptions = {}) {
   return createServer(createApiHandler(options));
 }
