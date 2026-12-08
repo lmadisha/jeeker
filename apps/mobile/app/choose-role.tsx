@@ -1,10 +1,16 @@
-import type { ClientOptions } from '@jeeker/api-client';
+import { useRouter } from 'expo-router';
 
+import { apiBaseUrl } from '../src/config';
 import RoleChoice from '../src/RoleChoice';
-
-// Sign-in is not chosen yet (#61), so there is no token. The route is wired and waits for it.
-const client: ClientOptions = { baseUrl: process.env.EXPO_PUBLIC_API_URL ?? '', getToken: () => null };
+import { useSession } from '../src/session';
 
 export default function ChooseRole() {
-  return <RoleChoice client={client} onDone={() => {}} />;
+  const router = useRouter();
+  const { token } = useSession();
+  return (
+    <RoleChoice
+      client={{ baseUrl: apiBaseUrl, getToken: () => token ?? null }}
+      onDone={() => router.replace('/')}
+    />
+  );
 }

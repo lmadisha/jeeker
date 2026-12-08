@@ -30,7 +30,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
       onDone(await setRoles(client, chosen, key.current));
     } catch (error) {
       // A rejected fetch (no ApiError) means the request never got an answer.
-      setStatus(error instanceof ApiError ? 'failed' : 'offline');
+      setStatus(error instanceof ApiError && error.code !== 'network_error' ? 'failed' : 'offline');
     }
   };
 

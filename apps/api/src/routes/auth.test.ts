@@ -1,0 +1,191 @@
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+
+import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { InMemoryUserRepository } from '../repositories/users.fake';
+import { createApiServer, type ApiServerOptions } from '../server';
+
+const PIN = '424242';
+const phone = '+27821234567';
+
+let clock = 1_000_000;
+const servers: ReturnType<typeof createApiServer>[] = [];
+afterEach(() => {
+  for (const s of servers.splice(0)) s.close();
+  clock = 1_000_000;
+});
+
+async function start(options?: Partial<ApiServerOptions>) {
+  const users = new InMemoryUserRepository([]);
+  const server = createApiServer({
+    auth: new FakeAuthAdapter({}, { pin: PIN }),
+    users,
+    now: () => clock,
+    ...options,
+  }).listen(0, '127.0.0.1');
+  servers.push(server);
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = async (path: string, body: unknown, key?: string) => {
+    const response = await fetch(base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key }) },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, headers: response.headers, text, body: text ? JSON.parse(text) : null };
+  };
+  return { base, users, requestPin: (p: unknown, key?: string) => post('/v1/auth/pin', { phone: p }, key), verify: (p: unknown, pin: unknown, key?: string) => post('/v1/auth/session', { phone: p, pin }, key), post };
+}
+
+test('request a PIN returns 202, then a session token works on /v1/me', async () => {
+  const { base, requestPin, verify } = await start();
+  expect((await requestPin(phone)).status).toBe(202);
+  const session = await verify(phone, PIN);
+  expect(session.status).toBe(200);
+  expect(Object.keys(session.body)).toEqual(['token']);
+  const me = await fetch(`${base}/v1/me`, { headers: { Authorization: `Bearer ${session.body.token}` } });
+  expect(me.status).toBe(200);
+  expect(((await me.json()) as { types: string[] }).types).toEqual([]); // new user: no type yet
+});
+
+test('tokens differ per sign-in and are random', async () => {
+  const { verify } = await start();
+  const a = await verify(phone, PIN);
+  const b = await verify(phone, PIN);
+  expect(a.body.token).not.toBe(b.body.token);
+});
+
+test.each(['0821234567', '+0123456789', '+27 82 123 4567', '', 42, null])('422 validation_failed for phone %j', async (bad) => {
+  const { requestPin, verify } = await start();
+  for (const res of [await requestPin(bad), await verify(bad, PIN)]) {
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('validation_failed');
+  }
+});
+
+test.each(['12345', 'abcdef', '1234567', 123456, undefined])('422 validation_failed for malformed pin %j', async (bad) => {
+  const { verify } = await start();
+  const res = await verify(phone, bad);
+  expect(res.status).toBe(422);
+  expect(res.body.error.code).toBe('validation_failed');
+});
+
+test('422 for a body that is not JSON', async () => {
+  const { post } = await start();
+  expect((await post('/v1/auth/pin', '{nope')).body.error.code).toBe('validation_failed');
+});
+
+test('401 invalid_pin for a wrong PIN, and the PIN is not echoed', async () => {
+  const { verify } = await start();
+  const wrong = '111111';
+  const res = await verify(phone, wrong);
+  expect(res.status).toBe(401);
+  expect(res.body.error.code).toBe('invalid_pin');
+  for (const secret of [wrong, PIN, phone]) expect(res.text).not.toContain(secret);
+});
+
+test('error paths and the server never echo or log phone, PIN or token', async () => {
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m));
+  const { requestPin, verify } = await start();
+  const responses = [
+    await requestPin('bad'),
+    await requestPin(phone),
+    await requestPin(phone),
+    await verify(phone, '999999'),
+    await verify('bad', '999999'),
+  ];
+  const ok = await verify(phone, PIN);
+  for (const r of responses) for (const secret of ['999999', PIN, phone, ok.body.token]) expect(r.text).not.toContain(secret);
+  for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+});
+
+test('429 pin_resend_too_soon with retry_after_seconds, then allowed after the wait', async () => {
+  const { requestPin } = await start();
+  expect((await requestPin(phone)).status).toBe(202);
+  clock += 10_000;
+  const early = await requestPin(phone);
+  expect(early.status).toBe(429);
+  expect(early.body.error.code).toBe('pin_resend_too_soon');
+  expect(early.body.error.details.retry_after_seconds).toBe(PIN_RESEND_WAIT_SECONDS - 10);
+  expect(early.headers.get('retry-after')).toBe(String(PIN_RESEND_WAIT_SECONDS - 10));
+  // another number is not blocked
+  expect((await requestPin('+27821230000')).status).toBe(202);
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  expect((await requestPin(phone)).status).toBe(202);
+});
+
+test('idempotent replay returns the first response without repeating the work', async () => {
+  const { requestPin, verify } = await start();
+  const key = 'a1b2c3';
+  expect((await requestPin(phone, key)).status).toBe(202);
+  const replay = await requestPin(phone, key); // would be 429 without the key
+  expect(replay.status).toBe(202);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+
+  const first = await verify(phone, PIN, 'k2');
+  const again = await verify(phone, PIN, 'k2');
+  expect(again.status).toBe(200);
+  expect(again.body.token).toBe(first.body.token);
+});
+
+test('409 idempotency_conflict when a key is reused for a different request', async () => {
+  const { requestPin } = await start();
+  await requestPin(phone, 'same');
+  const res = await requestPin('+27821230000', 'same');
+  expect(res.status).toBe(409);
+  expect(res.body.error.code).toBe('idempotency_conflict');
+});
+
+test('503 sign_in_unavailable without an adapter, and 405 for other methods', async () => {
+  const { base, requestPin, verify } = await start({ auth: undefined });
+  for (const res of [await requestPin(phone), await verify(phone, PIN)]) {
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('sign_in_unavailable');
+  }
+  const ready = await start();
+  expect((await fetch(`${ready.base}/v1/auth/pin`)).status).toBe(405);
+  void base;
+});
+
+test('first verify creates the user once; a second sign-in reuses it', async () => {
+  const { users, verify } = await start();
+  expect(users.count()).toBe(0);
+  expect((await verify(phone, PIN)).status).toBe(200);
+  expect((await verify(phone, PIN)).status).toBe(200);
+  expect(users.count()).toBe(1);
+  await verify('+27821230000', PIN);
+  expect(users.count()).toBe(2);
+});
+
+test('CORS: allows the configured web origin only', async () => {
+  const { base } = await start({ allowedOrigin: 'http://localhost:3000' });
+  const pre = await fetch(`${base}/v1/auth/pin`, { method: 'OPTIONS', headers: { Origin: 'http://localhost:3000' } });
+  expect(pre.status).toBe(204);
+  expect(pre.headers.get('access-control-allow-origin')).toBe('http://localhost:3000');
+  expect(pre.headers.get('access-control-allow-headers')).toContain('Idempotency-Key');
+});
+
+test('429 too_many_attempts after the cap, even for the right PIN, until a new PIN is requested', async () => {
+  const { requestPin, verify } = await start();
+  await requestPin(phone);
+  for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) expect((await verify(phone, '111111')).status).toBe(401);
+  const locked = await verify(phone, PIN);
+  expect(locked.status).toBe(429);
+  expect(locked.body.error.code).toBe('too_many_attempts');
+  // a new PIN still waits out the resend wait
+  expect((await requestPin(phone)).status).toBe(429);
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  expect((await requestPin(phone)).status).toBe(202);
+  expect((await verify(phone, PIN)).status).toBe(200);
+});
+
+test('wrong PINs for one number do not lock another', async () => {
+  const { verify } = await start();
+  for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) await verify(phone, '111111');
+  expect((await verify('+27821230000', PIN)).status).toBe(200);
+});

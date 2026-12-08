@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- Sign-in with a phone number and a one-time PIN is built on mobile and web against a test stand-in; it goes live once a sign-in provider is chosen (#61).
 - New users can choose to be a client, a worker or both, and change it later, through `POST /v1/me/roles` and the role choice screen (#62).
 - Groundwork for a shared test environment on Vercel with a Supabase-hosted PostgreSQL database; goes live once the accounts and secrets exist (#46).
 - The API now has one permission check used by every endpoint, and `GET /v1/me` returns the signed-in user's roles, level and permissions (#63).

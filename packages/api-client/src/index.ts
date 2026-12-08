@@ -6,14 +6,17 @@ export type FetchLike = (
   init: { method: string; headers: Record<string, string>; body?: string },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-export interface ClientOptions {
+export interface PublicClientOptions {
   baseUrl: string;
-  /** The sign-in provider's access token. */
-  getToken: () => Promise<string | null> | string | null;
   fetch?: FetchLike;
 }
 
-/** An error response in the shape from docs/api.md. */
+export interface ClientOptions extends PublicClientOptions {
+  /** The session token from sign-in. */
+  getToken: () => Promise<string | null> | string | null;
+}
+
+/** An error response in the shape from docs/api.md. `status` 0 with code `network_error` means no response. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -25,39 +28,67 @@ export class ApiError extends Error {
   }
 }
 
-async function request(
-  { baseUrl, getToken, fetch: doFetch }: ClientOptions,
+type ErrorBody = { error?: { code?: string; message?: string; details?: Record<string, unknown> } };
+
+async function call<T>(
+  { baseUrl, fetch: doFetch }: PublicClientOptions,
   method: string,
   path: string,
-  extra: { headers?: Record<string, string>; body?: string } = {},
-): Promise<MeResponse> {
+  headers: Record<string, string>,
+  body?: unknown,
+): Promise<T> {
   const send = doFetch ?? (globalThis as unknown as { fetch: FetchLike }).fetch;
-  const token = await getToken();
-  const response = await send(`${baseUrl}${path}`, {
-    method,
-    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...extra.headers },
-    ...(extra.body !== undefined && { body: extra.body }),
-  });
-  const body = (await response.json().catch(() => null)) as
-    | MeResponse
-    | { error?: { code?: string; message?: string; details?: Record<string, unknown> } }
-    | null;
+  let response;
+  try {
+    response = await send(`${baseUrl}${path}`, {
+      method,
+      headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  } catch {
+    throw new ApiError(0, 'network_error', 'Could not reach the server.');
+  }
+  const parsed = (await response.json().catch(() => null)) as T | ErrorBody | null;
   if (!response.ok) {
-    const error = body && 'error' in body ? body.error : undefined;
+    const error = parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : undefined;
     throw new ApiError(response.status, error?.code ?? 'unknown', error?.message ?? 'Request failed.', error?.details);
   }
-  return body as MeResponse;
+  return parsed as T;
 }
 
-export const getMe = (options: ClientOptions) => request(options, 'GET', '/v1/me');
+export async function getMe(options: ClientOptions): Promise<MeResponse> {
+  const token = await options.getToken();
+  return call<MeResponse>(options, 'GET', '/v1/me', token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** A v4 UUID for `Idempotency-Key`. Not for secrets, so the Math.random fallback is fine. */
+export function newIdempotencyKey(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    return (ch === 'x' ? r : (r % 4) + 8).toString(16);
+  });
+}
+
+/** POST /v1/auth/pin. Pass the same key when retrying one tap; omit it for a deliberate resend. */
+export async function requestPin(options: PublicClientOptions, phone: string, idempotencyKey = newIdempotencyKey()) {
+  await call<null>(options, 'POST', '/v1/auth/pin', { 'Idempotency-Key': idempotencyKey }, { phone });
+}
+
+/** POST /v1/auth/session. */
+export function createSession(options: PublicClientOptions, phone: string, pin: string, idempotencyKey = newIdempotencyKey()) {
+  return call<{ token: string }>(options, 'POST', '/v1/auth/session', { 'Idempotency-Key': idempotencyKey }, { phone, pin });
+}
 
 /** Sets the user's types. Pass the same `idempotencyKey` when retrying the same choice. */
-export const setRoles = (options: ClientOptions, types: UserType[], idempotencyKey: string) =>
-  request(options, 'POST', '/v1/me/roles', {
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-    body: JSON.stringify({ types }),
-  });
-
-/** A fresh key for one user action. Reuse it only to retry that same action. */
-export const newIdempotencyKey = () =>
-  (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+export async function setRoles(options: ClientOptions, types: UserType[], idempotencyKey: string): Promise<MeResponse> {
+  const token = await options.getToken();
+  return call<MeResponse>(
+    options,
+    'POST',
+    '/v1/me/roles',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    { types },
+  );
+}

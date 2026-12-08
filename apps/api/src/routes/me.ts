@@ -71,7 +71,7 @@ export async function handlePostRoles(request: IncomingMessage, response: Server
     types.length === 0 ||
     !types.every((t): t is UserType => USER_TYPES.includes(t as UserType))
   ) {
-    return sendError(response, 400, 'validation_failed', 'Choose client, worker or both.', { field: 'types' });
+    return sendError(response, 422, 'validation_failed', 'Choose client, worker or both.', { field: 'types' });
   }
   const chosen = USER_TYPES.filter((t) => types.includes(t));
 

@@ -175,9 +175,9 @@ describe('POST /v1/me/roles', () => {
     ['unknown type', { types: ['admin'] }],
     ['not an array', { types: 'client' }],
     ['not JSON', 'nope'],
-  ])('400 validation_failed: %s', async (_label, payload) => {
+  ])('422 validation_failed: %s', async (_label, payload) => {
     const { status, body } = await post(fresh(), 't1', payload);
-    expect(status).toBe(400);
+    expect(status).toBe(422);
     expect(body.error.code).toBe('validation_failed');
   });
 

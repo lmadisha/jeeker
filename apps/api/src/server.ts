@@ -6,6 +6,7 @@ import type { PaymentProvider } from '@jeeker/payments';
 import type { AuthAdapter } from './adapters/auth';
 import { sendError } from './http';
 import type { UserRepository } from './repositories/users';
+import { createAuthRoutes } from './routes/auth';
 import { handleGetMe, handlePostRoles, type MeDeps } from './routes/me';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
@@ -52,13 +53,30 @@ export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
   auth?: AuthAdapter;
   users?: UserRepository;
+  /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
+  allowedOrigin?: string;
+  /** Clock for the PIN resend wait. Tests only. */
+  now?: () => number;
 }
 
-export function createApiHandler({ paymentProvider, auth, users }: ApiServerOptions = {}) {
+export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, now }: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
   const replays: MeDeps['replays'] = new Map();
+  const authRoutes = createAuthRoutes({ auth, users, now });
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
+    if (allowedOrigin && request.headers.origin === allowedOrigin) {
+      response.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      response.setHeader('Vary', 'Origin');
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, {
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
+        });
+        response.end();
+        return;
+      }
+    }
     if (request.method === 'GET' && path === '/health') {
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ status: 'ok' }));
@@ -70,6 +88,13 @@ export function createApiHandler({ paymentProvider, auth, users }: ApiServerOpti
         if (!response.destroyed) {
           sendError(response, 500, 'internal_error', 'Payment webhook verification failed.');
         }
+      });
+      return;
+    }
+
+    if (path === '/v1/auth/pin' || path === '/v1/auth/session') {
+      void authRoutes(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not sign in.');
       });
       return;
     }
