@@ -35,10 +35,11 @@ jeeker/
 
 ```
 apps/mobile/
-├── app.config.ts                Expo configuration
+├── app.config.ts                Expo configuration and native splash
+├── app.config.test.ts           Checks native splash assets and theme configuration
 ├── package.json
 ├── app/                         Routes. One file is one screen
-│   ├── _layout.tsx              Theme, sign-in state, offline banner
+│   ├── _layout.tsx              Startup splash, theme, sign-in state, offline banner
 │   ├── index.tsx                S-01 Welcome
 │   ├── (auth)/
 │   │   ├── phone.tsx            S-02
@@ -78,6 +79,7 @@ apps/mobile/
 │   ├── settings.tsx             S-16
 │   └── help.tsx                 S-17
 ├── src/
+│   ├── StartupScreen.tsx        Animated mark during the native startup handoff
 │   ├── components/              Shared building blocks: Button, TextField, ListRow, Badge, Sheet
 │   ├── features/                One folder per feature, each with the same shape
 │   │   ├── jobs/
@@ -97,6 +99,9 @@ apps/mobile/
 │   │   └── permissions.ts       Reads GET /v1/me to hide what is not allowed
 │   └── state/                   Session and role
 └── assets/                      Fonts, icon, splash
+    ├── icon.png                 Native app icon
+    ├── splash-light.png         Native splash mark for light mode
+    └── splash-dark.png          Native splash mark for dark mode
 ```
 
 ## apps/web
@@ -109,7 +114,7 @@ apps/web/
 ├── next.config.ts
 ├── package.json
 ├── app/                         Routes, mirroring apps/mobile/app
-│   ├── layout.tsx               Theme, sign-in state
+│   ├── layout.tsx               Theme, startup splash, sign-in state
 │   ├── page.tsx                 S-01 Welcome
 │   ├── (auth)/                  S-02 to S-06
 │   ├── (worker)/                W-01, W-02, W-07, W-09
@@ -120,6 +125,9 @@ apps/web/
 │   ├── offerings/  earnings/  chats/
 │   └── notifications/  settings/  help/
 ├── src/
+│   ├── StartupScreen.tsx        Loading mark in the initial HTML
+│   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
+│   ├── startup-screen.css       SVG keyframes and reduced-motion rules
 │   ├── components/              Web building blocks: Button, TextField, ListRow, Badge, Dialog
 │   ├── features/                Same folders and shape as mobile: components/, hooks/, api.ts
 │   ├── theme/                   Maps packages/design-tokens to CSS variables, light and dark

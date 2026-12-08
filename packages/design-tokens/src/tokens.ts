@@ -137,6 +137,7 @@ export const size = {
   controlSm: 36, // compact button and chip, inside a 48 touch area
   dayCell: 44, // date-picker day
   icon: 24,
+  startupMark: 120,
   tabBar: 64,
   screenMargin: 20,
   // web
@@ -156,6 +157,7 @@ export const motion = {
   fast: 150,
   base: 220,
   slow: 320,
+  startup: 1280,
   easeIn: [0.2, 0, 0, 1],
   easeOut: [0.4, 0, 1, 1],
   swipeSpring: { stiffness: 180, damping: 18 },

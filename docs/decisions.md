@@ -49,6 +49,8 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Issue #54 injects the payment verifier into the API server and caps raw webhook bodies at 1 MiB. Verification-only requests are safe to retry without an `Idempotency-Key`. | Bound buffering and test the HTTP path before wiring a real provider or applying events. Ledger writes will use the unique `provider_event_id` from issue #49. |
 | 2026-12-08 | Issue #50 loads local placeholder categories and synthetic fixtures in one migrator transaction. Generate API row types from the live schema with `psql` and track the output | Reuse the local database tools and let CI typecheck without a running database |
 
+| 2026-12-08 | Issue #168 uses the first screen layout as mobile readiness and hydration as web readiness. Expo SplashScreen owns the native stage, and React Native Animated and CSS keyframes run the vector mark at startup. | The starter has no font or data requests to wait for. The loading mark clears at readiness and can animate without JavaScript per frame. |
+
 ## Open
 
 | Question | Notes |
