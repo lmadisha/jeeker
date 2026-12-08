@@ -11,3 +11,13 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 - Nothing yet.
+
+## [0.1.0] - 2026-12-08
+
+### What's new
+- No app yet. This release is the plan: what Jeeker does, how it looks on phone and web, and how the team builds and ships it.
+
+### Technical changes
+- Monorepo scaffold, agent rules, Claude Code config, local database setup and product docs (#2).
+- Design v2: one token set, page designs for mobile, web and admin, logo loading and error animations (#167).
+- Branch model `develop` -> `staging` -> `main`, hooks on all four protected branches, release tags from `VERSION`.
