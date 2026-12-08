@@ -1,0 +1,133 @@
+'use client';
+
+import { ApiError, applyToJob, getMe, getOpenJob, newIdempotencyKey } from '@jeeker/api-client';
+import { size, space, type } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { formatMoney, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+
+import { apiBaseUrl } from './config';
+import { getDeviceLocation } from './location';
+import { useSession } from './session';
+import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
+
+const t = en.browseJobs;
+
+type State =
+  | { kind: 'loading' | 'locationError' | 'notFound' | 'sent' | 'alreadyApplied' }
+  | { kind: 'error' | 'blocked'; code: string }
+  | { kind: 'ready'; job: OpenJobDetail; firstName: string | null; sending?: boolean; failed?: boolean };
+
+const applyErrors: Record<string, string> = {
+  job_not_open: t.notOpen,
+  applications_closed: errorText('applications_closed'),
+  offering_missing: errorText('offering_missing'),
+  permission_denied: t.applyNotAllowed,
+};
+
+export function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
+  id: string;
+  state: State;
+  note: string;
+  onNote?: (note: string) => void;
+  onSend?: () => void;
+  onRetry?: () => void;
+}) {
+  const ready = state.kind === 'ready' ? state : null;
+  const job = ready?.job;
+  const offering = job?.my_offering;
+  const back = state.kind === 'sent' || state.kind === 'notFound';
+  return (
+    <Screen>
+      <Title>{t.apply}</Title>
+      {job && <Body>{`${job.title} · ${formatMoney(job.price_cents, job.currency)}`}</Body>}
+      {ready && job && !job.applied && <>
+        {offering ? (
+          // ponytail: preview is name and offering numbers only. Photos, clips and badges arrive with the profile tasks.
+          <section style={{ display: 'grid', gap: space[2] }}>
+            <h2 style={{ ...text(type.title2), margin: 0 }}>{t.applicationPreview}</h2>
+            {ready.firstName && <Body>{ready.firstName}</Body>}
+            {offering.rate_cents !== null && <Body>{t.offeringRate.replace('{rate}', formatMoney(offering.rate_cents, offering.currency))}</Body>}
+            <Body>{t.offeringJobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
+            <Body>{offering.rating_avg === null ? t.noReviews : t.offeringRating.replace('{rating}', offering.rating_avg.toFixed(1))}</Body>
+          </section>
+        ) : <ErrorText>{errorText('offering_missing')}</ErrorText>}
+        <TextArea label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
+          onChange={(event) => onNote?.(event.target.value)} disabled={!offering || ready.sending || ready.failed} />
+        {ready.failed && <ErrorText>{errorText('unknown')}</ErrorText>}
+        <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
+          disabled={!offering || ready.sending} onClick={onSend} />
+      </>}
+      {state.kind === 'loading' && <div role="status"><Body>{t.loadingDetail}</Body></div>}
+      {state.kind === 'sent' && <div role="status"><Body>{t.applicationSent}</Body></div>}
+      {state.kind === 'notFound' && <div role="status"><Body>{t.notOpen}</Body></div>}
+      {(state.kind === 'alreadyApplied' || job?.applied) && <div role="status"><Body>{errorText('already_applied')}</Body></div>}
+      {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
+      {state.kind === 'blocked' && <ErrorText>{applyErrors[state.code]}</ErrorText>}
+      {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
+      {onRetry && (state.kind === 'locationError' || state.kind === 'error') && (
+        <Button label={en.postJob.retry} onClick={onRetry} />
+      )}
+      <Link href={back ? '/browse' : `/browse/${id}`} className="jk-btn" style={{
+        ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.touchMin, color: c('link'),
+      }}>{back ? t.backToBrowse : t.backToJob}</Link>
+    </Screen>
+  );
+}
+
+export default function ApplyToJob() {
+  const { token } = useSession();
+  const { id } = useParams<{ id: string }>();
+  return <Application key={`${id}:${token}`} id={id} token={token} />;
+}
+
+function Application({ id, token }: { id: string; token: string | null | undefined }) {
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [note, setNote] = useState('');
+  const [key] = useState(newIdempotencyKey);
+  const inFlight = useRef(false);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getDeviceLocation((point) => {
+      if (!active) return;
+      if (!point) return setState({ kind: 'locationError' });
+      const options = { baseUrl: apiBaseUrl, getToken: () => token };
+      Promise.all([getOpenJob(options, id, point), getMe(options)]).then(
+        ([job, me]) => { if (active) setState({ kind: 'ready', job, firstName: me.first_name ?? null }); },
+        (error: unknown) => {
+          if (!active) return;
+          const code = error instanceof ApiError ? error.code : 'unknown';
+          setState(code === 'not_found' ? { kind: 'notFound' } : { kind: 'error', code });
+        },
+      );
+    });
+    return () => { active = false; };
+  }, [id, token, attempt]);
+
+  async function send() {
+    if (!token || state.kind !== 'ready' || state.job.applied || !state.job.my_offering || inFlight.current) return;
+    inFlight.current = true;
+    setState({ ...state, sending: true });
+    try {
+      await applyToJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, { note }, key);
+      setState({ kind: 'sent' });
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : 'unknown';
+      if (code === 'not_found') setState({ kind: 'notFound' });
+      else if (code === 'already_applied') setState({ kind: 'alreadyApplied' });
+      else if (Object.hasOwn(applyErrors, code)) setState({ kind: 'blocked', code });
+      else setState({ ...state, sending: false, failed: true });
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  return <ApplyToJobView id={id} note={note} onNote={setNote} onSend={() => void send()}
+    state={token === null ? { kind: 'error', code: 'unauthenticated' } : state}
+    onRetry={token ? () => { setState({ kind: 'loading' }); setAttempt(attempt + 1); } : undefined} />;
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiError, getOpenJob } from '@jeeker/api-client';
-import { size, type } from '@jeeker/design-tokens';
+import { radius, size, type } from '@jeeker/design-tokens';
 import { browseDistance, en, errorText } from '@jeeker/i18n';
 import { formatJobStart, formatMoney, type OpenJobDetail } from '@jeeker/shared';
 import Link from 'next/link';
@@ -35,6 +35,12 @@ export function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?
         <Body>{formatMoney(job.price_cents, job.currency)}</Body>
         <Body>{t.workersNeeded.replace('{count}', String(job.workers_needed))}</Body>
         <Body>{job.client_rating === null ? t.noReviews : t.clientRating.replace('{rating}', job.client_rating.toFixed(1))}</Body>
+        {job.applied ? <div role="status"><Body>{errorText('already_applied')}</Body></div> : (
+          <Link href={`/browse/${job.id}/apply`} className="jk-btn jk-btn-primary" style={{
+            ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.controlLg,
+            borderRadius: radius.full, color: c('onAction'), backgroundColor: c('action'),
+          }}>{t.apply}</Link>
+        )}
       </>}
       {(state.kind === 'locating' || state.kind === 'loading') && (
         <div role="status"><Body>{state.kind === 'locating' ? t.locating : t.loadingDetail}</Body></div>

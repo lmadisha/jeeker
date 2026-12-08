@@ -58,6 +58,7 @@ apps/mobile/
 │   │   └── payments.tsx         C-10
 │   ├── browse.tsx               W-02 Browse jobs
 │   ├── browse/[id].tsx          W-04 Open job detail
+│   ├── browse/[id]/apply.tsx    W-05 Apply for the job
 │   ├── post-job.tsx             C-02 Post a job
 │   ├── jobs/
 │   │   ├── index.tsx            C-01 My jobs
@@ -82,7 +83,8 @@ apps/mobile/
 ├── src/
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
 │   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
-│   ├── BrowseJobDetail.tsx      Public job detail and location retry
+│   ├── BrowseJobDetail.tsx      Public job detail and application entry
+│   ├── ApplyToJob.tsx           Offering preview and application form
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
@@ -126,6 +128,7 @@ apps/web/
 │   ├── (client)/                C-08, C-10
 │   ├── browse/page.tsx          W-02 Browse jobs
 │   ├── browse/[id]/page.tsx     W-04 Open job detail
+│   ├── browse/[id]/apply/page.tsx W-05 Apply for the job
 │   ├── post-job/page.tsx        C-02 Post a job
 │   ├── jobs/
 │   │   ├── page.tsx             C-01 My jobs
@@ -137,11 +140,13 @@ apps/web/
 ├── src/
 │   ├── StartupScreen.tsx        Loading mark in the initial HTML
 │   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
-│   ├── BrowseJobDetail.tsx      Public job detail and location retry
+│   ├── BrowseJobDetail.tsx      Public job detail and application entry
+│   ├── ApplyToJob.tsx           Offering preview and application form
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
-│   ├── BrowseJobDetail.test.tsx Checks public detail and unavailable jobs
+│   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
+│   ├── ApplyToJob.test.tsx      Checks application preview and feedback
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── startup-screen.css       SVG keyframes and reduced-motion rules
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker popover

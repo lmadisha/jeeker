@@ -1,16 +1,18 @@
 import { randomUUID } from 'node:crypto';
 
-import { URGENT_WINDOW_MS, type Category, type Job, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
-import type { JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { ApplyResult, JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
-function publicJob(row: Job & { client_id: string }): Job {
-  const job: Job & { client_id?: string } = { ...row };
+function publicJob(row: SavedJob): Job {
+  const job: Job & Partial<Pick<SavedJob, 'client_id' | 'accepting_applications'>> = { ...row };
   delete job.client_id;
+  delete job.accepting_applications;
   return job;
 }
 
-type SavedJob = Job & { client_id: string };
+type SavedJob = Job & { client_id: string; accepting_applications: boolean };
+type SavedOffering = MyOffering & { id: string; worker_id: string; category_id: string; is_active: boolean };
 
 const isOpenFor = (job: SavedJob, userId: string, now: number) =>
   job.status === 'open' && job.client_id !== userId && Date.parse(job.starts_at) > now;
@@ -31,10 +33,27 @@ export class InMemoryJobRepository implements JobRepository {
   /** Saved jobs with their owner, so tests can check what was stored. */
   readonly jobs: SavedJob[] = [];
 
-  readonly applications: { job_id: string; status: string }[] = [];
+  readonly applications: (Pick<JobApplication, 'job_id' | 'status'> & { worker_id: string })[] = [];
+  private readonly offerings: SavedOffering[] = [];
   readonly bookings: { job_id: string; status: string }[] = [];
 
-  constructor(private readonly categories: (Category & { is_active?: boolean })[] = []) {}
+  constructor(
+    private readonly categories: (Category & { is_active?: boolean })[] = [],
+    private readonly now = Date.now,
+  ) {}
+
+  seedOffering(workerId: string, categoryId: string, offering: MyOffering, isActive = true) {
+    this.offerings.push({ ...offering, id: randomUUID(), worker_id: workerId, category_id: categoryId, is_active: isActive });
+  }
+
+  private activeOffering(workerId: string, categoryId: string) {
+    return this.offerings.find((offering) =>
+      offering.worker_id === workerId && offering.category_id === categoryId && offering.is_active);
+  }
+
+  private hasApplication(workerId: string, jobId: string) {
+    return this.applications.some((application) => application.job_id === jobId && application.worker_id === workerId);
+  }
 
   async listCategories() {
     return this.categories.filter((c) => c.is_active !== false).map(({ id, name, needs_review }) => ({ id, name, needs_review }));
@@ -45,7 +64,7 @@ export class InMemoryJobRepository implements JobRepository {
   }
 
   async create(clientId: string, job: NewJob) {
-    const saved = { ...job, area: job.area ?? null, id: randomUUID(), created_at: new Date().toISOString(), client_id: clientId };
+    const saved = { ...job, area: job.area ?? null, id: randomUUID(), created_at: new Date().toISOString(), client_id: clientId, accepting_applications: true };
     this.jobs.push(saved);
     return publicJob(saved);
   }
@@ -73,7 +92,32 @@ export class InMemoryJobRepository implements JobRepository {
 
   async findOpen(userId: string, id: string, point: OpenJobPoint) {
     const job = this.jobs.find((row) => row.id === id && isOpenFor(row, userId, point.now));
-    return job ? this.toOpenJob(job, point.now, distanceMetres(job.location, point)) : null;
+    if (!job) return null;
+    const offering = this.activeOffering(userId, job.category_id);
+    const my_offering = offering ? {
+      rate_cents: offering.rate_cents, currency: offering.currency,
+      jobs_completed: offering.jobs_completed, rating_avg: offering.rating_avg,
+    } : null;
+    return {
+      ...this.toOpenJob(job, point.now, distanceMetres(job.location, point)),
+      applied: this.hasApplication(userId, id), my_offering,
+    };
+  }
+
+  async apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult> {
+    const job = this.jobs.find((row) => row.id === jobId);
+    if (!job || job.client_id === userId) return 'not_found';
+    if (!isOpenFor(job, userId, this.now())) return 'job_not_open';
+    if (!job.accepting_applications) return 'applications_closed';
+    if (this.hasApplication(userId, jobId)) return 'already_applied';
+    const offering = this.activeOffering(userId, job.category_id);
+    if (!offering) return 'offering_missing';
+    const application: JobApplication = {
+      id: randomUUID(), job_id: jobId, status: 'pending', note, created_at: new Date(this.now()).toISOString(),
+    };
+    const saved = { ...application, worker_id: userId, offering_id: offering.id };
+    this.applications.push(saved);
+    return application;
   }
 
   private toOpenJob(job: Job, now: number, distance: number): OpenJob {

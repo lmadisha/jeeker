@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -31,6 +31,11 @@ select lives_ok(
   $$ insert into applications (job_id, worker_id, offering_id)
      values (md5('fresh-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
   'an active worker can apply under their own ID'
+);
+select throws_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('fresh-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
+  '23505', null, 'a worker can apply to the same job only once'
 );
 select throws_ok(
   $$ insert into applications (job_id, worker_id, offering_id)

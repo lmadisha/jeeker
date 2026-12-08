@@ -6,7 +6,7 @@ import { can } from '@jeeker/shared';
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import { readJson, sendError, sendJson } from '../http';
-import { isJobId, parseJobInput, parseJobUpdate, parseOpenJobPoint, parseOpenJobsQuery } from './job.input';
+import { isJobId, parseApplication, parseJobInput, parseJobUpdate, parseOpenJobPoint, parseOpenJobsQuery } from './job.input';
 import type { JobMutation } from './job.repository';
 import type { JobService } from './job.service';
 
@@ -17,7 +17,14 @@ export interface JobDeps {
   now?: () => number;
 }
 
-type Result = JobMutation | 'unknown_category';
+type Result = JobMutation | Awaited<ReturnType<JobService['apply']>> | 'unknown_category';
+
+const conflictMessages = {
+  job_not_open: 'This job can no longer be changed.',
+  applications_closed: 'Applications for this job are closed.',
+  already_applied: 'You already applied for this job.',
+  offering_missing: 'Add this job type to your profile first.',
+};
 type Work = { run: () => Promise<Result> } | { field: string };
 
 const denied = (response: ServerResponse, permission: string, levelRequired: number) =>
@@ -79,8 +86,9 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
   async function mutate(
     request: IncomingMessage, response: ServerResponse, userId: string,
     operation: string, successStatus: number, prepare: (body: unknown) => Work,
+    parsedBody?: { body: unknown },
   ) {
-    const body = await readJson(request);
+    const body = parsedBody ? parsedBody.body : await readJson(request);
     const key = request.headers['idempotency-key'];
     const replayId = typeof key === 'string' && key ? `${userId}:${key}` : null;
     const fingerprint = createHash('sha256').update(JSON.stringify([operation, body ?? null])).digest('hex');
@@ -112,7 +120,7 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
       forget();
       if (result === 'unknown_category') return invalid(response, 'category_id');
       if (result === 'not_found') return missing(response);
-      return sendError(response, 409, 'job_not_open', 'This job can no longer be changed.');
+      return sendError(response, 409, result, conflictMessages[result]);
     }
     if (earlier) response.setHeader('Idempotency-Replayed', 'true');
     sendJson(response, successStatus, result);
@@ -152,5 +160,19 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
     });
   }
 
-  return { categories, list, browse, post, byId };
+  async function apply(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'applications.create')) return denied(response, 'applications.create', 2);
+    if (!isJobId(rawId)) return missing(response);
+    if (!jobs.available) return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
+    const id = rawId.toLowerCase();
+    const body = await readJson(request);
+    const parsed = parseApplication(body);
+    if ('field' in parsed) return invalid(response, parsed.field);
+    await mutate(request, response, me.id, `${id}:apply`, 201,
+      () => ({ run: () => jobs.apply(me.id, id, parsed.note) }), { body });
+  }
+
+  return { categories, list, browse, post, byId, apply };
 }

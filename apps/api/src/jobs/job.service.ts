@@ -50,6 +50,11 @@ export class JobService {
     return job ? { ...job, client_rating: null } : null;
   }
 
+  async apply(userId: string, id: string, note: string | null) {
+    const application = await this.jobs!.apply(userId, id, note);
+    return typeof application === 'string' ? application : { application };
+  }
+
   list(userId: string) {
     return this.jobs!.listOwn(userId);
   }

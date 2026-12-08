@@ -75,7 +75,7 @@ test('returns types, level, admin level and permissions', async () => {
 
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'id', 'level', 'permissions', 'suspended', 'types']);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'first_name', 'id', 'level', 'permissions', 'suspended', 'types']);
 });
 
 test.each([
@@ -232,13 +232,13 @@ describe('PATCH /v1/me', () => {
     return { status: response.status, text: await response.clone().text(), body: (await response.json()) as Body };
   }
 
-  test('200 saves the details and returns the GET /v1/me body', async () => {
+  test('200 saves the details and makes the first name available on GET /v1/me', async () => {
     const options = withClock();
     const { status, body } = await patch(options, 't5', { ...valid, first_name: '  Thandi ' });
     expect(status).toBe(200);
     expect(body).toMatchObject({ id: 'u5', details_complete: true });
     expect(options.users.details.get('u5')).toEqual({ firstName: 'Thandi', surname: 'Nkosi', dateOfBirth: '2000-05-17' });
-    expect((await get(options, 't5')).body).toMatchObject({ details_complete: true });
+    expect((await get(options, 't5')).body).toMatchObject({ details_complete: true, first_name: 'Thandi' });
     expect(JSON.stringify(body)).not.toMatch(/Thandi|2000-05-17/);
   });
 

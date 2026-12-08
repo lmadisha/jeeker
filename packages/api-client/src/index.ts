@@ -1,4 +1,4 @@
-import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, UserType } from '@jeeker/shared';
+import type { Category, Job, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, UserType } from '@jeeker/shared';
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
@@ -126,6 +126,20 @@ export async function postJob(options: ClientOptions, job: JobInput, idempotency
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
     job,
   );
+}
+
+export async function applyToJob(
+  options: ClientOptions, jobId: string, input: { note?: string }, idempotencyKey = newIdempotencyKey(),
+): Promise<JobApplication> {
+  const token = await options.getToken();
+  const result = await call<{ application: JobApplication }>(
+    options,
+    'POST',
+    `/v1/jobs/${encodeURIComponent(jobId)}/applications`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    input,
+  );
+  return result.application;
 }
 
 export async function listMyJobs(options: ClientOptions): Promise<JobSummary[]> {

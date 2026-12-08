@@ -1,9 +1,9 @@
 import { ApiError, getOpenJob } from '@jeeker/api-client';
-import { size, space, type } from '@jeeker/design-tokens';
+import { radius, size, space, type } from '@jeeker/design-tokens';
 import { browseDistance, en, errorText } from '@jeeker/i18n';
 import { formatJobStart, formatMoney, type OpenJobDetail } from '@jeeker/shared';
-import { Link, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
@@ -35,6 +35,16 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
           <Body>{formatMoney(job.price_cents, job.currency)}</Body>
           <Body>{t.workersNeeded.replace('{count}', String(job.workers_needed))}</Body>
           <Body>{job.client_rating === null ? t.noReviews : t.clientRating.replace('{rating}', job.client_rating.toFixed(1))}</Body>
+          {job.applied ? <Body>{errorText('already_applied')}</Body> : (
+            <Link href={`/browse/${job.id}/apply`} asChild>
+              <Pressable accessibilityRole="link" style={{
+                minHeight: size.controlLg, justifyContent: 'center', alignItems: 'center',
+                borderRadius: radius.full, backgroundColor: colours.action,
+              }}>
+                <Text style={{ ...type.button, color: colours.onAction }}>{t.apply}</Text>
+              </Pressable>
+            </Link>
+          )}
         </>}
         {(state.kind === 'locating' || state.kind === 'loading') && (
           <View accessibilityLiveRegion="polite"><Body>{state.kind === 'locating' ? t.locating : t.loadingDetail}</Body></View>
@@ -65,7 +75,7 @@ function JobDetails({ id, token }: { id: string; token: string | null | undefine
   const [state, setState] = useState<State>({ kind: 'locating' });
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!token) return;
     let active = true;
     void getDeviceLocation().then((point) => {
@@ -82,7 +92,7 @@ function JobDetails({ id, token }: { id: string; token: string | null | undefine
       );
     });
     return () => { active = false; };
-  }, [id, token, attempt]);
+  }, [id, token, attempt]));
 
   return <BrowseJobDetailView state={token === null ? { kind: 'error', code: 'unauthenticated' } : state}
     onRetry={token ? () => { setState({ kind: 'locating' }); setAttempt(attempt + 1); } : undefined} />;

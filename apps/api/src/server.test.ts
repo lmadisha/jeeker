@@ -119,3 +119,13 @@ webhookTest('returns 503 when no provider is configured', async ({ start }) => {
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ error: { code: 'payment_provider_unavailable' } });
 });
+
+webhookTest('routes only POST to the job applications handler', async ({ start }) => {
+  const url = (await start()).replace(webhookPath, '/v1/jobs/11111111-1111-4111-8111-111111111111/applications');
+  const post = await fetch(url, { method: 'POST' });
+  expect(post.status).toBe(401);
+  expect(await post.json()).toMatchObject({ error: { code: 'unauthenticated' } });
+  const get = await fetch(url);
+  expect(get.status).toBe(405);
+  expect(get.headers.get('allow')).toBe('POST');
+});

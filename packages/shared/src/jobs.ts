@@ -79,7 +79,27 @@ export type OpenJob = Pick<Job, 'id' | 'category_id' | 'title' | 'description' |
   distance_m: number;
 };
 
-export type OpenJobDetail = OpenJob & { client_rating: number | null };
+export interface JobApplication {
+  id: string;
+  job_id: string;
+  status: 'pending' | 'hired' | 'rejected' | 'withdrawn';
+  note: string | null;
+  created_at: string;
+}
+
+export interface MyOffering {
+  /** Null until the worker sets a rate. */
+  rate_cents: number | null;
+  currency: string;
+  jobs_completed: number;
+  rating_avg: number | null;
+}
+
+export type OpenJobDetail = OpenJob & {
+  client_rating: number | null;
+  applied: boolean;
+  my_offering: MyOffering | null;
+};
 
 export interface OpenJobsFilters {
   category_id?: string;
