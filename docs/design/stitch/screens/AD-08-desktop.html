@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AD-08 Booking case and remedy review | Jeeker Ops</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#3e494b",
+            "surface-dim": "#d3dcdc",
+            "primary-container": "#2447e8",
+            "error": "#ba1a1a",
+            "outline": "#747687",
+            "inverse-primary": "#bac3ff",
+            "inverse-on-surface": "#eaf2f3",
+            "primary-fixed": "#dee0ff",
+            "inverse-surface": "#2a3233",
+            "on-tertiary-fixed": "#131d1f",
+            "secondary": "#5a6410",
+            "background": "#f3fbfc",
+            "error-container": "#ffdad6",
+            "surface-container-highest": "#dce4e5",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-secondary-fixed": "#1a1e00",
+            "on-tertiary-container": "#ccd7d9",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#bac3ff",
+            "on-error": "#ffffff",
+            "on-primary-fixed-variant": "#002fc9",
+            "on-primary-fixed": "#00105b",
+            "surface-bright": "#f3fbfc",
+            "secondary-container": "#dbe786",
+            "tertiary-container": "#535e60",
+            "on-surface-variant": "#444656",
+            "on-secondary-container": "#5e6814",
+            "secondary-fixed": "#deea89",
+            "on-primary": "#ffffff",
+            "surface-variant": "#dce4e5",
+            "surface-container-low": "#edf5f6",
+            "primary": "#002dc4",
+            "on-surface": "#151d1e",
+            "surface-container-high": "#e1eaeb",
+            "surface-container": "#e7eff0",
+            "outline-variant": "#c4c5d8",
+            "tertiary-fixed": "#d9e5e7",
+            "on-secondary-fixed-variant": "#434b00",
+            "surface-tint": "#274aea",
+            "on-background": "#151d1e",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#cdd2ff",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#c2ce70",
+            "tertiary": "#3c4648",
+            "surface": "#f3fbfc",
+            "surface-container-lowest": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.25rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "gutter-sm": "0.75rem",
+            "margin-sm": "1rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "title-sm": ["Plus Jakarta Sans"],
+            "title-md": ["Plus Jakarta Sans"],
+            "body-lg": ["DM Sans"],
+            "body-md": ["DM Sans"],
+            "body-sm": ["DM Sans"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", {"lineHeight": "24px", "fontWeight": "700"}],
+            "headline-md": ["22px", {"lineHeight": "28px", "fontWeight": "700"}],
+            "headline-lg-mobile": ["26px", {"lineHeight": "32px", "fontWeight": "800"}],
+            "headline-lg": ["32px", {"lineHeight": "38px", "fontWeight": "800"}],
+            "label-md": ["13px", {"lineHeight": "16px", "fontWeight": "700"}],
+            "label-sm": ["11px", {"lineHeight": "14px", "fontWeight": "700"}],
+            "title-sm": ["14px", {"lineHeight": "20px", "fontWeight": "600"}],
+            "title-md": ["16px", {"lineHeight": "22px", "fontWeight": "700"}],
+            "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+            "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+            "body-sm": ["12px", {"lineHeight": "18px", "fontWeight": "400"}]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-surface text-on-surface min-h-screen flex antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+<!-- Desktop Fixed SideNavBar -->
+<aside class="fixed top-0 left-0 h-screen w-[220px] flex flex-col justify-between bg-surface border-r border-surface-variant z-40">
+<div class="p-4 flex flex-col gap-6">
+<!-- Header Logo & Subtext -->
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-sm text-headline-sm">
+          J
+        </div>
+<div class="flex flex-col">
+<span class="text-headline-sm font-headline-sm text-on-surface tracking-tight">Jeeker Ops</span>
+<span class="text-body-sm font-body-sm text-on-surface-variant">South Africa Workspace</span>
+</div>
+</div>
+<!-- Navigation Tabs -->
+<nav class="flex flex-col gap-1">
+<!-- Support -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="support_agent">support_agent</span>
+<span>Support</span>
+</a>
+<!-- Members -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="group">group</span>
+<span>Members</span>
+</a>
+<!-- Jobs -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="work">work</span>
+<span>Jobs</span>
+</a>
+<!-- Applications -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="description">description</span>
+<span>Applications</span>
+</a>
+<!-- Bookings (ACTIVE) -->
+<a class="flex items-center gap-3 px-3 py-2 bg-surface-container text-primary font-label-md text-label-md rounded-lg cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="calendar_month" data-weight="fill" style="font-variation-settings: 'FILL' 1;">calendar_month</span>
+<span>Bookings</span>
+</a>
+<!-- Payment delays -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="schedule">schedule</span>
+<span>Payment delays</span>
+</a>
+<!-- Refunds -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="payments">payments</span>
+<span>Refunds</span>
+</a>
+<!-- Moderation -->
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer active:opacity-90" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="gavel">gavel</span>
+<span>Moderation</span>
+</a>
+</nav>
+</div>
+<!-- Footer tabs -->
+<div class="p-4 border-t border-surface-variant flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span>Settings</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant font-label-md text-label-md hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="logout">logout</span>
+<span>Logout</span>
+</a>
+</div>
+</aside>
+<!-- TopNavBar Header -->
+<header class="fixed top-0 right-0 left-[220px] h-16 bg-surface-container-lowest border-b border-surface-variant z-30 flex justify-between items-center px-6 w-[calc(100%-220px)] ml-[220px]">
+<!-- Left: Brand / Breadcrumbs -->
+<div class="flex items-center gap-4">
+<span class="text-title-md font-title-md text-on-surface tracking-tight">Jeeker Admin</span>
+<span class="text-surface-variant">/</span>
+<nav class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant">
+<a class="hover:text-primary transition-colors" href="#">Bookings</a>
+<span class="material-symbols-outlined text-[14px]" data-icon="chevron_right">chevron_right</span>
+<span class="font-title-sm text-title-sm text-on-surface">Booking #JK-88219</span>
+<span class="material-symbols-outlined text-[14px]" data-icon="chevron_right">chevron_right</span>
+<span class="text-primary font-title-sm text-title-sm">Remedy review</span>
+</nav>
+</div>
+<!-- Right Actions -->
+<div class="flex items-center gap-5">
+<!-- Status Badge -->
+<div class="inline-flex items-center gap-2 px-3 py-1 bg-surface-container-low rounded-full border border-surface-variant">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Staff Status: Online</span>
+</div>
+<!-- Trailing Action Icons -->
+<div class="flex items-center gap-1 border-l border-surface-variant pl-4">
+<button aria-label="Notifications" class="w-10 h-10 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low cursor-pointer transition-colors relative" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+<span class="absolute top-2.5 right-2.5 w-1.5 h-1.5 bg-primary-container rounded-full"></span>
+</button>
+<button aria-label="Help" class="w-10 h-10 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low cursor-pointer transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="help">help</span>
+</button>
+</div>
+<!-- Staff Avatar Profile -->
+<div class="flex items-center gap-3 pl-2">
+<div class="w-9 h-9 rounded-lg bg-surface-container text-primary font-title-sm text-title-sm flex items-center justify-center border border-outline-variant">
+          SN
+        </div>
+<div class="flex flex-col text-left">
+<span class="text-title-sm font-title-sm text-on-surface leading-tight">Sipho Ndlovu</span>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Tier-2 Ops</span>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="ml-[220px] mt-16 w-[calc(100%-220px)] p-6 space-y-6">
+<!-- Screen Title & Operational Context -->
+<section class="flex flex-col gap-2">
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div>
+<h1 class="text-headline-md font-headline-md text-on-surface tracking-tight">AD-08 Booking case and remedy review</h1>
+<p class="text-body-md font-body-md text-on-surface-variant max-w-4xl mt-1">
+            Shows the booking’s event history, related authorised cases and financial summary. Supports reasoned booking outcomes, approved settlements and refund actions through the separate authorised workflows.
+          </p>
+</div>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-secondary-container text-on-secondary-container rounded-full text-label-sm font-label-sm border border-secondary/20">
+<span class="material-symbols-outlined text-[16px]" data-icon="security_update_good">security_update_good</span>
+            Remedy Authorisation Level: Tier-2
+          </span>
+</div>
+</div>
+<!-- Strict Governance Notice -->
+<div class="mt-2 p-4 bg-surface-container-low border border-surface-variant rounded-xl flex items-start gap-3">
+<span class="material-symbols-outlined text-primary text-[22px] shrink-0 mt-0.5" data-icon="info">info</span>
+<div class="flex flex-col">
+<span class="text-label-md font-label-md text-on-surface">Separated Workflow Notice:</span>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+            Other parties’ private report text is not automatically copied into a shared outcome. Financial remedies require a linked resolved support case and staff justification. All disbursements occur through batch bank payout rails (ZAR).
+          </p>
+</div>
+</div>
+</section>
+<!-- 2-Panel Main Operational Workspace -->
+<div class="grid grid-cols-12 gap-6 items-start">
+<!-- Left Panel: Event History & Audit Trail (7 cols) -->
+<section class="col-span-12 xl:col-span-7 space-y-6">
+<!-- Booking Overview Metadata Card -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-5 space-y-4">
+<div class="flex flex-wrap items-start justify-between gap-3 border-b border-surface-variant pb-4">
+<div>
+<div class="flex items-center gap-2">
+<span class="text-title-md font-title-md text-on-surface">Booking #JK-88219</span>
+<span class="px-2.5 py-0.5 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm rounded-full">
+                  Completed (Flagged for remedy)
+                </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant mt-1">
+                DJ at a birthday party • Sat 12 Dec 2026, 17:00–21:00 • Rosebank, Johannesburg
+              </p>
+</div>
+<div class="text-right">
+<span class="text-label-sm font-label-sm text-on-surface-variant block">Settlement Rail</span>
+<span class="text-title-sm font-title-sm text-primary">Direct EFT Rails (ZAR)</span>
+</div>
+</div>
+<!-- Parties Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+<div class="p-3 bg-surface-container-low rounded-lg border border-surface-variant space-y-1">
+<span class="text-label-sm font-label-sm text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]" data-icon="badge">badge</span>
+                Worker Party
+              </span>
+<p class="text-title-sm font-title-sm text-on-surface">Thando Mokoena</p>
+<div class="text-body-sm font-body-sm text-on-surface-variant flex flex-col gap-0.5">
+<span>National ID: ••••087</span>
+<span>Role: Self-declared DJ gear</span>
+<span class="text-secondary font-label-sm text-label-sm inline-flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[14px]" data-icon="verified">verified</span> Verified SA ID &amp; Bank Account
+                </span>
+</div>
+</div>
+<div class="p-3 bg-surface-container-low rounded-lg border border-surface-variant space-y-1">
+<span class="text-label-sm font-label-sm text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]" data-icon="person">person</span>
+                Client Party
+              </span>
+<p class="text-title-sm font-title-sm text-on-surface">Lindiwe M.</p>
+<div class="text-body-sm font-body-sm text-on-surface-variant flex flex-col gap-0.5">
+<span>Location: Johannesburg, GP</span>
+<span>Payment Method: Instant EFT / Card</span>
+<span class="text-primary font-label-sm text-label-sm inline-flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[14px]" data-icon="receipt_long">receipt_long</span> Invoiced &amp; Cleared
+                </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Chronological Milestone Audit Trail -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-5 space-y-4">
+<div class="flex items-center justify-between border-b border-surface-variant pb-3">
+<h2 class="text-title-md font-title-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="timeline">timeline</span>
+              Booking Event Audit Trail
+            </h2>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Ordered Chronological Sequence</span>
+</div>
+<div class="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[2px] before:bg-surface-variant">
+<!-- Event 1 -->
+<div class="relative">
+<div class="absolute -left-[25px] top-1 w-3 h-3 rounded-full bg-secondary ring-4 ring-surface-container-lowest"></div>
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface">Worker Sign-off Request</span>
+<time class="text-body-sm font-body-sm text-on-surface-variant">12 Dec 21:05</time>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                  Worker Thando Mokoena requested completion sign-off. Submitted via Jeeker Worker Mobile app at Rosebank coordinates (-26.1466, 28.0416). Attendance radius validated.
+                </p>
+</div>
+</div>
+<!-- Event 2 -->
+<div class="relative">
+<div class="absolute -left-[25px] top-1 w-3 h-3 rounded-full bg-secondary ring-4 ring-surface-container-lowest"></div>
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface">Client Completion Confirmation</span>
+<time class="text-body-sm font-body-sm text-on-surface-variant">12 Dec 21:12</time>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                  Client Lindiwe M. confirmed completion (Generated completion sign-off timestamp). Digital acceptance signed via client portal.
+                </p>
+</div>
+</div>
+<!-- Event 3 -->
+<div class="relative">
+<div class="absolute -left-[25px] top-1 w-3 h-3 rounded-full bg-primary ring-4 ring-surface-container-lowest"></div>
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface">Client Settlement Ingestion</span>
+<time class="text-body-sm font-body-sm text-on-surface-variant">12 Dec 21:20</time>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                  Client payment collected: <span class="font-title-sm text-title-sm text-on-surface">R1,150.00</span> (R1,000 agreed worker pay + R150 platform fee 15%). Transaction ref: <code class="text-body-sm font-mono text-primary">PST-ZA-992104</code>.
+                </p>
+</div>
+</div>
+<!-- Event 4 -->
+<div class="relative">
+<div class="absolute -left-[25px] top-1 w-3 h-3 rounded-full bg-error ring-4 ring-surface-container-lowest"></div>
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface">Client Dispute Ticket Filed</span>
+<time class="text-body-sm font-body-sm text-on-surface-variant">12 Dec 22:05</time>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                  Client filed inquiry case <a class="text-primary hover:underline font-label-md" href="#">#JK-4820</a> regarding 30-min soundcheck delay between 17:00–17:30 due to venue backup generator switchover.
+                </p>
+</div>
+</div>
+<!-- Event 5 -->
+<div class="relative">
+<div class="absolute -left-[25px] top-1 w-3 h-3 rounded-full bg-outline ring-4 ring-surface-container-lowest"></div>
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center justify-between">
+<span class="text-label-md font-label-md text-on-surface">Worker Status Inquiry</span>
+<time class="text-body-sm font-body-sm text-on-surface-variant">13 Dec 09:15</time>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+                  Worker filed inquiry case <a class="text-primary hover:underline font-label-md" href="#">#JK-4821</a> regarding payout release status. System hold active due to inquiry #JK-4820. Attendance logs verified.
+                </p>
+</div>
+</div>
+</div>
+</div>
+<!-- Authorized Linked Case Box -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-5 space-y-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-secondary" data-icon="task_alt">task_alt</span>
+<h3 class="text-title-md font-title-md text-on-surface">Linked Authorized Case: #JK-4820</h3>
+</div>
+<span class="px-2.5 py-0.5 bg-secondary-container text-on-secondary-container text-label-sm font-label-sm rounded-full">
+              Status: Resolved
+            </span>
+</div>
+<div class="p-3.5 bg-surface-container-low rounded-lg border border-surface-variant space-y-2">
+<div class="flex justify-between items-center text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Adjudicator: <strong class="text-on-surface">Sipho Ndlovu</strong> (Tier-2 Ops)</span>
+<span class="text-on-surface-variant">Consent Status: <strong class="text-secondary">Dual Mutual Agreement</strong></span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface">
+<strong class="font-title-sm text-title-sm">Agreed Remedy Determination:</strong> 30-minute pro-rata fee adjustment of R200.00 worker portion deduction plus R30.00 platform fee credit = <strong class="text-primary">R230.00 total refund to client</strong>. Both parties provided explicit written acceptance in private support channels.
+            </p>
+</div>
+<div class="flex items-center gap-2 text-label-sm font-label-sm text-on-surface-variant pt-1">
+<span class="material-symbols-outlined text-[16px] text-outline" data-icon="lock">lock</span>
+<span>Data Boundary Note: Original case statements are preserved internally; only sanitized remedy outcome is dispatched to payment rails.</span>
+</div>
+</div>
+</section>
+<!-- Right Panel: Financial Ledger Breakdown & Remedy Execution Form (5 cols) -->
+<section class="col-span-12 xl:col-span-5 space-y-6">
+<!-- Financial Ledger Breakdown Card -->
+<div class="bg-surface-container-lowest border border-surface-variant rounded-xl p-5 space-y-4">
+<div class="flex items-center justify-between border-b border-surface-variant pb-3">
+<h2 class="text-title-md font-title-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="account_balance_wallet">account_balance_wallet</span>
+              Financial Ledger Summary
+            </h2>
+<span class="text-label-sm font-label-sm text-on-surface-variant">Currency: ZAR</span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Agreed worker base pay</span>
+<span class="font-title-sm text-title-sm text-on-surface">R1,000.00</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-on-surface-variant">Jeeker platform fee (15% on top)</span>
+<span class="font-title-sm text-title-sm text-on-surface">R150.00</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm pt-2 border-t border-surface-variant">
+<span class="font-title-sm text-title-sm text-on-surface">Total collected from client</span>
+<span class="font-title-md text-title-md text-on-surface">R1,150.00</span>
+</div>
+<!-- Proposed Remedy Line Items -->
+<div class="p-3 bg-surface-container rounded-lg space-y-2 border border-surface-variant">
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-error font-title-sm text-title-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]" data-icon="remove_circle">remove_circle</span>
+                  Proposed Remedy Refund (Client)
+                </span>
+<span class="text-error font-headline-sm text-headline-sm">-R230.00</span>
+</div>
+<div class="text-label-sm font-label-sm text-on-surface-variant pl-5 space-y-0.5">
+<div class="flex justify-between">
+<span>• Worker portion deduction:</span>
+<span>-R200.00</span>
+</div>
+<div class="flex justify-between">
+<span>• Platform fee adjustment (15%):</span>
+<span>-R30.00</span>
+</div>
+</div>
+</div>
+<!-- Adjusted Net Worker Payout -->
+<div class="p-3.5 bg-surface-container-low rounded-lg border border-secondary/30 flex items-center justify-between">
+<div>
+<span class="text-label-sm font-label-sm text-on-surface-variant block">Adjusted Net Worker Payout</span>
+<span class="text-body-sm font-body-sm text-secondary">Pending provider batch disbursement</span>
+</div>
+<span class="text-headline-sm font-headline-sm text-on-surface">R800.00</span>
+</div>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant italic border-t border-surface-variant pt-3">
+            Jeeker holds zero wallet balances or internal escrow pools. Client refund and worker payout are dispatched separately via automated clearing batches.
+          </p>
+</div>
+<!-- Execute Authorized Financial Remedy Form -->
+<form class="bg-surface-container-lowest border border-surface-variant rounded-xl p-5 space-y-5" onsubmit="event.preventDefault();">
+<div class="flex items-center justify-between border-b border-surface-variant pb-3">
+<h2 class="text-title-md font-title-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="approval_delegation">approval_delegation</span>
+              Execute Authorized Remedy
+            </h2>
+<span class="px-2 py-0.5 bg-secondary-container text-on-secondary-container text-label-sm font-label-sm rounded">
+              Ready to Dispatch
+            </span>
+</div>
+<!-- Mandatory Linked Case ID -->
+<div class="space-y-1.5">
+<label class="block text-label-md font-label-md text-on-surface" for="case-id">
+              Mandatory Linked Case ID <span class="text-error">*</span>
+</label>
+<div class="relative">
+<input class="w-full h-12 bg-surface-container-low border border-surface-variant rounded-xl px-3.5 text-body-md font-body-md text-on-surface focus:outline-none cursor-not-allowed font-mono" id="case-id" readonly="" type="text" value="#JK-4820"/>
+<span class="absolute right-3.5 top-3.5 text-secondary flex items-center gap-1 text-label-sm font-label-sm">
+<span class="material-symbols-outlined text-[16px]" data-icon="check_circle" data-weight="fill" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+                Verified Active
+              </span>
+</div>
+<p class="text-body-sm font-body-sm text-on-surface-variant">Validated case must be marked Resolved prior to ledger execution.</p>
+</div>
+<!-- Staff Justification Category -->
+<div class="space-y-1.5">
+<label class="block text-label-md font-label-md text-on-surface" for="remedy-category">
+              Staff Justification Category <span class="text-error">*</span>
+</label>
+<div class="relative">
+<select class="w-full h-12 bg-surface-container-lowest border border-surface-variant rounded-xl px-3.5 pr-10 text-body-md font-body-md text-on-surface focus:border-primary focus:ring-0 cursor-pointer appearance-none" id="remedy-category">
+<option selected="">Pro-rata time adjustment agreed for localized load shedding/power cut</option>
+<option>Mutual settlement - Service scope adjustment</option>
+<option>Platform grace concession (Unfulfilled duration)</option>
+<option>Late arrival pro-rata reduction</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-3.5 text-on-surface-variant pointer-events-none text-[20px]" data-icon="expand_more">expand_more</span>
+</div>
+</div>
+<!-- Rationale Textarea -->
+<div class="space-y-1.5">
+<label class="block text-label-md font-label-md text-on-surface" for="audit-notes">
+              Remedy Notes / Banking Audit Reference <span class="text-error">*</span>
+</label>
+<textarea class="w-full bg-surface-container-lowest border border-surface-variant rounded-xl p-3 text-body-md font-body-md text-on-surface focus:border-primary focus:ring-0 placeholder:text-outline" id="audit-notes" placeholder="Provide clear rationale for South African bank settlement audit..." rows="3">Pro-rata refund of 30 minutes verified against venue power logs. Both client Lindiwe M. and worker Thando Mokoena accepted R230 settlement in Case #JK-4820. Worker portion adjusted from R1,000 to R800. Net client refund dispatched via Ozow/Paystack reversal pipeline.</textarea>
+<p class="text-body-sm font-body-sm text-on-surface-variant">
+              This explanation appears on banking audit logs and ops reconciliation exports.
+            </p>
+</div>
+<!-- Governance Confirmation Checkbox -->
+<div class="pt-2">
+<label class="flex items-start gap-3 cursor-pointer group min-h-[48px] py-1">
+<input checked="" class="mt-1 w-5 h-5 text-primary border-surface-variant rounded focus:ring-0 cursor-pointer" type="checkbox"/>
+<span class="text-body-sm font-body-sm text-on-surface">
+                I confirm this adjustment follows policy and does not copy private reporter notes into public receipts or shared disbursement summaries.
+              </span>
+</label>
+</div>
+<!-- Form Action Buttons -->
+<div class="space-y-2.5 pt-2">
+<button class="w-full min-h-[48px] px-5 py-3 bg-primary-container text-on-primary font-label-md text-label-md rounded-xl hover:bg-primary transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-none active:opacity-95" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="send">send</span>
+              Confirm and Dispatch Provider Refund Instruction (R230.00)
+            </button>
+<button class="w-full min-h-[48px] px-5 py-3 bg-transparent border-[1.5px] border-on-surface text-on-surface font-label-md text-label-md rounded-xl hover:bg-surface-container-low transition-colors flex items-center justify-center gap-2 cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="pause_circle">pause_circle</span>
+              Hold for Senior Review
+            </button>
+</div>
+<!-- Trust & Compliance Stamp -->
+<div class="pt-2 border-t border-surface-variant text-center">
+<span class="text-label-sm font-label-sm text-on-surface-variant flex items-center justify-center gap-1">
+<span class="material-symbols-outlined text-[14px]" data-icon="verified_user">verified_user</span>
+              POPIA compliant • Dual-signoff audit logged • Immediate dispatch to payment processor
+            </span>
+</div>
+</form>
+</section>
+</div>
+</main>
+</body></html>

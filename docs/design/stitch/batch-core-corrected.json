@@ -1,0 +1,165 @@
+{
+  "batch": "core-corrected",
+  "prompt": "Correct these six Jeeker designs in place. Keep the exact screen ID prefixes in titles and the existing warm-light cobalt/citrus style. These are factual corrections, not optional copy suggestions. Scan every text block and remove all invented claims:\n- NO escrow, funds held, secure balance, wallet, deposits, guaranteed payment, guaranteed wage, payment protection or Jeeker guarantee anywhere. Client pays only AFTER completion confirmation, and provider payout is a distinct later event. Wording: 'Client pays after confirming completion. Track collection and payout separately.'\n- NO named bank, bank account suffix, guaranteed payout date or invented banking timeline. WK-10 exact last stage 'Payout pending' with help text 'The payment provider has not confirmed your payout yet.' Exactly four timeline stages: Completion requested 12 Dec 21:05; Completion confirmed 21:12; Client payment collected 21:20; Payout pending. Keep R1,000 agreed worker pay and fee paid by client.\n- NO verified identity or SA ID verified badges or 100% completion/client reliability rates. SH-05 uses only 'New to Jeeker' and 'No completed Jeeker jobs yet'. Client Lindiwe's label is just her name and city. Evidence is self-declared unless explicitly independently checked with provenance; no check performed here.\n- WK-07 statement must use ONLY 'I can bring my Pioneer DDJ-FLX4 controller and headphones. My profile includes a sample DJ set. I am available for the stated time.' Do not invent 3 years experience, a confirmed equipment check, early unpaid soundcheck, or endorsements. Facts-used labels must say 'Self-declared controller and headphones; selected DJ sample; selected date'. Remove escrow terms. Button Send application with simple acceptance of published terms.\n- WK-06 pay label 'Agreed worker pay' not take-home or guaranteed. Private fare R60, pay after travel R940. Remove any requirement to arrive 30 minutes before paid start; replace with 'Setup and soundcheck are included within the posted hours'. No invented completion rate.\n- WK-05 replace subtitle with 'One-time work that fits your skills and schedule'. City selector supports South African cities, not a Gauteng-only launch.\n- Completed work profile visibility describes ONLY job title and completion month, not client name, area, exact address or money.\n- Keep shortlist and explicit hire separate. No rating/match percentage. Keep all navigation and primary actions legible.\nReturn all corrected screen designs.",
+  "screens": [
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2746",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/f53e41b2d2f54b71929bcc436df59a3d:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/f53e41b2d2f54b71929bcc436df59a3d"
+      },
+      "id": "203b668e9f204c958ffe0b0175472ce5",
+      "name": "projects/13730198092916696104/screens/203b668e9f204c958ffe0b0175472ce5",
+      "prompt": "Factual corrections for WK-10 Booking and payment progress:\n1. Under header and gig card, keep 'Completed Gig', 'DJ at a birthday party', 'Lindiwe M. · Rosebank', 'Sat 12 Dec 2026 · 17:00–21:00'.\n2. Under Worker Payout Status: Keep 'Agreed Worker Pay: R1,000'. Client fee note: 'Client pays 15% on top (R150). Your agreed R1,000 is never reduced by platform fees.'\n3. Add/update the rule banner: 'Client pays after confirming completion. Track collection and payout separately.' NO escrow, funds held, wallet, or payment protection terms.\n4. Remove standard bank release date, Capitec bank name, account suffix, or guaranteed payout date.\n5. Timeline of Completion & Payment MUST have EXACTLY FOUR stages:\n   Stage 1 (Completed): 'Completion requested' · 12 Dec 21:05 (Verification sent to client)\n   Stage 2 (Completed): 'Completion confirmed' · 12 Dec 21:12 (Job confirmed by client)\n   Stage 3 (Completed): 'Client payment collected' · 12 Dec 21:20 (Payment collected from client)\n   Stage 4 (Current / In Progress): 'Payout pending' · Help text: 'The payment provider has not confirmed your payout yet.'\n   (Remove 'Gig completed 12 Dec 21:00', remove bank names, remove Capitec/account numbers, remove escrow notes).\n6. In 'Show this gig in your public portfolio': update explanation to strictly follow: 'Clients can see you completed a DJ gig in December 2026. Only job title and completion month are visible.' (NO client name, area, exact address or money).\n7. Bottom banner/help: Remove 'Jeeker payment guarantee protects your full R1,000 agreed wage.' Replace with simple contact/help text: 'Need assistance? Tap get payment help to contact support.' or 'Questions about your payout? Contact Jeeker support.' Keep button 'Get payment help'.\n8. Preserve all navigation, top bar, and bottom navigation bar intact.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/f9121f7237364fb08036c56341e1c392:download",
+        "name": "projects/13730198092916696104/files/f9121f7237364fb08036c56341e1c392"
+      },
+      "title": "WK-10 Booking and payment progress",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2172",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/8ccfb58d7fc741b4908079fe2bdbaada:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/8ccfb58d7fc741b4908079fe2bdbaada"
+      },
+      "id": "39c223f53c6a4ae2a07b7c96e6cd9ccd",
+      "name": "projects/13730198092916696104/screens/39c223f53c6a4ae2a07b7c96e6cd9ccd",
+      "prompt": "Factual corrections for CL-06 Review applicants — swipe:\n1. Remove all verified identity badges, SA ID verified badges, or match percentages/rating scores. Candidate card for Thando Mokoena: remove 'ID Verified' badge, keep ONLY 'New to Jeeker' and 'Student' (or 'No completed Jeeker jobs yet').\n2. Transparent Requirement Match: remove AI match claims or ratings. State factual self-declaration: 'Candidate stated DJ and Amapiano equipment. Equipment ownership and sound evidence are self-declared — verify before hire.'\n3. Evidence section: change 'Work Evidence Preview' and badge to clearly state 'Self-declared sound sample'. Note: 'Self-uploaded sample · Not independently checked with provenance'.\n4. Keep Shortlist, Undo, and Pass buttons separate.\n5. Bottom action: Keep distinct 'Review hire (Thando Mokoena)' and explicit note: 'Never swipe-to-hire. Tapping takes you to review terms and confirm spot 2 of 2. Client pays after confirming completion.' (Remove any escrow/wallet/deposit claims).\n6. Maintain exact layout, typography, bottom navigation, and top header.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/b98269023a894a6482c05075e3c83442:download",
+        "name": "projects/13730198092916696104/files/b98269023a894a6482c05075e3c83442"
+      },
+      "title": "CL-06 Review applicants — swipe",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2946",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/b4f83773ac0342eaa798c523ff7fec53:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/b4f83773ac0342eaa798c523ff7fec53"
+      },
+      "id": "334e1dfceeb44c7fb6b49e5329b68f5d",
+      "name": "projects/13730198092916696104/screens/334e1dfceeb44c7fb6b49e5329b68f5d",
+      "prompt": "Factual corrections for WK-07 Review application:\n1. Top gig header: Lindiwe M. label must be JUST her name and city: 'Lindiwe M. · Rosebank'. Remove any verified gig badges or rating claims. Payout: 'Agreed worker pay R1,000'.\n2. Step 1 'Your DJ evidence attached': Change status to self-declared: 'Self-declared DJ sample · Sound sample uploaded by worker (not independently verified)'. Equipment check: 'Self-declared Pioneer DDJ-FLX4 controller and headphones'. Remove 'Matches client requirement: standalone controller' and remove 'Plays & metadata verified by Jeeker'.\n3. Step 2 'Short note to Lindiwe': The message textarea MUST use ONLY exact verbatim text:\n'I can bring my Pioneer DDJ-FLX4 controller and headphones. My profile includes a sample DJ set. I am available for the stated time.'\nDO NOT include '3 years experience', '21st birthdays', 'arrive by 16:30 for soundcheck', or early unpaid soundcheck.\n4. Assistant box below: Facts used label MUST say:\n'Facts used: Self-declared controller and headphones; selected DJ sample; selected date'\n5. Step 3 'Commitment & Terms':\nCheckbox text: 'I confirm I have the stated equipment and can attend in Rosebank on Sat 12 Dec from 17:00 to 21:00.'\nRemove 'Guaranteed Payout Escrow' box completely! Replace with:\n'Payment terms: Client pays after confirming completion. Track collection and payout separately. Agreed worker pay R1,000. Client pays 15% platform fee on top.'\n6. Primary CTA button: 'Send application' with simple text underneath: 'By sending, you accept published platform terms. No auto-apply.'",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/c855b05340fd4aa9b6d81574d15ae422:download",
+        "name": "projects/13730198092916696104/files/c855b05340fd4aa9b6d81574d15ae422"
+      },
+      "title": "WK-07 Review application",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "3546",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/a3f750a091df4d9b97517cf978082374:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/a3f750a091df4d9b97517cf978082374"
+      },
+      "id": "67e2d8642183499da3fcf88edeb8e472",
+      "name": "projects/13730198092916696104/screens/67e2d8642183499da3fcf88edeb8e472",
+      "prompt": "Factual corrections for SH-05 Worker profile:\n1. Remove all verified identity badges, 'SA ID Verified' badge, or rating claims.\n2. Under Thando Mokoena: Location 'Johannesburg, Gauteng'. Badges MUST use ONLY 'New to Jeeker' and 'No completed Jeeker jobs yet'. Remove 'No prior rating required / No rating penalty applied' fluff.\n3. Remove 'In-app escrow protection' and 'Punctual arrival guaranteed'. Replace with factual trust notes: 'Client pays after confirming completion · Direct booking communication'.\n4. Past work sample / portfolio: Tag must say 'Self-uploaded sample'. Description: remove any claims of independent verification or check. State: 'Live set sample (Self-uploaded) · 30-minute demo mix linked. Evidence is self-declared (no independent check performed).'\n5. Declared qualifications: 'Certificate in Audio Production · Soul Candi Institute (2024)' - badge 'Self-declared'. Note: 'Self-declared by worker; not independently checked with provenance.'\n6. Equipment Declared: 'Pioneer DDJ-FLX4 controller, headphones' - badge 'Self-declared'. Note: 'Worker-stated equipment.'\n7. Bottom note: Replace 'All gigs booked on Jeeker are secured via escrow...' with: 'Client pays after confirming completion. Track collection and payout separately.'\n8. Completed work visibility explanation: 'When you complete gigs, your public profile shows only job title and completion month. Client name, area, exact address, and pay remain confidential.'\n9. Maintain top app bar, owner preview banner, and bottom navigation bar intact.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/1b0e319b556049028afa2c627781aa67:download",
+        "name": "projects/13730198092916696104/files/1b0e319b556049028afa2c627781aa67"
+      },
+      "title": "SH-05 Worker profile",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2710",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/763a9ec218714e5891475d503daa6ac6:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/763a9ec218714e5891475d503daa6ac6"
+      },
+      "id": "40aa78675e3e41fe94fe03dcefe9d422",
+      "name": "projects/13730198092916696104/screens/40aa78675e3e41fe94fe03dcefe9d422",
+      "prompt": "Factual corrections for WK-06 Job details:\n1. Top Client info block:\n   Lindiwe M. label must be JUST her name and city: 'Lindiwe M. · Rosebank'.\n   REMOVE the badge/text '100% completion rate' or any client reliability percentage. Remove any verification check icon next to her name.\n2. Guaranteed Payout block:\n   Change section header and label from 'GUARANTEED PAYOUT / R1,000 take-home pay' to:\n   'Agreed worker pay'\n   Amount: 'R1,000' (Agreed worker pay).\n   Hourly rate indicator: 'R250 / hour'.\n   Description: REMOVE 'Credited instantly to your Jeeker wallet on job completion'.\n   REPLACE with: 'Client pays after confirming completion. Track collection and payout separately.'\n   Keep fee note: 'Client pays R1,150 (includes 15% platform fee on top). Your agreed worker pay of R1,000 is never reduced by platform fees.'\n3. Gig Requirements checklist:\n   - Item 1: 'Own DJ deck / controller (Pioneer DDJ or similar) with RCA/XLR outputs'\n   - Item 2: 'Music curation: Amapiano, Deep House, Afrobeats, R&B hits'\n   - Item 3: REMOVE 'Arrive 30 mins before start for soundcheck'. REPLACE WITH:\n     'Setup and soundcheck are included within the posted hours'\n   - Item 4: 'No alcohol consumption during gig'\n4. Private travel estimate block:\n   Private fare: Gautrain / Taxi estimate: '~R60 return'.\n   Net earnings label: 'Estimated net earnings: R940 after travel' (Keep R60 fare and R940 after travel).\n5. Primary button CTA:\n   'Review application' with note underneath 'Application is reviewed before sending. No auto-apply.'\n6. Keep navigation back button, top bar, and layout styling intact.",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/ee68577008654e76a012f7f6b0583922:download",
+        "name": "projects/13730198092916696104/files/ee68577008654e76a012f7f6b0583922"
+      },
+      "title": "WK-06 Job details",
+      "width": "780"
+    },
+    {
+      "deviceType": "MOBILE",
+      "generatedBy": "HatterAgent",
+      "height": "2210",
+      "htmlCode": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/9eada0de08a0489cb15668e3f14e8ad7:download",
+        "mimeType": "text/html",
+        "name": "projects/13730198092916696104/files/9eada0de08a0489cb15668e3f14e8ad7"
+      },
+      "id": "9e3a6130c6ec42e3ac7d82850013a461",
+      "name": "projects/13730198092916696104/screens/9e3a6130c6ec42e3ac7d82850013a461",
+      "prompt": "Factual corrections for WK-05 Find work:\n1. Header / Subtitle:\n   Headline: 'Find your next gig'\n   Replace subtitle with EXACTLY: 'One-time work that fits your skills and schedule'\n   (Remove 'Fair one-time jobs across Gauteng, paid on completion').\n2. Location / City Selector in Top App Bar:\n   The city selector must support South African cities, not a Gauteng-only launch (e.g. dropdown shows 'Johannesburg', with options for 'Cape Town', 'Durban', 'Pretoria', 'Gqeberha').\n3. Gig listings:\n   - Ensure all pay labels and terms follow platform rules: no escrow, no guaranteed wallet balances.\n   - For DJ for 21st birthday party: 'R1,000 Agreed worker pay' or 'R1,000 fixed pay'. Client Lindiwe. Rosebank.\n   - All card badges remain clean ('Suggested based on your DJ profile sample').\n4. Keep the bottom navigation intact (Find work, Applications, My work, Profile).",
+      "screenMetadata": {
+        "agentType": "PRO_AGENT",
+        "status": "COMPLETE"
+      },
+      "screenType": "DESIGN",
+      "screenshot": {
+        "downloadUrl": "https://stitch.googleapis.com/v1/projects/13730198092916696104/files/da2f444e931e4c6a81fd7f7a13aee60c:download",
+        "name": "projects/13730198092916696104/files/da2f444e931e4c6a81fd7f7a13aee60c"
+      },
+      "title": "WK-05 Find work",
+      "width": "780"
+    }
+  ],
+  "generatedText": [
+    {
+      "text": "All six Jeeker screens have been corrected with strict adherence to your factual constraints, exact screen prefixes, and the warm-light cobalt/citrus design system:\n\n### Summary of Factual Corrections Across Screens\n\n1. **WK-10 Booking and payment progress** (WK-10 Booking and payment progress)\n   - **Payment terms:** Eliminated all escrow, wallet, held funds, and guarantee claims. Inserted: *\"Client pays after confirming completion. Track collection and payout separately.\"*\n   - **Banking & Timeline:** Removed named banks (Capitec), account number masks, and fabricated release dates. Streamlined the completion & payout timeline to **exactly four stages**:\n     1. *Completion requested* (12 Dec 21:05)\n     2. *Completion confirmed* (12 Dec 21:12)\n     3. *Client payment collected* (12 Dec 21:20)\n     4. *Payout pending* with help text: *\"The payment provider has not confirmed your payout yet.\"*\n   - **Portfolio visibility:** Discloses only gig title and completion month; hides client name, location, address, and payout amount. Replaced guarantee footer with standard support contact.\n\n2. **CL-06 Review applicants — swipe** (CL-06 Review applicants — swipe)\n   - **Verification:** Removed \"ID Verified\" badges, AI score percentages, and verified claims. Profile tag uses only *\"New to Jeeker\"* and *\"Student\"*.\n   - **Evidence provenance:** Flagged sound evidence as *\"Self-declared sound sample\"* with explicit note: *\"Self-uploaded sample · Not independently checked with provenance\"*.\n   - **Hiring flow:** Maintained clear separation between *Pass*, *Undo*, and *Shortlist* actions versus the explicit *Review hire* CTA. Removed all escrow/guarantee copy.\n\n3. **WK-07 Review application** (WK-07 Review application)\n   - **Client header:** Lindiwe's title strictly formatted as *\"Lindiwe M. · Rosebank\"* with all verified badges removed.\n   - **Cover message:** Restricted the applicant statement verbatim to:\n     > *\"I can bring my Pioneer DDJ-FLX4 controller and headphones. My profile includes a sample DJ set. I am available for the stated time.\"*\n     Removed invented claims of 3 years' experience, verified equipment checks, or early unpaid soundchecks.\n   - **Draft Assistant:** Label updated to: *\"Facts used: Self-declared controller and headphones; selected DJ sample; selected date\"*.\n   - **Terms & CTA:** Removed the escrow box; added standard completion terms (*\"Client pays after confirming completion. Track collection and payout separately.\"*). Action button labeled *\"Send application\"* with acceptance of published platform terms.\n\n4. **SH-05 Worker profile** (SH-05 Worker profile)\n   - **Badging & Rating:** Removed \"SA ID Verified\" badges and rating guarantees. Profile displays strictly *\"New to Jeeker\"* and *\"No completed Jeeker jobs yet\"*.\n   - **Evidence & Qualifications:** DJ sample tagged as *\"Self-uploaded sample\"* with note that evidence is self-declared without independent verification. Qualifications and gear labeled as self-declared.\n   - **Trust & Completed Work:** Replaced escrow claims with direct communication notes and clarified that public completed work visibility reveals only job title and completion month.\n\n5. **WK-05 Find work** (WK-05 Find work)\n   - **Header Subtitle:** Replaced Gauteng-only copy with: *\"One-time work that fits your skills and schedule\"*.\n   - **City Selector:** Configured for national South African urban hubs (Johannesburg, Cape Town, Durban, Pretoria, Gqeberha).\n   - **Listing cards:** Clean agreed pay formatting with no escrow or guaranteed balance claims.\n\n6. **WK-06 Job details** (WK-06 Job details)\n   - **Client info:** Displays only *\"Lindiwe M. · Rosebank\"*; stripped 100% completion rates and checkmark badges.\n   - **Pay terms:** Set header and label to *\"Agreed worker pay: R1,000\"* (R250/hr). Removed wallet and guaranteed claims; added: *\"Client pays after confirming completion. Track collection and payout separately.\"*\n   - **Gig requirements:** Replaced the 30-minute early unpaid arrival rule with: *\"Setup and soundcheck are included within the posted hours\"*.\n   - **Travel deduction:** Maintained R60 travel estimate with *\"Estimated net earnings: R940 after travel\"*."
+    },
+    {
+      "suggestion": "Inspect WK-10 timeline stages in detail"
+    },
+    {
+      "suggestion": "Review client hiring terms on CL-06"
+    },
+    {
+      "suggestion": "Check application submission flow from WK-05 to WK-07"
+    }
+  ],
+  "supersedes": "batch-01.json"
+}

@@ -1,0 +1,278 @@
+{
+  "checked_on": "2026-11-11",
+  "source": "../../DESIGN.md",
+  "method": "WCAG relative luminance for opaque sRGB colours",
+  "limitation": "Token-pair check only; not rendered or whole-application compliance.",
+  "pairs": [
+    {
+      "foreground": "light-text",
+      "background": "light-canvas",
+      "ratio": 17.85,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-text-secondary",
+      "background": "light-canvas",
+      "ratio": 7.58,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-link-focus",
+      "background": "light-canvas",
+      "ratio": 6.7,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-success",
+      "background": "light-canvas",
+      "ratio": 7.13,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-warning",
+      "background": "light-canvas",
+      "ratio": 7.09,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-error",
+      "background": "light-canvas",
+      "ratio": 6.47,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-text",
+      "background": "light-surface",
+      "ratio": 17.06,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-text-secondary",
+      "background": "light-surface",
+      "ratio": 7.24,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-link-focus",
+      "background": "light-surface",
+      "ratio": 6.41,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-success",
+      "background": "light-surface",
+      "ratio": 6.81,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-warning",
+      "background": "light-surface",
+      "ratio": 6.78,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-error",
+      "background": "light-surface",
+      "ratio": 6.18,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-text",
+      "background": "light-elevated",
+      "ratio": 17.85,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-text-secondary",
+      "background": "light-elevated",
+      "ratio": 7.58,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-link-focus",
+      "background": "light-elevated",
+      "ratio": 6.7,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-success",
+      "background": "light-elevated",
+      "ratio": 7.13,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-warning",
+      "background": "light-elevated",
+      "ratio": 7.09,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-error",
+      "background": "light-elevated",
+      "ratio": 6.47,
+      "target": 4.5
+    },
+    {
+      "foreground": "light-interactive-boundary",
+      "background": "light-canvas",
+      "ratio": 4.76,
+      "target": 3
+    },
+    {
+      "foreground": "light-interactive-boundary",
+      "background": "light-surface",
+      "ratio": 4.55,
+      "target": 3
+    },
+    {
+      "foreground": "light-interactive-boundary",
+      "background": "light-elevated",
+      "ratio": 4.76,
+      "target": 3
+    },
+    {
+      "foreground": "dark-text",
+      "background": "dark-canvas",
+      "ratio": 18.92,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-text-secondary",
+      "background": "dark-canvas",
+      "ratio": 9.35,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-link-focus",
+      "background": "dark-canvas",
+      "ratio": 10.98,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-success",
+      "background": "dark-canvas",
+      "ratio": 14.1,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-warning",
+      "background": "dark-canvas",
+      "ratio": 13.73,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-error",
+      "background": "dark-canvas",
+      "ratio": 10.43,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-text",
+      "background": "dark-surface",
+      "ratio": 17.47,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-text-secondary",
+      "background": "dark-surface",
+      "ratio": 8.63,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-link-focus",
+      "background": "dark-surface",
+      "ratio": 10.14,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-success",
+      "background": "dark-surface",
+      "ratio": 13.02,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-warning",
+      "background": "dark-surface",
+      "ratio": 12.68,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-error",
+      "background": "dark-surface",
+      "ratio": 9.63,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-text",
+      "background": "dark-elevated",
+      "ratio": 15.78,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-text-secondary",
+      "background": "dark-elevated",
+      "ratio": 7.8,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-link-focus",
+      "background": "dark-elevated",
+      "ratio": 9.15,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-success",
+      "background": "dark-elevated",
+      "ratio": 11.76,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-warning",
+      "background": "dark-elevated",
+      "ratio": 11.45,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-error",
+      "background": "dark-elevated",
+      "ratio": 8.7,
+      "target": 4.5
+    },
+    {
+      "foreground": "dark-interactive-boundary",
+      "background": "dark-canvas",
+      "ratio": 4.16,
+      "target": 3
+    },
+    {
+      "foreground": "dark-interactive-boundary",
+      "background": "dark-surface",
+      "ratio": 3.84,
+      "target": 3
+    },
+    {
+      "foreground": "dark-interactive-boundary",
+      "background": "dark-elevated",
+      "ratio": 3.47,
+      "target": 3
+    },
+    {
+      "foreground": "on-action",
+      "background": "action",
+      "ratio": 5.17,
+      "target": 4.5
+    },
+    {
+      "foreground": "on-action",
+      "background": "action-hover",
+      "ratio": 6.7,
+      "target": 4.5
+    },
+    {
+      "foreground": "on-action",
+      "background": "action-pressed",
+      "ratio": 8.72,
+      "target": 4.5
+    }
+  ]
+}

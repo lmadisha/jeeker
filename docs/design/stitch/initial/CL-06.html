@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Jeeker — Review Applicants (Swipe &amp; Match)</title>
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&amp;family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Configuration verbatim as required -->
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "error": "#ba1a1a",
+            "background": "#f3fbfc",
+            "primary": "#002dc4",
+            "error-container": "#ffdad6",
+            "on-secondary-fixed": "#1a1e00",
+            "surface-tint": "#274aea",
+            "surface-container-lowest": "#ffffff",
+            "inverse-surface": "#2a3233",
+            "on-surface-variant": "#444656",
+            "outline": "#747687",
+            "secondary-container": "#dbe786",
+            "on-secondary-container": "#5e6814",
+            "surface": "#f3fbfc",
+            "on-primary-fixed-variant": "#002fc9",
+            "surface-container-highest": "#dce4e5",
+            "secondary-fixed-dim": "#c2ce70",
+            "primary-fixed": "#dee0ff",
+            "on-secondary-fixed-variant": "#434b00",
+            "secondary": "#5a6410",
+            "on-error-container": "#93000a",
+            "surface-container-high": "#e1eaeb",
+            "surface-dim": "#d3dcdc",
+            "tertiary-container": "#535e60",
+            "tertiary": "#3c4648",
+            "outline-variant": "#c4c5d8",
+            "inverse-on-surface": "#eaf2f3",
+            "surface-variant": "#dce4e5",
+            "on-secondary": "#ffffff",
+            "surface-container": "#e7eff0",
+            "on-tertiary-fixed": "#131d1f",
+            "primary-container": "#2447e8",
+            "on-primary-container": "#cdd2ff",
+            "secondary-fixed": "#deea89",
+            "surface-container-low": "#edf5f6",
+            "tertiary-fixed": "#d9e5e7",
+            "on-background": "#151d1e",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#bac3ff",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "on-primary": "#ffffff",
+            "on-surface": "#151d1e",
+            "on-primary-fixed": "#00105b",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-container": "#ccd7d9",
+            "surface-bright": "#f3fbfc",
+            "inverse-primary": "#bac3ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-xl": "2rem",
+            "margin-sm": "1rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "gutter-sm": "0.75rem",
+            "margin": "1.25rem"
+          },
+          "fontFamily": {
+            "label-md": [
+              "Plus Jakarta Sans"
+            ],
+            "body-md": [
+              "DM Sans"
+            ],
+            "headline-md": [
+              "Plus Jakarta Sans"
+            ],
+            "title-md": [
+              "Plus Jakarta Sans"
+            ],
+            "label-sm": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-lg": [
+              "Plus Jakarta Sans"
+            ],
+            "body-lg": [
+              "DM Sans"
+            ],
+            "title-sm": [
+              "Plus Jakarta Sans"
+            ],
+            "body-sm": [
+              "DM Sans"
+            ],
+            "headline-lg-mobile": [
+              "Plus Jakarta Sans"
+            ],
+            "headline-sm": [
+              "Plus Jakarta Sans"
+            ]
+          },
+          "fontSize": {
+            "label-md": [
+              "13px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "700"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "22px",
+              {
+                "lineHeight": "28px",
+                "fontWeight": "700"
+              }
+            ],
+            "title-md": [
+              "16px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "700"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "fontWeight": "700"
+              }
+            ],
+            "headline-lg": [
+              "32px",
+              {
+                "lineHeight": "38px",
+                "fontWeight": "800"
+              }
+            ],
+            "body-lg": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "400"
+              }
+            ],
+            "title-sm": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ],
+            "body-sm": [
+              "12px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-lg-mobile": [
+              "26px",
+              {
+                "lineHeight": "32px",
+                "fontWeight": "800"
+              }
+            ],
+            "headline-sm": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "700"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      background-color: #F7F7F2;
+      color: #151d1e;
+      -webkit-font-smoothing: antialiased;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .material-symbols-outlined.fill-icon {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+    /* Hide scrollbar for cleanly scrollable chips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="min-h-screen flex justify-center bg-surface font-body-md text-on-surface">
+<!-- Mobile Viewport Container (Target 390px) -->
+<div class="w-full max-w-[390px] min-h-screen bg-[#F7F7F2] relative flex flex-col pb-24 select-none">
+<!-- Top Sticky Shell / App Bar (Shared Components Token Translation) -->
+<header class="sticky top-0 z-40 bg-surface-container-lowest border-b border-surface-container-highest px-margin h-14 flex items-center justify-between shadow-none">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md font-extrabold tracking-tight text-primary lowercase">jeeker</span>
+<span class="inline-flex items-center gap-1 bg-surface-container px-2 py-0.5 rounded-full border border-surface-container-highest">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-bold">Client Mode</span>
+</span>
+</div>
+<div class="flex items-center gap-2">
+<button aria-label="Notifications" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container-low transition-colors duration-150 active:scale-95">
+<span class="material-symbols-outlined text-[20px]" data-icon="notifications">notifications</span>
+</button>
+<button aria-label="Location status" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container-low transition-colors duration-150 active:scale-95">
+<span class="material-symbols-outlined text-[20px]" data-icon="location_on">location_on</span>
+</button>
+</div>
+</header>
+<!-- Context & Switcher Header Block -->
+<section class="px-margin pt-4 pb-3 flex flex-col gap-2">
+<!-- Breadcrumb & Job Title -->
+<div>
+<div class="flex items-center gap-1.5 text-on-surface-variant mb-1">
+<span class="font-label-sm text-label-sm">Active Job Post</span>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="font-label-sm text-label-sm text-primary font-bold">Applicant Review</span>
+</div>
+<h1 class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">DJ at a birthday party</h1>
+</div>
+<!-- Date, Location & Progress Pill -->
+<div class="flex items-center justify-between flex-wrap gap-2 pt-0.5">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">calendar_today</span>
+<span>Sat 12 Dec · Rosebank</span>
+</div>
+<!-- Progress badge: 1/2 hired -->
+<div class="inline-flex items-center gap-1.5 bg-secondary-fixed text-on-secondary-fixed px-2.5 py-1 rounded-full border border-[#D0DC73]">
+<span class="material-symbols-outlined text-[14px] font-bold">check_circle</span>
+<span class="font-label-sm text-label-sm tracking-wide">1 of 2 places filled</span>
+</div>
+</div>
+<!-- Segmented View Controller (Cards / List) -->
+<div class="mt-2 bg-[#EFEFE9] p-1 rounded-xl flex items-center border border-[#E5E5DC]">
+<button class="flex-1 py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-title-sm text-title-sm text-center shadow-sm flex items-center justify-center gap-1.5 transition-all">
+<span class="material-symbols-outlined text-[16px] text-primary" data-icon="style">style</span>
+<span>Cards</span>
+<span class="bg-primary-fixed text-primary px-1.5 py-0.2 rounded-full text-[10px] font-bold">4</span>
+</button>
+<button class="flex-1 py-1.5 rounded-lg text-on-surface-variant font-title-sm text-title-sm text-center flex items-center justify-center gap-1.5 hover:text-on-surface transition-all">
+<span class="material-symbols-outlined text-[16px]" data-icon="format_list_bulleted">format_list_bulleted</span>
+<span>List</span>
+</button>
+</div>
+</section>
+<!-- Main Card Deck Canvas (Candidate 1 of 4) -->
+<main class="px-margin flex-1 flex flex-col gap-3">
+<!-- Card Position Tracker Indicator -->
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm px-1">
+<span class="flex items-center gap-1 text-primary font-bold">
+<span class="material-symbols-outlined text-[14px]">swipe</span>
+<span>Candidate 1 of 4</span>
+</span>
+<span class="text-tertiary">Swipe or use buttons below</span>
+</div>
+<!-- The Core Applicant Card: Level 1 elevation (Pure White, 1px perimeter border) -->
+<article class="bg-surface-container-lowest rounded-xl border border-[#E5E5DC] p-4 flex flex-col gap-3 relative overflow-hidden">
+<!-- Top Applicant Profile Header -->
+<div class="flex items-start gap-3">
+<div class="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-[#E5E5DC]">
+<img class="w-full h-full object-cover" data-alt="A clean, natural light portrait of a smiling young Black South African man in his early twenties wearing sleek over-ear studio headphones around his neck, set against a warm minimalist indoor backdrop with natural wooden acoustic panels. The photo uses crisp, editorial contrast and gentle warm ambient lighting, emphasizing high trust, authenticity, and energetic creative focus." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBJUPizxVYHNx-Vqggb4O68qJCFlri66vHiJFjnob2EoHUzOz1OXoNi6AdnZyzvdrVr9WQ0JEEzgGfI6bNXImP3-3RXHHHhIawnuU7AZbZrKw_fnqyURwPcru33d718IzqLg3P6lrtw-i3ux1AKi1VIhl9iI8KIYrt0PI_pSErx9Vq8Zdn5V7z9zSiSSJHqsKYzFW0V2eUE0PWT2lkZAM515m8YzGRXpyRIc0LOH1KmuvoJXE8EZKIHYMgCwPul67ZDO2ELfxzzSuI_"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h2 class="font-title-md text-title-md text-on-surface truncate">Thando Mokoena</h2>
+<!-- Physical Verified Location Badge -->
+<span class="flex items-center text-[11px] font-label-sm text-on-surface-variant shrink-0 bg-[#EFEFE9] px-2 py-0.5 rounded-md">
+<span class="material-symbols-outlined text-[12px] mr-0.5 text-tertiary">location_on</span>
+                JHB North
+              </span>
+</div>
+<!-- Authentic Trust Status Badge (Zero deceptive rating scores) -->
+<div class="flex items-center gap-1.5 mt-1">
+<span class="inline-flex items-center gap-1 bg-[#E3EF8D] text-[#182021] font-label-sm text-label-sm px-2.5 py-0.5 rounded-full font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-[#182021]"></span>
+                New to Jeeker
+              </span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">ID Verified · Student</span>
+</div>
+</div>
+</div>
+<!-- AI Requirement Matching Note: Objective Fact Verification (Strictly No Suitability Percentage) -->
+<div class="bg-[#F6FADC] border border-[#DEEA89] rounded-xl p-3 flex flex-col gap-1.5">
+<div class="flex items-center gap-1.5 text-secondary">
+<span class="material-symbols-outlined text-[16px] text-secondary">verified_user</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider font-bold">Transparent Requirement Match</span>
+</div>
+<p class="font-body-sm text-body-sm text-[#1A1E00] leading-snug font-medium">
+            AI match note: Matches your DJ and Amapiano equipment requirements.
+          </p>
+<div class="flex items-start gap-1 pt-0.5 text-[#5A6410]">
+<span class="material-symbols-outlined text-[14px] shrink-0 mt-0.5">info</span>
+<span class="font-body-sm text-[11px] leading-tight text-on-secondary-container">
+              Equipment ownership not confirmed — verify before hire.
+            </span>
+</div>
+</div>
+<!-- Skills Section Chips -->
+<div>
+<h3 class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider mb-1.5">Relevant Skills</h3>
+<div class="flex flex-wrap gap-1.5">
+<span class="bg-[#EFEFE9] text-on-surface border border-[#E5E5DC] font-label-sm text-label-sm px-2.5 py-1 rounded-lg">
+              Pioneer Rekordbox
+            </span>
+<span class="bg-[#EFEFE9] text-on-surface border border-[#E5E5DC] font-label-sm text-label-sm px-2.5 py-1 rounded-lg">
+              Live mixing
+            </span>
+<span class="bg-[#EFEFE9] text-on-surface border border-[#E5E5DC] font-label-sm text-label-sm px-2.5 py-1 rounded-lg">
+              Amapiano &amp; Deep House
+            </span>
+</div>
+</div>
+<!-- Work Evidence Preview (Level 2 Nested Container) -->
+<div class="bg-[#EFEFE9] rounded-xl p-3 border border-[#E5E5DC] flex flex-col gap-2.5">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-primary">audio_file</span>
+              Work Evidence Preview
+            </span>
+<span class="font-label-sm text-[11px] text-on-surface-variant">Self-Uploaded</span>
+</div>
+<!-- Mini Audio Card / Player -->
+<div class="bg-surface-container-lowest rounded-lg p-2.5 border border-[#E5E5DC] flex items-center justify-between gap-2">
+<button aria-label="Play live audio sample" class="w-8 h-8 rounded-full bg-primary-container text-white flex items-center justify-center shrink-0 active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[18px] fill-icon">play_arrow</span>
+</button>
+<div class="flex-1 min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Maboneng Rooftop Live Set</p>
+<div class="flex items-center gap-2 text-on-surface-variant font-body-sm text-[11px]">
+<span>30 mins mix</span>
+<span>·</span>
+<span>Recorded Nov 2024</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-outline text-[18px]">graphic_eq</span>
+</div>
+<!-- Self-declared Credentials & Equipment -->
+<div class="space-y-1.5 text-on-surface font-body-sm text-body-sm">
+<div class="flex items-start gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-secondary shrink-0 mt-0.5">school</span>
+<div>
+<span class="font-bold text-on-surface">Credential:</span>
+<span class="text-on-surface-variant">Certificate in Audio Production (Soul Candi Institute)</span>
+</div>
+</div>
+<div class="flex items-start gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-tertiary shrink-0 mt-0.5">speaker</span>
+<div>
+<span class="font-bold text-on-surface">Equipment stated:</span>
+<span class="text-on-surface-variant">Pioneer DDJ-FLX4 controller, headphones</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Explicit Text Action Controls (3 side-by-side buttons; strictly no icon-only mystery) -->
+<div class="pt-1">
+<div class="grid grid-cols-3 gap-2">
+<!-- Pass Action -->
+<button class="h-12 rounded-xl bg-[#EFEFE9] text-on-surface border border-[#E5E5DC] font-label-md text-label-md flex items-center justify-center gap-1 active:scale-95 transition-all hover:bg-[#E5E5DC]">
+<span class="material-symbols-outlined text-[18px] text-tertiary">close</span>
+<span>Pass</span>
+</button>
+<!-- Undo Action -->
+<button class="h-12 rounded-xl bg-transparent border-[1.5px] border-[#182021] text-[#182021] font-label-md text-label-md flex items-center justify-center gap-1 active:scale-95 transition-all hover:bg-[#EFEFE9]">
+<span class="material-symbols-outlined text-[18px]">undo</span>
+<span>Undo</span>
+</button>
+<!-- Shortlist Action -->
+<button class="h-12 rounded-xl bg-[#E3EF8D] text-[#182021] border border-[#CCD872] font-label-md text-label-md flex items-center justify-center gap-1 active:scale-95 transition-all hover:brightness-95">
+<span class="material-symbols-outlined text-[18px] text-primary">bookmark</span>
+<span>Shortlist</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Separated Confirmation Action (Level 3 Floating Architecture / Safe Hire Flow) -->
+<section class="bg-surface-container-lowest rounded-xl border border-[#E5E5DC] p-3 flex flex-col gap-2 mt-1">
+<button class="w-full h-12 bg-primary-container text-white rounded-xl font-label-md text-label-md flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-none hover:bg-primary">
+<span class="material-symbols-outlined text-[20px]">how_to_reg</span>
+<span>Review hire (Thando Mokoena)</span>
+</button>
+<p class="font-body-sm text-[11px] text-on-surface-variant text-center leading-tight">
+          Never swipe-to-hire. Tapping takes you to review terms and confirm spot 2 of 2.
+        </p>
+</section>
+</main>
+<!-- Bottom Navigation Bar (Mandatory Shell Translation for Client Perspective) -->
+<nav class="fixed bottom-0 left-0 w-full z-50 bg-surface-container-lowest border-t border-surface-container-highest flex justify-around items-center px-margin pt-2 pb-4 shadow-none">
+<!-- Active Client Tab: My hiring -->
+<a class="flex flex-col items-center justify-center text-primary font-bold relative after:content-[''] after:absolute after:top-0 after:w-8 after:h-0.5 after:bg-primary active:scale-95 transition-transform duration-150" href="#hiring">
+<span class="material-symbols-outlined text-[22px] fill-icon" data-icon="work">work</span>
+<span class="font-label-sm text-label-sm mt-0.5">My hiring</span>
+</a>
+<!-- Inactive Tab: Updates -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors duration-150 active:scale-95" href="#updates">
+<span class="material-symbols-outlined text-[22px]" data-icon="notifications">notifications</span>
+<span class="font-label-sm text-label-sm mt-0.5">Updates</span>
+</a>
+<!-- Inactive Tab: Profile -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary transition-colors duration-150 active:scale-95" href="#profile">
+<span class="material-symbols-outlined text-[22px]" data-icon="person">person</span>
+<span class="font-label-sm text-label-sm mt-0.5">Profile</span>
+</a>
+</nav>
+</div>
+</body></html>

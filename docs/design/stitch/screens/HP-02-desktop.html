@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>HP-02 Worker payout onboarding - Jeeker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-error": "#ffffff",
+            "on-primary-container": "#cdd2ff",
+            "surface-dim": "#d3dcdc",
+            "surface-container": "#e7eff0",
+            "on-secondary-container": "#5e6814",
+            "on-tertiary-fixed-variant": "#3e494b",
+            "on-tertiary-fixed": "#131d1f",
+            "error-container": "#ffdad6",
+            "primary-container": "#2447e8",
+            "on-primary-fixed": "#00105b",
+            "inverse-surface": "#2a3233",
+            "primary-fixed": "#dee0ff",
+            "on-surface": "#182021",
+            "on-primary": "#ffffff",
+            "surface-variant": "#dce4e5",
+            "on-secondary": "#ffffff",
+            "outline-variant": "#c4c5d8",
+            "on-secondary-fixed-variant": "#434b00",
+            "surface-container-high": "#e1eaeb",
+            "primary-fixed-dim": "#bac3ff",
+            "secondary": "#5a6410",
+            "tertiary-fixed-dim": "#bdc9cb",
+            "on-primary-fixed-variant": "#002fc9",
+            "outline": "#747687",
+            "surface-container-low": "#edf5f6",
+            "tertiary-fixed": "#d9e5e7",
+            "primary": "#2447e8",
+            "background": "#F7F7F2",
+            "secondary-container": "#E3EF8D",
+            "on-background": "#182021",
+            "on-surface-variant": "#444656",
+            "on-tertiary": "#ffffff",
+            "surface": "#F7F7F2",
+            "error": "#ba1a1a",
+            "surface-container-lowest": "#ffffff",
+            "surface-bright": "#f3fbfc"
+          },
+          borderRadius: {
+            "xl": "12px",
+            "2xl": "16px"
+          },
+          fontFamily: {
+            sans: ["DM Sans", "sans-serif"],
+            heading: ["Plus Jakarta Sans", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-[#F7F7F2] text-[#182021] font-sans antialiased min-h-screen flex justify-center selection:bg-[#E3EF8D] selection:text-[#182021]">
+  <!-- Mobile Container 390px -->
+  <main class="w-full max-w-[390px] min-h-screen bg-[#F7F7F2] flex flex-col relative pb-10 border-x border-[#E5E5DC]">
+    <!-- Header with Back & Screen Badge -->
+    <header class="sticky top-0 z-40 bg-white border-b border-[#E5E5DC] px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <button aria-label="Back to payout settings" class="w-10 h-10 -ml-2 rounded-xl flex items-center justify-center text-[#182021] hover:bg-[#F7F7F2] transition-colors active:scale-95" type="button">
+          <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+        </button>
+        <span class="px-2 py-0.5 rounded bg-[#edf5f6] text-[#444656] text-[11px] font-heading font-bold border border-[#dce4e5]">HP-02</span>
+        <h1 class="font-heading font-bold text-[16px] text-[#182021] tracking-tight truncate max-w-[200px]">Worker payout onboarding</h1>
+      </div>
+      <div class="flex items-center">
+        <span class="material-symbols-outlined text-[#747687] text-[20px]">account_balance</span>
+      </div>
+    </header>
+
+    <div class="px-4 pt-4 flex flex-col gap-4">
+      <!-- Concept Banner -->
+      <section class="bg-[#E3EF8D]/30 border border-[#E3EF8D] rounded-[12px] p-3 flex items-start gap-2.5">
+        <span class="material-symbols-outlined text-[#5a6410] text-[20px] shrink-0 mt-0.5">info</span>
+        <div>
+          <span class="font-heading font-bold text-[12px] text-[#182021] uppercase tracking-wide">Provider to be selected — concept</span>
+          <p class="text-[13px] text-[#444656] mt-0.5 leading-snug">
+            Payout account setup entry. Identity, beneficiary and South African banking details are handled directly by the selected licensed payment provider.
+          </p>
+        </div>
+      </section>
+
+      <!-- Worker Identification Summary -->
+      <section class="bg-white border border-[#E5E5DC] rounded-[12px] p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[12px] font-heading font-bold text-[#747687] uppercase tracking-wider">Worker Profile</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#edf5f6] text-[#444656] text-[11px] font-heading font-semibold">
+            One profile · Multi-category
+          </span>
+        </div>
+        <div class="flex items-center gap-3 pt-1">
+          <div class="w-12 h-12 rounded-xl bg-[#F7F7F2] border border-[#E5E5DC] flex items-center justify-center font-heading font-bold text-[16px] text-[#2447E8]">
+            TM
+          </div>
+          <div>
+            <h2 class="font-heading font-bold text-[16px] text-[#182021]">Thando Mokoena</h2>
+            <p class="text-[13px] text-[#444656]">Johannesburg · South Africa (ZAR)</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Neutral Provider Onboarding Notice & Form Placeholders -->
+      <section class="bg-white border border-[#E5E5DC] rounded-[12px] p-4 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between border-b border-[#E5E5DC] pb-2.5">
+          <h3 class="font-heading font-bold text-[15px] text-[#182021]">Required payout information</h3>
+          <span class="text-[11px] text-[#747687] bg-[#F7F7F2] px-2 py-0.5 rounded border border-[#E5E5DC]">Provider intake</span>
+        </div>
+
+        <p class="text-[13px] text-[#444656] leading-relaxed">
+          Required fields and any extra verification checks depend on the chosen provider and their regulatory eligibility criteria. Fields below represent standard onboarding requirements.
+        </p>
+
+        <!-- Neutral Input Group -->
+        <div class="space-y-3 pt-1">
+          <div>
+            <label class="block text-[12px] font-heading font-bold text-[#444656] mb-1.5" for="legalname">Legal full name (as on ID document)</label>
+            <input id="legalname" type="text" placeholder="Thando Mokoena" disabled class="w-full h-12 bg-[#F7F7F2] border border-[#E5E5DC] rounded-[12px] px-3.5 text-[14px] text-[#182021] placeholder-[#747687]/70 cursor-not-allowed"/>
+          </div>
+
+          <div>
+            <label class="block text-[12px] font-heading font-bold text-[#444656] mb-1.5" for="said">South African ID number / Passport number</label>
+            <input id="said" type="text" placeholder="13-digit national ID or legal passport" disabled class="w-full h-12 bg-[#F7F7F2] border border-[#E5E5DC] rounded-[12px] px-3.5 text-[14px] text-[#182021] placeholder-[#747687]/70 cursor-not-allowed"/>
+          </div>
+
+          <div>
+            <label class="block text-[12px] font-heading font-bold text-[#444656] mb-1.5" for="bankholder">Bank account holder name</label>
+            <input id="bankholder" type="text" placeholder="Must match legal identity" disabled class="w-full h-12 bg-[#F7F7F2] border border-[#E5E5DC] rounded-[12px] px-3.5 text-[14px] text-[#182021] placeholder-[#747687]/70 cursor-not-allowed"/>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[12px] font-heading font-bold text-[#444656] mb-1.5" for="bankname">Bank name</label>
+              <input id="bankname" type="text" placeholder="Registered SA bank" disabled class="w-full h-12 bg-[#F7F7F2] border border-[#E5E5DC] rounded-[12px] px-3.5 text-[14px] text-[#182021] placeholder-[#747687]/70 cursor-not-allowed"/>
+            </div>
+            <div>
+              <label class="block text-[12px] font-heading font-bold text-[#444656] mb-1.5" for="acctype">Account type</label>
+              <input id="acctype" type="text" placeholder="Cheque / Savings" disabled class="w-full h-12 bg-[#F7F7F2] border border-[#E5E5DC] rounded-[12px] px-3.5 text-[14px] text-[#182021] placeholder-[#747687]/70 cursor-not-allowed"/>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[12px] font-heading font-bold text-[#444656] mb-1.5" for="accnum">Account number &amp; branch code</label>
+            <input id="accnum" type="text" placeholder="•••••••••• (branch auto-detected)" disabled class="w-full h-12 bg-[#F7F7F2] border border-[#E5E5DC] rounded-[12px] px-3.5 text-[14px] text-[#182021] placeholder-[#747687]/70 cursor-not-allowed"/>
+          </div>
+        </div>
+      </section>
+
+      <!-- Return flow & Payout facts -->
+      <section class="bg-white border border-[#E5E5DC] rounded-[12px] p-4 flex flex-col gap-3">
+        <div class="flex items-start gap-2.5">
+          <span class="material-symbols-outlined text-[#2447E8] text-[20px] shrink-0 mt-0.5">assignment_return</span>
+          <div class="flex flex-col gap-1">
+            <h4 class="font-heading font-bold text-[14px] text-[#182021]">Return to Jeeker payout status</h4>
+            <p class="text-[13px] text-[#444656] leading-relaxed">
+              Upon completing this external provider form, you will return to Jeeker's payout setup &amp; status screen.
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-[#F7F7F2] rounded-[12px] p-3 text-[13px] text-[#444656] border border-[#E5E5DC] flex flex-col gap-2">
+          <div class="flex items-start gap-2">
+            <span class="material-symbols-outlined text-[#182021] text-[16px] shrink-0 mt-0.5">check</span>
+            <span><strong>No fees deducted from worker pay:</strong> Agreed worker pay (e.g. R1,000) is paid in full. Client pays 15% platform fee on top.</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="material-symbols-outlined text-[#182021] text-[16px] shrink-0 mt-0.5">check</span>
+            <span><strong>Distinct stages:</strong> Client payment collection and worker bank payout are separate stages. No wallet or stored balance.</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <span class="material-symbols-outlined text-[#747687] text-[16px] shrink-0 mt-0.5">help_outline</span>
+            <span><strong>Provider verification:</strong> Acceptance and verification timelines are determined by the provider upon receiving documentation.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <div class="pt-2 flex flex-col gap-2">
+        <button class="w-full min-h-[48px] bg-[#2447E8] text-white font-heading font-bold text-[14px] rounded-[12px] flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.98] transition-transform" type="button">
+          <span>Continue to secure provider form</span>
+          <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+        </button>
+        <button class="w-full min-h-[48px] bg-transparent border border-[#182021] text-[#182021] font-heading font-semibold text-[14px] rounded-[12px] flex items-center justify-center hover:bg-white active:scale-[0.98] transition-colors" type="button">
+          Return without saving
+        </button>
+      </div>
+
+      <!-- Legal footer -->
+      <footer class="pt-2 text-center text-[12px] text-[#747687]">
+        Review draft. All banking and beneficiary records handled pursuant to applicable financial provider regulations.
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

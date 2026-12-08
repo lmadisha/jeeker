@@ -1,0 +1,251 @@
+# Jeeker file structure
+
+This is the planned tree for the repo at the end of sprint 0, with the files
+that later sprints add shown where they will go. Web and mobile launch together. Screen IDs refer to
+`docs/screens.md`. For the short "where does it go" guide, see
+`docs/repo-map.md`.
+
+## Root
+
+```
+jeeker/
+├── AGENTS.md                    Instructions for every coding agent
+├── CLAUDE.md                    Imports AGENTS.md, adds Claude Code rules
+├── README.md                    How to install and run, for people
+├── package.json                 Workspace scripts: test, typecheck, lint, gen:types
+├── pnpm-workspace.yaml          Lists apps/* and packages/*
+├── tsconfig.base.json           Shared TypeScript settings
+├── eslint.config.js
+├── .prettierrc
+├── .gitignore
+├── .env.example                 Variable names only, never values
+├── docker-compose.yml           Local PostgreSQL with PostGIS
+├── .claude/                     Claude Code settings, hooks, agents, rules, skills
+├── .github/workflows/           Automated checks and deploys
+├── apps/                        mobile, web, admin, api
+├── packages/                    shared, api-client, design-tokens, i18n, payments
+├── database/                    migrations, schema, seeds, tests, roles
+├── docs/
+└── scripts/
+```
+
+## apps/mobile
+
+```
+apps/mobile/
+├── app.config.ts                Expo configuration
+├── package.json
+├── app/                         Routes. One file is one screen
+│   ├── _layout.tsx              Theme, sign-in state, offline banner
+│   ├── index.tsx                S-01 Welcome
+│   ├── (auth)/
+│   │   ├── phone.tsx            S-02
+│   │   ├── pin.tsx              S-03
+│   │   ├── role.tsx             S-04
+│   │   ├── details.tsx          S-05
+│   │   └── verify-id.tsx        S-06
+│   ├── (worker)/                Bottom tabs for a worker
+│   │   ├── _layout.tsx
+│   │   ├── for-you.tsx          W-01
+│   │   ├── browse.tsx           W-02, with W-03 filters as a sheet
+│   │   ├── bookings.tsx         W-07
+│   │   └── profile.tsx          W-09
+│   ├── (client)/                Bottom tabs for a client
+│   │   ├── _layout.tsx
+│   │   ├── jobs.tsx             C-01
+│   │   ├── bookings.tsx         C-08
+│   │   └── payments.tsx         C-10
+│   ├── jobs/
+│   │   ├── new.tsx              C-02 Post a job, four steps
+│   │   ├── [id].tsx             W-04 for a worker, C-03 for a client
+│   │   ├── [id]/apply.tsx       W-05
+│   │   ├── [id]/applicants.tsx  C-04 swipe view and compact list
+│   │   └── [id]/shortlist.tsx   C-05
+│   ├── bookings/
+│   │   ├── [id].tsx             S-11
+│   │   ├── [id]/hire.tsx        C-06 and C-07
+│   │   ├── [id]/done.tsx        W-08 and C-09
+│   │   ├── [id]/cancel.tsx      S-12
+│   │   ├── [id]/dispute.tsx     S-13
+│   │   └── [id]/review.tsx      S-14
+│   ├── profile/[id].tsx         S-10 Public profile
+│   ├── offerings/               W-10 to W-12
+│   ├── earnings/                W-13 and W-14
+│   ├── chats/                   S-08 and S-09
+│   ├── notifications.tsx        S-07
+│   ├── settings.tsx             S-16
+│   └── help.tsx                 S-17
+├── src/
+│   ├── components/              Shared building blocks: Button, TextField, ListRow, Badge, Sheet
+│   ├── features/                One folder per feature, each with the same shape
+│   │   ├── jobs/
+│   │   │   ├── components/      Parts used only by this feature
+│   │   │   ├── hooks/           Data loading and actions
+│   │   │   └── api.ts           Calls through packages/api-client
+│   │   ├── applications/
+│   │   ├── bookings/
+│   │   ├── profile/
+│   │   ├── matching/
+│   │   ├── chat/
+│   │   └── account/
+│   ├── theme/                   Maps packages/design-tokens to React Native styles
+│   ├── lib/
+│   │   ├── session.ts           Stores the sign-in token securely on the device
+│   │   ├── offlineQueue.ts      Queues writes when there is no signal
+│   │   └── permissions.ts       Reads GET /v1/me to hide what is not allowed
+│   └── state/                   Session and role
+└── assets/                      Fonts, icon, splash
+```
+
+## apps/web
+
+The web app has the same screens as mobile, under the same route names, so a
+screen ID points to one file in each app. It assumes Next.js.
+
+```
+apps/web/
+├── next.config.ts
+├── package.json
+├── app/                         Routes, mirroring apps/mobile/app
+│   ├── layout.tsx               Theme, sign-in state
+│   ├── page.tsx                 S-01 Welcome
+│   ├── (auth)/                  S-02 to S-06
+│   ├── (worker)/                W-01, W-02, W-07, W-09
+│   ├── (client)/                C-01, C-08, C-10
+│   ├── jobs/                    C-02, C-03, C-04, C-05, W-04, W-05
+│   ├── bookings/                S-11 to S-14, C-06, C-07, C-09, W-08
+│   ├── profile/[id]/page.tsx    S-10 Public profile
+│   ├── offerings/  earnings/  chats/
+│   └── notifications/  settings/  help/
+├── src/
+│   ├── components/              Web building blocks: Button, TextField, ListRow, Badge, Dialog
+│   ├── features/                Same folders and shape as mobile: components/, hooks/, api.ts
+│   ├── theme/                   Maps packages/design-tokens to CSS variables, light and dark
+│   └── lib/                     session.ts, permissions.ts
+└── public/                      Icons and static files
+```
+
+What web and mobile share, and what they do not:
+
+| Shared through packages | Separate in each app |
+| --- | --- |
+| API calls and their types | Components and layout |
+| Permission matrix and constants | Navigation |
+| Design tokens | Sign-in token storage |
+| All user-facing text | Offline queue (mobile only) |
+
+## apps/api
+
+```
+apps/api/
+├── Dockerfile
+├── package.json
+├── build.ts                     Bundles the service and packages into one file
+├── src/
+│   ├── index.ts                 Starts the server and registers routes
+│   ├── routes/                  Thin handlers: check, validate, call a service
+│   │   ├── jobs.ts
+│   │   ├── applications.ts
+│   │   ├── bookings.ts
+│   │   ├── me.ts
+│   │   ├── recommendations.ts
+│   │   ├── reports.ts
+│   │   ├── admin/               verifications, certificates, jobs, disputes, users, categories, audit-log
+│   │   ├── webhooks/payments.ts
+│   │   └── tasks/               expire-unpaid, auto-release, close-review-windows, reconcile
+│   ├── services/                The business rules from docs/pseudocode.md
+│   │   ├── hiring.ts
+│   │   ├── payouts.ts
+│   │   ├── cancellation.ts
+│   │   ├── disputes.ts
+│   │   ├── reviews.ts
+│   │   └── matching/            score.ts, explain.ts, draftNote.ts
+│   ├── middleware/
+│   │   ├── auth.ts              Reads the user from the token
+│   │   ├── can.ts               Calls the permission check
+│   │   ├── idempotency.ts
+│   │   └── errors.ts            The one error shape
+│   ├── adapters/                One folder per outside service, each behind an interface
+│   │   ├── auth/                Sign-in and one-time PINs
+│   │   ├── storage/             Photos, clips, certificates, ID documents
+│   │   ├── push/                Notifications
+│   │   ├── realtime/            Live chat delivery
+│   │   └── llm/                 The AI model
+│   └── lib/                     db.ts, ledger.ts, config.ts, logger.ts
+└── tests/                       Mirrors src/: routes/, services/
+```
+
+## apps/admin
+
+```
+apps/admin/
+├── package.json
+└── src/
+    ├── pages/                   A-01 to A-09, one file each
+    ├── components/
+    └── lib/                     apiClient.ts, session.ts
+```
+
+## packages
+
+```
+packages/
+├── shared/
+│   └── src/
+│       ├── permissions/         matrix.ts and can.ts
+│       ├── constants/           fees.ts, cancellationPolicy.ts, limits.ts
+│       ├── types/               database.types.ts (generated), api.ts
+│       ├── money.ts             Cents arithmetic and formatting
+│       └── errors.ts            Error codes from docs/api.md
+├── api-client/
+│   └── src/                     One method per endpoint, adds the token and the Idempotency-Key
+├── design-tokens/
+│   └── src/                     tokens.ts (every token, one file) and contrast.check.ts
+├── i18n/
+│   └── src/                     en.json and the lookup helper
+└── payments/
+    └── src/
+        ├── provider.ts          The interface every adapter implements
+        ├── adapters/            One file per provider
+        ├── fake.ts              A test double with no network calls
+        └── verifyWebhook.ts
+```
+
+## database, docs, scripts
+
+```
+database/                        See docs/database-structure.md
+├── migrations/                  Plain SQL, timestamped, up and down
+├── schema/schema.sql            Generated after every migration
+├── seeds/                       reference/ and dev/
+├── tests/
+└── roles/roles.sql
+
+docs/
+├── decisions.md                 Dated decisions and their reasons
+├── requirements.md  api.md  permissions.md  database.md  pseudocode.md
+├── cancellation-policy.md  screens.md  design.md  roadmap.md
+├── repo-map.md  file-structure.md  database-structure.md
+└── brand/                       Logo files, logo animations and the error logo. List in brand/README.md
+
+scripts/
+├── gen-types.sh                 Regenerates database.types.ts
+└── check-migrations.sh          Fails if a merged migration was edited
+```
+
+## Naming
+
+| Thing | Convention | Example |
+| --- | --- | --- |
+| Folders | lowercase with hyphens | `close-review-windows` |
+| React components | PascalCase file, one component per file | `JobRow.tsx` |
+| Hooks | camelCase starting with `use` | `useApplicants.ts` |
+| Other TypeScript files | camelCase | `offlineQueue.ts` |
+| Route files | lowercase with hyphens, as Expo Router expects | `verify-id.tsx` |
+| Tests | Same name as the file, plus `.test` | `hiring.test.ts` |
+| Database objects | snake_case, plural tables | `ledger_entries` |
+| Environment variables | UPPER_SNAKE_CASE | `PAYMENT_WEBHOOK_SECRET` |
+
+A feature folder always has the same three parts: `components/`, `hooks/` and
+`api.ts`. If you know where one feature keeps something, you know where every
+feature keeps it.
