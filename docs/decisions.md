@@ -41,6 +41,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Use one required GitHub Actions check named `PR checks` on `develop`, `staging` and `main` | One dependency install covers lint, typecheck and tests, and one job reports any failure to branch protection. Issue #44 |
 | 2026-12-08 | Issue #43 builds the API on Node 22 slim and runs the esbuild bundle as the `node` user. `GET /health` reports HTTP liveness without authentication or dependency checks | Both stages use the same Node major version. Copying just the bundle avoids runtime workspace links, and the probe is available before the database or providers are configured |
 | 2026-12-08 | The #51 starters select semantic colours with React Native appearance on mobile and CSS `light-dark()` on web and admin. Use the web display font stack and system fonts on native and admin. Check app hex literals in ESLint and run contrast in Vitest | Follow system appearance from first paint and verify both palettes with the existing workspace checks. Samples can render without loading fonts |
+| 2026-12-08 | Issue #52 keys payments by booking reference and requires a separate idempotency key for each write. Message verification returns a typed charge event or failure. The fake uses operation-scoped retries and a simulated hold balance. | The API can test checkout, settlement and message verification without a provider or a new schema field. |
 
 ## Open
 

@@ -1,1 +1,6 @@
-export {};
+export interface Money {
+  /** Whole cents, represented as a safe integer. */
+  readonly cents: number;
+  /** Three-letter ISO 4217 currency code. */
+  readonly currency: string;
+}

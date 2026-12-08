@@ -208,9 +208,9 @@ packages/
 │   └── src/                     en.json and the lookup helper
 └── payments/
     └── src/
-        ├── provider.ts          The interface every adapter implements
+        ├── index.ts             The payment provider interface and types
         ├── adapters/            One file per provider
-        ├── fake.ts              A test double with no network calls
+        ├── testing.ts           The fake provider exported as @jeeker/payments/testing
         └── verifyWebhook.ts
 ```
 
