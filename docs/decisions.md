@@ -38,6 +38,9 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11 | Branches: `develop` (all PRs) -> `staging` -> `main` (production). No direct commits or pushes to any of them, no hotfix shortcut | Every change is integrated and tested in `develop` first. See business-decisions.md |
 | 2026-11 | Every push to `main` creates a `vX.Y.Z` tag and a `RELEASES.md` entry for developers and non-technical readers | Users and the team can see what shipped, and when |
 | 2026-12-08 | Issue #48 defers `id_verifications` to sprint 8, `category_requirements` until certificates need it, and the sign-in provider identifier and distance-search function until their contracts are defined | The approved seven-table schema covers the core loop through sprint 4. Verification follows the roadmap, category requirements depend on certificates, and provider identity and distance search need defined interfaces |
+| 2026-12-08 | Issue #49 uses explicit API projections for private fields. Contact and exact job address sharing require a funded timestamp and a booking in funded, marked done, completed or disputed status | Row-level policies limit row access. The API owns field visibility and ends sharing after cancellation or refund |
+| 2026-12-08 | Issue #49 scopes booking writes to the hiring client and authorized updates, with funding and ledger appends handled by trusted system workflows. Case and ledger visibility follow their separate admin permissions | Align database writes and money visibility with the API permission matrix and verified provider path |
+| 2026-12-08 | Issue #49 limits the readonly role to catalogue data among core tables, enforces suspended actors' own-read access and leaves ID verification timing, launch admin levels and support chat access open | Sensitive reporting needs an agreed projection. Launch eligibility and support scope remain product decisions |
 
 ## Open
 

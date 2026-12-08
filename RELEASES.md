@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- The database now enforces who may read and change each core record, and ledger rows can never be edited or deleted (#49).
 - First database schema: users, categories, offerings, jobs, applications, bookings and the ledger, with money stored as whole cents (#48).
 - Every app and package is now a real workspace package that installs, type-checks, lints and tests from a fresh clone. Lint blocks imports that break `docs/repo-map.md` (#42).
 

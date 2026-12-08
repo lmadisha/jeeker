@@ -7,6 +7,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- `database/migrations/20261208090100_add_core_access_policies.sql`: row-level security and column grants on the six core tables, per-role guard triggers for bookings, jobs, applications, offerings and users, an append-only ledger (update, delete and truncate refused even for the owner), and pgTAP tests per policy (#49).
 - `database/migrations/20261208090000_create_core_schema.sql` adds the seven core tables and their indexes with a reversible migration for issue #48.
 - Workspace manifests and starter entries for all four apps and five packages, with import boundaries in `eslint.config.mjs` and a shared Vitest smoke test (#42).
 - `RELEASES.md`, `VERSION`, `.github/workflows/tag-release.yml`: every push to `main` creates a `vX.Y.Z` tag, and the workflow fails without a version bump and a release-notes entry (plain-language and technical parts).

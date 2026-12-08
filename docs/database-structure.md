@@ -11,7 +11,7 @@ definitions themselves are described in `docs/database.md`.
 | --- | --- |
 | PostgreSQL, version 15 or newer | Offered as a managed service by both AWS and GCP |
 | Plain SQL migrations | No framework or vendor format to convert later |
-| One connection string, `DATABASE_URL` | Moving provider means changing one value |
+| Migrator connection in `DATABASE_URL` | Local policy tests use a separate admin connection |
 | Only two extensions: PostGIS and pgTAP | Both are available on RDS and Cloud SQL. pgTAP is used in tests only |
 | No vendor schemas or functions | No `auth.uid()`, no storage or realtime tables, no provider roles |
 | Three database roles defined by us | `jeeker_migrator`, `jeeker_app`, `jeeker_readonly` |
@@ -28,6 +28,7 @@ database/
 ├── migrations/                  Ordered SQL steps, applied once each, never edited
 │   ├── 20261116090000_create_extensions.sql
 │   ├── 20261208090000_create_core_schema.sql
+│   ├── 20261208090100_add_core_access_policies.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -38,8 +39,14 @@ database/
 │       ├── 01_users.sql
 │       └── 02_jobs_and_bookings.sql
 ├── tests/                       One test file per table's rules
+│   ├── users_access.test.sql
+│   ├── offerings_access.test.sql
+│   ├── jobs_access.test.sql
+│   ├── applications_access.test.sql
 │   ├── bookings_access.test.sql
-│   └── ledger_append_only.test.sql
+│   ├── ledger_entries_access.test.sql
+│   ├── ledger_append_only.test.sql
+│   └── core_access_fixture.sql  Shared synthetic policy fixtures
 └── roles/
     └── roles.sql                Creates the three roles and their grants
 ```
@@ -62,13 +69,20 @@ migrations folder to work out what a table looks like.
 
 ## Settings
 
-Three variables, set in `.env` locally and in the deploy pipeline elsewhere:
+Set the migration variables in `.env` locally and in the deploy pipeline elsewhere.
 
 ```bash
 DATABASE_URL="postgres://jeeker_migrator:password@127.0.0.1:5432/jeeker_dev?sslmode=disable"
 DBMATE_MIGRATIONS_DIR="./database/migrations"
 DBMATE_SCHEMA_FILE="./database/schema/schema.sql"
 ```
+
+Set `TEST_DATABASE_URL` to the admin URL for a disposable local database
+before running `pnpm test:db`. Use a PostgreSQL URL with an explicit loopback
+host and port. The test database must have pgTAP available. The runner
+creates the extension, then runs `psql` through Perl's TAP harness.
+This connection can set the database roles while
+the tests check privileges as the API, readonly role and table owner.
 
 ## Changing the schema
 
@@ -114,85 +128,41 @@ DBMATE_SCHEMA_FILE="./database/schema/schema.sql"
 | Verbs | create, add, alter, drop, seed, backfill | `add_shortlisted_to_applications` |
 | Tables | snake_case, plural | `ledger_entries` |
 | Index | `<table>_<columns or purpose>` | `bookings_auto_release` |
-| Policy | `<table>_<who>_<action>` | `bookings_parties_select` |
+| Policy | `<table>_api_<action>` | `bookings_api_select` |
 | Test file | `<table>_<what>.test.sql` | `bookings_access.test.sql` |
-
-## What a migration looks like
-
-`database/migrations/20261125090000_create_bookings.sql`:
-
-```sql
--- migrate:up
-create table bookings (
-  id                     uuid primary key default gen_random_uuid(),
-  job_id                 uuid not null references jobs (id),
-  application_id         uuid not null unique references applications (id),
-  client_id              uuid not null references users (id),
-  worker_id              uuid not null references users (id),
-  price_cents            bigint not null,
-  fee_cents              bigint not null,
-  currency               char(3) not null,
-  status                 booking_status not null default 'awaiting_payment',
-  expires_at             timestamptz,
-  funded_at              timestamptz,
-  original_starts_at     timestamptz not null,
-  marked_done_at         timestamptz,
-  auto_release_at        timestamptz,
-  review_window_ends_at  timestamptz,
-  created_at             timestamptz not null default now()
-);
-
-create index bookings_client       on bookings (client_id, status);
-create index bookings_worker       on bookings (worker_id, status);
-create index bookings_auto_release on bookings (auto_release_at) where status = 'marked_done';
-
-alter table bookings enable row level security;
-
--- Reads: only the two parties, or a system task such as the payment webhook.
-create policy bookings_parties_select on bookings
-  for select to jeeker_app
-  using (
-    current_setting('app.system', true) = 'on'
-    or nullif(current_setting('app.user_id', true), '')::uuid in (client_id, worker_id)
-  );
-
--- Writes: allowed for the API, which has already run its permission check.
-create policy bookings_api_insert on bookings
-  for insert to jeeker_app with check (true);
-create policy bookings_api_update on bookings
-  for update to jeeker_app using (true) with check (true);
-
-grant select, insert, update on bookings to jeeker_app;
-grant select on bookings to jeeker_readonly;
-
--- migrate:down
-drop table bookings;
-```
-
-Adding a value to an enum cannot run inside a transaction, so that one kind of
-migration starts with `-- migrate:up transaction:false`.
 
 ## Access rules without a vendor
 
-The API is the only program that connects to the database. It enforces who may
-do what through the permission check described in `docs/permissions.md`.
+The API runs the permission check in [the permission matrix](permissions.md).
+The migration `20261208090100_add_core_access_policies.sql` adds operation-specific
+policies on the six sensitive core tables. `categories` is reference data
+with read-only runtime grants.
 
-Row-level security stays as a second layer on the tables that hold money and
-personal data. It uses a plain PostgreSQL setting instead of a vendor function.
-At the start of each request's transaction the API runs:
+At the start of a user request's transaction, the API binds the authenticated
+account UUID as `$1` to the following SQL.
 
 ```sql
-select set_config('app.user_id', '<the caller id>', true);
+select set_config('app.user_id', $1, true),
+       set_config('app.system', 'off', true);
 ```
 
-Policies then compare `current_setting('app.user_id', true)` with the row's
-owner, as in the example above. This works the same on any PostgreSQL.
+Only verified webhook handlers and scheduled-task code may establish system context.
 
-Work with no user behind it, such as the payment webhook and the scheduled
-tasks, sets `app.system` to `on` instead. Only those code paths may set it.
+```sql
+select set_config('app.user_id', '', true),
+       set_config('app.system', 'on', true);
+```
 
-This layer limits what a faulty query can read. It does not replace the
-permission check, because the API could set either value wrongly.
+Set `app.user_id` and `app.system` only with `set_config(..., true)` inside a
+transaction. Run all queries for that request on the same connection and
+transaction. These settings are a trust boundary inside the API. Any SQL
+injection in the API gives full system access because injected SQL can reset
+the actor and enable system mode. A migrator-owned helper reads the current actor's roles and
+suspension state without re-entering user RLS. Missing, unknown, malformed and
+mixed actor contexts deny access to sensitive rows. An empty actor ID is
+absent. The migrator remains the table owner for migrations and reference
+seeds. The [core access rules](database.md#access-rules) describe the grants,
+visibility and API field projections.
 
 ## What a data migration looks like
 
@@ -213,49 +183,30 @@ delete from categories where name in ('DJ', 'Lifeguard', 'House cleaning', 'Othe
 
 The category names here are placeholders until the launch list is decided.
 
-## What a test looks like
+## How access is tested
 
-`database/tests/bookings_access.test.sql`, run against the local database:
-
-```sql
-begin;
-select plan(2);
-
--- The dev seed creates a booking between two known users.
-set local role jeeker_app;
-
-select set_config('app.user_id', '11111111-1111-1111-1111-111111111111', true);
-select isnt_empty(
-  $$ select 1 from bookings where id = 'b0000000-0000-0000-0000-000000000001' $$,
-  'the client on a booking can read it'
-);
-
-select set_config('app.user_id', '99999999-9999-9999-9999-999999999999', true);
-select is_empty(
-  $$ select 1 from bookings where id = 'b0000000-0000-0000-0000-000000000001' $$,
-  'a stranger cannot read the booking'
-);
-
-select * from finish();
-rollback;
-```
+The policy tests create synthetic fixtures before switching to `jeeker_app`
+with `SET LOCAL ROLE`. They exercise permitted and refused actions for each
+policy. Role tests also check scope and context reset on a reused connection.
+Fixture transactions roll back at the end of each test file.
 
 ## The first migrations, in order
 
-Issue #48 creates the schema needed through sprint 4 in one migration. Later
-migrations add tables as their features need them.
+Issue #48 creates the schema needed through sprint 4. Issue #49 adds the core
+access policies. Later migrations add tables as their features need them.
 
 | Order | Migration | Sprint | Contains |
 | --- | --- | --- | --- |
 | 1 | `create_extensions` | 0 | Checks PostGIS is present. Each enum is created in the migration of the table that uses it |
 | 2 | `create_core_schema` | 1–4 | `users`, `categories`, `offerings`, `jobs`, `applications`, `bookings`, `ledger_entries` |
-| 3 | `seed_launch_categories` | 2 | The launch categories |
-| 4 | `add_offering_media` | 5 | `offering_media` |
-| 5 | `create_messages_and_device_tokens` | 6 | `messages`, `device_tokens` |
-| 6 | `create_reviews_and_disputes` | 7 | `reviews`, `disputes` |
-| 7 | `create_id_verifications` | 8 | `id_verifications` |
-| 8 | `create_certificates` | 8 | `category_requirements` when certificates need it, and `certificates` |
-| 9 | `create_blocks_reports_and_audit_log` | 8 | `blocks`, `reports`, `audit_log` |
+| 3 | `add_core_access_policies` | 0 | Runtime grants, core RLS and ledger mutation guards |
+| 4 | `seed_launch_categories` | 2 | The launch categories |
+| 5 | `add_offering_media` | 5 | `offering_media` |
+| 6 | `create_messages_and_device_tokens` | 6 | `messages`, `device_tokens` |
+| 7 | `create_reviews_and_disputes` | 7 | `reviews`, `disputes` |
+| 8 | `create_id_verifications` | 8 | `id_verifications` |
+| 9 | `create_certificates` | 8 | `category_requirements` when certificates need it, and `certificates` |
+| 10 | `create_blocks_reports_and_audit_log` | 8 | `blocks`, `reports`, `audit_log` |
 
 PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every
