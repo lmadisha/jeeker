@@ -27,6 +27,8 @@ database and providers.
 **Cost** maintaining the container recipe alongside the existing build command.
 **Open** deployment is outside Sprint 0 issue #43. The development team builds
 and checks the image locally.
+---
+
 ## 2026-12-08 — Starter theme checks
 
 The three starters use the shared design tokens and follow system appearance.
