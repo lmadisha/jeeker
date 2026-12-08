@@ -27,7 +27,7 @@ database/
 ├── README.md                    How to run the database locally, in five lines
 ├── migrations/                  Ordered SQL steps, applied once each, never edited
 │   ├── 20261116090000_create_extensions.sql
-│   ├── 20261116090500_create_users.sql
+│   ├── 20261208090000_create_core_schema.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -242,21 +242,20 @@ rollback;
 
 ## The first migrations, in order
 
-The order follows the roadmap, so each sprint adds only the tables it needs.
+Issue #48 creates the schema needed through sprint 4 in one migration. Later
+migrations add tables as their features need them.
 
 | Order | Migration | Sprint | Contains |
 | --- | --- | --- | --- |
 | 1 | `create_extensions` | 0 | Checks PostGIS is present. Each enum is created in the migration of the table that uses it |
-| 2 | `create_users` | 1 | `users`, `id_verifications`, sign-in tables |
-| 3 | `create_categories` | 2 | `categories`, `category_requirements` |
-| 4 | `seed_launch_categories` | 2 | The launch categories |
-| 5 | `create_offerings` | 2 | `offerings` in its smallest form |
-| 6 | `create_jobs_and_applications` | 2 | `jobs`, `applications`, the distance search function |
-| 7 | `create_bookings_and_ledger` | 3 | `bookings`, `ledger_entries` |
-| 8 | `add_offering_media_and_certificates` | 5 | `offering_media`, `certificates` |
-| 9 | `create_messages_and_device_tokens` | 6 | `messages`, `device_tokens` |
-| 10 | `create_reviews_and_disputes` | 7 | `reviews`, `disputes` |
-| 11 | `create_blocks_reports_and_audit_log` | 8 | `blocks`, `reports`, `audit_log` |
+| 2 | `create_core_schema` | 1–4 | `users`, `categories`, `offerings`, `jobs`, `applications`, `bookings`, `ledger_entries` |
+| 3 | `seed_launch_categories` | 2 | The launch categories |
+| 4 | `add_offering_media` | 5 | `offering_media` |
+| 5 | `create_messages_and_device_tokens` | 6 | `messages`, `device_tokens` |
+| 6 | `create_reviews_and_disputes` | 7 | `reviews`, `disputes` |
+| 7 | `create_id_verifications` | 8 | `id_verifications` |
+| 8 | `create_certificates` | 8 | `category_requirements` when certificates need it, and `certificates` |
+| 9 | `create_blocks_reports_and_audit_log` | 8 | `blocks`, `reports`, `audit_log` |
 
 PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every

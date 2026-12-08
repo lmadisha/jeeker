@@ -37,6 +37,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11-18 | The logo animations ship in the design v2 PR (#167, issue #166), not on a new branch from `develop` | `develop` has none of the brand files yet. Founder's choice |
 | 2026-11 | Branches: `develop` (all PRs) -> `staging` -> `main` (production). No direct commits or pushes to any of them, no hotfix shortcut | Every change is integrated and tested in `develop` first. See business-decisions.md |
 | 2026-11 | Every push to `main` creates a `vX.Y.Z` tag and a `RELEASES.md` entry for developers and non-technical readers | Users and the team can see what shipped, and when |
+| 2026-12-08 | Issue #48 defers `id_verifications` to sprint 8, `category_requirements` until certificates need it, and the sign-in provider identifier and distance-search function until their contracts are defined | The approved seven-table schema covers the core loop through sprint 4. Verification follows the roadmap, category requirements depend on certificates, and provider identity and distance search need defined interfaces |
 
 ## Open
 

@@ -171,8 +171,8 @@ create table bookings (
   application_id         uuid not null unique references applications (id),
   client_id              uuid not null references users (id),
   worker_id              uuid not null references users (id),
-  price_cents            bigint not null,          -- the worker receives this in full
-  fee_cents              bigint not null,          -- 15%, paid by the client on top
+  price_cents            bigint not null check (price_cents > 0),  -- the worker receives this in full
+  fee_cents              bigint not null check (fee_cents >= 0),   -- 15%, paid by the client on top
   currency               char(3) not null,
   status                 booking_status not null default 'awaiting_payment',
   expires_at             timestamptz,              -- an unpaid booking lapses
