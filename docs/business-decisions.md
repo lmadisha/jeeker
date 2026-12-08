@@ -8,6 +8,24 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Local seed data and database row types
+
+**Had.** Local developers had to create sample marketplace records by hand.
+
+**Have.** Issue #50 provides repeatable local fixtures and generates API row
+types from the migrated PostgreSQL schema.
+
+**Why.** Developers and tests can start with the same synthetic records. The
+tracked types let a clean checkout and CI typecheck without PostgreSQL running.
+
+**Cost.** Schema changes require regenerating the types using the existing
+local `psql` client.
+
+**Open.** The founder owns the launch catalogue decision in issue #59. Local
+development uses clearly marked placeholder categories until then.
+
+---
+
 ## 2026-12-08 — Database access rules and an append-only ledger
 
 **Had:** core tables with no access rules. Any connection the API opened could read or change any row, and ledger rows could be edited or deleted.

@@ -87,5 +87,5 @@ These are produced by a command. Do not edit them by hand.
 | File | Produced by |
 | --- | --- |
 | `database/schema/schema.sql` | `dbmate up`, after every migration |
-| `packages/shared/src/types/database.types.ts` | `pnpm gen:types`, after any schema change |
+| `packages/shared/src/types/database.types.ts` | `pnpm gen:types`, after any schema change. Track the generated row types for API and CI typechecking |
 | `pnpm-lock.yaml` | `pnpm install` |

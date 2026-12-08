@@ -7,6 +7,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- `database/seeds/`, `scripts/local-db.mjs`, `pnpm db:seed`, `pnpm gen:types`: placeholder reference categories, fake dev data, and database types generated into `packages/shared/src/types/database.types.ts` (#50).
 - `.github/workflows/ci.yml`: the `PR checks` job runs lint, typecheck and tests on every pull request into `develop`, `staging` and `main` (#44).
 - `apps/api/src/server.ts`, `apps/api/Dockerfile`, `.dockerignore`: `GET /health` liveness route and a container image that runs only the bundled file (#43).
 - Token-only sample screens in mobile, web and admin following the system light or dark setting, a lint rule against raw hex colours in apps, and the contrast check as a test (#51).

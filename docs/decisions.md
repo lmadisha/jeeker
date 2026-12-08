@@ -45,6 +45,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Issue #49 uses explicit API projections for private fields. Contact and exact job address sharing require a funded timestamp and a booking in funded, marked done, completed or disputed status | Row-level policies limit row access. The API owns field visibility and ends sharing after cancellation or refund |
 | 2026-12-08 | Issue #49 scopes booking writes to the hiring client and authorized updates, with funding and ledger appends handled by trusted system workflows. Case and ledger visibility follow their separate admin permissions | Align database writes and money visibility with the API permission matrix and verified provider path |
 | 2026-12-08 | Issue #49 limits the readonly role to catalogue data among core tables, enforces suspended actors' own-read access and leaves ID verification timing, launch admin levels and support chat access open | Sensitive reporting needs an agreed projection. Launch eligibility and support scope remain product decisions |
+| 2026-12-08 | Issue #50 loads local placeholder categories and synthetic fixtures in one migrator transaction. Generate API row types from the live schema with `psql` and track the output | Reuse the local database tools and let CI typecheck without a running database |
 
 ## Open
 
@@ -57,6 +58,6 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | Which admin levels exist at launch | Four are designed. Founders may start as super admin only |
 | Whether support staff may read chats | Or only moderators and above |
 | Auto-release window after a job is marked done | 48 hours is proposed |
-| Launch category list | Names in the seed migration are placeholders |
+| Launch category list | Local seed categories are placeholders pending issue #59 |
 | Slogan | Work in progress |
 | Small-size logo version | The current mark needs a simpler form below about 24px |
