@@ -18,6 +18,7 @@ jeeker/
 ├── eslint.config.mjs            Lint rules, including who may import what
 ├── .prettierrc
 ├── .gitignore
+├── .dockerignore                Limits the API image build context
 ├── .env.example                 Variable names only, never values
 ├── docker-compose.yml           Local PostgreSQL with PostGIS
 ├── .claude/                     Claude Code settings, hooks, agents, rules, skills
@@ -139,11 +140,12 @@ What web and mobile share, and what they do not:
 
 ```
 apps/api/
-├── Dockerfile
-├── package.json
-├── build.ts                     Bundles the service and packages into one file
+├── Dockerfile                   Builds and runs the single API bundle
+├── package.json                 Includes the esbuild command
 ├── src/
-│   ├── index.ts                 Starts the server and registers routes
+│   ├── index.ts                 Starts the HTTP listener
+│   ├── server.ts                Creates the HTTP server and serves the health probe
+│   ├── server.test.ts           Checks the health probe over HTTP
 │   ├── routes/                  Thin handlers: check, validate, call a service
 │   │   ├── jobs.ts
 │   │   ├── applications.ts

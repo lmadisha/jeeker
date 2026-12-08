@@ -49,6 +49,10 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - Only `apps/api` connects to the database, file storage and outside services, and only it holds secrets.
 - Outside services sit behind adapters in `apps/api/src/adapters/`, so a provider can be swapped without touching the business rules.
 
+The API image recipe is in `apps/api/Dockerfile` and builds from the repository
+root. The runtime stage copies the single esbuild bundle. See the
+[API README](../apps/api/README.md) for the local build and smoke test.
+
 ## Where does it go?
 
 | You are adding | It goes in | Also update |
