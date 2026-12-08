@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "dependencies": {
+    "@jeeker/design-tokens": "workspace:*",
     "@jeeker/i18n": "workspace:*",
     "next": "^16.5.1",
     "react": "19.3.0",

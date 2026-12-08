@@ -10,6 +10,9 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- Every pull request now runs lint, typecheck and tests in GitHub Actions (#44).
+- The API builds into one file and runs in a Node 22 container as a non-root user; `GET /health` answers 200 (#43).
+- Mobile, web and admin read colour, type, spacing and radius only from `@jeeker/design-tokens`, in light and dark (#51).
 - Payment code now goes through one provider interface with a test fake; the real provider is still to be chosen (#52).
 - First database schema: users, categories, offerings, jobs, applications, bookings and the ledger, with money stored as whole cents (#48).
 - Every app and package is now a real workspace package that installs, type-checks, lints and tests from a fresh clone. Lint blocks imports that break `docs/repo-map.md` (#42).
