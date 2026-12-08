@@ -8,6 +8,17 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Starter theme checks
+
+The three starters use the shared design tokens and follow system appearance.
+The existing lint command catches raw hex colours in app source, and the
+root test command checks contrast in both palettes. Android appearance
+requires Expo SystemUI. The sample web heading uses the display font stack
+with a system fallback, and mobile and admin use system fonts. The samples
+need no font downloads. Issue #51.
+
+---
+
 ## 2026-12-08 — Workspace tooling for the four apps
 
 **Had:** placeholder folders for every app and package. Nothing installed or built.

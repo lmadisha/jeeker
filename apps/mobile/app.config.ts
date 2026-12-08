@@ -4,6 +4,7 @@ const config: ExpoConfig = {
   name: 'Jeeker',
   slug: 'jeeker',
   scheme: 'jeeker',
+  userInterfaceStyle: 'automatic',
   plugins: ['expo-router'],
 };
 

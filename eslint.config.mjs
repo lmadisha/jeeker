@@ -5,6 +5,7 @@ import { importX } from 'eslint-plugin-import-x';
 import tseslint from 'typescript-eslint';
 
 const clientPackages = ['shared', 'api-client', 'design-tokens', 'i18n'];
+const hexColour = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![\w-])/;
 const allowedImports = {
   'apps/admin': clientPackages,
   'apps/api': ['shared', 'payments'],
@@ -96,4 +97,16 @@ export default tseslint.config(
     },
   },
   ...boundaries,
+  {
+    files: ['apps/*/{src,app}/**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: `:matches(Literal[value=${hexColour}], TemplateElement[value.cooked=${hexColour}])`,
+          message: 'Use a semantic colour from @jeeker/design-tokens.',
+        },
+      ],
+    },
+  },
 );
