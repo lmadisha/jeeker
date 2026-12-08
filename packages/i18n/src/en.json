@@ -13,6 +13,22 @@
   "roleErrorOffline": "You are offline. Check your connection and try again.",
   "roleErrorFailed": "We could not save your choice. Try again.",
   "roleRetry": "Try again",
+  "details": {
+    "title": "Your basic details",
+    "hint": "We use these to set up your profile. Only you can see your date of birth.",
+    "firstName": "First name",
+    "surname": "Surname",
+    "dateOfBirth": "Date of birth",
+    "dateOfBirthHint": "Year-month-day, for example 2002-05-17.",
+    "addPhoto": "Add a photo (coming soon)",
+    "save": "Continue",
+    "saving": "Saving",
+    "retry": "Try again",
+    "underMinimumAge": "You must be {years} or older to use Jeeker.",
+    "invalid": "Check the details and try again.",
+    "offline": "You are offline. Check your connection and try again.",
+    "failed": "We could not save your details. Try again."
+  },
   "signIn": {
     "welcomeTitle": "Seek. Job. Work.",
     "welcomeBody": "Post a job or win one. Money is held safely until the work is done.",

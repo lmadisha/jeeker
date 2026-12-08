@@ -74,9 +74,22 @@ describe('rules', () => {
     expect(can(user({ adminLevel: 'super_admin' }), 'admin.nothing' as Permission)).toBe(false);
   });
 
-  test('a user with no type or admin level holds only the first role pick', () => {
+  test('a user with no type or admin level holds only the first role pick and their own account', () => {
     const u = user({ types: [] });
-    expect(PERMISSIONS_HELD(u)).toEqual(['roles.switch']);
+    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch']);
+  });
+
+  test('saving basic details (account.manage, write) follows the matrix and stays deny-by-default', () => {
+    const held = user({ types: ['client'] });
+    expect(can(held, 'account.manage', ownRecord)).toBe(true);
+    expect(can(held, 'account.manage', otherRecord)).toBe(false);
+    expect(can(held, 'account.manage')).toBe(false);
+    const fresh = user({ types: [] }); // first sign-in, no type yet
+    expect(can(fresh, 'account.manage', ownRecord)).toBe(true);
+    expect(can(fresh, 'account.manage', otherRecord)).toBe(false);
+    expect(can(fresh, 'account.manage')).toBe(false);
+    expect(can(user({ types: [], adminLevel: 'support' }), 'account.manage', ownRecord)).toBe(false);
+    expect(can(user({ types: ['worker'], suspended: true }), 'account.manage', ownRecord)).toBe(false);
   });
 
   test('admin permission without an admin level is denied', () => {
@@ -180,8 +193,8 @@ describe('user with no type yet', () => {
     expect(can(fresh, 'roles.switch', { ownerId: other })).toBe(false);
     expect(can(fresh, 'roles.switch')).toBe(false);
   });
-  test('gets nothing else', () => {
-    expect(can(fresh, 'account.manage', { ownerId: me })).toBe(false);
+  test('gets nothing else beyond their own account', () => {
+    expect(can(fresh, 'account.manage', { ownerId: me })).toBe(true); // S-05 basic details
     expect(can(fresh, 'jobs.post', { ownerId: me })).toBe(false);
   });
   test('suspended may not pick types or read', () => {

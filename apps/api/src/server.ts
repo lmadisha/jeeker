@@ -7,7 +7,7 @@ import type { AuthAdapter } from './adapters/auth';
 import { sendError } from './http';
 import type { UserRepository } from './repositories/users';
 import { createAuthRoutes } from './routes/auth';
-import { handleGetMe, handlePostRoles, type MeDeps } from './routes/me';
+import { handleGetMe, handlePatchMe, handlePostRoles, type MeDeps } from './routes/me';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
@@ -70,7 +70,7 @@ export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, 
       response.setHeader('Vary', 'Origin');
       if (request.method === 'OPTIONS') {
         response.writeHead(204, {
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
           'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
         });
         response.end();
@@ -100,12 +100,13 @@ export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, 
     }
 
     if (path === '/v1/me') {
-      if (request.method !== 'GET') {
-        response.setHeader('Allow', 'GET');
-        sendError(response, 405, 'method_not_allowed', 'Use GET for /v1/me.');
+      const patch = request.method === 'PATCH';
+      if (request.method !== 'GET' && !patch) {
+        response.setHeader('Allow', 'GET, PATCH');
+        sendError(response, 405, 'method_not_allowed', 'Use GET or PATCH for /v1/me.');
         return;
       }
-      void handleGetMe(request, response, { auth, users }).catch(() => {
+      void (patch ? handlePatchMe : handleGetMe)(request, response, { auth, users, replays, now }).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the account.');
       });
       return;

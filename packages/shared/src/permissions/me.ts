@@ -8,6 +8,8 @@ export interface MeResponse {
   level: AppLevel;
   admin_level: AdminLevel | null;
   suspended: boolean;
+  /** True once S-05 is saved. The date of birth itself is never returned. */
+  details_complete: boolean;
   permissions: Partial<Record<Permission, Scope>>;
 }
 

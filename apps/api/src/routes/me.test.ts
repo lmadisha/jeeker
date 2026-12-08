@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { InMemoryUserRepository } from '../repositories/users.fake';
@@ -15,12 +15,13 @@ const verifiedBoth: UserAccount = {
   hasPayoutAccount: false,
   adminLevel: null,
   suspended: false,
+  detailsComplete: true,
 };
 const suspended: UserAccount = { ...verifiedBoth, id: 'u2', suspended: true };
 const adminOnly: UserAccount = { ...verifiedBoth, id: 'u3', types: [], adminLevel: 'moderator' };
 
 const suspendedAdmin: UserAccount = { ...adminOnly, id: 'u4', suspended: true };
-const typeless: UserAccount = { ...verifiedBoth, id: 'u5', types: [] };
+const typeless: UserAccount = { ...verifiedBoth, id: 'u5', types: [], detailsComplete: false };
 
 const full: ApiServerOptions = {
   auth: new FakeAuthAdapter({ t1: 'u1', t2: 'u2', t3: 'u3', t4: 'u4', t5: 'u5', ghost: 'nobody' }),
@@ -74,7 +75,7 @@ test('returns types, level, admin level and permissions', async () => {
 
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'id', 'level', 'permissions', 'suspended', 'types']);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'id', 'level', 'permissions', 'suspended', 'types']);
 });
 
 test.each([
@@ -209,5 +210,106 @@ describe('POST /v1/me/roles', () => {
 
   test('405 for other methods', async () => {
     expect((await get(full, 't1', 'GET', '/v1/me/roles')).status).toBe(405);
+  });
+});
+
+describe('PATCH /v1/me', () => {
+  const today = Date.parse('2026-12-08T10:00:00Z');
+  const valid = { first_name: 'Thandi', surname: 'Nkosi', date_of_birth: '2000-05-17' };
+  const withClock = () => ({ ...fresh(), now: () => today });
+
+  async function patch(options: ApiServerOptions, token: string | undefined, body: unknown, key?: string) {
+    const port = await portFor(options);
+    const response = await fetch(`http://127.0.0.1:${port}/v1/me`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(key && { 'Idempotency-Key': key }),
+      },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    return { status: response.status, text: await response.clone().text(), body: (await response.json()) as Body };
+  }
+
+  test('200 saves the details and returns the GET /v1/me body', async () => {
+    const options = withClock();
+    const { status, body } = await patch(options, 't5', { ...valid, first_name: '  Thandi ' });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ id: 'u5', details_complete: true });
+    expect(options.users.details.get('u5')).toEqual({ firstName: 'Thandi', surname: 'Nkosi', dateOfBirth: '2000-05-17' });
+    expect((await get(options, 't5')).body).toMatchObject({ details_complete: true });
+    expect(JSON.stringify(body)).not.toMatch(/Thandi|2000-05-17/);
+  });
+
+  test('exactly 18 today is allowed, 17 years and 364 days is not', async () => {
+    const options = withClock();
+    expect((await patch(options, 't5', { ...valid, date_of_birth: '2008-12-08' })).status).toBe(200);
+    const { status, body } = await patch(options, 't1', { ...valid, date_of_birth: '2008-12-09' });
+    expect(status).toBe(422);
+    expect(body.error).toMatchObject({
+      code: 'validation_failed',
+      details: { field: 'date_of_birth', reason: 'under_minimum_age' },
+    });
+    expect(options.users.details.has('u1')).toBe(false);
+  });
+
+  test.each([
+    ['future date', { date_of_birth: '2027-01-01' }, 'date_of_birth'],
+    ['not a real date', { date_of_birth: '2001-02-30' }, 'date_of_birth'],
+    ['wrong format', { date_of_birth: '17/05/2000' }, 'date_of_birth'],
+    ['missing date', { date_of_birth: undefined }, 'date_of_birth'],
+    ['empty first name', { first_name: '' }, 'first_name'],
+    ['blank surname', { surname: '   ' }, 'surname'],
+    ['name too long', { first_name: 'a'.repeat(61) }, 'first_name'],
+    ['name not a string', { surname: 7 }, 'surname'],
+  ])('422 validation_failed: %s', async (_label, change, field) => {
+    const { status, body, text } = await patch(withClock(), 't5', { ...valid, ...change });
+    expect(status).toBe(422);
+    expect(body.error).toMatchObject({ code: 'validation_failed', details: { field } });
+    expect(body.error.details).not.toHaveProperty('reason');
+    expect(text).not.toMatch(/Thandi|Nkosi|2000-05-17/);
+  });
+
+  test('422 for a body that is not JSON', async () => {
+    expect((await patch(withClock(), 't5', 'nope')).status).toBe(422);
+  });
+
+  test('401 without a valid token', async () => {
+    expect((await patch(withClock(), undefined, valid)).status).toBe(401);
+    expect((await patch(withClock(), 'nope', valid)).status).toBe(401);
+  });
+
+  test('a suspended user gets 403 and nothing is saved', async () => {
+    const options = withClock();
+    const { status, body } = await patch(options, 't2', valid);
+    expect(status).toBe(403);
+    expect(body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'account.manage' } });
+    expect(options.users.details.size).toBe(0);
+  });
+
+  test('same key and body replays the first response, same key and other body is 409', async () => {
+    const options = withClock();
+    const first = await patch(options, 't5', valid, 'k1');
+    const replay = await patch(options, 't5', valid, 'k1');
+    expect(replay).toEqual(first);
+    const other = await patch(options, 't5', { ...valid, surname: 'Dlamini' }, 'k1');
+    expect(other.status).toBe(409);
+    expect(other.body.error.code).toBe('idempotency_conflict');
+    expect(options.users.details.get('u5')?.surname).toBe('Nkosi');
+  });
+
+  test('a key used for roles does not collide with the same key for details', async () => {
+    const options = withClock();
+    expect((await post(options, 't5', { types: ['client'] }, 'k1')).status).toBe(200);
+    expect((await patch(options, 't5', valid, 'k1')).status).toBe(200);
+  });
+
+  test('nothing is logged', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m));
+    await patch(withClock(), 't5', valid);
+    await patch(withClock(), 't5', { ...valid, date_of_birth: '2015-01-01' });
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });

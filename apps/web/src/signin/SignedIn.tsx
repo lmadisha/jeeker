@@ -22,6 +22,8 @@ export default function SignedIn({ token }: { token: string }) {
       (me) => {
         // No type yet: pick a role first (S-04).
         if (me.types.length === 0) router.replace('/choose-role');
+        // Then basic details (S-05).
+        else if (!me.details_complete) router.replace('/basic-details');
       },
       (e: unknown) => {
         if (e instanceof ApiError && e.status === 401) signOut();

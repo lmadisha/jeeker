@@ -132,7 +132,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 
 ### Still open
 
-- [ ] The minimum age. This doc assumes 18.
+- [ ] The minimum age. Provisionally 18 (owner decision 2026-12-08, `MIN_AGE_YEARS`). Open until issue #57 confirms it.
 - [ ] The automatic release window. The draft policy proposes 48 hours.
 - [ ] Targets for the four success measures.
 - [ ] Which AI model provider to use, and which personal data it is allowed to see.

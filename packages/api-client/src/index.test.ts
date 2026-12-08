@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, setRoles, type FetchLike, createSession, requestPin } from '.';
+import { ApiError, getMe, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
 
-const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, permissions: {} };
+const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 
 test('getMe sends the bearer token and returns the body', async () => {
   let seen: { url: string; auth?: string } | undefined;
@@ -87,5 +87,31 @@ test('a network failure becomes ApiError network_error', async () => {
   await expect(requestPin({ baseUrl: 'http://api', fetch }, '+27821234567')).rejects.toMatchObject({
     status: 0,
     code: 'network_error',
+  });
+});
+
+test('updateDetails patches snake_case details with an idempotency key and surfaces the 422 reason', async () => {
+  let seen: { url: string; method: string; headers: Record<string, string>; body?: string } | undefined;
+  const ok: FetchLike = async (url, init) => {
+    seen = { url, ...init };
+    return { ok: true, status: 200, json: async () => me };
+  };
+  const options = { baseUrl: 'http://api', getToken: () => 't' };
+  const details = { firstName: 'Thandi', surname: 'Nkosi', dateOfBirth: '2000-05-17' };
+  expect(await updateDetails({ ...options, fetch: ok }, details, 'k1')).toEqual(me);
+  expect(seen).toEqual({
+    url: 'http://api/v1/me',
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json', 'Idempotency-Key': 'k1' },
+    body: '{"first_name":"Thandi","surname":"Nkosi","date_of_birth":"2000-05-17"}',
+  });
+  const under: FetchLike = async () => ({
+    ok: false,
+    status: 422,
+    json: async () => ({ error: { code: 'validation_failed', message: 'x', details: { field: 'date_of_birth', reason: 'under_minimum_age' } } }),
+  });
+  await expect(updateDetails({ ...options, fetch: under }, details, 'k2')).rejects.toMatchObject({
+    status: 422,
+    details: { field: 'date_of_birth', reason: 'under_minimum_age' },
   });
 });

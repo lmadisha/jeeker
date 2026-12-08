@@ -92,3 +92,19 @@ export async function setRoles(options: ClientOptions, types: UserType[], idempo
     { types },
   );
 }
+
+/** PATCH /v1/me: basic details (S-05). `dateOfBirth` is YYYY-MM-DD. Pass the same key when retrying the same details. */
+export async function updateDetails(
+  options: ClientOptions,
+  details: { firstName: string; surname: string; dateOfBirth: string },
+  idempotencyKey: string,
+): Promise<MeResponse> {
+  const token = await options.getToken();
+  return call<MeResponse>(
+    options,
+    'PATCH',
+    '/v1/me',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    { first_name: details.firstName, surname: details.surname, date_of_birth: details.dateOfBirth },
+  );
+}

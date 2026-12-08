@@ -16,3 +16,12 @@ export const E164_PATTERN = /^\+[1-9]\d{7,14}$/;
 export function normalizePhone(input: string): string {
   return input.replace(/[\s\-().]/g, '');
 }
+
+/**
+ * Youngest age that may register, in whole years. PROVISIONAL (owner decision 2026-12-08):
+ * open until issue #57 confirms it. Change it here only.
+ */
+export const MIN_AGE_YEARS = 18;
+
+/** Longest first name or surname, after trimming. */
+export const MAX_NAME_LENGTH = 60;
