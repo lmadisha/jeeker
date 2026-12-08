@@ -48,8 +48,8 @@ async function handlePaymentWebhook(
   response.writeHead(200).end();
 }
 
-export function createApiServer({ paymentProvider }: { paymentProvider?: PaymentProvider } = {}) {
-  return createServer((request, response) => {
+export function createApiHandler({ paymentProvider }: { paymentProvider?: PaymentProvider } = {}) {
+  return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (request.method === 'GET' && path === '/health') {
       response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -67,5 +67,9 @@ export function createApiServer({ paymentProvider }: { paymentProvider?: Payment
     }
 
     response.writeHead(404).end();
-  });
+  };
+}
+
+export function createApiServer(options: { paymentProvider?: PaymentProvider } = {}) {
+  return createServer(createApiHandler(options));
 }

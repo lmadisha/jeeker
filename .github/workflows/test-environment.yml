@@ -1,0 +1,41 @@
+name: Test environment
+# Applies migrations to the test database. Vercel's Git integration deploys the
+# web and API projects from the same push (their production branch is `develop`).
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-environment
+  cancel-in-progress: false
+jobs:
+  migrate:
+    name: Migrate test database
+    runs-on: ubuntu-24.04
+    environment: test
+    env:
+      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL_MIGRATOR }}
+      DBMATE_MIGRATIONS_DIR: database/migrations
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the secret is set
+        id: secret
+        # Until the owner creates the test environment, skip instead of failing every push.
+        run: |
+          if [ -n "$DATABASE_URL" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::TEST_DATABASE_URL_MIGRATOR is not set; skipping test migrations"; fi
+      - name: Install dbmate
+        if: steps.secret.outputs.ready == 'true'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/amacneil/dbmate/releases/download/v2.38.1/dbmate-linux-amd64
+          echo '3e2c62735e0e63f3e5e4de6a3fa5c8a29ac9a34dcb8631a08d9589ab943ad9bd  dbmate-linux-amd64' | sha256sum --check
+          sudo install dbmate-linux-amd64 /usr/local/bin/dbmate
+      - name: Apply migrations
+        if: steps.secret.outputs.ready == 'true'
+        run: dbmate up
