@@ -5,6 +5,7 @@ import {
   MAX_JOB_PRICE_CENTS,
   MAX_JOB_TITLE_LENGTH,
   type JobInput,
+  type JobUpdate,
 } from '@jeeker/shared';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -23,44 +24,69 @@ const realDay = (iso: string) => {
 };
 const inRange = (value: unknown, limit: number) => typeof value === 'number' && Math.abs(value) <= limit;
 
-/**
- * Checks the body of POST /v1/jobs. Returns the clean input, or the name of the first bad field.
- * The reason never echoes the value: titles, descriptions and addresses are personal data.
- */
-export function parseJobInput(body: unknown, now: number): { input: JobInput } | { field: string } {
-  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  const loc = (b.location && typeof b.location === 'object' ? b.location : {}) as Record<string, unknown>;
-  const title = text(b.title, MAX_JOB_TITLE_LENGTH);
-  const description = text(b.description, MAX_JOB_DESCRIPTION_LENGTH);
-  const address = text(b.address, MAX_JOB_ADDRESS_LENGTH);
-  const startsAt = typeof b.starts_at === 'string' && ISO_INSTANT.test(b.starts_at) && realDay(b.starts_at) ? Date.parse(b.starts_at) : NaN;
+const editable = {
+  title: (value: unknown) => text(value, MAX_JOB_TITLE_LENGTH),
+  description: (value: unknown) => text(value, MAX_JOB_DESCRIPTION_LENGTH),
+  starts_at: (value: unknown, now: number) => {
+    const time = typeof value === 'string' && ISO_INSTANT.test(value) && realDay(value) ? Date.parse(value) : NaN;
+    return time > now ? new Date(time).toISOString() : null;
+  },
+  location: (value: unknown) => {
+    const loc = record(value);
+    return inRange(loc.lat, 90) && inRange(loc.lng, 180) ? { lat: loc.lat as number, lng: loc.lng as number } : null;
+  },
+  address: (value: unknown) => text(value, MAX_JOB_ADDRESS_LENGTH),
+  price_cents: (value: unknown) =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_JOB_PRICE_CENTS ? value : null,
+  workers_needed: (value: unknown) =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_INT4 ? value : null,
+};
 
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+/** Returns cleaned input or the first bad field. Never echoes submitted values. */
+export function parseJobInput(body: unknown, now: number): { input: JobInput } | { field: string } {
+  const b = record(body);
   if (typeof b.category_id !== 'string' || !UUID.test(b.category_id)) return { field: 'category_id' };
-  if (!title) return { field: 'title' };
-  if (!description) return { field: 'description' };
-  if (!(startsAt > now)) return { field: 'starts_at' };
-  if (!inRange(loc.lat, 90) || !inRange(loc.lng, 180)) return { field: 'location' };
-  if (!address) return { field: 'address' };
-  const price = b.price_cents;
-  if (typeof price !== 'number' || !Number.isSafeInteger(price) || price < 1 || price > MAX_JOB_PRICE_CENTS) {
-    return { field: 'price_cents' };
-  }
+
+  const title = editable.title(b.title);
+  if (title === null) return { field: 'title' };
+  const description = editable.description(b.description);
+  if (description === null) return { field: 'description' };
+  const starts_at = editable.starts_at(b.starts_at, now);
+  if (starts_at === null) return { field: 'starts_at' };
+  const location = editable.location(b.location);
+  if (location === null) return { field: 'location' };
+  const address = editable.address(b.address);
+  if (address === null) return { field: 'address' };
+  const price_cents = editable.price_cents(b.price_cents);
+  if (price_cents === null) return { field: 'price_cents' };
   if (b.currency !== JOB_CURRENCY) return { field: 'currency' };
-  const workers = b.workers_needed;
-  if (typeof workers !== 'number' || !Number.isInteger(workers) || workers < 1 || workers > MAX_INT4) {
-    return { field: 'workers_needed' };
-  }
+  const workers_needed = editable.workers_needed(b.workers_needed);
+  if (workers_needed === null) return { field: 'workers_needed' };
   return {
     input: {
-      category_id: b.category_id.toLowerCase(),
-      title,
-      description,
-      starts_at: new Date(startsAt).toISOString(),
-      location: { lat: loc.lat as number, lng: loc.lng as number },
-      address,
-      price_cents: price,
-      currency: JOB_CURRENCY,
-      workers_needed: workers,
+      category_id: b.category_id.toLowerCase(), title, description, starts_at, location, address,
+      price_cents, currency: JOB_CURRENCY, workers_needed,
     },
   };
+}
+
+export function parseJobUpdate(body: unknown, now: number): { input: JobUpdate } | { field: string } {
+  const entries = Object.entries(record(body));
+  if (entries.length === 0) return { field: 'body' };
+  const input: Record<string, unknown> = {};
+  for (const [field, submitted] of entries) {
+    if (!Object.hasOwn(editable, field)) return { field };
+    const value = editable[field as keyof JobUpdate](submitted, now);
+    if (value === null) return { field };
+    input[field] = value;
+  }
+  return { input };
+}
+
+export function isJobId(id: string): boolean {
+  return UUID.test(id);
 }

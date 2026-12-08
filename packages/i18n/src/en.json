@@ -63,7 +63,37 @@
     "unknown": "Something went wrong. Try again.",
     "permission_denied": "Your account may not do this yet.",
     "unauthenticated": "Sign in to continue.",
+    "job_not_open": "This job can no longer be changed.",
+    "not_found": "Job not found.",
     "jobs_unavailable": "Jobs are not available right now. Try again later."
+  },
+  "myJobs": {
+    "title": "My jobs",
+    "detail": "Job details",
+    "loading": "Loading jobs",
+    "loadingDetail": "Loading job",
+    "empty": "No jobs yet.",
+    "home": "Back to home",
+    "backToJobs": "Back to My jobs",
+    "statuses": {
+      "open": "Open",
+      "in_review": "In review",
+      "filled": "Filled",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "applicants": "Applicants: {count}",
+    "workers": "Workers needed: {count}",
+    "edit": "Edit job",
+    "cancel": "Cancel job",
+    "confirmCancel": "Cancel this job?",
+    "keep": "Keep job",
+    "cancelling": "Cancelling",
+    "save": "Save changes",
+    "saving": "Saving changes",
+    "discard": "Back to job details",
+    "category": "Category"
   },
   "formControls": {
     "chooseOption": "Choose an option",

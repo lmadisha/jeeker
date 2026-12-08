@@ -130,14 +130,20 @@ export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOr
       return;
     }
 
-    if (path === '/v1/categories' || path === '/v1/jobs') {
-      const get = path === '/v1/categories';
-      if (request.method !== (get ? 'GET' : 'POST')) {
-        response.setHeader('Allow', get ? 'GET' : 'POST');
-        sendError(response, 405, 'method_not_allowed', `Use ${get ? 'GET' : 'POST'} for ${path}.`);
+    const jobMatch = path?.match(/^\/v1\/jobs\/([^/]+)(\/cancel)?$/);
+    const jobsPath = path === '/v1/jobs';
+    if (path === '/v1/categories' || jobsPath || jobMatch) {
+      const cancel = Boolean(jobMatch?.[2]);
+      const methods = jobMatch ? (cancel ? ['POST'] : ['GET', 'PATCH']) : jobsPath ? ['GET', 'POST'] : ['GET'];
+      if (!methods.includes(request.method ?? '')) {
+        response.setHeader('Allow', methods.join(', '));
+        sendError(response, 405, 'method_not_allowed', 'This method is unavailable for this endpoint.');
         return;
       }
-      void (get ? jobRoutes.categories : jobRoutes.post)(request, response).catch(() => {
+      const pending = jobMatch
+        ? jobRoutes.byId(request, response, jobMatch[1]!, cancel)
+        : (jobsPath ? (request.method === 'GET' ? jobRoutes.list : jobRoutes.post) : jobRoutes.categories)(request, response);
+      void pending.catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load jobs.');
       });
       return;

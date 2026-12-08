@@ -60,3 +60,35 @@ export function localToIso(date: string, time: string): string | null {
   const real = local.getFullYear() === y && local.getMonth() === mo - 1 && local.getDate() === day && h < 24 && mi < 60;
   return real ? local.toISOString() : null;
 }
+
+/** Only these fields may be sent to PATCH /v1/jobs/{id}. */
+export type JobUpdate = Partial<Pick<JobInput,
+  'title' | 'description' | 'starts_at' | 'location' | 'address' | 'price_cents' | 'workers_needed'
+>>;
+
+export type JobSummary = Pick<Job, 'id' | 'title' | 'starts_at' | 'price_cents' | 'currency' | 'status'>;
+
+export interface JobDetail extends Job {
+  applicant_count: number;
+  has_booking: boolean;
+  category_name: string;
+}
+
+/** Local date and time for the shared job form and summaries. */
+export function jobLocalTime(instant: string): string {
+  const date = new Date(instant);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function jobEditChanges(job: Job, input: JobInput): JobUpdate {
+  const changes: JobUpdate = {};
+  if (input.title !== job.title) changes.title = input.title;
+  if (input.description !== job.description) changes.description = input.description;
+  if (input.starts_at !== job.starts_at) changes.starts_at = input.starts_at;
+  if (input.address !== job.address) changes.address = input.address;
+  if (input.location.lat !== job.location.lat || input.location.lng !== job.location.lng) changes.location = input.location;
+  if (input.price_cents !== job.price_cents) changes.price_cents = input.price_cents;
+  if (input.workers_needed !== job.workers_needed) changes.workers_needed = input.workers_needed;
+  return changes;
+}

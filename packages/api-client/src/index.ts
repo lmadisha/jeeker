@@ -1,4 +1,4 @@
-import type { Category, Job, JobInput, MeResponse, UserType } from '@jeeker/shared';
+import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, UserType } from '@jeeker/shared';
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
@@ -126,4 +126,31 @@ export async function postJob(options: ClientOptions, job: JobInput, idempotency
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
     job,
   );
+}
+
+export async function listMyJobs(options: ClientOptions): Promise<JobSummary[]> {
+  const token = await options.getToken();
+  const result = await call<{ jobs: JobSummary[] }>(options, 'GET', '/v1/jobs', token ? { Authorization: `Bearer ${token}` } : {});
+  return result.jobs;
+}
+
+export async function getJob(options: ClientOptions, id: string): Promise<JobDetail> {
+  const token = await options.getToken();
+  return call<JobDetail>(options, 'GET', `/v1/jobs/${encodeURIComponent(id)}`, token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** Pass the same key when retrying the same edit. */
+export async function updateJob(options: ClientOptions, id: string, input: JobUpdate, idempotencyKey: string): Promise<Job> {
+  const token = await options.getToken();
+  return call<Job>(options, 'PATCH', `/v1/jobs/${encodeURIComponent(id)}`, {
+    ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey,
+  }, input);
+}
+
+/** Pass the same key when retrying the same cancellation. */
+export async function cancelJob(options: ClientOptions, id: string, idempotencyKey: string): Promise<Job> {
+  const token = await options.getToken();
+  return call<Job>(options, 'POST', `/v1/jobs/${encodeURIComponent(id)}/cancel`, {
+    ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey,
+  });
 }

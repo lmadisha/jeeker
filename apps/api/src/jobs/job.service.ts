@@ -1,4 +1,4 @@
-import type { Job, JobInput } from '@jeeker/shared';
+import type { Job, JobInput, JobUpdate } from '@jeeker/shared';
 
 import type { JobRepository } from './job.repository';
 
@@ -29,5 +29,25 @@ export class JobService {
     const job = await this.jobs!.create(userId, { ...input, status: category.needs_review ? 'in_review' : 'open' });
     // Notifications go here, once the adapters exist: notifyAdmins(job) when in_review, else notifyWorkersNear(job).
     return job;
+  }
+
+  list(userId: string) {
+    return this.jobs!.listOwn(userId);
+  }
+
+  findOwn(userId: string, id: string) {
+    return this.jobs!.findOwn(userId, id);
+  }
+
+  detail(userId: string, id: string) {
+    return this.jobs!.detail(userId, id);
+  }
+
+  update(userId: string, id: string, input: JobUpdate) {
+    return this.jobs!.updateOwn(userId, id, input);
+  }
+
+  cancel(userId: string, id: string) {
+    return this.jobs!.cancelOwn(userId, id);
   }
 }

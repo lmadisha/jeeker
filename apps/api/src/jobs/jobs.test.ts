@@ -194,7 +194,7 @@ test('GET /v1/categories lists active categories for any signed-in user', async 
 });
 
 test('wrong methods are 405', async () => {
-  expect((await call('GET', '/v1/jobs', { token: 'client' })).status).toBe(405);
+  expect((await call('DELETE', '/v1/jobs', { token: 'client' })).status).toBe(405);
   expect((await call('POST', '/v1/categories', { token: 'client' })).status).toBe(405);
 });
 
@@ -209,4 +209,114 @@ test('503 jobs_unavailable when no job repository is wired', async () => {
   });
   server.close();
   expect(response.status).toBe(503);
+});
+
+test('lists only the caller’s jobs newest first and counts non-withdrawn applicants on detail', async () => {
+  const env = setup();
+  const old = await post(valid, 'client', env);
+  env.jobs.jobs[0]!.created_at = '2026-01-01T00:00:00.000Z';
+  const latest = await post({ ...valid, category_id: REVIEW }, 'client', env);
+  await post(valid, 'other', env);
+  env.jobs.applications.push(
+    { job_id: old.body.id!, status: 'pending' },
+    { job_id: old.body.id!, status: 'rejected' },
+    { job_id: old.body.id!, status: 'withdrawn' },
+  );
+  const list = await call('GET', '/v1/jobs', { token: 'client' }, env);
+  expect(list.status).toBe(200);
+  expect(list.body.jobs).toMatchObject([
+    { id: latest.body.id, status: 'in_review' },
+    { id: old.body.id, status: 'open' },
+  ]);
+  const detail = await call('GET', `/v1/jobs/${old.body.id}`, { token: 'client' }, env);
+  expect(detail.status).toBe(200);
+  expect(detail.body).toMatchObject({ applicant_count: 2, has_booking: false });
+});
+
+test('detail and writes hide non-owned, missing and malformed job IDs', async () => {
+  const env = setup();
+  const { body } = await post(valid, 'other', env);
+  for (const id of [body.id, OPEN, 'malformed']) {
+    for (const [method, suffix] of [['GET', ''], ['PATCH', ''], ['POST', '/cancel']]) {
+      const result = await call(method!, `/v1/jobs/${id}${suffix}`, { token: 'client' }, env);
+      expect(result.status).toBe(404);
+      expect(result.body.error.code).toBe('not_found');
+    }
+  }
+});
+
+test('own jobs still require the posting level or role to edit or cancel', async () => {
+  const env = setup();
+  const saved = await env.jobs.create('c3', { ...valid, currency: 'ZAR', status: 'open' });
+  for (const [method, suffix] of [['PATCH', ''], ['POST', '/cancel']]) {
+    const result = await call(method!, `/v1/jobs/${saved.id}${suffix}`, { token: 'unverified' }, env);
+    expect(result.status).toBe(403);
+    expect(result.body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'jobs.post', level_required: 2 } });
+  }
+});
+
+test.each([
+  ['category_id', OPEN], ['currency', 'ZAR'], ['client_id', 'c1'], ['status', 'open'],
+  ['price_cents', 10.5], ['starts_at', '2026-12-01T12:00:00Z'], ['address', ' '], ['body', undefined],
+])('rejects an invalid patch field %s without echoing the body', async (field, value) => {
+  const env = setup();
+  const { body } = await post(valid, 'client', env);
+  const result = await call('PATCH', `/v1/jobs/${body.id}`, { token: 'client', body: field === 'body' ? {} : { [field]: value } }, env);
+  expect(result.status).toBe(422);
+  expect(result.body.error).toMatchObject({ code: 'validation_failed', details: { field } });
+});
+
+test('edits and cancels an unbooked open job, replaying retries without altering applications', async () => {
+  const env = setup();
+  const { body } = await post(valid, 'client', env);
+  env.jobs.applications.push({ job_id: body.id!, status: 'pending' });
+  const path = `/v1/jobs/${body.id}`;
+  const input = { token: 'client', body: { title: 'Move tables' }, key: 'edit' };
+  const [first, replay] = await Promise.all([call('PATCH', path, input, env), call('PATCH', path, input, env)]);
+  expect(first.status).toBe(200);
+  expect(first.body).toMatchObject({ title: 'Move tables', price_cents: valid.price_cents });
+  expect(replay.body).toEqual(first.body);
+  expect([first, replay].filter((result) => result.headers.get('idempotency-replayed') === 'true')).toHaveLength(1);
+  const conflict = await call('PATCH', path, { ...input, body: { title: 'Carry tables' } }, env);
+  expect(conflict.status).toBe(409);
+  expect(conflict.body.error.code).toBe('idempotency_conflict');
+
+  const cancelPath = `${path}/cancel`;
+  const cancelled = await call('POST', cancelPath, { token: 'client', key: 'cancel' }, env);
+  expect(cancelled.status).toBe(200);
+  expect(cancelled.body.status).toBe('cancelled');
+  const again = await call('POST', cancelPath, { token: 'client', key: 'cancel' }, env);
+  expect(again.body).toEqual(cancelled.body);
+  expect(again.headers.get('idempotency-replayed')).toBe('true');
+  const newKey = await call('POST', cancelPath, { token: 'client', key: 'new' }, env);
+  expect(newKey.status).toBe(409);
+  expect(newKey.body.error.code).toBe('job_not_open');
+  expect(env.jobs.applications).toEqual([{ job_id: body.id, status: 'pending' }]);
+});
+
+test.each(['awaiting_payment', 'funded'])('blocks both mutations when a %s booking exists on an open job', async (status) => {
+  const env = setup();
+  const { body } = await post(valid, 'client', env);
+  env.jobs.bookings.push({ job_id: body.id!, status });
+  const path = `/v1/jobs/${body.id}`;
+  expect((await call('GET', path, { token: 'client' }, env)).body.has_booking).toBe(true);
+  for (const result of [
+    await call('PATCH', path, { token: 'client', body: { title: 'Move tables' } }, env),
+    await call('POST', `${path}/cancel`, { token: 'client' }, env),
+  ]) {
+    expect(result.status).toBe(409);
+    expect(result.body.error.code).toBe('job_not_open');
+  }
+});
+
+test('an unbooked job in review can be edited but cannot be cancelled', async () => {
+  const env = setup();
+  const { body } = await post({ ...valid, category_id: REVIEW }, 'client', env);
+  const path = `/v1/jobs/${body.id}`;
+  const changed = await call('PATCH', path, { token: 'client', body: { title: 'Move tables' } }, env);
+  expect(changed.status).toBe(200);
+  expect(changed.body.status).toBe('in_review');
+  const cancelled = await call('POST', `${path}/cancel`, { token: 'client' }, env);
+  expect(cancelled.status).toBe(409);
+  expect(cancelled.body.error.code).toBe('job_not_open');
 });

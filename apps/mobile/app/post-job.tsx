@@ -9,5 +9,5 @@ export default function PostJobRoute() {
   const { token } = useSession();
   // The form loads categories on mount, so wait until the stored token has been read.
   if (token === undefined) return null;
-  return <PostJob client={{ baseUrl: apiBaseUrl, getToken: () => token ?? null }} onDone={() => router.replace('/')} />;
+  return <PostJob client={{ baseUrl: apiBaseUrl, getToken: () => token ?? null }} onDone={() => router.replace('/')} onMyJobs={() => router.replace('/jobs')} />;
 }

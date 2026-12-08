@@ -133,4 +133,53 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     const title = await db.asSystem((tx) => tx.query('select title from jobs where id = $1', [held.id]));
     expect(title.rows[0]).toEqual({ title: 'Set out tables' });
   });
+
+  async function apply(jobId: string, categoryId: string, withdrawn = false) {
+    const worker = (await users.findOrCreateByPhone(phone())).id;
+    await users.updateTypes(worker, ['worker']);
+    return db.asUser(worker, async (tx) => {
+      const offering = await tx.query<{ id: string }>(
+        "insert into offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18 -33)') returning id",
+        [worker, categoryId],
+      );
+      const application = await tx.query<{ id: string }>(
+        'insert into applications (job_id, offering_id, worker_id) values ($1, $2, $3) returning id',
+        [jobId, offering.rows[0]!.id, worker],
+      );
+      const id = application.rows[0]!.id;
+      if (withdrawn) await tx.query("update applications set status = 'withdrawn' where id = $1", [id]);
+      return { id, worker };
+    });
+  }
+
+  test('lists own jobs and counts non-withdrawn applications under the job owner policy', async () => {
+    const me = await newClient();
+    const other = await newClient();
+    const { plain } = await categories(me);
+    const saved = await repo.create(me, job(plain.id));
+    await repo.create(other, job(plain.id));
+    await apply(saved.id, plain.id);
+    await apply(saved.id, plain.id, true);
+    expect(await repo.listOwn(me)).toMatchObject([{ id: saved.id }]);
+    expect(await repo.findOwn(other, saved.id)).toBeNull();
+    expect(await repo.detail(me, saved.id)).toMatchObject({ applicant_count: 1, has_booking: false });
+    expect(await repo.updateOwn(me, saved.id, { title: 'Move chairs' })).toMatchObject({ title: 'Move chairs' });
+    expect(await repo.cancelOwn(me, saved.id)).toMatchObject({ status: 'cancelled' });
+    expect(await repo.detail(me, saved.id)).toMatchObject({ applicant_count: 1 });
+  });
+
+  test('even an awaiting-payment booking bars an otherwise editable and cancellable job', async () => {
+    const me = await newClient();
+    const { plain } = await categories(me);
+    const saved = await repo.create(me, job(plain.id));
+    const applicant = await apply(saved.id, plain.id);
+    await db.asUser(me, (tx) => tx.query(
+      `insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+       values ($1, $2, $3, $4, $5, 3750, $6, $7)`,
+      [saved.id, applicant.id, me, applicant.worker, saved.price_cents, saved.currency, saved.starts_at],
+    ));
+    expect(await repo.detail(me, saved.id)).toMatchObject({ has_booking: true });
+    expect(await repo.updateOwn(me, saved.id, { title: 'Move chairs' })).toBe('job_not_open');
+    expect(await repo.cancelOwn(me, saved.id)).toBe('job_not_open');
+  });
 });

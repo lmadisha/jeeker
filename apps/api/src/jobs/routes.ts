@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can, type Job } from '@jeeker/shared';
+import { can } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import { readJson, sendError, sendJson } from '../http';
-import { parseJobInput } from './job.input';
+import { isJobId, parseJobInput, parseJobUpdate } from './job.input';
+import type { JobMutation } from './job.repository';
 import type { JobService } from './job.service';
 
 export interface JobDeps {
@@ -16,10 +17,8 @@ export interface JobDeps {
   now?: () => number;
 }
 
-interface Stored {
-  fingerprint: string;
-  job: Promise<Job | 'unknown_category'>;
-}
+type Result = JobMutation | 'unknown_category';
+type Work = { run: () => Promise<Result> } | { field: string };
 
 const denied = (response: ServerResponse, permission: string, levelRequired: number) =>
   sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
@@ -27,10 +26,16 @@ const denied = (response: ServerResponse, permission: string, levelRequired: num
     level_required: levelRequired,
   });
 
-/** GET /v1/categories and POST /v1/jobs. Nothing here logs a job, its address or its description. */
+const missing = (response: ServerResponse) =>
+  sendError(response, 404, 'not_found', 'Job not found.');
+
+const invalid = (response: ServerResponse, field: string) =>
+  sendError(response, 422, 'validation_failed', 'Check the details and try again.', { field });
+
 export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
+  // In-flight and successful mutations share the same per-user replay store.
   // ponytail: in-memory, per process, like the account replays. Move to a table before a second API instance.
-  const replays = new Map<string, Stored>();
+  const replays = new Map<string, { fingerprint: string; pending: Promise<Result> }>();
 
   async function user(request: IncomingMessage, response: ServerResponse) {
     const found = await signedIn(request, response, { service: accounts });
@@ -41,56 +46,92 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
   async function categories(request: IncomingMessage, response: ServerResponse) {
     const me = await user(request, response);
     if (!me) return;
-    // docs/permissions.md has no permission for reading categories. As for GET /v1/me, any signed-in
-    // user may: account.manage (read) on their own account. See docs/decisions.md.
     if (!can(me, 'account.manage', { ownerId: me.id }, 'read')) return denied(response, 'account.manage', 1);
     sendJson(response, 200, { categories: await jobs.categories(me.id) });
+  }
+
+  async function list(request: IncomingMessage, response: ServerResponse) {
+    const me = await user(request, response);
+    if (!me) return;
+    if (!can(me, 'jobs.post', { ownerId: me.id }, 'read')) return denied(response, 'jobs.post', 2);
+    sendJson(response, 200, { jobs: await jobs.list(me.id) });
+  }
+
+  async function mutate(
+    request: IncomingMessage, response: ServerResponse, userId: string,
+    operation: string, successStatus: number, prepare: (body: unknown) => Work,
+  ) {
+    const body = await readJson(request);
+    const key = request.headers['idempotency-key'];
+    const replayId = typeof key === 'string' && key ? `${userId}:${key}` : null;
+    const fingerprint = createHash('sha256').update(JSON.stringify([operation, body ?? null])).digest('hex');
+    const earlier = replayId ? replays.get(replayId) : undefined;
+    if (earlier && earlier.fingerprint !== fingerprint) {
+      return sendError(response, 409, 'idempotency_conflict', 'This key was already used with a different request.');
+    }
+
+    let pending = earlier?.pending;
+    if (!pending) {
+      const work = prepare(body);
+      if ('field' in work) return invalid(response, work.field);
+      pending = work.run();
+      if (replayId) replays.set(replayId, { fingerprint, pending });
+    }
+
+    // Several callers may be awaiting the same promise. Only evict that promise.
+    const forget = () => {
+      if (replayId && replays.get(replayId)?.pending === pending) replays.delete(replayId);
+    };
+    let result: Result;
+    try {
+      result = await pending;
+    } catch (error) {
+      forget();
+      throw error;
+    }
+    if (typeof result === 'string') {
+      forget();
+      if (result === 'unknown_category') return invalid(response, 'category_id');
+      if (result === 'not_found') return missing(response);
+      return sendError(response, 409, 'job_not_open', 'This job can no longer be changed.');
+    }
+    if (earlier) response.setHeader('Idempotency-Replayed', 'true');
+    sendJson(response, successStatus, result);
   }
 
   async function post(request: IncomingMessage, response: ServerResponse) {
     const me = await user(request, response);
     if (!me) return;
     if (!can(me, 'jobs.post', { ownerId: me.id })) return denied(response, 'jobs.post', 2);
-
-    const body = await readJson(request);
-    const key = request.headers['idempotency-key'];
-    const replayId = typeof key === 'string' && key ? `${me.id}:${key}` : null;
-    // Hashed so the replay store never holds an address in the clear.
-    const fingerprint = createHash('sha256').update(JSON.stringify(body ?? null)).digest('hex');
-    // Never echo the submitted value.
-    const invalid = (field: string) =>
-      sendError(response, 422, 'validation_failed', 'Check the details and try again.', { field });
-    const earlier = replayId ? replays.get(replayId) : undefined;
-    if (earlier) {
-      if (earlier.fingerprint !== fingerprint) {
-        return sendError(response, 409, 'idempotency_conflict', 'This key was already used with a different request.');
-      }
-      // May still be in flight: a double tap waits for the first request instead of posting twice.
-      const job = await earlier.job;
-      if (job === 'unknown_category') return invalid('category_id');
-      response.setHeader('Idempotency-Replayed', 'true');
-      return sendJson(response, 201, job);
-    }
-
-    const parsed = parseJobInput(body, now());
-    if ('field' in parsed) return invalid(parsed.field);
-
-    // Stored before the await, so a concurrent retry with the same key finds it.
-    const pending = jobs.post(me.id, parsed.input);
-    if (replayId) replays.set(replayId, { fingerprint, job: pending });
-    let job: Awaited<typeof pending>;
-    try {
-      job = await pending;
-    } catch (error) {
-      if (replayId) replays.delete(replayId);
-      throw error;
-    }
-    if (job === 'unknown_category') {
-      if (replayId) replays.delete(replayId);
-      return invalid('category_id');
-    }
-    sendJson(response, 201, job);
+    await mutate(request, response, me.id, 'post', 201, (body) => {
+      const parsed = parseJobInput(body, now());
+      return 'field' in parsed ? parsed : { run: () => jobs.post(me.id, parsed.input) };
+    });
   }
 
-  return { categories, post };
+  async function byId(request: IncomingMessage, response: ServerResponse, rawId: string, cancel: boolean) {
+    if (!isJobId(rawId)) return missing(response);
+    const id = rawId.toLowerCase();
+    const me = await user(request, response);
+    if (!me) return;
+    const read = request.method === 'GET';
+    // The repository only ever returns the caller's own jobs, so the caller is the owner or the job is
+    // "not found". Checked before any lookup, so an account that may not post learns nothing about ids.
+    if (!can(me, 'jobs.post', { ownerId: me.id }, read ? 'read' : 'write')) {
+      return denied(response, 'jobs.post', 2);
+    }
+    const job = await jobs.findOwn(me.id, id);
+    if (!job || job.client_id !== me.id) return missing(response);
+    if (read) {
+      const detail = await jobs.detail(me.id, id);
+      return detail ? sendJson(response, 200, detail) : missing(response);
+    }
+    await mutate(request, response, me.id, `${id}:${cancel ? 'cancel' : 'update'}`, 200, (body) => {
+      if (cancel) return { run: () => jobs.cancel(me.id, id) };
+      const parsed = parseJobUpdate(body, now());
+      return 'field' in parsed ? parsed : { run: () => jobs.update(me.id, id, parsed.input) };
+    });
+  }
+
+  return { categories, list, post, byId };
 }
