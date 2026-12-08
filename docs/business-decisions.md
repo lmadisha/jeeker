@@ -8,6 +8,16 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Automated pull request checks
+
+The workspace checks previously ran locally. Issue #44 runs them on GitHub
+Actions so every pull request has the same lint, type and test checks. One job
+shares the dependency install across all three steps. The repository owner must
+enable the required check before GitHub enforces it. See the
+[CI setup](../.github/workflows/README.md).
+
+---
+
 ## 2026-12-08 — Workspace tooling for the four apps
 
 **Had:** placeholder folders for every app and package. Nothing installed or built.

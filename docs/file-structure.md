@@ -22,6 +22,7 @@ jeeker/
 ├── docker-compose.yml           Local PostgreSQL with PostGIS
 ├── .claude/                     Claude Code settings, hooks, agents, rules, skills
 ├── .github/workflows/           Automated checks and deploys
+│   └── ci.yml                   Pull request checks
 ├── apps/                        mobile, web, admin, api
 ├── packages/                    shared, api-client, design-tokens, i18n, payments
 ├── database/                    migrations, schema, seeds, tests, roles
