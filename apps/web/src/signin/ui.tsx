@@ -1,12 +1,12 @@
 'use client';
 
 import { dark, fontFamily, light, radius, size, space, type } from '@jeeker/design-tokens';
-import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react';
+import type { CSSProperties, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 
 import './signin.css';
 
-const c = (role: keyof typeof light) => `light-dark(${light[role]}, ${dark[role]})`;
-const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
+export const c = (role: keyof typeof light) => `light-dark(${light[role]}, ${dark[role]})`;
+export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
   fontSize: t.fontSize,
   lineHeight: `${t.lineHeight}px`,
   fontWeight: Number(t.fontWeight),
@@ -109,5 +109,30 @@ export function ErrorText({ children }: { children?: string }) {
     <p role="alert" style={{ ...text(type.body), margin: 0, color: c('error') }}>
       {children}
     </p>
+  );
+}
+
+export function TextArea({ label, error, ...input }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: boolean }) {
+  return (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: space[2], ...text(type.label) }}>
+      {label}
+      <textarea
+        className="jk-input"
+        aria-invalid={error || undefined}
+        rows={4}
+        {...input}
+        style={{
+          ...text(type.bodyLg),
+          fontWeight: 400,
+          boxSizing: 'border-box',
+          borderRadius: radius.md,
+          border: `1px solid ${error ? c('error') : c('interactiveBoundary')}`,
+          padding: space[4],
+          color: c('text'),
+          backgroundColor: c('canvas'),
+          resize: 'vertical',
+        }}
+      />
+    </label>
   );
 }

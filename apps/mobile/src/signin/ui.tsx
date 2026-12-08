@@ -77,7 +77,7 @@ export function Button({
   );
 }
 
-export function Field({ label, error, ...input }: TextInputProps & { label: string; error?: string }) {
+export function Field({ label, error, style, ...input }: TextInputProps & { label: string; error?: string }) {
   const { colours } = useTheme();
   return (
     <View style={{ gap: space[2] }}>
@@ -85,16 +85,19 @@ export function Field({ label, error, ...input }: TextInputProps & { label: stri
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colours.textTertiary}
-        style={{
-          ...type.bodyLg,
-          minHeight: size.controlLg,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: error ? colours.error : colours.interactiveBoundary,
-          paddingHorizontal: space[4],
-          color: colours.text,
-          backgroundColor: colours.canvas,
-        }}
+        style={[
+          {
+            ...type.bodyLg,
+            minHeight: size.controlLg,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: error ? colours.error : colours.interactiveBoundary,
+            paddingHorizontal: space[4],
+            color: colours.text,
+            backgroundColor: colours.canvas,
+          },
+          style,
+        ]}
         {...input}
       />
     </View>

@@ -25,3 +25,17 @@ export const MIN_AGE_YEARS = 18;
 
 /** Longest first name or surname, after trimming. */
 export const MAX_NAME_LENGTH = 60;
+
+/** The client's fee on top of the job price, in basis points (1500 = 15%). Change it here only. */
+export const FEE_RATE_BPS = 1500;
+
+/** The only currency jobs are posted in for now. */
+export const JOB_CURRENCY = 'ZAR';
+
+/** Longest job title, description and address, after trimming. */
+export const MAX_JOB_TITLE_LENGTH = 100;
+export const MAX_JOB_DESCRIPTION_LENGTH = 2000;
+export const MAX_JOB_ADDRESS_LENGTH = 200;
+
+/** Technical ceiling on a job price in cents, so price times the fee rate stays a safe integer. */
+export const MAX_JOB_PRICE_CENTS = 100_000_000_000;

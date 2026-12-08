@@ -1,6 +1,6 @@
 # Jeeker: API contract
 
-> **Needs an update before sprint 1.** This tab was written when the database was Supabase. The database is now plain PostgreSQL that only the API talks to (see `decisions.md`). So the Supabase token in the conventions, the sentence saying the app reads the database directly, and the whole "Straight to Supabase" section no longer hold. Browsing jobs, reading profiles, chat, uploads, push registration, blocking and sign-in each need an API endpoint or a provider adapter instead. The 37 endpoints below are unchanged.
+> **Needs an update before sprint 1.** This tab was written when the database was Supabase. The database is now plain PostgreSQL that only the API talks to (see `decisions.md`). So the Supabase token in the conventions, the sentence saying the app reads the database directly, and the whole "Straight to Supabase" section no longer hold. Browsing jobs, reading profiles, chat, uploads, push registration, blocking and sign-in each need an API endpoint or a provider adapter instead. The 37 endpoints below are unchanged, plus `GET /v1/categories` (added for #73).
 
 This contract lists 37 product endpoints. The API handles every action that moves money, changes a hire or calls the AI model, and the app does everything else straight against Supabase.
 
@@ -55,11 +55,12 @@ Two endpoints sign a user in with a phone number and a one-time PIN (FR-01, S-02
 
 ## Jobs and applying
 
-Eight endpoints cover a job from posting to a shortlist. Browsing jobs is not here, because the app reads open jobs straight from Supabase.
+Nine endpoints cover a job from posting to a shortlist. Browsing jobs is not here, because the app reads open jobs straight from Supabase.
 
 | Endpoint | Who | What it does | Requirement |
 | --- | --- | --- | --- |
-| `POST /v1/jobs` | Client | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review` | FR-05, FR-09 |
+| `GET /v1/categories` | Any signed-in user | Lists the active categories (`id`, `name`, `needs_review`) for step 1 of C-02 | FR-05 |
+| `POST /v1/jobs` | Client | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review`. See [posting a job](#posting-a-job) | FR-05, FR-09 |
 | `PATCH /v1/jobs/{id}` | Client | Edits a job that has no funded booking yet | FR-05 |
 | `POST /v1/jobs/{id}/cancel` | Client | Cancels a job that has no funded booking. Nothing was charged, so nothing is refunded | FR-17 |
 | `POST /v1/jobs/{id}/applications` | Worker | Applies with the worker's profile for that category and an optional note | FR-08 |
@@ -69,6 +70,39 @@ Eight endpoints cover a job from posting to a shortlist. Browsing jobs is not he
 | `POST /v1/applications/{id}/reject` | Client | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this | FR-10, FR-27 |
 
 A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
+
+### Posting a job
+
+`POST /v1/jobs` (C-02, FR-05). The applicant cap (FR-09) is not accepted yet.
+
+```json
+POST /v1/jobs
+Idempotency-Key: 0b9d6c1e-...
+
+{
+  "category_id": "d4fa...",
+  "title": "Set out tables",
+  "description": "Twenty tables for a school event.",
+  "starts_at": "2026-12-20T08:00:00Z",
+  "location": { "lat": -33.92, "lng": 18.42 },
+  "address": "1 Fictional Road, Cape Town",
+  "price_cents": 25000,
+  "currency": "ZAR",
+  "workers_needed": 2
+}
+
+201 Created
+{ "id": "7c2e...", "status": "open", "created_at": "...", ...the same fields }
+```
+
+- **Order of checks:** sign-in (`401`), `can(user, 'jobs.post')` (`403 permission_denied` unless the user is a client at level 2), then the retry key, then the fields (`422`), then the category.
+- **Fields:** `starts_at` is an ISO 8601 instant with a zone, after now. `price_cents` is a whole number from 1 to `MAX_JOB_PRICE_CENTS`. `currency` is `ZAR`. `workers_needed` is a whole number of at least 1. Text is trimmed, and limited by `MAX_JOB_TITLE_LENGTH`, `MAX_JOB_DESCRIPTION_LENGTH` and `MAX_JOB_ADDRESS_LENGTH` (`packages/shared`).
+- **`422 validation_failed`** names the first bad field in `details.field`, and never echoes the value. An unknown or inactive category is `details.field: category_id`.
+- **Status:** `in_review` when the category has `needs_review`, else `open`. A flagged-word check is not decided (`decisions.md`).
+- **Fee:** the response does not carry the fee. The apps show it from `feeCents(price_cents)`, which is 15% in whole cents (`FEE_RATE_BPS`), halves rounded up.
+- **Retries:** the same `Idempotency-Key` and body returns the first `201` again with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`. Keys are per user.
+- **Privacy:** the response is the client's own job and includes the address. The API never logs the address or description.
+- **No job repository** (production until the database is wired) returns `503 jobs_unavailable`.
 
 ## Hiring, payment and completion
 
@@ -242,6 +276,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 
 | Endpoint | User type | Minimum level | Permission |
 | --- | --- | --- | --- |
+| `GET /v1/categories` | Any signed-in user | 1 Registered | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own |
 | `POST /v1/jobs` | Client | 2 Verified | `jobs.post` |
 | `PATCH /v1/jobs/{id}` | Client | 2 Verified | `jobs.post` |
 | `POST /v1/jobs/{id}/cancel` | Client | 2 Verified | `jobs.post` |
@@ -306,6 +341,7 @@ The app must handle 15 error codes. Four of the five codes with status 409 mean 
 | `pin_resend_too_soon` | 429 | A PIN was sent to this number a moment ago. `details.retry_after_seconds` says how long to wait |
 | `too_many_attempts` | 429 | Too many wrong PINs for this number. Request a new PIN |
 | `sign_in_unavailable` | 503 | No sign-in provider is wired in this environment |
+| `jobs_unavailable` | 503 | No job store is wired in this environment |
 | `rate_limited` | 429 | Too many requests. The response says when to try again |
 | permission_denied | 403 | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 

@@ -1,6 +1,8 @@
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
+import { InMemoryJobRepository } from './jobs/job.repository.fake';
+import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { createDb } from './db';
 import { createApiServer } from './server';
 
@@ -9,10 +11,15 @@ const port = Number(process.env.PORT ?? 3001);
 const { DATABASE_URL } = process.env;
 const pin = process.env.DEV_SIGN_IN_PIN ?? '123456';
 
+// Postgres when DATABASE_URL is set (the jeeker_app role), else the in-memory fakes.
+const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
+
 createApiServer({
   auth: new FakeAuthAdapter({}, { pin }),
-  // Postgres when DATABASE_URL is set (the jeeker_app role), else the in-memory fake.
-  users: DATABASE_URL ? new PostgresUserRepository(createDb(DATABASE_URL)) : new InMemoryUserRepository([]),
+  users: db ? new PostgresUserRepository(db) : new InMemoryUserRepository([]),
+  jobs: db
+    ? new PostgresJobRepository(db)
+    : new InMemoryJobRepository([{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }]),
   allowedOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
 }).listen(port);
 console.log(`Dev API on :${port} with fake sign-in. PIN: ${pin}`);

@@ -13,11 +13,13 @@ export default function SignedIn({ token }: { token: string }) {
   const { signOut } = useSession();
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
     setError(undefined);
     getMe({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (me) => {
+        setIsClient(me.types.includes('client'));
         // No type yet: pick a role first (S-04).
         if (me.types.length === 0) router.replace('/choose-role');
         // Then basic details (S-05).
@@ -35,6 +37,7 @@ export default function SignedIn({ token }: { token: string }) {
       <Title>{en.signIn.signedInTitle}</Title>
       <ErrorText>{error}</ErrorText>
       {error ? <Button label={en.signIn.verify} onPress={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
+      {isClient && !error && <Button label={en.signIn.postJob} onPress={() => router.push('/post-job')} />}
       <Button quiet label={en.signIn.signOut} onPress={() => void signOut()} />
     </Screen>
   );

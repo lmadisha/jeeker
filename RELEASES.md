@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- Clients can post a job in four steps on mobile and web through `POST /v1/jobs`, with the 15% fee shown in whole cents; job categories come from `GET /v1/categories` (#73).
 - Sign-in, role choice and basic details now save to the real database instead of memory, and the date of birth cannot be changed once saved (#192).
 - All local checkouts and worktrees now share one local database container (#193).
 - New users enter their name and date of birth after choosing a role, and anyone under 18 cannot finish signing up (#64).

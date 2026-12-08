@@ -10,6 +10,7 @@ const config: ExpoConfig = {
   icon: './assets/icon.png',
   plugins: [
     'expo-router',
+    ['expo-location', { locationWhenInUsePermission: 'Jeeker uses your location to fill in where a job is.' }],
     [
       'expo-splash-screen',
       {

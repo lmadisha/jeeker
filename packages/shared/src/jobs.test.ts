@@ -1,0 +1,38 @@
+import { expect, test } from 'vitest';
+
+import { feeCents, formatMoney, localToIso, randsToCents } from '.';
+
+test('feeCents is 15% in whole cents, halves round up', () => {
+  expect(feeCents(1)).toBe(0); // 0.15
+  expect(feeCents(3)).toBe(0); // 0.45
+  expect(feeCents(4)).toBe(1); // 0.6
+  expect(feeCents(33)).toBe(5); // 4.95
+  expect(feeCents(100)).toBe(15);
+  expect(feeCents(10)).toBe(2); // 1.5 rounds up
+  expect(feeCents(999_999)).toBe(150_000); // 149999.85
+  expect(feeCents(100_000)).toBe(15_000);
+  expect(Number.isInteger(feeCents(99_999_999_999))).toBe(true);
+});
+
+test('formatMoney shows cents with a thousands comma', () => {
+  expect(formatMoney(0)).toBe('R0.00');
+  expect(formatMoney(5)).toBe('R0.05');
+  expect(formatMoney(25000)).toBe('R250.00');
+  expect(formatMoney(115000)).toBe('R1,150.00');
+  expect(formatMoney(123456789)).toBe('R1,234,567.89');
+});
+
+test('randsToCents reads rands without floats', () => {
+  expect(randsToCents('250')).toBe(25000);
+  expect(randsToCents('250.5')).toBe(25050);
+  expect(randsToCents(' 0.07 ')).toBe(7);
+  expect(randsToCents('19.99')).toBe(1999);
+  for (const bad of ['', '0', '0.00', '-5', '1.234', 'abc', '1,5', '1e3']) expect(randsToCents(bad)).toBeNull();
+});
+
+test('localToIso builds an instant from a local date and time', () => {
+  expect(localToIso('2030-01-02', '08:30')).toBe(new Date(2030, 0, 2, 8, 30).toISOString());
+  for (const [d, t] of [['2030-02-30', '08:00'], ['2030-01-02', '25:00'], ['2030-01-02', '8:30'], ['01-02-2030', '08:00']]) {
+    expect(localToIso(d!, t!)).toBeNull();
+  }
+});

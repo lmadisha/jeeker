@@ -1,0 +1,33 @@
+import type { Job, JobInput } from '@jeeker/shared';
+
+import type { JobRepository } from './job.repository';
+
+/**
+ * Job business rules, with no HTTP in it. Routes check can() and validate the input first.
+ * Never log a job: the address and description are personal data.
+ */
+export class JobService {
+  constructor(private readonly jobs?: JobRepository) {}
+
+  /** False in production until the database is wired in. */
+  get available() {
+    return Boolean(this.jobs);
+  }
+
+  categories(userId: string) {
+    return this.jobs!.listCategories(userId);
+  }
+
+  /**
+   * Saves the job, held for review when its category needs it. `userId` must be the authenticated
+   * client's own id. 'unknown_category' means the category does not exist or is not active.
+   * Flagged-word review is not decided (docs/decisions.md), so only the category holds a job back.
+   */
+  async post(userId: string, input: JobInput): Promise<Job | 'unknown_category'> {
+    const category = await this.jobs!.findCategory(userId, input.category_id);
+    if (!category) return 'unknown_category';
+    const job = await this.jobs!.create(userId, { ...input, status: category.needs_review ? 'in_review' : 'open' });
+    // Notifications go here, once the adapters exist: notifyAdmins(job) when in_review, else notifyWorkersNear(job).
+    return job;
+  }
+}

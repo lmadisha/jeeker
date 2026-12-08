@@ -121,7 +121,7 @@ function meBody(user: UserAccount): MeResponse {
 }
 
 /** The signed-in account, or null after sending 401 or 503. */
-async function signedIn(request: IncomingMessage, response: ServerResponse, { service }: MeDeps) {
+export async function signedIn(request: IncomingMessage, response: ServerResponse, { service }: MeDeps) {
   // No adapter configured (production before #61): every authenticated route is a 401.
   const user = await service.authenticate(bearerToken(request.headers.authorization));
   if (user === 'unavailable') return void sendError(response, 503, 'users_unavailable', 'Accounts are unavailable.');
