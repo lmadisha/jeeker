@@ -10,7 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
-- Nothing yet.
+- First database schema: users, categories, offerings, jobs, applications, bookings and the ledger, with money stored as whole cents (#48).
 
 ## [0.1.0] - 2026-12-08
 
