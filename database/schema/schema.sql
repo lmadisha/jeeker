@@ -1,3 +1,8 @@
+\restrict dbmate
+
+-- Dumped from database version 16.4 (Debian 16.4-1.pgdg110+2)
+-- Dumped by pg_dump version 16.16
+
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -1148,6 +1153,8 @@ CREATE POLICY users_api_update ON public.users FOR UPDATE TO jeeker_app USING ((
 --
 -- PostgreSQL database dump complete
 --
+
+\unrestrict dbmate
 
 
 --
