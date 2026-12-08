@@ -3,10 +3,12 @@
   "private": true,
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": "^22.13.0 || ^24.3.0 || ^26.0.0"
+  },
   "scripts": {
     "test:git-hooks": "sh scripts/test-git-hooks.sh",
-    "prepare": "git config core.hooksPath .githooks",
+    "prepare": "test \"$(git config --local --get core.hooksPath)\" = .githooks || git config core.hooksPath .githooks",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:reset": "bash scripts/db-reset.sh",
@@ -14,6 +16,14 @@
     "gen:types": "echo 'gen:types is set up in sprint 1, once the first tables exist.' && exit 1",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
-    "test": "pnpm -r --if-present test"
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-import-x": "^4.19.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   }
 }

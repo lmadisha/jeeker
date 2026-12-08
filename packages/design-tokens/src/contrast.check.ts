@@ -2,16 +2,17 @@
 // Run: node --experimental-strip-types packages/design-tokens/src/contrast.check.ts
 import { light, dark, type Theme } from './tokens.ts';
 
-const lum = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const channel = (hex: string, offset: number) => {
+  const c = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };
+const lum = (hex: string) =>
+  0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
+
 const ratio = (a: string, b: string) => {
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  const first = lum(a);
+  const second = lum(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 };
 
 type Role = keyof Theme;
@@ -45,12 +46,17 @@ const pairs: [Role, Role, number][] = [
 ];
 
 let failed = 0;
-for (const [name, theme] of [['light', light], ['dark', dark]] as const) {
+for (const [name, theme] of [
+  ['light', light],
+  ['dark', dark],
+] as const) {
   for (const [fg, bg, min] of pairs) {
     const r = ratio(theme[fg], theme[bg]);
     const ok = r >= min;
     if (!ok) failed++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(5)} ${fg} on ${bg}: ${r.toFixed(2)} (min ${min})`);
+    console.log(
+      `${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(5)} ${fg} on ${bg}: ${r.toFixed(2)} (min ${min})`,
+    );
   }
 }
 if (failed) {
