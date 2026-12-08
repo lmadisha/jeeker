@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
+import { ApiError, getMe, listCategories, postJob, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 
@@ -113,5 +113,44 @@ test('updateDetails patches snake_case details with an idempotency key and surfa
   await expect(updateDetails({ ...options, fetch: under }, details, 'k2')).rejects.toMatchObject({
     status: 422,
     details: { field: 'date_of_birth', reason: 'under_minimum_age' },
+  });
+});
+
+test('listCategories gets the list with the bearer token', async () => {
+  const categories = [{ id: 'c1', name: 'Event setup', needs_review: false }];
+  const { seen, fetch } = recorder(200, { categories });
+  expect(await listCategories({ baseUrl: 'http://api', getToken: () => 't', fetch })).toEqual(categories);
+  expect(seen[0]).toMatchObject({ url: 'http://api/v1/categories', method: 'GET', headers: { Authorization: 'Bearer t' } });
+});
+
+const input = {
+  category_id: 'c1',
+  title: 'Set out tables',
+  description: 'Twenty tables.',
+  starts_at: '2030-01-01T08:00:00.000Z',
+  location: { lat: -33.92, lng: 18.42 },
+  address: '1 Fictional Road',
+  price_cents: 25000,
+  currency: 'ZAR' as const,
+  workers_needed: 2,
+};
+
+test('postJob posts the job with the key and returns the saved job', async () => {
+  const saved = { ...input, id: 'j1', status: 'open', created_at: '2030-01-01T00:00:00.000Z' };
+  const { seen, fetch } = recorder(201, saved);
+  expect(await postJob({ baseUrl: 'http://api', getToken: () => 't', fetch }, input, 'k1')).toEqual(saved);
+  expect(seen[0]).toMatchObject({
+    url: 'http://api/v1/jobs',
+    method: 'POST',
+    headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json', 'Idempotency-Key': 'k1' },
+  });
+  expect(JSON.parse(seen[0]?.body ?? '')).toEqual(input);
+});
+
+test('postJob throws the field from a 422', async () => {
+  const { fetch } = recorder(422, { error: { code: 'validation_failed', message: 'x', details: { field: 'price_cents' } } });
+  await expect(postJob({ baseUrl: 'http://api', getToken: () => 't', fetch }, input, 'k1')).rejects.toMatchObject({
+    status: 422,
+    details: { field: 'price_cents' },
   });
 });

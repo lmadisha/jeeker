@@ -1,0 +1,334 @@
+'use client';
+
+import {
+  ApiError,
+  listCategories,
+  newIdempotencyKey,
+  postJob,
+  type ClientOptions,
+} from '@jeeker/api-client';
+import { en } from '@jeeker/i18n';
+import { radius, size, space, type } from '@jeeker/design-tokens';
+import { feeCents, formatMoney, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, randsToCents, type Category, type Job } from '@jeeker/shared';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+
+import { DateField } from './components/DateField';
+import { NumberField } from './components/NumberField';
+import { Stepper } from './components/Stepper';
+import { TimeField } from './components/TimeField';
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, c, ErrorText, Field, Screen, text, TextArea, Title } from './signin/ui';
+
+const t = en.postJob;
+const STEPS = 4;
+
+interface Draft {
+  categoryId: string;
+  title: string;
+  description: string;
+  date: string;
+  time: string;
+  address: string;
+  lat?: number;
+  lng?: number;
+  price: string;
+  workers: string;
+}
+
+const emptyDraft: Draft = { categoryId: '', title: '', description: '', date: '', time: '', address: '', price: '', workers: '1' };
+
+/** The step each API field lives on, so a 422 sends the person back to it. */
+const stepOfField: Record<string, number> = {
+  category_id: 0, title: 1, description: 1, starts_at: 1, location: 1, address: 1,
+  price_cents: 2, currency: 2, workers_needed: 2,
+};
+
+const card = (selected: boolean): CSSProperties => ({
+  ...text(type.bodyLg),
+  textAlign: 'left',
+  minHeight: size.touchMin,
+  padding: `${space[3]}px ${space[4]}px`,
+  borderRadius: radius.md,
+  border: `1px solid ${selected ? c('action') : c('borderStrong')}`,
+  backgroundColor: selected ? c('selected') : c('canvas'),
+  color: selected ? c('onSelected') : c('text'),
+  cursor: 'pointer',
+});
+
+function workersOf(draft: Draft) {
+  const n = Number(draft.workers);
+  return /^\d+$/.test(draft.workers) && n >= 1 ? n : null;
+}
+
+/** The price step: price, workers needed, and what the client pays. Fee and total come from feeCents, in whole cents. */
+export function PriceStep({
+  price,
+  workers,
+  onPrice,
+  onWorkers,
+  error,
+}: {
+  price: string;
+  workers: string;
+  onPrice: (value: string) => void;
+  onWorkers: (value: string) => void;
+  error?: string;
+}) {
+  const cents = randsToCents(price);
+  return (
+    <>
+      <Title>{t.priceTitle}</Title>
+      <NumberField label={t.price} prefix={en.formControls.randPrefix} decimals={2} value={price}
+        onChange={onPrice} hint={t.priceHint} error={error === 'price_cents' ? t.invalidFields.price_cents : undefined} />
+      <Stepper label={t.workersNeeded} min={1} max={JOB_WORKERS_STEPPER_MAX} value={Number(workers)}
+        onChange={(value) => onWorkers(String(value))} error={error === 'workers_needed' ? t.invalidFields.workers_needed : undefined} />
+      {cents !== null && (
+        <dl aria-live="polite" style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gridTemplateColumns: '1fr auto', gap: space[2] }}>
+          <dt>{t.workerGets}</dt>
+          <dd style={{ margin: 0 }}>{formatMoney(cents)}</dd>
+          <dt>{t.fee}</dt>
+          <dd style={{ margin: 0 }}>{formatMoney(feeCents(cents))}</dd>
+          <dt style={{ fontWeight: 600 }}>{t.total}</dt>
+          <dd style={{ margin: 0, fontWeight: 600 }}>{formatMoney(cents + feeCents(cents))}</dd>
+        </dl>
+      )}
+    </>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div aria-busy="true" aria-label={t.categoriesLoading} style={{ display: 'flex', flexDirection: 'column', gap: space[3] }}>
+      {[0, 1, 2].map((i) => (
+        <div key={i} style={{ height: size.touchMin, borderRadius: radius.md, backgroundColor: c('surface') }} />
+      ))}
+    </div>
+  );
+}
+
+function problemFor(error: unknown): { message: string; field?: string } {
+  if (!(error instanceof ApiError) || error.code === 'network_error') return { message: t.offline };
+  if (error.status === 422) {
+    const field = String(error.details?.field ?? '');
+    return { message: (t.invalidFields as Record<string, string>)[field] ?? t.invalid, field };
+  }
+  if (error.status === 403) return { message: t.notAllowed };
+  return { message: t.failed };
+}
+
+/** C-02 on web: category, details, price, summary, then the posted state. Calls GET /v1/categories and POST /v1/jobs. */
+export function PostJobForm({ client, onDone }: { client: ClientOptions; onDone: () => void }) {
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [categories, setCategories] = useState<Category[] | 'loading' | { failed: string }>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const [locating, setLocating] = useState<'idle' | 'busy' | 'denied'>('idle');
+  const [posting, setPosting] = useState(false);
+  const [problem, setProblem] = useState<{ message: string; field?: string }>();
+  const [posted, setPosted] = useState<Job>();
+  const key = useRef(newIdempotencyKey());
+
+  useEffect(() => {
+    setCategories('loading');
+    listCategories(client).then(setCategories, (e: unknown) =>
+      setCategories({ failed: e instanceof ApiError && e.code !== 'network_error' ? t.loadFailed : t.offline }),
+    );
+    // The client options are rebuilt every render; reload only on a retry.
+  }, [attempt]);
+
+  const edit = (patch: Partial<Draft>) => {
+    key.current = newIdempotencyKey(); // different details are a different request
+    setProblem(undefined);
+    setDraft((now) => ({ ...now, ...patch }));
+  };
+
+  const startsAt = localToIso(draft.date, draft.time);
+  const cents = randsToCents(draft.price);
+  const workers = workersOf(draft);
+  const valid = [
+    !!draft.categoryId,
+    !!(draft.title.trim() && draft.description.trim() && draft.address.trim() && draft.lat !== undefined && startsAt && Date.parse(startsAt) > Date.now()),
+    cents !== null && workers !== null,
+    true,
+  ];
+
+  const locate = () => {
+    setLocating('busy');
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        edit({ lat: p.coords.latitude, lng: p.coords.longitude });
+        setLocating('idle');
+      },
+      () => setLocating('denied'),
+      { enableHighAccuracy: false, timeout: 15000 },
+    );
+  };
+
+  const submit = async () => {
+    if (!startsAt || cents === null || workers === null || draft.lat === undefined || draft.lng === undefined) return;
+    setPosting(true);
+    setProblem(undefined);
+    try {
+      setPosted(
+        await postJob(
+          client,
+          {
+            category_id: draft.categoryId,
+            title: draft.title.trim(),
+            description: draft.description.trim(),
+            starts_at: startsAt,
+            location: { lat: draft.lat, lng: draft.lng },
+            address: draft.address.trim(),
+            price_cents: cents,
+            currency: JOB_CURRENCY,
+            workers_needed: workers,
+          },
+          key.current,
+        ),
+      );
+    } catch (error) {
+      const found = problemFor(error);
+      setProblem(found);
+      if (found.field !== undefined && found.field in stepOfField) setStep(stepOfField[found.field] ?? 3);
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  if (posted) {
+    const review = posted.status === 'in_review';
+    return (
+      <Screen>
+        <Title>{review ? t.postedInReviewTitle : t.postedTitle}</Title>
+        <Body>{review ? t.postedInReviewBody : t.postedBody}</Body>
+        <p style={{ ...text(type.label), margin: 0 }}>
+          {posted.title}: {review ? t.statusInReview : t.statusOpen}
+        </p>
+        <Button label={t.done} onClick={onDone} />
+      </Screen>
+    );
+  }
+
+  const chosen = Array.isArray(categories) ? categories.find((x) => x.id === draft.categoryId) : undefined;
+  return (
+    <Screen>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (step === STEPS - 1) {
+            if (!posting) void submit();
+          } else if (valid[step]) setStep(step + 1);
+        }}
+        style={{ display: 'flex', flexDirection: 'column', gap: space[4] }}
+      >
+        <p style={{ ...text(type.label), margin: 0, color: c('textSecondary') }}>
+          {t.stepOf.replace('{step}', String(step + 1)).replace('{total}', String(STEPS))}
+        </p>
+
+        {step === 0 && (
+          <>
+            <Title>{t.categoryTitle}</Title>
+            <Body>{t.categoryHint}</Body>
+            {categories === 'loading' && <Skeleton />}
+            {!Array.isArray(categories) && categories !== 'loading' && (
+              <>
+                <ErrorText>{categories.failed}</ErrorText>
+                <Button label={t.retry} onClick={() => setAttempt(attempt + 1)} />
+              </>
+            )}
+            {Array.isArray(categories) && categories.length === 0 && <Body>{t.categoriesEmpty}</Body>}
+            {Array.isArray(categories) && (
+              <div role="radiogroup" aria-label={t.categoryTitle} style={{ display: 'flex', flexDirection: 'column', gap: space[3] }}>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={cat.id === draft.categoryId}
+                    className="jk-btn"
+                    style={card(cat.id === draft.categoryId)}
+                    onClick={() => edit({ categoryId: cat.id })}
+                  >
+                    {cat.name}
+                    {cat.needs_review && <span style={{ ...text(type.caption), display: 'block', color: c('textSecondary') }}>{t.needsReview}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <Title>{t.detailsTitle}</Title>
+            <Field label={t.jobTitle} value={draft.title} onChange={(e) => edit({ title: e.target.value })} error={problem?.field === 'title'} />
+            <Body>{t.jobTitleHint}</Body>
+            <TextArea label={t.description} value={draft.description} onChange={(e) => edit({ description: e.target.value })} error={problem?.field === 'description'} />
+            <DateField label={t.date} value={draft.date} min={localDateValue()} onChange={(date) => edit({ date })} />
+            <TimeField label={t.time} value={draft.time} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
+            <Field label={t.address} autoComplete="street-address" value={draft.address} onChange={(e) => edit({ address: e.target.value })} error={problem?.field === 'address'} />
+            <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onClick={locate} />
+            {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
+            {locating === 'denied' && <ErrorText>{t.locationDenied}</ErrorText>}
+            {problem?.field === 'location' && <ErrorText>{problem.message}</ErrorText>}
+          </>
+        )}
+
+        {step === 2 && (
+          <PriceStep
+            price={draft.price}
+            workers={draft.workers}
+            onPrice={(price) => edit({ price })}
+            onWorkers={(workers) => edit({ workers })}
+            error={problem?.field}
+          />
+        )}
+
+        {step === 3 && (
+          <>
+            <Title>{t.summaryTitle}</Title>
+            <dl style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: `${space[2]}px ${space[4]}px` }}>
+              <dt style={{ color: c('textSecondary') }}>{t.categoryTitle}</dt>
+              <dd style={{ margin: 0 }}>{chosen?.name}</dd>
+              <dt style={{ color: c('textSecondary') }}>{t.jobTitle}</dt>
+              <dd style={{ margin: 0 }}>{draft.title}</dd>
+              <dt style={{ color: c('textSecondary') }}>{t.date}</dt>
+              <dd style={{ margin: 0 }}>{draft.date} {draft.time}</dd>
+              <dt style={{ color: c('textSecondary') }}>{t.address}</dt>
+              <dd style={{ margin: 0 }}>{draft.address}</dd>
+              <dt style={{ color: c('textSecondary') }}>{t.workersNeeded}</dt>
+              <dd style={{ margin: 0 }}>{workers}</dd>
+              <dt style={{ color: c('textSecondary') }}>{t.workerGets}</dt>
+              <dd style={{ margin: 0 }}>{cents !== null && formatMoney(cents)}</dd>
+              <dt style={{ color: c('textSecondary') }}>{t.fee}</dt>
+              <dd style={{ margin: 0 }}>{cents !== null && formatMoney(feeCents(cents))}</dd>
+              <dt style={{ fontWeight: 600 }}>{t.total}</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }}>{cents !== null && formatMoney(cents + feeCents(cents))}</dd>
+            </dl>
+            {chosen?.needs_review && <Body>{t.postedInReviewBody}</Body>}
+          </>
+        )}
+
+        {problem && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
+          <ErrorText>{problem.message}</ErrorText>
+        )}
+        <Button
+          submit
+          disabled={!valid[step] || posting}
+          label={step < STEPS - 1 ? t.next : posting ? t.posting : problem ? t.retry : t.post}
+        />
+        {step > 0 && <Button quiet label={t.back} onClick={() => setStep(step - 1)} />}
+      </form>
+    </Screen>
+  );
+}
+
+export default function PostJob() {
+  const router = useRouter();
+  const { token } = useSession();
+  // The form loads categories on mount, so wait until the stored token has been read.
+  if (token === undefined) return null;
+  return <PostJobForm client={{ baseUrl: apiBaseUrl, getToken: () => token ?? null }} onDone={() => router.replace('/')} />;
+}

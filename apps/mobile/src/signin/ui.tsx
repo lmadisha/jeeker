@@ -1,6 +1,6 @@
 import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
-import type { ReactNode } from 'react';
-import { Pressable, StatusBar, Text, TextInput, View, useColorScheme, type TextInputProps } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StatusBar, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function useTheme() {
@@ -42,33 +42,41 @@ export function Button({
   onPress,
   disabled,
   quiet,
+  compact,
+  accessibleLabel,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   quiet?: boolean;
+  compact?: boolean;
+  accessibleLabel?: string;
 }) {
   const { colours } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibleLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: size.controlLg,
+        minHeight: compact ? size.touchMin : size.controlLg,
+        width: compact ? size.touchMin : undefined,
+        borderWidth: compact ? 1 : 0,
+        borderColor: colours.interactiveBoundary,
         borderRadius: radius.full,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: space[6],
-        backgroundColor: quiet ? 'transparent' : disabled ? colours.surface : pressed ? colours.actionPressed : colours.action,
+        paddingHorizontal: compact ? 0 : space[6],
+        backgroundColor: compact ? disabled || pressed ? colours.surface : 'transparent' : quiet ? 'transparent' : disabled ? colours.surface : pressed ? colours.actionPressed : colours.action,
       })}
     >
       <Text
         style={{
           ...type.button,
           fontFamily: fontFamily.text,
-          color: quiet ? (disabled ? colours.textTertiary : colours.link) : disabled ? colours.textSecondary : colours.onAction,
+          color: compact ? disabled ? colours.textSecondary : colours.text : quiet ? (disabled ? colours.textTertiary : colours.link) : disabled ? colours.textSecondary : colours.onAction,
         }}
       >
         {label}
@@ -77,27 +85,70 @@ export function Button({
   );
 }
 
-export function Field({ label, error, ...input }: TextInputProps & { label: string; error?: string }) {
+export function FieldFrame({ label, error, hint, children }: {
+  label: string;
+  error?: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   const { colours } = useTheme();
   return (
     <View style={{ gap: space[2] }}>
       <Text style={{ ...type.label, fontFamily: fontFamily.text, color: colours.text }}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={colours.textTertiary}
-        style={{
-          ...type.bodyLg,
-          minHeight: size.controlLg,
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: error ? colours.error : colours.interactiveBoundary,
-          paddingHorizontal: space[4],
-          color: colours.text,
-          backgroundColor: colours.canvas,
-        }}
-        {...input}
-      />
+      {children}
+      {hint && <Text style={{ ...type.body, color: colours.textSecondary }}>{hint}</Text>}
+      <ErrorText>{error?.trim()}</ErrorText>
     </View>
+  );
+}
+
+export function fieldSurface(colours: ReturnType<typeof useTheme>['colours'], focused: boolean, error?: string, disabled?: boolean): ViewStyle {
+  return {
+    minHeight: size.controlLg,
+    borderRadius: radius.md,
+    borderWidth: focused || error ? 2 : 1,
+    borderColor: focused ? colours.action : error ? colours.error : colours.interactiveBoundary,
+    paddingHorizontal: space[4],
+    backgroundColor: disabled ? colours.surface : 'transparent',
+  };
+}
+
+export function Field({ label, error, hint, prefix, inlineError, style, ...input }: TextInputProps & {
+  label: string;
+  error?: string;
+  hint?: string;
+  prefix?: string;
+  inlineError?: boolean;
+}) {
+  const { colours } = useTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <FieldFrame label={label} error={inlineError ? error : undefined} hint={hint}>
+      <View style={[
+        fieldSurface(colours, focused, error, input.editable === false),
+        { flexDirection: 'row', alignItems: 'center' },
+      ]}>
+        {prefix && <Text accessible={false} style={{ ...type.bodyLg, color: colours.text, borderRightWidth: 1, borderRightColor: colours.borderStrong, paddingRight: space[3], marginRight: space[3] }}>{prefix}</Text>}
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityHint={[hint, inlineError && error?.trim()].filter(Boolean).join(' ') || undefined}
+          placeholderTextColor={colours.textTertiary}
+          {...input}
+          onFocus={(event) => { setFocused(true); input.onFocus?.(event); }}
+          onBlur={(event) => { setFocused(false); input.onBlur?.(event); }}
+          style={[
+            {
+              ...(prefix ? type.display : type.bodyLg),
+              flex: 1,
+              alignSelf: 'stretch',
+              paddingHorizontal: 0,
+              color: colours.text,
+            },
+            style,
+          ]}
+        />
+      </View>
+    </FieldFrame>
   );
 }
 
@@ -107,7 +158,7 @@ export function ErrorText({ children }: { children?: string }) {
   if (!children) return null;
   return (
     <Text accessibilityRole="alert" style={{ ...type.body, fontFamily: fontFamily.text, color: colours.error }}>
-      {children}
+      <Text accessible={false}>⚠ </Text>{children}
     </Text>
   );
 }

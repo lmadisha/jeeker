@@ -1,4 +1,4 @@
-import type { MeResponse, UserType } from '@jeeker/shared';
+import type { Category, Job, JobInput, MeResponse, UserType } from '@jeeker/shared';
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
@@ -106,5 +106,24 @@ export async function updateDetails(
     '/v1/me',
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
     { first_name: details.firstName, surname: details.surname, date_of_birth: details.dateOfBirth },
+  );
+}
+
+/** GET /v1/categories: the active categories, for step 1 of C-02. */
+export async function listCategories(options: ClientOptions): Promise<Category[]> {
+  const token = await options.getToken();
+  const result = await call<{ categories: Category[] }>(options, 'GET', '/v1/categories', token ? { Authorization: `Bearer ${token}` } : {});
+  return result.categories;
+}
+
+/** POST /v1/jobs (C-02). Pass the same key when retrying the same job, and a new one for changed details. */
+export async function postJob(options: ClientOptions, job: JobInput, idempotencyKey: string): Promise<Job> {
+  const token = await options.getToken();
+  return call<Job>(
+    options,
+    'POST',
+    '/v1/jobs',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    job,
   );
 }

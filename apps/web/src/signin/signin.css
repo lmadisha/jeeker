@@ -16,3 +16,13 @@
 .jk-btn-primary:not(:disabled):hover {
   background-color: var(--jk-action-hover) !important;
 }
+
+.jk-field:focus-within,
+.jk-field-trigger:focus-visible {
+  outline: 2px solid var(--jk-focus);
+  outline-offset: -2px;
+}
+
+.jk-btn-secondary:not(:disabled):hover {
+  background-color: var(--jk-secondary-hover) !important;
+}

@@ -8,6 +8,9 @@ import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createAuthRoutes, handleGetMe, handlePatchMe, handlePostRoles, type MeDeps } from './accounts/routes';
 import type { UserRepository } from './accounts/user.repository';
+import type { JobRepository } from './jobs/job.repository';
+import { JobService } from './jobs/job.service';
+import { createJobRoutes } from './jobs/routes';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
@@ -53,17 +56,19 @@ export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
   auth?: AuthAdapter;
   users?: UserRepository;
+  jobs?: JobRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Clock for the PIN resend wait. Tests only. */
   now?: () => number;
 }
 
-export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, now }: ApiServerOptions = {}) {
+export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOrigin, now }: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
   const replays: MeDeps['replays'] = new Map();
   const service = new AccountService(users, auth, now);
   const authRoutes = createAuthRoutes({ service });
+  const jobRoutes = createJobRoutes({ accounts: service, jobs: new JobService(jobs), now });
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
@@ -121,6 +126,19 @@ export function createApiHandler({ paymentProvider, auth, users, allowedOrigin, 
       }
       void handlePostRoles(request, response, { service, replays }).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not change the account.');
+      });
+      return;
+    }
+
+    if (path === '/v1/categories' || path === '/v1/jobs') {
+      const get = path === '/v1/categories';
+      if (request.method !== (get ? 'GET' : 'POST')) {
+        response.setHeader('Allow', get ? 'GET' : 'POST');
+        sendError(response, 405, 'method_not_allowed', `Use ${get ? 'GET' : 'POST'} for ${path}.`);
+        return;
+      }
+      void (get ? jobRoutes.categories : jobRoutes.post)(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load jobs.');
       });
       return;
     }

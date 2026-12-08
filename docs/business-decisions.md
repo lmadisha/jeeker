@@ -8,6 +8,22 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Reusable form controls for posting jobs
+
+C-02 previously used device-specific date and time inputs and text fields for amounts and counts. Web and mobile now share the calendar and half-hour slot rules and each app draws its own controls. Later screens can reuse those controls. The job payload and payment calculation stay the same. The product limit for workers per job is still open. See [decisions.md](decisions.md) for the stepper’s technical ceiling.
+
+---
+
+## 2026-12-08 — Clients can post a job
+
+**Had:** a post-a-job screen (C-02) on paper and a jobs table with no way in.
+**Have:** a verified client picks a category, describes the job with a start time and place, sets a price and the number of workers, sees the 15% fee and the total, and posts. Jobs in an "Other" or risky category go to review first and the client is told so. Everything else is open to workers straight away. The fee is one setting and one calculation shared by the apps and the server, always in whole cents, halves rounded up.
+**Why:** FR-05 is the start of the marketplace: nothing else (applying, hiring, paying) can be built or shown without posted jobs.
+**Cost:** the job place comes only from the phone or browser location, because no address-lookup service is chosen. Workers are not told about new jobs and admins are not told about held ones yet (notifications are not built). Retries are protected by an in-memory store that resets when the API restarts. **Saved:** one fee calculation for every screen, and no change to the database or its safety rules.
+**Open:** a keyword check on job text (not decided), an address-lookup provider, and a database-backed retry store before more than one API server runs.
+
+---
+
 ## 2026-12-08 — Every pull request shows the feature working
 
 **Had:** a pull request was ready once its automated tests, type checks and lint passed and a reviewer read the code. Nobody had to open the app. Several sign-up screens (sign-in, role choice, basic details) were merged that way and have still never been seen on a phone or in a browser.
