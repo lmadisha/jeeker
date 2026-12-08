@@ -15,6 +15,8 @@ Actions so every pull request has the same lint, type and test checks. One job
 shares the dependency install across all three steps. The repository owner must
 enable the required check before GitHub enforces it. See the
 [CI setup](../.github/workflows/README.md).
+---
+
 ## 2026-12-08 — API container and liveness probe
 
 **Had** an esbuild command that produced a single API file for local use.
@@ -68,6 +70,8 @@ and checks the image locally.
 **Why:** a change is proven in `develop` and `staging` before users see it, and non-technical people can see what changed in each version.
 **Cost:** a `staging` branch and environment to run, one extra promotion PR per release, and release notes to write each time. **Saved:** fewer untested changes in production, no surprise releases.
 **Open:** GitHub branch protection is off (needs GitHub Pro or a public repo), and the hooks can be bypassed with `--no-verify`. Someone must own writing the plain-language notes.
+
+---
 
 ## 2026-11-15 — Adopt the lifeguard-app git workflow
 
