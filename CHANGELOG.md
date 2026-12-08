@@ -7,6 +7,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- Startup loading screen: native splash then the animated logo on mobile (`apps/mobile/src/StartupScreen.tsx`) and an SVG plus CSS version on web, with light, dark and reduced-motion variants (#168).
 - `.github/workflows/ci.yml`: the `PR checks` job runs lint, typecheck and tests on every pull request into `develop`, `staging` and `main` (#44).
 - `apps/api/src/server.ts`, `apps/api/Dockerfile`, `.dockerignore`: `GET /health` liveness route and a container image that runs only the bundled file (#43).
 - Token-only sample screens in mobile, web and admin following the system light or dark setting, a lint rule against raw hex colours in apps, and the contrast check as a test (#51).

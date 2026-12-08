@@ -8,6 +8,18 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Branded startup on mobile and web
+
+The starter apps now show the Jeeker mark during startup (issue #168).
+Mobile hands over from a static native splash and web serves the mark in
+the initial HTML. Each app removes it when the starter is ready and uses
+a still mark when the system requests reduced motion. Mobile adds Expo
+SplashScreen and React Native SVG. The development team will check the
+native handoff and animation on an entry-level Android release build.
+See the [brand files](brand/README.md#startup-mark).
+
+---
+
 ## 2026-12-08 — Automated pull request checks
 
 The workspace checks previously ran locally. Issue #44 runs them on GitHub

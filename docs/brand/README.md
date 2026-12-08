@@ -18,8 +18,16 @@ Before these are used in a release:
 
 - The wordmark in the lockup files is live text in Bricolage Grotesque 800. It only looks right where that font is installed. Convert it to outlines in a vector editor.
 - The mark loses detail below about 24px. A simpler small-size version is still needed for the favicon and notification icon.
-- App icon and splash sizes are generated in sprint 0 and live in `apps/mobile/assets/`.
-- The wink videos are references only. The loading screen is rebuilt from the vector mark (issue #168).
 - As of 2026-11-18, `logo-error.svg` has been checked in Chrome only: light, dark, reduced motion, and used as `<img>`. Check it in Safari and Firefox.
 
 Slogan (work in progress): "Seek. Job. Work."
+
+## Startup mark
+
+The native app icon and the light and dark splash PNGs in
+`apps/mobile/assets/` come from the vector marks. The animated mark is
+rebuilt from the same geometry on mobile and web (issue #168). Mobile
+keeps the native splash until the React root lays out and removes the
+animated mark at the first screen layout. Web shows the mark in the
+initial HTML and removes it at hydration. Both use a still mark when
+reduced motion is enabled.

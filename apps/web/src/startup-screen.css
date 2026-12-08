@@ -1,0 +1,48 @@
+.startup-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+
+.startup-zoom {
+  opacity: 0;
+}
+
+@media (scripting: none) {
+  .startup-screen {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .startup-wink {
+    animation: startup-wink var(--startup-duration) linear infinite;
+  }
+
+  .startup-lens {
+    animation: startup-lens var(--startup-duration) linear infinite;
+  }
+
+  .startup-zoom {
+    animation: startup-zoom var(--startup-duration) linear infinite;
+  }
+}
+
+@keyframes startup-wink {
+  0%, 7%, 19%, 42%, 57%, 100% { opacity: 1; }
+  12%, 49% { opacity: 0; }
+}
+
+@keyframes startup-lens {
+  0%, 19%, 100% { transform: translate(0, 0); }
+  43%, 57% { transform: translate(-23px, -38px); }
+  81% { transform: translate(3px, 4px); }
+  90% { transform: translate(-1px, -2px); }
+}
+
+@keyframes startup-zoom {
+  0%, 35%, 66%, 100% { opacity: 0; }
+  43%, 57% { opacity: 1; }
+}

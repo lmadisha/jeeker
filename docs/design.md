@@ -331,8 +331,8 @@ At most one shadowed element is on screen at a time.
 
 ## 6. Motion
 
-Motion answers what the user just did. Nothing moves on its own, with one
-exception: the blue moment.
+Motion usually answers what the user just did. The blue moment and the
+startup mark also move on their own.
 
 | Token | Duration | Use |
 | --- | --- | --- |
@@ -340,6 +340,7 @@ exception: the blue moment.
 | `motion.fast` | 150 ms | Chips, toggles, tab changes |
 | `motion.base` | 220 ms | Sheets, screen transitions |
 | `motion.slow` | 320 ms | The blue moment |
+| `motion.startup` | 1,280 ms | One startup mark cycle |
 
 - Easing in: `cubic-bezier(0.2, 0, 0, 1)`. Easing out: `cubic-bezier(0.4, 0, 1, 1)`.
 - The swipe card follows the finger with a spring. Starting values: stiffness 180,
@@ -350,7 +351,8 @@ exception: the blue moment.
   with `action` from the button outward, and the headline appears in `display`
   white text. It lasts under one second and is the only full-colour screen in the app.
 - Animate only position, scale and opacity. Never animate blur, shadow or layout size.
-- When the phone's "reduce motion" setting is on, replace movement with a 150 ms fade.
+- When reduced motion is on, show the still startup mark. Replace other
+  movement with a 150 ms fade.
 
 ---
 

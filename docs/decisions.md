@@ -43,6 +43,8 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | The #51 starters select semantic colours with React Native appearance on mobile and CSS `light-dark()` on web and admin. Use the web display font stack and system fonts on native and admin. Check app hex literals in ESLint and run contrast in Vitest | Follow system appearance from first paint and verify both palettes with the existing workspace checks. Samples can render without loading fonts |
 | 2026-12-08 | Issue #52 keys payments by booking reference and requires a separate idempotency key for each write. Message verification returns a typed charge event or failure. The fake uses operation-scoped retries and a simulated hold balance. | The API can test checkout, settlement and message verification without a provider or a new schema field. |
 
+| 2026-12-08 | Issue #168 uses the first screen layout as mobile readiness and hydration as web readiness. Expo SplashScreen owns the native stage, and React Native Animated and CSS keyframes run the vector mark at startup. | The starter has no font or data requests to wait for. The loading mark clears at readiness and can animate without JavaScript per frame. |
+
 ## Open
 
 | Question | Notes |
