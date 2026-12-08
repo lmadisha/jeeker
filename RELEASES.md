@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- The API can now receive a payment provider message and check its signature; it does not act on it yet (#54).
 - A fresh local database can be seeded with fake data, and the API uses types generated from the real schema (#50).
 - Every pull request now runs lint, typecheck and tests in GitHub Actions (#44).
 - The API builds into one file and runs in a Node 22 container as a non-root user; `GET /health` answers 200 (#43).
