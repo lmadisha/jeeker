@@ -144,7 +144,7 @@ banner. They are never used for layout, decoration or badges.
 
 Body text needs 4.5:1. Large text and the edges of controls need 3:1.
 
-The ratios are not listed here, because a table goes stale. Run the check:
+The contrast check runs in `pnpm test`. To run it on its own:
 
 ```
 node --experimental-strip-types packages/design-tokens/src/contrast.check.ts
@@ -491,13 +491,17 @@ on top. The live versions are on the design system canvas.
 
 ## 11. Tokens in code
 
-The tokens are in `packages/design-tokens/src/tokens.ts`: `palette`, `light`,
-`dark`, `space`, `radius`, `fontFamily`, `type`, `size`, `breakpoint`, `motion`
-and `shadow`. Import from there. Do not copy values into an app.
+Import from `@jeeker/design-tokens`. The package exports `palette`, `light`,
+`dark`, `themes`, `space`, `radius`, `fontFamily`, `type`, `size`,
+`breakpoint`, `motion` and `shadow`. Both themes share the typography,
+spacing and radius scales. Lint rejects raw hex colours in script and
+template literals under `apps/*/src` and `apps/*/app`.
 
-The web expression of the same tokens (CSS variables plus the control styles)
-is `jeeker.css` on the design system canvas. It moves into
-`packages/design-tokens` when the web app is scaffolded.
+The mobile starter selects its palette with React Native's `useColorScheme`.
+The web and admin starters use CSS `light-dark()` with the browser's colour
+scheme. The web starter references the display font stack. The native and
+admin starters use their system fonts. The samples ship without font assets.
+The design system canvas uses `jeeker.css` for its CSS variables and controls.
 
 ---
 

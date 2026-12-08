@@ -203,7 +203,7 @@ packages/
 ├── api-client/
 │   └── src/                     One method per endpoint, adds the token and the Idempotency-Key
 ├── design-tokens/
-│   └── src/                     tokens.ts (every token, one file) and contrast.check.ts
+│   └── src/                     tokens.ts, contrast.check.ts and contrast.test.ts
 ├── i18n/
 │   └── src/                     en.json and the lookup helper
 └── payments/
