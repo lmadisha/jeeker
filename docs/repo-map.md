@@ -48,6 +48,7 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - `packages/payments` is server-only. The fake provider is available to tests via `@jeeker/payments/testing`.
 - Only `apps/api` connects to the database, file storage and outside services, and only it holds secrets.
 - Outside services sit behind adapters in `apps/api/src/adapters/`, so a provider can be swapped without touching the business rules.
+- API code is grouped by feature: `apps/api/src/<feature>/` holds `<feature>.service.ts` (business rules), `<thing>.repository.ts` (interface and Postgres version), `<thing>.repository.fake.ts`, `routes.ts` (thin: parse, `can()`, service, send) and their tests. The first is `src/accounts/`. A new feature, such as jobs (#73), starts as `src/jobs/` in the same shape. `db.ts`, `http.ts` and `adapters/` stay at `src/`. Rules with no dependencies (age, validation, permissions) are plain functions in `packages/shared`.
 
 The API image recipe is in `apps/api/Dockerfile` and builds from the repository
 root. The runtime stage copies the single esbuild bundle. See the
@@ -62,7 +63,7 @@ root. The runtime stage copies the single esbuild bundle. See the
 | A reusable button, field or card | `src/components/` in the app. Mobile and web each have their own | Nothing |
 | A colour, size or font | `packages/design-tokens` | `docs/design.md` |
 | User-facing text | `packages/i18n/en.json` | Nothing |
-| An endpoint | `apps/api/src/routes/<area>.ts`, logic in `apps/api/src/services/`, client method in `packages/api-client` | `docs/api.md` |
+| An endpoint | `apps/api/src/<feature>/routes.ts`, logic in `<feature>.service.ts`, client method in `packages/api-client` | `docs/api.md` |
 | A business rule about money or hiring | `apps/api/src/services/` | `docs/pseudocode.md`, `docs/decisions.md` |
 | A permission | `packages/shared/src/permissions/matrix.ts` | `docs/permissions.md` |
 | A fee rate or policy number | `packages/shared/src/constants/` | `docs/decisions.md` |

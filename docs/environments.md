@@ -29,11 +29,15 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | Where | Name | Used for |
 | --- | --- | --- |
 | GitHub secret (environment `test`) | `TEST_DATABASE_URL_MIGRATOR` | Full connection URL for `jeeker_migrator`, with `sslmode=require`. Read by dbmate only |
-| Vercel, API project | `DATABASE_URL` | Connection as `jeeker_app`. Not read by the code yet |
+| Vercel, API project | `DATABASE_URL` | Connection as `jeeker_app` (never the migrator). When set, `index.ts`, `vercel.ts` and `dev.ts` store accounts in PostgreSQL; unset, production has no accounts and `dev.ts` uses the in-memory fake. Sign-in still returns `503` until a provider is chosen (#61) |
 | Vercel, API project | `PAYMENT_WEBHOOK_SECRET` | Reserved until the payment provider is chosen |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.
+
+## Local and CI
+
+`pnpm --filter api dev` reads `DATABASE_URL`: set it to the `jeeker_app` login of the local database to use PostgreSQL with the fake sign-in. The repository integration tests (`pnpm test apps/api/src/repositories`) run only when `TEST_APP_DATABASE_URL` is set to that same login; each test rolls back. The CI `Database checks` job sets it after the migrations.
 
 ## Not verified
 

@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto';
+
+import { Client } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+
+import { createDb, sanitize, type Db } from '../db';
+import { PostgresUserRepository } from './user.repository.postgres';
+
+// Needs a migrated database and the jeeker_app login. Skipped when the variable is not set.
+const url = process.env.TEST_APP_DATABASE_URL;
+
+describe.skipIf(!url)('PostgresUserRepository (jeeker_app, row-level security on)', () => {
+  const client = new Client({ connectionString: url });
+  // Everything runs in one outer transaction that is rolled back, so no row is left behind.
+  // Each helper call is a savepoint with the same settings as the real db.ts.
+  const db: Db = {
+    asUser: (userId, fn) => scoped(userId, 'off', fn),
+    asSystem: (fn) => scoped('', 'on', fn),
+  };
+  async function scoped<T>(userId: string, system: 'on' | 'off', fn: (tx: Client) => Promise<T>) {
+    await client.query('savepoint t');
+    try {
+      await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [userId, system]);
+      const result = await fn(client);
+      await client.query('release savepoint t');
+      return result;
+    } catch (error) {
+      await client.query('rollback to savepoint t');
+      throw sanitize(error);
+    }
+  }
+  const repo = new PostgresUserRepository(db);
+  const phone = () => `+2782${Math.floor(1_000_000 + Math.random() * 8_999_999)}`;
+
+  beforeAll(() => client.connect());
+  afterAll(() => client.end());
+  beforeEach(() => client.query('begin'));
+  afterEach(() => client.query('rollback'));
+
+  test('creates an account by phone, with no type and no details, and finds it again', async () => {
+    const p = phone();
+    const created = await repo.findOrCreateByPhone(p);
+    expect(created).toMatchObject({ types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false });
+
+    expect((await repo.findOrCreateByPhone(p)).id).toBe(created.id);
+    expect(await repo.findByPhone(p)).toEqual(created);
+    expect(await repo.findById(created.id)).toEqual(created);
+    expect(await repo.findByPhone(phone())).toBeNull();
+  });
+
+  test('updateTypes replaces the types', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    expect((await repo.updateTypes(id, ['client', 'worker']))?.types).toEqual(['client', 'worker']);
+    expect((await repo.updateTypes(id, ['worker']))?.types).toEqual(['worker']);
+    expect((await repo.findById(id))?.types).toEqual(['worker']);
+  });
+
+  test('updateDetails sets detailsComplete and keeps the date of birth out of the account', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    const updated = await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' });
+    expect(updated).toMatchObject({ detailsComplete: true });
+    expect(JSON.stringify(updated)).not.toContain('2000');
+    expect((await repo.findById(id))?.detailsComplete).toBe(true);
+  });
+
+  test('the date of birth is set once: names may change, another date is locked, the same date is a no-op', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' });
+
+    expect(await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '1999-01-01' })).toBe('dob_locked');
+    const same = await repo.updateDetails(id, { firstName: 'Thandiwe', surname: 'Tester', dateOfBirth: '2000-05-17' });
+    expect(same).toMatchObject({ id, detailsComplete: true });
+    const names = await db.asSystem((tx) => tx.query('select first_name, surname from users where id = $1', [id]));
+    expect(names.rows[0]).toEqual({ first_name: 'Thandiwe', surname: 'Tester' });
+    const dob = await db.asSystem((tx) => tx.query('select date_of_birth::text as dob from public.user_private_fields($1)', [id]));
+    expect(dob.rows[0]).toEqual({ dob: '2000-05-17' });
+  });
+
+  test('database errors carry a code and constraint but no phone, name or date of birth', async () => {
+    const p = phone();
+    const { id } = await repo.findOrCreateByPhone(p);
+    const failures = [
+      db.asSystem((tx) => tx.query('insert into users (phone) values ($1)', [p])),
+      db.asSystem((tx) => tx.query("update users set first_name = 'Zanele' where id = $1", [id])),
+    ];
+    for (const failure of failures) {
+      const error = (await failure.then(
+        () => null,
+        (e: Error) => e,
+      ))!;
+      expect(error).toMatchObject({ name: 'DbError' });
+      expect(JSON.stringify([error.message, error.stack, Object.values(error)])).not.toMatch(/Zanele|\+2782|1990|2000/);
+    }
+  });
+
+  test('updates for an unknown id return null', async () => {
+    const id = randomUUID();
+    expect(await repo.updateDetails(id, { firstName: 'A', surname: 'B', dateOfBirth: '2000-01-01' })).toBeNull();
+    expect(await repo.updateTypes(id, ['client'])).toBeNull();
+    expect(await repo.findById(id)).toBeNull();
+  });
+
+  test('hasPayoutAccount reports only whether a payout exists', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    await db.asSystem((tx) => tx.query("update users set payout_recipient = 'token' where id = $1", [id]));
+    const account = await repo.findById(id);
+    expect(account?.hasPayoutAccount).toBe(true);
+    expect(JSON.stringify(account)).not.toContain('token');
+  });
+
+  test('row-level security: user A cannot update or read the private fields of user B', async () => {
+    const a = await repo.findOrCreateByPhone(phone());
+    const b = await repo.findOrCreateByPhone(phone());
+    await repo.updateDetails(b.id, { firstName: 'Bee', surname: 'Test', dateOfBirth: '1999-01-01' });
+
+    const changed = await db.asUser(a.id, (tx) => tx.query("update users set is_client = true where id = $1", [b.id]));
+    expect(changed.rowCount).toBe(0);
+    expect((await repo.findById(b.id))?.types).toEqual([]);
+
+    await expect(db.asUser(a.id, (tx) => tx.query('select date_of_birth from users where id = $1', [b.id]))).rejects.toMatchObject({ code: '42501' });
+    // A's view of the private fields is A's own: no details yet, so nothing from B.
+    const own = await db.asUser(a.id, (tx) => tx.query('select date_of_birth from public.current_user_private_fields()'));
+    expect(own.rows).toEqual([{ date_of_birth: null }]);
+  });
+
+  test('a user cannot create accounts or set their own date of birth', async () => {
+    const a = await repo.findOrCreateByPhone(phone());
+    await expect(db.asUser(a.id, (tx) => tx.query('insert into users (phone) values ($1)', [phone()]))).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      db.asUser(a.id, (tx) => tx.query("update users set first_name = 'X', surname = 'Y', date_of_birth = '2000-01-01' where id = $1", [a.id])),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  test('createDb sets the request context per transaction and clears it afterwards', async () => {
+    const real = createDb(url!);
+    const settings = "select current_setting('app.user_id', true) as u, current_setting('app.system', true) as s";
+    const id = randomUUID();
+    try {
+      expect((await real.asUser(id, (tx) => tx.query(settings))).rows[0]).toEqual({ u: id, s: 'off' });
+      expect((await real.asSystem((tx) => tx.query(settings))).rows[0]).toEqual({ u: '', s: 'on' });
+      await expect(real.asUser(id, () => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+      expect((await real.asUser(id, (tx) => tx.query('select 1 as ok'))).rows[0]).toEqual({ ok: 1 });
+    } finally {
+      await real.end();
+    }
+  });
+});

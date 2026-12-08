@@ -4,8 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
-import { InMemoryUserRepository } from '../repositories/users.fake';
-import type { UserAccount } from '../repositories/users';
+import { InMemoryUserRepository } from './user.repository.fake';
+import type { UserAccount } from './user.repository';
 import { createApiServer, type ApiServerOptions } from '../server';
 
 const verifiedBoth: UserAccount = {
@@ -240,6 +240,17 @@ describe('PATCH /v1/me', () => {
     expect(options.users.details.get('u5')).toEqual({ firstName: 'Thandi', surname: 'Nkosi', dateOfBirth: '2000-05-17' });
     expect((await get(options, 't5')).body).toMatchObject({ details_complete: true });
     expect(JSON.stringify(body)).not.toMatch(/Thandi|2000-05-17/);
+  });
+
+  test('the date of birth is set once: another date is 422 locked, the same date only updates names', async () => {
+    const options = withClock();
+    await patch(options, 't5', valid);
+    const locked = await patch(options, 't5', { ...valid, date_of_birth: '1999-01-01' });
+    expect(locked.status).toBe(422);
+    expect(locked.body.error).toMatchObject({ code: 'validation_failed', details: { field: 'date_of_birth', reason: 'locked' } });
+    expect(locked.text).not.toMatch(/1999|2000-05-17/);
+    expect((await patch(options, 't5', { ...valid, first_name: 'Thandiwe' })).status).toBe(200);
+    expect(options.users.details.get('u5')).toMatchObject({ firstName: 'Thandiwe', dateOfBirth: '2000-05-17' });
   });
 
   test('exactly 18 today is allowed, 17 years and 364 days is not', async () => {

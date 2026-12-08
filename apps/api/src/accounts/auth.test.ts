@@ -5,7 +5,7 @@ import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
-import { InMemoryUserRepository } from '../repositories/users.fake';
+import { InMemoryUserRepository } from './user.repository.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
 
 const PIN = '424242';

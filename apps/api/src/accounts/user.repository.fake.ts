@@ -1,6 +1,6 @@
 import type { UserType } from '@jeeker/shared';
 
-import type { UserAccount, UserDetails, UserRepository } from './users';
+import type { UserAccount, UserDetails, UserRepository } from './user.repository';
 
 /** Fake for tests and local development. Never imported by the production entry. */
 export class InMemoryUserRepository implements UserRepository {
@@ -21,18 +21,23 @@ export class InMemoryUserRepository implements UserRepository {
 
   async updateDetails(id: string, details: UserDetails) {
     const user = await this.findById(id);
-    if (user) {
-      this.details.set(id, details);
-      user.detailsComplete = true;
-    }
+    if (!user) return null;
+    const saved = this.details.get(id);
+    if (saved && saved.dateOfBirth !== details.dateOfBirth) return 'dob_locked' as const;
+    this.details.set(id, details);
+    user.detailsComplete = true;
     return user;
   }
 
-  /** The fake uses the provider id as the account id. The Postgres version maps it through a column. */
-  async findOrCreateByProvider(providerUserId: string) {
-    let user = await this.findById(providerUserId);
+  /** The fake uses the phone as the account id. The Postgres version looks it up in users.phone. */
+  findByPhone(phone: string) {
+    return this.findById(phone);
+  }
+
+  async findOrCreateByPhone(phone: string) {
+    let user = await this.findById(phone);
     if (!user) {
-      user = { id: providerUserId, types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
+      user = { id: phone, types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
       this.users.push(user);
     }
     return user;
