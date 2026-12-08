@@ -1,3 +1,4 @@
+import { localDateValue } from './calendar';
 import { FEE_RATE_BPS, JOB_CURRENCY, MAX_JOB_PRICE_CENTS } from './constants';
 
 /** The fee the client pays on top of the price, in whole cents. Integer maths only; halves round up. */
@@ -68,6 +69,19 @@ export type JobUpdate = Partial<Pick<JobInput,
 
 export type JobSummary = Pick<Job, 'id' | 'title' | 'starts_at' | 'price_cents' | 'currency' | 'status'>;
 
+/** A worker's open job result, with distance rounded to the nearest 100 metres. */
+export type OpenJob = Pick<Job, 'id' | 'category_id' | 'title' | 'description' | 'starts_at'
+  | 'price_cents' | 'currency' | 'workers_needed'> & {
+  category_name: string;
+  urgent: boolean;
+  distance_m: number;
+};
+
+export interface OpenJobsPage {
+  jobs: OpenJob[];
+  next_cursor: string | null;
+}
+
 export interface JobDetail extends Job {
   applicant_count: number;
   has_booking: boolean;
@@ -79,6 +93,10 @@ export function jobLocalTime(instant: string): string {
   const date = new Date(instant);
   const pad = (part: number) => String(part).padStart(2, '0');
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function formatJobStart(start: string): string {
+  return `${localDateValue(new Date(start))} ${jobLocalTime(start)}`;
 }
 
 export function jobEditChanges(job: Job, input: JobInput): JobUpdate {

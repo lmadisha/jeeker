@@ -1,8 +1,6 @@
 # Jeeker: API contract
 
-> **Needs an update before sprint 1.** This tab was written when the database was Supabase. The database is now plain PostgreSQL that only the API talks to (see `decisions.md`). So the Supabase token in the conventions, the sentence saying the app reads the database directly, and the whole "Straight to Supabase" section no longer hold. Browsing jobs, reading profiles, chat, uploads, push registration, blocking and sign-in each need an API endpoint or a provider adapter instead. The 37 endpoints below are unchanged, plus `GET /v1/categories` (added for #73).
-
-This contract lists 37 product endpoints. The API handles every action that moves money, changes a hire or calls the AI model, and the app does everything else straight against Supabase.
+Only the API connects to PostgreSQL. Web and mobile use API endpoints for database access and use provider adapters for external services. See [decisions.md](decisions.md) for the architecture.
 
 ## Service health
 
@@ -13,16 +11,16 @@ database or external services.
 
 ## Conventions
 
-Product API requests carry the user's Supabase token, and requests that create something or move money carry a retry key.
+Product API requests carry the session token returned by sign-in, and requests that create something or move money carry a retry key.
 
 | Topic | Rule |
 | --- | --- |
 | Base path | `/v1`, JSON over HTTPS |
-| Who is calling | `Authorization: Bearer <Supabase access token>`. The API reads the user id from the token and never from the request body |
+| Who is calling | `Authorization: Bearer <session token>`. The API reads the user id from the token and never from the request body |
 | Safe retries | `Idempotency-Key: <uuid>` on every `POST` except the [payment webhook](#payment-webhook). The same key returns the first response again, so a retry on a weak connection cannot apply, hire or pay twice |
 | Money | Whole cents plus a currency code, as in the database |
 | Time | ISO 8601 in UTC |
-| Paging | `?cursor=` and `?limit=`, 20 by default and 50 at most |
+| Paging | `?cursor=` and `?limit=`, 20 by default and 100 at most |
 | Errors | An HTTP status plus one JSON shape, shown below |
 
 ```json
@@ -55,13 +53,14 @@ Two endpoints sign a user in with a phone number and a one-time PIN (FR-01, S-02
 
 ## Jobs and applying
 
-Nine endpoints cover a job from posting to a shortlist. Browsing jobs is not here, because the app reads open jobs straight from Supabase.
+These endpoints cover job discovery, posting and applications.
 
 | Endpoint | Who | What it does | Requirement |
 | --- | --- | --- | --- |
 | `GET /v1/categories` | Any signed-in user | Lists the active categories (`id`, `name`, `needs_review`) for step 1 of C-02 | FR-05 |
 | `POST /v1/jobs` | Client | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review`. See [posting a job](#posting-a-job) | FR-05, FR-09 |
 | `GET /v1/jobs` | Client | Lists the client's own jobs, newest first | FR-05 |
+| `GET /v1/jobs/open` | Worker | Lists open jobs by urgency and distance. See [browsing open jobs](#browsing-open-jobs) | FR-06 |
 | `GET /v1/jobs/{id}` | Client | Gets the client's job, including its applicant count | FR-05 |
 | `PATCH /v1/jobs/{id}` | Client | Edits an open job or a job in review with zero bookings | FR-05 |
 | `POST /v1/jobs/{id}/cancel` | Client | Cancels an open job with zero bookings | FR-05, FR-17 |
@@ -105,6 +104,16 @@ Idempotency-Key: 0b9d6c1e-...
 - **Retries:** the same `Idempotency-Key` and body returns the first `201` again with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`. Keys are per user.
 - **Privacy:** the response is the client's own job and includes the address. The API never logs the address or description.
 - **No job repository** (production until the database is wired) returns `503 jobs_unavailable`.
+
+### Browsing open jobs
+
+`GET /v1/jobs/open?lat=&lng=&q=&cursor=&limit=` serves W-02 and requires `jobs.browse`. Sign-in and permission checks run before query validation. This read requires no idempotency key.
+
+- `lat` and `lng` are required finite numbers in −90 to 90 and −180 to 180, respectively. `q` is optional and matches a case-insensitive literal substring in the title or description. The API trims it, allows up to 100 characters and treats a blank query as no search.
+- `limit` is a whole number from 1 to 100 and defaults to 20. Invalid inputs return `422 validation_failed` with the field name in `details.field`. The API does not echo the value.
+- Only future open jobs from other clients appear. Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. There is no radius cap in this release.
+- The response is `{ jobs: [...], next_cursor: string | null }`. Each job includes `id`, `category_id`, `category_name`, `title`, `description`, `starts_at`, `price_cents`, `currency`, `workers_needed`, `urgent` and `distance_m` rounded to the nearest 100 metres. Only the API talks to the database. Its projection leaves out the address, coordinates and client ID.
+- Send `next_cursor` unchanged with the same location and search to fetch another page. A null cursor means the end. The cursor is opaque; it carries only the distance rounded to 100 m, never the exact one. A job that crosses the 24-hour threshold between requests may appear twice or be skipped.
 
 ### Managing your jobs
 
@@ -359,20 +368,5 @@ The app must handle 15 error codes. Four of the five codes with status 409 mean 
 | permission_denied | 403 | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 
 A failed card payment is not an API error. The provider's page shows it, and the booking lapses when its payment window ends.
-
-## Straight to Supabase
-
-Reading, chatting and uploading skip the API, which saves a network hop on slow connections and keeps the API small.
-
-| What the app does | How |
-| --- | --- |
-| Sign in with a phone number and one-time PIN | The [sign-in endpoints](#sign-in), behind the sign-in adapter |
-| Browse and filter open jobs by distance, category and date | A database function over a view that leaves out the address |
-| Read profiles, offerings and published reviews | Views that expose only the public columns |
-| List the user's own applications and bookings | The tables, under row-level security |
-| Chat | The `messages` table with Supabase Realtime |
-| Upload photos, clips, certificates and ID documents | Supabase Storage, then a row in the matching table |
-| Edit the user's own profile and offerings | The tables, with column privileges that block the derived numbers and the verification flags |
-| Block a user, or register a phone for push | The `blocks` and `device_tokens` tables |
 
 **Not specified yet:** rescheduling a booking, hiring several workers on one job, instant booking and rehiring a past worker. Each needs its own endpoints, and rescheduling also needs two new booking columns.

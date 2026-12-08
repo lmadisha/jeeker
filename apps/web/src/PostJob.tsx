@@ -19,6 +19,7 @@ import { NumberField } from './components/NumberField';
 import { Stepper } from './components/Stepper';
 import { TimeField } from './components/TimeField';
 import { apiBaseUrl } from './config';
+import { getDeviceLocation } from './location';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Field, Screen, text, TextArea, Title } from './signin/ui';
 
@@ -180,14 +181,11 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
 
   const locate = () => {
     setLocating('busy');
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        edit({ lat: p.coords.latitude, lng: p.coords.longitude });
-        setLocating('idle');
-      },
-      () => setLocating('denied'),
-      { enableHighAccuracy: false, timeout: 15000 },
-    );
+    getDeviceLocation((location) => {
+      if (!location) return setLocating('denied');
+      edit(location);
+      setLocating('idle');
+    });
   };
 
   const input: JobInput | null = startsAt && cents !== null && workers !== null && draft.lat !== undefined && draft.lng !== undefined ? {

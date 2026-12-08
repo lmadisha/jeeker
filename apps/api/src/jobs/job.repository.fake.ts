@@ -1,13 +1,24 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Category, Job, JobUpdate } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobUpdate, type OpenJob } from '@jeeker/shared';
 
-import type { JobMutation, JobRepository, NewJob } from './job.repository';
+import type { JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobsQuery } from './job.repository';
 
 function publicJob(row: Job & { client_id: string }): Job {
   const job: Job & { client_id?: string } = { ...row };
   delete job.client_id;
   return job;
+}
+
+const compare = (a: OpenJobCursor, b: OpenJobCursor) =>
+  Number(b.urgent) - Number(a.urgent) || a.distance_m - b.distance_m || a.id.localeCompare(b.id);
+
+function distanceMetres(a: Job['location'], b: Job['location']) {
+  // Spherical approximation for test and local fixtures. Production uses the PostGIS spheroid.
+  const radians = Math.PI / 180;
+  const h = Math.sin((a.lat - b.lat) * radians / 2) ** 2
+    + Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin((a.lng - b.lng) * radians / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(Math.min(1, h)));
 }
 
 /** Fake for tests and local development without a database. Never imported by the production entry. */
@@ -32,6 +43,22 @@ export class InMemoryJobRepository implements JobRepository {
     const saved = { ...job, id: randomUUID(), created_at: new Date().toISOString(), client_id: clientId };
     this.jobs.push(saved);
     return { ...job, id: saved.id, created_at: saved.created_at };
+  }
+
+  async listOpen(userId: string, { lat, lng, q, cursor, limit, now }: OpenJobsQuery) {
+    const matches = q.toLowerCase();
+    return this.jobs
+      .filter((job) => job.status === 'open' && job.client_id !== userId && Date.parse(job.starts_at) > now
+        && (job.title.toLowerCase().includes(matches) || job.description.toLowerCase().includes(matches)))
+      .map(({ id, category_id, title, description, starts_at, price_cents, currency, workers_needed, location }): OpenJob => ({
+        id, category_id, title, description, starts_at, price_cents, currency, workers_needed,
+        category_name: this.categories.find((category) => category.id === category_id)!.name,
+        urgent: Date.parse(starts_at) <= now + URGENT_WINDOW_MS,
+        distance_m: Math.round(distanceMetres(location, { lat, lng }) / 100) * 100,
+      }))
+      .filter((job) => !cursor || compare(job, cursor) > 0)
+      .sort(compare)
+      .slice(0, limit);
   }
 
   async listOwn(clientId: string) {

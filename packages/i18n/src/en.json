@@ -67,6 +67,19 @@
     "not_found": "Job not found.",
     "jobs_unavailable": "Jobs are not available right now. Try again later."
   },
+  "browseJobs": {
+    "title": "Browse jobs",
+    "locating": "Getting your location",
+    "loading": "Loading jobs",
+    "locationError": "We couldn't get your location. Allow location access and try again.",
+    "empty": "No open jobs near you",
+    "searchLabel": "Search by title or description",
+    "search": "Search",
+    "loadMore": "Load more",
+    "urgent": "Urgent",
+    "metres": "{distance} m",
+    "kilometres": "{distance} km"
+  },
   "myJobs": {
     "title": "My jobs",
     "detail": "Job details",

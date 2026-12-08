@@ -45,7 +45,7 @@ Registration, sign-in, token refresh, recovery and sign-out use Supabase Auth's 
 
 Every list accepts `limit` (default 20, maximum 100) and an opaque `cursor`. AI comparison accepts a smaller explicit batch described below. Invalid limits, unsupported filters and malformed cursors return `422`. A cursor is bound to the caller's authorised scope, filters and sort, and never grants access by itself. Apply authorisation and filters **before** the limit.
 
-Feed order is `(starts_at ASC, id ASC)`. Applications use `(submitted_at DESC, id DESC)`, bookings `(booked_at DESC, id DESC)`, queries `(opened_at DESC, id DESC)`, and messages/replies `(sent_at ASC, id ASC)`. Other lists use a documented stable ID tie-breaker. `next_cursor: null` means the end. Pagination reflects current records, so clients deduplicate by ID as live data changes. The API does not promise snapshot pagination or an exact total count.
+The [open-jobs feed](api.md#browsing-open-jobs) at `GET /v1/jobs/open` orders urgent jobs first, then nearest within each group, with job ID ascending as the tie-breaker. Applications use `(submitted_at DESC, id DESC)`, bookings `(booked_at DESC, id DESC)`, queries `(opened_at DESC, id DESC)`, and messages/replies `(sent_at ASC, id ASC)`. Other lists use a documented stable ID tie-breaker. `next_cursor: null` means the end. Pagination reflects current records, so clients deduplicate by ID as live data changes. The API does not promise snapshot pagination or an exact total count.
 
 ### Idempotency and concurrent actions
 
@@ -156,6 +156,7 @@ Private media stays in a private bucket. The upload intent fixes the object path
 | `GET /postings/{posting_id}` | Member or admin | — → member-visible Posting | No exact location or applicant details | B |
 | `GET /postings/{posting_id}/occurrences` | Member or admin | Pagination → Occurrence list | No cross-date booking data | B |
 | `GET /postings/{posting_id}/meeting-details` | Posting owner | — → `address`, `instructions` | Private owner read | B |
+| `GET /jobs/open` | Worker | `lat`, `lng`, optional `q` and pagination → open future jobs | Urgent first, then nearest. See [the implemented API contract](api.md#browsing-open-jobs) | B |
 | `GET /occurrences` | Worker | `city`, `category_id`, `starts_from`, `starts_before`, repeated `skill`, pagination → open future dates | Open capacity, safe approximate area only | B |
 | `GET /occurrences/{occurrence_id}` | Member or admin | — → Occurrence | Availability recomputed at read time | B |
 | `POST /occurrences/{occurrence_id}/close-intake` | Posting owner | `reason` → Occurrence; `200` | Close submitted applications, preserve existing bookings | B |

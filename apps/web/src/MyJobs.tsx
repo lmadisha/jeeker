@@ -3,7 +3,7 @@
 import { ApiError, cancelJob, getJob, listMyJobs, newIdempotencyKey, type ClientOptions } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import { formatMoney, jobLocalTime, localDateValue, type JobDetail, type JobSummary } from '@jeeker/shared';
+import { formatJobStart, formatMoney, type JobDetail, type JobSummary } from '@jeeker/shared';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -14,7 +14,6 @@ import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
 const t = en.myJobs;
 const groups = ['open', 'in_review', 'filled', 'completed'] as const;
-const when = (start: string) => `${localDateValue(new Date(start))} ${jobLocalTime(start)}`;
 const codeOf = (error: unknown) => error instanceof ApiError ? error.code : 'unknown';
 
 export function MyJobsView({ jobs, onOpen, onPost, onHome }: {
@@ -38,7 +37,7 @@ export function MyJobsView({ jobs, onOpen, onPost, onHome }: {
                   borderRadius: radius.md, backgroundColor: c('canvas'), color: c('text'),
                 }}>
                   <strong>{job.title}</strong>
-                  <time dateTime={job.starts_at} style={{ color: c('textSecondary') }}>{when(job.starts_at)}</time>
+                  <time dateTime={job.starts_at} style={{ color: c('textSecondary') }}>{formatJobStart(job.starts_at)}</time>
                   <span>{formatMoney(job.price_cents, job.currency)} · {t.statuses[job.status]}</span>
                 </button>
               </li>
@@ -61,7 +60,7 @@ export function JobDetailView({ job, onEdit, onCancel, cancelling }: {
       <Body>{t.statuses[job.status]}</Body>
       <Title>{job.title}</Title>
       <p style={{ ...text(type.bodyLg), margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{job.description}</p>
-      <Body>{when(job.starts_at)}</Body>
+      <Body>{formatJobStart(job.starts_at)}</Body>
       <Body>{job.address}</Body>
       <Body>{t.workers.replace('{count}', String(job.workers_needed))}</Body>
       <Body>{t.applicants.replace('{count}', String(job.applicant_count))}</Body>

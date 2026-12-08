@@ -8,6 +8,10 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Workers browse urgent jobs first (#75)
+
+W-02 now shows jobs starting within the next 24 hours first, with the closest jobs first inside each group. Workers can spot jobs they need to act on soon and compare how far they would travel. The API contract previously described direct database reads. Web and mobile use the API for browsing, and only the API connects to PostgreSQL. The feed leaves out the address. The first release uses the existing database and defers radius and other filters to #76.
+
 ## 2026-12-08 — Job changes stop once a booking exists (#74)
 
 The earlier API contract let clients edit or cancel before funding. My jobs blocks both actions as soon as a booking exists so the worker's agreed price and schedule stay consistent with the booking. This also covers bookings awaiting payment. An in-review post can be edited while unbooked. The existing database guard would need a migration to allow the client to cancel it.
