@@ -56,6 +56,10 @@ importers:
         version: 8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)
 
   apps/api:
+    dependencies:
+      '@jeeker/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
     devDependencies:
       '@types/node':
         specifier: ^22.0.0

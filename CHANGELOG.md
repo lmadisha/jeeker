@@ -7,6 +7,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- `packages/payments`: `PaymentProvider` interface (checkout/hold, payout, refund, verify a signed provider message) with idempotency keys, a `Money` type in `packages/shared`, and a test-only fake at `@jeeker/payments/testing` (#52).
 - `database/migrations/20261208090000_create_core_schema.sql` adds the seven core tables and their indexes with a reversible migration for issue #48.
 - Workspace manifests and starter entries for all four apps and five packages, with import boundaries in `eslint.config.mjs` and a shared Vitest smoke test (#42).
 - `RELEASES.md`, `VERSION`, `.github/workflows/tag-release.yml`: every push to `main` creates a `vX.Y.Z` tag, and the workflow fails without a version bump and a release-notes entry (plain-language and technical parts).

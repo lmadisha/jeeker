@@ -45,7 +45,7 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - An app never imports from another app. Code that mobile and web both need moves to a package.
 - A package never imports from an app.
 - `packages/shared`, `api-client`, `design-tokens` and `i18n` must run on a phone, in a browser and on a server. No Node-only, browser-only or React Native-only code.
-- `packages/payments` is server-only.
+- `packages/payments` is server-only. The fake provider is available to tests via `@jeeker/payments/testing`.
 - Only `apps/api` connects to the database, file storage and outside services, and only it holds secrets.
 - Outside services sit behind adapters in `apps/api/src/adapters/`, so a provider can be swapped without touching the business rules.
 
