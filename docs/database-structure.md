@@ -109,6 +109,14 @@ the tests check privileges as the API, readonly role and table owner.
 6. Regenerate the TypeScript types with `pnpm gen:types`.
 7. Commit the migration, `schema.sql` and the types together.
 
+Generate `schema.sql` on a freshly bootstrapped PostgreSQL 16 and PostGIS
+database using dbmate 2.38.1 and `pg_dump` 16.10 or newer in the 16 series.
+Dump before running the policy tests, which add the test-only pgTAP extension.
+If the tests have already run, use a fresh disposable database for the dump.
+The [Database checks job](../.github/workflows/README.md) compares the generated
+file to the tracked copy, ignoring only the dump's client and server version
+comments, then checks rollback and reapply before running pgTAP.
+
 ## Rules
 
 - A merged migration is never edited. Fix a mistake with a new migration.

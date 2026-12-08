@@ -8,6 +8,17 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Database checks on pull requests
+
+Migration and policy checks previously ran locally. Issue #45 adds a separate
+GitHub Actions job that builds a disposable database, checks the schema dump,
+reverses and reapplies the latest migration, and runs the access-policy tests.
+This adds a database job to each pull request and catches broken database changes
+before they reach a shared environment. The repository owner needs to mark
+**Database checks** as required. See the [CI setup](../.github/workflows/README.md).
+
+---
+
 ## 2026-12-08 — Database access rules and an append-only ledger
 
 **Had:** core tables with no access rules. Any connection the API opened could read or change any row, and ledger rows could be edited or deleted.
