@@ -181,3 +181,12 @@ need no font downloads. Issue #51.
 **Cost:** the real provider still has to be added behind the adapter, and nobody outside the team can sign in until then. **Saved:** no lock-in to a provider, and the apps do not change when it arrives.
 **Open:** where the web app keeps the session (browser storage now, a cookie later), and a durable (database) store for the PIN attempt cap, which is in memory for now.
 
+---
+
+## 2026-12-08 — Minimum age 18 and the basic details step
+
+**Had:** "minimum age" listed as open, and a basic details screen (S-05) with nothing behind it.
+**Have:** after choosing client or worker, a new user enters first name, surname and date of birth. Anyone under 18 is stopped with a clear message and nothing is saved. The age is one setting that can change in one place. Adding a profile photo is not available yet; the screen shows a greyed-out "add a photo" button.
+**Why:** FR-02 requires an age check at sign-up, and the founder chose 18 as the working answer.
+**Cost:** until a storage provider is chosen nobody can add a photo, and the real database must later allow details to arrive after the account exists. **Saved:** no one under 18 is registered, and the age can be changed without rebuilding screens.
+**Open:** 18 is provisional until issue #57 confirms it (legal review). Whether the age needs a guardian route for workers under 18 is not decided.

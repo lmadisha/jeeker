@@ -181,12 +181,13 @@ Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
 
 ## Roles and permissions
 
-Six endpoints let a user see their own access and let admins manage accounts and each other's levels.
+Seven endpoints let a user see their own access and let admins manage accounts and each other's levels.
 
 | Endpoint | Who | What it does | Requirement |
 | --- | --- | --- | --- |
 | `GET /v1/me` | Any signed-in user | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show | FR-01 |
 | `POST /v1/me/roles` | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same body as `GET /v1/me`. A suspended user cannot change types | FR-01 |
+| `PATCH /v1/me` | Any signed-in user, a user with no type yet included | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same body as `GET /v1/me`. A suspended user cannot change details | FR-02 |
 | `GET /v1/admin/users/{id}` | Support and above | Returns a user's account, level and history | FR-23 |
 | `PUT /v1/admin/users/{id}/admin-level` | Super admin | Grants, changes or removes an admin level | FR-23 |
 | `POST /v1/admin/reports/{id}/decision` | Moderator | Acts on a report or dismisses it | FR-20 |
@@ -204,6 +205,7 @@ GET /v1/me
   "level": 2,
   "admin_level": null,
   "suspended": false,
+  "details_complete": true,
   "permissions": {
     "jobs.post": "own",
     "bookings.hire": "own",
@@ -215,13 +217,22 @@ GET /v1/me
 
 The app hides what this list refuses, but the API checks again on every request.
 
-`permissions` lists every permission in the matrix with `yes`, `own` or `no`. A suspended account is shown with `own` on read-only permissions and `no` on everything else. The response never includes the payout token or the date of birth.
+`permissions` lists every permission in the matrix with `yes`, `own` or `no`. A suspended account is shown with `own` on read-only permissions and `no` on everything else. `details_complete` is `true` once S-05 is saved. The response never includes the payout token, the names or the date of birth.
 
 | Status | Code | When |
 | --- | --- | --- |
 | 401 | `unauthenticated` | No token, a bad or expired token, no sign-in provider configured, or no account for the token |
 | 403 | `permission_denied` | The account may not read itself. `details` names the permission and the level required |
 | 503 | `users_unavailable` | The API has no account store configured |
+
+`PATCH /v1/me` errors:
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | As for `GET /v1/me` |
+| 403 | `permission_denied` | A suspended account, or an admin-only account. `details` names `account.manage` |
+| 409 | `idempotency_conflict` | The key was used with different details |
+| 422 | `validation_failed` | `details.field` is `first_name`, `surname` or `date_of_birth`. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
 
 A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
 
@@ -253,6 +264,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/reports` | Client or worker | 1 Registered | `reports.create` |
 | `GET /v1/me` | Any signed-in user, admins and users with no type yet included | 1 Registered | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles` | Client or worker. A user with no type yet may pick their first types | 1 Registered | `roles.switch` |
+| `PATCH /v1/me` | Client or worker. A user with no type yet may save their details | 1 Registered | `account.manage` |
 | `GET /v1/admin/users/{id}` | Admin | Support | `admin.users.view` |
 | `PUT /v1/admin/users/{id}/admin-level` | Admin | Super admin | `admin.levels.assign` |
 | `POST /v1/admin/reports/{id}/decision` | Admin | Moderator | `admin.reports.decide` |
