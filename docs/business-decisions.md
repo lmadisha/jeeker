@@ -8,6 +8,38 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Automated pull request checks
+
+The workspace checks previously ran locally. Issue #44 runs them on GitHub
+Actions so every pull request has the same lint, type and test checks. One job
+shares the dependency install across all three steps. The repository owner must
+enable the required check before GitHub enforces it. See the
+[CI setup](../.github/workflows/README.md).
+---
+
+## 2026-12-08 — API container and liveness probe
+
+**Had** an esbuild command that produced a single API file for local use.
+**Have** a two-stage Node 22 slim image that runs the bundle as the `node` user,
+with a public `/health` probe that checks the HTTP process. Issue #43.
+**Why** the same bundle can run without an installed workspace or configured
+database and providers.
+**Cost** maintaining the container recipe alongside the existing build command.
+**Open** deployment is outside Sprint 0 issue #43. The development team builds
+and checks the image locally.
+---
+
+## 2026-12-08 — Starter theme checks
+
+The three starters use the shared design tokens and follow system appearance.
+The existing lint command catches raw hex colours in app source, and the
+root test command checks contrast in both palettes. Android appearance
+requires Expo SystemUI. The sample web heading uses the display font stack
+with a system fallback, and mobile and admin use system fonts. The samples
+need no font downloads. Issue #51.
+
+---
+
 ## 2026-12-08 — Workspace tooling for the four apps
 
 **Had:** placeholder folders for every app and package. Nothing installed or built.
@@ -48,6 +80,8 @@ Format per entry: had → have → why → cost or saving → open.
 **Why:** a change is proven in `develop` and `staging` before users see it, and non-technical people can see what changed in each version.
 **Cost:** a `staging` branch and environment to run, one extra promotion PR per release, and release notes to write each time. **Saved:** fewer untested changes in production, no surprise releases.
 **Open:** GitHub branch protection is off (needs GitHub Pro or a public repo), and the hooks can be bypassed with `--no-verify`. Someone must own writing the plain-language notes.
+
+---
 
 ## 2026-11-15 — Adopt the lifeguard-app git workflow
 

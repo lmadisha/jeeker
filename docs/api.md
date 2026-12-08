@@ -2,11 +2,18 @@
 
 > **Needs an update before sprint 1.** This tab was written when the database was Supabase. The database is now plain PostgreSQL that only the API talks to (see `decisions.md`). So the Supabase token in the conventions, the sentence saying the app reads the database directly, and the whole "Straight to Supabase" section no longer hold. Browsing jobs, reading profiles, chat, uploads, push registration, blocking and sign-in each need an API endpoint or a provider adapter instead. The 37 endpoints below are unchanged.
 
-The API has 37 endpoints. It handles every action that moves money, changes a hire or calls the AI model, and the app does everything else straight against Supabase.
+This contract lists 37 product endpoints. The API handles every action that moves money, changes a hire or calls the AI model, and the app does everything else straight against Supabase.
+
+## Service health
+
+`GET /health` is an unauthenticated liveness probe outside `/v1`. It returns
+HTTP 200 with `Content-Type: application/json` and the body `{"status":"ok"}`.
+It checks that the HTTP server can answer requests without contacting the
+database or external services.
 
 ## Conventions
 
-Every request carries the user's Supabase token, and every request that creates something or moves money carries a retry key.
+Product API requests carry the user's Supabase token, and requests that create something or move money carry a retry key.
 
 | Topic | Rule |
 | --- | --- |

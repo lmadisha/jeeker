@@ -26,7 +26,7 @@ Next.js for web.
 | `docs` | Product and technical docs, one file per topic | `docs/decisions.md` |
 | `scripts` | Small scripts for types, checks and releases | The script's own header |
 | `.claude` | Claude Code settings, hooks, sub-agents, rules and skills | `CLAUDE.md` |
-| `.github` | Automated checks and deploys | The workflow file |
+| `.github` | Automated checks and release tagging | [CI setup](../.github/workflows/README.md) |
 
 ## Who may import what
 
@@ -45,9 +45,13 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - An app never imports from another app. Code that mobile and web both need moves to a package.
 - A package never imports from an app.
 - `packages/shared`, `api-client`, `design-tokens` and `i18n` must run on a phone, in a browser and on a server. No Node-only, browser-only or React Native-only code.
-- `packages/payments` is server-only.
+- `packages/payments` is server-only. The fake provider is available to tests via `@jeeker/payments/testing`.
 - Only `apps/api` connects to the database, file storage and outside services, and only it holds secrets.
 - Outside services sit behind adapters in `apps/api/src/adapters/`, so a provider can be swapped without touching the business rules.
+
+The API image recipe is in `apps/api/Dockerfile` and builds from the repository
+root. The runtime stage copies the single esbuild bundle. See the
+[API README](../apps/api/README.md) for the local build and smoke test.
 
 ## Where does it go?
 

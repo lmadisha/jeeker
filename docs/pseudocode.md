@@ -72,21 +72,24 @@ function hireWorker(clientId, applicationId):
         status: AWAITING_PAYMENT,
         expiresAt: now + PAYMENT_WINDOW })
 
-    checkout = paymentProvider.startCharge({
-        amount: job.price + fee,
-        reference: booking.id })                       // same reference on retry, so no double charge
+    checkout = await paymentProvider.createCheckout({
+        amount: { cents: job.price + fee, currency: job.currency },
+        reference: booking.id,
+        idempotencyKey: "checkout-" + booking.id })
     return checkout.url                                // the client pays on the provider's page
 ```
 
 ```
-function onPaymentMessage(event):                      // called by the provider, not by the app
-    require signatureIsValid(event)
+function onPaymentMessage(rawBody, headers):           // called by the provider, not by the app
+    verified = await paymentProvider.verifyMessage(rawBody, headers)
+    require verified.ok
+    event = verified.event
     if ledger.has(event.id): return                    // already handled
     booking = bookings.get(event.reference)
 
     if event.type == CHARGE_SUCCEEDED and booking.status == AWAITING_PAYMENT:
         in one database transaction:
-            ledger.record(event.id, HOLD, booking.id, event.amount)
+            ledger.record(event.id, HOLD, booking.id, event.amount.cents)
             booking.status = FUNDED
             application.status = HIRED
             if bookings.countActive(job.id) == job.workersNeeded:
@@ -138,10 +141,11 @@ function releasePayout(booking):
         ledger.record(newId(), RELEASE, booking.id, booking.price)
         ledger.record(newId(), FEE, booking.id, booking.fee)
 
-    paymentProvider.transfer({
-        to: booking.worker.payoutAccount,
-        amount: booking.price,
-        reference: "payout-" + booking.id })           // a retry cannot pay twice
+    await paymentProvider.releasePayout({
+        destination: booking.worker.payoutAccount,
+        amount: { cents: booking.price, currency: booking.currency },
+        reference: booking.id,
+        idempotencyKey: "payout-" + booking.id })
 
     if every booking on the job is COMPLETED:
         job.status = COMPLETED
@@ -187,8 +191,12 @@ function cancelBooking(userId, bookingId):
         offerings.addCancellation(userId, job.categoryId)   // shown on the profile
 
 function refund(booking, amount):
-    ledger.record(newId(), REFUND, booking.id, amount)
-    paymentProvider.refund({ reference: booking.id, amount })
+    refundId = newId()
+    ledger.record(refundId, REFUND, booking.id, amount)
+    await paymentProvider.refund({
+        amount: { cents: amount, currency: booking.currency },
+        reference: booking.id,
+        idempotencyKey: "refund-" + refundId })         // reuse this key when retrying this refund
     if booking.status == DISPUTED: booking.status = REFUNDED
 ```
 

@@ -7,6 +7,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- `.github/workflows/ci.yml`: the `PR checks` job runs lint, typecheck and tests on every pull request into `develop`, `staging` and `main` (#44).
+- `apps/api/src/server.ts`, `apps/api/Dockerfile`, `.dockerignore`: `GET /health` liveness route and a container image that runs only the bundled file (#43).
+- Token-only sample screens in mobile, web and admin following the system light or dark setting, a lint rule against raw hex colours in apps, and the contrast check as a test (#51).
+- `packages/payments`: `PaymentProvider` interface (checkout/hold, payout, refund, verify a signed provider message) with idempotency keys, a `Money` type in `packages/shared`, and a test-only fake at `@jeeker/payments/testing` (#52).
 - `database/migrations/20261208090100_add_core_access_policies.sql`: row-level security and column grants on the six core tables, per-role guard triggers for bookings, jobs, applications, offerings and users, an append-only ledger (update, delete and truncate refused even for the owner), and pgTAP tests per policy (#49).
 - `database/migrations/20261208090000_create_core_schema.sql` adds the seven core tables and their indexes with a reversible migration for issue #48.
 - Workspace manifests and starter entries for all four apps and five packages, with import boundaries in `eslint.config.mjs` and a shared Vitest smoke test (#42).

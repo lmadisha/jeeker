@@ -1,6 +1,6 @@
 // Fails if a token pair drops below WCAG 2.2 AA.
 // Run: node --experimental-strip-types packages/design-tokens/src/contrast.check.ts
-import { light, dark, type Theme } from './tokens.ts';
+import { themes, type Theme } from './tokens.ts';
 
 const channel = (hex: string, offset: number) => {
   const c = parseInt(hex.slice(offset, offset + 2), 16) / 255;
@@ -45,21 +45,16 @@ const pairs: [Role, Role, number][] = [
   ['focus', 'canvas', 3],
 ];
 
-let failed = 0;
-for (const [name, theme] of [
-  ['light', light],
-  ['dark', dark],
-] as const) {
+const failures: string[] = [];
+for (const [name, theme] of Object.entries(themes)) {
   for (const [fg, bg, min] of pairs) {
     const r = ratio(theme[fg], theme[bg]);
-    const ok = r >= min;
-    if (!ok) failed++;
-    console.log(
-      `${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(5)} ${fg} on ${bg}: ${r.toFixed(2)} (min ${min})`,
-    );
+    if (!(r >= min)) {
+      failures.push(`${name} ${fg} on ${bg}: ${r.toFixed(2)} (min ${min})`);
+    }
   }
 }
-if (failed) {
-  console.error(`${failed} pair(s) below the minimum`);
-  process.exit(1);
+if (failures.length > 0) {
+  throw new Error(`Contrast below the minimum:\n${failures.join('\n')}`);
 }
+console.log(`${pairs.length * Object.keys(themes).length} contrast pairs passed`);
