@@ -106,17 +106,22 @@ Every admin action, including reading a chat, is written to the audit log with t
 
 ## How it is enforced
 
-Two layers enforce the matrix, the API and the database. The app only mirrors it.
+The API and database enforce permissions. The app mirrors them.
 
 | Layer | What it does |
 | --- | --- |
 | API | One function runs before every endpoint and checks type, level, ownership and the override rules |
-| Database | Row-level security repeats the ownership rules for everything the app reads or writes directly |
+| Database | The API uses transaction-local actor context. Grants and row-level security enforce core row ownership and visibility, with guards on protected account fields, derived statistics, booking and application transitions, job moderation and booked prices, and ledger mutation. |
 | App | Hides what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted |
+
+`admin.cases.view` covers jobs and bookings. `admin.ledger.view` covers ledger
+entries. Verified webhook handlers and scheduled tasks can establish system
+context. The API checks eligibility and applies private response field rules.
+[Database access rules](database.md#access-rules)
 
 ```
 function can(user, permission, record):
-    if user.suspended and permission is a write: return false
+    if user.suspended: return isRead(permission) and isOwnerOrParty(user, record)
 
     if permission starts with "admin.":
         if record belongs to or involves user: return false        // conflict of interest

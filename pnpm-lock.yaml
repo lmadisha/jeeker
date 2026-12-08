@@ -63,6 +63,9 @@ importers:
       '@jeeker/payments':
         specifier: workspace:*
         version: link:../../packages/payments
+      '@jeeker/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
     devDependencies:
       '@types/node':
         specifier: ^22.0.0

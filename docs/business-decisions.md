@@ -8,6 +8,53 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Local seed data and database row types
+
+**Had.** Local developers had to create sample marketplace records by hand.
+
+**Have.** Issue #50 provides repeatable local fixtures and generates API row
+types from the migrated PostgreSQL schema.
+
+**Why.** Developers and tests can start with the same synthetic records. The
+tracked types let a clean checkout and CI typecheck without PostgreSQL running.
+
+**Cost.** Schema changes require regenerating the types using the existing
+local `psql` client.
+
+**Open.** The founder owns the launch catalogue decision in issue #59. Local
+development uses clearly marked placeholder categories until then.
+---
+
+## 2026-12-08 — Database checks on pull requests
+
+Migration and policy checks previously ran locally. Issue #45 adds a separate
+GitHub Actions job that builds a disposable database, checks the schema dump,
+reverses and reapplies the latest migration, and runs the access-policy tests.
+This adds a database job to each pull request and catches broken database changes
+before they reach a shared environment. The repository owner needs to mark
+**Database checks** as required. See the [CI setup](../.github/workflows/README.md).
+
+---
+
+## 2026-12-08 — Database access rules and an append-only ledger
+
+**Had:** core tables with no access rules. Any connection the API opened could read or change any row, and ledger rows could be edited or deleted.
+**Have:** row-level security on users, offerings, jobs, applications, bookings and the ledger (issue #49). The API tells the database who is acting on each request. The database then refuses what that person may not do: a worker hiring themselves, a party marking a booking refunded or completed out of turn, a client changing a booked job's price or start time, a worker setting their own rating, anyone reading another person's payout token or birth date. Funding a booking, refunds and ledger writes are reserved for trusted system code. Ledger rows cannot be updated or deleted, even by the table owner. Phone, surname and exact job address are still readable to signed-in users at the database level; the API decides which of those fields each screen returns.
+**Why:** rules 6 and 7 in `AGENTS.md`. A bug in one endpoint should not be able to move money or leak bank details.
+**Rejected:** enforcing private fields with database views now (more moving parts before any screen exists); a separate system database role now (moved to issue #181).
+**Risk:** until #181 lands, any API code that can run SQL can switch itself to system context. A SQL injection in the API would therefore have full system rights, including funding bookings. The fee amount is checked by the API, not the database.
+**Cost:** about 530 lines of SQL and 800 lines of tests to keep current as tables change. Every new table holding money or personal data needs the same treatment.
+**Open:** #181 (system role, funding only after a verified hold, ledger currency check, helper speed). Owner: founder. Default in force: API is the only database client and is trusted.
+---
+
+## 2026-12-08 — Payment webhook verification
+
+The payment adapter could verify a message in a test. Issue #54 exposes that
+check through the API so the team can verify signed messages over HTTP using
+the existing fake, without a provider account or credentials for a real service.
+The API team still needs to wire a real provider and add transactional event
+processing. Until a provider is configured, the endpoint returns HTTP 503.
+See the [payment webhook contract](api.md#payment-webhook).
 ## 2026-12-08 — Branded startup on mobile and web
 
 The starter apps now show the Jeeker mark during startup (issue #168).

@@ -315,22 +315,43 @@ create index reviews_subject       on reviews (subject_id, category_id) where vi
 
 ## Access rules
 
-Only the API connects to the database. It checks the permission first (`docs/permissions.md`), then sets `app.user_id` for the request's transaction. Row-level security is a second layer on every table that holds money or personal data, and each policy reads `current_setting('app.user_id', true)`. System work with no user behind it, such as the payment webhook and scheduled tasks, sets `app.system` to `on` instead. The policy pattern and its tests are in `database-structure.md`.
+The API connects as `jeeker_app` and checks the permission matrix before each
+endpoint. It sets `app.user_id` and `app.system` only with `set_config(..., true)`
+inside the transaction that runs the queries. Only verified webhook handlers
+and scheduled-task code may set `app.system = 'on'`. Any SQL injection in the
+API gives full system access because injected SQL can set this same context.
+The migrator owns the tables and seeds the catalogue. [Permission matrix](permissions.md) ·
+[Database context and test setup](database-structure.md#access-rules-without-a-vendor)
 
-"Who can write" below means on whose behalf the API writes. The app never writes to the database directly.
+| Core table | Row access through the API |
+| --- | --- |
+| `users` | Active actors can look up profiles. Suspended actors can read their own account. Column grants exclude `date_of_birth` and `payout_recipient` for all API contexts. The owner reads those two fields via `current_user_private_fields()`. System code reads those fields for a specified account via `user_private_fields(p_user_id)`. Only system code can provision accounts or update birth dates, countries and payout tokens. Moderators and super admins can verify or suspend other accounts. Super admins can assign other accounts' admin levels. |
+| `categories` | The API and readonly roles can read the reference catalogue. |
+| `offerings` | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics. |
+| `jobs` | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review. System code controls all remaining status transitions, including filling and completing jobs. Price, currency and start time are fixed once any booking exists. |
+| `applications` | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired. |
+| `bookings` | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price and currency. The API computes and validates `fee_cents` using the configured fee rate. |
+| `ledger_entries` | Either party on the booking, active finance and super admins can read. System code can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries. |
 
-| Table | Who can read | Who can write |
-| --- | --- | --- |
-| `users` | Any signed-in user sees first name, photo and badges. Surname and phone go only to the user and to the other party on a funded booking | The user, for their own profile fields. The API sets verification and admin flags |
-| `offerings`, `offering_media` | Any signed-in user | The worker who owns them. The API sets the derived numbers |
-| `certificates`, `id_verifications` | The owner and admins | The owner uploads. Admins set the status |
-| `categories`, `category_requirements` | Any signed-in user | Admins |
-| `jobs` | Any signed-in user sees open jobs without the address. The address goes to the client and the hired worker | The client, through the API |
-| `applications` | The applicant and the job's client | The applicant, through the API |
-| `bookings`, `ledger_entries`, `disputes` | The two parties and admins | The API only |
-| `reviews` | Anyone once visible. Only the author before that | The author, through the API |
-| `messages` | The applicant and the client on that application | Either of them |
-| `device_tokens`, `blocks` | The owner | The owner |
-| `reports`, `audit_log` | Admins | Any user files a report. The API writes the log |
+On a booking, the worker can mark it done after the job has started and must
+set `marked_done_at` to `now()`, the transaction timestamp. The client can
+confirm a marked-done booking. Either party can move a funded booking to
+`cancelled` or dispute a funded or marked-done booking. System code records
+the refund for a cancellation. Finance and super admins can resolve a disputed booking
+to `completed` or `refunded`. The API still performs the associated payment,
+refund, dispute and audit steps described in the pseudocode. Funding, payment
+expiry, auto-release and review deadlines, and other transitions belong to
+system code. [Booking workflows](pseudocode.md#completion-payout-and-disputes)
 
-Row-level security hides whole rows, not single columns. The job address, surname and phone therefore need a database view or the API to hide them, and a policy alone will not do it.
+The readonly role has access to the core catalogue.
+
+RLS protects rows. The API must use explicit projections for profiles and browse
+results. Return surname, phone and exact job address only on authorized detail
+paths. The account owner can see their own details and the client can see their
+own job address. A booking qualifies for sharing contact details with the other
+party and showing the worker the address when `funded_at` is populated and
+status is `funded`, `marked_done`, `completed` or `disputed`. Keep these
+details private before funding and after cancellation or refund. Exact coordinates also need authorized field projections. SQL tests cover row access. Endpoint tests must cover the returned
+fields.
+
+Future tables receive their own access rules when their migrations are added.

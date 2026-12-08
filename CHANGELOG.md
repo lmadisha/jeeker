@@ -7,11 +7,15 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- `apps/api/src/server.ts`: `POST /v1/webhooks/payments` verifies the provider signature on the raw body (200 valid, 400 invalid, 405 wrong method, 413 over 1 MiB, 503 no provider configured). No booking or ledger writes yet (#54).
+- `database/seeds/`, `scripts/local-db.mjs`, `pnpm db:seed`, `pnpm gen:types`: placeholder reference categories, fake dev data, and database types generated into `packages/shared/src/types/database.types.ts` (#50).
+- `.github/workflows/ci.yml`: `Database checks` job runs migrations, a schema-file drift check, a rollback, and the pgTAP tests on PostgreSQL 16 with PostGIS (#45).
 - Startup loading screen: native splash then the animated logo on mobile (`apps/mobile/src/StartupScreen.tsx`) and an SVG plus CSS version on web, with light, dark and reduced-motion variants (#168).
 - `.github/workflows/ci.yml`: the `PR checks` job runs lint, typecheck and tests on every pull request into `develop`, `staging` and `main` (#44).
 - `apps/api/src/server.ts`, `apps/api/Dockerfile`, `.dockerignore`: `GET /health` liveness route and a container image that runs only the bundled file (#43).
 - Token-only sample screens in mobile, web and admin following the system light or dark setting, a lint rule against raw hex colours in apps, and the contrast check as a test (#51).
 - `packages/payments`: `PaymentProvider` interface (checkout/hold, payout, refund, verify a signed provider message) with idempotency keys, a `Money` type in `packages/shared`, and a test-only fake at `@jeeker/payments/testing` (#52).
+- `database/migrations/20261208090100_add_core_access_policies.sql`: row-level security and column grants on the six core tables, per-role guard triggers for bookings, jobs, applications, offerings and users, an append-only ledger (update, delete and truncate refused even for the owner), and pgTAP tests per policy (#49).
 - `database/migrations/20261208090000_create_core_schema.sql` adds the seven core tables and their indexes with a reversible migration for issue #48.
 - Workspace manifests and starter entries for all four apps and five packages, with import boundaries in `eslint.config.mjs` and a shared Vitest smoke test (#42).
 - `RELEASES.md`, `VERSION`, `.github/workflows/tag-release.yml`: every push to `main` creates a `vX.Y.Z` tag, and the workflow fails without a version bump and a release-notes entry (plain-language and technical parts).
