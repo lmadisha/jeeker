@@ -6,6 +6,9 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Noted
+- `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).
+
 ### Added
 - `PATCH /v1/me` and screen S-05 (`apps/mobile/app/basic-details.tsx`, `apps/web/app/basic-details/page.tsx`): first name, surname and date of birth, refused with 422 under `MIN_AGE_YEARS` (18, provisional until #57) from `packages/shared/src/constants.ts`; `GET /v1/me` gains `details_complete`; `updateDetails` in `packages/api-client`. Photo control disabled until a storage provider is chosen (#64).
 - Phone number and PIN sign-in: `POST /v1/auth/pin` and `POST /v1/auth/session` in `apps/api/src/routes/auth.ts` behind the sign-in adapter (fake only, wired by `apps/api/src/dev.ts`; production returns 503), resend wait and a five-wrong-PIN cap from `packages/shared/src/constants.ts`, screens S-01 to S-03 on mobile (token in expo-secure-store) and web (token in localStorage), `requestPin` and `createSession` in `packages/api-client` (#61).
