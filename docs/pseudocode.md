@@ -79,6 +79,12 @@ function hireWorker(clientId, applicationId):
     return checkout.url                                // the client pays on the provider's page
 ```
 
+Issue #54 implements the HTTP verification step described in the
+[payment webhook contract](api.md#payment-webhook). The booking and ledger
+steps below are future work. When those writes are added, use the unique
+`provider_event_id` from issue #49 to deduplicate retries in the transaction
+that applies the event.
+
 ```
 function onPaymentMessage(rawBody, headers):           // called by the provider, not by the app
     verified = await paymentProvider.verifyMessage(rawBody, headers)

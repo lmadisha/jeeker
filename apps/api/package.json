@@ -3,7 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "dependencies": {
-    "@jeeker/payments": "workspace:*"
+    "@jeeker/payments": "workspace:*",
+    "@jeeker/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

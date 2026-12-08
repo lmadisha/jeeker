@@ -38,8 +38,8 @@ export interface PaymentProvider {
   refund(request: PaymentRequest): Promise<PaymentOperation>;
   /**
    * Authenticate the original request bytes and return a failure for invalid messages.
-   * Verification does not reject replays. Callers MUST dedupe on event.id before
-   * acting. The webhook handler in #54 uses the ledger's unique provider_event_id column.
+   * Verification does not reject replays. Before applying an event, callers must
+   * deduplicate on event.id using the ledger's unique provider_event_id from #49.
    * Real adapters should reject stale messages using the provider's timestamp header
    * if one is available.
    */

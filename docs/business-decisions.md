@@ -8,6 +8,21 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Local seed data and database row types
+
+**Had.** Local developers had to create sample marketplace records by hand.
+
+**Have.** Issue #50 provides repeatable local fixtures and generates API row
+types from the migrated PostgreSQL schema.
+
+**Why.** Developers and tests can start with the same synthetic records. The
+tracked types let a clean checkout and CI typecheck without PostgreSQL running.
+
+**Cost.** Schema changes require regenerating the types using the existing
+local `psql` client.
+
+**Open.** The founder owns the launch catalogue decision in issue #59. Local
+development uses clearly marked placeholder categories until then.
 ## 2026-12-08 — Database checks on pull requests
 
 Migration and policy checks previously ran locally. Issue #45 adds a separate
@@ -28,6 +43,16 @@ before they reach a shared environment. The repository owner needs to mark
 **Risk:** until #181 lands, any API code that can run SQL can switch itself to system context. A SQL injection in the API would therefore have full system rights, including funding bookings. The fee amount is checked by the API, not the database.
 **Cost:** about 530 lines of SQL and 800 lines of tests to keep current as tables change. Every new table holding money or personal data needs the same treatment.
 **Open:** #181 (system role, funding only after a verified hold, ledger currency check, helper speed). Owner: founder. Default in force: API is the only database client and is trusted.
+---
+
+## 2026-12-08 — Payment webhook verification
+
+The payment adapter could verify a message in a test. Issue #54 exposes that
+check through the API so the team can verify signed messages over HTTP using
+the existing fake, without a provider account or credentials for a real service.
+The API team still needs to wire a real provider and add transactional event
+processing. Until a provider is configured, the endpoint returns HTTP 503.
+See the [payment webhook contract](api.md#payment-webhook).
 
 ---
 

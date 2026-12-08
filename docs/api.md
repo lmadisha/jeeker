@@ -19,7 +19,7 @@ Product API requests carry the user's Supabase token, and requests that create s
 | --- | --- |
 | Base path | `/v1`, JSON over HTTPS |
 | Who is calling | `Authorization: Bearer <Supabase access token>`. The API reads the user id from the token and never from the request body |
-| Safe retries | `Idempotency-Key: <uuid>` on every `POST`. The same key returns the first response again, so a retry on a weak connection cannot apply, hire or pay twice |
+| Safe retries | `Idempotency-Key: <uuid>` on every `POST` except the [payment webhook](#payment-webhook). The same key returns the first response again, so a retry on a weak connection cannot apply, hire or pay twice |
 | Money | Whole cents plus a currency code, as in the database |
 | Time | ISO 8601 in UTC |
 | Paging | `?cursor=` and `?limit=`, 20 by default and 50 at most |
@@ -134,13 +134,34 @@ Six endpoints are for admins and five are called by machines, not people.
 | `POST /v1/admin/disputes/{id}/resolve` | Admin | Releases the payout, refunds the client or splits the amount | FR-18 |
 | `POST /v1/admin/users/{id}/suspend` | Admin | Suspends or restores an account | FR-23 |
 | `PUT /v1/admin/categories/{id}` | Admin | Creates or edits a category and its requirements | FR-23 |
-| `POST /v1/webhooks/payments` | Payment provider | Reports a charge, transfer or refund. The API checks the provider's signature before trusting it | FR-14 |
+| `POST /v1/webhooks/payments` | Payment provider | Verifies a signed provider message and acknowledges it. See [payment webhook](#payment-webhook) | FR-14 |
 | `POST /v1/tasks/expire-unpaid` | Scheduler, every 5 minutes | Cancels bookings that were never paid | FR-14 |
 | `POST /v1/tasks/auto-release` | Scheduler, hourly | Releases payouts whose timer has run out | FR-16 |
 | `POST /v1/tasks/close-review-windows` | Scheduler, daily | Publishes one-sided reviews | FR-19 |
 | `POST /v1/tasks/reconcile` | Scheduler, daily | Compares the ledger with the provider's records and alerts on any difference | NFR-06 |
 
 The four task endpoints accept only the scheduler's service identity. Every admin call is written to the audit log.
+
+### Payment webhook
+
+`POST /v1/webhooks/payments` authenticates the provider by verifying the signature
+against the original body bytes and request headers. It has no end-user token
+or `can(...)` check. The API does not log the body or headers.
+
+Issue #54 verifies messages and returns HTTP 200 with an empty body on success.
+It performs no booking or ledger writes, so providers can safely retry without
+an `Idempotency-Key`. When ledger writes arrive, deduplicate by the unique
+`provider_event_id` from issue #49 before applying side effects.
+
+Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
+
+| Status | Code | When it happens |
+| --- | --- | --- |
+| 400 | `invalid_payment_webhook` | The signature is missing or invalid, or the event is malformed |
+| 405 | `method_not_allowed` | The method is unsupported. The response includes `Allow: POST` |
+| 413 | `payload_too_large` | With a provider configured, the request body exceeds 1 MiB (1,048,576 bytes) |
+| 500 | `internal_error` | Verification fails unexpectedly |
+| 503 | `payment_provider_unavailable` | The API has no payment provider configured |
 
 ## Roles and permissions
 

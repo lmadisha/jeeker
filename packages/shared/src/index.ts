@@ -4,3 +4,5 @@ export interface Money {
   /** Three-letter ISO 4217 currency code. */
   readonly currency: string;
 }
+
+export type { Database } from './types/database.types';

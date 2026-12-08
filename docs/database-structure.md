@@ -84,6 +84,28 @@ creates the extension, then runs `psql` through Perl's TAP harness.
 This connection can set the database roles while
 the tests check privileges as the API, readonly role and table owner.
 
+## Seeding a local database
+
+Run `dbmate up`, then `pnpm db:seed` with `psql` on the path. The seed command
+requires a loopback `DATABASE_URL` for `jeeker_migrator`. It loads reference
+SQL first and development SQL second, in filename order, in a single
+transaction. Rerunning it preserves existing fixture rows. `pnpm db:reset`
+recreates the local Compose database, applies migrations and runs the same
+seed command.
+
+The reference category names are local placeholders pending issue #59. The dev
+fixtures include a synthetic client, worker, offering, open job, pending
+application and unpaid booking. The policy tests use their own rolled-back
+fixtures and can also run on a seeded database.
+
+Run `pnpm gen:types` with the same connection and `psql` after applying
+migrations. It reads the live `public` schema and generates row and enum types,
+excluding dbmate bookkeeping and extension-owned tables. The generated types
+represent money as integer cents in `number`. The API must check the safe
+integer range when decoding PostgreSQL `bigint` amounts. Track
+`packages/shared/src/types/database.types.ts` so a clean checkout can typecheck
+without a running database.
+
 ## Changing the schema
 
 1. Create the file:

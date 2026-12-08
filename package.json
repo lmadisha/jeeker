@@ -12,8 +12,9 @@
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:reset": "bash scripts/db-reset.sh",
+    "db:seed": "node scripts/local-db.mjs seed",
     "test:db": "bash scripts/test-db.sh",
-    "gen:types": "echo 'gen:types is set up in sprint 1, once the first tables exist.' && exit 1",
+    "gen:types": "node scripts/local-db.mjs gen-types",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "pnpm -r --if-present lint",
     "test": "vitest run"
