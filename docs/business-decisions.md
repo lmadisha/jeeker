@@ -55,6 +55,8 @@ the existing fake, without a provider account or credentials for a real service.
 The API team still needs to wire a real provider and add transactional event
 processing. Until a provider is configured, the endpoint returns HTTP 503.
 See the [payment webhook contract](api.md#payment-webhook).
+---
+
 ## 2026-12-08 — Branded startup on mobile and web
 
 The starter apps now show the Jeeker mark during startup (issue #168).
