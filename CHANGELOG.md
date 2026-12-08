@@ -40,6 +40,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
 
 ### Changed
+- `docker-compose.yml`: project and volume names pinned to `jeeker`, so every checkout and worktree shares one local database (#193).
 - `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.
 - `DESIGN.md`: rewritten as the tool-facing mirror of the merged tokens. Was `#2563EB` with Plus Jakarta Sans and DM Sans.
 - `PRODUCT.md`: payment and stack lines corrected to escrow at hire and plain PostgreSQL, matching `docs/decisions.md`.

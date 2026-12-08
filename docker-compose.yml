@@ -1,4 +1,8 @@
 # Local development database. Not used in production.
+# The fixed project and volume names make every checkout and worktree share one
+# container (jeeker-db-1) and one volume, whatever the folder is called.
+name: jeeker
+
 services:
   db:
     image: postgis/postgis:16-3.4
@@ -20,3 +24,4 @@ services:
 
 volumes:
   jeeker_pgdata:
+    name: jeeker_pgdata
