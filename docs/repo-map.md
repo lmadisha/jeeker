@@ -26,7 +26,7 @@ Next.js for web.
 | `docs` | Product and technical docs, one file per topic | `docs/decisions.md` |
 | `scripts` | Small scripts for types, checks and releases | The script's own header |
 | `.claude` | Claude Code settings, hooks, sub-agents, rules and skills | `CLAUDE.md` |
-| `.github` | Automated checks and deploys | The workflow file |
+| `.github` | Automated checks and release tagging | [CI setup](../.github/workflows/README.md) |
 
 ## Who may import what
 
