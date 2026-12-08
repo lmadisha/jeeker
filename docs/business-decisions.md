@@ -8,6 +8,18 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Database access rules and an append-only ledger
+
+**Had:** core tables with no access rules. Any connection the API opened could read or change any row, and ledger rows could be edited or deleted.
+**Have:** row-level security on users, offerings, jobs, applications, bookings and the ledger (issue #49). The API tells the database who is acting on each request. The database then refuses what that person may not do: a worker hiring themselves, a party marking a booking refunded or completed out of turn, a client changing a booked job's price or start time, a worker setting their own rating, anyone reading another person's payout token or birth date. Funding a booking, refunds and ledger writes are reserved for trusted system code. Ledger rows cannot be updated or deleted, even by the table owner. Phone, surname and exact job address are still readable to signed-in users at the database level; the API decides which of those fields each screen returns.
+**Why:** rules 6 and 7 in `AGENTS.md`. A bug in one endpoint should not be able to move money or leak bank details.
+**Rejected:** enforcing private fields with database views now (more moving parts before any screen exists); a separate system database role now (moved to issue #181).
+**Risk:** until #181 lands, any API code that can run SQL can switch itself to system context. A SQL injection in the API would therefore have full system rights, including funding bookings. The fee amount is checked by the API, not the database.
+**Cost:** about 530 lines of SQL and 800 lines of tests to keep current as tables change. Every new table holding money or personal data needs the same treatment.
+**Open:** #181 (system role, funding only after a verified hold, ledger currency check, helper speed). Owner: founder. Default in force: API is the only database client and is trusted.
+
+---
+
 ## 2026-12-08 — Automated pull request checks
 
 The workspace checks previously ran locally. Issue #44 runs them on GitHub

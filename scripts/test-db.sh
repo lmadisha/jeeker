@@ -1,19 +1,23 @@
 #!/bin/bash
-# Runs the pgTAP tests in database/tests against the LOCAL database.
+# Runs pgTAP against a disposable local database through its test-admin login.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [[ -f .env ]]; then set -a; . ./.env; set +a; fi
-case "${DATABASE_URL:-}" in
-  *@127.0.0.1:*|*@localhost:*) ;;
-  *) echo "Refusing: DATABASE_URL is not a local database." >&2; exit 1 ;;
-esac
-
-if ! command -v pg_prove >/dev/null 2>&1; then
-  echo "pg_prove is not installed. Install pgTAP's test runner (brew install pgtap, or cpan TAP::Parser::SourceHandler::pgTAP)." >&2
+local_url='^postgres(ql)?://[^@/?]+@(127\.0\.0\.1|localhost):[0-9]+/[^/?]+(\?sslmode=[a-z-]+)?$'
+if [[ ! "${TEST_DATABASE_URL:-}" =~ $local_url ]]; then
+  echo "Set TEST_DATABASE_URL to the admin connection for a disposable local database." >&2
   exit 1
 fi
 
 # pgTAP is created in the test run only, never by a migration.
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "create extension if not exists pgtap;" >/dev/null
-pg_prove --dbname "$DATABASE_URL" database/tests/*.test.sql
+export TEST_DATABASE_URL
+psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "create extension if not exists pgtap;" >/dev/null
+
+# Pass the full libpq URL directly to psql and check the resulting TAP.
+perl -MTAP::Harness -e '
+  my $harness = TAP::Harness->new({
+    exec => ["psql", $ENV{TEST_DATABASE_URL}, "-XqAt", "-v", "ON_ERROR_STOP=1", "-f"]
+  });
+  exit($harness->runtests(@ARGV)->has_errors ? 1 : 0);
+' database/tests/*.test.sql

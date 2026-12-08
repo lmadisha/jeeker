@@ -178,6 +178,312 @@ CREATE TYPE public.ledger_type AS ENUM (
 );
 
 
+--
+-- Name: current_api_actor(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_api_actor() RETURNS TABLE(actor_id uuid, is_client boolean, is_worker boolean, admin_level public.admin_level, is_active boolean, is_system boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $_$
+  with context as (
+    select nullif(current_setting('app.user_id', true), '') as user_id,
+           current_setting('app.system', true) as system_mode
+  )
+  select u.id, u.is_client, u.is_worker, u.admin_level, u.suspended_at is null, false
+  from context c
+  join public.users u on u.id = case
+    when c.system_mode = 'off' and c.user_id ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    then c.user_id::uuid
+  end
+  union all
+  select null, false, false, null, false, true
+  from context where system_mode = 'on' and user_id is null
+$_$;
+
+
+--
+-- Name: current_user_private_fields(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_user_private_fields() RETURNS TABLE(date_of_birth date, payout_recipient text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select u.date_of_birth, u.payout_recipient
+  from public.current_api_actor() a
+  join public.users u on u.id = a.actor_id
+$$;
+
+
+--
+-- Name: guard_application_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_application_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+begin
+  if current_user <> 'jeeker_app' then
+    return new;
+  end if;
+
+  select * into actor from public.current_api_actor();
+  if actor.is_system then
+    return new;
+  end if;
+
+  if actor.actor_id = old.worker_id and new.shortlisted = old.shortlisted
+    and (new.status = old.status or (old.status = 'pending' and new.status = 'withdrawn')) then
+    return new;
+  end if;
+
+  if actor.is_client and new.note is not distinct from old.note
+    and (new.status = old.status or (old.status = 'pending' and new.status = 'rejected'))
+    and exists (select 1 from public.jobs j where j.id = old.job_id and j.client_id = actor.actor_id) then
+    return new;
+  end if;
+
+  raise exception 'application update is not allowed for this actor' using errcode = '42501';
+end
+$$;
+
+
+--
+-- Name: guard_booking_insert(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_booking_insert() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if not exists (
+    select 1
+    from public.current_api_actor() a
+    join public.jobs j on j.client_id = a.actor_id
+    join public.applications ap on ap.job_id = j.id
+    where a.is_active and a.is_client and a.actor_id = new.client_id
+      and j.id = new.job_id and j.status = 'open'
+      and j.price_cents = new.price_cents and j.currency = new.currency
+      and j.starts_at = new.original_starts_at
+      and ap.id = new.application_id and ap.worker_id = new.worker_id
+      and ap.worker_id <> j.client_id and ap.status = 'pending'
+    for no key update of j
+    for share of ap
+  ) then
+    raise exception 'booking must match an open job and pending application' using errcode = '42501';
+  end if;
+  -- Version the job as well as locking it. A concurrent job edit with
+  -- an older repeatable-read snapshot must retry rather than miss the booking.
+  update public.jobs set price_cents = price_cents where id = new.job_id;
+  return new;
+end
+$$;
+
+
+--
+-- Name: guard_booking_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_booking_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+begin
+  if current_user <> 'jeeker_app' then
+    return new;
+  end if;
+
+  select * into actor from public.current_api_actor();
+  if actor.is_system then
+    return new;
+  end if;
+
+  if (new.expires_at, new.funded_at, new.auto_release_at, new.review_window_ends_at)
+    is distinct from (old.expires_at, old.funded_at, old.auto_release_at, old.review_window_ends_at) then
+    raise exception 'booking deadlines and funding require system context' using errcode = '42501';
+  end if;
+
+  if actor.actor_id = old.worker_id and old.status = 'funded' and new.status = 'marked_done'
+    and new.marked_done_at = now() and new.marked_done_at is distinct from old.marked_done_at
+    and exists (select 1 from public.jobs j where j.id = old.job_id and j.starts_at <= now()) then
+    return new;
+  end if;
+
+  if new.marked_done_at is not distinct from old.marked_done_at and (
+    new.status = old.status
+    or (actor.actor_id = old.client_id and old.status = 'marked_done' and new.status = 'completed')
+    or (actor.actor_id in (old.client_id, old.worker_id) and (
+      (old.status = 'funded' and new.status = 'cancelled')
+      or (old.status in ('funded', 'marked_done') and new.status = 'disputed')
+    ))
+    or (actor.admin_level in ('finance', 'super_admin') and old.status = 'disputed'
+      and new.status in ('completed', 'refunded'))
+  ) then
+    return new;
+  end if;
+
+  raise exception 'booking transition is not allowed for this actor' using errcode = '42501';
+end
+$$;
+
+
+--
+-- Name: guard_job_price(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_job_price() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if exists (select 1 from public.bookings b where b.job_id = old.id) then
+    raise exception 'job price, currency and start time are fixed once booked' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
+-- Name: guard_job_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_job_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+begin
+  if current_user <> 'jeeker_app' then
+    return new;
+  end if;
+
+  select * into actor from public.current_api_actor();
+  if actor.is_system then
+    return new;
+  end if;
+
+  if actor.admin_level in ('moderator', 'super_admin')
+    and old.status = 'in_review' and new.status in ('open', 'cancelled')
+    and (to_jsonb(new) - 'status') = (to_jsonb(old) - 'status') then
+    return new;
+  end if;
+
+  if actor.actor_id = old.client_id and (
+    new.status = old.status or (old.status = 'open' and new.status = 'cancelled')
+  ) and not (
+    new.status = 'open' and new.category_id <> old.category_id and exists (
+      select 1 from public.categories c where c.id = new.category_id and c.needs_review
+    )
+  ) then
+    return new;
+  end if;
+
+  raise exception 'job update is not allowed for this actor' using errcode = '42501';
+end
+$$;
+
+
+--
+-- Name: guard_offering_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_offering_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if current_user = 'jeeker_app'
+    and (new.jobs_completed, new.rating_avg, new.cancellations)
+      is distinct from (old.jobs_completed, old.rating_avg, old.cancellations)
+    and (select is_system from public.current_api_actor()) is not true then
+    raise exception 'offering statistics require system context' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
+-- Name: guard_user_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_user_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+begin
+  if current_user <> 'jeeker_app' then
+    return new;
+  end if;
+
+  select * into actor from public.current_api_actor();
+  if actor.is_system then
+    return new;
+  end if;
+
+  if actor.actor_id = old.id then
+    if new.id_verified is distinct from old.id_verified
+      or new.suspended_at is distinct from old.suspended_at
+      or new.admin_level is distinct from old.admin_level
+      or new.payout_recipient is distinct from old.payout_recipient
+      or new.date_of_birth is distinct from old.date_of_birth
+      or new.country is distinct from old.country then
+      raise exception 'account edits cannot change protected fields' using errcode = '42501';
+    end if;
+  else
+    -- Moderators can verify and suspend. Super admins can also assign admin levels.
+    if (to_jsonb(new) - array['id_verified', 'suspended_at', 'admin_level'])
+         is distinct from (to_jsonb(old) - array['id_verified', 'suspended_at', 'admin_level'])
+      or (actor.admin_level <> 'super_admin' and new.admin_level is distinct from old.admin_level) then
+      raise exception 'admin account updates are limited to assigned actions' using errcode = '42501';
+    end if;
+  end if;
+
+  return new;
+end
+$$;
+
+
+--
+-- Name: reject_ledger_mutation(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.reject_ledger_mutation() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  raise exception 'ledger entries are append-only' using errcode = '55000';
+end
+$$;
+
+
+--
+-- Name: user_private_fields(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.user_private_fields(p_user_id uuid) RETURNS TABLE(date_of_birth date, payout_recipient text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select u.date_of_birth, u.payout_recipient
+  from public.users u
+  where u.id = p_user_id
+    and exists (select 1 from public.current_api_actor() a where a.is_system)
+$$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -495,6 +801,62 @@ CREATE INDEX offerings_location ON public.offerings USING gist (base_location) W
 
 
 --
+-- Name: applications applications_guard_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER applications_guard_update BEFORE UPDATE ON public.applications FOR EACH ROW EXECUTE FUNCTION public.guard_application_update();
+
+
+--
+-- Name: bookings bookings_guard_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER bookings_guard_insert BEFORE INSERT ON public.bookings FOR EACH ROW WHEN ((CURRENT_USER = 'jeeker_app'::name)) EXECUTE FUNCTION public.guard_booking_insert();
+
+
+--
+-- Name: bookings bookings_guard_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER bookings_guard_update BEFORE UPDATE ON public.bookings FOR EACH ROW EXECUTE FUNCTION public.guard_booking_update();
+
+
+--
+-- Name: jobs jobs_guard_price; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jobs_guard_price BEFORE UPDATE ON public.jobs FOR EACH ROW WHEN ((((new.price_cents IS DISTINCT FROM old.price_cents) OR (new.currency IS DISTINCT FROM old.currency)) OR (new.starts_at IS DISTINCT FROM old.starts_at))) EXECUTE FUNCTION public.guard_job_price();
+
+
+--
+-- Name: jobs jobs_guard_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jobs_guard_update BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.guard_job_update();
+
+
+--
+-- Name: ledger_entries ledger_entries_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ledger_entries_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.ledger_entries FOR EACH STATEMENT EXECUTE FUNCTION public.reject_ledger_mutation();
+
+
+--
+-- Name: offerings offerings_guard_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER offerings_guard_update BEFORE UPDATE ON public.offerings FOR EACH ROW EXECUTE FUNCTION public.guard_offering_update();
+
+
+--
+-- Name: users users_guard_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER users_guard_update BEFORE UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.guard_user_update();
+
+
+--
 -- Name: applications applications_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -591,6 +953,218 @@ ALTER TABLE ONLY public.offerings
 
 
 --
+-- Name: applications; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.applications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: applications applications_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY applications_api_insert ON public.applications FOR INSERT TO jeeker_app WITH CHECK (((status = 'pending'::public.application_status) AND (NOT shortlisted) AND (EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = applications.worker_id)))) AND (EXISTS ( SELECT 1
+   FROM (public.jobs j
+     JOIN public.offerings o ON (((o.id = applications.offering_id) AND (o.worker_id = applications.worker_id) AND (o.category_id = j.category_id))))
+  WHERE ((j.id = applications.job_id) AND (j.status = 'open'::public.job_status) AND j.accepting_applications AND (j.client_id <> applications.worker_id))))));
+
+
+--
+-- Name: applications applications_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY applications_api_select ON public.applications FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.actor_id = applications.worker_id) OR (a.is_active AND a.is_client AND (EXISTS ( SELECT 1
+           FROM public.jobs j
+          WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id)))))))));
+
+
+--
+-- Name: applications applications_api_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY applications_api_update ON public.applications FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = applications.worker_id) OR (a.is_client AND (EXISTS ( SELECT 1
+           FROM public.jobs j
+          WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id))))))))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = applications.worker_id) OR (a.is_client AND (EXISTS ( SELECT 1
+           FROM public.jobs j
+          WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id)))))))))));
+
+
+--
+-- Name: bookings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: bookings bookings_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bookings_api_insert ON public.bookings FOR INSERT TO jeeker_app WITH CHECK (((status = 'awaiting_payment'::public.booking_status) AND (funded_at IS NULL) AND (expires_at IS NULL) AND (marked_done_at IS NULL) AND (auto_release_at IS NULL) AND (review_window_ends_at IS NULL) AND (EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_client AND (a.actor_id = bookings.client_id))))));
+
+
+--
+-- Name: bookings bookings_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bookings_api_select ON public.bookings FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.is_active AND (a.admin_level IS NOT NULL))))));
+
+
+--
+-- Name: bookings bookings_api_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bookings_api_update ON public.bookings FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level])))))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))))))));
+
+
+--
+-- Name: jobs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.jobs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: jobs jobs_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY jobs_api_insert ON public.jobs FOR INSERT TO jeeker_app WITH CHECK (((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_client AND (a.actor_id = jobs.client_id)))) AND (EXISTS ( SELECT 1
+   FROM public.categories c
+  WHERE ((c.id = jobs.category_id) AND c.is_active AND ((jobs.status = 'in_review'::public.job_status) OR ((jobs.status = 'open'::public.job_status) AND (NOT c.needs_review))))))));
+
+
+--
+-- Name: jobs jobs_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY jobs_api_select ON public.jobs FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.actor_id = jobs.client_id) OR (a.is_active AND ((jobs.status = 'open'::public.job_status) OR (a.admin_level IS NOT NULL) OR (EXISTS ( SELECT 1
+           FROM public.bookings b
+          WHERE ((b.job_id = jobs.id) AND (b.worker_id = a.actor_id) AND (b.funded_at IS NOT NULL) AND (b.status = ANY (ARRAY['funded'::public.booking_status, 'marked_done'::public.booking_status, 'completed'::public.booking_status, 'disputed'::public.booking_status])))))))))));
+
+
+--
+-- Name: jobs jobs_api_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY jobs_api_update ON public.jobs FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level]))))))));
+
+
+--
+-- Name: ledger_entries; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ledger_entries ledger_entries_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY ledger_entries_api_insert ON public.ledger_entries FOR INSERT TO jeeker_app WITH CHECK (( SELECT current_api_actor.is_system
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
+
+
+--
+-- Name: ledger_entries ledger_entries_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY ledger_entries_api_select ON public.ledger_entries FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))) OR (EXISTS ( SELECT 1
+           FROM public.bookings b
+          WHERE ((b.id = ledger_entries.booking_id) AND ((a.actor_id = b.client_id) OR (a.actor_id = b.worker_id)))))))));
+
+
+--
+-- Name: offerings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.offerings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: offerings offerings_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offerings_api_insert ON public.offerings FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id) AND (offerings.jobs_completed = 0) AND (offerings.rating_avg IS NULL) AND (offerings.cancellations = 0))))));
+
+
+--
+-- Name: offerings offerings_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offerings_api_select ON public.offerings FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR a.is_active OR (a.actor_id = offerings.worker_id)))));
+
+
+--
+-- Name: offerings offerings_api_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offerings_api_update ON public.offerings FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id)))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id))))));
+
+
+--
+-- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: users users_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY users_api_insert ON public.users FOR INSERT TO jeeker_app WITH CHECK (( SELECT current_api_actor.is_system
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
+
+
+--
+-- Name: users users_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY users_api_select ON public.users FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.actor_id = users.id) OR a.is_active))));
+
+
+--
+-- Name: users users_api_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY users_api_update ON public.users FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = users.id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = users.id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level]))))))));
+
+
+--
 -- PostgreSQL database dump complete
 --
 
@@ -603,4 +1177,5 @@ ALTER TABLE ONLY public.offerings
 
 INSERT INTO public.schema_migrations (version) VALUES
     ('20261116090000'),
-    ('20261208090000');
+    ('20261208090000'),
+    ('20261208090100');

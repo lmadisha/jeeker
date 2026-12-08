@@ -1,9 +1,126 @@
-begin;
-select plan(3);
+select plan(31);
 
 select has_role('jeeker_migrator', 'migrator role exists');
 select has_role('jeeker_app', 'app role exists');
 select has_role('jeeker_readonly', 'readonly role exists');
+
+select set_eq(
+  $$ select relname::text, relrowsecurity, relforcerowsecurity, relowner::regrole::text
+     from pg_class where relnamespace = 'public'::regnamespace
+       and relname in ('applications', 'bookings', 'categories', 'jobs', 'ledger_entries', 'offerings', 'users')
+  $$,
+  $$ values ('applications', true, false, 'jeeker_migrator'),
+            ('bookings', true, false, 'jeeker_migrator'),
+            ('categories', false, false, 'jeeker_migrator'),
+            ('jobs', true, false, 'jeeker_migrator'),
+            ('ledger_entries', true, false, 'jeeker_migrator'),
+            ('offerings', true, false, 'jeeker_migrator'),
+            ('users', true, false, 'jeeker_migrator') $$,
+  'the migrator owns every core table and only the catalogue has RLS disabled'
+);
+select is_empty(
+  $$ select rolname from pg_roles where rolname in ('jeeker_app', 'jeeker_readonly')
+     and (rolsuper or rolbypassrls or pg_has_role(oid, 'jeeker_migrator', 'MEMBER')) $$,
+  'neither runtime role can bypass RLS or become the owner'
+);
+select is_empty(
+  $$ select c.relname from pg_class c
+     cross join lateral aclexplode(c.relacl) acl
+     where c.relnamespace = 'public'::regnamespace
+       and c.relname in ('applications', 'bookings', 'categories', 'jobs', 'ledger_entries', 'offerings', 'users')
+       and acl.grantee = 0 $$,
+  'PUBLIC has no core-table privileges'
+);
+select ok(has_table_privilege('jeeker_readonly', 'categories', 'SELECT'), 'readonly can select the catalogue');
+select ok(not has_table_privilege('jeeker_readonly', 'categories', 'INSERT, UPDATE, DELETE, TRUNCATE'),
+          'readonly cannot mutate the catalogue');
+select is_empty(
+  $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications', 'bookings', 'ledger_entries']) relation
+     where has_any_column_privilege('jeeker_readonly', relation, 'SELECT, INSERT, UPDATE, REFERENCES')
+        or has_table_privilege('jeeker_readonly', relation, 'DELETE, TRUNCATE, TRIGGER') $$,
+  'readonly has no sensitive-table privileges'
+);
+select is_empty(
+  $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications', 'bookings', 'ledger_entries']) relation
+     where not has_any_column_privilege('jeeker_app', relation, 'SELECT')
+        or not has_table_privilege('jeeker_app', relation, 'INSERT')
+        or has_table_privilege('jeeker_app', relation, 'UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER') $$,
+  'app has sensitive-table reads and inserts and no table-wide update or removal grants'
+);
+select ok(not has_table_privilege('jeeker_app', 'users', 'SELECT')
+      and has_column_privilege('jeeker_app', 'users', 'id', 'SELECT')
+      and not has_column_privilege('jeeker_app', 'users', 'date_of_birth', 'SELECT')
+      and not has_column_privilege('jeeker_app', 'users', 'payout_recipient', 'SELECT'),
+          'app reads users through column grants that exclude both private fields');
+select ok(has_function_privilege('jeeker_app', 'public.current_user_private_fields()', 'EXECUTE')
+      and not has_function_privilege('jeeker_readonly', 'public.current_user_private_fields()', 'EXECUTE'),
+          'only the API runtime role can execute the private fields function');
+select ok(has_table_privilege('jeeker_app', 'categories', 'SELECT')
+      and not has_table_privilege('jeeker_app', 'categories', 'INSERT, UPDATE, DELETE, TRUNCATE'),
+          'app has catalogue select only');
+select is_empty(
+  $$ select relation, column_name from (values
+       ('users', 'id'), ('offerings', 'worker_id'), ('jobs', 'client_id'),
+       ('applications', 'job_id'), ('applications', 'worker_id'), ('applications', 'offering_id'),
+       ('bookings', 'job_id'), ('bookings', 'application_id'), ('bookings', 'worker_id'), ('bookings', 'client_id'),
+       ('ledger_entries', 'amount_cents')
+     ) as columns(relation, column_name)
+     where has_column_privilege('jeeker_app', relation, column_name, 'UPDATE') $$,
+  'app cannot update identity links or ledger columns'
+);
+select ok(has_function_privilege('jeeker_app', 'public.current_api_actor()', 'EXECUTE')
+      and not has_function_privilege('jeeker_readonly', 'public.current_api_actor()', 'EXECUTE'),
+          'only the API runtime role can execute the actor helper');
+
+-- Use the same PostgreSQL session across two transactions.
+begin;
+set local role jeeker_app;
+select is_empty($$ select id from users $$, 'a fresh connection without context sees no users');
+set local app.user_id = '';
+set local app.system = 'on';
+select is((select count(*) from public.current_api_actor()), 1::bigint, 'system context is established for the transaction');
+commit;
+
+begin;
+set local role jeeker_app;
+set local app.system = 'off';
+select set_config('app.user_id', md5('worker')::uuid::text, true);
+commit;
+
+begin;
+\ir core_access_fixture.sql
+set local role jeeker_readonly;
+select isnt_empty($$ select id from categories $$, 'readonly can query catalogue rows');
+select throws_ok($$ select id from users $$, '42501', null, 'readonly cannot query users');
+select throws_ok($$ select * from public.current_user_private_fields() $$,
+                 '42501', null, 'readonly cannot call the private fields function');
+
+set local role jeeker_app;
+select is_empty($$ select id from users $$, 'a reused connection does not inherit system context');
+select is(nullif(current_setting('app.user_id', true), ''), null::text,
+          'a reused connection does not inherit the previous actor ID');
+select set_config('app.user_id', md5('worker')::uuid::text, true);
+select is_empty($$ select id from users $$, 'a user ID alone does not initialize the request context');
+set local app.system = 'on';
+select is_empty($$ select id from users $$, 'mixed contexts see no users');
+set local app.system = 'off';
+select isnt_empty($$ select id from users $$, 'a valid user context can read profiles');
+select set_config('app.user_id', md5('unknown')::uuid::text, true);
+select is_empty($$ select id from users $$, 'an unknown actor sees no users');
+set local app.user_id = 'invalid';
+select is_empty($$ select id from users $$, 'a malformed actor sees no users');
+
+select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select results_eq($$ select id from users $$, $$ values (md5('suspended')::uuid) $$, 'suspended users see only self');
+select results_eq($$ select id from jobs $$, $$ values (md5('suspended-job')::uuid) $$, 'suspended users see only own jobs');
+select is_empty(
+  $$ update users set first_name = 'Edited' where id = md5('suspended')::uuid returning id $$,
+  'a suspended user cannot edit their profile'
+);
+select is_empty(
+  $$ update jobs set title = 'Edited' where id = md5('suspended-job')::uuid returning id $$,
+  'a suspended user cannot edit their job'
+);
 
 select * from finish();
 rollback;
