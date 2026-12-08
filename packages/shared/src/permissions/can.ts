@@ -1,0 +1,99 @@
+import {
+  ADMIN_MATRIX,
+  APP_MATRIX,
+  PERMISSIONS,
+  READ_ONLY_PERMISSIONS,
+  type AdminLevel,
+  type Permission,
+  type Scope,
+  type UserType,
+} from './matrix';
+
+/** What `can` needs to know about the caller. No payout details, only whether one exists. */
+export interface PermissionUser {
+  id: string;
+  types: readonly UserType[];
+  idVerified: boolean;
+  hasPayoutAccount: boolean;
+  adminLevel: AdminLevel | null;
+  suspended: boolean;
+}
+
+/** The record being acted on. The caller sets the owner id explicitly; `can` never guesses it. */
+export interface PermissionRecord {
+  ownerId?: string;
+  /** Other people on the record, such as both sides of a booking. */
+  partyIds?: readonly string[];
+}
+
+export type AppLevel = 1 | 2 | 3;
+
+export function getLevel(user: PermissionUser): AppLevel {
+  // Level 3 is for workers only (docs/permissions.md level table).
+  if (user.idVerified && user.hasPayoutAccount && user.types.includes('worker')) return 3;
+  return user.idVerified ? 2 : 1;
+}
+
+function involves(user: PermissionUser, record: PermissionRecord | undefined): boolean {
+  return !!record && (record.ownerId === user.id || !!record.partyIds?.includes(user.id));
+}
+
+const RANK: Record<Scope, number> = { no: 0, own: 1, yes: 2 };
+
+function widest(a: Scope, b: Scope): Scope {
+  return RANK[a] >= RANK[b] ? a : b;
+}
+
+/** The matrix scope for this user, before any record is looked at. Types combine to the widest scope. */
+export function scopeFor(user: PermissionUser, permission: Permission): Scope {
+  if (!PERMISSIONS.includes(permission)) return 'no';
+  if (permission.startsWith('admin.')) {
+    if (!user.adminLevel) return 'no';
+    return ADMIN_MATRIX[permission as keyof typeof ADMIN_MATRIX]?.[user.adminLevel] ?? 'no';
+  }
+  const row = APP_MATRIX[permission as keyof typeof APP_MATRIX];
+  if (!row) return 'no';
+  const level = getLevel(user);
+  let scope: Scope = 'no';
+  if (user.types.includes('client')) scope = widest(scope, row.client[Math.min(level, 2) - 1] ?? 'no');
+  if (user.types.includes('worker')) scope = widest(scope, row.worker[level - 1] ?? 'no');
+  return scope;
+}
+
+/**
+ * Deny by default. `access: 'read'` marks a read-only use of `account.manage`
+ * (GET /v1/me); it has no effect on any other permission. A suspended user may read their own data only.
+ */
+export function can(
+  user: PermissionUser,
+  permission: Permission,
+  record?: PermissionRecord,
+  access: 'read' | 'write' = 'write',
+): boolean {
+  const scope = scopeFor(user, permission);
+  if (scope === 'no') return false;
+  if (user.suspended) {
+    const reads = READ_ONLY_PERMISSIONS.has(permission) || (access === 'read' && permission === 'account.manage');
+    return reads && involves(user, record);
+  }
+  if (permission.startsWith('admin.')) {
+    // Conflict of interest: an admin cannot act on a record that involves them.
+    return !involves(user, record);
+  }
+  return scope === 'yes' || involves(user, record);
+}
+
+/** Every permission with the scope the caller holds, as returned by GET /v1/me. */
+export function permissionsFor(user: PermissionUser): Record<Permission, Scope> {
+  const out = {} as Record<Permission, Scope>;
+  for (const permission of PERMISSIONS) {
+    const scope = scopeFor(user, permission);
+    // A suspended user holds only the read permissions, and only on their own records.
+    out[permission] = !user.suspended
+      ? scope
+      : scope !== 'no' && READ_ONLY_PERMISSIONS.has(permission)
+        ? 'own'
+        : 'no';
+  }
+  return out;
+}

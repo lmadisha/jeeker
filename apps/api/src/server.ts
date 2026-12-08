@@ -3,12 +3,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import type { PaymentProvider } from '@jeeker/payments';
 
-const MAX_WEBHOOK_BYTES = 1024 * 1024;
+import type { AuthAdapter } from './adapters/auth';
+import { sendError } from './http';
+import type { UserRepository } from './repositories/users';
+import { handleGetMe } from './routes/me';
 
-function sendError(response: ServerResponse, status: number, code: string, message: string) {
-  response.writeHead(status, { 'Content-Type': 'application/json' });
-  response.end(JSON.stringify({ error: { code, message } }));
-}
+const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
 async function handlePaymentWebhook(
   request: IncomingMessage,
@@ -48,7 +48,13 @@ async function handlePaymentWebhook(
   response.writeHead(200).end();
 }
 
-export function createApiServer({ paymentProvider }: { paymentProvider?: PaymentProvider } = {}) {
+export interface ApiServerOptions {
+  paymentProvider?: PaymentProvider;
+  auth?: AuthAdapter;
+  users?: UserRepository;
+}
+
+export function createApiServer({ paymentProvider, auth, users }: ApiServerOptions = {}) {
   return createServer((request, response) => {
     const path = request.url?.split('?', 1)[0];
     if (request.method === 'GET' && path === '/health') {
@@ -62,6 +68,18 @@ export function createApiServer({ paymentProvider }: { paymentProvider?: Payment
         if (!response.destroyed) {
           sendError(response, 500, 'internal_error', 'Payment webhook verification failed.');
         }
+      });
+      return;
+    }
+
+    if (path === '/v1/me') {
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        sendError(response, 405, 'method_not_allowed', 'Use GET for /v1/me.');
+        return;
+      }
+      void handleGetMe(request, response, { auth, users }).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the account.');
       });
       return;
     }

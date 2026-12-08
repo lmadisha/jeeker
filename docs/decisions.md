@@ -50,6 +50,11 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Issue #50 loads local placeholder categories and synthetic fixtures in one migrator transaction. Generate API row types from the live schema with `psql` and track the output | Reuse the local database tools and let CI typecheck without a running database |
 
 | 2026-12-08 | Issue #168 uses the first screen layout as mobile readiness and hydration as web readiness. Expo SplashScreen owns the native stage, and React Native Animated and CSS keyframes run the vector mark at startup. | The starter has no font or data requests to wait for. The loading mark clears at readiness and can animate without JavaScript per frame. |
+| 2026-12 | Level 3 applies to workers only. A client-only user with a payout token stays at level 2, and clients are capped at the Client L2 column | The matrix has no Client L3 column and the level table says "Workers only" (#63) |
+| 2026-12 | `can()` takes an explicit owner id and party ids on the record. An "own" permission with no record is denied | Deny by default (#63) |
+| 2026-12 | A suspended user keeps only read permissions on their own records. `GET /v1/me` reads `account.manage` with access `read` so a suspended user can see their status | `account.manage` also edits, and the suspension rule allows reading own data (#63) |
+| 2026-12 | `GET /v1/me` admits any signed-in account. An account with an admin level but no client or worker type gets 200 with `no` on app permissions and its admin permissions. It is refused (403) only with neither a type nor an admin level | docs/api.md says any signed-in user (#63) |
+| 2026-12 | With no sign-in adapter configured, authenticated routes return 401 | Sign-in is not chosen yet (#61) |
 
 ## Open
 
