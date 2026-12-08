@@ -8,6 +8,12 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Job changes stop once a booking exists (#74)
+
+The earlier API contract let clients edit or cancel before funding. My jobs blocks both actions as soon as a booking exists so the worker's agreed price and schedule stay consistent with the booking. This also covers bookings awaiting payment. An in-review post can be edited while unbooked. The existing database guard would need a migration to allow the client to cancel it.
+
+Pending applications retain their status when a job is edited or cancelled. Legae owns the decision on what should happen to them in a future change.
+
 ## 2026-12-08 — Reusable form controls for posting jobs
 
 C-02 previously used device-specific date and time inputs and text fields for amounts and counts. Web and mobile now share the calendar and half-hour slot rules and each app draws its own controls. Later screens can reuse those controls. The job payload and payment calculation stay the same. The product limit for workers per job is still open. See [decisions.md](decisions.md) for the stepper’s technical ceiling.

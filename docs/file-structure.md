@@ -55,12 +55,12 @@ apps/mobile/
 │   │   └── profile.tsx          W-09
 │   ├── (client)/                Bottom tabs for a client
 │   │   ├── _layout.tsx
-│   │   ├── jobs.tsx             C-01
 │   │   ├── bookings.tsx         C-08
 │   │   └── payments.tsx         C-10
+│   ├── post-job.tsx             C-02 Post a job
 │   ├── jobs/
-│   │   ├── new.tsx              C-02 Post a job, four steps
-│   │   ├── [id].tsx             W-04 for a worker, C-03 for a client
+│   │   ├── index.tsx            C-01 My jobs
+│   │   ├── [id].tsx             C-03 Job detail
 │   │   ├── [id]/apply.tsx       W-05
 │   │   ├── [id]/applicants.tsx  C-04 swipe view and compact list
 │   │   └── [id]/shortlist.tsx   C-05
@@ -80,6 +80,7 @@ apps/mobile/
 │   └── help.tsx                 S-17
 ├── src/
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
+│   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
 │   │   ├── jobs/
@@ -118,14 +119,18 @@ apps/web/
 │   ├── page.tsx                 S-01 Welcome
 │   ├── (auth)/                  S-02 to S-06
 │   ├── (worker)/                W-01, W-02, W-07, W-09
-│   ├── (client)/                C-01, C-08, C-10
-│   ├── jobs/                    C-02, C-03, C-04, C-05, W-04, W-05
+│   ├── (client)/                C-08, C-10
+│   ├── post-job/page.tsx        C-02 Post a job
+│   ├── jobs/
+│   │   ├── page.tsx             C-01 My jobs
+│   │   └── [id]/page.tsx        C-03 Job detail
 │   ├── bookings/                S-11 to S-14, C-06, C-07, C-09, W-08
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
 │   └── notifications/  settings/  help/
 ├── src/
 │   ├── StartupScreen.tsx        Loading mark in the initial HTML
+│   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── startup-screen.css       SVG keyframes and reduced-motion rules
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker popover

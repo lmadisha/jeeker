@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(23);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -120,6 +120,12 @@ select set_config('app.user_id', md5('finance')::uuid::text, true);
 select is_empty(
   $$ update jobs set status = 'cancelled' where id = md5('open-job')::uuid returning id $$,
   'finance cannot moderate jobs'
+);
+
+select set_config('app.user_id', md5('client')::uuid::text, true);
+select isnt_empty(
+  $$ update jobs set status = 'cancelled' where id = md5('fresh-job')::uuid returning id $$,
+  'the owner can cancel an open job'
 );
 
 select * from finish();

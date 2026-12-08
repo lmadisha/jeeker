@@ -40,6 +40,7 @@ export default function SignedIn({ token }: { token: string }) {
       <ErrorText>{error}</ErrorText>
       {error ? <Button label={en.signIn.verify} onClick={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
       {isClient && !error && <Button label={en.signIn.postJob} onClick={() => router.push('/post-job')} />}
+      {isClient && !error && <Button label={en.myJobs.title} onClick={() => router.push('/jobs')} />}
       <Button quiet label={en.signIn.signOut} onClick={signOut} />
     </Screen>
   );

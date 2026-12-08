@@ -61,8 +61,10 @@ Nine endpoints cover a job from posting to a shortlist. Browsing jobs is not her
 | --- | --- | --- | --- |
 | `GET /v1/categories` | Any signed-in user | Lists the active categories (`id`, `name`, `needs_review`) for step 1 of C-02 | FR-05 |
 | `POST /v1/jobs` | Client | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review`. See [posting a job](#posting-a-job) | FR-05, FR-09 |
-| `PATCH /v1/jobs/{id}` | Client | Edits a job that has no funded booking yet | FR-05 |
-| `POST /v1/jobs/{id}/cancel` | Client | Cancels a job that has no funded booking. Nothing was charged, so nothing is refunded | FR-17 |
+| `GET /v1/jobs` | Client | Lists the client's own jobs, newest first | FR-05 |
+| `GET /v1/jobs/{id}` | Client | Gets the client's job, including its applicant count | FR-05 |
+| `PATCH /v1/jobs/{id}` | Client | Edits an open job or a job in review with zero bookings | FR-05 |
+| `POST /v1/jobs/{id}/cancel` | Client | Cancels an open job with zero bookings | FR-05, FR-17 |
 | `POST /v1/jobs/{id}/applications` | Worker | Applies with the worker's profile for that category and an optional note | FR-08 |
 | `POST /v1/applications/{id}/withdraw` | Worker | Withdraws an application that has not been hired | FR-08 |
 | `GET /v1/jobs/{id}/applicants` | Client | Lists applicants ranked by fit, each with a one-line reason and a profile card. Feeds both the swipe view and the compact list | FR-10, FR-26 |
@@ -103,6 +105,15 @@ Idempotency-Key: 0b9d6c1e-...
 - **Retries:** the same `Idempotency-Key` and body returns the first `201` again with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`. Keys are per user.
 - **Privacy:** the response is the client's own job and includes the address. The API never logs the address or description.
 - **No job repository** (production until the database is wired) returns `503 jobs_unavailable`.
+
+### Managing your jobs
+
+- `GET /v1/jobs` returns `{ jobs: [...] }`, ordered by creation time descending, without pagination. Rows include `id`, `title`, `starts_at`, `price_cents`, `currency` and `status`.
+- `GET /v1/jobs/{id}` returns the job, `category_name`, `has_booking` and an integer `applicant_count` that counts all applications except withdrawn ones.
+- All three routes with a job ID return `404 not_found` for malformed IDs, missing jobs and jobs owned by another user. For an owned job, the same `jobs.post` check as posting applies. Failure returns `403 permission_denied`.
+- `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
+- Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Both require zero booking rows of any status and return `409 job_not_open` if these checks fail. Existing applications keep their status.
+- Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
 
 ## Hiring, payment and completion
 
@@ -278,6 +289,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | --- | --- | --- | --- |
 | `GET /v1/categories` | Any signed-in user | 1 Registered | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own |
 | `POST /v1/jobs` | Client | 2 Verified | `jobs.post` |
+| `GET /v1/jobs` | Client | 2 Verified | `jobs.post` |
+| `GET /v1/jobs/{id}` | Client | 2 Verified | `jobs.post` |
 | `PATCH /v1/jobs/{id}` | Client | 2 Verified | `jobs.post` |
 | `POST /v1/jobs/{id}/cancel` | Client | 2 Verified | `jobs.post` |
 | `POST /v1/jobs/{id}/applications` | Worker | 2 Verified | `applications.create` |
@@ -334,7 +347,7 @@ The app must handle 15 error codes. Four of the five codes with status 409 mean 
 | `requirement_missing` | 422 | The category needs a certificate the worker has not had approved |
 | `already_applied` | 409 | The worker has already applied to this job |
 | `applications_closed` | 409 | The applicant cap was reached |
-| `job_not_open` | 409 | The job was filled, cancelled or expired |
+| `job_not_open` | 409 | The job status or an existing booking prevents the operation |
 | `invalid_state` | 409 | The booking is not in the status this action needs |
 | `idempotency_conflict` | 409 | The same retry key was sent with a different request |
 | `invalid_pin` | 401 | The one-time PIN is wrong or expired |

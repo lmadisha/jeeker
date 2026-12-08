@@ -1,7 +1,7 @@
-import { ApiError, listCategories, newIdempotencyKey, postJob, type ClientOptions } from '@jeeker/api-client';
+import { ApiError, listCategories, newIdempotencyKey, postJob, updateJob, type ClientOptions } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { feeCents, formatMoney, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, randsToCents, type Category, type Job } from '@jeeker/shared';
+import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -14,6 +14,12 @@ import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signi
 
 const t = en.postJob;
 const STEPS = 4;
+
+interface EditOptions {
+  job: JobDetail;
+  onSaved(): void;
+  onUnavailable(): void;
+}
 
 interface Draft {
   categoryId: string;
@@ -47,7 +53,7 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-function Amounts({ cents }: { cents: number }) {
+export function JobAmounts({ cents }: { cents: number }) {
   return (
     <View accessibilityLiveRegion="polite" style={{ gap: space[2] }}>
       <Row label={t.workerGets} value={formatMoney(cents)} />
@@ -68,10 +74,21 @@ function problemFor(error: unknown): { message: string; field?: string } {
 }
 
 /** C-02 on mobile: category, details, price, summary, then the posted state. Calls GET /v1/categories and POST /v1/jobs. */
-export default function PostJob({ client, onDone }: { client: ClientOptions; onDone: () => void }) {
+export default function PostJob({ client, onDone, onMyJobs, editing }: {
+  client: ClientOptions; onDone: () => void; onMyJobs?: () => void; editing?: EditOptions;
+}) {
   const { colours } = useTheme();
-  const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const original = editing?.job;
+  const firstStep = original ? 1 : 0;
+  const finalStep = original ? 2 : STEPS - 1;
+  const originalDate = original ? localDateValue(new Date(original.starts_at)) : '';
+  const originalTime = original ? jobLocalTime(original.starts_at) : '';
+  const [step, setStep] = useState(firstStep);
+  const [draft, setDraft] = useState<Draft>(() => original ? {
+    categoryId: original.category_id, title: original.title, description: original.description,
+    date: originalDate, time: originalTime, address: original.address,
+    ...original.location, price: formatMoney(original.price_cents).slice(1).replaceAll(',', ''), workers: String(original.workers_needed),
+  } : emptyDraft);
   const [categories, setCategories] = useState<Category[] | 'loading' | { failed: string }>('loading');
   const [attempt, setAttempt] = useState(0);
   const [locating, setLocating] = useState<'idle' | 'busy' | 'denied'>('idle');
@@ -81,12 +98,13 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
   const key = useRef(newIdempotencyKey());
 
   useEffect(() => {
+    if (original) return;
     setCategories('loading');
     listCategories(client).then(setCategories, (e: unknown) =>
       setCategories({ failed: e instanceof ApiError && e.code !== 'network_error' ? t.loadFailed : t.offline }),
     );
     // The client options are rebuilt every render; reload only on a retry.
-  }, [attempt]);
+  }, [attempt, original]);
 
   const edit = (patch: Partial<Draft>) => {
     key.current = newIdempotencyKey(); // different details are a different request
@@ -94,12 +112,13 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
     setDraft((now) => ({ ...now, ...patch }));
   };
 
-  const startsAt = localToIso(draft.date, draft.time);
+  const sameStart = original && originalDate === draft.date && originalTime === draft.time;
+  const startsAt = sameStart ? original.starts_at : localToIso(draft.date, draft.time);
   const cents = randsToCents(draft.price);
   const workers = /^\d+$/.test(draft.workers) && Number(draft.workers) >= 1 ? Number(draft.workers) : null;
   const valid = [
     !!draft.categoryId,
-    !!(draft.title.trim() && draft.description.trim() && draft.address.trim() && draft.lat !== undefined && startsAt && Date.parse(startsAt) > Date.now()),
+    !!(draft.title.trim() && draft.description.trim() && draft.address.trim() && draft.lat !== undefined && startsAt && (sameStart || Date.parse(startsAt) > Date.now())),
     cents !== null && workers !== null,
     true,
   ];
@@ -117,29 +136,36 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
     }
   };
 
+  const input: JobInput | null = startsAt && cents !== null && workers !== null && draft.lat !== undefined && draft.lng !== undefined ? {
+    category_id: draft.categoryId,
+    title: draft.title.trim(),
+    description: draft.description.trim(),
+    starts_at: startsAt,
+    location: { lat: draft.lat, lng: draft.lng },
+    address: draft.address.trim(),
+    price_cents: cents,
+    currency: JOB_CURRENCY,
+    workers_needed: workers,
+  } : null;
+  const changes = original && input ? jobEditChanges(original, input) : undefined;
+  const canSubmit = !editing || Boolean(changes && Object.keys(changes).length);
+
   const submit = async () => {
-    if (!startsAt || cents === null || workers === null || draft.lat === undefined || draft.lng === undefined) return;
+    if (!input || !canSubmit || posting) return;
     setPosting(true);
     setProblem(undefined);
     try {
-      setPosted(
-        await postJob(
-          client,
-          {
-            category_id: draft.categoryId,
-            title: draft.title.trim(),
-            description: draft.description.trim(),
-            starts_at: startsAt,
-            location: { lat: draft.lat, lng: draft.lng },
-            address: draft.address.trim(),
-            price_cents: cents,
-            currency: JOB_CURRENCY,
-            workers_needed: workers,
-          },
-          key.current,
-        ),
-      );
+      if (editing && changes) {
+        await updateJob(client, editing.job.id, changes, key.current);
+        editing.onSaved();
+      } else {
+        setPosted(await postJob(client, input, key.current));
+      }
     } catch (error) {
+      if (editing && error instanceof ApiError && error.code === 'job_not_open') {
+        editing.onUnavailable();
+        return;
+      }
       const found = problemFor(error);
       setProblem(found);
       if (found.field !== undefined && found.field in stepOfField) setStep(stepOfField[found.field] ?? 3);
@@ -155,18 +181,19 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
         <Title>{review ? t.postedInReviewTitle : t.postedTitle}</Title>
         <Body>{review ? t.postedInReviewBody : t.postedBody}</Body>
         <Body secondary={false}>{`${posted.title}: ${review ? t.statusInReview : t.statusOpen}`}</Body>
-        <Button label={t.done} onPress={onDone} />
+        {onMyJobs && <Button label={en.myJobs.title} onPress={onMyJobs} />}
+        <Button quiet={Boolean(onMyJobs)} label={t.done} onPress={onDone} />
       </Screen>
     );
   }
 
   const chosen = Array.isArray(categories) ? categories.find((x) => x.id === draft.categoryId) : undefined;
-  const next = () => (step === STEPS - 1 ? void submit() : setStep(step + 1));
+  const next = () => (step === finalStep ? void submit() : setStep(step + 1));
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }} keyboardShouldPersistTaps="handled">
         <Text style={{ ...type.label, fontFamily: fontFamily.text, color: colours.textSecondary }}>
-          {t.stepOf.replace('{step}', String(step + 1)).replace('{total}', String(STEPS))}
+          {t.stepOf.replace('{step}', String(step - firstStep + 1)).replace('{total}', String(finalStep - firstStep + 1))}
         </Text>
 
         {step === 0 && (
@@ -219,7 +246,8 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
 
         {step === 1 && (
           <>
-            <Title>{t.detailsTitle}</Title>
+            <Title>{original ? en.myJobs.edit : t.detailsTitle}</Title>
+            {original && <><Body>{en.myJobs.category}</Body><Body>{original.category_name}</Body></>}
             <Field label={t.jobTitle} value={draft.title} onChangeText={(title) => edit({ title })} error={problem?.field === 'title' ? ' ' : undefined} />
             <Body>{t.jobTitleHint}</Body>
             <Field
@@ -231,7 +259,7 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
               error={problem?.field === 'description' ? ' ' : undefined}
             />
             <DateField label={t.date} value={draft.date} min={localDateValue()} onChange={(date) => edit({ date })} />
-            <TimeField label={t.time} value={draft.time} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
+            <TimeField label={t.time} value={draft.time} savedTime={originalTime} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
             <Field label={t.address} autoComplete="street-address" value={draft.address} onChangeText={(address) => edit({ address })} error={problem?.field === 'address' ? ' ' : undefined} />
             <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onPress={() => void locate()} />
             {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
@@ -247,7 +275,7 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
               onChange={(price) => edit({ price })} hint={t.priceHint} error={problem?.field === 'price_cents' ? problem.message : undefined} />
             <Stepper label={t.workersNeeded} min={1} max={JOB_WORKERS_STEPPER_MAX} value={Number(draft.workers)}
               onChange={(value) => edit({ workers: String(value) })} error={problem?.field === 'workers_needed' ? problem.message : undefined} />
-            {cents !== null && <Amounts cents={cents} />}
+            {cents !== null && <JobAmounts cents={cents} />}
           </>
         )}
 
@@ -261,7 +289,7 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
               <Row label={t.address} value={draft.address} />
               <Row label={t.workersNeeded} value={String(workers ?? '')} />
             </View>
-            {cents !== null && <Amounts cents={cents} />}
+            {cents !== null && <JobAmounts cents={cents} />}
             {chosen?.needs_review && <Body>{t.postedInReviewBody}</Body>}
           </>
         )}
@@ -270,11 +298,12 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
           <ErrorText>{problem.message}</ErrorText>
         )}
         <Button
-          disabled={!valid[step] || posting}
+          disabled={!valid[step] || posting || (step === finalStep && !canSubmit)}
           onPress={next}
-          label={step < STEPS - 1 ? t.next : posting ? t.posting : problem ? t.retry : t.post}
+          label={step < finalStep ? t.next : posting ? (editing ? en.myJobs.saving : t.posting) : problem ? t.retry : editing ? en.myJobs.save : t.post}
         />
-        {step > 0 && <Button quiet label={t.back} onPress={() => setStep(step - 1)} />}
+        {step > firstStep && <Button quiet label={t.back} onPress={() => setStep(step - 1)} />}
+        {editing && <Button quiet label={en.myJobs.discard} onPress={onDone} />}
       </ScrollView>
     </Screen>
   );

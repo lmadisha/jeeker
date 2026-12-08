@@ -1,0 +1,185 @@
+import { ApiError, cancelJob, getJob, listMyJobs, newIdempotencyKey, type ClientOptions } from '@jeeker/api-client';
+import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { formatMoney, jobLocalTime, localDateValue, type JobDetail, type JobSummary } from '@jeeker/shared';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+
+import { apiBaseUrl } from './config';
+import PostJob, { JobAmounts } from './PostJob';
+import { useSession } from './session';
+import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+
+const t = en.myJobs;
+const groups = ['open', 'in_review', 'filled', 'completed'] as const;
+const when = (start: string) => `${localDateValue(new Date(start))} ${jobLocalTime(start)}`;
+const codeOf = (error: unknown) => error instanceof ApiError ? error.code : 'unknown';
+
+function MyJobsView({ jobs, onOpen, onPost, onHome }: {
+  jobs: JobSummary[]; onOpen(id: string): void; onPost(): void; onHome(): void;
+}) {
+  const { colours } = useTheme();
+  const visible = groups.map((status) => ({ status, jobs: jobs.filter((job) => job.status === status) }));
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
+        <Title>{t.title}</Title>
+        {visible.every((group) => group.jobs.length === 0) && <Body>{t.empty}</Body>}
+        <Button label={en.signIn.postJob} onPress={onPost} />
+        {visible.map(({ status, jobs: items }) => items.length > 0 && (
+          <View key={status} style={{ gap: space[2] }}>
+            <Text accessibilityRole="header" style={{ ...type.title3, fontFamily: fontFamily.display, color: colours.text }}>
+              {t.statuses[status]}
+            </Text>
+            {items.map((job) => (
+              <Pressable key={job.id} accessibilityRole="button" onPress={() => onOpen(job.id)} style={({ pressed }) => ({
+                gap: space[1], minHeight: size.touchMin, padding: space[3], borderWidth: 1,
+                borderColor: colours.borderStrong, borderRadius: radius.md,
+                backgroundColor: pressed ? colours.surface : colours.canvas,
+              })}>
+                <Text style={{ ...type.label, fontFamily: fontFamily.text, color: colours.text }}>{job.title}</Text>
+                <Body>{when(job.starts_at)}</Body>
+                <Body>{`${formatMoney(job.price_cents, job.currency)} · ${t.statuses[job.status]}`}</Body>
+              </Pressable>
+            ))}
+          </View>
+        ))}
+        <Button quiet label={t.home} onPress={onHome} />
+      </ScrollView>
+    </Screen>
+  );
+}
+
+function JobDetailView({ job, onEdit, onCancel, cancelling }: {
+  job: JobDetail; onEdit(): void; onCancel(): void; cancelling: boolean;
+}) {
+  const editable = !job.has_booking && (job.status === 'open' || job.status === 'in_review');
+  const cancellable = !job.has_booking && job.status === 'open';
+  return (
+    <>
+      <Body>{t.statuses[job.status]}</Body>
+      <Title>{job.title}</Title>
+      <Body secondary={false}>{job.description}</Body>
+      <Body>{when(job.starts_at)}</Body>
+      <Body>{job.address}</Body>
+      <Body>{t.workers.replace('{count}', String(job.workers_needed))}</Body>
+      <Body>{t.applicants.replace('{count}', String(job.applicant_count))}</Body>
+      <JobAmounts cents={job.price_cents} />
+      {editable && <Button label={t.edit} disabled={cancelling} onPress={onEdit} />}
+      {cancellable && <Button quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onPress={onCancel} />}
+    </>
+  );
+}
+
+export function MyJobsPage() {
+  const { token } = useSession();
+  const router = useRouter();
+  return <JobList key={token} token={token} onOpen={(id) => router.push({ pathname: '/jobs/[id]', params: { id } })}
+    onPost={() => router.push('/post-job')} onHome={() => router.push('/')} />;
+}
+
+function JobList({ token, onOpen, onPost, onHome }: {
+  token: string | null | undefined; onOpen(id: string): void; onPost(): void; onHome(): void;
+}) {
+  const [result, setResult] = useState<JobSummary[] | string>();
+  const focused = useIsFocused();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!token || !focused) return;
+    let active = true;
+    listMyJobs({ baseUrl: apiBaseUrl, getToken: () => token }).then(
+      (jobs) => { if (active) setResult(jobs); },
+      (error: unknown) => { if (active) setResult(codeOf(error)); },
+    );
+    return () => { active = false; };
+  }, [token, attempt, focused]);
+
+  if (Array.isArray(result)) return <MyJobsView jobs={result} onOpen={onOpen} onPost={onPost} onHome={onHome} />;
+  const error = token === null ? 'unauthenticated' : result;
+  return (
+    <Screen>
+      <Title>{t.title}</Title>
+      {error ? <ErrorText>{errorText(error)}</ErrorText> : <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
+      {error && token && <Button label={en.postJob.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
+      <Button quiet label={t.home} onPress={onHome} />
+    </Screen>
+  );
+}
+
+export function JobDetailPage() {
+  const { token } = useSession();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <JobDetails key={`${id}:${token}`} id={id} token={token} onBack={() => router.navigate('/jobs')} />;
+}
+
+function JobDetails({ id, token, onBack }: { id: string; token: string | null | undefined; onBack(): void }) {
+  const [result, setResult] = useState<JobDetail | string>();
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState<string>();
+  const [editing, setEditing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const cancelKey = useRef<string | undefined>(undefined);
+  const client: ClientOptions = { baseUrl: apiBaseUrl, getToken: () => token ?? null };
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getJob({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
+      (job) => { if (active) setResult(job); },
+      (error: unknown) => { if (active) setResult(codeOf(error)); },
+    );
+    return () => { active = false; };
+  }, [token, id, attempt]);
+
+  const reload = (problem?: string) => {
+    setNotice(problem);
+    setEditing(false);
+    setResult(undefined);
+    setAttempt((previous) => previous + 1);
+  };
+
+  const cancel = async () => {
+    if (cancelling) return;
+    setCancelling(true);
+    setNotice(undefined);
+    const key = cancelKey.current ??= newIdempotencyKey();
+    try {
+      await cancelJob(client, id, key);
+      cancelKey.current = undefined;
+      reload();
+    } catch (error) {
+      const code = codeOf(error);
+      if (code !== 'network_error') cancelKey.current = undefined;
+      if (code === 'job_not_open' || code === 'not_found') reload(code);
+      else setNotice(code);
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const confirm = () => Alert.alert(t.confirmCancel, undefined, [
+    { text: t.keep, style: 'cancel' },
+    { text: t.cancel, style: 'destructive', onPress: () => void cancel() },
+  ]);
+  const job = typeof result === 'object' ? result : undefined;
+  const error = token === null ? 'unauthenticated' : typeof result === 'string' ? result : undefined;
+  if (job && editing) return <PostJob client={client} onDone={() => setEditing(false)}
+    editing={{ job, onSaved: () => reload(), onUnavailable: () => reload('job_not_open') }} />;
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
+        {notice && notice !== error && <ErrorText>{errorText(notice)}</ErrorText>}
+        {job ? <JobDetailView job={job} cancelling={cancelling} onEdit={() => setEditing(true)} onCancel={confirm} /> : (
+          <>
+            <Title>{t.detail}</Title>
+            {error ? <ErrorText>{errorText(error)}</ErrorText> : <View accessibilityLiveRegion="polite"><Body>{t.loadingDetail}</Body></View>}
+            {error && error !== 'not_found' && token && <Button label={en.postJob.retry} onPress={() => reload()} />}
+          </>
+        )}
+        <Button quiet label={t.backToJobs} onPress={onBack} />
+      </ScrollView>
+    </Screen>
+  );
+}

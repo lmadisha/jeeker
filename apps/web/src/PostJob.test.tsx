@@ -1,5 +1,5 @@
 import { en } from '@jeeker/i18n';
-import { localDateValue, localToIso, offsetCalendarDay } from '@jeeker/shared';
+import { jobLocalTime, localDateValue, localToIso, offsetCalendarDay } from '@jeeker/shared';
 import { isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -196,3 +196,57 @@ function mount(element: ReactNode) {
     },
   };
 }
+
+test('My jobs groups visible statuses in order and omits cancelled and expired jobs', async () => {
+  const { MyJobsView } = await import('./MyJobs');
+  const jobs = (['completed', 'filled', 'cancelled', 'in_review', 'expired', 'open'] as const).map((status) => ({
+    id: status, title: `Fixture ${status}`, status, starts_at: '2030-01-01T08:00:00Z', price_cents: 25000, currency: 'ZAR' as const,
+  }));
+  const html = renderToStaticMarkup(<MyJobsView jobs={jobs} onOpen={noop} onPost={noop} onHome={noop} />);
+  const positions = ['open', 'in_review', 'filled', 'completed'].map((status) => html.indexOf(`Fixture ${status}`));
+  expect(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1]!))).toBe(true);
+  expect(html).not.toContain('Fixture cancelled');
+  expect(html).not.toContain('Fixture expired');
+  expect(html).toContain('R250.00');
+});
+
+test('detail displays applicants and only offers eligible actions', async () => {
+  const { JobDetailView } = await import('./MyJobs');
+  const job = {
+    id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Fixture detail', description: 'Fixture description',
+    starts_at: '2030-01-01T08:00:00Z', location: { lat: -26, lng: 28 }, address: 'Example address',
+    price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2, status: 'in_review' as const,
+    created_at: '2026-12-08T00:00:00Z', applicant_count: 3, has_booking: false,
+  };
+  const render = (has_booking: boolean) =>
+    renderToStaticMarkup(<JobDetailView job={{ ...job, has_booking }} onEdit={noop} onCancel={noop} />);
+  expect(render(false)).toContain(en.myJobs.applicants.replace('{count}', '3'));
+  expect(render(false)).toContain(`>${en.myJobs.edit}</button>`);
+  expect(render(false)).not.toContain(`>${en.myJobs.cancel}</button>`);
+  expect(render(true)).not.toContain(`>${en.myJobs.edit}</button>`);
+});
+
+test('edit is prefilled and sends a partial update without changing a past start time', async () => {
+  const saved = {
+    id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables', description: 'Fixture description',
+    starts_at: '2020-01-01T08:17:27Z', location: { lat: -26, lng: 28 }, address: 'Example address',
+    price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2, status: 'open' as const,
+    created_at: '2019-12-08T00:00:00Z', applicant_count: 3, has_booking: false,
+  };
+  const fetcher = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => Response.json(saved));
+  const onSaved = vi.fn();
+  const form = mount(<PostJobForm client={{ baseUrl: '', getToken: () => 'fixture', fetch: fetcher }} onDone={noop}
+    editing={{ job: saved, onSaved, onUnavailable: noop }} />);
+  expect(form.find('children', 'Event setup')).toBeTruthy();
+  expect(form.find('value', saved.title)).toBeTruthy();
+  expect(form.find('children', jobLocalTime(saved.starts_at))).toBeTruthy();
+  form.type('tag', 'input', 'Move chairs');
+  form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  expect(form.find('inputMode', 'decimal').value).toBe('250.00');
+  form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  await vi.waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(fetcher.mock.calls[0]?.[0]).toBe('/v1/jobs/job');
+  expect(fetcher.mock.calls[0]?.[1]?.method).toBe('PATCH');
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ title: 'Move chairs' });
+});
