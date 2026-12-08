@@ -23,8 +23,8 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
   const user = await users.findById(userId);
   if (!user) return unauthenticated();
 
-  // docs/api.md: any signed-in user. account.manage (read) covers app users; an admin level covers admin-only accounts.
-  if (!user.adminLevel && !can(user, 'account.manage', { ownerId: user.id }, 'read')) {
+  // docs/api.md: any signed-in user. account.manage (read) covers app users and admin-only accounts.
+  if (!can(user, 'account.manage', { ownerId: user.id }, 'read')) {
     return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
       permission: 'account.manage',
       level_required: 1,

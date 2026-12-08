@@ -138,6 +138,16 @@ describe('rules', () => {
   });
 });
 
+describe('admin-only account reading itself', () => {
+  test('may read its own account through account.manage, nothing more', () => {
+    const admin = user({ types: [], adminLevel: 'moderator' });
+    expect(can(admin, 'account.manage', { ownerId: me }, 'read')).toBe(true);
+    expect(can(admin, 'account.manage', { ownerId: other }, 'read')).toBe(false);
+    expect(can(admin, 'account.manage', { ownerId: me })).toBe(false);
+    expect(can(admin, 'jobs.post', { ownerId: me }, 'read')).toBe(false);
+  });
+});
+
 describe('permissionsFor and isPermitted', () => {
   test('lists the combined scopes', () => {
     const list = permissionsFor(user({ types: ['client', 'worker'], idVerified: true }));

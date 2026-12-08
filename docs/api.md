@@ -35,7 +35,7 @@ Product API requests carry the user's Supabase token, and requests that create s
 }
 ```
 
-The app shows `message` to the user and decides what to do from `code`.
+The app decides what to do from `code` and shows the matching text from `packages/i18n`, keyed by `code`. `message` is an English fallback for developers and logs; the API does not import the language files (`docs/repo-map.md`).
 
 ## Jobs and applying
 

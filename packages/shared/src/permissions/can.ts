@@ -62,7 +62,8 @@ export function scopeFor(user: PermissionUser, permission: Permission): Scope {
 
 /**
  * Deny by default. `access: 'read'` marks a read-only use of `account.manage`
- * (GET /v1/me); it has no effect on any other permission. A suspended user may read their own data only.
+ * (GET /v1/me); it has no effect on any other permission. An admin-only account may read
+ * its own account that way too. A suspended user may read their own data only.
  */
 export function can(
   user: PermissionUser,
@@ -70,6 +71,7 @@ export function can(
   record?: PermissionRecord,
   access: 'read' | 'write' = 'write',
 ): boolean {
+  if (permission === 'account.manage' && access === 'read' && user.adminLevel && involves(user, record)) return true;
   const scope = scopeFor(user, permission);
   if (scope === 'no') return false;
   if (user.suspended) {
