@@ -200,7 +200,7 @@ packages/
 ├── api-client/
 │   └── src/                     One method per endpoint, adds the token and the Idempotency-Key
 ├── design-tokens/
-│   └── src/                     palette.ts, light.ts, dark.ts, space.ts, radius.ts, type.ts, motion.ts
+│   └── src/                     tokens.ts (every token, one file) and contrast.check.ts
 ├── i18n/
 │   └── src/                     en.json and the lookup helper
 └── payments/
@@ -225,7 +225,8 @@ docs/
 ├── decisions.md                 Dated decisions and their reasons
 ├── requirements.md  api.md  permissions.md  database.md  pseudocode.md
 ├── cancellation-policy.md  screens.md  design.md  roadmap.md
-└── repo-map.md  file-structure.md  database-structure.md
+├── repo-map.md  file-structure.md  database-structure.md
+└── brand/                       Logo files, logo animations and the error logo. List in brand/README.md
 
 scripts/
 ├── gen-types.sh                 Regenerates database.types.ts

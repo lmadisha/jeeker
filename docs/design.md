@@ -2,11 +2,16 @@
 
 Jeeker is a mobile app where young people win one-time jobs on the strength of
 their profile. This file sets the visual approach, the colour palette, the
-tokens and the component rules for the mobile app (React Native) and the admin
-console. Light mode is white and blue. Dark mode is black and blue.
+tokens and the component rules for the mobile app (React Native), the web app
+and the admin console. Light mode is white and blue. Dark mode is black and blue.
 
-Every colour pair in this file was checked against WCAG 2.1 AA. The ratios are
-listed in section 2.5.
+As of 2026-11-15 the token values live in one place,
+`packages/design-tokens/src/tokens.ts`. This file explains them. The
+frontmatter of `DESIGN.md` mirrors them for design tools. The live component
+sheet is linked from `docs/design/coverage.md`.
+
+Every colour pair is checked against WCAG 2.2 AA by
+`packages/design-tokens/src/contrast.check.ts`. See section 2.5.
 
 ---
 
@@ -42,6 +47,10 @@ the screen with tinted cards and illustrations and leave the people small.
 - Illustrations of generic people. Use real work or plain type.
 - Text in all capitals, and labels above headings.
 - More than one primary button on a screen.
+- Status badges and coloured pill labels. Status is a line of text (section 8.2).
+- Stat tiles, progress rings and dashboards of numbers.
+- The browser's or the phone's default form controls. Every control is drawn
+  by Jeeker (section 8.4).
 
 ---
 
@@ -98,66 +107,64 @@ values and nothing else.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `bg.canvas` | `#FFFFFF` | `#000000` | The screen |
-| `bg.subtle` | `#F5F6FA` | `#08090D` | Quiet sections, skeletons |
-| `bg.raised` | `#FFFFFF` | `#111319` | Swipe cards, input fields |
-| `bg.overlay` | `#FFFFFF` | `#1E212C` | Sheets, menus, toasts |
-| `border.hairline` | `#ECEEF4` | `#1E212C` | Dividers between rows |
-| `border.default` | `#DDE0EA` | `#353A4A` | Card outlines |
-| `border.control` | `#6A7186` | `#6A7186` | Input and checkbox outlines |
-| `text.primary` | `#08090D` | `#F5F6FA` | Main text |
-| `text.secondary` | `#4B5165` | `#A9AFBF` | Supporting text |
-| `text.tertiary` | `#6A7186` | `#7F869A` | Hints and timestamps |
-| `text.onBrand` | `#FFFFFF` | `#FFFFFF` | Text on a blue fill |
-| `brand.fill` | `#2B3BF5` | `#4A5CFF` | Primary button, selected tab, blue moments |
-| `brand.fillPressed` | `#1F2BCC` | `#2B3BF5` | Pressed primary button |
-| `brand.text` | `#2B3BF5` | `#94A6FF` | Links, text buttons |
-| `brand.subtle` | `#EEF1FF` | `#0B1045` | Tinted chip or row |
-| `brand.onSubtle` | `#1F2BCC` | `#BDC9FF` | Text on a tinted chip |
-| `focus.ring` | `#6B80FF` | `#94A6FF` | 2 dp ring around a focused control |
-| `success.text` | `#0B7A3C` | `#3DD68C` | Paid, approved |
-| `success.subtle` | `#E7F6ED` | `#06281A` | Background behind success text |
-| `warning.text` | `#9A5700` | `#FFB84D` | Awaiting payment, in review |
-| `warning.subtle` | `#FFF3DE` | `#2E1D00` | Background behind warning text |
-| `danger.text` | `#C92222` | `#FF7A70` | Disputes, errors |
-| `danger.subtle` | `#FDECEC` | `#330D0D` | Background behind danger text |
-| `danger.fill` | `#C92222` | `#D42A2A` | Destructive button |
+| `canvas` | `#FFFFFF` | `#000000` | The screen |
+| `surface` | `#F5F6FA` | `#111319` | Quiet sections, skeletons, hover rows, disabled fills |
+| `elevated` | `#FFFFFF` | `#1E212C` | Swipe cards, sheets, menus, popovers |
+| `text` | `#08090D` | `#F5F6FA` | Main text |
+| `textSecondary` | `#4B5165` | `#A9AFBF` | Supporting text |
+| `textTertiary` | `#6A7186` | `#8A91A5` | Hints and timestamps, on `canvas` only |
+| `border` | `#ECEEF4` | `#1E212C` | Hairline between rows |
+| `borderStrong` | `#DDE0EA` | `#353A4A` | Card, chip and popover outlines |
+| `interactiveBoundary` | `#6A7186` | `#6A7186` | Input, checkbox and secondary button outlines |
+| `action` | `#2B3BF5` | `#4A5CFF` | Primary button, selected chip, blue moments |
+| `actionHover` | `#2432DB` | `#3D4EF7` | Hovered primary button (web) |
+| `actionPressed` | `#1F2BCC` | `#2B3BF5` | Pressed primary button |
+| `onAction` | `#FFFFFF` | `#FFFFFF` | Text on a blue fill |
+| `link` | `#2B3BF5` | `#94A6FF` | Links, text buttons, selected tab, the spark icon |
+| `focus` | `#6B80FF` | `#94A6FF` | 2 dp ring around a focused control |
+| `selected` | `#EEF1FF` | `#0B1045` | Selected menu row, initials avatar |
+| `onSelected` | `#1F2BCC` | `#BDC9FF` | Text on `selected` |
+| `success` | `#0B7A3C` | `#3DD68C` | Paid, approved |
+| `successSurface` | `#E7F6ED` | `#06281A` | Banner behind success text |
+| `warning` | `#9A5700` | `#FFB84D` | Awaiting payment, in review |
+| `warningSurface` | `#FFF3DE` | `#2E1D00` | Banner behind warning text |
+| `error` | `#C92222` | `#FF7A70` | Disputes, errors |
+| `errorSurface` | `#FDECEC` | `#330D0D` | Banner behind error text |
+| `errorFill` | `#C92222` | `#D42A2A` | Destructive button |
+| `scrim` | `rgba(8, 9, 13, 0.5)` | `rgba(0, 0, 0, 0.6)` | Behind a sheet or dialog |
 
-Green, amber and red appear only as status. They are never used for layout or
-decoration.
+The role names come from the earlier `DESIGN.md`; the values come from this
+guide. The old dotted names (`bg.canvas`, `brand.fill`, `danger.text`) are
+retired.
+
+Green, amber and red appear only as status text with an icon, or as an inline
+banner. They are never used for layout, decoration or badges.
 
 ### 2.5 Contrast, checked
 
 Body text needs 4.5:1. Large text and the edges of controls need 3:1.
 
-| Pair | Light | Dark |
-| --- | --- | --- |
-| `text.primary` on `bg.canvas` | 19.90 | 19.45 |
-| `text.secondary` on `bg.canvas` | 7.88 | 9.57 |
-| `text.tertiary` on `bg.canvas` | 4.86 | 5.78 |
-| `text.secondary` on `bg.raised` | 7.88 | 8.46 |
-| `text.tertiary` on `bg.raised` | 4.86 | 5.11 |
-| `text.onBrand` on `brand.fill` | 6.89 | 4.92 |
-| `brand.text` on `bg.canvas` | 6.89 | 9.16 |
-| `brand.onSubtle` on `brand.subtle` | 8.20 | 11.04 |
-| `brand.fill` against `bg.canvas` (control edge) | 6.89 | 4.27 |
-| `border.control` against `bg.canvas` | 4.86 | 4.32 |
-| `success.text` on `success.subtle` | 4.87 | 8.44 |
-| `warning.text` on `warning.subtle` | 5.12 | 9.46 |
-| `danger.text` on `danger.subtle` | 4.92 | 6.87 |
-| `text.onBrand` on `danger.fill` | 5.62 | 5.04 |
+The ratios are not listed here, because a table goes stale. Run the check:
+
+```
+node --experimental-strip-types packages/design-tokens/src/contrast.check.ts
+```
+
+It tests 25 pairs in each theme and fails if one drops below the minimum. As
+of 2026-11-15 all 50 pass. When a design puts text on a surface that is not in
+the list, add the pair to the check first.
 
 Two limits to respect:
 
-- In light mode, `text.tertiary` on `bg.subtle` is exactly 4.50. Use
-  `text.secondary` on tinted backgrounds.
+- `textTertiary` is for `canvas` only. On `surface` or `elevated` use
+  `textSecondary`.
 - In dark mode, never put `blue.600` or darker on black as text. It falls
-  to 3.05 and below. Use `brand.text`.
+  to 3.05 and below. Use `link`.
 
 ### 2.6 Dark mode rules
 
-- The background is true black. Raised surfaces step up to `#111319` and
-  overlays to `#1E212C`. Depth comes from these steps, not from shadows.
+- The background is true black. `surface` steps up to `#111319` and
+  `elevated` to `#1E212C`. Depth comes from these steps, not from shadows.
 - Text is `#F5F6FA`, not pure white, to reduce glare on black.
 - The app follows the phone's setting by default. Settings (S-16) can override it.
 - Photos are not dimmed. They are the colour.
@@ -186,6 +193,7 @@ Sizes are in scalable points, so they follow the phone's text-size setting.
 
 | Token | Typeface | Size / line height | Weight | Letter spacing | Use |
 | --- | --- | --- | --- | --- | --- |
+| `hero` | Display | 48 / 52 | 700 | -1 | Web only, 1024 and wider: the Welcome headline |
 | `display` | Display | 34 / 38 | 700 | -0.5 | Blue moments, the total on Confirm hire |
 | `title1` | Display | 28 / 32 | 700 | -0.4 | Screen titles |
 | `title2` | Display | 22 / 28 | 600 | -0.2 | Job title, section titles |
@@ -228,6 +236,18 @@ A 4-point grid. Use only these values.
 - Every tappable thing is at least 48 by 48, even if it looks smaller.
 - The primary action sits in a bar fixed to the bottom, above the safe area.
 - One column. No side-by-side forms on a phone.
+
+Web uses the same rows and components in a three-column social layout:
+
+| Width | Layout |
+| --- | --- |
+| Under 640 | The phone layout: one column, bottom tabs |
+| 640 to 1023 | A 72 icon rail on the left, one content column |
+| 1024 and wider | A 260 sidebar (wordmark, labelled nav, the one blue button, the signed-in person), a 640 feed column with hairline sides, and a 340 context column for search, filters or a summary |
+
+- Columns are divided by hairlines on a white (or black) page. No grey panels, no shadows.
+- The context column holds what the bottom action bar holds on a phone: the price and the one primary button.
+- Forms stay at 680 wide at most. The whole layout stops growing at 1240.
 
 ### 4.3 Layout sketches
 
@@ -293,17 +313,17 @@ Radius depends on what the thing is. It is not one value applied everywhere.
 
 ### 5.2 Borders
 
-- Dividers: 1 dp, `border.hairline`.
-- Card outlines: 1 dp, `border.default`.
-- Inputs: 1 dp `border.control`, becoming 2 dp `brand.fill` when focused.
+- Dividers: 1 dp, `border`.
+- Card outlines: 1 dp, `borderStrong`.
+- Inputs: 1 dp `interactiveBoundary`, becoming 2 dp `action` when focused.
 
 ### 5.3 Depth
 
 | Level | Light mode | Dark mode | Used on |
 | --- | --- | --- | --- |
 | 0 | None | None | Everything by default |
-| 1 | `0 8 24 rgba(8, 9, 13, 0.12)` | No shadow. `bg.overlay` | Sheets, menus, toasts |
-| 2 | `0 12 32 rgba(8, 9, 13, 0.16)` | No shadow. `border.default` outline | A swipe card while it is dragged |
+| 1 | `0 8 24 rgba(8, 9, 13, 0.12)` | No shadow. `elevated` | Sheets, menus, toasts |
+| 2 | `0 12 32 rgba(8, 9, 13, 0.16)` | No shadow. `borderStrong` outline | A swipe card while it is dragged |
 
 At most one shadowed element is on screen at a time.
 
@@ -327,7 +347,7 @@ exception: the blue moment.
   as it moves.
 - A skipped card can be brought back with an undo toast for 5 seconds.
 - **The blue moment.** When a hire is funded or a payout lands, the screen fills
-  with `brand.fill` from the button outward, and the headline appears in `display`
+  with `action` from the button outward, and the headline appears in `display`
   white text. It lasts under one second and is the only full-colour screen in the app.
 - Animate only position, scale and opacity. Never animate blur, shadow or layout size.
 - When the phone's "reduce motion" setting is on, replace movement with a 150 ms fade.
@@ -337,13 +357,13 @@ exception: the blue moment.
 ## 7. Icons and images
 
 - One outline icon set, such as Lucide or Phosphor. 24 dp, 1.75 stroke, drawn in
-  `text.primary` or `brand.text`.
+  `text` or `link`.
 - A filled icon means "selected", for example the current tab.
 - The spark icon is reserved for AI suggestions and is used nowhere else.
 - Photos and clips use a 4:5 ratio in the swipe deck and profile, and 1:1 for thumbnails.
 - A thumbnail loads first, then the full image. A clip shows a still until tapped.
 - Empty states use a short line of type and a button, not an illustration.
-- An avatar without a photo shows the person's initials on `brand.subtle`.
+- An avatar without a photo shows the person's initials on `selected`.
 
 ---
 
@@ -353,49 +373,85 @@ exception: the blue moment.
 
 | Variant | Fill | Text | Use |
 | --- | --- | --- | --- |
-| Primary | `brand.fill` | `text.onBrand` | The one main action on a screen |
-| Secondary | None, 1 dp `border.control` | `text.primary` | The alternative action |
-| Text | None | `brand.text` | Low-emphasis actions |
-| Destructive | `danger.fill` | `text.onBrand` | Cancel booking, delete account |
+| Primary | `action` | `onAction` | The one main action on a screen |
+| Secondary | None, 1 dp `interactiveBoundary` | `text` | The alternative action |
+| Text | None | `link` | Low-emphasis actions |
+| Destructive | `errorFill` | `onAction` | Cancel booking, delete account |
 
 Heights: 56 for the bottom action bar, 48 standard, 36 compact with a 48 touch
-area. Shape: `radius.full`. A disabled button drops to 40% opacity. A loading
-button keeps its width and shows a spinner in place of its label.
+area. Shape: `radius.full`. On web, hover uses `actionHover` (primary) or
+`surface` (secondary). A disabled button uses a `surface` fill with
+`textSecondary`; it is not faded with opacity, so the label stays readable. A
+loading button keeps its width and shows a spinner in place of its label.
 
 A button says exactly what happens: "Pay R1,150", "Mark job done", "Apply".
 Never "Submit" or "Continue" when a more exact word exists.
 
-### 8.2 Status badges
+### 8.2 Status text
 
-A badge always has a label, so colour is never the only signal.
+There are no status badges. As of 2026-11-15 a status is a line of text in the
+row's metadata, the way a social feed shows it: "Open · 6 applicants". Colour
+and an icon are added only when the state needs the user's attention, so
+colour is never the only signal.
 
-| State | Label | Colours |
+| State | Text | Style |
 | --- | --- | --- |
-| Job open | Open | `brand.onSubtle` on `brand.subtle` |
-| Job in review | In review | `warning.text` on `warning.subtle` |
-| Job filled | Filled | `text.secondary` on `bg.subtle` |
-| Booking awaiting payment | Awaiting payment | `warning.text` on `warning.subtle` |
-| Booking funded | Booked | `brand.onSubtle` on `brand.subtle` |
-| Booking marked done | Marked done | `brand.onSubtle` on `brand.subtle` |
-| Booking completed | Paid | `success.text` on `success.subtle` |
-| Booking disputed | Disputed | `danger.text` on `danger.subtle` |
-| Booking refunded or cancelled | Refunded, Cancelled | `text.secondary` on `bg.subtle` |
+| Job open | Open | `textSecondary`, in the metadata line |
+| Job in review | In review | `warning` with a clock icon, `label` weight |
+| Job filled | Filled | `textSecondary` |
+| Booking awaiting payment | Awaiting payment | `warning` with a clock icon, `label` weight |
+| Booking funded | Booked · payment held | `textSecondary` |
+| Booking marked done | Marked done | `textSecondary` |
+| Booking completed | Paid | `success` with a check icon, `label` weight |
+| Booking disputed | Disputed · payout frozen | `error` with an alert icon, `label` weight |
+| Booking refunded or cancelled | Refunded, Cancelled | `textSecondary` |
+
+Lists that group by state (My jobs, My bookings) use tabs, so a row rarely
+needs to repeat its state.
 
 ### 8.3 Other components
 
 | Component | Rules |
 | --- | --- |
-| Text field | Height 56, `radius.md`, label above in `label`, error below in `danger.text` with an icon |
-| List row | Minimum height 64, no background, hairline below, the whole row is tappable |
-| Chip | Height 32, `radius.full`. Selected: `brand.fill` with `text.onBrand` |
-| AI reason | Spark icon plus one sentence in `body`, `text.secondary`. Never more than one line on a row |
-| Verified badge | A small tick in `brand.fill` at the corner of an avatar, plus the words "ID verified" on the profile |
-| Rating | One star icon, the number and the job count: "4.9, 12 jobs". No row of five stars in lists |
+| List row | Minimum height 64, no background, hairline below, the whole row is tappable. On web it takes a `surface` fill on hover |
+| Chip | A filter you can tap. Height 36 in a 48 touch area, `radius.full`, 1 dp `borderStrong`. Selected: `action` fill, `onAction` label and a check icon. A fact about a job or person is plain text, never a chip |
+| Tabs | Text labels, 52 high. The selected tab is `text` with a 3 dp `action` underline |
+| AI reason | Spark icon in `link` plus one sentence in `body`, `textSecondary`. Never more than one line on a row |
+| ID verified | A small check icon in `link` after the name, plus the words "ID verified" on the profile |
+| Rating | One star icon, the number and the job count: "4.9 · 12 jobs". No row of five stars in lists |
 | Price block | Three lines as in section 4.3. The total uses `title2`, or `display` on Confirm hire |
-| Bottom tabs | Five at most, height 64, icon plus label. Selected tab uses `brand.text` and a filled icon |
-| Sheet | Slides up from the bottom, `radius.xl` top corners, a grab handle, `bg.overlay` |
-| Toast | Bottom of the screen above the tab bar, `bg.overlay`, one line, optional "Undo" |
-| Skeleton | Blocks of `bg.subtle` in the shape of the content, with a slow opacity pulse |
+| Bottom tabs | Five at most, height 64, icon plus label. Selected tab uses `link` and a filled icon |
+| Web sidebar | Rows 52 high, `radius.full` hover area, icon plus 18 label. Selected is bold with a filled icon. The client's "Post a job" button is filled only on screens with no other primary action; otherwise it is the secondary style |
+| Sheet | Slides up from the bottom, `radius.xl` top corners, a grab handle, `elevated`, `scrim` behind |
+| Popover and menu | Web only. `elevated`, `radius.md` (menus) or `radius.lg` (calendar), 1 dp `borderStrong`, the one shadow |
+| Toast | Bottom of the screen above the tab bar, `text` fill with `canvas` text, one line, optional "Undo" |
+| Banner | Full width, inline. Offline: `surface`. Error: `errorSurface` with `error` text and a "Try again" button |
+| Skeleton | Blocks of `surface` in the shape of the content, with a slow opacity pulse |
+
+### 8.4 Controls drawn by Jeeker
+
+No control uses the browser's or the phone's default look. Each one is a real
+input underneath (so keyboards and screen readers work) with Jeeker's drawing
+on top. The live versions are on the design system canvas.
+
+| Control | Rules |
+| --- | --- |
+| Text field | Height 56, `radius.md`, 1 dp `interactiveBoundary`, transparent fill, label above in `label`, hint below in `textSecondary`. Focus: 2 dp `action`. Error: 2 dp `error` and a message with an icon. Disabled: `surface` fill |
+| Phone field | A text field with a fixed "+27" segment, divided by a `borderStrong` line |
+| One-time PIN | Six cells, 48 by 56, `radius.md`, the digit in `title2`. Focus moves on as you type |
+| Search | A text field at height 48 with `radius.full`, a search icon and a clear button |
+| Money field | A text field with an "R" prefix. The amount is in the display face |
+| Long text | Minimum height 128, a character count, and the AI line when a draft was suggested |
+| Select | A field that opens Jeeker's own menu: a popover on web, a sheet on a phone. Rows 48 high; the chosen row is `selected` with a check |
+| Date picker | A field that opens a calendar: popover on web, sheet on a phone. Monday first. Day cells are 44 circles. Today: 1 dp `interactiveBoundary` ring. Chosen: `action` fill. Past days: `textTertiary`, struck through, not tappable. Previous month is disabled when it is the current month. The sheet's button says the date: "Set Sat 14 Nov" |
+| Time picker | A field that opens a list of half-hour slots on a 24-hour clock, scrolled to the chosen one |
+| Checkbox | 24, `radius.sm`, 1.5 dp `interactiveBoundary`. Checked: `action` fill with a white tick |
+| Radio | 24 circle. Checked: a 7 dp `action` ring |
+| Switch | 52 by 32 pill. Off: outlined with a grey thumb. On: `action` fill with a white thumb |
+| Segmented control | A `surface` pill holding 40-high options. The chosen option is `canvas` with a `borderStrong` outline |
+| Stepper | Two 48 round secondary buttons around a number in `title2` |
+| Slider | A 4 dp track, `action` up to the thumb, a 28 thumb with a 2 dp `action` outline |
+| Star rating | Five 48 targets, filled in `action`. Used only on Leave a review |
 
 ---
 
@@ -420,7 +476,7 @@ A badge always has a label, so colour is never the only signal.
 - Colour is never the only signal. Status has a label and errors have an icon.
 - Every icon button, image and swipe action has a screen-reader label.
 - Swiping always has button alternatives: "Skip" and "Shortlist".
-- Focus is visible: a 2 dp `focus.ring` with a 2 dp gap.
+- Focus is visible: a 2 dp `focus` with a 2 dp gap.
 
 ### 10.2 Performance on entry-level Android
 
@@ -435,80 +491,13 @@ A badge always has a label, so colour is never the only signal.
 
 ## 11. Tokens in code
 
-A starting point for `theme.ts` in the React Native app.
+The tokens are in `packages/design-tokens/src/tokens.ts`: `palette`, `light`,
+`dark`, `space`, `radius`, `fontFamily`, `type`, `size`, `breakpoint`, `motion`
+and `shadow`. Import from there. Do not copy values into an app.
 
-```ts
-export const palette = {
-  blue: {
-    50: '#EEF1FF', 100: '#DEE4FF', 200: '#BDC9FF', 300: '#94A6FF',
-    400: '#6B80FF', 500: '#4A5CFF', 600: '#2B3BF5', 700: '#1F2BCC',
-    800: '#1A249E', 900: '#151D75', 950: '#0B1045',
-  },
-  neutral: {
-    0: '#FFFFFF', 50: '#F5F6FA', 100: '#ECEEF4', 200: '#DDE0EA',
-    300: '#C2C7D4', 400: '#969DB0', 500: '#6A7186', 600: '#4B5165',
-    700: '#353A4A', 800: '#1E212C', 900: '#111319', 950: '#08090D',
-    1000: '#000000',
-  },
-} as const;
-
-export const light = {
-  bg: { canvas: '#FFFFFF', subtle: '#F5F6FA', raised: '#FFFFFF', overlay: '#FFFFFF' },
-  border: { hairline: '#ECEEF4', default: '#DDE0EA', control: '#6A7186' },
-  text: { primary: '#08090D', secondary: '#4B5165', tertiary: '#6A7186', onBrand: '#FFFFFF' },
-  brand: {
-    fill: '#2B3BF5', fillPressed: '#1F2BCC', text: '#2B3BF5',
-    subtle: '#EEF1FF', onSubtle: '#1F2BCC',
-  },
-  focus: { ring: '#6B80FF' },
-  success: { text: '#0B7A3C', subtle: '#E7F6ED' },
-  warning: { text: '#9A5700', subtle: '#FFF3DE' },
-  danger: { text: '#C92222', subtle: '#FDECEC', fill: '#C92222' },
-};
-
-export type Theme = typeof light;
-
-export const dark: Theme = {
-  bg: { canvas: '#000000', subtle: '#08090D', raised: '#111319', overlay: '#1E212C' },
-  border: { hairline: '#1E212C', default: '#353A4A', control: '#6A7186' },
-  text: { primary: '#F5F6FA', secondary: '#A9AFBF', tertiary: '#7F869A', onBrand: '#FFFFFF' },
-  brand: {
-    fill: '#4A5CFF', fillPressed: '#2B3BF5', text: '#94A6FF',
-    subtle: '#0B1045', onSubtle: '#BDC9FF',
-  },
-  focus: { ring: '#94A6FF' },
-  success: { text: '#3DD68C', subtle: '#06281A' },
-  warning: { text: '#FFB84D', subtle: '#2E1D00' },
-  danger: { text: '#FF7A70', subtle: '#330D0D', fill: '#D42A2A' },
-};
-
-export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const;
-
-export const radius = { none: 0, sm: 8, md: 14, lg: 20, xl: 28, full: 999 } as const;
-
-const display = 'BricolageGrotesque';   // ship weights 600 and 700 only
-const text = undefined;                 // undefined = the system font
-
-export const type = {
-  display: { fontFamily: display, fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5 },
-  title1:  { fontFamily: display, fontSize: 28, lineHeight: 32, fontWeight: '700', letterSpacing: -0.4 },
-  title2:  { fontFamily: display, fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.2 },
-  title3:  { fontFamily: display, fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  bodyLg:  { fontFamily: text, fontSize: 16, lineHeight: 24, fontWeight: '400' },
-  body:    { fontFamily: text, fontSize: 14, lineHeight: 20, fontWeight: '400' },
-  label:   { fontFamily: text, fontSize: 14, lineHeight: 20, fontWeight: '600' },
-  button:  { fontFamily: text, fontSize: 16, lineHeight: 20, fontWeight: '600' },
-  caption: { fontFamily: text, fontSize: 12, lineHeight: 16, fontWeight: '400', letterSpacing: 0.1 },
-} as const;
-
-export const motion = {
-  press: 80, fast: 150, base: 220, slow: 320,
-  easeIn: [0.2, 0, 0, 1], easeOut: [0.4, 0, 1, 1],
-  swipeSpring: { stiffness: 180, damping: 18 },
-} as const;
-
-export const size = { touchMin: 48, buttonLg: 56, buttonMd: 48, buttonSm: 36, tabBar: 64, screenMargin: 20 } as const;
-```
+The web expression of the same tokens (CSS variables plus the control styles)
+is `jeeker.css` on the design system canvas. It moves into
+`packages/design-tokens` when the web app is scaffolded.
 
 ---
 
@@ -518,5 +507,5 @@ export const size = { touchMin: 48, buttonLg: 56, buttonMd: 48, buttonSm: 36, ta
 - [ ] The slogan. Working version: "Seek. Job. Work."
 - [ ] A simplified version of the logo for sizes under 32 px, where three objects will not stay legible.
 - [ ] Whether Bricolage Grotesque covers every character needed for the languages planned after English.
-- [ ] The admin console's look. It can use the same tokens with the system font throughout.
+- [ ] The admin console's look. It can use the same tokens with the system font throughout. As of 2026-11-17 the admin boards on the design canvas use this default, with denser controls (40 px buttons, 44 px fields).
 - [ ] A test of the palette on a real entry-level Android phone in sunlight, before the design is frozen.
