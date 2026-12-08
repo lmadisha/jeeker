@@ -5,6 +5,8 @@ import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { sanitize, type Db } from '../db';
 import { PostgresJobRepository } from './job.repository.postgres';
 import type { NewJob } from './job.repository';
+import { JobService } from './job.service';
+import { parseOpenJobsQuery } from './job.input';
 
 // Needs a migrated and seeded database (reference categories) and the jeeker_app login. Skipped when the variable is not set.
 const url = process.env.TEST_APP_DATABASE_URL;
@@ -181,5 +183,59 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(await repo.detail(me, saved.id)).toMatchObject({ has_booking: true });
     expect(await repo.updateOwn(me, saved.id, { title: 'Move chairs' })).toBe('job_not_open');
     expect(await repo.cancelOwn(me, saved.id)).toBe('job_not_open');
+  });
+
+  test('browses future open jobs by urgency and exact distance, with literal search and keyset paging', async () => {
+    const me = await newClient();
+    await users.updateTypes(me, ['client', 'worker']);
+    const other = await newClient();
+    const { plain, review } = await categories(me);
+    const service = new JobService(repo);
+    const now = Date.parse('2026-12-08T10:00:00Z');
+    const query = new URLSearchParams({ lat: '-33.92', lng: '18.42', q: 'browsefixture' });
+    const browse = (params = query) => {
+      const parsed = parseOpenJobsQuery(params, now);
+      if ('field' in parsed) throw new Error(parsed.field);
+      return service.browse(me, parsed.input);
+    };
+    const base = { ...job(plain.id), title: 'BrowseFixture move crates', starts_at: '2026-12-08T12:00:00Z' };
+    const near = await repo.create(other, { ...base, title: 'BrowseFixture 100% set up', location: { lat: -33.917, lng: 18.42 } });
+    const far = await repo.create(other, {
+      ...base, title: 'Pack chairs', description: 'BrowseFixture finish 50% early', location: { lat: -33.91, lng: 18.42 },
+    });
+    const tie = await repo.create(other, { ...base, location: near.location });
+    const later = await repo.create(other, { ...base, starts_at: '2026-12-09T10:00:00.001Z' });
+    await repo.create(me, base);
+    await repo.create(other, { ...base, starts_at: '2026-12-08T09:59:59Z' });
+    await repo.create(other, { ...base, category_id: review.id, status: 'in_review' });
+    const cancelled = await repo.create(other, base);
+    expect(await repo.cancelOwn(other, cancelled.id)).toMatchObject({ status: 'cancelled' });
+
+    const expected = [...[near.id, tie.id].sort(), far.id, later.id];
+    const all = await browse();
+    expect(all.jobs.map(({ id }) => id)).toEqual(expected);
+    expect(all.jobs.map(({ urgent, distance_m }) => ({ urgent, distance_m }))).toEqual([
+      { urgent: true, distance_m: 300 }, { urgent: true, distance_m: 300 },
+      { urgent: true, distance_m: 1100 }, { urgent: false, distance_m: 0 },
+    ]);
+
+    const literal = new URLSearchParams(query);
+    literal.set('q', '  %  ');
+    const matching = (await browse(literal)).jobs.map(({ id }) => id);
+    expect(matching).toContain(near.id);
+    expect(matching).toContain(far.id);
+    expect(matching).not.toContain(tie.id);
+
+    const page = new URLSearchParams(query);
+    page.set('limit', '1');
+    for (const id of expected) {
+      const { jobs, next_cursor } = await browse(page);
+      expect(jobs.map((row) => row.id)).toEqual([id]);
+      if (id === later.id) expect(next_cursor).toBeNull();
+      else {
+        expect(next_cursor).toEqual(expect.any(String));
+        page.set('cursor', next_cursor!);
+      }
+    }
   });
 });

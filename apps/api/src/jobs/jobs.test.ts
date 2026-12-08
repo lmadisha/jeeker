@@ -320,3 +320,64 @@ test('an unbooked job in review can be edited but cannot be cancelled', async ()
   expect(cancelled.status).toBe(409);
   expect(cancelled.body.error.code).toBe('job_not_open');
 });
+
+const browse = (query: string, token = 'worker', env?: ReturnType<typeof setup>) =>
+  call('GET', `/v1/jobs/open?${query}`, { token }, env);
+const point = 'lat=-33.92&lng=18.42';
+
+test('open jobs checks permission before validating query parameters', async () => {
+  const { status, body } = await browse('lat=bad', 'client');
+  expect(status).toBe(403);
+  expect(body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'jobs.browse', level_required: 1 } });
+});
+
+test.each([
+  ['lat', 'lng=18'],
+  ['lat', 'lat=&lng=18'],
+  ['lat', 'lat=91&lng=18'],
+  ['lat', 'lat=Infinity&lng=18'],
+  ['lng', 'lat=-33'],
+  ['lng', 'lat=-33&lng=-181'],
+  ['lng', 'lat=-33&lng=NaN'],
+  ['limit', `${point}&limit=0`],
+  ['limit', `${point}&limit=2.5`],
+  ['limit', `${point}&limit=101`],
+  ['cursor', `${point}&cursor=invalid!`],
+  ['cursor', `${point}&cursor=`],
+  ['cursor', `${point}&cursor=e30`],
+  ['q', `${point}&q=${'a'.repeat(101)}`],
+])('open jobs returns a field error for invalid %s (%s)', async (field, query) => {
+  const { status, body } = await browse(query);
+  expect(status).toBe(422);
+  expect(body.error).toMatchObject({ code: 'validation_failed', details: { field } });
+});
+
+test('workers get only public job fields, default to 20, and can page or request 100', async () => {
+  const env = setup();
+  open.push(env);
+  const saved = await Promise.all(Array.from({ length: 101 }, () =>
+    env.jobs.create('c1', { ...valid, currency: 'ZAR', status: 'open' })));
+  const first = await browse(point, 'worker', env);
+  expect(first.status).toBe(200);
+  expect(first.body.jobs).toHaveLength(20);
+  expect(first.body.next_cursor).toEqual(expect.any(String));
+  const rows = first.body.jobs as Record<string, unknown>[];
+  for (const row of rows) {
+    expect(Object.keys(row).sort()).toEqual([
+      'category_id', 'category_name', 'currency', 'description', 'distance_m', 'id',
+      'price_cents', 'starts_at', 'title', 'urgent', 'workers_needed',
+    ]);
+    expect(row).toMatchObject({ category_name: 'Event setup', urgent: false, distance_m: 0 });
+  }
+  const more = await browse(`${point}&cursor=${first.body.next_cursor}`, 'worker', env);
+  expect(more.status).toBe(200);
+  expect((more.body.jobs as Record<string, unknown>[]).map((row) => row.id))
+    .toEqual(saved.map((row) => row.id).sort().slice(20, 40));
+  const max = await browse(`${point}&limit=100`, 'worker', env);
+  expect(max.status).toBe(200);
+  expect(max.body.jobs).toHaveLength(100);
+  const last = await browse(`${point}&limit=100&cursor=${max.body.next_cursor}`, 'worker', env);
+  expect(last.status).toBe(200);
+  expect(last.body.jobs).toHaveLength(1);
+  expect(last.body.next_cursor).toBeNull();
+});

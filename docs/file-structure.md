@@ -50,13 +50,13 @@ apps/mobile/
 │   ├── (worker)/                Bottom tabs for a worker
 │   │   ├── _layout.tsx
 │   │   ├── for-you.tsx          W-01
-│   │   ├── browse.tsx           W-02, with W-03 filters as a sheet
 │   │   ├── bookings.tsx         W-07
 │   │   └── profile.tsx          W-09
 │   ├── (client)/                Bottom tabs for a client
 │   │   ├── _layout.tsx
 │   │   ├── bookings.tsx         C-08
 │   │   └── payments.tsx         C-10
+│   ├── browse.tsx               W-02 Browse jobs
 │   ├── post-job.tsx             C-02 Post a job
 │   ├── jobs/
 │   │   ├── index.tsx            C-01 My jobs
@@ -80,6 +80,8 @@ apps/mobile/
 │   └── help.tsx                 S-17
 ├── src/
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
+│   ├── BrowseJobs.tsx           Worker feed, search and paging
+│   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
@@ -118,8 +120,9 @@ apps/web/
 │   ├── layout.tsx               Theme, startup splash, sign-in state
 │   ├── page.tsx                 S-01 Welcome
 │   ├── (auth)/                  S-02 to S-06
-│   ├── (worker)/                W-01, W-02, W-07, W-09
+│   ├── (worker)/                W-01, W-07, W-09
 │   ├── (client)/                C-08, C-10
+│   ├── browse/page.tsx          W-02 Browse jobs
 │   ├── post-job/page.tsx        C-02 Post a job
 │   ├── jobs/
 │   │   ├── page.tsx             C-01 My jobs
@@ -130,7 +133,10 @@ apps/web/
 │   └── notifications/  settings/  help/
 ├── src/
 │   ├── StartupScreen.tsx        Loading mark in the initial HTML
+│   ├── BrowseJobs.tsx           Worker feed, search and paging
+│   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
+│   ├── BrowseJobs.test.tsx      Checks list, empty and location unavailable states
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── startup-screen.css       SVG keyframes and reduced-motion rules
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker popover

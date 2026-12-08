@@ -1,6 +1,6 @@
-import type { Job, JobInput, JobUpdate } from '@jeeker/shared';
+import type { Job, JobInput, JobUpdate, OpenJobsPage } from '@jeeker/shared';
 
-import type { JobRepository } from './job.repository';
+import type { JobRepository, OpenJobsQuery } from './job.repository';
 
 /**
  * Job business rules, with no HTTP in it. Routes check can() and validate the input first.
@@ -29,6 +29,19 @@ export class JobService {
     const job = await this.jobs!.create(userId, { ...input, status: category.needs_review ? 'in_review' : 'open' });
     // Notifications go here, once the adapters exist: notifyAdmins(job) when in_review, else notifyWorkersNear(job).
     return job;
+  }
+
+  async browse(userId: string, query: OpenJobsQuery): Promise<OpenJobsPage> {
+    const rows = await this.jobs!.listOpen(userId, { ...query, limit: query.limit + 1 });
+    const page = rows.slice(0, query.limit);
+    const last = rows.length > query.limit ? page.at(-1) : undefined;
+    const next_cursor = last ? Buffer.from(JSON.stringify({
+      urgent: last.urgent, distance_m: last.distance_m, id: last.id,
+    })).toString('base64url') : null;
+    return {
+      jobs: page,
+      next_cursor,
+    };
   }
 
   list(userId: string) {

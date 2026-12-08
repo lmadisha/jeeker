@@ -1,4 +1,4 @@
-import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, UserType } from '@jeeker/shared';
+import type { Category, Job, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobsPage, UserType } from '@jeeker/shared';
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
@@ -132,6 +132,18 @@ export async function listMyJobs(options: ClientOptions): Promise<JobSummary[]> 
   const token = await options.getToken();
   const result = await call<{ jobs: JobSummary[] }>(options, 'GET', '/v1/jobs', token ? { Authorization: `Bearer ${token}` } : {});
   return result.jobs;
+}
+
+export async function browseOpenJobs(
+  options: ClientOptions,
+  { lat, lng, q, cursor, limit }: { lat: number; lng: number; q?: string; cursor?: string; limit?: number },
+): Promise<OpenJobsPage> {
+  const token = await options.getToken();
+  const params = [`lat=${lat}`, `lng=${lng}`];
+  if (q !== undefined) params.push(`q=${encodeURIComponent(q)}`);
+  if (cursor !== undefined) params.push(`cursor=${encodeURIComponent(cursor)}`);
+  if (limit !== undefined) params.push(`limit=${limit}`);
+  return call<OpenJobsPage>(options, 'GET', `/v1/jobs/open?${params.join('&')}`, token ? { Authorization: `Bearer ${token}` } : {});
 }
 
 export async function getJob(options: ClientOptions, id: string): Promise<JobDetail> {

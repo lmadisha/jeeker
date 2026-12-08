@@ -4,9 +4,14 @@ import {
   MAX_JOB_DESCRIPTION_LENGTH,
   MAX_JOB_PRICE_CENTS,
   MAX_JOB_TITLE_LENGTH,
+  OPEN_JOBS_DEFAULT_LIMIT,
+  OPEN_JOBS_MAX_LIMIT,
+  OPEN_JOBS_MAX_QUERY_LENGTH,
   type JobInput,
   type JobUpdate,
 } from '@jeeker/shared';
+
+import type { OpenJobCursor, OpenJobsQuery } from './job.repository';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -89,4 +94,40 @@ export function parseJobUpdate(body: unknown, now: number): { input: JobUpdate }
 
 export function isJobId(id: string): boolean {
   return UUID.test(id);
+}
+
+function decodeOpenJobsCursor(raw: string): OpenJobCursor | null {
+  if (raw.length > 200 || !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  const bytes = Buffer.from(raw, 'base64url');
+  if (bytes.toString('base64url') !== raw) return null;
+  try {
+    const cursor = JSON.parse(bytes.toString('utf8')) as Partial<OpenJobCursor> | null;
+    if (!cursor || typeof cursor.urgent !== 'boolean' || typeof cursor.distance_m !== 'number'
+      || !Number.isFinite(cursor.distance_m) || cursor.distance_m < 0 || typeof cursor.id !== 'string'
+      || !isJobId(cursor.id)) return null;
+    return { urgent: cursor.urgent, distance_m: cursor.distance_m, id: cursor.id.toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+function queryNumber(raw: string | null): number {
+  const value = raw?.trim() ?? '';
+  return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ? Number(value) : NaN;
+}
+
+export function parseOpenJobsQuery(params: URLSearchParams, now: number): { input: OpenJobsQuery } | { field: string } {
+  const lat = queryNumber(params.get('lat'));
+  if (!inRange(lat, 90)) return { field: 'lat' };
+  const lng = queryNumber(params.get('lng'));
+  if (!inRange(lng, 180)) return { field: 'lng' };
+  const q = params.get('q')?.trim() ?? '';
+  if (q.length > OPEN_JOBS_MAX_QUERY_LENGTH) return { field: 'q' };
+  const rawLimit = params.get('limit');
+  const limit = rawLimit === null ? OPEN_JOBS_DEFAULT_LIMIT : queryNumber(rawLimit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > OPEN_JOBS_MAX_LIMIT) return { field: 'limit' };
+  const rawCursor = params.get('cursor');
+  const cursor = rawCursor === null ? null : decodeOpenJobsCursor(rawCursor);
+  if (rawCursor !== null && !cursor) return { field: 'cursor' };
+  return { input: { lat, lng, q, limit, cursor, now } };
 }

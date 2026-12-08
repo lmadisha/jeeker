@@ -2,7 +2,6 @@ import { ApiError, listCategories, newIdempotencyKey, postJob, updateJob, type C
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
-import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -10,6 +9,7 @@ import { DateField } from './components/DateField';
 import { NumberField } from './components/NumberField';
 import { Stepper } from './components/Stepper';
 import { TimeField } from './components/TimeField';
+import { getDeviceLocation } from './location';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.postJob;
@@ -125,15 +125,10 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
 
   const locate = async () => {
     setLocating('busy');
-    try {
-      const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) return setLocating('denied');
-      const { coords } = await Location.getCurrentPositionAsync({});
-      edit({ lat: coords.latitude, lng: coords.longitude });
-      setLocating('idle');
-    } catch {
-      setLocating('denied');
-    }
+    const location = await getDeviceLocation();
+    if (!location) return setLocating('denied');
+    edit(location);
+    setLocating('idle');
   };
 
   const input: JobInput | null = startsAt && cents !== null && workers !== null && draft.lat !== undefined && draft.lng !== undefined ? {

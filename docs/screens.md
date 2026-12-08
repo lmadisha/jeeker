@@ -37,7 +37,7 @@ Fifteen screens take a worker from finding a job to being paid. All are in the f
 | ID | Screen | What it shows and does | Requirement |
 | --- | --- | --- | --- |
 | W-01 | For you | Jobs the AI recommends across all the worker's categories, each with a one-line reason. This is the worker's home screen | FR-24 |
-| W-02 | Browse jobs | Every open job nearby as a list, with search | FR-06 |
+| W-02 | Browse jobs | Workers open `/browse` from signed-in home on web and mobile. The screen requests location and shows open jobs ordered urgent first and then nearest. Each row shows title, category, local start, pay, rounded distance and any Urgent label. Search by title or description and use Load more to continue. Loading, no results, location unavailable and request failures have distinct states, with retry for failures. Filters and opening a job follow in #76 | FR-06 |
 | W-03 | Filters | Category, distance, date and pay | FR-06 |
 | W-04 | Job detail | Description, time, area without the exact address, price and the client's rating. Shows whether the worker meets the category's requirements, with an apply button | FR-06, FR-08 |
 | W-05 | Apply | A preview of the profile the client will see, an optional note that the AI can draft, and a send button | FR-08, FR-25 |

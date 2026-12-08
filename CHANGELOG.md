@@ -12,6 +12,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+- W-02 Browse jobs on web and mobile (`apps/*/src/BrowseJobs.tsx`, the `/browse` routes and signed-in home). Browse and posting share each app's `src/location.ts` (#75).
+- `GET /v1/jobs/open` in `apps/api/src/jobs/` and `server.ts`, with shared types and settings, a typed client call, English copy and tests for permissions, search, ordering, privacy and pagination (#75).
 - My jobs and job detail on web and mobile (`apps/*/src/MyJobs.tsx` and the `/jobs` routes), with applicant counts, partial edits using `PostJob.tsx` and confirmed cancellation (#74).
 - Owner-scoped job reads and retry-safe edits and cancellation in `apps/api/src/jobs/`, `server.ts` and `packages/api-client/src/index.ts`. Shared types, English copy and coverage for the job owner cancellation policy live in `packages/shared/src/jobs.ts`, `packages/i18n/src/en.json` and `database/tests/jobs_access.test.sql` (#74).
 - Post a job now uses `Select.tsx`, `DateField.tsx`, `TimeField.tsx`, `NumberField.tsx` and `Stepper.tsx` in the web and mobile `src/components/` folders, with `Picker.tsx` for the overlays and shared calendar and time helpers in `packages/shared/src/calendar.ts` (#73).

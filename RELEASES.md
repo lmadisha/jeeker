@@ -7,10 +7,12 @@ The running developer log is `CHANGELOG.md`.
 ## [Unreleased]
 
 ### What's new
+- Workers can browse and search open jobs on web and mobile, with urgent jobs first and approximate distances from their location.
 - In My jobs, clients can see how many people applied, edit a job before it has a booking, and cancel an open job before it has a booking.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+- W-02 uses `GET /v1/jobs/open` with caller-scoped reads, literal search and cursor paging. The feed omits addresses and rounds displayed distances to 100 metres (#75).
 - Web and mobile C-01 and C-03 use owner-scoped job reads and retry-safe edits and cancellation. Both actions require zero booking rows (#74).
 - Web and mobile C-02 use reusable form controls and share the same calendar and half-hour slot helpers (#73).
 - Clients can post a job in four steps on mobile and web through `POST /v1/jobs`, with the 15% fee shown in whole cents; job categories come from `GET /v1/categories` (#73).

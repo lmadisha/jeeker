@@ -1,7 +1,7 @@
-import type { Category, Job, JobDetail, JobUpdate } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobDetail, type JobUpdate, type OpenJob } from '@jeeker/shared';
 
 import type { Db } from '../db';
-import type { JobMutation, JobRepository, NewJob } from './job.repository';
+import type { JobMutation, JobRepository, NewJob, OpenJobsQuery } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -61,6 +61,36 @@ export class PostgresJobRepository implements JobRepository {
         ],
       );
       return toJob(rows[0]!);
+    });
+  }
+
+  listOpen(userId: string, { lat, lng, q, cursor, limit, now }: OpenJobsQuery) {
+    const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
+    return this.db.asUser(userId, async (tx) => {
+      // ponytail: sequential scan for search. Add pg_trgm in its own migration when job count makes it slow.
+      // Distance is rounded to 100 m before sorting, so neither the response nor the cursor gives the exact place.
+      // A job crossing the 24 h line between pages may repeat or be skipped once.
+      const { rows } = await tx.query<Omit<OpenJob, 'starts_at' | 'price_cents'> & Pick<JobRow, 'starts_at' | 'price_cents'>>(
+        `with ranked as (
+           select j.id, j.category_id, c.name as category_name, j.title, j.description,
+                  j.starts_at, j.price_cents, j.currency, j.workers_needed,
+                  j.starts_at <= $5::timestamptz as urgent,
+                  round(ST_Distance(j.location, ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography) / 100) * 100 as distance_m
+           from public.jobs j
+           join public.categories c on c.id = j.category_id
+           where j.status = 'open' and j.starts_at > $4::timestamptz and j.client_id <> $1
+             and ($6::text is null or j.title ilike $6 escape chr(92) or j.description ilike $6 escape chr(92))
+         )
+         select id, category_id, category_name, title, description, starts_at, price_cents, currency,
+                workers_needed, urgent, distance_m
+         from ranked
+         where $7::uuid is null or (not urgent, distance_m, id) > (not $8::boolean, $9::double precision, $7::uuid)
+         order by (not urgent), distance_m, id
+         limit $10`,
+        [userId, lng, lat, new Date(now).toISOString(), new Date(now + URGENT_WINDOW_MS).toISOString(),
+          pattern, cursor?.id, cursor?.urgent, cursor?.distance_m, limit],
+      );
+      return rows.map((row) => ({ ...row, starts_at: row.starts_at.toISOString(), price_cents: Number(row.price_cents) }));
     });
   }
 

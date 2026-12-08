@@ -31,6 +31,10 @@ export const FEE_RATE_BPS = 1500;
 
 /** The only currency jobs are posted in for now. */
 export const JOB_CURRENCY = 'ZAR';
+export const OPEN_JOBS_DEFAULT_LIMIT = 20;
+export const OPEN_JOBS_MAX_LIMIT = 100;
+export const OPEN_JOBS_MAX_QUERY_LENGTH = 100;
+export const URGENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** Longest job title, description and address, after trimming. */
 export const MAX_JOB_TITLE_LENGTH = 100;
