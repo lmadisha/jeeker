@@ -48,6 +48,8 @@ async function handlePaymentWebhook(
   response.writeHead(200).end();
 }
 
+export function createApiHandler({ paymentProvider }: { paymentProvider?: PaymentProvider } = {}) {
+  return (request: IncomingMessage, response: ServerResponse) => {
 export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
   auth?: AuthAdapter;
@@ -85,5 +87,9 @@ export function createApiServer({ paymentProvider, auth, users }: ApiServerOptio
     }
 
     response.writeHead(404).end();
-  });
+  };
+}
+
+export function createApiServer(options: { paymentProvider?: PaymentProvider } = {}) {
+  return createServer(createApiHandler(options));
 }

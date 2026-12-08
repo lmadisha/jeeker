@@ -20,6 +20,7 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `cancellation-policy.md` | Here |
 | `screens.md` | Here |
 | `roadmap.md` | Here |
+| `environments.md` | Here. Test environment setup and secret names |
 | `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |
 
 The changelog is `CHANGELOG.md` in the repo root.

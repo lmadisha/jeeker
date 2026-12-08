@@ -77,6 +77,7 @@ Read only the file the task needs. Do not load them all.
 | `docs/cancellation-policy.md` | Refund or cancellation logic |
 | `docs/screens.md` | Building a screen. Screens have IDs such as S-10, W-01, C-04 |
 | `docs/design.md` | Any visual work. Use its tokens, never raw colours or sizes |
+| `docs/environments.md` | Deploying, the test environment, hosting accounts, secret and env var names |
 | `docs/roadmap.md` | Checking what the current sprint's goal is |
 
 ## Rules that are never broken
