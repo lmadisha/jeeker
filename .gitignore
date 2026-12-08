@@ -21,3 +21,4 @@ __pycache__/
 
 # Graphify output (local only)
 graphify-out/
+/apps/api/api/

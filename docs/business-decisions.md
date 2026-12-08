@@ -8,6 +8,17 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Test environment on Vercel and Supabase
+
+**Had:** plain PostgreSQL on any managed AWS or GCP service, API in a container, and "not Supabase" (2026-11 row in `decisions.md`). No place to see a change running.
+**Have:** web and API on Vercel, the API as a Node function wrapping the existing server. Supabase hosts the PostgreSQL and PostGIS database only. Our three roles, row-level security, dbmate and plain SQL stay. The Dockerfile stays. The test environment follows `develop`. Setup is in `docs/environments.md`.
+**Why:** the owner wants a running test environment with the least setup. Keeping the database plain means we can move to AWS or GCP later.
+**Rejected:** Supabase Auth, Storage and client APIs (lock-in, and our API owns access rules); AWS or GCP containers for now (more setup).
+**Cost:** two hosted accounts and a few secrets. The function wrapper and bundle step are untested on a real deploy. Moving off Vercel later means using the container.
+**Open:** the issue says "deploy from `main`", but `main` is production in the branch flow, so the test environment uses `develop`. Owner: founder. Default in force: `develop`.
+
+---
+
 ## 2026-12-08 — Local seed data and database row types
 
 **Had.** Local developers had to create sample marketplace records by hand.

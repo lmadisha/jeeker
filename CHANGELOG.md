@@ -7,6 +7,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- Test environment: Vercel config for web and API (API as a Node function wrapping the existing handler), `.github/workflows/test-environment.yml` migrating the Supabase-hosted test database on pushes to `develop`, and `docs/environments.md` (#46).
 - `apps/api/src/server.ts`: `POST /v1/webhooks/payments` verifies the provider signature on the raw body (200 valid, 400 invalid, 405 wrong method, 413 over 1 MiB, 503 no provider configured). No booking or ledger writes yet (#54).
 - `database/seeds/`, `scripts/local-db.mjs`, `pnpm db:seed`, `pnpm gen:types`: placeholder reference categories, fake dev data, and database types generated into `packages/shared/src/types/database.types.ts` (#50).
 - `.github/workflows/ci.yml`: `Database checks` job runs migrations, a schema-file drift check, a rollback, and the pgTAP tests on PostgreSQL 16 with PostGIS (#45).

@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- Groundwork for a shared test environment on Vercel with a Supabase-hosted PostgreSQL database; goes live once the accounts and secrets exist (#46).
 - The API can now receive a payment provider message and check its signature; it does not act on it yet (#54).
 - A fresh local database can be seeded with fake data, and the API uses types generated from the real schema (#50).
 - Every pull request now runs the database migrations and access-rule tests in GitHub Actions (#45).

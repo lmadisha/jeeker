@@ -50,6 +50,9 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Issue #50 loads local placeholder categories and synthetic fixtures in one migrator transaction. Generate API row types from the live schema with `psql` and track the output | Reuse the local database tools and let CI typecheck without a running database |
 
 | 2026-12-08 | Issue #168 uses the first screen layout as mobile readiness and hydration as web readiness. Expo SplashScreen owns the native stage, and React Native Animated and CSS keyframes run the vector mark at startup. | The starter has no font or data requests to wait for. The loading mark clears at readiness and can animate without JavaScript per frame. |
+| 2026-12-08 | Hosting: Vercel for web and the API. Supabase is used only as managed PostgreSQL with PostGIS (no Auth, Storage, Realtime or client APIs). Reverses the 2026-11 "Not Supabase" row and the "any managed service (AWS or GCP)" wording; the portability rule stands | Owner decision for the test environment, issue #46. Fastest path to a running test environment. See business-decisions.md |
+| 2026-12-08 | The API runs as a Vercel Node function that wraps `createApiHandler` from `apps/api/src/server.ts`. The Dockerfile stays for portability. The handler never reads `request.body`, so the webhook gets the raw stream | Reuse the existing routes and keep the container path. Issue #46 |
+| 2026-12-08 | The test environment follows pushes to `develop` (Vercel production branch `develop`; migrations by `.github/workflows/test-environment.yml`). The docs named no branch; the issue text says `main`, which is production in the branch flow, and the live environment is out of scope | Changes are tested before `staging` and `main`. Open: owner to confirm. Issue #46 |
 
 ## Open
 
