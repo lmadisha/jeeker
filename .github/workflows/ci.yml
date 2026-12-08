@@ -99,4 +99,4 @@ jobs:
       - name: Run repository integration tests
         env:
           TEST_APP_DATABASE_URL: postgres://jeeker_app:dev_only_change_me@127.0.0.1:5432/jeeker_dev
-        run: pnpm test apps/api/src/repositories
+        run: pnpm test apps/api/src/accounts/user.repository.integration.test.ts
