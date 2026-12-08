@@ -64,7 +64,14 @@ export function scopeFor(user: PermissionUser, permission: Permission): Scope {
  * Deny by default. `access: 'read'` marks a read-only use of `account.manage`
  * (GET /v1/me); it has no effect on any other permission. An admin-only account may read
  * its own account that way too. A suspended user may read their own data only.
+ * A user with no type yet (S-04, first sign-in) may read their own account and pick their
+ * first types with `roles.switch`. Once they hold a type the matrix applies.
  */
+/** A new app user with no type yet. Admin-only (staff) accounts never pick types themselves. */
+function isFirstPick(user: PermissionUser): boolean {
+  return user.types.length === 0 && !user.adminLevel && !user.suspended;
+}
+
 export function can(
   user: PermissionUser,
   permission: Permission,
@@ -72,6 +79,8 @@ export function can(
   access: 'read' | 'write' = 'write',
 ): boolean {
   if (permission === 'account.manage' && access === 'read' && user.adminLevel && involves(user, record)) return true;
+  const firstPick = permission === 'roles.switch' || (permission === 'account.manage' && access === 'read');
+  if (firstPick && isFirstPick(user) && involves(user, record)) return true;
   const scope = scopeFor(user, permission);
   if (scope === 'no') return false;
   if (user.suspended) {
@@ -91,7 +100,9 @@ export function permissionsFor(user: PermissionUser): Record<Permission, Scope> 
   for (const permission of PERMISSIONS) {
     const scope = scopeFor(user, permission);
     // A suspended user holds only the read permissions, and only on their own records.
-    out[permission] = !user.suspended
+    out[permission] = permission === 'roles.switch' && isFirstPick(user)
+      ? 'own'
+      : !user.suspended
       ? scope
       : scope !== 'no' && READ_ONLY_PERMISSIONS.has(permission)
         ? 'own'

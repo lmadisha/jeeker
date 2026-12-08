@@ -16,4 +16,6 @@ export interface UserAccount {
 /** No database pool exists yet. The Postgres version sets app.user_id with set_config(..., true) in a transaction. */
 export interface UserRepository {
   findById(id: string): Promise<UserAccount | null>;
+  /** Replaces the user's types and returns the updated account, or null when there is none. */
+  updateTypes(id: string, types: UserType[]): Promise<UserAccount | null>;
 }

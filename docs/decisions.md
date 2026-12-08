@@ -7,6 +7,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-08 | A signed-in user with no type may call `POST /v1/me/roles` to pick their first types, and `GET /v1/me` returns `200` with `types: []` for them. Afterwards `roles.switch` applies. A suspended user or an admin-only staff account cannot pick types this way. The rule lives in `can()`, and `permissionsFor` shows `roles.switch: own` to match | `docs/api.md` said "any signed-in user" and also `roles.switch`, which a user with no type does not hold. S-04 exists for exactly that user, and the app needs `types: []` to route to it |
 | 2026-11 | Product name: Jeeker (Job + Seeker) | Chosen by the founder |
 | 2026-11 | Launch in all South African cities, then expand abroad | Founder's plan |
 | 2026-11 | Mostly one-time jobs. Recurring jobs are supported but secondary | Founder's plan |

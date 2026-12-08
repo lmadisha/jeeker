@@ -7,6 +7,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Added
+- `POST /v1/me/roles` and screen S-04 (`apps/mobile/app/choose-role.tsx`, `apps/web/app/choose-role/page.tsx`): pick client, worker or both; a user with no type gets `GET /v1/me` 200 with `types: []` and may make the first pick through `can()`; `setRoles` in `packages/api-client` (#62).
 - Test environment: Vercel config for web and API (API as a Node function wrapping the existing handler), `.github/workflows/test-environment.yml` migrating the Supabase-hosted test database on pushes to `develop`, and `docs/environments.md` (#46).
 - `packages/shared/src/permissions/`: the permission matrix and `can(user, permission, record)` with level, suspension and admin rules; `GET /v1/me` in `apps/api/src/routes/me.ts` behind a sign-in adapter (`adapters/auth.ts`, test fake only) and a user repository; `getMe` in `packages/api-client` (#63).
 - `apps/api/src/server.ts`: `POST /v1/webhooks/payments` verifies the provider signature on the raw body (200 valid, 400 invalid, 405 wrong method, 413 over 1 MiB, 503 no provider configured). No booking or ledger writes yet (#54).

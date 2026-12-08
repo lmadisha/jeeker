@@ -6,7 +6,7 @@ import type { PaymentProvider } from '@jeeker/payments';
 import type { AuthAdapter } from './adapters/auth';
 import { sendError } from './http';
 import type { UserRepository } from './repositories/users';
-import { handleGetMe } from './routes/me';
+import { handleGetMe, handlePostRoles, type MeDeps } from './routes/me';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
@@ -55,6 +55,8 @@ export interface ApiServerOptions {
 }
 
 export function createApiHandler({ paymentProvider, auth, users }: ApiServerOptions = {}) {
+  // ponytail: in-memory, per process. Replace with a table once the database repository lands.
+  const replays: MeDeps['replays'] = new Map();
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (request.method === 'GET' && path === '/health') {
@@ -80,6 +82,18 @@ export function createApiHandler({ paymentProvider, auth, users }: ApiServerOpti
       }
       void handleGetMe(request, response, { auth, users }).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the account.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/roles') {
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        sendError(response, 405, 'method_not_allowed', 'Use POST for /v1/me/roles.');
+        return;
+      }
+      void handlePostRoles(request, response, { auth, users, replays }).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not change the account.');
       });
       return;
     }

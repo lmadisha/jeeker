@@ -45,6 +45,8 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 | `account.manage` | Edit own profile and settings | Own | Own | Own | Own | Own |
 | `account.verify_id` | Submit an ID document | Yes | Yes | Yes | Yes | Yes |
 | `roles.switch` | Add or drop the client or worker type | Yes | Yes | Yes | Yes | Yes |
+
+A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.
 | `reports.create` | Report or block a user | Yes | Yes | Yes | Yes | Yes |
 | `profiles.view` | View worker profiles | Yes | Yes | Yes | Yes | Yes |
 | `jobs.browse` | Browse open jobs | No | No | Yes | Yes | Yes |

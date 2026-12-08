@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- New users can choose to be a client, a worker or both, and change it later, through `POST /v1/me/roles` and the role choice screen (#62).
 - Groundwork for a shared test environment on Vercel with a Supabase-hosted PostgreSQL database; goes live once the accounts and secrets exist (#46).
 - The API now has one permission check used by every endpoint, and `GET /v1/me` returns the signed-in user's roles, level and permissions (#63).
 - The API can now receive a payment provider message and check its signature; it does not act on it yet (#54).

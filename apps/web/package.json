@@ -3,8 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "dependencies": {
+    "@jeeker/api-client": "workspace:*",
     "@jeeker/design-tokens": "workspace:*",
     "@jeeker/i18n": "workspace:*",
+    "@jeeker/shared": "workspace:*",
     "next": "^16.5.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"

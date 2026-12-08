@@ -1,9 +1,9 @@
-import type { MeResponse } from '@jeeker/shared';
+import type { MeResponse, UserType } from '@jeeker/shared';
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string> },
+  init: { method: string; headers: Record<string, string>; body?: string },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export interface ClientOptions {
@@ -25,12 +25,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function getMe({ baseUrl, getToken, fetch: doFetch }: ClientOptions): Promise<MeResponse> {
+async function request(
+  { baseUrl, getToken, fetch: doFetch }: ClientOptions,
+  method: string,
+  path: string,
+  extra: { headers?: Record<string, string>; body?: string } = {},
+): Promise<MeResponse> {
   const send = doFetch ?? (globalThis as unknown as { fetch: FetchLike }).fetch;
   const token = await getToken();
-  const response = await send(`${baseUrl}/v1/me`, {
-    method: 'GET',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  const response = await send(`${baseUrl}${path}`, {
+    method,
+    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...extra.headers },
+    ...(extra.body !== undefined && { body: extra.body }),
   });
   const body = (await response.json().catch(() => null)) as
     | MeResponse
@@ -42,3 +48,16 @@ export async function getMe({ baseUrl, getToken, fetch: doFetch }: ClientOptions
   }
   return body as MeResponse;
 }
+
+export const getMe = (options: ClientOptions) => request(options, 'GET', '/v1/me');
+
+/** Sets the user's types. Pass the same `idempotencyKey` when retrying the same choice. */
+export const setRoles = (options: ClientOptions, types: UserType[], idempotencyKey: string) =>
+  request(options, 'POST', '/v1/me/roles', {
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ types }),
+  });
+
+/** A fresh key for one user action. Reuse it only to retry that same action. */
+export const newIdempotencyKey = () =>
+  (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

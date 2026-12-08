@@ -1,4 +1,16 @@
 {
   "appName": "Jeeker",
-  "startupLoading": "Loading Jeeker"
+  "startupLoading": "Loading Jeeker",
+  "roleChoiceTitle": "How will you use Jeeker?",
+  "roleChoiceHint": "Pick one or both. You can change this later in settings.",
+  "roleClient": "Client",
+  "roleClientHint": "Post jobs and hire young workers",
+  "roleWorker": "Worker",
+  "roleWorkerHint": "Find jobs and get paid for them",
+  "roleContinue": "Continue",
+  "roleSaving": "Saving",
+  "roleErrorNone": "Pick at least one.",
+  "roleErrorOffline": "You are offline. Check your connection and try again.",
+  "roleErrorFailed": "We could not save your choice. Try again.",
+  "roleRetry": "Try again"
 }
