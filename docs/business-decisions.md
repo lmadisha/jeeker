@@ -23,6 +23,8 @@ local `psql` client.
 
 **Open.** The founder owns the launch catalogue decision in issue #59. Local
 development uses clearly marked placeholder categories until then.
+---
+
 ## 2026-12-08 — Database checks on pull requests
 
 Migration and policy checks previously ran locally. Issue #45 adds a separate
