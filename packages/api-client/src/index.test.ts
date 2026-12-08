@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, setRoles, type FetchLike } from '.';
+import { ApiError, getMe, setRoles, type FetchLike, createSession, requestPin } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, permissions: {} };
 
@@ -39,5 +39,53 @@ test('setRoles posts the types with an idempotency key', async () => {
     method: 'POST',
     headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json', 'Idempotency-Key': 'k1' },
     body: '{"types":["client","worker"]}',
+  });
+});
+
+function recorder(status: number, body: unknown) {
+  const seen: { url: string; method: string; headers: Record<string, string>; body?: string }[] = [];
+  const fetch: FetchLike = async (url, init) => {
+    seen.push({ url, ...init });
+    return { ok: status < 400, status, json: async () => body };
+  };
+  return { seen, fetch };
+}
+
+test('requestPin posts the phone with an idempotency key and resolves on 202', async () => {
+  const { seen, fetch } = recorder(202, null);
+  await requestPin({ baseUrl: 'http://api', fetch }, '+27821234567', 'key-1');
+  expect(seen[0]).toMatchObject({ url: 'http://api/v1/auth/pin', method: 'POST' });
+  expect(seen[0]?.headers).toMatchObject({ 'Content-Type': 'application/json', 'Idempotency-Key': 'key-1' });
+  expect(JSON.parse(seen[0]?.body ?? '')).toEqual({ phone: '+27821234567' });
+});
+
+test('requestPin makes a key when none is given', async () => {
+  const { seen, fetch } = recorder(202, null);
+  await requestPin({ baseUrl: 'http://api', fetch }, '+27821234567');
+  expect(seen[0]?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test('createSession returns the token', async () => {
+  const { seen, fetch } = recorder(200, { token: 'abc' });
+  expect(await createSession({ baseUrl: 'http://api', fetch }, '+27821234567', '123456')).toEqual({ token: 'abc' });
+  expect(JSON.parse(seen[0]?.body ?? '')).toEqual({ phone: '+27821234567', pin: '123456' });
+});
+
+test('sign-in calls throw the API error with its details', async () => {
+  const { fetch } = recorder(429, { error: { code: 'pin_resend_too_soon', message: 'x', details: { retry_after_seconds: 12 } } });
+  await expect(requestPin({ baseUrl: 'http://api', fetch }, '+27821234567')).rejects.toMatchObject({
+    status: 429,
+    code: 'pin_resend_too_soon',
+    details: { retry_after_seconds: 12 },
+  });
+});
+
+test('a network failure becomes ApiError network_error', async () => {
+  const fetch: FetchLike = async () => {
+    throw new TypeError('Network request failed');
+  };
+  await expect(requestPin({ baseUrl: 'http://api', fetch }, '+27821234567')).rejects.toMatchObject({
+    status: 0,
+    code: 'network_error',
   });
 });

@@ -3,6 +3,7 @@ import { en } from '@jeeker/i18n';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
+import { SessionProvider } from '../src/session';
 import StartupScreen from '../src/StartupScreen';
 import '../src/startup-screen.css';
 
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body style={{ margin: 'unset' }}>
         <StartupScreen />
-        {children}
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   );

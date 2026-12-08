@@ -170,3 +170,14 @@ need no font downloads. Issue #51.
 **Why:** one workflow across the founder's projects, and an audit trail from issue to PR. Protected branches keep `main` releasable.
 **Cost:** a `develop` branch to maintain and a promotion PR per release. **Saved:** fewer broken releases.
 **Open:** superseded in part by the entry above (staging and tags). `develop` now exists on origin.
+
+---
+
+## 2026-12-08 — Sign-in built on a fake provider
+
+**Had:** a sign-in adapter interface and no way to sign in.
+**Have:** phone number and one-time PIN screens on mobile and web, two API endpoints, and a fake provider that accepts one fixed PIN in local development. Production answers "sign-in unavailable" until a real provider is chosen. The phone must be sent a new PIN no sooner than 30 seconds after the last one.
+**Why:** the provider is not chosen, and the rest of onboarding (role, details, ID) cannot be built or shown without a signed-in user.
+**Cost:** the real provider still has to be added behind the adapter, and nobody outside the team can sign in until then. **Saved:** no lock-in to a provider, and the apps do not change when it arrives.
+**Open:** where the web app keeps the session (browser storage now, a cookie later), and a durable (database) store for the PIN attempt cap, which is in memory for now.
+

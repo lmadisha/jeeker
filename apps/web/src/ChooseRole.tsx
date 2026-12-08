@@ -1,12 +1,18 @@
 'use client';
 
-import type { ClientOptions } from '@jeeker/api-client';
+import { useRouter } from 'next/navigation';
 
 import RoleChoice from './RoleChoice';
-
-// Sign-in is not chosen yet (#61), so there is no token. The route is wired and waits for it.
-const client: ClientOptions = { baseUrl: process.env.NEXT_PUBLIC_API_URL ?? '', getToken: () => null };
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
 
 export default function ChooseRole() {
-  return <RoleChoice client={client} onDone={() => {}} />;
+  const router = useRouter();
+  const { token } = useSession();
+  return (
+    <RoleChoice
+      client={{ baseUrl: apiBaseUrl, getToken: () => token ?? null }}
+      onDone={() => router.replace('/')}
+    />
+  );
 }

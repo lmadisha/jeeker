@@ -18,4 +18,6 @@ export interface UserRepository {
   findById(id: string): Promise<UserAccount | null>;
   /** Replaces the user's types and returns the updated account, or null when there is none. */
   updateTypes(id: string, types: UserType[]): Promise<UserAccount | null>;
+  /** Returns the account for a sign-in provider's user id, creating a type-less one the first time. */
+  findOrCreateByProvider(providerUserId: string): Promise<UserAccount>;
 }

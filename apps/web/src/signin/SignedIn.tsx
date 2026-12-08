@@ -1,0 +1,41 @@
+'use client';
+
+import { ApiError, getMe } from '@jeeker/api-client';
+import { en, errorText } from '@jeeker/i18n';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+import { apiBaseUrl } from '../config';
+import { useSession } from '../session';
+import { Body, Button, ErrorText, Screen, Title } from './ui';
+
+/** Landing after sign-in. Calls getMe; a 401 means the stored token is dead, so sign out. */
+export default function SignedIn({ token }: { token: string }) {
+  const router = useRouter();
+  const { signOut } = useSession();
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setError(undefined);
+    getMe({ baseUrl: apiBaseUrl, getToken: () => token }).then(
+      (me) => {
+        // No type yet: pick a role first (S-04).
+        if (me.types.length === 0) router.replace('/choose-role');
+      },
+      (e: unknown) => {
+        if (e instanceof ApiError && e.status === 401) signOut();
+        else setError(errorText(e instanceof ApiError ? e.code : 'unknown'));
+      },
+    );
+  }, [token, attempt, signOut, router]);
+
+  return (
+    <Screen>
+      <Title>{en.signIn.signedInTitle}</Title>
+      <ErrorText>{error}</ErrorText>
+      {error ? <Button label={en.signIn.verify} onClick={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
+      <Button quiet label={en.signIn.signOut} onClick={signOut} />
+    </Screen>
+  );
+}

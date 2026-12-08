@@ -12,5 +12,37 @@
   "roleErrorNone": "Pick at least one.",
   "roleErrorOffline": "You are offline. Check your connection and try again.",
   "roleErrorFailed": "We could not save your choice. Try again.",
-  "roleRetry": "Try again"
+  "roleRetry": "Try again",
+  "signIn": {
+    "welcomeTitle": "Seek. Job. Work.",
+    "welcomeBody": "Post a job or win one. Money is held safely until the work is done.",
+    "start": "Get started",
+    "back": "Back",
+    "phoneTitle": "Your phone number",
+    "phoneBody": "We will text you a one-time PIN.",
+    "phoneLabel": "Phone number",
+    "phoneHint": "Include the country code, for example +27 82 123 4567.",
+    "sendPin": "Send PIN",
+    "sending": "Sending",
+    "pinTitle": "Enter your PIN",
+    "pinBody": "We sent a one-time PIN to your phone.",
+    "pinLabel": "One-time PIN",
+    "verify": "Continue",
+    "verifying": "Checking",
+    "resend": "Send a new PIN",
+    "resendIn": "Send a new PIN in {seconds}s",
+    "signedInTitle": "You are signed in",
+    "signOut": "Sign out",
+    "loadingSession": "Checking your sign-in"
+  },
+  "errors": {
+    "validation_failed": "Check the details and try again.",
+    "too_many_attempts": "Too many wrong PINs. Send a new PIN and try again.",
+    "invalid_pin": "That PIN is not right. Check it and try again.",
+    "pin_resend_too_soon": "Please wait a moment before asking for another PIN.",
+    "sign_in_unavailable": "Sign-in is not available right now. Try again later.",
+    "idempotency_conflict": "Something went wrong. Try again.",
+    "network_error": "You look offline. Check your connection and try again.",
+    "unknown": "Something went wrong. Try again."
+  }
 }

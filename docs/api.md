@@ -37,6 +37,22 @@ Product API requests carry the user's Supabase token, and requests that create s
 
 The app decides what to do from `code` and shows the matching text from `packages/i18n`, keyed by `code`. `message` is an English fallback for developers and logs; the API does not import the language files (`docs/repo-map.md`).
 
+## Sign-in
+
+Two endpoints sign a user in with a phone number and a one-time PIN (FR-01, S-02, S-03). They sit behind the sign-in adapter, because the provider is not chosen. They are the only routes that run with no signed-in user.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /v1/auth/pin` | Body `{ "phone": "+27821234567" }`. Sends a PIN. Returns `202` with no body |
+| `POST /v1/auth/session` | Body `{ "phone": "...", "pin": "123456" }`. Returns `200 { "token": "..." }`. The first successful call for a new number creates the account, with no type yet |
+
+- **No `can()` check.** There is no user or record yet, and the matrix has no sign-in permission (a visitor at level 0 holds none). Input checks stand in: the phone must be E.164 (`+`, then 8 to 15 digits) and the PIN must be 6 digits, else `422 validation_failed`.
+- **Retries.** Both accept `Idempotency-Key`. The same key and body returns the first response again with `Idempotency-Replayed: true`, so a retried tap does not send a second PIN or mint a second token. The same key with a different body is `409 idempotency_conflict`.
+- **Resend wait.** A second `POST /v1/auth/pin` for the same number inside `PIN_RESEND_WAIT_SECONDS` (`packages/shared`) returns `429 pin_resend_too_soon` with `details.retry_after_seconds` and a `Retry-After` header.
+- **Wrong PIN** is `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` (`packages/shared`) wrong PINs the pending PIN is dead: every verify, even with the right PIN, returns `429 too_many_attempts` until a new PIN is requested (which still waits out the resend wait). Responses and logs never contain the phone, PIN or token.
+- **No adapter** (production until a provider is chosen) returns `503 sign_in_unavailable` from both.
+- The returned token goes in `Authorization: Bearer` on every other call. The app then calls `GET /v1/me`.
+
 ## Jobs and applying
 
 Eight endpoints cover a job from posting to a shortlist. Browsing jobs is not here, because the app reads open jobs straight from Supabase.
@@ -274,6 +290,10 @@ The app must handle 15 error codes. Four of the five codes with status 409 mean 
 | `job_not_open` | 409 | The job was filled, cancelled or expired |
 | `invalid_state` | 409 | The booking is not in the status this action needs |
 | `idempotency_conflict` | 409 | The same retry key was sent with a different request |
+| `invalid_pin` | 401 | The one-time PIN is wrong or expired |
+| `pin_resend_too_soon` | 429 | A PIN was sent to this number a moment ago. `details.retry_after_seconds` says how long to wait |
+| `too_many_attempts` | 429 | Too many wrong PINs for this number. Request a new PIN |
+| `sign_in_unavailable` | 503 | No sign-in provider is wired in this environment |
 | `rate_limited` | 429 | Too many requests. The response says when to try again |
 | permission_denied | 403 | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 
@@ -285,7 +305,7 @@ Reading, chatting and uploading skip the API, which saves a network hop on slow 
 
 | What the app does | How |
 | --- | --- |
-| Sign in with a phone number and one-time PIN | Supabase Auth |
+| Sign in with a phone number and one-time PIN | The [sign-in endpoints](#sign-in), behind the sign-in adapter |
 | Browse and filter open jobs by distance, category and date | A database function over a view that leaves out the address |
 | Read profiles, offerings and published reviews | Views that expose only the public columns |
 | List the user's own applications and bookings | The tables, under row-level security |
