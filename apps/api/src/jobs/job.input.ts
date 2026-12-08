@@ -15,6 +15,12 @@ const text = (value: unknown, max: number) => {
   const trimmed = typeof value === 'string' ? value.trim() : '';
   return trimmed && trimmed.length <= max ? trimmed : null;
 };
+/** Date.parse rolls 30 February over to March, so check the day exists before trusting it. */
+const realDay = (iso: string) => {
+  const [year = 0, month = 0, day = 0] = iso.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
 const inRange = (value: unknown, limit: number) => typeof value === 'number' && Math.abs(value) <= limit;
 
 /**
@@ -27,7 +33,7 @@ export function parseJobInput(body: unknown, now: number): { input: JobInput } |
   const title = text(b.title, MAX_JOB_TITLE_LENGTH);
   const description = text(b.description, MAX_JOB_DESCRIPTION_LENGTH);
   const address = text(b.address, MAX_JOB_ADDRESS_LENGTH);
-  const startsAt = typeof b.starts_at === 'string' && ISO_INSTANT.test(b.starts_at) ? Date.parse(b.starts_at) : NaN;
+  const startsAt = typeof b.starts_at === 'string' && ISO_INSTANT.test(b.starts_at) && realDay(b.starts_at) ? Date.parse(b.starts_at) : NaN;
 
   if (typeof b.category_id !== 'string' || !UUID.test(b.category_id)) return { field: 'category_id' };
   if (!title) return { field: 'title' };

@@ -105,6 +105,7 @@ test('201 in_review when the category needs review', async () => {
 test.each([
   ['starts_at', { starts_at: '2026-12-08T09:59:00Z' }],
   ['starts_at', { starts_at: 'tomorrow' }],
+  ['starts_at', { starts_at: '2030-02-30T08:00:00Z' }],
   ['price_cents', { price_cents: 0 }],
   ['price_cents', { price_cents: 100.5 }],
   ['price_cents', { price_cents: '100' }],
