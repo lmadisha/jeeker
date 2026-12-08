@@ -65,6 +65,19 @@
     "unauthenticated": "Sign in to continue.",
     "jobs_unavailable": "Jobs are not available right now. Try again later."
   },
+  "formControls": {
+    "chooseOption": "Choose an option",
+    "chooseDate": "Choose a date",
+    "chooseTime": "Choose a time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "setDate": "Set {date}",
+    "setDatePlaceholder": "Set date",
+    "close": "Close {label}",
+    "decrease": "Decrease {label}",
+    "increase": "Increase {label}",
+    "randPrefix": "R"
+  },
   "postJob": {
     "title": "Post a job",
     "stepOf": "Step {step} of {total}",
@@ -80,9 +93,7 @@
     "jobTitleHint": "For example: Set out tables for a school event",
     "description": "What needs doing",
     "date": "Date",
-    "dateHint": "Year-month-day, for example 2030-05-17.",
     "time": "Start time",
-    "timeHint": "24-hour time, for example 08:30.",
     "address": "Address",
     "useLocation": "Use my current location",
     "locating": "Finding your location",

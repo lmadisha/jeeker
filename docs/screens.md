@@ -61,7 +61,7 @@ Eleven screens take a client from posting a job to confirming it was done. All a
 | ID | Screen | What it shows and does | Requirement |
 | --- | --- | --- | --- |
 | C-01 | My jobs | The client's jobs grouped as open, in review, filled and completed, with a button to post a new one. This is the client's home screen | FR-05 |
-| C-02 | Post a job | Four steps: category, then details with time and place, then price with workers needed and an optional applicant cap, then a summary. The price step shows the 15% fee and the total. The place is an address plus "use my current location", which supplies the coordinates until a geocoder is chosen. The applicant cap is not built yet. Built in #73 on mobile (`/post-job`) and web (`/post-job`), reached from the signed-in home for clients | FR-05, FR-09 |
+| C-02 | Post a job | Four steps: category, then details with a date picker, half-hour start times and place, then a rand amount, a workers-needed stepper and an optional applicant cap, then a summary. The price step shows the 15% fee and the total. The place is an address plus "use my current location", which supplies the coordinates until a geocoder is chosen. The applicant cap is not built yet. Built in #73 on mobile (`/post-job`) and web (`/post-job`), reached from the signed-in home for clients | FR-05, FR-09 |
 | C-03 | Job detail | Status, number of applicants, and buttons to edit, cancel or open the applicants | FR-05 |
 | C-04 | Applicants | Applicants ranked by fit, each with a one-line reason. A switch changes between swipe cards and a compact list. A swipe right shortlists, and a swipe left rejects with an undo | FR-10, FR-26, FR-27 |
 | C-05 | Shortlist | The shortlisted applicants together, with a hire button on each | FR-10 |

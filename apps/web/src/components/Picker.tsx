@@ -1,0 +1,115 @@
+'use client';
+
+import { radius, shadow, space } from '@jeeker/design-tokens';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+
+import { c, fieldDescription, FieldFrame, fieldSurface } from '../signin/ui';
+import './picker.css';
+
+export interface PickerFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  hint?: string;
+}
+
+export function Picker({ label, display, placeholder, error, hint, role, children }: {
+  label: string;
+  display?: string;
+  placeholder: string;
+  error?: string;
+  hint?: string;
+  role: 'listbox' | 'dialog';
+  children: (close: () => void, id: string) => ReactNode;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
+
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) {
+        // Keep the outside pointer from taking focus back from the trigger.
+        event.preventDefault();
+        close();
+      }
+    };
+    document.addEventListener('pointerdown', onOutside);
+    return () => document.removeEventListener('pointerdown', onOutside);
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !overlay.current) return;
+    const popup = overlay.current;
+    const place = () => {
+      popup.style.left = '0px';
+      const right = popup.getBoundingClientRect().right;
+      popup.style.left = `${Math.min(0, document.documentElement.clientWidth - space[2] - right)}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open]);
+
+  return (
+    <FieldFrame id={id} label={label} hint={hint} error={error}>
+      <div ref={root} style={{ position: 'relative' }} onBlur={(event) => {
+        if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }} onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.stopPropagation();
+          event.preventDefault();
+          close();
+        }
+      }}>
+        <button
+          id={id}
+          ref={trigger}
+          type="button"
+          className="jk-field-trigger"
+          aria-haspopup={role}
+          aria-expanded={open}
+          aria-controls={open ? `${id}-picker` : undefined}
+          aria-labelledby={`${id}-label ${id}-value`}
+          aria-invalid={Boolean(error) || undefined}
+          aria-describedby={fieldDescription(id, hint, error)}
+          onClick={() => {
+            if (open) close();
+            else setOpen(true);
+          }}
+          style={{ ...fieldSurface(error), cursor: 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left' }}
+        >
+          <span id={`${id}-value`} style={{ color: c(display ? 'text' : 'textSecondary') }}>{display || placeholder}</span>
+          <span aria-hidden="true">⌄</span>
+        </button>
+        {open && (
+          <div ref={overlay} className="jk-picker-popup" style={{
+            '--jk-overlay-shadow': shadow.overlay,
+            '--jk-focus': c('action'),
+            position: 'absolute',
+            zIndex: 1,
+            top: `calc(100% + ${space[2]}px)`,
+            width: role === 'dialog' ? 'max-content' : '100%',
+            maxWidth: `calc(100vw - ${space[2] * 2}px)`,
+            boxSizing: 'border-box',
+            borderRadius: role === 'dialog' ? radius.lg : radius.md,
+            border: `1px solid ${c('borderStrong')}`,
+            backgroundColor: c('elevated'),
+            overflow: 'auto',
+          } as CSSProperties}>
+            {children(close, `${id}-picker`)}
+          </div>
+        )}
+      </div>
+    </FieldFrame>
+  );
+}

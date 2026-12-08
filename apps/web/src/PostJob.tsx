@@ -9,10 +9,14 @@ import {
 } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { feeCents, formatMoney, JOB_CURRENCY, localToIso, randsToCents, type Category, type Job } from '@jeeker/shared';
+import { feeCents, formatMoney, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, randsToCents, type Category, type Job } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { DateField } from './components/DateField';
+import { NumberField } from './components/NumberField';
+import { Stepper } from './components/Stepper';
+import { TimeField } from './components/TimeField';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Field, Screen, text, TextArea, Title } from './signin/ui';
@@ -76,21 +80,10 @@ export function PriceStep({
   return (
     <>
       <Title>{t.priceTitle}</Title>
-      <Field
-        label={t.price}
-        inputMode="decimal"
-        value={price}
-        onChange={(e) => onPrice(e.target.value)}
-        error={error === 'price_cents'}
-      />
-      <Body>{t.priceHint}</Body>
-      <Field
-        label={t.workersNeeded}
-        inputMode="numeric"
-        value={workers}
-        onChange={(e) => onWorkers(e.target.value)}
-        error={error === 'workers_needed'}
-      />
+      <NumberField label={t.price} prefix={en.formControls.randPrefix} decimals={2} value={price}
+        onChange={onPrice} hint={t.priceHint} error={error === 'price_cents' ? t.invalidFields.price_cents : undefined} />
+      <Stepper label={t.workersNeeded} min={1} max={JOB_WORKERS_STEPPER_MAX} value={Number(workers)}
+        onChange={(value) => onWorkers(String(value))} error={error === 'workers_needed' ? t.invalidFields.workers_needed : undefined} />
       {cents !== null && (
         <dl aria-live="polite" style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gridTemplateColumns: '1fr auto', gap: space[2] }}>
           <dt>{t.workerGets}</dt>
@@ -273,8 +266,8 @@ export function PostJobForm({ client, onDone }: { client: ClientOptions; onDone:
             <Field label={t.jobTitle} value={draft.title} onChange={(e) => edit({ title: e.target.value })} error={problem?.field === 'title'} />
             <Body>{t.jobTitleHint}</Body>
             <TextArea label={t.description} value={draft.description} onChange={(e) => edit({ description: e.target.value })} error={problem?.field === 'description'} />
-            <Field label={t.date} type="date" value={draft.date} onChange={(e) => edit({ date: e.target.value })} error={problem?.field === 'starts_at'} />
-            <Field label={t.time} type="time" value={draft.time} onChange={(e) => edit({ time: e.target.value })} error={problem?.field === 'starts_at'} />
+            <DateField label={t.date} value={draft.date} min={localDateValue()} onChange={(date) => edit({ date })} />
+            <TimeField label={t.time} value={draft.time} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
             <Field label={t.address} autoComplete="street-address" value={draft.address} onChange={(e) => edit({ address: e.target.value })} error={problem?.field === 'address'} />
             <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onClick={locate} />
             {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
@@ -318,7 +311,9 @@ export function PostJobForm({ client, onDone }: { client: ClientOptions; onDone:
           </>
         )}
 
-        <ErrorText>{problem?.message}</ErrorText>
+        {problem && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
+          <ErrorText>{problem.message}</ErrorText>
+        )}
         <Button
           submit
           disabled={!valid[step] || posting}

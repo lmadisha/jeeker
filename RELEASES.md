@@ -7,9 +7,10 @@ The running developer log is `CHANGELOG.md`.
 ## [Unreleased]
 
 ### What's new
-- Nothing yet.
+- When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+- Web and mobile C-02 use reusable form controls and share the same calendar and half-hour slot helpers (#73).
 - Clients can post a job in four steps on mobile and web through `POST /v1/jobs`, with the 15% fee shown in whole cents; job categories come from `GET /v1/categories` (#73).
 - Sign-in, role choice and basic details now save to the real database instead of memory, and the date of birth cannot be changed once saved (#192).
 - All local checkouts and worktrees now share one local database container (#193).

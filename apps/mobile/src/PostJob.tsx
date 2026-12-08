@@ -1,11 +1,15 @@
 import { ApiError, listCategories, newIdempotencyKey, postJob, type ClientOptions } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { feeCents, formatMoney, JOB_CURRENCY, localToIso, randsToCents, type Category, type Job } from '@jeeker/shared';
+import { feeCents, formatMoney, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, randsToCents, type Category, type Job } from '@jeeker/shared';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { DateField } from './components/DateField';
+import { NumberField } from './components/NumberField';
+import { Stepper } from './components/Stepper';
+import { TimeField } from './components/TimeField';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.postJob;
@@ -226,10 +230,8 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
               style={{ minHeight: 112, textAlignVertical: 'top', paddingTop: space[3] }}
               error={problem?.field === 'description' ? ' ' : undefined}
             />
-            <Field label={t.date} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" maxLength={10} value={draft.date} onChangeText={(date) => edit({ date })} error={problem?.field === 'starts_at' ? ' ' : undefined} />
-            <Body>{t.dateHint}</Body>
-            <Field label={t.time} placeholder="HH:mm" keyboardType="numbers-and-punctuation" maxLength={5} value={draft.time} onChangeText={(time) => edit({ time })} error={problem?.field === 'starts_at' ? ' ' : undefined} />
-            <Body>{t.timeHint}</Body>
+            <DateField label={t.date} value={draft.date} min={localDateValue()} onChange={(date) => edit({ date })} />
+            <TimeField label={t.time} value={draft.time} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
             <Field label={t.address} autoComplete="street-address" value={draft.address} onChangeText={(address) => edit({ address })} error={problem?.field === 'address' ? ' ' : undefined} />
             <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onPress={() => void locate()} />
             {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
@@ -241,9 +243,10 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
         {step === 2 && (
           <>
             <Title>{t.priceTitle}</Title>
-            <Field label={t.price} keyboardType="decimal-pad" value={draft.price} onChangeText={(price) => edit({ price })} error={problem?.field === 'price_cents' ? ' ' : undefined} />
-            <Body>{t.priceHint}</Body>
-            <Field label={t.workersNeeded} keyboardType="number-pad" value={draft.workers} onChangeText={(w) => edit({ workers: w })} error={problem?.field === 'workers_needed' ? ' ' : undefined} />
+            <NumberField label={t.price} prefix={en.formControls.randPrefix} decimals={2} value={draft.price}
+              onChange={(price) => edit({ price })} hint={t.priceHint} error={problem?.field === 'price_cents' ? problem.message : undefined} />
+            <Stepper label={t.workersNeeded} min={1} max={JOB_WORKERS_STEPPER_MAX} value={Number(draft.workers)}
+              onChange={(value) => edit({ workers: String(value) })} error={problem?.field === 'workers_needed' ? problem.message : undefined} />
             {cents !== null && <Amounts cents={cents} />}
           </>
         )}
@@ -263,7 +266,9 @@ export default function PostJob({ client, onDone }: { client: ClientOptions; onD
           </>
         )}
 
-        <ErrorText>{problem?.message}</ErrorText>
+        {problem && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
+          <ErrorText>{problem.message}</ErrorText>
+        )}
         <Button
           disabled={!valid[step] || posting}
           onPress={next}

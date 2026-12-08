@@ -80,7 +80,7 @@ apps/mobile/
 │   └── help.tsx                 S-17
 ├── src/
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
-│   ├── components/              Shared building blocks: Button, TextField, ListRow, Badge, Sheet
+│   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
 │   │   ├── jobs/
 │   │   │   ├── components/      Parts used only by this feature
@@ -128,7 +128,7 @@ apps/web/
 │   ├── StartupScreen.tsx        Loading mark in the initial HTML
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── startup-screen.css       SVG keyframes and reduced-motion rules
-│   ├── components/              Web building blocks: Button, TextField, ListRow, Badge, Dialog
+│   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker popover
 │   ├── features/                Same folders and shape as mobile: components/, hooks/, api.ts
 │   ├── theme/                   Maps packages/design-tokens to CSS variables, light and dark
 │   └── lib/                     session.ts, permissions.ts
@@ -203,6 +203,7 @@ apps/admin/
 packages/
 ├── shared/
 │   └── src/
+│       ├── calendar.ts          Pure calendar and half-hour slot helpers, with calendar.test.ts
 │       ├── permissions/         matrix.ts and can.ts
 │       ├── constants/           fees.ts, cancellationPolicy.ts, limits.ts
 │       ├── types/               database.types.ts (generated), api.ts

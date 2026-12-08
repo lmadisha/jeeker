@@ -60,7 +60,7 @@ root. The runtime stage copies the single esbuild bundle. See the
 | --- | --- | --- |
 | A screen | Both `apps/mobile/app/` and `apps/web/app/`, unless the task names one | `docs/screens.md` if the screen is new |
 | Logic a screen needs on both platforms | `packages/api-client` for data, `packages/shared` for rules | Nothing |
-| A reusable button, field or card | `src/components/` in the app. Mobile and web each have their own | Nothing |
+| A reusable button, field or card | `src/components/` in the app. Mobile and web each have their own Select, DateField, TimeField, NumberField and Stepper. Pure calendar and time helpers live in `packages/shared/src/calendar.ts` | Nothing |
 | A colour, size or font | `packages/design-tokens` | `docs/design.md` |
 | User-facing text | `packages/i18n/en.json` | Nothing |
 | An endpoint | `apps/api/src/<feature>/routes.ts`, logic in `<feature>.service.ts`, client method in `packages/api-client` | `docs/api.md` |

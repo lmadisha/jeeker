@@ -1,7 +1,11 @@
 import { en } from '@jeeker/i18n';
+import { localDateValue, localToIso, offsetCalendarDay } from '@jeeker/shared';
+import { isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
+import { DateField } from './components/DateField';
+import { Select } from './components/Select';
 import { PostJobForm, PriceStep } from './PostJob';
 
 const noop = () => {};
@@ -27,3 +31,168 @@ test('the first step starts with loading placeholders, themed, and a disabled Ne
   expect(html).toContain('light-dark(');
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Next<\/button>/);
 });
+
+test('posts using a calendar date, a half-hour slot, a typed amount and the workers stepper', async () => {
+  const t = en.postJob;
+  const category = { id: 'event', name: 'Event setup', needs_review: false };
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/categories')) return Response.json({ categories: [category] });
+    const input = JSON.parse(String(init?.body));
+    return Response.json({ ...input, id: 'job', status: 'open' }, { status: 201 });
+  });
+  vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (resolve: (value: unknown) => void) => resolve({ coords: { latitude: -26, longitude: 28 } }) } });
+  const date = offsetCalendarDay(localDateValue(), 1);
+  const form = mount(<PostJobForm client={{ baseUrl: '', getToken: () => 'fixture', fetch: fetcher }} onDone={noop} />);
+
+  await vi.waitFor(() => form.find('role', 'radio'));
+  form.click('role', 'radio');
+  form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  form.type('tag', 'input', 'Set out tables');
+  form.type('tag', 'textarea', 'Set out ten tables');
+  form.type('autoComplete', 'street-address', 'Example address');
+  form.click('children', t.useLocation);
+  form.click('aria-haspopup', 'dialog');
+  if (!form.nodes().some((node) => node['data-date'] === date)) form.click('aria-label', en.formControls.nextMonth);
+  form.click('data-date', date);
+  form.click('aria-haspopup', 'listbox');
+  form.find('role', 'option', (node) => Array.isArray(node.children) && node.children.includes('08:30')).onClick!();
+  form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+
+  form.type('inputMode', 'decimal', '250.50');
+  form.type('inputMode', 'decimal', '250.50x');
+  form.click('aria-label', en.formControls.increase.replace('{label}', t.workersNeeded));
+  expect(form.find('inputMode', 'decimal').value).toBe('250.50');
+  expect(form.find('tag', 'output').children).toBe(2);
+  form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  await vi.waitFor(() => form.find('children', t.postedTitle));
+  const request = fetcher.mock.calls[1]?.[1];
+  expect(JSON.parse(String(request?.body))).toEqual({
+    category_id: category.id, title: 'Set out tables', description: 'Set out ten tables',
+    starts_at: localToIso(date, '08:30'), location: { lat: -26, lng: 28 }, address: 'Example address',
+    price_cents: 25050, currency: 'ZAR', workers_needed: 2,
+  });
+});
+
+test('DateField disables days before min and closes on Escape, returning focus to the trigger', () => {
+  vi.setSystemTime(new Date(2026, 11, 8, 12));
+  const changed = vi.fn();
+  const field = mount(<DateField label="Date" value="" min="2026-12-08" onChange={changed} />);
+  field.click('aria-haspopup', 'dialog');
+  expect(field.find('aria-label', en.formControls.previousMonth).disabled).toBe(true);
+  expect(field.find('data-date', '2026-12-07').disabled).toBe(true);
+  expect(field.find('data-date', '2026-12-08').disabled).toBe(false);
+  field.click('data-date', '2026-12-07');
+  expect(changed).not.toHaveBeenCalled();
+
+  const focus = vi.fn();
+  field.find('aria-haspopup', 'dialog').ref!.current = { focus };
+  field.key('tag', 'div', 'Escape', (node) => typeof node.onKeyDown === 'function');
+  expect(field.find('aria-haspopup', 'dialog')['aria-expanded']).toBe(false);
+  expect(focus).toHaveBeenCalledOnce();
+});
+
+test('Select opens on the chosen row and chooses a different option by keyboard', () => {
+  const changed = vi.fn();
+  const field = mount(<Select label="Options" value="b" onChange={changed}
+    options={[{ value: 'a', label: 'First' }, { value: 'b', label: 'Second' }, { value: 'c', label: 'Third' }]} />);
+  field.click('aria-haspopup', 'listbox');
+  expect(field.find('role', 'listbox')['aria-activedescendant']).toMatch(/-1$/);
+  field.key('role', 'listbox', 'ArrowDown');
+  field.key('role', 'listbox', 'Enter');
+  expect(changed).toHaveBeenCalledWith('c');
+  expect(field.find('aria-haspopup', 'listbox')['aria-expanded']).toBe(false);
+});
+
+// Run component event handlers in the Node test suite without adding a DOM dependency.
+// Browser focus, scrolling and native event dispatch are covered by the walkthrough.
+type ElementProps = {
+  children?: ReactNode;
+  onClick?: () => void;
+  onChange?: (event: { target: { value: string } }) => void;
+  onKeyDown?: (event: { key: string; preventDefault: () => void; stopPropagation: () => void }) => void;
+  onSubmit?: (event: { preventDefault: () => void }) => void;
+  ref?: { current: unknown };
+  [name: string]: unknown;
+};
+type ComponentHooks = { path: string; offset: number; slots: unknown[]; effects: (() => void)[] };
+let hooks: ComponentHooks | undefined;
+
+vi.mock('react', async (load) => {
+  const react = await load<typeof import('react')>();
+  return {
+    ...react,
+    useState: <T,>(initial: T | (() => T)) => {
+      if (!hooks) return react.useState(initial);
+      const { slots } = hooks;
+      const index = hooks.offset++;
+      if (!(index in slots)) slots[index] = initial instanceof Function ? initial() : initial;
+      return [slots[index], (update: T | ((previous: T) => T)) => {
+        slots[index] = update instanceof Function ? update(slots[index] as T) : update;
+      }];
+    },
+    useRef: (initial: unknown) => {
+      if (!hooks) return react.useRef(initial);
+      return hooks.slots[hooks.offset++] ??= { current: initial };
+    },
+    useId: () => hooks ? `${hooks.path}-${hooks.offset++}` : react.useId(),
+    useLayoutEffect: () => {},
+    useEffect: (effect: () => void, deps: unknown[]) => {
+      if (!hooks) return react.useEffect(effect, deps);
+      const index = hooks.offset++;
+      const previous = hooks.slots[index] as unknown[] | undefined;
+      if (!previous || deps.some((dep, position) => !Object.is(dep, previous[position]))) {
+        hooks.slots[index] = deps;
+        hooks.effects.push(effect);
+      }
+    },
+  };
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function mount(element: ReactNode) {
+  vi.stubGlobal('document', { addEventListener: noop, removeEventListener: noop });
+  const components = new Map<string, { type: unknown; slots: unknown[] }>();
+  const nodes = () => {
+    const effects: (() => void)[] = [];
+    const found: ElementProps[] = [];
+    function visit(node: ReactNode, path: string) {
+      if (Array.isArray(node)) return node.forEach((child, index) => visit(child, `${path}.${index}`));
+      if (!isValidElement<ElementProps>(node)) return;
+      if (typeof node.type === 'function') {
+        if (components.get(path)?.type !== node.type) components.set(path, { type: node.type, slots: [] });
+        hooks = { path, slots: components.get(path)!.slots, offset: 0, effects };
+        const child = (node.type as (props: ElementProps) => ReactNode)(node.props);
+        hooks = undefined;
+        visit(child, `${path}.child`);
+      } else {
+        if (typeof node.type === 'string') found.push({ ...node.props, tag: node.type });
+        visit(node.props.children, `${path}.children`);
+      }
+    }
+    visit(element, 'root');
+    effects.forEach((effect) => effect());
+    return found;
+  };
+  const find = (prop: string, value: unknown, matches: (node: ElementProps) => boolean = () => true) => {
+    const node = nodes().find((node) => node[prop] === value && matches(node));
+    if (!node) throw new Error(`Element with ${prop}=${String(value)} was not found`);
+    return node;
+  };
+  return {
+    nodes,
+    find,
+    click(prop: string, value: unknown) {
+      const node = find(prop, value);
+      if (!node.disabled) node.onClick!();
+    },
+    type(prop: string, value: unknown, entered: string) { find(prop, value).onChange!({ target: { value: entered } }); },
+    key(prop: string, value: unknown, key: string, matches?: (node: ElementProps) => boolean) {
+      find(prop, value, matches).onKeyDown!({ key, preventDefault: noop, stopPropagation: noop });
+    },
+  };
+}

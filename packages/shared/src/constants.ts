@@ -39,3 +39,6 @@ export const MAX_JOB_ADDRESS_LENGTH = 200;
 
 /** Technical ceiling on a job price in cents, so price times the fee rate stays a safe integer. */
 export const MAX_JOB_PRICE_CENTS = 100_000_000_000;
+
+/** UI ceiling for the job workers stepper, matching PostgreSQL's signed integer range. */
+export const JOB_WORKERS_STEPPER_MAX = 2_147_483_647;

@@ -8,6 +8,12 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Reusable form controls for posting jobs
+
+C-02 previously used device-specific date and time inputs and text fields for amounts and counts. Web and mobile now share the calendar and half-hour slot rules and each app draws its own controls. Later screens can reuse those controls. The job payload and payment calculation stay the same. The product limit for workers per job is still open. See [decisions.md](decisions.md) for the stepper’s technical ceiling.
+
+---
+
 ## 2026-12-08 — Clients can post a job
 
 **Had:** a post-a-job screen (C-02) on paper and a jobs table with no way in.
