@@ -1,12 +1,11 @@
 \restrict dbmate
 
 -- Dumped from database version 16.4 (Debian 16.4-1.pgdg110+2)
--- Dumped by pg_dump version 18.3
+-- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg11+2)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -55,20 +54,6 @@ CREATE EXTENSION IF NOT EXISTS fuzzystrmatch WITH SCHEMA public;
 --
 
 COMMENT ON EXTENSION fuzzystrmatch IS 'determine similarities and distance between strings';
-
-
---
--- Name: pgtap; Type: EXTENSION; Schema: -; Owner: -
---
-
-CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA public;
-
-
---
--- Name: EXTENSION pgtap; Type: COMMENT; Schema: -; Owner: -
---
-
-COMMENT ON EXTENSION pgtap IS 'Unit testing for PostgreSQL';
 
 
 --

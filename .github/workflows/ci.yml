@@ -27,3 +27,65 @@ jobs:
         run: pnpm typecheck
       - name: Test
         run: pnpm test
+
+  database:
+    name: Database checks
+    runs-on: ubuntu-24.04
+    env:
+      # Local development credentials for this disposable service only.
+      DATABASE_URL: postgres://jeeker_migrator:dev_only_change_me@127.0.0.1:5432/jeeker_dev?sslmode=disable
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jeeker_dev
+      DBMATE_MIGRATIONS_DIR: database/migrations
+      DBMATE_SCHEMA_FILE: database/schema/schema.sql
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: jeeker_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d jeeker_dev"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install dbmate and select PostgreSQL 16 client tools
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/amacneil/dbmate/releases/download/v2.38.1/dbmate-linux-amd64
+          echo '3e2c62735e0e63f3e5e4de6a3fa5c8a29ac9a34dcb8631a08d9589ab943ad9bd  dbmate-linux-amd64' | sha256sum --check
+          sudo install dbmate-linux-amd64 /usr/local/bin/dbmate
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Bootstrap database roles
+        run: psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/roles/roles.sql
+      - name: Apply migrations and check the schema dump
+        run: |
+          dbmate up
+          # The automatic dump is best effort. Require an explicit dump to succeed.
+          dbmate dump
+          git diff --exit-code -I '^-- Dumped (from database|by pg_dump) version ' -- "$DBMATE_SCHEMA_FILE"
+      - name: Roll back and reapply the latest migration
+        run: |
+          dbmate down
+          dbmate up
+      - name: Install pgTAP if needed
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: |
+          docker exec --user root "$DB_CONTAINER" bash -euc '
+            if [[ -f "$(pg_config --sharedir)/extension/pgtap.control" ]]; then
+              exit 0
+            fi
+            # The Bullseye repository used by this PostGIS image has moved to the PGDG archive.
+            sed -i "/bullseye-pgdg/s|https\?://apt.postgresql.org/pub/repos/apt/|https://apt-archive.postgresql.org/pub/repos/apt/|" /etc/apt/sources.list.d/pgdg.list
+            apt-get update
+            apt-get install -y --no-install-recommends postgresql-16-pgtap
+          '
+      - name: Run database policy tests
+        run: bash scripts/test-db.sh
