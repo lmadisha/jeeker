@@ -134,7 +134,7 @@ The exact address, coordinates and client ID remain private.
 
 ### Applying for a job
 
-`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }`, `{}` or no body at all. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. Send the same `Idempotency-Key` and body to replay a successful request.
+`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. Send the same `Idempotency-Key` and body to replay a successful request.
 
 ```json
 {

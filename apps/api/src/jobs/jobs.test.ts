@@ -471,12 +471,13 @@ async function applicationFixture() {
   return { env, job, apply, detail, seedOffering };
 }
 
-test('applies with no request body at all', async () => {
+test('refuses an apply request with no readable JSON body, so a bad note is never dropped silently', async () => {
   const { env, job, seedOffering } = await applicationFixture();
   seedOffering();
   const result = await call('POST', `/v1/jobs/${job.id}/applications`, { token: 'worker', key: 'bare' }, env);
-  expect(result.status).toBe(201);
-  expect(result.body.application).toMatchObject({ note: null, status: 'pending' });
+  expect(result.status).toBe(422);
+  expect(result.body.error?.details).toMatchObject({ field: 'body' });
+  expect(env.jobs.applications).toHaveLength(0);
 });
 
 test('creates a private pending application, replays it and rejects duplicates even after withdrawal', async () => {

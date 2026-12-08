@@ -106,7 +106,7 @@ export function parseJobUpdate(body: unknown, now: number): { input: JobChanges 
 }
 
 export function parseApplication(body: unknown): { note: string | null } | { field: string } {
-  if (body === undefined) return { note: null };
+  // readJson gives undefined for malformed or oversized JSON too, so a missing body is refused, not read as no note.
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { field: 'body' };
   const input = record(body);
   const unknown = Object.keys(input).find((field) => field !== 'note');
