@@ -54,6 +54,13 @@ database/
 At the repo root, `docker-compose.yml` starts a local PostgreSQL with PostGIS,
 and `.env.example` names the connection variables.
 
+The Compose project is pinned to `jeeker` and the volume to `jeeker_pgdata`, so
+the main checkout and every git worktree share one container (`jeeker-db-1` on
+127.0.0.1:5432) and one seeded database. Start it once with `pnpm db:up` from any
+checkout. `pnpm db:reset` rebuilds it for every worktree at once, so apply a
+branch's migration with `dbmate up` and roll it back with `dbmate down` before
+switching to work that lacks it.
+
 ## Each folder's job
 
 | Folder | Answers | Edited by |
