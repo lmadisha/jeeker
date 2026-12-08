@@ -8,6 +8,19 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — API container and liveness probe
+
+**Had** an esbuild command that produced a single API file for local use.
+**Have** a two-stage Node 22 slim image that runs the bundle as the `node` user,
+with a public `/health` probe that checks the HTTP process. Issue #43.
+**Why** the same bundle can run without an installed workspace or configured
+database and providers.
+**Cost** maintaining the container recipe alongside the existing build command.
+**Open** deployment is outside Sprint 0 issue #43. The development team builds
+and checks the image locally.
+
+---
+
 ## 2026-12-08 — Workspace tooling for the four apps
 
 **Had:** placeholder folders for every app and package. Nothing installed or built.

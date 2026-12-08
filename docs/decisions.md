@@ -38,6 +38,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-11 | Branches: `develop` (all PRs) -> `staging` -> `main` (production). No direct commits or pushes to any of them, no hotfix shortcut | Every change is integrated and tested in `develop` first. See business-decisions.md |
 | 2026-11 | Every push to `main` creates a `vX.Y.Z` tag and a `RELEASES.md` entry for developers and non-technical readers | Users and the team can see what shipped, and when |
 | 2026-12-08 | Issue #48 defers `id_verifications` to sprint 8, `category_requirements` until certificates need it, and the sign-in provider identifier and distance-search function until their contracts are defined | The approved seven-table schema covers the core loop through sprint 4. Verification follows the roadmap, category requirements depend on certificates, and provider identity and distance search need defined interfaces |
+| 2026-12-08 | Issue #43 builds the API on Node 22 slim and runs the esbuild bundle as the `node` user. `GET /health` reports HTTP liveness without authentication or dependency checks | Both stages use the same Node major version. Copying just the bundle avoids runtime workspace links, and the probe is available before the database or providers are configured |
 
 ## Open
 
