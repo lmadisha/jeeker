@@ -1,89 +1,171 @@
-# Jeeker agent guide
+# Jeeker
 
-Shared instructions for Codex, Claude Code and other coding agents. Keep this file concise; task-specific detail belongs in the linked documents. Current user instructions override project defaults.
+Jeeker is a mobile marketplace where clients post one-time jobs and young
+workers win them on the strength of their profile. Money is held at hire and
+released when the job is done.
 
-## Context and authority
+This file is read by every coding agent. Claude Code reads it through
+`CLAUDE.md`, which imports it.
 
-Jeeker is a social marketplace for mostly one-time work, with bounded recurring dates. Web, iOS and Android; all South African cities at launch; ZAR. Workers have reusable multi-category profiles. Accounts can be both worker and client; admins are separately provisioned.
+<!-- Maintainers: lines marked ASSUMED were written before the repo existed.
+     Replace them with the real values in sprint 0, then delete the marker. -->
 
-Non-negotiable product rules:
-- The client cap limits **workers hired per date**, not applications. Each hired worker has a separate booking.
-- The client pays after completion confirmation. Add 15% to worker pay; do not deduct it from the worker. Collection and payout are separate events. Use integer minor units and server-side calculations.
-- AI helps find jobs, draft applications and compare evidence. Humans confirm applications and hires. Never invent credentials, verification, escrow, guarantees or match scores.
-- Keep exact addresses private until authorised booking access. Support and booking conversations have separate access boundaries. Admin UI visibility is not authorisation.
-- Modern white/blue light mode and black/blue dark mode. DESIGN.md supersedes older warm/citrus exports. Open Way logo 01 is not recommended for adoption.
+## Stack (fixed)
 
-As of 13 November 2026, https://github.com/lmadisha/jeeker versions the documentation, design artifacts and SQL migrations. The repository integration branch is main; no application package exists. Recheck before assuming this remains true. Expo/TypeScript/Supabase are proposed, not installed. Auth method, payment provider, legal eligibility and final branding remain open.
+Do not introduce another language, framework or service without a new entry in
+`docs/decisions.md`. Web and mobile launch together.
 
-## Read only what the task needs
+- Mobile: React Native with Expo, TypeScript
+- Web: React with Next.js, TypeScript (ASSUMED)
+- Admin console: React web app
+- API: TypeScript service in a container. The only program that talks to the database
+- Database: PostgreSQL 15 or newer with PostGIS, on any managed service (AWS or GCP). Plain SQL only, nothing vendor-specific
+- Sign-in, file storage, push, live chat and AI: providers not chosen. Each sits behind an adapter in `apps/api/src/adapters/`
+- Payments: provider not chosen. All payment code sits behind one interface in `packages/payments`
 
-| Task | Start here |
+## Layout
+
+```
+apps/mobile             Expo app
+apps/web                Web app, same screens as mobile
+apps/admin              Admin console
+apps/api                API service
+packages/shared         Types, the permission matrix, constants
+packages/api-client     Typed API client used by mobile, web and admin
+packages/design-tokens  Colours, type, spacing, radius
+packages/i18n           User-facing text
+packages/payments       Payment provider interface and adapters
+database/               migrations/, schema/, seeds/, tests/, roles/
+docs/                   Product and technical docs, one file per topic
+```
+
+Where things go and who may import what: `docs/repo-map.md`.
+
+The API is bundled into a single file for its container. Never rely on
+workspace symlinks at runtime.
+
+## Commands (ASSUMED: pnpm workspaces, dbmate)
+
+- Install: `pnpm install`
+- Start the local database: `docker compose up -d db`
+- Run mobile: `pnpm --filter mobile start`
+- Run web: `pnpm --filter web dev`
+- Run API: `pnpm --filter api dev`
+- Test one file: `pnpm test path/to/file.test.ts`
+- Test everything: `pnpm test`
+- Types: `pnpm typecheck`
+- Lint: `pnpm lint`
+- New migration: `dbmate new <verb>_<object>`
+- Apply migrations locally: `dbmate up`
+- Database tests: `pnpm test:db`
+- Regenerate types: `pnpm gen:types`
+
+## Docs index
+
+Read only the file the task needs. Do not load them all.
+
+| File | Read it when |
 | --- | --- |
-| Product or scope | PRODUCT.md, docs/product-requirements.md, docs/review.md |
-| Engineering sequence | docs/plans/development-roadmap.md |
-| API, permissions, retries | docs/api.md, docs/architecture.md |
-| Database | database/README.md, affected migration and verification SQL |
-| State transitions | docs/workflows.md, docs/pseudocode.md, docs/data-model.md |
-| UI | DESIGN.md, docs/screen-list.md |
-| Stitch | docs/design/stitch/generation-rules.md, manifest.json in that directory, docs/design/coverage.md |
-| Logo | docs/design/logo/similarity-check-2026-11-12.md |
-| Working practices, skills, hooks | docs/engineering/agent-workflow.md |
+| `docs/decisions.md` | Before inventing any business rule. If the answer is not there, ask |
+| `docs/requirements.md` | You need a requirement ID (FR-xx, NFR-xx) or its priority |
+| `docs/api.md` | Adding or changing an endpoint or an error code |
+| `docs/permissions.md` | Anything that checks who may do what |
+| `docs/database.md` | Writing a migration, a query or an access policy |
+| `docs/database-structure.md` | Writing a migration, or unsure how migrations, the schema file, seeds and tests are laid out |
+| `docs/repo-map.md` | Unsure where a new file belongs or what may import what |
+| `docs/pseudocode.md` | Implementing hiring, payment, payout, disputes, reviews or matching |
+| `docs/cancellation-policy.md` | Refund or cancellation logic |
+| `docs/screens.md` | Building a screen. Screens have IDs such as S-10, W-01, C-04 |
+| `docs/design.md` | Any visual work. Use its tokens, never raw colours or sizes |
+| `docs/roadmap.md` | Checking what the current sprint's goal is |
 
-Treat the latest explicit user decision as authoritative. If docs disagree, identify the conflict and fix directly affected references; do not silently invent a decision. A proposed endpoint, mockup or SQL function does not prove a running app exists.
+## Rules that are never broken
 
-## Execution
+1. Money is whole cents in an integer, with a currency code. No floats.
+2. The API decides everything about money and hiring. The app never reports that a payment succeeded.
+3. A booking becomes funded only on a verified message from the payment provider.
+4. Every write endpoint accepts an `Idempotency-Key` and is safe to retry.
+5. Every endpoint calls `can(user, permission, record)` before doing anything. The matrix lives in `packages/shared`.
+6. Only the API connects to the database. Tables holding money or personal data also have row-level security, and every policy has a test.
+7. The ledger is append-only. Never update or delete a ledger row.
+8. Constants such as the fee rate and the cancellation percentages live in one config file. Never hard-code them.
+9. No secrets in code, logs, tests or commits.
+10. Bank details and ID documents are never logged and never stored outside their designated place.
+11. User-facing text lives in language files, not in components.
+12. AI suggests only. A person confirms every application, hire and rejection.
 
-1. Identify the requested outcome and existing authorisation. For work spanning sessions, resume the existing plan and unresolved items instead of restarting discovery.
-2. Inspect relevant files and current state. Use targeted `rg` searches, bounded output and concurrent independent reads. Do not dump entire histories, generated exports or skill catalogs into context.
-3. Make the smallest complete change. For multi-step implementation, record acceptance criteria and verification in the task plan. Simple edits need no new planning ritual.
-4. Verify the changed behaviour and update affected contracts/docs. Re-run checks after relevant changes or failures, not repeatedly after an unchanged passing result.
-5. Report outcome, evidence and remaining gaps. Distinguish local tests, browser checks, installed-device checks, CI and hosted behaviour.
+## Workflow
 
-Continue authorised work without repeated confirmation. Ask only for a missing consequential decision or required approval; explain the actual constraint. Read-only tasks make no writes, including tracking comments or memory updates. Never infer permission to merge, deploy, publish, contact others or mutate production from permission to implement.
+One task is one vertical slice: screen, endpoint and database together. A screen is built for both mobile and web unless the task names one.
 
-## Keep context and waiting efficient
+1. Read the task, the requirement ID and the one doc it needs.
+2. For anything touching money, permissions or a migration, write a plan first and wait for approval.
+3. Write the tests from the acceptance steps before the implementation.
+4. Implement the smallest change that passes.
+5. Run the tests for the files you touched, then types and lint.
+6. If behaviour changed, run the `document-maintainer` skill and update the matching docs in the same pull request.
+7. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason. If it affects the app or how it is built, also add it to `docs/business-decisions.md`.
 
-- Default discovery output to roughly 1,000–3,000 tokens. Search filenames/headings before reading sections. Load required skill instructions, but only relevant linked references. On truncation, narrow the query instead of repeating the same dump with a larger cap.
-- Discover tool names first and fetch only needed schemas. For history analysis, aggregate locally and inspect selected excerpts; a single chat turn can contain a huge transcript.
-- For known slow operations, prefer notifications or 10–30 second waits, increasing toward 60 seconds where supported. Avoid repeated one-second polls and unchanged status narration. Follow tool-specific requirements; finish explicitly requested watches rather than silently abandoning them.
-- Before expensive checks, verify the workspace, dependencies, test prerequisites, hook constraints and intended diff base. Keep that state in the task handoff; recheck when it changes.
-- Define the evidence needed for research, verify the strongest candidate early, and stop expanding once the scoped decision is supported. Name remaining uncertainty. For design batches, use the existing manifest and retry only missing/failed items.
-- Do not treat cached input totals, transcript size, image bytes or tool-call counts as wasted tokens. Never cut essential security, payment or concurrency checks to meet a token target.
+Stop and ask when a requirement is missing, two docs disagree, or the task needs a decision listed as open.
 
-## Git and delivery
+## GitHub issue, backlog, branch and PR workflow
 
-- First check whether this directory is a repository. Do not run Git commands repeatedly after discovering it is not, and do not initialise or select a remote as part of an unrelated task.
-- Once versioned, inspect status, branch, remotes and local instructions. Preserve existing edits. Stage explicit task paths; inspect the staged diff for unrelated content and secrets.
-- Use a short-lived `feat/`, `fix/` or `docs/` branch from the repository's verified integration branch. Do not assume Lifeguard's or MaidServSA's `develop` policy applies here. Do not change branches beneath another active task.
-- Default to an ordinary branch. Use an isolated worktree when requested or necessary for concurrent writes; first check repository hooks, dependencies and migration behaviour. Never bypass hooks or transfer patches blindly between dirty checkouts.
-- Commit/push/open PR when included in the user's delivery scope. Carry that scope through without asking again. A local-edit request does not automatically authorise publication. Merge, branch deletion and production release require their own authorisation.
-- Never force-push shared branches, discard unrelated changes, or use `--no-verify` to hide a failure. Document an existing unrelated failure accurately.
-- PR text describes the final implementation and actual checks. Update it when scope changes. Check CI after an authorised push; local success is not CI success.
+Every implementation is tied to a GitHub issue and follows this sequence. The steps are mandatory and need no separate permission once the user has approved the task. Never add an agent as co-author of a commit.
 
-## Verification available now
+### Protected branches and topology
 
-- SQL changes: `bash database/verify.sh`. Requires `initdb`, `pg_ctl`, `postgres` and `psql` on PATH; inspect the script first. It creates its own disposable local cluster. Never substitute a hosted database URL.
-- Shell edits: `bash -n database/verify.sh` when that file changes.
-- Documentation: verify affected relative links and consistency with source contracts. Use `git diff --check` only in a Git repository.
-- There is no app lint/typecheck/build command yet. Discover scripts after scaffolding, then update this section. Do not claim app tests passed from SQL-only checks.
+- `main` and `develop` are protected. Never commit or push to either directly. They change only through pull-request merges.
+- Normal work branches start from an up-to-date `develop` and merge back into `develop` by PR.
+- Production promotion is a PR from `develop` into `main`. No other route.
+- A branch is based only on `main` or `develop`. Use `main` only for an explicitly requested hotfix. A hotfix PR targets `main`, then is synchronised back into `develop` by PR.
+- Linked git worktrees are allowed for issue branches. The same rules apply inside a worktree.
 
-## Model selection
+### Steps
 
-Follow the role table in docs/engineering/agent-workflow.md. Default to Sonnet / GPT-6.1 Sol for ordinary planning, implementation and review; Opus / GPT-6 Astra for complex architecture and high-risk review; Haiku / GPT-6 Luna for bounded extraction and mechanical edits. GPT-6.1 Terra is an option for visual review. These are provider alternatives, not a mandatory multi-model pipeline.
+1. **Find or create the issue before coding.** Search open issues for a match. If none fits, create one with problem, scope, acceptance criteria and intended verification. Never invent an issue number.
+2. **Put the issue in Backlog.** Add it to the repository's GitHub Project and set status `Backlog` before creating a branch. If no project is attached, several could apply, or GitHub access is unavailable, stop and ask.
+3. **Create an issue branch** from an up-to-date `develop`: `<type>/<issue-number>-<short-slug>`, for example `feat/123-hire-checkout`. Types: `feat`, `fix`, `chore`, `docs`. Move the issue to `In Progress` when work starts.
+4. **Implement only the ticketed scope.** File a separate Backlog issue for anything else found.
+5. **Review and verify before committing.** Read the full diff. Run the tests, types, lint and database checks for the area. Do not call work passing if a required check was not run. Run the `document-maintainer` skill (see Documentation).
+6. **Commit and push the issue branch.** Run `git branch --show-current` right before each commit batch and confirm it is the issue branch. Use Conventional Commits with the issue number: `feat(api): add cancellation quote endpoint (#123)`. One logical change per commit. Push to `origin`. Never force-push a shared branch.
+7. **Open the pull request** into `develop`. Title includes the issue number. Body: what changed, why, verification and results, and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending.
+8. **Close on merge, by hand.** `develop` is not the default branch, so `Closes #N` does not auto-close. After the user merges, close the issue with a comment naming the PR and move it to `Done`.
 
-Use supported medium effort for normal coding and high effort for difficult reasoning; avoid maximum effort by default. Escalate after two distinct failed approaches or newly discovered complexity, with a compact evidence handoff. Missing access or unresolved requirements are not model problems. Honour the user's model choice and runtime constraints; record actual model/effort when switching or delegating, and never claim a switch from documentation alone. Model routing does not authorise extra sub-agents.
+Use `gh` or the GitHub integration. If neither is authenticated, report the exact blocker and stop. Never fake an issue, push or PR. Creating the issue, setting its status, committing, pushing and opening the PR are pre-authorised for an approved task. Merging, approving, and closing or deleting issues or PRs need explicit user authorisation.
 
-## Sub-agents and context
+### Other rules
 
-Use one agent by default. Delegate only when requested or a task-specific instruction explicitly calls for it, with a clear benefit. Give each delegate an outcome, owned paths, acceptance checks, relevant facts and a bounded response format. Do not pass full chat history when a small context packet suffices.
+- A branch lives three days at most. Split bigger work.
+- Rebase on `develop` before opening a PR. A PR changes under 400 lines where possible, has one reviewer, and is squash-merged.
+- One migration per pull request. Never edit a merged migration; write a new one.
+- Never commit `.env` files, keys, build output, generated files or `graphify-out/`.
+- Delete the branch after merging.
 
-Keep writes disjoint; one owner integrates and verifies. Delegates do not commit, push or alter shared databases unless explicitly assigned. Use a focused independent reviewer for high-risk permissions, payments or concurrency changes when authorised; avoid automatic reviewer chains for minor edits. Return findings with file/line evidence, not full transcripts. Do not recursively delegate without a concrete need.
+### Git hooks
 
-For a long task, maintain one task-specific handoff: objective, decisions, files changed, checks/results, unresolved issues, and next action. Never store credentials, user records or raw chat history there. Do not repeatedly re-read unchanged skills within a session. An unavailable skill is not a reason to invent its instructions.
+Committed hooks in `.githooks/` are installed by the root `prepare` script (`core.hooksPath=.githooks`). Run `pnpm run prepare` to reinstall.
 
-## Skills and final status
+- `pre-commit` blocks commits on `main` and `develop`, in any checkout or worktree.
+- `pre-push` blocks every push whose remote destination is `main` or `develop`.
+- Never bypass hooks with `--no-verify`. If a hook blocks you, fix the branch.
 
-Use relevant installed skills selectively; see docs/engineering/agent-workflow.md. Do not install a broad bundle to solve a narrow task.
+### Post-merge graph refresh
 
-- **graphify** (`~/.agents/skills/graphify/SKILL.md`): when the user types `/graphify`, load this skill before doing anything else. Do not run it automatically for routine changes.
-- **quick-recap** (`~/.codex/skills/quick-recap/SKILL.md`): use for final status indicators. End with one concise line: green for complete, yellow naming pending work, red only for required user input. If unavailable in another environment, retain this convention without claiming to have loaded the skill.
+After every merge, run `/graphify . --update` before new work. Check that `graphify-out/` was updated. If it fails, report the failure. `graphify-out/` is git-ignored: never commit or push it.
+
+## Documentation
+
+At the end of any task that implemented, changed, removed or decided something, and before committing, run `.claude/skills/document-maintainer/SKILL.md`. Docs ship in the same commit as the change.
+
+- `CHANGELOG.md`: what changed, under `[Unreleased]`
+- `docs/business-decisions.md`: decisions that change cost, scope, risk, process or who is affected, as a narrative
+- `docs/decisions.md`: one-line log of every decision
+
+## Definition of done
+
+- Reviewed by another person
+- Tests pass, including the permission and access-policy tests the change touches
+- Works on an entry-level Android phone and in a desktop browser, in light and dark mode
+- Loading, empty, offline and error states are in place
+- Money paths are tested in the payment provider's test mode
+- Docs updated if behaviour changed

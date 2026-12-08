@@ -1,0 +1,87 @@
+# Jeeker repo map
+
+This is the short guide to where things live and where new things go. For the
+full tree with file names, see `docs/file-structure.md`. For the database
+folder, see `docs/database-structure.md`.
+
+The repo is one monorepo using pnpm workspaces. Web and mobile launch together,
+so anything both need lives in a shared package. Lines marked ASSUMED were
+chosen before the repo existed: GitHub for hosting, Expo Router for mobile and
+Next.js for web.
+
+## Top level
+
+| Directory | What lives there | Read this first |
+| --- | --- | --- |
+| `apps/mobile` | The Expo app for clients and workers | `docs/screens.md`, `docs/design.md` |
+| `apps/web` | The web app for clients and workers, with the same screens as mobile | `docs/screens.md`, `docs/design.md` |
+| `apps/admin` | The admin console, a separate web app for your team | `docs/screens.md` (A-01 to A-09) |
+| `apps/api` | The API service. The only program that talks to the database | `docs/api.md`, `docs/pseudocode.md` |
+| `packages/shared` | Types, the permission matrix, constants, money helpers | `docs/permissions.md` |
+| `packages/api-client` | One typed client for the API, used by mobile, web and admin | `docs/api.md` |
+| `packages/design-tokens` | Colours, type, spacing and radius from the design guide | `docs/design.md` |
+| `packages/i18n` | User-facing text, shared by mobile and web | Nothing |
+| `packages/payments` | The payment provider interface and its adapters | `docs/pseudocode.md` |
+| `database` | Plain SQL: migrations, the schema file, seeds, tests and roles | `docs/database-structure.md` |
+| `docs` | Product and technical docs, one file per topic | `docs/decisions.md` |
+| `scripts` | Small scripts for types, checks and releases | The script's own header |
+| `.claude` | Claude Code settings, hooks, sub-agents, rules and skills | `CLAUDE.md` |
+| `.github` | Automated checks and deploys | The workflow file |
+
+## Who may import what
+
+Dependencies point one way.
+
+```
+apps/mobile ─┐
+apps/web    ─┼─►  packages/api-client, design-tokens, i18n, shared
+apps/admin  ─┘
+apps/api    ──►  packages/shared, packages/payments
+packages/api-client ──► packages/shared
+packages/payments   ──► packages/shared
+packages/shared, design-tokens, i18n ──► nothing in this repo
+```
+
+- An app never imports from another app. Code that mobile and web both need moves to a package.
+- A package never imports from an app.
+- `packages/shared`, `api-client`, `design-tokens` and `i18n` must run on a phone, in a browser and on a server. No Node-only, browser-only or React Native-only code.
+- `packages/payments` is server-only.
+- Only `apps/api` connects to the database, file storage and outside services, and only it holds secrets.
+- Outside services sit behind adapters in `apps/api/src/adapters/`, so a provider can be swapped without touching the business rules.
+
+## Where does it go?
+
+| You are adding | It goes in | Also update |
+| --- | --- | --- |
+| A screen | Both `apps/mobile/app/` and `apps/web/app/`, unless the task names one | `docs/screens.md` if the screen is new |
+| Logic a screen needs on both platforms | `packages/api-client` for data, `packages/shared` for rules | Nothing |
+| A reusable button, field or card | `src/components/` in the app. Mobile and web each have their own | Nothing |
+| A colour, size or font | `packages/design-tokens` | `docs/design.md` |
+| User-facing text | `packages/i18n/en.json` | Nothing |
+| An endpoint | `apps/api/src/routes/<area>.ts`, logic in `apps/api/src/services/`, client method in `packages/api-client` | `docs/api.md` |
+| A business rule about money or hiring | `apps/api/src/services/` | `docs/pseudocode.md`, `docs/decisions.md` |
+| A permission | `packages/shared/src/permissions/matrix.ts` | `docs/permissions.md` |
+| A fee rate or policy number | `packages/shared/src/constants/` | `docs/decisions.md` |
+| An outside service (sign-in, storage, push, AI) | An adapter in `apps/api/src/adapters/` | `docs/decisions.md` |
+| A payment provider | `packages/payments/src/adapters/` | `docs/decisions.md` |
+| A table, column, index or policy | A new file in `database/migrations/` | `docs/database.md` |
+| Reference data such as categories | A data migration, plus `database/seeds/reference/` | Nothing |
+| An admin page | `apps/admin/src/pages/` | `docs/screens.md` if new |
+| A decision that settles an open question | `docs/decisions.md` | The doc it affects |
+
+## What never goes in the repo
+
+- `.env` files, keys and tokens. Commit `.env.example` with names only.
+- Build output, `node_modules` and generated bundles.
+- ID documents, bank details or real user data, including in tests and seeds.
+- Edits to a migration that has already been merged.
+
+## Generated files
+
+These are produced by a command. Do not edit them by hand.
+
+| File | Produced by |
+| --- | --- |
+| `database/schema/schema.sql` | `dbmate up`, after every migration |
+| `packages/shared/src/types/database.types.ts` | `pnpm gen:types`, after any schema change |
+| `pnpm-lock.yaml` | `pnpm install` |

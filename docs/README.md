@@ -1,0 +1,27 @@
+# Docs
+
+The source of truth for the product docs is the Claude Doc "Jeeker: product and
+technical docs". Markdown copies live here so coding agents can read one file at a time.
+
+| File | Status |
+| --- | --- |
+| `decisions.md` | Here |
+| `design.md` | Here |
+| `repo-map.md` | Here |
+| `file-structure.md` | Here |
+| `database-structure.md` | Here |
+| `features.md` | Here |
+| `brand/` | Here. Logo files |
+| `requirements.md` | Here |
+| `api.md` | Here. Flagged: still assumes Supabase |
+| `permissions.md` | Here |
+| `database.md` | Here. Made vendor-neutral |
+| `pseudocode.md` | Here |
+| `cancellation-policy.md` | Here |
+| `screens.md` | Here |
+| `roadmap.md` | Here |
+| `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |
+
+The changelog is `CHANGELOG.md` in the repo root.
+
+In the Doc, open a tab, then use Export under the doc's name and choose Markdown.

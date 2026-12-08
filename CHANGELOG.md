@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to Jeeker. Format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Newest first.
+Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
+
+## [Unreleased]
+
+### Added
+- `.githooks/pre-commit`, `.githooks/pre-push`: block commits and pushes to `main` and `develop`. Installed by the `prepare` script in `package.json`.
+- `.claude/skills/document-maintainer/SKILL.md`: checklist that keeps docs in sync before each commit.
+- `CHANGELOG.md` and `docs/business-decisions.md`.
+- `packages/design-tokens/src/tokens.ts`: the single token set (palette, light and dark roles, space, radius, type, sizes, breakpoints, motion, shadows).
+- `packages/design-tokens/src/contrast.check.ts`: fails if a token pair drops below WCAG 2.2 AA. 50 of 50 pass as of 2026-11-15.
+- Design system canvas and page designs for mobile and web, and the Stitch project "Jeeker — App design v2". Links in `docs/design/coverage.md`.
+- Web boards for the 27 remaining first-release screens on the design canvas ("More web screens", version 58). Every first-release screen now has a mobile and a web design, 41 each, as of 2026-11-17. Listed in `docs/design/coverage.md`.
+- Admin console boards A-01 to A-09 on the design canvas ("Admin console", version 60), with admin styles (sidebar with queue counts, list and detail split, tables, decision bar) in the canvas's `jeeker.css`. Listed in `docs/design/coverage.md`.
+- W-15 Job alerts and C-11 Rehire, mobile and web, on a "Later release" canvas page (version 61). The canvas styles gained a disabled look for picker fields, sliders and switch rows.
+- Completed tab (job history) of W-07 and C-08 My bookings, mobile and web (canvas version 64). All 43 mobile boards were checked in dark: no contrast faults. Notes in `docs/design/coverage.md`.
+- `docs/brand/logo-error.svg`: animated error logo for web error pages. The j's dot becomes a red X, then the mark melts. Light, dark and reduced motion built in.
+- `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
+
+### Changed
+- `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.
+- `DESIGN.md`: rewritten as the tool-facing mirror of the merged tokens. Was `#2563EB` with Plus Jakarta Sans and DM Sans.
+- `PRODUCT.md`: payment and stack lines corrected to escrow at hire and plain PostgreSQL, matching `docs/decisions.md`.
+- `docs/file-structure.md`, `packages/design-tokens/README.md`: tokens are one file.
+- `AGENTS.md`, `CLAUDE.md`: git workflow now matches lifeguard-app (issue, Backlog, issue branch from `develop`, PR into `develop`, hand-close on merge).
+- `.gitignore`: `graphify-out/` is ignored.
+
+## 2026-11 — Project foundation
+
+### Added
+- Monorepo scaffold, agent rules, local database setup, product docs and Claude Code config. See `git log` for the commits.

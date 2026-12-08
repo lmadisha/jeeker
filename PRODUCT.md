@@ -10,7 +10,7 @@ Responsive web, iOS and Android for clients and workers. Admin operations are pr
 
 ## Stack
 
-The architecture proposes TypeScript, Expo/React Native and Supabase. This design task uses Google Stitch and a local review artifact. It does not implement the application.
+TypeScript, Expo/React Native, Next.js and plain PostgreSQL behind one API (see AGENTS.md). This design task uses Google Stitch and a local review artifact. It does not implement the application.
 
 ## Users
 
@@ -22,7 +22,7 @@ Jeeker makes a reusable multi-category profile the basis of applying and hiring 
 
 ## Operating Context
 
-Launch across all South African cities in ZAR. Jobs include cleaning, lifeguarding and DJ/event work. Each date has a client-selected cap on hired workers. Each selected worker gets an independent booking. Clients pay after completion, with 15% added to the worker's agreed pay. Collection and worker payout are distinct events.
+Launch across all South African cities in ZAR. Jobs include cleaning, lifeguarding and DJ/event work. Each date has a client-selected cap on hired workers. Each selected worker gets an independent booking. Clients pay at hire, with 15% added to the worker's agreed pay. The money is held and released to the worker when the job is confirmed done (docs/decisions.md, 2026-11-15). Collection and worker payout are distinct events.
 
 ## Capabilities and Constraints
 
@@ -30,7 +30,7 @@ The current requirements, screen inventory and API draft are in docs/. Media and
 
 ## Brand Commitments
 
-Name: Jeeker (Job + Seeker). The user wants modern, fluid and youth-oriented, with a social application feel. On 11 November 2026, the user specified a modern white-and-blue light theme and black-and-blue dark theme. This supersedes the earlier warm-light/citrus proposal. DESIGN.md records the design approach and proposed tokens; exact blue values, logo and typefaces remain subject to visual review.
+Name: Jeeker (Job + Seeker). The user wants modern, fluid and youth-oriented, with a social application feel. On 11 November 2026, the user specified a modern white-and-blue light theme and black-and-blue dark theme. This supersedes the earlier warm-light/citrus proposal. On 15 November 2026 the tokens were consolidated (ultramarine #2B3BF5, Bricolage Grotesque plus the system font) and the user ruled out gradients, status badges and native form controls, naming X, Instagram, LinkedIn and Indeed as references. docs/design.md holds the rules; packages/design-tokens holds the values.
 
 ## Evidence on Hand
 
