@@ -26,7 +26,7 @@ Next.js for web.
 | `docs` | Product and technical docs, one file per topic | `docs/decisions.md` |
 | `scripts` | Small scripts for types, checks and releases | The script's own header |
 | `.claude` | Claude Code settings, hooks, sub-agents, rules and skills | `CLAUDE.md` |
-| `.github` | Automated checks and deploys | The workflow file |
+| `.github` | Automated checks and release tagging | [CI setup](../.github/workflows/README.md) |
 
 ## Who may import what
 
@@ -48,6 +48,10 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - `packages/payments` is server-only.
 - Only `apps/api` connects to the database, file storage and outside services, and only it holds secrets.
 - Outside services sit behind adapters in `apps/api/src/adapters/`, so a provider can be swapped without touching the business rules.
+
+The API image recipe is in `apps/api/Dockerfile` and builds from the repository
+root. The runtime stage copies the single esbuild bundle. See the
+[API README](../apps/api/README.md) for the local build and smoke test.
 
 ## Where does it go?
 

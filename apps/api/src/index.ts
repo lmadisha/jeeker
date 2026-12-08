@@ -1,7 +1,5 @@
-import { createServer } from 'node:http';
+import { createApiServer } from './server';
 
 const port = Number(process.env.PORT ?? 3001);
 
-createServer((_request, response) => {
-  response.writeHead(404).end();
-}).listen(port);
+createApiServer().listen(port);
