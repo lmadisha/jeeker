@@ -43,6 +43,8 @@ Rules in `.claude/rules/` load only when matching files are read:
 
 Same as lifeguard-app. Full rules in `AGENTS.md` (issue, Backlog, `<type>/<issue>-<slug>` branch from `develop`, PR into `develop`, hand-close on merge).
 
+- Before opening a PR, walk the changed flow yourself and attach the evidence (Playwright or browser-pane screenshots for web, simulator screenshots for mobile, request and response output for API-only work). Rules in `AGENTS.md`, Walk-through evidence. When a subagent builds the change, the reviewer runs the walk-through.
+
 - Branches: `develop` (all PRs land here) -> `staging` -> `main` (production). Never commit or push to `main`, `master`, `staging` or `develop`. `.githooks/` enforces it. Never use `--no-verify`.
 - Every push to `main` makes a `vX.Y.Z` tag. Before a promotion PR into `main`, bump `VERSION` and `package.json` and write the `RELEASES.md` entry (plain-language part and technical part).
 - Never add Claude as co-author of a commit.

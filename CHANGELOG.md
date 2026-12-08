@@ -6,6 +6,9 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Noted
+- `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).
+
 ### Added
 - `apps/api/src/db.ts` and `apps/api/src/accounts/`: the API's first PostgreSQL layer (`pg`, per-request transaction with `app.user_id`, errors stripped to code and constraint), `PostgresUserRepository`, and `AccountService`; API code is now grouped by feature. Migration `20261208133429_allow_user_without_details.sql` lets a user exist before basic details (all-or-none check); date of birth is set once (#192).
 - `PATCH /v1/me` and screen S-05 (`apps/mobile/app/basic-details.tsx`, `apps/web/app/basic-details/page.tsx`): first name, surname and date of birth, refused with 422 under `MIN_AGE_YEARS` (18, provisional until #57) from `packages/shared/src/constants.ts`; `GET /v1/me` gains `details_complete`; `updateDetails` in `packages/api-client`. Photo control disabled until a storage provider is chosen (#64).
@@ -41,6 +44,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
 
 ### Changed
+- `docker-compose.yml`: project and volume names pinned to `jeeker`, so every checkout and worktree shares one local database (#193).
 - `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.
 - `DESIGN.md`: rewritten as the tool-facing mirror of the merged tokens. Was `#2563EB` with Plus Jakarta Sans and DM Sans.
 - `PRODUCT.md`: payment and stack lines corrected to escrow at hire and plain PostgreSQL, matching `docs/decisions.md`.

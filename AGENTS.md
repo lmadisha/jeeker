@@ -135,7 +135,7 @@ Every implementation is tied to a GitHub issue and follows this sequence. The st
 4. **Implement only the ticketed scope.** File a separate Backlog issue for anything else found.
 5. **Review and verify before committing.** Read the full diff. Run the tests, types, lint and database checks for the area. Do not call work passing if a required check was not run. Run the `document-maintainer` skill (see Documentation).
 6. **Commit and push the issue branch.** Run `git branch --show-current` right before each commit batch and confirm it is the issue branch. Use Conventional Commits with the issue number: `feat(api): add cancellation quote endpoint (#123)`. One logical change per commit. Push to `origin`. Never force-push a shared branch.
-7. **Open the pull request** into `develop`, never into `staging` or `main`. Title includes the issue number. Body: what changed, why, verification and results, and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending.
+7. **Open the pull request** into `develop`, never into `staging` or `main`. Title includes the issue number. Body: what changed, why, verification and results, walk-through evidence (below), and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending.
 8. **Close on merge, by hand.** `develop` is not the default branch, so `Closes #N` does not auto-close. After the user merges, close the issue with a comment naming the PR and move it to `Done`.
 
 Use `gh` or the GitHub integration. If neither is authenticated, report the exact blocker and stop. Never fake an issue, push or PR. Creating the issue, setting its status, committing, pushing and opening the PR are pre-authorised for an approved task. Merging, approving, and closing or deleting issues or PRs need explicit user authorisation.
@@ -182,6 +182,18 @@ At the end of any task that implemented, changed, removed or decided something, 
 - `docs/business-decisions.md`: decisions that change cost, scope, risk, process or who is affected, as a narrative
 - `docs/decisions.md`: one-line log of every decision
 
+## Walk-through evidence
+
+Every pull request proves the change works by going through the flow as a user would, before it is opened. Tests passing is not enough: the walk-through is there to catch what tests miss (wrong screen order, missing state, broken wiring, bad copy).
+
+- Web screens: run the app and API locally and walk the flow with Playwright or the browser pane. Screenshot each step, including the error, empty and loading states the change touches, in light and dark.
+- Mobile screens: run the app in the iOS Simulator or an Android emulator and screenshot the same steps.
+- API-only changes: the requests and responses for the happy path and the main error, run against the local API and the shared local database (no secrets, phone numbers or personal data in the output).
+- Database-only changes: the migration applied, rolled back and reapplied, and the access-policy test output.
+- Docs-only changes: no walk-through needed; say so in the PR.
+
+Upload the screenshots to the PR as a comment or in the body, and list the steps followed. A mistake found during the walk-through is fixed before the PR opens. If a flow cannot be run yet (for example a provider is not chosen), say what was walked instead and why.
+
 ## Definition of done
 
 - Reviewed by another person
@@ -189,4 +201,5 @@ At the end of any task that implemented, changed, removed or decided something, 
 - Works on an entry-level Android phone and in a desktop browser, in light and dark mode
 - Loading, empty, offline and error states are in place
 - Money paths are tested in the payment provider's test mode
+- The PR carries walk-through evidence (see Walk-through evidence)
 - Docs updated if behaviour changed
