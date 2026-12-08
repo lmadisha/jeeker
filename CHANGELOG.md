@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Noted
 - `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).
+- `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
 - `PATCH /v1/me` and screen S-05 (`apps/mobile/app/basic-details.tsx`, `apps/web/app/basic-details/page.tsx`): first name, surname and date of birth, refused with 422 under `MIN_AGE_YEARS` (18, provisional until #57) from `packages/shared/src/constants.ts`; `GET /v1/me` gains `details_complete`; `updateDetails` in `packages/api-client`. Photo control disabled until a storage provider is chosen (#64).
