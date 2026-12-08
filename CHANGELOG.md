@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Noted
 - `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).
+- `AGENTS.md`, `CLAUDE.md` aligned: walk-through step in the workflow, CLAUDE.md points to AGENTS.md for git rules instead of repeating them, rebase rule matches the force-push hook (#195).
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
