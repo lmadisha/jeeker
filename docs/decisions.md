@@ -1,0 +1,51 @@
+# Decisions
+
+The record of what has been decided. Check here before inventing a business rule.
+If the answer is not here, ask. Add a line, with the date and the reason, when you decide something new.
+
+## Decided
+
+| Date | Decision | Reason |
+| --- | --- | --- |
+| 2026-11 | Product name: Jeeker (Job + Seeker) | Chosen by the founder |
+| 2026-11 | Launch in all South African cities, then expand abroad | Founder's plan |
+| 2026-11 | Mostly one-time jobs. Recurring jobs are supported but secondary | Founder's plan |
+| 2026-11 | Profiles replace CVs. A worker may offer several categories | The main difference from competitors |
+| 2026-11 | The client pays at hire. The money is held and the worker is paid when the job is done | Protects both sides |
+| 2026-11 | Fee is 15% of the job price, paid by the client on top. The worker receives the full price | Founder's decision |
+| 2026-11 | The client sets a cap on the number of applicants per job | Founder's decision |
+| 2026-11 | AI suggests; a person confirms every application, hire and rejection | Trust and legal safety |
+| 2026-11 | Applicants are shown as a swipe view or a compact list | Founder's decision |
+| 2026-11 | Cancellation rules follow the draft in the cancellation policy, pending legal review | A lawyer will review before launch |
+| 2026-11 | Logo: direction 7, two profile cards under a magnifying glass, lowercase wordmark | Chosen by the founder |
+| 2026-11 | Slogan "Seek. Job. Work." Work in progress | Not final |
+| 2026-11 | Database is plain PostgreSQL with PostGIS, portable across AWS and GCP. Not Supabase | Avoid vendor lock-in |
+| 2026-11 | Web and mobile release together. `apps/web` exists from the start | Founder's plan |
+| 2026-11-15 | Escrow at hire and plain PostgreSQL win over the PR #1 foundation docs, which describe pay-after-completion and Supabase. Those docs are kept for reference (`docs/*-foundation.md`, `docs/product-requirements.md`, `database/001_*.sql`) and are superseded where they disagree | Founder confirmed during the PR #2 rebase |
+| 2026-11 | Monorepo with pnpm workspaces | One place for shared types and the permission matrix |
+| 2026-11 | Work in two-week sprints, 0 to 12, with a walking skeleton first | See docs/roadmap.md |
+| 2026-11 | Git workflow matches lifeguard-app: issue, Backlog, branch from `develop`, PR into `develop`, hooks block `main` and `develop` | One workflow across projects. See business-decisions.md |
+| 2026-11 | `document-maintainer` skill, `CHANGELOG.md` and `docs/business-decisions.md` keep docs current | Docs ship in the same commit as the change |
+| 2026-11-15 | One token set. Colour, type and shape from `docs/design.md` (ultramarine `#2B3BF5`, Bricolage Grotesque plus the system font, pill buttons, true black). Role names and accessibility rules from the earlier `DESIGN.md`. Values live in `packages/design-tokens/src/tokens.ts` | Two docs disagreed. Founder chose "merge". Rejected: `DESIGN.md`'s `#2563EB` with Plus Jakarta Sans and DM Sans, as too generic |
+| 2026-11-15 | No status badges. Status is a line of text; colour and an icon only when it needs attention | Founder's brief: no badges, gradients or template look. Feed-style like X and Instagram |
+| 2026-11-15 | Every form control is drawn by Jeeker (date picker, select, checkbox, switch and the rest), on top of a real input. No browser or OS default pickers | Founder's brief. Same look on every phone and browser. See business-decisions.md |
+| 2026-11-15 | Web uses a three-column social layout at 1024 and wider, an icon rail from 640, bottom tabs below | Founder's references: X, LinkedIn. Same rows and components as the phone |
+| 2026-11-15 | Disabled controls use a quiet fill with readable text, not 40% opacity | Accessibility rule carried over from `DESIGN.md` |
+| 2026-11-18 | Loading screen animation: the j's dot winks, and the magnifier glides over the j, magnifies it and bounces home. Built for mobile and web in issue #168 | Founder's idea, plus the wink seen through the lens. Reference videos in `docs/brand/` |
+| 2026-11-18 | Web error pages use `docs/brand/logo-error.svg`: the j's dot becomes a red X (the `error` token), then the mark melts. Plays once, holds the melted state, and is still when reduced motion is on | Founder's idea. Rejected: "search comes up empty" (the magnifier searches, finds an X and drops), because the founder kept the melt |
+| 2026-11-18 | The logo animations ship in the design v2 PR (#167, issue #166), not on a new branch from `develop` | `develop` has none of the brand files yet. Founder's choice |
+
+## Open
+
+| Question | Notes |
+| --- | --- |
+| Payment provider | Not chosen. Candidates: TradeSafe escrow with Ozow for pay-in, or Paystack. Get written confirmation that funds can be held for several days before choosing |
+| Web framework | Next.js is assumed |
+| Sign-in, storage, push, realtime and AI providers | Not chosen. Each sits behind an adapter |
+| When ID verification is required | The permission matrix requires it before posting or applying. FR-02 says before a first hire or payout |
+| Which admin levels exist at launch | Four are designed. Founders may start as super admin only |
+| Whether support staff may read chats | Or only moderators and above |
+| Auto-release window after a job is marked done | 48 hours is proposed |
+| Launch category list | Names in the seed migration are placeholders |
+| Slogan | Work in progress |
+| Small-size logo version | The current mark needs a simpler form below about 24px |

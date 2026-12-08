@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="400" viewBox="-8 -8 136 200">
+  <!--
+    Jeeker error logo for web error pages (4xx, 5xx).
+    Plays once: the j's dot turns into an X, the mark shakes, then melts and holds the melted state.
+    Follows the system theme. With reduced motion on, it shows the final melted state with no movement.
+    Use as <img src="logo-error.svg" alt="..."> with the alt text taken from packages/i18n.
+  -->
+  <style>
+    svg { --brand: #2B3BF5; --x: #C92222; }
+    @media (prefers-color-scheme: dark) { svg { --brand: #4A5CFF; --x: #D42A2A; } }
+    .b { fill: var(--brand); }
+    .bs { stroke: var(--brand); }
+    .in, .shake, .dot, .x, .sag, .stem, .bulb, .cards, .mag, .drop { transform-box: fill-box; }
+
+    .in { animation: in .3s ease-out both; }
+    @keyframes in { from { opacity: 0; } }
+
+    .dot { transform-origin: center; animation: dot .2s ease-in .5s both; }
+    @keyframes dot { to { transform: scale(0); } }
+
+    .x { transform-origin: center; animation: x .4s cubic-bezier(.34, 1.8, .64, 1) .65s both; }
+    @keyframes x { from { transform: rotate(-90deg) scale(0); } }
+
+    .shake { animation: shake .5s linear 1.05s both; }
+    @keyframes shake {
+      17% { transform: translateX(2.6px); } 33% { transform: translateX(-2.2px); }
+      50% { transform: translateX(1.6px); } 67% { transform: translateX(-1px); }
+      83% { transform: translateX(.5px); }
+    }
+
+    .sag { transform-origin: top; animation: sag 2.6s ease-in-out 1.5s both; }
+    @keyframes sag { to { transform: scaleY(1.045); } }
+
+    /* drips: --L stem length, --d delay, --t duration */
+    .stem { transform-origin: top; animation: stem var(--t) cubic-bezier(.45, 0, .55, 1) var(--d) both; }
+    .bulb { animation: bulb var(--t) cubic-bezier(.45, 0, .55, 1) var(--d) both; }
+    @keyframes stem { from { transform: scaleY(0); } }
+    @keyframes bulb { from { transform: none; } to { transform: translateY(calc(var(--L) * 1px)); } }
+
+    /* the long drip lets a drop go, then pulls back a little */
+    .fall.stem { animation-name: stemFall; }
+    .fall.bulb { animation-name: bulbFall; }
+    @keyframes stemFall { from { transform: scaleY(0); } 75% { transform: scaleY(1); } to { transform: scaleY(.7); } }
+    @keyframes bulbFall {
+      from { transform: none; }
+      75% { transform: translateY(calc(var(--L) * 1px)); }
+      to { transform: translateY(calc(var(--L) * .7px)); }
+    }
+    .drop { opacity: 0; animation: drop .8s ease-in 3.68s forwards; }
+    @keyframes drop { from { opacity: 1; } to { opacity: 0; transform: translateY(26px); } }
+
+    .cards { transform-origin: 30% 100%; animation: slump 2.6s ease-in-out 1.6s both; }
+    @keyframes slump { to { transform: translateY(6px) rotate(-3deg); } }
+
+    .mag { transform-origin: 39.6% 39.6%; animation: droop 2.6s ease-in-out 1.7s both; }
+    @keyframes droop { to { transform: translate(4px, 13px) rotate(30deg); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration: 0s !important; animation-delay: 0s !important; }
+    }
+  </style>
+  <defs>
+    <!-- goo: blur then sharpen the edge, so drips merge with the shape like liquid -->
+    <filter id="goo" x="-30%" y="-30%" width="160%" height="260%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2.6"/>
+      <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/>
+    </filter>
+  </defs>
+
+  <g class="in">
+    <g class="shake">
+      <g filter="url(#goo)">
+        <rect class="b sag" width="120" height="120" rx="30"/>
+        <g style="--L:42; --d:1.5s; --t:2.4s">
+          <rect class="b stem" x="18" y="110.4" width="12" height="42" rx="6"/>
+          <circle class="b bulb" cx="24" cy="110.4" r="7.4"/>
+        </g>
+        <g style="--L:30; --d:2s; --t:1.9s">
+          <rect class="b stem" x="45.5" y="111" width="9" height="30" rx="4.5"/>
+          <circle class="b bulb" cx="50" cy="111" r="5.6"/>
+        </g>
+        <g style="--L:58; --d:1.5s; --t:2.9s">
+          <rect class="b stem fall" x="70" y="111" width="14" height="58" rx="7"/>
+          <circle class="b bulb fall" cx="77" cy="111" r="8.7"/>
+          <circle class="b drop" cx="77" cy="169" r="8"/>
+        </g>
+        <g style="--L:24; --d:2.2s; --t:1.8s">
+          <rect class="b stem" x="99" y="108" width="8" height="24" rx="4"/>
+          <circle class="b bulb" cx="103" cy="108" r="5"/>
+        </g>
+      </g>
+
+      <g class="cards">
+        <rect x="22" y="26" width="46" height="62" rx="11" fill="#FFFFFF" fill-opacity="0.38" transform="rotate(-12 45 57)"/>
+        <g filter="url(#goo)" fill="#FFFFFF">
+          <rect x="36" y="20" width="46" height="62" rx="11"/>
+          <g style="--L:18; --d:1.8s; --t:2.2s">
+            <rect class="stem" x="41.5" y="74" width="7" height="18" rx="3.5"/>
+            <circle class="bulb" cx="45" cy="74" r="4.3"/>
+          </g>
+          <g style="--L:25; --d:1.6s; --t:2.4s">
+            <rect class="stem" x="69" y="74" width="8" height="25" rx="4"/>
+            <circle class="bulb" cx="73" cy="74" r="5"/>
+          </g>
+        </g>
+        <circle class="b dot" cx="59" cy="36" r="5.5"/>
+        <g transform="translate(59 36)">
+          <path class="x" d="M-4.5 -4.5L4.5 4.5M4.5 -4.5L-4.5 4.5" fill="none" stroke="var(--x)" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <path class="bs" d="M59 49V57Q59 66 50 66H48" fill="none" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+
+      <g class="mag">
+        <circle class="b" cx="80" cy="80" r="20"/>
+        <path class="bs" d="M92 92L103 103" fill="none" stroke-width="15" stroke-linecap="round"/>
+        <circle cx="80" cy="80" r="13" fill="none" stroke="#FFFFFF" stroke-width="7"/>
+        <path d="M92 92L103 103" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+      </g>
+    </g>
+  </g>
+</svg>
