@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 - `database/migrations/20261208090000_create_core_schema.sql` adds the seven core tables and their indexes with a reversible migration for issue #48.
+- Workspace manifests and starter entries for all four apps and five packages, with import boundaries in `eslint.config.mjs` and a shared Vitest smoke test (#42).
 - `RELEASES.md`, `VERSION`, `.github/workflows/tag-release.yml`: every push to `main` creates a `vX.Y.Z` tag, and the workflow fails without a version bump and a release-notes entry (plain-language and technical parts).
 - `scripts/test-git-hooks.sh` and `pnpm test:git-hooks`: prove the hooks block protected branches.
 - `.githooks/pre-commit`, `.githooks/pre-push`: block commits and pushes to `main` and `develop`. Installed by the `prepare` script in `package.json`.

@@ -8,6 +8,17 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-08 — Workspace tooling for the four apps
+
+**Had:** placeholder folders for every app and package. Nothing installed or built.
+**Have:** pnpm workspaces where mobile (Expo Router), web (Next.js), admin (React on Vite) and the API (plain `node:http`, bundled by esbuild) all install, type-check and lint. ESLint enforces who may import what. Vitest runs from the root. Issue #42.
+**Why:** sprint 0 needs a repo the team can build and test before any feature work.
+**Rejected:** an API framework and Turborepo, both more than this size needs today.
+**Cost:** none beyond maintaining dev dependencies. **Saved:** import mistakes fail in lint, not in review.
+**Open:** none. Default in force: add an API framework only when routing needs it (sprint 1).
+
+---
+
 ## 2026-11-18 — Logo animations for loading and error pages
 
 **Had:** a still logo only. Nothing defined what users see while the app starts or on a web error page.
