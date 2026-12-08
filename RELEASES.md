@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 - Nothing yet.
 
 ### Technical changes
+- The API can now receive a payment provider message and check its signature; it does not act on it yet (#54).
 - Every pull request now runs lint, typecheck and tests in GitHub Actions (#44).
 - The API builds into one file and runs in a Node 22 container as a non-root user; `GET /health` answers 200 (#43).
 - Mobile, web and admin read colour, type, spacing and radius only from `@jeeker/design-tokens`, in light and dark (#51).

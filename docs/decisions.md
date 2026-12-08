@@ -45,6 +45,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Issue #49 uses explicit API projections for private fields. Contact and exact job address sharing require a funded timestamp and a booking in funded, marked done, completed or disputed status | Row-level policies limit row access. The API owns field visibility and ends sharing after cancellation or refund |
 | 2026-12-08 | Issue #49 scopes booking writes to the hiring client and authorized updates, with funding and ledger appends handled by trusted system workflows. Case and ledger visibility follow their separate admin permissions | Align database writes and money visibility with the API permission matrix and verified provider path |
 | 2026-12-08 | Issue #49 limits the readonly role to catalogue data among core tables, enforces suspended actors' own-read access and leaves ID verification timing, launch admin levels and support chat access open | Sensitive reporting needs an agreed projection. Launch eligibility and support scope remain product decisions |
+| 2026-12-08 | Issue #54 injects the payment verifier into the API server and caps raw webhook bodies at 1 MiB. Verification-only requests are safe to retry without an `Idempotency-Key`. | Bound buffering and test the HTTP path before wiring a real provider or applying events. Ledger writes will use the unique `provider_event_id` from issue #49. |
 
 ## Open
 
