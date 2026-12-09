@@ -5,12 +5,14 @@ import {
   feeCents,
   FEE_RATE_BPS,
   formatMoney,
+  type HireApplicationResponse,
   type HirePreview,
   cancellationSummary,
 } from '@jeeker/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
@@ -32,8 +34,9 @@ function ConfirmHire({
   onHire,
 }: {
   preview: HirePreview;
-  onHire: (key: string) => Promise<{ checkout_url: string }>;
+  onHire: (key: string) => Promise<HireApplicationResponse>;
 }) {
+  const router = useRouter();
   const [key] = useState(newIdempotencyKey);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
@@ -48,8 +51,9 @@ function ConfirmHire({
     setSending(true);
     setError(undefined);
     try {
-      const { checkout_url } = await onHire(key);
-      await Linking.openURL(checkout_url);
+      const { booking, checkout_url } = await onHire(key);
+      router.replace({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
+      await WebBrowser.openBrowserAsync(checkout_url);
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {

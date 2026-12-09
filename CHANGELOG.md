@@ -15,6 +15,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- FR-14 (#92) adds the C-07 payment waiting route to web and mobile, a party-scoped booking read in `apps/api/src/bookings/`, and a signed local test checkout in `apps/api/src/dev.ts`. Mobile checkout uses `expo-web-browser`.
+
 - `apps/api/src/payments/`, `server.ts` and `database/migrations/20261209134128_let_system_fill_jobs.sql`: verified payment funding, with the hold and the booking, application and job status updates in one system transaction. Added route, integration and system-role coverage (#93).
 
 - `CANCELLATION` constants and `cancellationSummary()` in `packages/shared/src/constants.ts`, with `cancellation.test.ts`. The C-06 cancellation summary is filled from them, not hard-coded in `en.json` (Codex review, #91).

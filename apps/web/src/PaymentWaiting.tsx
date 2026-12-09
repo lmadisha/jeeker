@@ -1,0 +1,117 @@
+'use client';
+
+import { getBooking, pollBooking, type PaymentWaitSnapshot } from '@jeeker/api-client';
+import { radius, size, space, type } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { paymentWaitState } from '@jeeker/shared';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+
+const t = en.paymentWaiting;
+
+function PaymentLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      className="jk-btn"
+      style={{
+        ...text(type.button),
+        display: 'grid',
+        placeItems: 'center',
+        minHeight: size.touchMin,
+        color: c('link'),
+      }}
+    >
+      {label}
+    </Link>
+  );
+}
+
+function PaymentStatus({ id, token }: { id: string; token: string | null | undefined }) {
+  const [snapshot, setSnapshot] = useState<PaymentWaitSnapshot>({});
+  const [attempt, setAttempt] = useState(0);
+  const { booking, offline, timedOut, error } = snapshot;
+  const status = booking && paymentWaitState(booking.status, !!timedOut);
+
+  useEffect(() => {
+    if (!token) return;
+    return pollBooking(
+      () => getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id),
+      (next) => setSnapshot((previous) => ({ ...next, booking: next.booking ?? previous.booking })),
+    );
+  }, [token, id, attempt]);
+
+  function retry() {
+    setSnapshot({ booking });
+    setAttempt((previous) => previous + 1);
+  }
+
+  if (token === null || error?.code === 'unauthenticated') {
+    return (
+      <>
+        <Body>{errorText('unauthenticated')}</Body>
+        <PaymentLink href="/phone" label={t.signIn} />
+      </>
+    );
+  }
+  if (error?.code === 'not_found' || error?.code === 'permission_denied') {
+    const missing = error.code === 'not_found';
+    return (
+      <>
+        <Body>{missing ? t.missing : t.notAllowed}</Body>
+        <PaymentLink
+          href={missing ? '/jobs' : '/basic-details'}
+          label={missing ? t.backToJobs : t.account}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      {offline && (
+        <div
+          role="status"
+          style={{ padding: space[3], backgroundColor: c('surface'), borderRadius: radius.md }}
+        >
+          <Body>{t.offline}</Body>
+        </div>
+      )}
+      <div role="status">
+        {(status || timedOut) && <Body>{t[status ?? 'timed_out']}</Body>}
+        {!status && !timedOut && !offline && !error && (
+          <div
+            aria-label={t.loading}
+            aria-busy="true"
+            style={{
+              height: size.controlMd,
+              borderRadius: radius.md,
+              backgroundColor: c('surface'),
+            }}
+          />
+        )}
+      </div>
+      {error && <ErrorText>{error.message || errorText(error.code)}</ErrorText>}
+      {(error || timedOut) && <Button label={timedOut ? t.checkAgain : t.retry} onClick={retry} />}
+      {booking && (status === 'closed' || status === 'confirmed') && (
+        <PaymentLink href={`/jobs/${booking.job_id}`} label={t.backToJob} />
+      )}
+    </>
+  );
+}
+
+export default function PaymentWaiting() {
+  const { id } = useParams<{ id: string }>();
+  const { token } = useSession();
+
+  return (
+    <Screen>
+      <Title>{t.title}</Title>
+      <PaymentStatus key={`${id}:${token}`} id={id} token={token} />
+    </Screen>
+  );
+}

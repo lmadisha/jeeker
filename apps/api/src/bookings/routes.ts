@@ -26,7 +26,33 @@ export function createBookingRoutes({
     (result) => typeof result !== 'string' || result === 'payment_provider_unavailable',
   );
 
-  return async function hire(request: IncomingMessage, response: ServerResponse, rawId: string) {
+  async function find(request: IncomingMessage, response: ServerResponse, id: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    const notFound = () => sendError(response, 404, 'not_found', 'Booking not found.');
+
+    if (!isJobId(id)) return notFound();
+    const pending = bookings.find(me.id, id.toLowerCase());
+    if (!pending)
+      return sendError(response, 503, 'bookings_unavailable', 'Bookings are unavailable.');
+
+    const record = await pending;
+    if (!record) return notFound();
+    const { booking, clientId, workerId } = record;
+    const partyIds = [clientId, workerId];
+    // can() needs the record's parties, so it runs after the RLS-scoped read.
+    // RLS can allow staff to read bookings. This route only serves the parties.
+    if (!partyIds.includes(me.id)) return notFound();
+    if (!can(me, 'bookings.view', { ownerId: clientId, partyIds })) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+        permission: 'bookings.view',
+        level_required: 2,
+      });
+    }
+    sendJson(response, 200, { booking });
+  }
+
+  async function hire(request: IncomingMessage, response: ServerResponse, rawId: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'bookings.hire', { ownerId: me.id })) {
@@ -58,5 +84,6 @@ export function createBookingRoutes({
       },
       { requireKey: true },
     );
-  };
+  }
+  return { find, hire };
 }

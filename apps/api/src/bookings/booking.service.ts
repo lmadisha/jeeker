@@ -7,11 +7,21 @@ export class BookingService {
   constructor(
     private readonly bookings?: BookingRepository,
     private readonly paymentProvider?: PaymentProvider,
-  ) {}
+    webOrigin?: string,
+  ) {
+    // Parse at startup: a bad WEB_ORIGIN must fail here, not after a hire has committed a booking.
+    this.webOrigin = webOrigin === undefined ? undefined : new URL(webOrigin).origin;
+  }
+
+  private readonly webOrigin?: string;
 
   // Without a provider a hire would commit a booking that can never be paid and blocks the job.
   get available() {
     return this.bookings !== undefined && this.paymentProvider !== undefined;
+  }
+
+  find(userId: string, id: string) {
+    return this.bookings?.find(userId, id);
   }
 
   async hire(clientId: string, applicationId: string) {
@@ -23,6 +33,9 @@ export class BookingService {
         reference: booking.id,
         amount: { cents: booking.total_cents, currency: booking.currency },
         idempotencyKey: `checkout:${booking.id}`,
+        ...(this.webOrigin && {
+          returnUrl: `${this.webOrigin}/bookings/${booking.id}/payment`,
+        }),
       });
       return { booking, checkout_url: checkout.url } satisfies HireApplicationResponse;
     } catch {

@@ -4,6 +4,7 @@ export interface PaymentRequest {
   readonly reference: string;
   readonly amount: Money;
   readonly idempotencyKey: string;
+  readonly returnUrl?: string;
 }
 
 export interface Checkout {
