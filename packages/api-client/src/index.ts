@@ -2,6 +2,7 @@ import { PAYMENT_WAIT, paymentWaitState } from '@jeeker/shared';
 import type {
   AccountResponse,
   Booking,
+  BookingCheckoutResponse,
   BookingDetailResponse,
   BookingListResponse,
   Category,
@@ -252,6 +253,24 @@ export async function hireApplication(
     options,
     'POST',
     `/v1/applications/${encodeURIComponent(applicationId)}/hire`,
+    {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      'Idempotency-Key': idempotencyKey,
+    },
+  );
+}
+
+/** POST /v1/bookings/{id}/checkout (S-11). */
+export async function resumeCheckout(
+  options: ClientOptions,
+  bookingId: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<BookingCheckoutResponse> {
+  const token = await options.getToken();
+  return call<BookingCheckoutResponse>(
+    options,
+    'POST',
+    `/v1/bookings/${encodeURIComponent(bookingId)}/checkout`,
     {
       ...(token && { Authorization: `Bearer ${token}` }),
       'Idempotency-Key': idempotencyKey,

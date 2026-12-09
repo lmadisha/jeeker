@@ -227,6 +227,7 @@ These endpoints read bookings and move them through their states. Only a verifie
 | Endpoint                                   | Who              | What it does                                                                                         | Requirement  |
 | ------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------- | ------------ |
 | `POST /v1/applications/{id}/hire`          | Client           | Creates a booking that awaits payment and returns the amounts and a checkout link                    | FR-14        |
+| `POST /v1/bookings/{id}/checkout`           | Client           | Returns the checkout link for the client’s awaiting-payment booking                                 | FR-14        |
 | `GET /v1/bookings`                         | Client or worker | Lists the caller's bookings in descending job start order                                           | FR-15        |
 | `GET /v1/bookings/{id}`                    | Client or worker | Returns one booking, its job and the other party's first name                                       | FR-14, FR-15 |
 | `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                          | FR-17        |
@@ -278,7 +279,34 @@ The same request and key replay the original `201` or `502` on the same API proc
 | 502    | `payment_provider_unavailable` | Checkout creation failed. The booking stays awaiting payment                                 |
 | 503    | `bookings_unavailable`         | The booking store or payment provider is unavailable                                         |
 
-**Read a booking.** `GET /v1/bookings/{id}` returns `200 { booking }` with the
+### Resume checkout
+
+`POST /v1/bookings/{id}/checkout` requires a signed-in verified client and
+an `Idempotency-Key` header. Send the request with an empty body. On success
+the API returns `200 { "checkout_url": "https://..." }` with
+`Cache-Control: no-store`. It reads the booking under the caller's row-level
+security context and uses the stored amount and currency, the hire return URL,
+and the same provider key (`checkout:<booking id>`). The booking status and
+ledger stay unchanged. Repeating the request with the same key replays the
+original `200` or `502` on the same API process.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 422 | `validation_failed` | The key is missing or empty. `details.field` is `idempotency_key`. |
+| 401 | `unauthenticated` | The session is missing or invalid. |
+| 403 | `permission_denied` | The caller lacks `bookings.hire` at level 2. |
+| 403 | `forbidden` | The caller has `bookings.hire` and is the worker on this booking. |
+| 404 | `not_found` | The ID is malformed or the booking is missing or hidden from the caller. |
+| 405 | `method_not_allowed` | The request uses a method other than POST. |
+| 409 | `invalid_state` | The booking has left `awaiting_payment`. |
+| 409 | `idempotency_conflict` | The caller already used the key for a different booking mutation. |
+| 500 | `internal_error` | Checkout failed unexpectedly. |
+| 502 | `payment_provider_unavailable` | The payment provider could not return the checkout session. |
+| 503 | `bookings_unavailable`, `users_unavailable` | The booking store, provider or account store is unavailable. |
+
+### Read a booking
+
+`GET /v1/bookings/{id}` returns `200 { booking }` with the
 hire booking fields, the latest stored status, and these additional fields.
 Client bookings include `fee_cents` and `total_cents`. Worker bookings include
 `price_cents` and omit both client amounts.
@@ -296,7 +324,9 @@ hidden by row-level security, `title` and `area` are null and `starts_at` is the
 original start recorded on the booking. `starts_at` is an ISO timestamp.
 `funded_at` and `expires_at` are ISO timestamps or null.
 
-**List bookings.** `GET /v1/bookings` returns `200 { bookings: [...] }` for
+### List bookings
+
+`GET /v1/bookings` returns `200 { bookings: [...] }` for
 bookings where the caller is the client or worker, ordered by `job.starts_at`
 descending. The list is unpaginated and can be empty. Each row contains `id`,
 `role`, `status`, `price_cents`, `currency`, `job: { title, starts_at }` and
@@ -506,6 +536,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/applications/{id}/shortlist`       | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
 | `POST /v1/applications/{id}/reject`          | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
 | `POST /v1/applications/{id}/hire`            | Client                                                               | 2 Verified       | `bookings.hire`                                                                                                                       |
+| `POST /v1/bookings/{id}/checkout`           | Client | 2 Verified | `bookings.hire` and booking ownership |
 | `GET /v1/bookings`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}/cancellation-quote`   | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |

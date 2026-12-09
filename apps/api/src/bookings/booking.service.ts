@@ -1,5 +1,5 @@
 import type { PaymentProvider } from '@jeeker/payments';
-import type { HireApplicationResponse } from '@jeeker/shared';
+import type { BookingCheckoutResponse, HireApplicationResponse } from '@jeeker/shared';
 
 import type { BookingRepository } from './booking.repository';
 
@@ -40,6 +40,25 @@ export class BookingService {
     const booking = await this.bookings!.hire(clientId, applicationId);
     if (typeof booking === 'string') return booking;
 
+    const checkout = await this.createCheckout(booking);
+    return typeof checkout === 'string'
+      ? checkout
+      : { booking, ...checkout } satisfies HireApplicationResponse;
+  }
+
+  async resumeCheckout(clientId: string, bookingId: string) {
+    const record = await this.find(clientId, bookingId);
+    if (!record) return 'not_found' as const;
+    const { booking } = record;
+    if (record.clientId !== clientId || booking.role !== 'client') return 'forbidden' as const;
+    if (booking.status !== 'awaiting_payment') return 'invalid_state' as const;
+
+    return this.createCheckout(booking);
+  }
+
+  private async createCheckout(
+    booking: Pick<HireApplicationResponse['booking'], 'id' | 'total_cents' | 'currency'>,
+  ): Promise<BookingCheckoutResponse | 'payment_provider_unavailable'> {
     try {
       const checkout = await this.paymentProvider!.createCheckout({
         reference: booking.id,
@@ -49,7 +68,7 @@ export class BookingService {
           returnUrl: `${this.webOrigin}/bookings/${booking.id}/payment`,
         }),
       });
-      return { booking, checkout_url: checkout.url } satisfies HireApplicationResponse;
+      return { checkout_url: checkout.url };
     } catch {
       return 'payment_provider_unavailable' as const;
     }

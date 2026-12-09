@@ -20,7 +20,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-08 | Chats           | Every chat thread, labelled with the job it belongs to                                                                                                                                                                                                                                                                                                                 | FR-21          |
 | S-09 | Chat thread     | Messages with one person about one job. Phone numbers stay hidden until a hire is funded                                                                                                                                                                                                                                                                               | FR-21          |
 | S-10 | Public profile  | A worker as others see them: photo, badges and categories. Each category shows media, rating, jobs done and reviews                                                                                                                                                                                                                                                    | FR-03          |
-| S-11 | Booking detail | Status, job title, start, area, first name and amounts. Shows the address when the API releases it. An awaiting-payment client can continue to C-07. Contact details and completion actions are separate issues. | FR-14, FR-15 |
+| S-11 | Booking detail | Status, job title, start, area, first name and amounts. Shows the address when the API releases it. An awaiting-payment client can reopen checkout. Contact details and completion actions are separate issues. | FR-14, FR-15 |
 | S-12 | Cancel booking  | Shows what cancelling now would refund and pay, then asks for confirmation                                                                                                                                                                                                                                                                                             | FR-17          |
 | S-13 | Raise a dispute | A reason and photos, with a note that the payout is frozen until an admin decides                                                                                                                                                                                                                                                                                      | FR-18          |
 | S-14 | Leave a review  | Stars and a comment, kept hidden until both sides have reviewed                                                                                                                                                                                                                                                                                                        | FR-19          |
@@ -115,8 +115,14 @@ S-11 uses `/bookings/[id]` on both platforms. Clients see price, fee and total.
 Workers see the job price. S-11 labels the other person as Client or Worker
 and labels the address, including when it is pending. The web My bookings link
 opens `/bookings`. Mobile has a back button and keeps the stack gesture.
-W-07 and C-08 share `/bookings`. Accounts with both roles can switch between
-Worker and Client. The status tabs scroll horizontally when space is limited.
+For an awaiting-payment client, **Continue to payment** requests the existing
+checkout session. The button is disabled while checkout opens, and any error
+appears beside it. Web opens the provider page, which returns to C-07. Mobile
+opens the provider in an in-app browser and opens C-07 when the user returns.
+
+W-07 and C-08 share `/bookings`. Worker and Client options come from the
+account’s current roles and its booking history. The status tabs scroll
+horizontally when space is limited.
 The Completed tab includes cancelled and refunded bookings.
 
 ## States every screen handles

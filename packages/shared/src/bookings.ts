@@ -43,14 +43,18 @@ export interface BookingListResponse {
   bookings: BookingListItem[];
 }
 
+/** The 200 body of POST /v1/bookings/{id}/checkout. */
+export interface BookingCheckoutResponse {
+  checkout_url: string;
+}
+
 /** The 201 body of POST /v1/applications/{id}/hire. */
-export interface HireApplicationResponse {
+export interface HireApplicationResponse extends BookingCheckoutResponse {
   booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents'> & {
     fee_cents: number;
     total_cents: number;
     status: 'awaiting_payment'; expires_at: null; funded_at: null;
   };
-  checkout_url: string;
 }
 
 export type BookingGroup = 'upcoming' | 'to_confirm' | 'completed' | 'disputed';

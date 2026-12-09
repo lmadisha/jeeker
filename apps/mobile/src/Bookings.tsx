@@ -1,13 +1,14 @@
-import { ApiError, getBooking, getMe, listBookings } from '@jeeker/api-client';
+import { ApiError, getBooking, getMe, listBookings, resumeCheckout } from '@jeeker/api-client';
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { bookingCheckoutErrorText, en, errorText } from '@jeeker/i18n';
 import {
   bookingGroup, formatJobStart, formatMoney, type Booking, type BookingGroup,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -17,8 +18,56 @@ const t = en.bookings;
 const groups: BookingGroup[] = ['upcoming', 'to_confirm', 'completed', 'disputed'];
 const roles: BookingRole[] = ['worker', 'client'];
 
-function BookingDetail({ booking }: { booking: Booking }) {
+async function openCheckout(url: string, signal: AbortSignal) {
+  if (Platform.OS !== 'android') {
+    await WebBrowser.openBrowserAsync(url);
+    return;
+  }
+
+  // Android Custom Tabs resolve with "opened" before the user returns to Jeeker.
+  let returnToApp!: () => void;
+  const returned = new Promise<void>((resolve) => { returnToApp = resolve; });
+  let leftApp = false;
+  const subscription = AppState.addEventListener('change', (state) => {
+    if (state !== 'active') leftApp = true;
+    else if (leftApp) returnToApp();
+  });
+  signal.addEventListener('abort', returnToApp, { once: true });
+  try {
+    const result = await WebBrowser.openBrowserAsync(url);
+    if (result.type === WebBrowser.WebBrowserResultType.OPENED) await returned;
+  } finally {
+    subscription.remove();
+    signal.removeEventListener('abort', returnToApp);
+  }
+}
+
+function BookingDetail({ booking, token }: { booking: Booking; token: string }) {
   const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string>();
+  const inFlight = useRef<AbortController | null>(null);
+  useEffect(() => () => inFlight.current?.abort(), []);
+
+  async function continuePayment() {
+    if (inFlight.current) return;
+    const { signal } = (inFlight.current = new AbortController());
+    setSending(true);
+    setCheckoutError(undefined);
+    try {
+      const { checkout_url } = await resumeCheckout({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id);
+      if (signal.aborted) return;
+      await openCheckout(checkout_url, signal);
+      if (!signal.aborted) router.push({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
+    } catch (failure) {
+      if (!signal.aborted)
+        setCheckoutError(bookingCheckoutErrorText(failure instanceof ApiError ? failure.code : 'unknown'));
+    } finally {
+      inFlight.current = null;
+      if (!signal.aborted) setSending(false);
+    }
+  }
+
   const { job, other_party, currency, role, status } = booking;
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
   if (role === 'client') amounts.push([t.fee, booking.fee_cents], [t.total, booking.total_cents]);
@@ -40,9 +89,14 @@ function BookingDetail({ booking }: { booking: Booking }) {
         ))}
       </View>
       {role === 'client' && status === 'awaiting_payment' && (
-        <Button label={t.continuePayment} onPress={() => router.push({
-          pathname: '/bookings/[id]/payment', params: { id: booking.id },
-        })} />
+        <>
+          {checkoutError && <ErrorText>{checkoutError}</ErrorText>}
+          <Button
+            label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
+            disabled={sending}
+            onPress={() => void continuePayment()}
+          />
+        </>
       )}
     </>
   );
@@ -68,7 +122,8 @@ function Choice({ label, selected, tab, onPress }: {
 function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]; availableRoles: BookingRole[] }) {
   const router = useRouter();
   const { colours } = useTheme();
-  const [selectedRole, setRole] = useState(availableRoles[0]);
+  const [role, setRole] = useState<BookingRole>();
+  const selectedRole = role && availableRoles.includes(role) ? role : availableRoles[0];
   const [group, setGroup] = useState<BookingGroup>('upcoming');
   const visible = bookings.filter((item) => item.role === selectedRole && bookingGroup(item.status, item.role) === group);
 
@@ -122,9 +177,11 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
     let active = true;
     const client = { baseUrl: apiBaseUrl, getToken: () => token };
     const read = id === undefined
-      ? Promise.all([listBookings(client), getMe(client)]).then(([bookings, me]) => ({
-          bookings, availableRoles: roles.filter((role) => me.types.includes(role)),
-        }))
+      ? Promise.all([listBookings(client), getMe(client)]).then(([bookings, me]) => {
+          const accountRoles = roles.filter((role) => me.types.includes(role));
+          const bookingRoles = bookings.map((booking) => booking.role);
+          return { bookings, availableRoles: [...new Set([...accountRoles, ...bookingRoles])] };
+        })
       : getBooking(client, id).then((booking) => ({ booking }));
     read.then(
       (data) => { if (active) setResult(data); },
@@ -152,7 +209,7 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
               : <View accessibilityLiveRegion="polite"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></View>}
             {retry && <Button label={t.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
           </>
-        ) : 'booking' in result ? <BookingDetail booking={result.booking} />
+        ) : 'booking' in result && token ? <BookingDetail booking={result.booking} token={token} />
           : 'bookings' in result && <BookingList bookings={result.bookings} availableRoles={result.availableRoles} />}
       </ScrollView>
     </Screen>

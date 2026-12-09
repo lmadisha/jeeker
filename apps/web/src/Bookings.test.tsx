@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { ApiError, getBooking, getMe, listBookings } from '@jeeker/api-client';
+import { ApiError, getBooking, getMe, listBookings, resumeCheckout } from '@jeeker/api-client';
+import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -8,7 +9,16 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { BookingDetailPage, MyBookingsPage } from './Bookings';
 
-vi.mock('@jeeker/api-client', { spy: true });
+vi.mock('@jeeker/api-client', async (load) => {
+  const actual = await load<typeof import('@jeeker/api-client')>();
+  return {
+    ...actual,
+    getBooking: vi.fn(),
+    getMe: vi.fn(),
+    listBookings: vi.fn(),
+    resumeCheckout: vi.fn(),
+  };
+});
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'booking-id' }) }));
 vi.mock('./session', () => ({ useSession: () => ({ token: 'session' }) }));
 
@@ -52,15 +62,30 @@ async function choose(container: HTMLElement, label: string) {
   await act(async () => button!.click());
 }
 
-test('S-11 offers the client the existing payment route and shows all amounts', async () => {
+test('S-11 shows client amounts and opens resumed checkout after one request for two clicks', async () => {
   vi.mocked(getBooking).mockResolvedValue(booking);
-  await render(<BookingDetailPage />, (container) => {
+  const assign = vi.fn();
+  vi.stubGlobal('window', new Proxy(window, {
+    get: (target, key) => key === 'location' ? { assign } : Reflect.get(target, key, target),
+  }));
+  let finish!: (result: { checkout_url: string }) => void;
+  vi.mocked(resumeCheckout).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  await render(<BookingDetailPage />, async (container) => {
     expect(container.textContent).toContain('Set up chairs');
     expect(container.textContent).toContain('Cape Town');
     expect(container.textContent).toContain('Worker: Lebo');
     expect(container.textContent).toContain('Address: Shown once payment is confirmed');
     expect(container.textContent).toContain('115.00');
-    expect(container.querySelector('a[href="/bookings/booking-id/payment"]')?.textContent).toBe('Continue to payment');
+    const button = [...container.querySelectorAll('button')].find((item) => item.textContent === 'Continue to payment')!;
+    await act(async () => {
+      button.click();
+      button.click();
+    });
+    expect(button.disabled).toBe(true);
+    expect(resumeCheckout).toHaveBeenCalledExactlyOnceWith(expect.anything(), booking.id);
+    expect(assign).not.toHaveBeenCalled();
+    await act(async () => finish({ checkout_url: 'https://payments.example.test/session' }));
+    expect(assign).toHaveBeenCalledExactlyOnceWith('https://payments.example.test/session');
   });
 });
 
@@ -74,7 +99,7 @@ test('S-11 shows a funded worker the address and job price', async () => {
     expect(container.textContent).toContain('Client: Lebo');
     expect(container.textContent).toContain('100.00');
     expect(container.textContent).not.toMatch(/115\.00|15\.00/);
-    expect(container.querySelector('a[href$="/payment"]')).toBeNull();
+    expect(container.textContent).not.toContain('Continue to payment');
   });
 });
 
@@ -124,5 +149,27 @@ test('W-07 and C-08 switch roles, open booking detail, and show closed statuses 
     expect(container.querySelector('a[href="/bookings/refunded-id"]')?.textContent).toContain('Refunded');
     await choose(container, 'Disputed');
     expect(container.textContent).toContain('No disputed bookings');
+  });
+});
+
+test('S-11 shows a localized checkout error and allows another attempt', async () => {
+  vi.mocked(getBooking).mockResolvedValue(booking);
+  vi.mocked(resumeCheckout).mockRejectedValue(new ApiError(502, 'payment_provider_unavailable', 'Provider error'));
+  await render(<BookingDetailPage />, async (container) => {
+    await choose(container, 'Continue to payment');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(en.errors.payment_provider_unavailable);
+    expect(container.querySelector('button')?.disabled).toBe(false);
+  });
+});
+
+test('My bookings lets a client-only account open historical worker bookings', async () => {
+  vi.mocked(getMe).mockResolvedValue({ types: ['client'] } as MeResponse);
+  vi.mocked(listBookings).mockResolvedValue([
+    { ...booking, role: 'worker', status: 'funded', fee_cents: undefined, total_cents: undefined },
+  ]);
+  await render(<MyBookingsPage />, async (container) => {
+    expect(container.querySelector('button[aria-pressed=true]')?.textContent).toBe('Client');
+    await choose(container, 'Worker');
+    expect(container.querySelector('a[href="/bookings/booking-id"]')?.textContent).toContain('Set up chairs');
   });
 });

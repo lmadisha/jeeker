@@ -15,6 +15,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #97 review adds checkout resume in `apps/api/src/bookings/` and `server.ts`, with the response type in `packages/shared/src/bookings.ts` and the request in `packages/api-client/src/index.ts`. On both platforms, `Bookings.tsx` opens checkout from S-11 and offers historical booking roles in My bookings. Checkout messages live in `packages/i18n/src/`.
+
 - #97 adds Booking detail and My bookings on web and mobile in `apps/*/src/Bookings.tsx` and `app/bookings/`. `apps/api/src/bookings/` adds the party-scoped list and expands detail. The typed client, status grouping and English copy live in `packages/api-client`, `packages/shared/src/bookings.ts` and `packages/i18n/src/en.json`.
 
 - FR-14 (#92) adds the C-07 payment waiting route to web and mobile, a party-scoped booking read in `apps/api/src/bookings/`, and a signed local test checkout in `apps/api/src/dev.ts`. Mobile checkout uses `expo-web-browser`.

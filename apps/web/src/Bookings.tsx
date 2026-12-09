@@ -1,15 +1,15 @@
 'use client';
 
-import { ApiError, getBooking, getMe, listBookings } from '@jeeker/api-client';
+import { ApiError, getBooking, getMe, listBookings, resumeCheckout } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { bookingCheckoutErrorText, en, errorText } from '@jeeker/i18n';
 import {
   bookingGroup, formatJobStart, formatMoney, type Booking, type BookingGroup,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -19,7 +19,27 @@ const t = en.bookings;
 const groups: BookingGroup[] = ['upcoming', 'to_confirm', 'completed', 'disputed'];
 const roles: BookingRole[] = ['worker', 'client'];
 
-function BookingDetail({ booking }: { booking: Booking }) {
+function BookingDetail({ booking, token }: { booking: Booking; token: string }) {
+  const [sending, setSending] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string>();
+  const inFlight = useRef(false);
+
+  async function continuePayment() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSending(true);
+    setCheckoutError(undefined);
+    try {
+      const { checkout_url } = await resumeCheckout({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id);
+      window.location.assign(checkout_url);
+    } catch (failure) {
+      setCheckoutError(bookingCheckoutErrorText(failure instanceof ApiError ? failure.code : 'unknown'));
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
+  }
+
   const { job, other_party, currency, role, status } = booking;
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
   if (role === 'client') amounts.push([t.fee, booking.fee_cents], [t.total, booking.total_cents]);
@@ -41,16 +61,22 @@ function BookingDetail({ booking }: { booking: Booking }) {
         ))}
       </dl>
       {role === 'client' && status === 'awaiting_payment' && (
-        <Link className="jk-btn" href={`/bookings/${booking.id}/payment`} style={{
-          ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.touchMin, color: c('link'),
-        }}>{t.continuePayment}</Link>
+        <>
+          {checkoutError && <ErrorText>{checkoutError}</ErrorText>}
+          <Button
+            label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
+            disabled={sending}
+            onClick={() => void continuePayment()}
+          />
+        </>
       )}
     </>
   );
 }
 
 function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]; availableRoles: BookingRole[] }) {
-  const [selectedRole, setRole] = useState(availableRoles[0]);
+  const [role, setRole] = useState<BookingRole>();
+  const selectedRole = role && availableRoles.includes(role) ? role : availableRoles[0];
   const [group, setGroup] = useState<BookingGroup>('upcoming');
   const visible = bookings.filter((item) => item.role === selectedRole && bookingGroup(item.status, item.role) === group);
 
@@ -130,9 +156,11 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
     let active = true;
     const client = { baseUrl: apiBaseUrl, getToken: () => token };
     const read = id === undefined
-      ? Promise.all([listBookings(client), getMe(client)]).then(([bookings, me]) => ({
-          bookings, availableRoles: roles.filter((role) => me.types.includes(role)),
-        }))
+      ? Promise.all([listBookings(client), getMe(client)]).then(([bookings, me]) => {
+          const accountRoles = roles.filter((role) => me.types.includes(role));
+          const bookingRoles = bookings.map((booking) => booking.role);
+          return { bookings, availableRoles: [...new Set([...accountRoles, ...bookingRoles])] };
+        })
       : getBooking(client, id).then((booking) => ({ booking }));
     read.then(
       (data) => { if (active) setResult(data); },
@@ -160,7 +188,7 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
             : <div role="status"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></div>}
           {retry && <Button label={t.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
         </>
-      ) : 'booking' in result ? <BookingDetail booking={result.booking} />
+      ) : 'booking' in result && token ? <BookingDetail booking={result.booking} token={token} />
         : 'bookings' in result && <BookingList bookings={result.bookings} availableRoles={result.availableRoles} />}
     </Screen>
   );

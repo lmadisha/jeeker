@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Continue an unpaid booking from Booking detail. My bookings includes past bookings from roles you have since removed (#97).
+
 - Open My bookings on web or mobile to see each booking's status and price. Open a booking to see its start time, who it is with and its address once payment is confirmed. Swipe or scroll the status tabs on narrow screens (#97).
 
 - After checkout, clients can see when their payment is confirmed and return to the job. If confirmation takes longer, they can check again.
@@ -28,6 +30,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- Booking checkout resume reuses the original payment provider key and checks the client and booking status before requesting the checkout URL (#97).
 
 - #97 adds S-11, W-07 and C-08 with two party-scoped booking reads through `jeeker_app`, repository and service address filtering, client-only fee and total fields, and shared status grouping.
 

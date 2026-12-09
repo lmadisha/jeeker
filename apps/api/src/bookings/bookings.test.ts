@@ -52,9 +52,10 @@ const accounts = {
     user('c1'),
     user('c2'),
     user('w1', { types: ['worker'] }),
+    user('dual', { types: ['client', 'worker'] }),
     user('c3', { idVerified: false }),
   ]),
-  auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverified: 'c3' }),
+  auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', dual: 'dual', unverified: 'c3' }),
 };
 
 function start(options: Parameters<typeof createApiServer>[0] = {}) {
@@ -80,6 +81,20 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
           Authorization: `Bearer ${token}`,
           ...(key !== null && { 'Idempotency-Key': key }),
         },
+      });
+    },
+    resume(
+      id: string,
+      { token = 'client', key = 'resume', body }: { token?: string; key?: string | null; body?: object } = {},
+    ) {
+      return request(`/v1/bookings/${id}/checkout`, {
+        method: 'POST',
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...(key !== null && { 'Idempotency-Key': key }),
+          ...(body && { 'Content-Type': 'application/json' }),
+        },
+        ...(body && { body: JSON.stringify(body) }),
       });
     },
     getBooking(id: string, token?: string, key?: string) {
@@ -513,4 +528,97 @@ test.each([
   expect(result.status).toBe(status);
   expect(result.body.error.code).toBe(code);
   expect(result.headers.get('cache-control')).toBe('no-store');
+});
+
+test.each([
+  ['', 401, 'unauthenticated'],
+  ['unverified', 403, 'permission_denied'],
+  ['worker', 403, 'permission_denied'],
+  ['dual', 403, 'forbidden'],
+  ['other', 404, 'not_found'],
+])('checkout checks access for token %j', async (token, status, code) => {
+  const { bookings, hire, resume, checkout } = setup({ workerId: 'dual' });
+  const hired = await hire();
+  const find = vi.spyOn(bookings, 'find');
+  const response = await resume(hired.body.booking.id, { token });
+  expect(response.status).toBe(status);
+  expect(response.body.error.code).toBe(code);
+  if (code === 'permission_denied') {
+    expect(response.body.error.details).toEqual({ permission: 'bookings.hire', level_required: 2 });
+  }
+  if (code === 'unauthenticated' || code === 'permission_denied') expect(find).not.toHaveBeenCalled();
+  expect(checkout).toHaveBeenCalledTimes(1);
+});
+
+test.each([UNKNOWN, 'malformed'])('checkout returns 404 for %s', async (id) => {
+  const { resume, checkout } = setup();
+  const response = await resume(id);
+  expect(response.status).toBe(404);
+  expect(response.body.error.code).toBe('not_found');
+  expect(checkout).not.toHaveBeenCalled();
+});
+
+test('checkout requires a key before reading the booking', async () => {
+  const { bookings, resume } = setup();
+  const find = vi.spyOn(bookings, 'find');
+  const response = await resume(UNKNOWN, { key: null });
+  expect(response.status).toBe(422);
+  expect(response.body.error).toMatchObject({
+    code: 'validation_failed', details: { field: 'idempotency_key' },
+  });
+  expect(find).not.toHaveBeenCalled();
+});
+
+test('checkout is unavailable without a provider', async () => {
+  const { resume } = start({ bookings: new InMemoryBookingRepository([application]) });
+  const response = await resume(UNKNOWN);
+  expect(response.status).toBe(503);
+  expect(response.body.error.code).toBe('bookings_unavailable');
+  expect(response.headers.get('cache-control')).toBe('no-store');
+});
+
+test('checkout rejects a funded booking', async () => {
+  const { bookings, hire, resume, checkout } = setup();
+  const { body: { booking: { id } } } = await hire();
+  bookings.bookings.get(id)!.booking.status = 'funded';
+  const response = await resume(id);
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('invalid_state');
+  expect(checkout).toHaveBeenCalledTimes(1);
+});
+
+test('checkout reports a provider failure and leaves the booking pending', async () => {
+  const { bookings, hire, resume, checkout } = setup();
+  const { body: { booking: { id } } } = await hire();
+  checkout.mockRejectedValueOnce(new Error('Private provider failure'));
+  const response = await resume(id);
+  expect(response.status).toBe(502);
+  expect(response.body.error.code).toBe('payment_provider_unavailable');
+  expect(bookings.bookings.get(id)?.booking.status).toBe('awaiting_payment');
+});
+
+test('checkout reuses the hire session with stored amounts and replays the same request', async () => {
+  const { bookings, hire, resume, checkout } = setup({}, 'https://web.example.test');
+  const hired = await hire();
+  const { id } = hired.body.booking;
+  const before = structuredClone(bookings.bookings);
+  const opts = { body: { amount: { cents: 1, currency: 'USD' } } };
+  const first = await resume(id, opts);
+  const replay = await resume(id, opts);
+  expect(first.status).toBe(200);
+  expect(first.headers.get('cache-control')).toBe('no-store');
+  expect(first.body).toEqual({ checkout_url: hired.body.checkout_url });
+  expect(replay.status).toBe(200);
+  expect(replay.body).toEqual(first.body);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  expect(checkout).toHaveBeenCalledTimes(2);
+  expect(checkout).toHaveBeenLastCalledWith({
+    reference: id,
+    amount: { cents: 115000, currency: 'ZAR' },
+    idempotencyKey: `checkout:${id}`,
+    returnUrl: `https://web.example.test/bookings/${id}/payment`,
+  });
+  // The fake rejects a second hold for this reference. It returns the original checkout object.
+  expect(await checkout.mock.results[1]!.value).toBe(await checkout.mock.results[0]!.value);
+  expect(bookings.bookings).toEqual(before);
 });

@@ -37,6 +37,7 @@ jeeker/
 apps/mobile/
 ├── app.config.ts                Expo configuration and native splash
 ├── app.config.test.ts           Checks native splash assets and theme configuration
+├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
 ├── package.json
 ├── app/                         Routes. One file is one screen
 │   ├── _layout.tsx              Startup splash, theme, sign-in state, offline banner
