@@ -90,8 +90,8 @@ select set_eq(
        and has_column_privilege('jeeker_system', format('public.%I', table_name), column_name, 'UPDATE') $$,
   $$ values ('applications', 'status'), ('bookings', 'status'), ('bookings', 'funded_at'),
             ('bookings', 'expires_at'), ('bookings', 'auto_release_at'),
-            ('bookings', 'review_window_ends_at') $$,
-  'system can update only booking state and deadlines and application status'
+            ('bookings', 'review_window_ends_at'), ('jobs', 'status') $$,
+  'system can update only booking state and deadlines, application status and job status'
 );
 select set_eq(
   $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications',

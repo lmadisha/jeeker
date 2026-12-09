@@ -8,6 +8,16 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Confirm the hire when payment is held (#93)
+
+The webhook previously acknowledged verified messages. It now records a
+verified charge and confirms the hire together when the amount matches the
+booking total. One paid booking fills the job and the other applications stay
+pending, so no applicant is rejected automatically. Duplicate deliveries do
+not change records. The API acknowledges and flags unexpected charges for
+investigation. Failed charges leave the booking as it was. Expiry and
+cancellation for unpaid bookings belong to #95.
+
 ## 2026-12-09 — One live hire per job (#91)
 
 A job can have one live booking at a time. The database enforces the limit

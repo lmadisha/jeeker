@@ -98,6 +98,18 @@ describe.skipIf(!url || !systemUrl)('PostgresLedgerRepository (jeeker_system)', 
     ).rejects.toMatchObject({ code: '23514' });
   });
 
+  test('an append joins its caller transaction and rolls back with it', async () => {
+    const rollback = new Error('Roll back the outer transaction');
+    await expect(
+      system.transaction(async (tx) => {
+        expect(await repo.append(hold, tx)).toBe('written');
+        expect(await repo.append(hold, tx)).toBe('replayed');
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(await repo.entries(bookingId)).toEqual([]);
+  });
+
   test('a verified hold funds a booking and retries leave one ledger row', async () => {
     expect(await repo.append(hold)).toBe('written');
     const result = await system.transaction((tx) =>

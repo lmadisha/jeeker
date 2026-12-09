@@ -32,6 +32,7 @@ database/
 │   ├── 20261208233000_add_job_area.sql
 │   ├── 20261209072642_separate_system_role.sql
 │   ├── 20261209111028_add_ledger_entry_limits.sql
+│   ├── 20261209134128_let_system_fill_jobs.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited

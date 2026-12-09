@@ -77,39 +77,43 @@ function hireWorker(client, applicationId):
 If checkout fails, the API returns 502 and the booking remains unpaid. The application
 stays pending until verified funding. See the [hire contract](api.md#hiring-payment-and-completion).
 
-Issue #54 implements the HTTP verification step described in the
-[payment webhook contract](api.md#payment-webhook). The booking and ledger
-steps below are future work for #93. The webhook uses `jeeker_system` for
-the ledger append, booking status change, and application hire update.
-Use the unique `provider_event_id` from issue #49 to deduplicate retries.
-Write the hold before changing the booking status in the same transaction.
-The database requires the hold to carry the provider event ID, the booking's
-currency and `price_cents + fee_cents`. The system role has read access to jobs,
-so #93 must handle the job status write through the job workflow.
+The [payment webhook](api.md#payment-webhook) verifies the provider signature
+before using `jeeker_system`. A booking row lock serializes concurrent
+deliveries. The hold and three status updates commit together. One live
+booking per job means the first funding fills the job. Other pending
+applications stay pending.
 
 ```
-function onPaymentMessage(rawBody, headers):           // called by the provider, not by the app
+function onPaymentMessage(rawBody, headers):
     verified = await paymentProvider.verifyMessage(rawBody, headers)
-    require verified.ok
+    if !verified.ok: return 400
     event = verified.event
-    if ledger.has(event.id): return                    // already handled
-    booking = bookings.get(event.reference)
+    if event.type == CHARGE_FAILED: return 200
+    if !isUuid(event.reference): return acknowledgeAlarm(UNKNOWN_BOOKING)
 
-    if event.type == CHARGE_SUCCEEDED and booking.status == AWAITING_PAYMENT:
-        in one database transaction:
-            ledger.record(event.id, HOLD, booking.id, event.amount.cents, event.amount.currency)
-            booking.status = FUNDED
-            application.status = HIRED
-            if bookings.countActive(job.id) == job.workersNeeded:
-                job.status = FILLED
-                reject every other PENDING application
-        revealAddressAndContact(booking)               // NFR-08: only now
-        notify(worker, "You are hired")
-        notify(client, "Payment is held until the job is done")
+    in one system database transaction:
+        booking = bookings.getForUpdate(event.reference)
+        if !booking: return acknowledgeAlarm(UNKNOWN_BOOKING)
+        if booking.status not in [AWAITING_PAYMENT, FUNDED]:
+            return acknowledgeAlarm(NOT_PAYABLE)
+        total = booking.price + booking.fee
+        if event.amount != Money(total, booking.currency):
+            return acknowledgeAlarm(AMOUNT_MISMATCH)
 
-    if event.type == CHARGE_FAILED:
-        booking.status = CANCELLED                     // the job stays OPEN
+        result = ledger.append(event.id, HOLD, booking.id, total, booking.currency, transaction)
+        if result == REPLAYED: return 200
+        if result == CONFLICT: return acknowledgeAlarm(CONFLICT)
+        if booking.status == FUNDED: roll back and acknowledgeAlarm(CONFLICT)
+        booking.status = FUNDED
+        booking.fundedAt = now()
+        application.status = HIRED
+        job.status = FILLED
+    return 200
 ```
+
+An alarm is logged after the transaction and acknowledged with HTTP 200. An
+unexpected database error rolls back the transaction and returns HTTP 500 so
+the provider can retry. Payment expiry and cancellation are tracked in #95.
 
 ```
 scheduled every 5 minutes: expireUnpaidBookings()

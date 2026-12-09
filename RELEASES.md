@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Once payment is confirmed, Jeeker records the hire and marks the job filled (#93).
+
 - From the applicant list, clients can review the job price, fee and total before opening checkout (#91).
 - Each booking's payment record accepts one charge, one payout and one fee entry, plus any number of refunds, and a retried entry is not recorded twice. Totals are not yet checked against the amount held (#207) (#94).
 - When reviewing applicants for your job, you can see their profile photos or an initial if a photo is unavailable (#211).
@@ -21,6 +23,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- The payment webhook uses one system transaction for the hold, booking funding, applicant hire and job status. Migration `20261209134128_let_system_fill_jobs.sql` grants the system role job-status updates (#93).
 
 - The hire endpoint commits one live booking per job before calling the payment provider. The payment deadline stays unset until the payment-window work (#91).
 - Migration `20261209111028_add_ledger_entry_limits.sql` adds a booking lookup index and unique per-booking hold, release and fee entries. The API ledger repository uses a dedicated `jeeker_system` pool and distinguishes identical retries from conflicts (#94).

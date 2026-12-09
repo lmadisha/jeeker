@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(35);
 \ir core_access_fixture.sql
 
 select ok(
@@ -93,6 +93,26 @@ select set_config('app.system', 'off', true);
 select isnt_empty(
   $$ select id from jobs where id = md5('open-job')::uuid $$,
   'the system role can read jobs without a system flag'
+);
+select isnt_empty(
+  $$ update jobs set status = 'filled' where id = md5('open-job')::uuid returning id $$,
+  'the system role can fill a job'
+);
+select is_empty(
+  $$ update jobs set status = 'open' where id = md5('open-job')::uuid returning id $$,
+  'the system role cannot reopen a filled job'
+);
+select throws_ok(
+  $$ update jobs set status = 'cancelled' where id = md5('paused-job')::uuid $$,
+  '42501', null, 'the system role cannot cancel an open job'
+);
+select throws_ok(
+  $$ update jobs set price_cents = 11000 where id = md5('open-job')::uuid $$,
+  '42501', null, 'the system role cannot change a job price'
+);
+select throws_ok(
+  $$ update jobs set title = 'Changed title' where id = md5('open-job')::uuid $$,
+  '42501', null, 'the system role cannot change a job title'
 );
 select throws_ok(
   $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid $$,

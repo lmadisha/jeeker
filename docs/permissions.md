@@ -6,11 +6,11 @@ What a person may do in Jeeker depends on three things: their type, their level 
 
 There are three user types. App users climb three levels, and admins hold one of four.
 
-| Type | Who | How they get it |
-| --- | --- | --- |
-| Client | Posts jobs and hires | Chosen at sign-up, or added later in settings |
-| Worker | Offers services and applies for jobs | Chosen at sign-up, or added later in settings |
-| Admin | Your team | Granted by a super admin. An admin account is separate from an app account |
+| Type   | Who                                  | How they get it                                                            |
+| ------ | ------------------------------------ | -------------------------------------------------------------------------- |
+| Client | Posts jobs and hires                 | Chosen at sign-up, or added later in settings                              |
+| Worker | Offers services and applies for jobs | Chosen at sign-up, or added later in settings                              |
+| Admin  | Your team                            | Granted by a super admin. An admin account is separate from an app account |
 
 One account can be both client and worker. Its permissions are the two sets combined.
 
@@ -18,21 +18,21 @@ Permissions are the same on web and mobile. The matrix has no platform column an
 
 **App user levels**
 
-| Level | Name | How it is reached | What it unlocks |
-| --- | --- | --- | --- |
-| 0 | Visitor | Not signed in | The welcome screen and the policies |
-| 1 | Registered | Phone number confirmed and basic details given | Browsing, building a profile and AI recommendations |
-| 2 | Verified | ID document approved by an admin | Posting jobs, applying, hiring, chat and bookings |
-| 3 | Payout-ready | Workers only: a payout account is registered | Receiving payouts |
+| Level | Name         | How it is reached                              | What it unlocks                                     |
+| ----- | ------------ | ---------------------------------------------- | --------------------------------------------------- |
+| 0     | Visitor      | Not signed in                                  | The welcome screen and the policies                 |
+| 1     | Registered   | Phone number confirmed and basic details given | Browsing, building a profile and AI recommendations |
+| 2     | Verified     | ID document approved by an admin               | Posting jobs, applying, hiring, chat and bookings   |
+| 3     | Payout-ready | Workers only: a payout account is registered   | Receiving payouts                                   |
 
 **Admin levels**
 
-| Level | What they do |
-| --- | --- |
-| Support | Looks up users and cases. Decides nothing |
-| Moderator | Decides on ID documents, certificates, jobs in review and reports, and suspends accounts |
-| Finance | Resolves disputes and sees the money trail |
-| Super admin | Everything, plus categories, admin levels and the audit log |
+| Level       | What they do                                                                             |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| Support     | Looks up users and cases. Decides nothing                                                |
+| Moderator   | Decides on ID documents, certificates, jobs in review and reports, and suspends accounts |
+| Finance     | Resolves disputes and sees the money trail                                               |
+| Super admin | Everything, plus categories, admin levels and the audit log                              |
 
 A level is never typed in by anyone. Level 2 follows from `id_verified`, level 3 from a stored payout token, and the admin level is one field on the user.
 
@@ -42,11 +42,11 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 
 **Yes** means allowed. **Own** means allowed only on the user's own records, or on bookings they are part of. **No** means refused. A visitor at level 0 has none of these.
 
-| Permission | What it allows | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `account.manage` | Edit own profile, profile photo and settings | Own | Own | Own | Own | Own |
-| `account.verify_id` | Submit an ID document | Yes | Yes | Yes | Yes | Yes |
-| `roles.switch` | Add or drop the client or worker type | Yes | Yes | Yes | Yes | Yes |
+| Permission          | What it allows                               | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
+| ------------------- | -------------------------------------------- | --------- | --------- | --------- | --------- | --------- |
+| `account.manage`    | Edit own profile, profile photo and settings | Own       | Own       | Own       | Own       | Own       |
+| `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
+| `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
 
 A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.
 | `reports.create` | Report or block a user | Yes | Yes | Yes | Yes | Yes |
@@ -76,20 +76,20 @@ A worker at level 2 can be hired and can mark a job done, but the payout waits u
 
 No admin level below super admin can both judge people and move money. Moderators decide on people and content, and finance decides on money.
 
-| Permission | What it allows | Support | Moderator | Finance | Super admin |
-| --- | --- | --- | --- | --- | --- |
-| `admin.users.view` | Look up a user's account, level and history | Yes | Yes | Yes | Yes |
-| `admin.cases.view` | Read a job, booking and its chat for a case | Yes | Yes | Yes | Yes |
-| `admin.verifications.decide` | Approve or reject an ID document | No | Yes | No | Yes |
-| `admin.certificates.decide` | Approve or reject a certificate | No | Yes | No | Yes |
-| `admin.jobs.decide` | Release or remove a job held for review | No | Yes | No | Yes |
-| `admin.reports.decide` | Act on or dismiss a report | No | Yes | No | Yes |
-| `admin.users.suspend` | Suspend or restore an account | No | Yes | No | Yes |
-| `admin.disputes.resolve` | Release a payout, refund a client or split the amount | No | No | Yes | Yes |
-| `admin.ledger.view` | See the money trail and the daily payment check | No | No | Yes | Yes |
-| `admin.categories.manage` | Create and edit categories and their requirements | No | No | No | Yes |
-| `admin.levels.assign` | Grant, change or remove an admin level | No | No | No | Yes |
-| `admin.audit.view` | Read the audit log | No | No | No | Yes |
+| Permission                   | What it allows                                        | Support | Moderator | Finance | Super admin |
+| ---------------------------- | ----------------------------------------------------- | ------- | --------- | ------- | ----------- |
+| `admin.users.view`           | Look up a user's account, level and history           | Yes     | Yes       | Yes     | Yes         |
+| `admin.cases.view`           | Read a job, booking and its chat for a case           | Yes     | Yes       | Yes     | Yes         |
+| `admin.verifications.decide` | Approve or reject an ID document                      | No      | Yes       | No      | Yes         |
+| `admin.certificates.decide`  | Approve or reject a certificate                       | No      | Yes       | No      | Yes         |
+| `admin.jobs.decide`          | Release or remove a job held for review               | No      | Yes       | No      | Yes         |
+| `admin.reports.decide`       | Act on or dismiss a report                            | No      | Yes       | No      | Yes         |
+| `admin.users.suspend`        | Suspend or restore an account                         | No      | Yes       | No      | Yes         |
+| `admin.disputes.resolve`     | Release a payout, refund a client or split the amount | No      | No        | Yes     | Yes         |
+| `admin.ledger.view`          | See the money trail and the daily payment check       | No      | No        | Yes     | Yes         |
+| `admin.categories.manage`    | Create and edit categories and their requirements     | No      | No        | No      | Yes         |
+| `admin.levels.assign`        | Grant, change or remove an admin level                | No      | No        | No      | Yes         |
+| `admin.audit.view`           | Read the audit log                                    | No      | No        | No      | Yes         |
 
 Four levels is more structure than a small team needs on day one. Give the founders super admin at launch and hand out the narrower levels as you hire.
 
@@ -97,14 +97,14 @@ Four levels is more structure than a small team needs on day one. Give the found
 
 A "Yes" or "Own" in the matrix is the starting point. Six rules can still refuse the action.
 
-| Rule | Effect |
-| --- | --- |
-| Suspended account | The user can read their own data and nothing else. Every write is refused |
-| Blocked pair | Two users where one has blocked the other cannot apply to, hire or message each other |
-| Ownership | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking |
-| Status | The record must be in the right state. A worker cannot mark a booking done before it is funded |
+| Rule                  | Effect                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Suspended account     | The user can read their own data and nothing else. Every write is refused                                                        |
+| Blocked pair          | Two users where one has blocked the other cannot apply to, hire or message each other                                            |
+| Ownership             | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking         |
+| Status                | The record must be in the right state. A worker cannot mark a booking done before it is funded                                   |
 | Category requirements | A worker can apply only if every certificate the category requires has been approved. Certificate checks are deferred beyond #79 |
-| Conflict of interest | An admin cannot decide on their own ID, their own report or a dispute they are party to |
+| Conflict of interest  | An admin cannot decide on their own ID, their own report or a dispute they are party to                                          |
 
 Every admin action, including reading a chat, is written to the audit log with the admin's name and the time.
 
@@ -112,15 +112,18 @@ Every admin action, including reading a chat, is written to the audit log with t
 
 The API and database enforce permissions. The app mirrors them.
 
-| Layer | What it does |
-| --- | --- |
-| API | One function runs before every endpoint and checks type, level, ownership and the override rules |
+| Layer    | What it does                                                                                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API      | One function runs before every endpoint and checks type, level, ownership and the override rules                                                                                                                                                                                |
 | Database | The API uses transaction-local actor context. Grants and row-level security enforce core row ownership and visibility, with guards on protected account fields, derived statistics, booking and application transitions, job moderation and booked prices, and ledger mutation. |
-| App | Web and mobile both hide what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted |
+| App      | Web and mobile both hide what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted                                                                                                                                                 |
 
 `admin.cases.view` covers jobs and bookings. `admin.ledger.view` covers ledger
 entries. Verified webhook handlers and scheduled tasks connect as the
-`jeeker_system` database role for funding and ledger writes. The API checks eligibility and applies private response field rules.
+`jeeker_system` database role for funding and ledger writes. The webhook may
+set the job status to `filled` and the selected application status to `hired`.
+The system role has a column-level update grant on `jobs.status`, and its policy allows only `open` to `filled`. The API
+checks eligibility and applies private response field rules.
 [Database access rules](database.md#access-rules)
 
 ```

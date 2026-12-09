@@ -19,67 +19,87 @@ import type { UserRepository } from './accounts/user.repository';
 import type { BookingRepository } from './bookings/booking.repository';
 import { BookingService } from './bookings/booking.service';
 import { createBookingRoutes } from './bookings/routes';
+import type { SystemDb } from './db';
 import type { JobRepository } from './jobs/job.repository';
 import { JobService } from './jobs/job.service';
 import { createJobRoutes } from './jobs/routes';
+import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
+import { fundFromPaymentEvent, isBookingReference } from './payments/funding.service';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
-async function handlePaymentWebhook(
-  request: IncomingMessage,
-  response: ServerResponse,
+function createPaymentWebhook(
   paymentProvider: PaymentProvider | undefined,
+  systemDb: SystemDb | undefined,
 ) {
-  if (request.method !== 'POST') {
-    response.setHeader('Allow', 'POST');
-    sendError(response, 405, 'method_not_allowed', 'Use POST for payment webhooks.');
-    return;
-  }
+  const funding = systemDb && { systemDb, ledger: new PostgresLedgerRepository(systemDb) };
+  return async function handlePaymentWebhook(request: IncomingMessage, response: ServerResponse) {
+    if (request.method !== 'POST') {
+      response.setHeader('Allow', 'POST');
+      sendError(response, 405, 'method_not_allowed', 'Use POST for payment webhooks.');
+      return;
+    }
 
-  if (!paymentProvider) {
-    sendError(
-      response,
-      503,
-      'payment_provider_unavailable',
-      'Payment webhook verification is unavailable.',
-    );
-    return;
-  }
-
-  const chunks: Buffer[] = [];
-  let size = 0;
-  // Keep the socket open long enough to send 413 when we stop reading early.
-  for await (const chunk of request.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > MAX_WEBHOOK_BYTES) {
-      response.setHeader('Connection', 'close');
+    if (!paymentProvider || !funding) {
       sendError(
         response,
-        413,
-        'payload_too_large',
-        'Payment webhook bodies must be at most 1 MiB.',
+        503,
+        'payment_provider_unavailable',
+        'Payment webhook processing is unavailable.',
       );
       return;
     }
-    chunks.push(chunk);
-  }
 
-  const result = await paymentProvider.verifyMessage(Buffer.concat(chunks, size), request.headers);
-  if (!result.ok) {
-    sendError(
-      response,
-      400,
-      'invalid_payment_webhook',
-      'The payment webhook could not be verified.',
+    const chunks: Buffer[] = [];
+    let size = 0;
+    // Keep the socket open long enough to send 413 when we stop reading early.
+    for await (const chunk of request.iterator({
+      destroyOnReturn: false,
+    }) as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (size > MAX_WEBHOOK_BYTES) {
+        response.setHeader('Connection', 'close');
+        sendError(
+          response,
+          413,
+          'payload_too_large',
+          'Payment webhook bodies must be at most 1 MiB.',
+        );
+        return;
+      }
+      chunks.push(chunk);
+    }
+
+    const result = await paymentProvider.verifyMessage(
+      Buffer.concat(chunks, size),
+      request.headers,
     );
-    return;
-  }
+    if (!result.ok) {
+      sendError(
+        response,
+        400,
+        'invalid_payment_webhook',
+        'The payment webhook could not be verified.',
+      );
+      return;
+    }
 
-  response.writeHead(200).end();
+    const { event } = result;
+    const outcome = await fundFromPaymentEvent(funding.systemDb, funding.ledger, event);
+    if (outcome !== 'funded' && outcome !== 'replayed' && outcome !== 'ignored_charge_failed') {
+      // Provider fields can contain arbitrary text, including URLs. Log only identifier-shaped values.
+      console.error('Payment webhook alarm', outcome, {
+        bookingId: isBookingReference(event.reference) ? event.reference : undefined,
+        eventId: /^[a-z0-9_.-]{1,255}$/i.test(event.id) ? event.id : undefined,
+      });
+    }
+    response.writeHead(200).end();
+  };
 }
 
 export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
+  systemDb?: SystemDb;
   auth?: AuthAdapter;
   storage?: StorageAdapter;
   users?: UserRepository;
@@ -93,6 +113,7 @@ export interface ApiServerOptions {
 
 export function createApiHandler({
   paymentProvider,
+  systemDb,
   auth,
   storage,
   users,
@@ -116,6 +137,7 @@ export function createApiHandler({
     accounts: service,
     bookings: new BookingService(bookings, paymentProvider),
   });
+  const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
@@ -137,9 +159,11 @@ export function createApiHandler({
     }
 
     if (path === '/v1/webhooks/payments') {
-      void handlePaymentWebhook(request, response, paymentProvider).catch(() => {
+      void handlePaymentWebhook(request, response).catch(() => {
+        // Never log the error object: database errors can echo row values.
+        console.error('Payment webhook processing failed');
         if (!response.destroyed) {
-          sendError(response, 500, 'internal_error', 'Payment webhook verification failed.');
+          sendError(response, 500, 'internal_error', 'Payment webhook processing failed.');
         }
       });
       return;
