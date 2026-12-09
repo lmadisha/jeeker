@@ -154,6 +154,44 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     });
   }
 
+  test('applies with the active offering and returns the worker’s details only on the job detail', async () => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByPhone(phone());
+    await users.updateTypes(worker, ['worker']);
+    const { plain } = await categories(owner);
+    const saved = await repo.create(owner, job(plain.id));
+    const point = { ...saved.location, now: Date.now() };
+    expect(await repo.findOpen(worker, saved.id, point)).toMatchObject({ applied: false, my_offering: null });
+    expect(await repo.apply(worker, saved.id, null)).toBe('offering_missing');
+
+    const { rows: [offering] } = await db.asSystem((tx) => tx.query<{ id: string }>(
+      `insert into offerings (worker_id, category_id, base_location, rate_cents, jobs_completed, rating_avg)
+       values ($1, $2, 'SRID=4326;POINT(18 -33)', 12000, 3, 4.75) returning id`, [worker, plain.id],
+    ));
+    const paused = await repo.create(owner, job(plain.id));
+    await db.asUser(owner, (tx) => tx.query('update jobs set accepting_applications = false where id = $1', [paused.id]));
+    expect(await repo.apply(worker, paused.id, null)).toBe('applications_closed');
+    const past = await repo.create(owner, { ...job(plain.id), starts_at: '2020-01-01T08:00:00Z' });
+    expect(await repo.apply(worker, past.id, null)).toBe('job_not_open');
+
+    const preview = { rate_cents: 12000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.75 };
+    expect(await repo.findOpen(worker, saved.id, point)).toMatchObject({ applied: false, my_offering: preview });
+    const result = await repo.apply(worker, saved.id, 'I can help.');
+    expect(result).toMatchObject({ id: expect.any(String), job_id: saved.id, status: 'pending', note: 'I can help.' });
+    expect(await repo.apply(worker, saved.id, null)).toBe('already_applied');
+    const stored = await db.asUser(worker, (tx) => tx.query(
+      'select worker_id, offering_id, status from applications where job_id = $1', [saved.id],
+    ));
+    expect(stored.rows).toEqual([{ worker_id: worker, offering_id: offering!.id, status: 'pending' }]);
+    expect(await repo.findOpen(worker, saved.id, point)).toMatchObject({ applied: true, my_offering: preview });
+
+    const closed = await repo.create(owner, job(plain.id));
+    await repo.cancelOwn(owner, closed.id);
+    expect(await repo.apply(worker, closed.id, null)).toBe('not_found');
+
+    // Row-level security hides non-open jobs from workers, so a closed job reads as missing.
+  });
+
   test('lists own jobs and counts non-withdrawn applications under the job owner policy', async () => {
     const me = await newClient();
     const other = await newClient();

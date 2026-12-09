@@ -8,6 +8,10 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Workers apply with their offering for the job type (#79)
+
+Workers with a verified ID can apply on web and mobile once they have the job type on their profile. They see the name and offering details the client will use and can attach a short note. Each worker has one application per job. The initial release respects the client's application pause flag. Automatic closure at the applicant cap follows in FR-09.
+
 ## 2026-12-08 — Workers can see a job’s suburb before hire (#76)
 
 Clients can enter one extra optional field when posting or editing a job. Workers see the suburb when it is available, while the exact address stays private. Existing jobs show only the approximate distance until the client adds a suburb. Worker job details show “No reviews yet” until client reviews are available.

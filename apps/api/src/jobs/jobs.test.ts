@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import type { UserAccount } from '../accounts/user.repository';
@@ -30,13 +30,14 @@ function setup() {
     { id: OPEN, name: 'Event setup', needs_review: false },
     { id: REVIEW, name: 'Other', needs_review: true },
     { id: INACTIVE, name: 'Retired', needs_review: false, is_active: false },
-  ]);
+  ], () => NOW);
   const server = createApiServer({
-    auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverified: 'c3', both: 'b1', ghost: 'nobody' }),
+    auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', ghost: 'nobody' }),
     users: new InMemoryUserRepository([
       user('c1'),
       user('c2'),
       user('w1', { types: ['worker'] }),
+      user('w2', { types: ['worker'], idVerified: false }),
       user('c3', { idVerified: false }),
       user('b1', { types: ['client', 'worker'] }),
     ]),
@@ -218,9 +219,9 @@ test('lists only the caller’s jobs newest first and counts non-withdrawn appli
   const latest = await post({ ...valid, category_id: REVIEW }, 'client', env);
   await post(valid, 'other', env);
   env.jobs.applications.push(
-    { job_id: old.body.id!, status: 'pending' },
-    { job_id: old.body.id!, status: 'rejected' },
-    { job_id: old.body.id!, status: 'withdrawn' },
+    { job_id: old.body.id!, worker_id: 'w1', status: 'pending' },
+    { job_id: old.body.id!, worker_id: 'w2', status: 'rejected' },
+    { job_id: old.body.id!, worker_id: 'w3', status: 'withdrawn' },
   );
   const list = await call('GET', '/v1/jobs', { token: 'client' }, env);
   expect(list.status).toBe(200);
@@ -269,7 +270,7 @@ test.each([
 test('edits and cancels an unbooked open job, replaying retries without altering applications', async () => {
   const env = setup();
   const { body } = await post(valid, 'client', env);
-  env.jobs.applications.push({ job_id: body.id!, status: 'pending' });
+  env.jobs.applications.push({ job_id: body.id!, worker_id: 'w1', status: 'pending' });
   const path = `/v1/jobs/${body.id}`;
   const input = { token: 'client', body: { title: 'Move tables' }, key: 'edit' };
   const [first, replay] = await Promise.all([call('PATCH', path, input, env), call('PATCH', path, input, env)]);
@@ -291,7 +292,7 @@ test('edits and cancels an unbooked open job, replaying retries without altering
   const newKey = await call('POST', cancelPath, { token: 'client', key: 'new' }, env);
   expect(newKey.status).toBe(409);
   expect(newKey.body.error.code).toBe('job_not_open');
-  expect(env.jobs.applications).toEqual([{ job_id: body.id, status: 'pending' }]);
+  expect(env.jobs.applications).toEqual([{ job_id: body.id, worker_id: 'w1', status: 'pending' }]);
 });
 
 test.each(['awaiting_payment', 'funded'])('blocks both mutations when a %s booking exists on an open job', async (status) => {
@@ -456,4 +457,117 @@ test('post and patch store trimmed area, clear it on blank, and reject overlong 
     expect(result.status).toBe(422);
     expect(result.body.error).toMatchObject({ code: 'validation_failed', details: { field: 'area' } });
   }
+});
+
+const offeringPreview = { rate_cents: 12000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.75 };
+
+async function applicationFixture() {
+  const { env, body } = await post(valid);
+  const job = env.jobs.jobs[0]!;
+  const apply = (noteBody: unknown = {}, key = 'apply', token = 'worker', id = body.id!) =>
+    call('POST', `/v1/jobs/${id}/applications`, { token, body: noteBody, key }, env);
+  const detail = () => call('GET', `/v1/jobs/open/${job.id}?lat=-33.92&lng=18.42`, { token: 'worker' }, env);
+  const seedOffering = (categoryId = OPEN, active = true) => env.jobs.seedOffering('w1', categoryId, offeringPreview, active);
+  return { env, job, apply, detail, seedOffering };
+}
+
+test('refuses an apply request with no readable JSON body, so a bad note is never dropped silently', async () => {
+  const { env, job, seedOffering } = await applicationFixture();
+  seedOffering();
+  const result = await call('POST', `/v1/jobs/${job.id}/applications`, { token: 'worker', key: 'bare' }, env);
+  expect(result.status).toBe(422);
+  expect(result.body.error?.details).toMatchObject({ field: 'body' });
+  expect(env.jobs.applications).toHaveLength(0);
+});
+
+test('creates a private pending application, replays it and rejects duplicates even after withdrawal', async () => {
+  const { apply, job, env, detail, seedOffering } = await applicationFixture();
+  expect((await detail()).body.job).toMatchObject({ applied: false, my_offering: null });
+  seedOffering();
+  expect((await detail()).body.job).toMatchObject({ applied: false, my_offering: offeringPreview });
+  const input = { note: '  I can help.  ' };
+  const first = await apply(input);
+  expect(first.status).toBe(201);
+  expect(first.body).toEqual({ application: {
+    id: expect.any(String), job_id: job.id, status: 'pending', note: 'I can help.', created_at: expect.any(String),
+  } });
+  const replay = await apply(input);
+  expect(replay.status).toBe(201);
+  expect(replay.body).toEqual(first.body);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  expect((await apply({ note: 'Different' })).body.error?.code).toBe('idempotency_conflict');
+  expect(env.jobs.applications).toHaveLength(1);
+  env.jobs.applications[0]!.status = 'withdrawn';
+  const duplicate = await apply(input, 'second-key');
+  expect(duplicate.status).toBe(409);
+  expect(duplicate.body.error?.code).toBe('already_applied');
+  expect((await detail()).body.job).toMatchObject({ applied: true, my_offering: offeringPreview });
+});
+
+test('denies clients and unverified workers before looking up a job or validating input', async () => {
+  const { apply, env } = await applicationFixture();
+  const lookup = vi.spyOn(env.jobs.jobs, 'find');
+  for (const token of ['client', 'unverifiedWorker']) {
+    for (const id of [undefined, 'bad-id']) {
+      const result = await apply({ note: 42 }, 'denied', token, id);
+      expect(result.status).toBe(403);
+      expect(result.body.error).toMatchObject({
+        code: 'permission_denied', details: { permission: 'applications.create', level_required: 2 },
+      });
+    }
+  }
+  expect(lookup).not.toHaveBeenCalled();
+  expect(env.jobs.applications).toHaveLength(0);
+});
+
+test.each([
+  ['closed', { status: 'cancelled' }, 'job_not_open'],
+  ['started', { starts_at: new Date(NOW).toISOString() }, 'job_not_open'],
+  ['paused', { accepting_applications: false }, 'applications_closed'],
+  ['missing offering in the category', {}, 'offering_missing'],
+] as const)('returns the business error for %s', async (_label, changes, code) => {
+  const { apply, job, seedOffering } = await applicationFixture();
+  Object.assign(job, changes);
+  seedOffering(code === 'offering_missing' ? REVIEW : OPEN);
+  const result = await apply();
+  expect(result.status).toBe(409);
+  expect(result.body.error?.code).toBe(code);
+});
+
+test('ignores an inactive offering for the job category', async () => {
+  const { apply, detail, seedOffering } = await applicationFixture();
+  seedOffering(OPEN, false);
+  expect((await detail()).body.job).toMatchObject({ my_offering: null });
+  expect((await apply()).body.error?.code).toBe('offering_missing');
+});
+
+test('does not expose own, unknown or malformed job IDs', async () => {
+  const { apply, job, seedOffering } = await applicationFixture();
+  job.client_id = 'w1';
+  seedOffering();
+  for (const id of [job.id, INACTIVE, 'bad-id']) {
+    const result = await apply({}, 'key', 'worker', id);
+    expect(result.status).toBe(404);
+    expect(result.body.error?.code).toBe('not_found');
+  }
+});
+
+test.each([
+  [{ note: 'x'.repeat(501) }, 'note'],
+  [{ note: 42 }, 'note'],
+  [{ note: null }, 'note'],
+  [{ extra: 'secret' }, 'extra'],
+])('returns a validation field for an invalid application body', async (body, field) => {
+  const { apply } = await applicationFixture();
+  const result = await apply(body);
+  expect(result.status).toBe(422);
+  expect(result.body.error).toEqual({
+    code: 'validation_failed', message: expect.any(String), details: { field },
+  });
+});
+
+test.each([{}, { note: '   ' }])('stores a missing or blank note as null', async (body) => {
+  const { apply, seedOffering } = await applicationFixture();
+  seedOffering();
+  expect((await apply(body)).body.application).toMatchObject({ note: null });
 });

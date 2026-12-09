@@ -65,7 +65,7 @@ These endpoints cover job discovery, posting and applications.
 | `GET /v1/jobs/{id}` | Client | Gets the client's job, including its applicant count | FR-05 |
 | `PATCH /v1/jobs/{id}` | Client | Edits an open job or a job in review with zero bookings | FR-05 |
 | `POST /v1/jobs/{id}/cancel` | Client | Cancels an open job with zero bookings | FR-05, FR-17 |
-| `POST /v1/jobs/{id}/applications` | Worker | Applies with the worker's profile for that category and an optional note | FR-08 |
+| `POST /v1/jobs/{id}/applications` | Worker | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note | FR-08 |
 | `POST /v1/applications/{id}/withdraw` | Worker | Withdraws an application that has not been hired | FR-08 |
 | `GET /v1/jobs/{id}/applicants` | Client | Lists applicants ranked by fit, each with a one-line reason and a profile card. Feeds both the swipe view and the compact list | FR-10, FR-26 |
 | `POST /v1/applications/{id}/shortlist` | Client | Adds an applicant to the shortlist or removes them. A swipe right calls this | FR-10 |
@@ -124,7 +124,48 @@ Idempotency-Key: 0b9d6c1e-...
 
 `GET /v1/jobs/open/{id}?lat=&lng=` serves W-04. The same sign-in, `jobs.browse` and coordinate checks apply as on the list. A malformed ID or a missing, non-open, already started or caller-owned job returns `404 not_found`.
 
-The response is `{ job: { ...openJob, client_rating: null } }`. The job includes the same public fields as the list. `client_rating` is always null until reviews exist.
+The response is `{ job: { ...openJob, client_rating, applied, my_offering } }`. The job includes the same public fields as the list, with these detail-only additions:
+
+- `client_rating` is null until client reviews exist.
+- `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one.
+- `my_offering` is the worker's active offering in the job category, or null. It contains `rate_cents` (integer cents, or null when the worker has not set a rate), `currency`, `jobs_completed` and `rating_avg` (number or null).
+
+The exact address, coordinates and client ID remain private.
+
+### Applying for a job
+
+`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. Send the same `Idempotency-Key` and body to replay a successful request.
+
+```json
+{
+  "application": {
+    "id": "6afd8c8c-d96d-42c0-a77b-de1b19f07e79",
+    "job_id": "16f13c23-025a-4657-ba32-6212f0a8df46",
+    "status": "pending",
+    "note": "I can help.",
+    "created_at": "2026-12-09T08:15:00.000Z"
+  }
+}
+```
+
+The response is `201 Created`. It omits the worker and offering IDs.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The session is missing or invalid |
+| 403 | `permission_denied` | The caller cannot apply. Details include `permission: applications.create` and `level_required: 2` |
+| 404 | `not_found` | The ID is malformed, missing, owned by the caller or hidden by the jobs access policy. The policy normally hides non-open jobs from ordinary workers |
+| 405 | `method_not_allowed` | The request method is other than POST |
+| 409 | `job_not_open` | A visible job has closed or its start time has passed |
+| 409 | `applications_closed` | The job has paused applications |
+| 409 | `already_applied` | An application already exists for this worker and job, including a withdrawn application |
+| 409 | `offering_missing` | The worker has no active offering in the job's category |
+| 409 | `idempotency_conflict` | The same idempotency key was used for another valid request |
+| 422 | `validation_failed` | `details.field` names the invalid note, unknown field or invalid body |
+| 500 | `internal_error` | The request failed unexpectedly |
+| 503 | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable |
+
+FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement are deferred.
 
 ### Managing your jobs
 
@@ -251,8 +292,8 @@ Seven endpoints let a user see their own access and let admins manage accounts a
 | Endpoint | Who | What it does | Requirement |
 | --- | --- | --- | --- |
 | `GET /v1/me` | Any signed-in user | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show | FR-01 |
-| `POST /v1/me/roles` | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same body as `GET /v1/me`. A suspended user cannot change types | FR-01 |
-| `PATCH /v1/me` | Any signed-in user, a user with no type yet included | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same body as `GET /v1/me`. A suspended user cannot change details | FR-02 |
+| `POST /v1/me/roles` | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name`. A suspended user cannot change types | FR-01 |
+| `PATCH /v1/me` | Any signed-in user, a user with no type yet included | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name`. A suspended user cannot change details | FR-02 |
 | `GET /v1/admin/users/{id}` | Support and above | Returns a user's account, level and history | FR-23 |
 | `PUT /v1/admin/users/{id}/admin-level` | Super admin | Grants, changes or removes an admin level | FR-23 |
 | `POST /v1/admin/reports/{id}/decision` | Moderator | Acts on a report or dismisses it | FR-20 |
@@ -271,6 +312,7 @@ GET /v1/me
   "admin_level": null,
   "suspended": false,
   "details_complete": true,
+  "first_name": "Thandi",
   "permissions": {
     "jobs.post": "own",
     "bookings.hire": "own",
@@ -282,7 +324,7 @@ GET /v1/me
 
 The app hides what this list refuses, but the API checks again on every request.
 
-`permissions` lists every permission in the matrix with `yes`, `own` or `no`. A suspended account is shown with `own` on read-only permissions and `no` on everything else. `details_complete` is `true` once S-05 is saved. The response never includes the payout token, the names or the date of birth.
+`permissions` lists every permission in the matrix with `yes`, `own` or `no`. A suspended account is shown with `own` on read-only permissions and `no` on everything else. `details_complete` is `true` once S-05 is saved. The signed-in user’s `first_name` is included for the application preview and is null before basic details are saved. The payout token, surname and date of birth are private.
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -353,7 +395,7 @@ A super admin passes every admin check. The payout itself has no endpoint: the A
 
 ## Errors
 
-The app must handle 15 error codes. Four of the five codes with status 409 mean the record changed before the request arrived, so the app should refresh and not retry. The fifth, a retry key conflict, is a bug in the app.
+The table lists 21 API error codes. For a 409, show the reason so the user can see what needs to change before trying again.
 
 | Code | Status | When it happens |
 | --- | --- | --- |
@@ -366,7 +408,8 @@ The app must handle 15 error codes. Four of the five codes with status 409 mean 
 | `validation_failed` | 422 | A field is missing or invalid. `details` names the field |
 | `requirement_missing` | 422 | The category needs a certificate the worker has not had approved |
 | `already_applied` | 409 | The worker has already applied to this job |
-| `applications_closed` | 409 | The applicant cap was reached |
+| `applications_closed` | 409 | Applications are paused. FR-09 will also use this when the applicant cap is reached |
+| `offering_missing` | 409 | The worker has no active offering in the job category |
 | `job_not_open` | 409 | The job status or an existing booking prevents the operation |
 | `invalid_state` | 409 | The booking is not in the status this action needs |
 | `idempotency_conflict` | 409 | The same retry key was sent with a different request |

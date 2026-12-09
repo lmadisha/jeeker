@@ -4,7 +4,7 @@ import type { UserAccount, UserDetails, UserRepository } from './user.repository
 
 /** Fake for tests and local development. Never imported by the production entry. */
 export class InMemoryUserRepository implements UserRepository {
-  /** Personal data stays out of UserAccount; kept here so tests can check what was saved. */
+  /** Full details are kept here so tests can check what was saved. */
   readonly details = new Map<string, UserDetails>();
 
   constructor(private readonly users: UserAccount[]) {}
@@ -26,6 +26,7 @@ export class InMemoryUserRepository implements UserRepository {
     if (saved && saved.dateOfBirth !== details.dateOfBirth) return 'dob_locked' as const;
     this.details.set(id, details);
     user.detailsComplete = true;
+    user.firstName = details.firstName;
     return user;
   }
 

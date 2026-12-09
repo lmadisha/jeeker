@@ -1,0 +1,47 @@
+import type { OpenJobDetail } from '@jeeker/shared';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test } from 'vitest';
+
+import { ApplyToJobView } from './ApplyToJob';
+
+const job: OpenJobDetail = {
+  id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables',
+  description: 'Twenty tables', starts_at: '2026-12-20T12:00:00Z', price_cents: 25000,
+  currency: 'ZAR', workers_needed: 2, urgent: true, distance_m: 400, area: null,
+  client_rating: null, applied: false,
+  my_offering: { rate_cents: 10000, currency: 'ZAR', jobs_completed: 4, rating_avg: null },
+};
+const render = (state: Parameters<typeof ApplyToJobView>[0]['state']) =>
+  renderToStaticMarkup(<ApplyToJobView id={job.id} state={state} note="" />);
+
+test('previews the job, first name and offering numbers and limits the optional note', () => {
+  const html = render({ kind: 'ready', job, firstName: 'Lebo' });
+  for (const label of [
+    'Set out tables', 'R250.00', 'What the client will see', 'Lebo', 'R100.00',
+    'Jobs completed: 4', 'No reviews yet', 'optional', 'maxLength="500"', 'href="/browse/job"',
+  ]) expect(html).toContain(label);
+});
+
+test('disables Send when the worker has no active offering', () => {
+  const html = render({ kind: 'ready', job: { ...job, my_offering: null }, firstName: 'Lebo' });
+  expect(html).toContain('Add this job type to your profile first.');
+  expect(html).toMatch(/<button[^>]* disabled[^>]*>Send application/);
+});
+
+test('shows a confirmation and browse link after sending', () => {
+  const html = render({ kind: 'sent' });
+  expect(html).toContain('Application sent');
+  expect(html).toContain('href="/browse"');
+  expect(html).not.toContain('Send application');
+});
+
+test('replaces the form with Already applied for both a loaded application and a conflicting write', () => {
+  for (const state of [
+    { kind: 'ready', job: { ...job, applied: true }, firstName: 'Lebo' },
+    { kind: 'alreadyApplied' },
+  ] as const) {
+    const html = render(state);
+    expect(html).toContain('Already applied');
+    expect(html).not.toContain('Send application');
+  }
+});

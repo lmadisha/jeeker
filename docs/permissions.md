@@ -53,7 +53,7 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 | `recommendations.view` | See AI job recommendations | No | No | Yes | Yes | Yes |
 | `offerings.manage` | Create and edit a profile per category | No | No | Own | Own | Own |
 | `certificates.submit` | Upload certificates | No | No | Own | Own | Own |
-| `applications.create` | Apply for a job, with an AI-drafted note | No | No | No | Yes | Yes |
+| `applications.create` | Apply for a job with an optional note. AI drafting is deferred to FR-25 | No | No | No | Yes | Yes |
 | `applications.withdraw` | Withdraw an application | No | No | No | Own | Own |
 | `payout_account.manage` | Register a payout account | No | No | No | Own | Own |
 | `bookings.mark_done` | Mark a job done | No | No | No | Own | Own |
@@ -101,7 +101,7 @@ A "Yes" or "Own" in the matrix is the starting point. Six rules can still refuse
 | Blocked pair | Two users where one has blocked the other cannot apply to, hire or message each other |
 | Ownership | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking |
 | Status | The record must be in the right state. A worker cannot mark a booking done before it is funded |
-| Category requirements | A worker can apply only if every certificate the category requires has been approved |
+| Category requirements | A worker can apply only if every certificate the category requires has been approved. Certificate checks are deferred beyond #79 |
 | Conflict of interest | An admin cannot decide on their own ID, their own report or a dispute they are party to |
 
 Every admin action, including reading a chat, is written to the audit log with the admin's name and the time.

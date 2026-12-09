@@ -5,6 +5,7 @@ import type { UserAccount, UserDetails, UserRepository } from './user.repository
 
 interface Row {
   id: string;
+  first_name: string | null;
   is_client: boolean;
   is_worker: boolean;
   id_verified: boolean;
@@ -17,7 +18,7 @@ interface Row {
 // date_of_birth and payout_recipient have no column grant: they come from the SECURITY DEFINER
 // functions, as booleans only. current_user_private_fields() answers for the signed-in user;
 // user_private_fields(id) answers only in system context.
-const columns = `u.id, u.is_client, u.is_worker, u.id_verified, u.admin_level,
+const columns = `u.id, u.first_name, u.is_client, u.is_worker, u.id_verified, u.admin_level,
   u.suspended_at is not null as suspended,
   p.payout_recipient is not null as has_payout,
   (u.first_name is not null and u.surname is not null and p.date_of_birth is not null) as details_complete`;
@@ -32,6 +33,7 @@ function toAccount(row: Row): UserAccount {
   if (row.is_worker) types.push('worker');
   return {
     id: row.id,
+    firstName: row.first_name,
     types,
     idVerified: row.id_verified,
     hasPayoutAccount: row.has_payout,

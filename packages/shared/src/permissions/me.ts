@@ -4,6 +4,7 @@ import type { AppLevel } from './can';
 /** Body of GET /v1/me. */
 export interface MeResponse {
   id: string;
+  first_name?: string | null;
   types: UserType[];
   level: AppLevel;
   admin_level: AdminLevel | null;

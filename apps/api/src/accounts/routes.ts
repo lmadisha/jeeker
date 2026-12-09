@@ -140,7 +140,7 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
       level_required: 1,
     });
   }
-  sendJson(response, 200, meBody(user));
+  sendJson(response, 200, { ...meBody(user), first_name: user.firstName ?? null });
 }
 
 export async function handlePostRoles(request: IncomingMessage, response: ServerResponse, deps: MeDeps) {

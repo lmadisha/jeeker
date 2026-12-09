@@ -1,7 +1,7 @@
-import { URGENT_WINDOW_MS, type Category, type Job, type JobDetail, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
 
-import type { Db } from '../db';
-import type { JobChanges, JobMutation, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import { DbError, type Db } from '../db';
+import type { ApplyResult, JobChanges, JobMutation, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -46,6 +46,8 @@ function openJobParameters(userId: string, { lat, lng, now }: OpenJobPoint) {
 function toOpenJob({ starts_at, price_cents, ...job }: OpenJobRow): OpenJob {
   return { ...job, starts_at: starts_at.toISOString(), price_cents: Number(price_cents) };
 }
+
+const activeOffering = `from public.offerings where worker_id = $1 and category_id = $2 and is_active`;
 
 const categoryColumns = 'id, name, needs_review';
 
@@ -116,12 +118,62 @@ export class PostgresJobRepository implements JobRepository {
 
   findOpen(userId: string, id: string, point: OpenJobPoint) {
     return this.db.asUser(userId, async (tx) => {
-      const { rows } = await tx.query<OpenJobRow>(
-        `select ${openJobColumns} ${openJobSource} and j.id = $6`,
+      const { rows: [job] } = await tx.query<OpenJobRow & { applied: boolean }>(
+        `select ${openJobColumns}, exists (
+           select 1 from public.applications a where a.job_id = j.id and a.worker_id = $1
+         ) as applied
+         ${openJobSource} and j.id = $6`,
         [...openJobParameters(userId, point), id],
       );
-      return rows[0] ? toOpenJob(rows[0]) : null;
+      if (!job) return null;
+      const { rows: [offering] } = await tx.query<Omit<MyOffering, 'rate_cents' | 'rating_avg'> & {
+        rate_cents: string | null; rating_avg: string | null;
+      }>(
+        `select rate_cents, currency, jobs_completed, rating_avg ${activeOffering}`, [userId, job.category_id],
+      );
+      const my_offering = offering ? {
+        ...offering,
+        rate_cents: offering.rate_cents === null ? null : Number(offering.rate_cents),
+        rating_avg: offering.rating_avg === null ? null : Number(offering.rating_avg),
+      } : null;
+      return { ...toOpenJob(job), applied: job.applied, my_offering };
     });
+  }
+
+  async apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult> {
+    try {
+      return await this.db.asUser(userId, async (tx): Promise<ApplyResult> => {
+        const { rows: [job] } = await tx.query<{
+          client_id: string; category_id: string; status: Job['status']; started: boolean; accepting_applications: boolean;
+        }>(
+          `select client_id, category_id, status, starts_at <= now() as started, accepting_applications
+           from public.jobs where id = $1`, [jobId],
+        );
+        if (!job || job.client_id === userId) return 'not_found';
+        if (job.status !== 'open' || job.started) return 'job_not_open';
+        if (!job.accepting_applications) return 'applications_closed';
+        const existing = await tx.query(
+          'select 1 from public.applications where job_id = $1 and worker_id = $2', [jobId, userId],
+        );
+        if (existing.rowCount) return 'already_applied';
+        const { rows: [offering] } = await tx.query<{ id: string }>(
+          `select id ${activeOffering}`, [userId, job.category_id],
+        );
+        if (!offering) return 'offering_missing';
+        const { rows: [application] } = await tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date }>(
+          `insert into public.applications (job_id, worker_id, offering_id, note)
+           values ($1, $2, $3, $4)
+           returning id, job_id, status, note, created_at`, [jobId, userId, offering.id, note],
+        );
+        return { ...application!, created_at: application!.created_at.toISOString() };
+      });
+    } catch (error) {
+      // asUser rolls back the failed insert before mapping the concurrent duplicate.
+      if (error instanceof DbError && error.code === '23505') return 'already_applied';
+      // The insert policy refuses when the job closed or paused between the checks above and the insert.
+      if (error instanceof DbError && error.code === '42501') return 'job_not_open';
+      throw error;
+    }
   }
 
   listOwn(clientId: string) {

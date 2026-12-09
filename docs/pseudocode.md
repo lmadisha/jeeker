@@ -31,24 +31,20 @@ function postJob(clientId, input):
 
 ```
 function applyToJob(workerId, jobId, note):
-    job = jobs.get(jobId)
-    require job.status == OPEN and job.acceptingApplications
-    require workerId != job.clientId
-    require not applications.exists(jobId, workerId)   // one application each
-    require can(users.get(workerId), "applications.create", job)   // level 2 and not blocked
-
-    offering = offerings.get(workerId, job.categoryId) // the profile for this category
+    require can(users.get(workerId), "applications.create")   // level 2 and above
+    note = validateAndTrimOptionalNote(note, maxCharacters: 500)
+    job = jobs.getVisibleTo(workerId, jobId)
+    require job exists and workerId != job.clientId
+    require job.status == OPEN and job.startsAt > now
+    require job.acceptingApplications
+    require not applications.exists(jobId, workerId)  // withdrawn still counts
+    offering = offerings.getActive(workerId, job.categoryId)
     require offering exists
-    for each requirement in job.category.requirements: // e.g. a lifeguard certificate
-        require offering.hasApproved(requirement)
 
-    application = applications.create({ jobId, workerId, note, status: PENDING })
-
-    if applications.count(jobId) >= job.applicantCap:  // FR-09
-        job.acceptingApplications = false
-    notify(job.clientId, "New applicant")
-    return application
+    return applications.create({ jobId, workerId, offeringId: offering.id, note, status: PENDING })
 ```
+
+FR-09 will auto-close applications when the cap is reached. Issue #79 checks the existing pause flag. Certificate checks, blocked-pair checks and notifications are deferred.
 
 The application stores no CV. The client's applicant list is built from each worker's offering for that category.
 

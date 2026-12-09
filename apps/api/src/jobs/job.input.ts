@@ -1,5 +1,6 @@
 import {
   JOB_CURRENCY,
+  MAX_APPLICATION_NOTE_LENGTH,
   MAX_JOB_ADDRESS_LENGTH,
   MAX_JOB_AREA_LENGTH,
   MAX_JOB_DESCRIPTION_LENGTH,
@@ -102,6 +103,19 @@ export function parseJobUpdate(body: unknown, now: number): { input: JobChanges 
     input[field] = value;
   }
   return { input };
+}
+
+export function parseApplication(body: unknown): { note: string | null } | { field: string } {
+  // readJson gives undefined for malformed or oversized JSON too, so a missing body is refused, not read as no note.
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { field: 'body' };
+  const input = record(body);
+  const unknown = Object.keys(input).find((field) => field !== 'note');
+  if (unknown !== undefined) return { field: unknown };
+  if (!Object.hasOwn(input, 'note')) return { note: null };
+  if (typeof input.note !== 'string') return { field: 'note' };
+  const note = input.note.trim();
+  if (note.length > MAX_APPLICATION_NOTE_LENGTH) return { field: 'note' };
+  return { note: note || null };
 }
 
 export function isJobId(id: string): boolean {

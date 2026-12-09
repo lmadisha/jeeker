@@ -132,11 +132,11 @@ export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOr
 
     const openJobId = path?.match(/^\/v1\/jobs\/open\/([^/]+)$/)?.[1];
     const openJobsPath = path === '/v1/jobs/open' || openJobId !== undefined;
-    const jobMatch = openJobsPath ? undefined : path?.match(/^\/v1\/jobs\/([^/]+)(\/cancel)?$/);
+    const jobMatch = openJobsPath ? undefined : path?.match(/^\/v1\/jobs\/([^/]+)(?:\/(cancel|applications))?$/);
     const jobsPath = path === '/v1/jobs';
     if (path === '/v1/categories' || jobsPath || openJobsPath || jobMatch) {
-      const cancel = Boolean(jobMatch?.[2]);
-      const methods = jobMatch ? (cancel ? ['POST'] : ['GET', 'PATCH']) : jobsPath ? ['GET', 'POST'] : ['GET'];
+      const action = jobMatch?.[2];
+      const methods = jobMatch ? (action ? ['POST'] : ['GET', 'PATCH']) : jobsPath ? ['GET', 'POST'] : ['GET'];
       if (!methods.includes(request.method ?? '')) {
         response.setHeader('Allow', methods.join(', '));
         sendError(response, 405, 'method_not_allowed', 'This method is unavailable for this endpoint.');
@@ -145,7 +145,9 @@ export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOr
       const route = openJobsPath ? jobRoutes.browse : jobsPath
         ? (request.method === 'GET' ? jobRoutes.list : jobRoutes.post) : jobRoutes.categories;
       const pending = jobMatch
-        ? jobRoutes.byId(request, response, jobMatch[1]!, cancel)
+        ? action === 'applications'
+          ? jobRoutes.apply(request, response, jobMatch[1]!)
+          : jobRoutes.byId(request, response, jobMatch[1]!, action === 'cancel')
         : route(request, response, openJobId);
       void pending.catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load jobs.');

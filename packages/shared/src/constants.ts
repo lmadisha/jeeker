@@ -40,6 +40,8 @@ export const OPEN_JOBS_MAX_MIN_PRICE_CENTS = 2_147_483_647;
 export const URGENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** Longest job title, description and address, after trimming. */
+export const MAX_APPLICATION_NOTE_LENGTH = 500;
+
 export const MAX_JOB_TITLE_LENGTH = 100;
 export const MAX_JOB_DESCRIPTION_LENGTH = 2000;
 export const MAX_JOB_ADDRESS_LENGTH = 200;

@@ -96,6 +96,11 @@ describe('rules', () => {
     expect(can(user({ idVerified: true }), 'admin.users.view')).toBe(false);
   });
 
+  test('applications.create requires a worker with ID verification', () => {
+    expect(can(user({ types: ['worker'], idVerified: false }), 'applications.create')).toBe(false);
+    expect(can(user({ types: ['worker'], idVerified: true }), 'applications.create')).toBe(true);
+  });
+
   test('client and worker combine to the widest scope', () => {
     const u = user({ types: ['client', 'worker'], idVerified: true });
     expect(can(u, 'jobs.post', ownRecord)).toBe(true);

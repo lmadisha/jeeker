@@ -6,6 +6,7 @@ import type { AdminLevel, UserType } from '@jeeker/shared';
  */
 export interface UserAccount {
   id: string;
+  firstName?: string | null;
   types: UserType[];
   idVerified: boolean;
   hasPayoutAccount: boolean;
