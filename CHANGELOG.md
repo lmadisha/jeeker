@@ -8,7 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Noted
 
-- `docs/decisions.md`, `docs/business-decisions.md`, `AGENTS.md`: Paystack is the payment provider, still behind `packages/payments`. The open questions sent to Paystack are listed under Open; the adapter is #225 (#224).
+- `docs/decisions.md`, `docs/business-decisions.md`, `AGENTS.md`: TradeSafe is the escrow and payment provider, still behind `packages/payments`. The open questions for TradeSafe are listed under Open; the adapter is #225 (#224).
 - `docs/requirements.md`: NFR-15 records that client and worker flows have the same features on web and mobile at launch, with the admin console web only. `docs/features.md`, `docs/permissions.md`, `docs/screens.md` and `docs/decisions.md` reference it, list where the two platforms differ and add three open decisions (parity exceptions, browser floor, public pages) (#204).
 - `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).
 - `AGENTS.md`, `CLAUDE.md` aligned: walk-through step in the workflow, CLAUDE.md points to AGENTS.md for git rules instead of repeating them, rebase rule matches the force-push hook (#195).

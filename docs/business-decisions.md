@@ -8,16 +8,27 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
-## 2026-12-09 — Paystack is the payment provider (#224)
+## 2026-12-09 — TradeSafe holds the money (#224)
 
 The payment provider was an open question, with TradeSafe escrow plus Ozow or
-Paystack as candidates. The owner has now chosen Paystack. Nothing in the app
-changes yet: all payment code still sits behind one interface in
-`packages/payments`, so only one adapter is written for it. That adapter (#225)
-waits on Paystack's answers to questions sent on 2026-12-09, above all whether
-funds can be held between hire and job completion. The others cover transfers
-to workers, partial refunds, chargebacks, resuming checkout, webhooks, fees, KYC
-and test mode. Fees and the holding model are open until Paystack replies.
+Paystack as candidates. Paystack was picked earlier the same day, but that
+change was never merged. The owner then chose TradeSafe, a South African escrow
+service, because it is a true escrow: TradeSafe holds the funds itself, which
+matches "money is held at hire and released when the job is done". It is a
+PASA-authorised third-party payment provider, part-owned by Standard Bank.
+
+All payment code stays behind one interface in `packages/payments`. The
+interface will need reshaping around an escrow transaction (create, checkout
+link, deliver, accept, cancel), and the ledger becomes a mirror of TradeSafe's
+state. Jeeker joins each transaction as the agent party carrying the 15% fee.
+Workers need a TradeSafe seller record with their ID number and bank account,
+which affects payout onboarding. Callbacks are unsigned, so funding is
+confirmed by asking TradeSafe's API.
+
+Cost: TradeSafe's escrow fee is reported as 1.5% by instant EFT and 3% by card,
+plus VAT, still to be confirmed. Open: who absorbs that fee, whether Jeeker or
+TradeSafe decides disputes, the inspection-period auto-release, and whether
+under-18 sellers are allowed. The adapter is #225.
 
 ## 2026-12-09 — Tie booking settlement to the ledger (#207)
 
