@@ -27,7 +27,7 @@ the money is held, the job is done, and the worker is paid.
 | FR-07 | Jobs | Job alerts for a worker's categories and area | Should |
 | FR-08 | Applying | One-tap apply where the profile is the application, with an optional short note | Must |
 | FR-09 | Applying | The client can set a cap on applicants, which closes the job to new applications once reached | Should |
-| FR-10 | Hiring | Client reviews applicants as profile cards in a swipe view or a compact list, then shortlists and hires | Must |
+| FR-10 | Hiring | Client reviews applicants as profile cards in a swipe view or a compact list, then shortlists and hires. On web the swipe view is card drag or the list layout (NFR-15) | Must |
 | FR-11 | Hiring | Instant booking for verified workers, with no application step | Could |
 | FR-12 | Hiring | More than one worker hired on a single job | Should |
 | FR-13 | Hiring | Rehire a past worker with a direct offer | Should |
@@ -64,7 +64,7 @@ the money is held, the job is done, and the worker is paid.
 
 | Gap | Why it matters |
 | --- | --- |
-| No requirement covers the web app | The requirements describe a mobile marketplace, but web ships at the same time |
+| Web parity has no exceptions list | NFR-15 promises the same features on web and mobile, but offline queueing, push and camera capture work differently in a browser. Decide which get an equivalent and which are stated exceptions |
 | No requirement for registering a payout account | It appears in the permissions and screens only, so it can be missed in planning |
 | ID verification timing conflicts | FR-02 says before a first hire or payout. The permission matrix says before posting or applying |
 | 21 Musts is heavy for a small team | Candidates to cut back: ship FR-24 and FR-26 as rule-based scoring first, and move FR-12 out of version 1 |

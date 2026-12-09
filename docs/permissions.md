@@ -14,6 +14,8 @@ There are three user types. App users climb three levels, and admins hold one of
 
 One account can be both client and worker. Its permissions are the two sets combined.
 
+Permissions are the same on web and mobile. The matrix has no platform column and the API does not check which app is calling. Only admin accounts are tied to a platform, because the admin console is web only.
+
 **App user levels**
 
 | Level | Name | How it is reached | What it unlocks |
@@ -114,7 +116,7 @@ The API and database enforce permissions. The app mirrors them.
 | --- | --- |
 | API | One function runs before every endpoint and checks type, level, ownership and the override rules |
 | Database | The API uses transaction-local actor context. Grants and row-level security enforce core row ownership and visibility, with guards on protected account fields, derived statistics, booking and application transitions, job moderation and booked prices, and ledger mutation. |
-| App | Hides what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted |
+| App | Web and mobile both hide what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted |
 
 `admin.cases.view` covers jobs and bookings. `admin.ledger.view` covers ledger
 entries. Verified webhook handlers and scheduled tasks can establish system
@@ -147,5 +149,6 @@ The two matrices live in one file in the API code. Changing who may do what is t
 ## Open decisions
 
 - [ ] When ID verification is required. This matrix requires it before posting a job or applying. FR-02 says before a first hire or first payout, which means less friction but lets unverified people reach each other.
+- [ ] Whether web shows public job or profile pages to visitors. This matrix says no: browsing starts at level 1. Public pages would help search engines but expose job details to anyone.
 - [ ] Whether all four admin levels are needed at launch.
 - [ ] Whether support may read chats, or only moderators and above.

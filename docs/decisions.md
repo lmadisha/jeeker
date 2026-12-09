@@ -108,6 +108,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-08 | Job post replays hold the request while it is in flight, so two requests at once with the same `Idempotency-Key` post one job (money and permissions review of #73). The store is still in memory per process: a retry that reaches another API instance, or arrives after a restart, posts again | A double tap must not post twice. Open, owner lmadisha: a replay table with a unique (user, key) needs a migration, and is due before the test environment runs more than one instance. Default in force: in memory |
 | 2026-12-08 | Shared form controls live in each app’s `src/components/`, with pure calendar and time helpers in `packages/shared/src/calendar.ts`. Use `NumberField` (optional prefix for money) for numeric text and `Stepper` for counts. C-02 uses `JOB_WORKERS_STEPPER_MAX` (2,147,483,647 workers), a technical UI ceiling matching the database integer range | Both apps use Jeeker controls with the same calendar and slot rules. The ceiling leaves API validation and the open product limit as they are |
 | 2026-12-08 | Open from the review of #73, owner lmadisha. (1) Whether `price_cents` is for the whole job or per worker when `workers_needed` is above 1. Default in force: the screens show price plus fee once, not multiplied. (2) An upper limit for `workers_needed`. Default in force: none beyond the database integer. (3) Whether `Idempotency-Key` is required on `POST`. Default in force: accepted, not required, as for the account endpoints | Not in `docs/decisions.md`, so not invented here. The first changes what a client is charged, so it must be settled before hiring and checkout (#35) |
+| 2026-12-09 | Client and worker flows are available on web and mobile at launch with the same features. The swipe view on web uses the list layout or card drag. The admin console is web only. Recorded as NFR-15 (#204) | Founder's decision. Makes the earlier "web and mobile release together" row a requirement with an ID |
 
 ## Open
 
@@ -117,6 +118,9 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | Web framework | Next.js is assumed |
 | Sign-in, storage, push, realtime and AI providers | Not chosen. Each sits behind an adapter |
 | When ID verification is required | The permission matrix requires it before posting or applying. FR-02 says before a first hire or payout |
+| Exceptions to web and mobile parity | Offline queue, push notifications and camera capture differ in a browser. Decide an equivalent or an exception for each. Default in force: none decided (NFR-15) |
+| Browser floor for web | Latest two versions of Chrome, Safari, Edge and Firefox is proposed |
+| Public job and profile pages on web | The permission matrix keeps browsing behind sign-in. Public pages would help search but expose job details. Default in force: no public pages |
 | Which admin levels exist at launch | Four are designed. Founders may start as super admin only |
 | Whether support staff may read chats | Or only moderators and above |
 | Auto-release window after a job is marked done | 48 hours is proposed |
