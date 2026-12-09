@@ -1,4 +1,22 @@
-import type { AccountResponse, Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, ProfilePhotoResponse, UserType } from '@jeeker/shared';
+import type {
+  AccountResponse,
+  Category,
+  HireApplicationResponse,
+  HirePreview,
+  Job,
+  JobApplicant,
+  JobApplication,
+  JobDetail,
+  JobInput,
+  JobSummary,
+  JobUpdate,
+  MeResponse,
+  OpenJobDetail,
+  OpenJobsFilters,
+  OpenJobsPage,
+  ProfilePhotoResponse,
+  UserType,
+} from '@jeeker/shared';
 
 // The browser's File/Blob shape, without making the shared client depend on DOM types.
 type PhotoBody = ArrayBuffer | { arrayBuffer(): Promise<ArrayBuffer> };
@@ -47,22 +65,35 @@ async function call<T>(
     response = await send(`${baseUrl}${path}`, {
       method,
       headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
-      ...(rawBody !== undefined ? { body: rawBody } : body !== undefined && { body: JSON.stringify(body) }),
+      ...(rawBody !== undefined
+        ? { body: rawBody }
+        : body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, 'network_error', 'Could not reach the server.');
   }
   const parsed = (await response.json().catch(() => null)) as T | ErrorBody | null;
   if (!response.ok) {
-    const error = parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : undefined;
-    throw new ApiError(response.status, error?.code ?? 'unknown', error?.message ?? 'Request failed.', error?.details);
+    const error =
+      parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : undefined;
+    throw new ApiError(
+      response.status,
+      error?.code ?? 'unknown',
+      error?.message ?? 'Request failed.',
+      error?.details,
+    );
   }
   return parsed as T;
 }
 
 export async function getMe(options: ClientOptions): Promise<MeResponse> {
   const token = await options.getToken();
-  return call<MeResponse>(options, 'GET', '/v1/me', token ? { Authorization: `Bearer ${token}` } : {});
+  return call<MeResponse>(
+    options,
+    'GET',
+    '/v1/me',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
 }
 
 /** Upload a browser Blob/File or native image bytes. Use the same key when retrying the same image. */
@@ -74,11 +105,18 @@ export async function uploadProfilePhoto(
 ): Promise<ProfilePhotoResponse> {
   const token = await options.getToken();
   const bytes = 'arrayBuffer' in photo ? await photo.arrayBuffer() : photo;
-  return call<ProfilePhotoResponse>(options, 'PUT', '/v1/me/photo', {
-    ...(token && { Authorization: `Bearer ${token}` }),
-    'Content-Type': contentType,
-    'Idempotency-Key': idempotencyKey,
-  }, undefined, bytes);
+  return call<ProfilePhotoResponse>(
+    options,
+    'PUT',
+    '/v1/me/photo',
+    {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      'Content-Type': contentType,
+      'Idempotency-Key': idempotencyKey,
+    },
+    undefined,
+    bytes,
+  );
 }
 
 /** A v4 UUID for `Idempotency-Key`. Not for secrets, so the Math.random fallback is fine. */
@@ -92,17 +130,42 @@ export function newIdempotencyKey(): string {
 }
 
 /** POST /v1/auth/pin. Pass the same key when retrying one tap; omit it for a deliberate resend. */
-export async function requestPin(options: PublicClientOptions, phone: string, idempotencyKey = newIdempotencyKey()) {
-  await call<null>(options, 'POST', '/v1/auth/pin', { 'Idempotency-Key': idempotencyKey }, { phone });
+export async function requestPin(
+  options: PublicClientOptions,
+  phone: string,
+  idempotencyKey = newIdempotencyKey(),
+) {
+  await call<null>(
+    options,
+    'POST',
+    '/v1/auth/pin',
+    { 'Idempotency-Key': idempotencyKey },
+    { phone },
+  );
 }
 
 /** POST /v1/auth/session. */
-export function createSession(options: PublicClientOptions, phone: string, pin: string, idempotencyKey = newIdempotencyKey()) {
-  return call<{ token: string }>(options, 'POST', '/v1/auth/session', { 'Idempotency-Key': idempotencyKey }, { phone, pin });
+export function createSession(
+  options: PublicClientOptions,
+  phone: string,
+  pin: string,
+  idempotencyKey = newIdempotencyKey(),
+) {
+  return call<{ token: string }>(
+    options,
+    'POST',
+    '/v1/auth/session',
+    { 'Idempotency-Key': idempotencyKey },
+    { phone, pin },
+  );
 }
 
 /** Sets the user's types. Pass the same `idempotencyKey` when retrying the same choice. */
-export async function setRoles(options: ClientOptions, types: UserType[], idempotencyKey: string): Promise<AccountResponse> {
+export async function setRoles(
+  options: ClientOptions,
+  types: UserType[],
+  idempotencyKey: string,
+): Promise<AccountResponse> {
   const token = await options.getToken();
   return call<AccountResponse>(
     options,
@@ -132,12 +195,21 @@ export async function updateDetails(
 /** GET /v1/categories: the active categories, for step 1 of C-02. */
 export async function listCategories(options: ClientOptions): Promise<Category[]> {
   const token = await options.getToken();
-  const result = await call<{ categories: Category[] }>(options, 'GET', '/v1/categories', token ? { Authorization: `Bearer ${token}` } : {});
+  const result = await call<{ categories: Category[] }>(
+    options,
+    'GET',
+    '/v1/categories',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
   return result.categories;
 }
 
 /** POST /v1/jobs (C-02). Pass the same key when retrying the same job, and a new one for changed details. */
-export async function postJob(options: ClientOptions, job: JobInput, idempotencyKey: string): Promise<Job> {
+export async function postJob(
+  options: ClientOptions,
+  job: JobInput,
+  idempotencyKey: string,
+): Promise<Job> {
   const token = await options.getToken();
   return call<Job>(
     options,
@@ -149,7 +221,10 @@ export async function postJob(options: ClientOptions, job: JobInput, idempotency
 }
 
 export async function applyToJob(
-  options: ClientOptions, jobId: string, input: { note?: string }, idempotencyKey = newIdempotencyKey(),
+  options: ClientOptions,
+  jobId: string,
+  input: { note?: string },
+  idempotencyKey = newIdempotencyKey(),
 ): Promise<JobApplication> {
   const token = await options.getToken();
   const result = await call<{ application: JobApplication }>(
@@ -162,56 +237,157 @@ export async function applyToJob(
   return result.application;
 }
 
+/** POST /v1/applications/{id}/hire (C-06). Reuse the key when retrying the same hire. */
+export async function hireApplication(
+  options: ClientOptions,
+  applicationId: string,
+  idempotencyKey: string,
+): Promise<HireApplicationResponse> {
+  const token = await options.getToken();
+  return call<HireApplicationResponse>(
+    options,
+    'POST',
+    `/v1/applications/${encodeURIComponent(applicationId)}/hire`,
+    {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      'Idempotency-Key': idempotencyKey,
+    },
+  );
+}
+
+export async function getHirePreview(
+  options: ClientOptions,
+  jobId: string,
+  applicationId: string,
+): Promise<HirePreview> {
+  const [job, applicants] = await Promise.all([
+    getJob(options, jobId),
+    getJobApplicants(options, jobId),
+  ]);
+  const application = applicants.find(({ application_id }) => application_id === applicationId);
+  if (!application) throw new ApiError(404, 'not_found', 'Application not found.');
+  if (job.status !== 'open' || application.status !== 'pending') {
+    throw new ApiError(409, 'invalid_state', 'This application can no longer be hired.');
+  }
+  return { price_cents: job.price_cents, currency: job.currency, worker: application.worker };
+}
+
 export async function listMyJobs(options: ClientOptions): Promise<JobSummary[]> {
   const token = await options.getToken();
-  const result = await call<{ jobs: JobSummary[] }>(options, 'GET', '/v1/jobs', token ? { Authorization: `Bearer ${token}` } : {});
+  const result = await call<{ jobs: JobSummary[] }>(
+    options,
+    'GET',
+    '/v1/jobs',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
   return result.jobs;
 }
 
 export async function browseOpenJobs(
   options: ClientOptions,
-  { lat, lng, q, cursor, limit, category_id, max_distance_km, starts_after, starts_before, min_price_cents }:
-    JobInput['location'] & OpenJobsFilters & { q?: string; cursor?: string; limit?: number },
+  {
+    lat,
+    lng,
+    q,
+    cursor,
+    limit,
+    category_id,
+    max_distance_km,
+    starts_after,
+    starts_before,
+    min_price_cents,
+  }: JobInput['location'] & OpenJobsFilters & { q?: string; cursor?: string; limit?: number },
 ): Promise<OpenJobsPage> {
   const token = await options.getToken();
   const params = [`lat=${lat}`, `lng=${lng}`];
-  for (const [key, value] of Object.entries({ q, cursor, limit, category_id, max_distance_km, starts_after, starts_before, min_price_cents })) {
+  for (const [key, value] of Object.entries({
+    q,
+    cursor,
+    limit,
+    category_id,
+    max_distance_km,
+    starts_after,
+    starts_before,
+    min_price_cents,
+  })) {
     if (value !== undefined) params.push(`${key}=${encodeURIComponent(value)}`);
   }
-  return call<OpenJobsPage>(options, 'GET', `/v1/jobs/open?${params.join('&')}`, token ? { Authorization: `Bearer ${token}` } : {});
+  return call<OpenJobsPage>(
+    options,
+    'GET',
+    `/v1/jobs/open?${params.join('&')}`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
 }
 
-export async function getOpenJob(options: ClientOptions, id: string, { lat, lng }: JobInput['location']): Promise<OpenJobDetail> {
+export async function getOpenJob(
+  options: ClientOptions,
+  id: string,
+  { lat, lng }: JobInput['location'],
+): Promise<OpenJobDetail> {
   const token = await options.getToken();
-  const result = await call<{ job: OpenJobDetail }>(options, 'GET', `/v1/jobs/open/${encodeURIComponent(id)}?lat=${lat}&lng=${lng}`,
-    token ? { Authorization: `Bearer ${token}` } : {});
+  const result = await call<{ job: OpenJobDetail }>(
+    options,
+    'GET',
+    `/v1/jobs/open/${encodeURIComponent(id)}?lat=${lat}&lng=${lng}`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
   return result.job;
 }
 
 export async function getJob(options: ClientOptions, id: string): Promise<JobDetail> {
   const token = await options.getToken();
-  return call<JobDetail>(options, 'GET', `/v1/jobs/${encodeURIComponent(id)}`, token ? { Authorization: `Bearer ${token}` } : {});
+  return call<JobDetail>(
+    options,
+    'GET',
+    `/v1/jobs/${encodeURIComponent(id)}`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
 }
 
-export async function getJobApplicants(options: ClientOptions, id: string): Promise<JobApplicant[]> {
+export async function getJobApplicants(
+  options: ClientOptions,
+  id: string,
+): Promise<JobApplicant[]> {
   const token = await options.getToken();
-  const result = await call<{ applicants: JobApplicant[] }>(options, 'GET', `/v1/jobs/${encodeURIComponent(id)}/applicants`,
-    token ? { Authorization: `Bearer ${token}` } : {});
+  const result = await call<{ applicants: JobApplicant[] }>(
+    options,
+    'GET',
+    `/v1/jobs/${encodeURIComponent(id)}/applicants`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
   return result.applicants;
 }
 
 /** Pass the same key when retrying the same edit. */
-export async function updateJob(options: ClientOptions, id: string, input: JobUpdate, idempotencyKey: string): Promise<Job> {
+export async function updateJob(
+  options: ClientOptions,
+  id: string,
+  input: JobUpdate,
+  idempotencyKey: string,
+): Promise<Job> {
   const token = await options.getToken();
-  return call<Job>(options, 'PATCH', `/v1/jobs/${encodeURIComponent(id)}`, {
-    ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey,
-  }, input);
+  return call<Job>(
+    options,
+    'PATCH',
+    `/v1/jobs/${encodeURIComponent(id)}`,
+    {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      'Idempotency-Key': idempotencyKey,
+    },
+    input,
+  );
 }
 
 /** Pass the same key when retrying the same cancellation. */
-export async function cancelJob(options: ClientOptions, id: string, idempotencyKey: string): Promise<Job> {
+export async function cancelJob(
+  options: ClientOptions,
+  id: string,
+  idempotencyKey: string,
+): Promise<Job> {
   const token = await options.getToken();
   return call<Job>(options, 'POST', `/v1/jobs/${encodeURIComponent(id)}/cancel`, {
-    ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey,
+    ...(token && { Authorization: `Bearer ${token}` }),
+    'Idempotency-Key': idempotencyKey,
   });
 }

@@ -316,9 +316,12 @@
     "pin_resend_too_soon": "Please wait a moment before asking for another PIN.",
     "sign_in_unavailable": "Sign-in is not available right now. Try again later.",
     "idempotency_conflict": "Something went wrong. Try again.",
+    "payment_provider_unavailable": "Checkout is temporarily unavailable. Your booking is awaiting payment.",
     "network_error": "You look offline. Check your connection and try again.",
     "unknown": "Something went wrong. Try again.",
     "permission_denied": "Your account may not do this yet.",
+    "forbidden": "You do not have access to this application.",
+    "bookings_unavailable": "Hiring is temporarily unavailable. Try again later.",
     "unauthenticated": "Sign in to continue.",
     "already_applied": "Already applied",
     "applications_closed": "Applications for this job are closed.",
@@ -370,6 +373,20 @@
     "urgent": "Urgent",
     "metres": "{distance} m",
     "kilometres": "{distance} km"
+  },
+  "confirmHire": {
+    "hire": "Hire",
+    "title": "Confirm hire",
+    "loading": "Loading hire details…",
+    "missing": "This applicant is no longer available.",
+    "price": "Worker receives",
+    "fee": "Jeeker fee ({rate}%)",
+    "total": "You pay",
+    "cancellation": "Cancel within 10 minutes of paying or more than 24 hours before the start for a full refund. After that, you get 75% back until 2 hours before the start, then 50% until the work begins.",
+    "pay": "Hire and pay",
+    "openingCheckout": "Opening checkout…",
+    "conflict": "This job already has a hire or the applicant is no longer available.",
+    "back": "Back to applicants"
   },
   "applicants": {
     "title": "Applicants",

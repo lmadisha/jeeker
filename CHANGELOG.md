@@ -7,12 +7,15 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 ### Noted
+
 - `docs/requirements.md`: NFR-15 records that client and worker flows have the same features on web and mobile at launch, with the admin console web only. `docs/features.md`, `docs/permissions.md`, `docs/screens.md` and `docs/decisions.md` reference it, list where the two platforms differ and add three open decisions (parity exceptions, browser floor, public pages) (#204).
 - `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).
 - `AGENTS.md`, `CLAUDE.md` aligned: walk-through step in the workflow, CLAUDE.md points to AGENTS.md for git rules instead of repeating them, rebase rule matches the force-push hook (#195).
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+
+- C-04 Hire and C-06 Confirm hire on web and mobile in `apps/*/src/Applicants.tsx` and `ConfirmHire.tsx`. Added the hire API and tests in `apps/api/src/bookings/`, a typed client call, and the one-live-booking index and pgTAP coverage in `database/` (#91).
 - Added `20261209111028_add_ledger_entry_limits.sql` and `ledger_balance.test.sql` for per-booking ledger limits and funded totals. Added the system pool in `apps/api/src/db.ts`, the retry-safe ledger repository and tests in `apps/api/src/ledger/`, and shared balance arithmetic in `packages/shared/src/ledger.ts` (#94).
 - C-04 applicant cards show profile photos with initial fallbacks in `apps/*/src/Applicants.tsx`. The owner-scoped endpoint in `apps/api/src/jobs/` returns short-lived signed links under `worker.photo_url` (#211).
 - `apps/api/src/adapters/storage*.ts` and `apps/api/src/accounts/photo.ts`: private Google Cloud Storage with create-only uploads and signed reads. `GET /v1/me` returns a signed photo URL. Both `BasicDetails.tsx` screens compress and upload optional profile photos through the typed API client. Mobile uses the system photo picker, so it asks for no photo library permission (#211).
@@ -61,6 +64,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
 
 ### Changed
+
 - S-02 on web and mobile now uses a searchable country-code select, local as-you-type formatting and shared E.164 validation. Updated both `Phone.tsx` screens, their form controls and `en.json`. Added `packages/shared/src/phone.ts` and `apps/web/src/signin/Phone.test.tsx` (#210).
 - Dev seed phones are now `+27000000001` and `+27000000002` (`database/seeds/dev/01_users.sql`), typed on S-02 as `0000000001` and `0000000002`. The old ones were not shaped like South African numbers (#210).
 - `docker-compose.yml`: project and volume names pinned to `jeeker`, so every checkout and worktree shares one local database (#193).
@@ -75,4 +79,5 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## 2026-11 — Project foundation
 
 ### Added
+
 - Monorepo scaffold, agent rules, local database setup, product docs and Claude Code config. See `git log` for the commits.

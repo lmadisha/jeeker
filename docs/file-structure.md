@@ -65,10 +65,11 @@ apps/mobile/
 │   │   ├── [id].tsx             C-03 Job detail
 │   │   ├── [id]/apply.tsx       W-05
 │   │   ├── [id]/applicants.tsx  C-04 compact applicant list
+│   │   ├── [id]/applicants/[applicationId]/hire.tsx  C-06 confirm hire
 │   │   └── [id]/shortlist.tsx   C-05
 │   ├── bookings/
 │   │   ├── [id].tsx             S-11
-│   │   ├── [id]/hire.tsx        C-06 and C-07
+│   │   ├── [id]/hire.tsx        C-07
 │   │   ├── [id]/done.tsx        W-08 and C-09
 │   │   ├── [id]/cancel.tsx      S-12
 │   │   ├── [id]/dispute.tsx     S-13
@@ -88,6 +89,7 @@ apps/mobile/
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Compact applicant cards and list states
+│   ├── ConfirmHire.tsx          Price preview and checkout handoff
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
 │   │   ├── jobs/
@@ -134,8 +136,9 @@ apps/web/
 │   ├── jobs/
 │   │   ├── page.tsx             C-01 My jobs
 │   │   ├── [id]/page.tsx        C-03 Job detail
-│   │   └── [id]/applicants/page.tsx C-04 compact applicant list
-│   ├── bookings/                S-11 to S-14, C-06, C-07, C-09, W-08
+│   │   ├── [id]/applicants/page.tsx C-04 compact applicant list
+│   │   └── [id]/applicants/[applicationId]/hire/page.tsx C-06 confirm hire
+│   ├── bookings/                S-11 to S-14, C-07, C-09, W-08
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
 │   └── notifications/  settings/  help/
@@ -147,10 +150,12 @@ apps/web/
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Compact applicant cards and list states
+│   ├── ConfirmHire.tsx          Price preview and checkout handoff
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
-│   ├── Applicants.test.tsx      Checks applicant cards, list states and job detail navigation
+│   ├── Applicants.test.tsx      Checks applicant cards, list states and hire navigation
+│   ├── ConfirmHire.test.tsx     Checks price, submission, retry and errors
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── signin/
 │   │   └── Phone.test.tsx       S-02 formatting, country selection, validation, and PIN requests
@@ -164,12 +169,12 @@ apps/web/
 
 What web and mobile share, and what they do not:
 
-| Shared through packages | Separate in each app |
-| --- | --- |
-| API calls and their types | Components and layout |
-| Permission matrix and constants | Navigation |
-| Design tokens | Sign-in token storage |
-| All user-facing text | Offline queue (mobile only) |
+| Shared through packages         | Separate in each app        |
+| ------------------------------- | --------------------------- |
+| API calls and their types       | Components and layout       |
+| Permission matrix and constants | Navigation                  |
+| Design tokens                   | Sign-in token storage       |
+| All user-facing text            | Offline queue (mobile only) |
 
 ## apps/api
 
@@ -184,6 +189,15 @@ apps/api/
 │   ├── accounts/
 │   │   └── photo.ts             Raw profile photo upload and caller-scoped replay handling
 │   ├── db.ts                    User and system database pools
+│   ├── mutate.ts                Shared write replay handling
+│   ├── bookings/
+│   │   ├── booking.repository.ts
+│   │   ├── booking.repository.postgres.ts
+│   │   ├── booking.repository.fake.ts
+│   │   ├── booking.repository.integration.test.ts
+│   │   ├── booking.service.ts
+│   │   ├── bookings.test.ts
+│   │   └── routes.ts
 │   ├── ledger/
 │   │   ├── ledger.repository.ts  Repository contract and append validation
 │   │   ├── ledger.repository.postgres.ts
@@ -271,7 +285,8 @@ database/                        See docs/database-structure.md
 ├── migrations/                  Plain SQL, timestamped, up and down
 │   ├── 20261208233000_add_job_area.sql  Optional worker-visible suburb
 │   ├── 20261209072642_separate_system_role.sql  System grants and funding checks
-│   └── 20261209111028_add_ledger_entry_limits.sql  Booking lookup and entry limits
+│   ├── 20261209111028_add_ledger_entry_limits.sql  Booking lookup and entry limits
+│   └── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
@@ -294,16 +309,16 @@ scripts/
 
 ## Naming
 
-| Thing | Convention | Example |
-| --- | --- | --- |
-| Folders | lowercase with hyphens | `close-review-windows` |
-| React components | PascalCase file, one component per file | `JobRow.tsx` |
-| Hooks | camelCase starting with `use` | `useApplicants.ts` |
-| Other TypeScript files | camelCase | `offlineQueue.ts` |
-| Route files | lowercase with hyphens, as Expo Router expects | `verify-id.tsx` |
-| Tests | Same name as the file, plus `.test` | `hiring.test.ts` |
-| Database objects | snake_case, plural tables | `ledger_entries` |
-| Environment variables | UPPER_SNAKE_CASE | `PAYMENT_WEBHOOK_SECRET` |
+| Thing                  | Convention                                     | Example                  |
+| ---------------------- | ---------------------------------------------- | ------------------------ |
+| Folders                | lowercase with hyphens                         | `close-review-windows`   |
+| React components       | PascalCase file, one component per file        | `JobRow.tsx`             |
+| Hooks                  | camelCase starting with `use`                  | `useApplicants.ts`       |
+| Other TypeScript files | camelCase                                      | `offlineQueue.ts`        |
+| Route files            | lowercase with hyphens, as Expo Router expects | `verify-id.tsx`          |
+| Tests                  | Same name as the file, plus `.test`            | `hiring.test.ts`         |
+| Database objects       | snake_case, plural tables                      | `ledger_entries`         |
+| Environment variables  | UPPER_SNAKE_CASE                               | `PAYMENT_WEBHOOK_SECRET` |
 
 A feature folder always has the same three parts: `components/`, `hooks/` and
 `api.ts`. If you know where one feature keeps something, you know where every

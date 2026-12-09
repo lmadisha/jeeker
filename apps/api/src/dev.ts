@@ -1,8 +1,13 @@
+import { randomUUID } from 'node:crypto';
+
+import { FakePaymentProvider } from '@jeeker/payments/testing';
+
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
 import { FakeStorageAdapter } from './adapters/storage.fake';
 import { configuredStorage } from './adapters/storage.gcs';
+import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { createDb } from './db';
@@ -24,7 +29,13 @@ createApiServer({
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db
     ? new PostgresJobRepository(db)
-    : new InMemoryJobRepository([{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }], undefined, fakeUsers),
+    : new InMemoryJobRepository(
+        [{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }],
+        undefined,
+        fakeUsers,
+      ),
+  bookings: db && new PostgresBookingRepository(db),
+  paymentProvider: new FakePaymentProvider(randomUUID()),
   allowedOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
 }).listen(port);
 console.log(`Dev API on :${port} with fake sign-in. PIN: ${pin}`);

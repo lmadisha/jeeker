@@ -11,22 +11,22 @@ Next.js for web.
 
 ## Top level
 
-| Directory | What lives there | Read this first |
-| --- | --- | --- |
-| `apps/mobile` | The Expo app for clients and workers | `docs/screens.md`, `docs/design.md` |
-| `apps/web` | The web app for clients and workers, with the same screens as mobile | `docs/screens.md`, `docs/design.md` |
-| `apps/admin` | The admin console, a separate web app for your team | `docs/screens.md` (A-01 to A-09) |
-| `apps/api` | The API service. The only program that talks to the database | `docs/api.md`, `docs/pseudocode.md` |
-| `packages/shared` | Types, the permission matrix, constants, money helpers | `docs/permissions.md` |
-| `packages/api-client` | One typed client for the API, used by mobile, web and admin | `docs/api.md` |
-| `packages/design-tokens` | Colours, type, spacing and radius from the design guide | `docs/design.md` |
-| `packages/i18n` | User-facing text, shared by mobile and web | Nothing |
-| `packages/payments` | The payment provider interface and its adapters | `docs/pseudocode.md` |
-| `database` | Plain SQL: migrations, the schema file, seeds, tests and roles | `docs/database-structure.md` |
-| `docs` | Product and technical docs, one file per topic | `docs/decisions.md` |
-| `scripts` | Small scripts for types, checks and releases | The script's own header |
-| `.claude` | Claude Code settings, hooks, sub-agents, rules and skills | `CLAUDE.md` |
-| `.github` | Automated checks and release tagging | [CI setup](../.github/workflows/README.md) |
+| Directory                | What lives there                                                     | Read this first                            |
+| ------------------------ | -------------------------------------------------------------------- | ------------------------------------------ |
+| `apps/mobile`            | The Expo app for clients and workers                                 | `docs/screens.md`, `docs/design.md`        |
+| `apps/web`               | The web app for clients and workers, with the same screens as mobile | `docs/screens.md`, `docs/design.md`        |
+| `apps/admin`             | The admin console, a separate web app for your team                  | `docs/screens.md` (A-01 to A-09)           |
+| `apps/api`               | The API service. The only program that talks to the database         | `docs/api.md`, `docs/pseudocode.md`        |
+| `packages/shared`        | Types, the permission matrix, constants, money helpers               | `docs/permissions.md`                      |
+| `packages/api-client`    | One typed client for the API, used by mobile, web and admin          | `docs/api.md`                              |
+| `packages/design-tokens` | Colours, type, spacing and radius from the design guide              | `docs/design.md`                           |
+| `packages/i18n`          | User-facing text, shared by mobile and web                           | Nothing                                    |
+| `packages/payments`      | The payment provider interface and its adapters                      | `docs/pseudocode.md`                       |
+| `database`               | Plain SQL: migrations, the schema file, seeds, tests and roles       | `docs/database-structure.md`               |
+| `docs`                   | Product and technical docs, one file per topic                       | `docs/decisions.md`                        |
+| `scripts`                | Small scripts for types, checks and releases                         | The script's own header                    |
+| `.claude`                | Claude Code settings, hooks, sub-agents, rules and skills            | `CLAUDE.md`                                |
+| `.github`                | Automated checks and release tagging                                 | [CI setup](../.github/workflows/README.md) |
 
 ## Who may import what
 
@@ -56,6 +56,7 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - My jobs routes live at `apps/web/app/jobs/page.tsx` and `apps/web/app/jobs/[id]/page.tsx`, with mobile equivalents at `apps/mobile/app/jobs/index.tsx` and `apps/mobile/app/jobs/[id].tsx`. Each app's `src/MyJobs.tsx` calls the shared API client and uses `src/PostJob.tsx` for the edit steps.
 
 - C-04 uses `apps/web/app/jobs/[id]/applicants/page.tsx` and `apps/mobile/app/jobs/[id]/applicants.tsx`. Each app's `src/Applicants.tsx` calls `getJobApplicants` from the shared API client. The owner-scoped applicant query lives in `apps/api/src/jobs/`.
+- C-06 uses `/jobs/[id]/applicants/[applicationId]/hire` on both apps. Each `src/ConfirmHire.tsx` loads the job and applicant through the shared API client, then uses `hireApplication`. The write and checkout call live in `apps/api/src/bookings/`. Jobs and bookings share the replay logic in `apps/api/src/mutate.ts`.
 
 The API image recipe is in `apps/api/Dockerfile` and builds from the repository
 root. The runtime stage copies the single esbuild bundle. See the
@@ -63,26 +64,26 @@ root. The runtime stage copies the single esbuild bundle. See the
 
 ## Where does it go?
 
-| You are adding | It goes in | Also update |
-| --- | --- | --- |
-| A screen | Both `apps/mobile/app/` and `apps/web/app/`, unless the task names one | `docs/screens.md` if the screen is new |
-| Logic a screen needs on both platforms | `packages/api-client` for data, `packages/shared` for rules. Phone formatting and validation for S-02 live in `packages/shared/src/phone.ts` | Nothing |
-| S-02 country copy and browser component coverage | `packages/i18n/src/en.json` for labels and country names, `apps/web/src/signin/Phone.test.tsx` for coverage | `docs/screens.md` |
-| A reusable button, field or card | `src/components/` in the app. Mobile and web each have their own Select, DateField, TimeField, NumberField and Stepper. Pure calendar and time helpers live in `packages/shared/src/calendar.ts` | Nothing |
-| A colour, size or font | `packages/design-tokens` | `docs/design.md` |
-| User-facing text | `packages/i18n/en.json` | Nothing |
-| An endpoint | `apps/api/src/<feature>/routes.ts`, logic in `<feature>.service.ts`, client method in `packages/api-client` | `docs/api.md` |
-| A business rule about money or hiring | `apps/api/src/services/` | `docs/pseudocode.md`, `docs/decisions.md` |
-| A permission | `packages/shared/src/permissions/matrix.ts` | `docs/permissions.md` |
-| A fee rate or policy number | `packages/shared/src/constants/` | `docs/decisions.md` |
-| An outside service (sign-in, storage, push, AI) | An adapter in `apps/api/src/adapters/` | `docs/decisions.md` |
-| A payment provider | `packages/payments/src/adapters/` | `docs/decisions.md` |
-| A table, column, index or policy | A new file in `database/migrations/` | `docs/database.md` |
-| A database policy test | `database/tests/*.test.sql` | `database/tests/system_role.test.sql` covers the role and funding checks from `database/migrations/20261209072642_separate_system_role.sql` |
-| A manual database query plan check | `database/tests/perf/` | Run `current_api_actor.sql` manually on a disposable database |
-| Reference data such as categories | A data migration, plus `database/seeds/reference/` | Nothing |
-| An admin page | `apps/admin/src/pages/` | `docs/screens.md` if new |
-| A decision that settles an open question | `docs/decisions.md` | The doc it affects |
+| You are adding                                   | It goes in                                                                                                                                                                                       | Also update                                                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A screen                                         | Both `apps/mobile/app/` and `apps/web/app/`, unless the task names one                                                                                                                           | `docs/screens.md` if the screen is new                                                                                                      |
+| Logic a screen needs on both platforms           | `packages/api-client` for data, `packages/shared` for rules. Phone formatting and validation for S-02 live in `packages/shared/src/phone.ts`                                                     | Nothing                                                                                                                                     |
+| S-02 country copy and browser component coverage | `packages/i18n/src/en.json` for labels and country names, `apps/web/src/signin/Phone.test.tsx` for coverage                                                                                      | `docs/screens.md`                                                                                                                           |
+| A reusable button, field or card                 | `src/components/` in the app. Mobile and web each have their own Select, DateField, TimeField, NumberField and Stepper. Pure calendar and time helpers live in `packages/shared/src/calendar.ts` | Nothing                                                                                                                                     |
+| A colour, size or font                           | `packages/design-tokens`                                                                                                                                                                         | `docs/design.md`                                                                                                                            |
+| User-facing text                                 | `packages/i18n/en.json`                                                                                                                                                                          | Nothing                                                                                                                                     |
+| An endpoint                                      | `apps/api/src/<feature>/routes.ts`, logic in `<feature>.service.ts`, client method in `packages/api-client`                                                                                      | `docs/api.md`                                                                                                                               |
+| A business rule about money or hiring            | `apps/api/src/services/`                                                                                                                                                                         | `docs/pseudocode.md`, `docs/decisions.md`                                                                                                   |
+| A permission                                     | `packages/shared/src/permissions/matrix.ts`                                                                                                                                                      | `docs/permissions.md`                                                                                                                       |
+| A fee rate or policy number                      | `packages/shared/src/constants/`                                                                                                                                                                 | `docs/decisions.md`                                                                                                                         |
+| An outside service (sign-in, storage, push, AI)  | An adapter in `apps/api/src/adapters/`                                                                                                                                                           | `docs/decisions.md`                                                                                                                         |
+| A payment provider                               | `packages/payments/src/adapters/`                                                                                                                                                                | `docs/decisions.md`                                                                                                                         |
+| A table, column, index or policy                 | A new file in `database/migrations/`                                                                                                                                                             | `docs/database.md`                                                                                                                          |
+| A database policy test                           | `database/tests/*.test.sql`                                                                                                                                                                      | `database/tests/system_role.test.sql` covers the role and funding checks from `database/migrations/20261209072642_separate_system_role.sql` |
+| A manual database query plan check               | `database/tests/perf/`                                                                                                                                                                           | Run `current_api_actor.sql` manually on a disposable database                                                                               |
+| Reference data such as categories                | A data migration, plus `database/seeds/reference/`                                                                                                                                               | Nothing                                                                                                                                     |
+| An admin page                                    | `apps/admin/src/pages/`                                                                                                                                                                          | `docs/screens.md` if new                                                                                                                    |
+| A decision that settles an open question         | `docs/decisions.md`                                                                                                                                                                              | The doc it affects                                                                                                                          |
 
 ## What never goes in the repo
 
@@ -95,8 +96,8 @@ root. The runtime stage copies the single esbuild bundle. See the
 
 These are produced by a command. Do not edit them by hand.
 
-| File | Produced by |
-| --- | --- |
-| `database/schema/schema.sql` | `dbmate up`, after every migration |
+| File                                          | Produced by                                                                                          |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `database/schema/schema.sql`                  | `dbmate up`, after every migration                                                                   |
 | `packages/shared/src/types/database.types.ts` | `pnpm gen:types`, after any schema change. Track the generated row types for API and CI typechecking |
-| `pnpm-lock.yaml` | `pnpm install` |
+| `pnpm-lock.yaml`                              | `pnpm install`                                                                                       |

@@ -13,15 +13,15 @@ database or external services.
 
 Product API requests carry the session token returned by sign-in, and requests that create something or move money carry a retry key.
 
-| Topic | Rule |
-| --- | --- |
-| Base path | `/v1`, JSON over HTTPS except the raw image upload |
-| Who is calling | `Authorization: Bearer <session token>`. The API reads the user id from the token and never from the request body |
-| Safe retries | `Idempotency-Key: <uuid>` on every `POST` except the [payment webhook](#payment-webhook). The same key returns the first response again, so a retry on a weak connection cannot apply, hire or pay twice |
-| Money | Whole cents plus a currency code, as in the database |
-| Time | ISO 8601 in UTC |
-| Paging | `?cursor=` and `?limit=`, 20 by default and 100 at most |
-| Errors | An HTTP status plus one JSON shape, shown below |
+| Topic          | Rule                                                                                                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base path      | `/v1`, JSON over HTTPS except the raw image upload                                                                                                                                                       |
+| Who is calling | `Authorization: Bearer <session token>`. The API reads the user id from the token and never from the request body                                                                                        |
+| Safe retries   | `Idempotency-Key: <uuid>` on every `POST` except the [payment webhook](#payment-webhook). The same key returns the first response again, so a retry on a weak connection cannot apply, hire or pay twice |
+| Money          | Whole cents plus a currency code, as in the database                                                                                                                                                     |
+| Time           | ISO 8601 in UTC                                                                                                                                                                                          |
+| Paging         | `?cursor=` and `?limit=`, 20 by default and 100 at most                                                                                                                                                  |
+| Errors         | An HTTP status plus one JSON shape, shown below                                                                                                                                                          |
 
 ```json
 {
@@ -39,9 +39,9 @@ The app decides what to do from `code` and shows the matching text from `package
 
 Two endpoints sign a user in with a phone number and a one-time PIN (FR-01, S-02, S-03). They sit behind the sign-in adapter, because the provider is not chosen. They are the only routes that run with no signed-in user.
 
-| Endpoint | What it does |
-| --- | --- |
-| `POST /v1/auth/pin` | Body `{ "phone": "+27821234567" }`. Sends a PIN. Returns `202` with no body |
+| Endpoint                | What it does                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/auth/pin`     | Body `{ "phone": "+27821234567" }`. Sends a PIN. Returns `202` with no body                                                                                    |
 | `POST /v1/auth/session` | Body `{ "phone": "...", "pin": "123456" }`. Returns `200 { "token": "..." }`. The first successful call for a new number creates the account, with no type yet |
 
 - **No `can()` check.** There is no user or record yet, and the matrix has no sign-in permission (a visitor at level 0 holds none). Input checks stand in: the phone must be E.164 (`+`, then 8 to 15 digits) and the PIN must be 6 digits, else `422 validation_failed`.
@@ -55,21 +55,21 @@ Two endpoints sign a user in with a phone number and a one-time PIN (FR-01, S-02
 
 These endpoints cover job discovery, posting and applications.
 
-| Endpoint | Who | What it does | Requirement |
-| --- | --- | --- | --- |
-| `GET /v1/categories` | Any signed-in user | Lists the active categories (`id`, `name`, `needs_review`) for step 1 of C-02 | FR-05 |
-| `POST /v1/jobs` | Client | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review`. See [posting a job](#posting-a-job) | FR-05, FR-09 |
-| `GET /v1/jobs` | Client | Lists the client's own jobs, newest first | FR-05 |
-| `GET /v1/jobs/open` | Worker | Lists and filters open jobs by urgency and distance. See [browsing open jobs](#browsing-open-jobs) | FR-06 |
-| `GET /v1/jobs/open/{id}` | Worker | Returns [public job details](#viewing-an-open-job) | FR-06 |
-| `GET /v1/jobs/{id}` | Client | Gets the client's job, including its applicant count | FR-05 |
-| `PATCH /v1/jobs/{id}` | Client | Edits an open job or a job in review with zero bookings | FR-05 |
-| `POST /v1/jobs/{id}/cancel` | Client | Cancels an open job with zero bookings | FR-05, FR-17 |
-| `POST /v1/jobs/{id}/applications` | Worker | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note | FR-08 |
-| `POST /v1/applications/{id}/withdraw` | Worker | Withdraws an application that has not been hired | FR-08 |
-| `GET /v1/jobs/{id}/applicants` | Client | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26) | FR-10, FR-26 |
-| `POST /v1/applications/{id}/shortlist` | Client | Adds an applicant to the shortlist or removes them. A swipe right calls this | FR-10 |
-| `POST /v1/applications/{id}/reject` | Client | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this | FR-10, FR-27 |
+| Endpoint                               | Who                | What it does                                                                                                                                                                          | Requirement  |
+| -------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `GET /v1/categories`                   | Any signed-in user | Lists the active categories (`id`, `name`, `needs_review`) for step 1 of C-02                                                                                                         | FR-05        |
+| `POST /v1/jobs`                        | Client             | Posts a job with category, description, time, place, price, workers needed and an optional applicant cap. A risky post comes back as `in_review`. See [posting a job](#posting-a-job) | FR-05, FR-09 |
+| `GET /v1/jobs`                         | Client             | Lists the client's own jobs, newest first                                                                                                                                             | FR-05        |
+| `GET /v1/jobs/open`                    | Worker             | Lists and filters open jobs by urgency and distance. See [browsing open jobs](#browsing-open-jobs)                                                                                    | FR-06        |
+| `GET /v1/jobs/open/{id}`               | Worker             | Returns [public job details](#viewing-an-open-job)                                                                                                                                    | FR-06        |
+| `GET /v1/jobs/{id}`                    | Client             | Gets the client's job, including its applicant count                                                                                                                                  | FR-05        |
+| `PATCH /v1/jobs/{id}`                  | Client             | Edits an open job or a job in review with zero bookings                                                                                                                               | FR-05        |
+| `POST /v1/jobs/{id}/cancel`            | Client             | Cancels an open job with zero bookings                                                                                                                                                | FR-05, FR-17 |
+| `POST /v1/jobs/{id}/applications`      | Worker             | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note                                                                                      | FR-08        |
+| `POST /v1/applications/{id}/withdraw`  | Worker             | Withdraws an application that has not been hired                                                                                                                                      | FR-08        |
+| `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26)                                                                         | FR-10, FR-26 |
+| `POST /v1/applications/{id}/shortlist` | Client             | Adds an applicant to the shortlist or removes them. A swipe right calls this                                                                                                          | FR-10        |
+| `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
 
 A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
 
@@ -150,20 +150,20 @@ The exact address, coordinates and client ID remain private.
 
 The response is `201 Created`. It omits the worker and offering IDs.
 
-| Status | Code | When |
-| --- | --- | --- |
-| 401 | `unauthenticated` | The session is missing or invalid |
-| 403 | `permission_denied` | The caller cannot apply. Details include `permission: applications.create` and `level_required: 2` |
-| 404 | `not_found` | The ID is malformed, missing, owned by the caller or hidden by the jobs access policy. The policy normally hides non-open jobs from ordinary workers |
-| 405 | `method_not_allowed` | The request method is other than POST |
-| 409 | `job_not_open` | A visible job has closed or its start time has passed |
-| 409 | `applications_closed` | The job has paused applications |
-| 409 | `already_applied` | An application already exists for this worker and job, including a withdrawn application |
-| 409 | `offering_missing` | The worker has no active offering in the job's category |
-| 409 | `idempotency_conflict` | The same idempotency key was used for another valid request |
-| 422 | `validation_failed` | `details.field` names the invalid note, unknown field or invalid body |
-| 500 | `internal_error` | The request failed unexpectedly |
-| 503 | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable |
+| Status | Code                                    | When                                                                                                                                                 |
+| ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`                       | The session is missing or invalid                                                                                                                    |
+| 403    | `permission_denied`                     | The caller cannot apply. Details include `permission: applications.create` and `level_required: 2`                                                   |
+| 404    | `not_found`                             | The ID is malformed, missing, owned by the caller or hidden by the jobs access policy. The policy normally hides non-open jobs from ordinary workers |
+| 405    | `method_not_allowed`                    | The request method is other than POST                                                                                                                |
+| 409    | `job_not_open`                          | A visible job has closed or its start time has passed                                                                                                |
+| 409    | `applications_closed`                   | The job has paused applications                                                                                                                      |
+| 409    | `already_applied`                       | An application already exists for this worker and job, including a withdrawn application                                                             |
+| 409    | `offering_missing`                      | The worker has no active offering in the job's category                                                                                              |
+| 409    | `idempotency_conflict`                  | The same idempotency key was used for another valid request                                                                                          |
+| 422    | `validation_failed`                     | `details.field` names the invalid note, unknown field or invalid body                                                                                |
+| 500    | `internal_error`                        | The request failed unexpectedly                                                                                                                      |
+| 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                                                              |
 
 FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement are deferred.
 
@@ -211,29 +211,29 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 
 `worker.photo_url` is a signed read URL valid for 10 minutes. It is null when the worker has no photo, storage is unavailable, or signing fails for that worker. The response uses `Cache-Control: no-store`.
 
-| Status | Code | When |
-| --- | --- | --- |
-| 401 | `unauthenticated` | The session is missing or invalid |
-| 403 | `permission_denied` | The caller cannot review applicants. Details contain `permission: applicants.review` and `level_required: 2` |
-| 404 | `not_found` | The ID is malformed, the job does not exist or the job belongs to another client |
-| 405 | `method_not_allowed` | The request method is other than GET. The response includes `Allow: GET` |
-| 500 | `internal_error` | The request failed unexpectedly |
-| 503 | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable |
+| Status | Code                                    | When                                                                                                         |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 401    | `unauthenticated`                       | The session is missing or invalid                                                                            |
+| 403    | `permission_denied`                     | The caller cannot review applicants. Details contain `permission: applicants.review` and `level_required: 2` |
+| 404    | `not_found`                             | The ID is malformed, the job does not exist or the job belongs to another client                             |
+| 405    | `method_not_allowed`                    | The request method is other than GET. The response includes `Allow: GET`                                     |
+| 500    | `internal_error`                        | The request failed unexpectedly                                                                              |
+| 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                      |
 
 ## Hiring, payment and completion
 
 Eight endpoints move a booking through its states. None of them reports that a payment succeeded, because only the payment provider's message can do that.
 
-| Endpoint | Who | What it does | Requirement |
-| --- | --- | --- | --- |
-| `POST /v1/applications/{id}/hire` | Client | Creates a booking that awaits payment and returns the amounts and a checkout link | FR-14 |
-| `GET /v1/bookings/{id}` | Client or worker | Returns the booking and its status. Once funded, it also returns the address and the other person's contact details | FR-14, FR-21 |
-| `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits | FR-17 |
-| `POST /v1/bookings/{id}/cancel` | Client or worker | Cancels a funded booking and applies the policy | FR-17 |
-| `POST /v1/bookings/{id}/mark-done` | Worker | Marks the job done, with optional photos, and starts the release timer | FR-15 |
-| `POST /v1/bookings/{id}/confirm` | Client | Confirms the job and releases the payout | FR-15 |
-| `POST /v1/bookings/{id}/dispute` | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout | FR-18 |
-| `POST /v1/bookings/{id}/review` | Client or worker | Submits stars and a comment, hidden until both sides have reviewed | FR-19 |
+| Endpoint                                   | Who              | What it does                                                                                                        | Requirement  |
+| ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `POST /v1/applications/{id}/hire`          | Client           | Creates a booking that awaits payment and returns the amounts and a checkout link                                   | FR-14        |
+| `GET /v1/bookings/{id}`                    | Client or worker | Returns the booking and its status. Once funded, it also returns the address and the other person's contact details | FR-14, FR-21 |
+| `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                                         | FR-17        |
+| `POST /v1/bookings/{id}/cancel`            | Client or worker | Cancels a funded booking and applies the policy                                                                     | FR-17        |
+| `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done, with optional photos, and starts the release timer                                              | FR-15        |
+| `POST /v1/bookings/{id}/confirm`           | Client           | Confirms the job and releases the payout                                                                            | FR-15        |
+| `POST /v1/bookings/{id}/dispute`           | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout                                               | FR-18        |
+| `POST /v1/bookings/{id}/review`            | Client or worker | Submits stars and a comment, hidden until both sides have reviewed                                                  | FR-19        |
 
 **Hiring on a R1,000 job.** The client pays R1,150 and the worker will receive R1,000.
 
@@ -250,11 +250,29 @@ Idempotency-Key: 0b9d6c1e-...
     "fee_cents": 15000,
     "total_cents": 115000,
     "currency": "ZAR",
-    "expires_at": "2026-11-10T15:30:00Z"
+    "expires_at": null
   },
   "checkout_url": "https://..."
 }
 ```
+
+The request has no body and requires an `Idempotency-Key`. The application stays
+pending. The booking is committed as `awaiting_payment` with `expires_at: null`
+until #92 and #93 define the payment window. The API then creates checkout with
+`checkout:<booking id>` and returns the URL. The same request and key replay
+the original `201` or `502` on the same API process.
+
+| Status | Code                           | When                                                                                         |
+| ------ | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`              | The session is missing or invalid                                                            |
+| 403    | `permission_denied`            | The caller lacks `bookings.hire` at level 2                                                  |
+| 403    | `forbidden`                    | The caller can see the application and another client owns the job                           |
+| 404    | `not_found`                    | The application ID is malformed, missing or hidden by the access policy                      |
+| 409    | `invalid_state`                | The job is closed, the application is no longer pending or a booking conflicts with the hire |
+| 409    | `idempotency_conflict`         | The key was already used for a different hire request                                        |
+| 422    | `validation_failed`            | The key is missing or empty. `details.field` is `idempotency_key`                            |
+| 502    | `payment_provider_unavailable` | Checkout creation failed. The booking stays awaiting payment                                 |
+| 503    | `bookings_unavailable`         | The booking store or payment provider is unavailable                                         |
 
 **Cancellation quote for the same booking, 20 hours before the start.** The client gets back 75% of what they paid.
 
@@ -279,12 +297,12 @@ The three amounts add up to the R1,150 paid: R862.50 back to the client, R250 to
 
 Four endpoints cover what a user needs outside a job. The two AI endpoints only suggest, and neither applies, hires or rejects.
 
-| Endpoint | Who | What it does | Requirement |
-| --- | --- | --- | --- |
-| `POST /v1/me/payout-account` | Worker | Sends bank details to the payment provider and stores only the token it returns | FR-15 |
-| `GET /v1/recommendations/jobs` | Worker | Lists open jobs across all the worker's categories, ranked by fit, each with a one-line reason | FR-24 |
-| `POST /v1/jobs/{id}/draft-note` | Worker | Returns a suggested note for an application. Nothing is sent until the worker applies | FR-25, FR-27 |
-| `POST /v1/reports` | Any user | Reports a user or a job to the admins | FR-20 |
+| Endpoint                        | Who      | What it does                                                                                   | Requirement  |
+| ------------------------------- | -------- | ---------------------------------------------------------------------------------------------- | ------------ |
+| `POST /v1/me/payout-account`    | Worker   | Sends bank details to the payment provider and stores only the token it returns                | FR-15        |
+| `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs across all the worker's categories, ranked by fit, each with a one-line reason | FR-24        |
+| `POST /v1/jobs/{id}/draft-note` | Worker   | Returns a suggested note for an application. Nothing is sent until the worker applies          | FR-25, FR-27 |
+| `POST /v1/reports`              | Any user | Reports a user or a job to the admins                                                          | FR-20        |
 
 Bank details pass through the API on their way to the provider and are never written to the database or the logs.
 
@@ -292,19 +310,19 @@ Bank details pass through the API on their way to the provider and are never wri
 
 Six endpoints are for admins and five are called by machines, not people.
 
-| Endpoint | Who | What it does | Requirement |
-| --- | --- | --- | --- |
-| `POST /v1/admin/verifications/{id}/decision` | Admin | Approves or rejects an ID document | FR-02 |
-| `POST /v1/admin/certificates/{id}/decision` | Admin | Approves or rejects a certificate | FR-04 |
-| `POST /v1/admin/jobs/{id}/decision` | Admin | Releases or removes a job held for review | FR-23 |
-| `POST /v1/admin/disputes/{id}/resolve` | Admin | Releases the payout, refunds the client or splits the amount | FR-18 |
-| `POST /v1/admin/users/{id}/suspend` | Admin | Suspends or restores an account | FR-23 |
-| `PUT /v1/admin/categories/{id}` | Admin | Creates or edits a category and its requirements | FR-23 |
-| `POST /v1/webhooks/payments` | Payment provider | Verifies a signed provider message and acknowledges it. See [payment webhook](#payment-webhook) | FR-14 |
-| `POST /v1/tasks/expire-unpaid` | Scheduler, every 5 minutes | Cancels bookings that were never paid | FR-14 |
-| `POST /v1/tasks/auto-release` | Scheduler, hourly | Releases payouts whose timer has run out | FR-16 |
-| `POST /v1/tasks/close-review-windows` | Scheduler, daily | Publishes one-sided reviews | FR-19 |
-| `POST /v1/tasks/reconcile` | Scheduler, daily | Compares the ledger with the provider's records and alerts on any difference | NFR-06 |
+| Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
+| -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
+| `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
+| `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
+| `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
+| `POST /v1/admin/disputes/{id}/resolve`       | Admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
+| `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
+| `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
+| `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and acknowledges it. See [payment webhook](#payment-webhook) | FR-14       |
+| `POST /v1/tasks/expire-unpaid`               | Scheduler, every 5 minutes | Cancels bookings that were never paid                                                           | FR-14       |
+| `POST /v1/tasks/auto-release`                | Scheduler, hourly          | Releases payouts whose timer has run out                                                        | FR-16       |
+| `POST /v1/tasks/close-review-windows`        | Scheduler, daily           | Publishes one-sided reviews                                                                     | FR-19       |
+| `POST /v1/tasks/reconcile`                   | Scheduler, daily           | Compares the ledger with the provider's records and alerts on any difference                    | NFR-06      |
 
 The four task endpoints accept only the scheduler's service identity. Every admin call is written to the audit log.
 
@@ -321,28 +339,28 @@ an `Idempotency-Key`. When ledger writes arrive, deduplicate by the unique
 
 Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
 
-| Status | Code | When it happens |
-| --- | --- | --- |
-| 400 | `invalid_payment_webhook` | The signature is missing or invalid, or the event is malformed |
-| 405 | `method_not_allowed` | The method is unsupported. The response includes `Allow: POST` |
-| 413 | `payload_too_large` | With a provider configured, the request body exceeds 1 MiB (1,048,576 bytes) |
-| 500 | `internal_error` | Verification fails unexpectedly |
-| 503 | `payment_provider_unavailable` | The API has no payment provider configured |
+| Status | Code                           | When it happens                                                              |
+| ------ | ------------------------------ | ---------------------------------------------------------------------------- |
+| 400    | `invalid_payment_webhook`      | The signature is missing or invalid, or the event is malformed               |
+| 405    | `method_not_allowed`           | The method is unsupported. The response includes `Allow: POST`               |
+| 413    | `payload_too_large`            | With a provider configured, the request body exceeds 1 MiB (1,048,576 bytes) |
+| 500    | `internal_error`               | Verification fails unexpectedly                                              |
+| 503    | `payment_provider_unavailable` | The API has no payment provider configured                                   |
 
 ## Roles and permissions
 
 These endpoints let users see and update their own account and let admins manage accounts and each other's levels.
 
-| Endpoint | Who | What it does | Requirement |
-| --- | --- | --- | --- |
-| `GET /v1/me` | Any signed-in user | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show | FR-01 |
-| `POST /v1/me/roles` | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change types | FR-01 |
-| `PATCH /v1/me` | Any signed-in user, a user with no type yet included | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change details | FR-02 |
-| `PUT /v1/me/photo` | Client or worker, including a user with no type yet | Uploads or replaces the caller's profile photo on S-05 | FR-02, NFR-02 |
-| `GET /v1/admin/users/{id}` | Support and above | Returns a user's account, level and history | FR-23 |
-| `PUT /v1/admin/users/{id}/admin-level` | Super admin | Grants, changes or removes an admin level | FR-23 |
-| `POST /v1/admin/reports/{id}/decision` | Moderator | Acts on a report or dismisses it | FR-20 |
-| `GET /v1/admin/audit-log` | Super admin | Returns admin actions and money movements in order | NFR-08 |
+| Endpoint                               | Who                                                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Requirement   |
+| -------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `GET /v1/me`                           | Any signed-in user                                         | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show                                                                                                                                                                                                                                                                                                                                                                                                                                                               | FR-01         |
+| `POST /v1/me/roles`                    | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change types                                                                                                                                                                                                                                                                                                                                                  | FR-01         |
+| `PATCH /v1/me`                         | Any signed-in user, a user with no type yet included       | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change details | FR-02         |
+| `PUT /v1/me/photo`                     | Client or worker, including a user with no type yet        | Uploads or replaces the caller's profile photo on S-05                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | FR-02, NFR-02 |
+| `GET /v1/admin/users/{id}`             | Support and above                                          | Returns a user's account, level and history                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | FR-23         |
+| `PUT /v1/admin/users/{id}/admin-level` | Super admin                                                | Grants, changes or removes an admin level                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | FR-23         |
+| `POST /v1/admin/reports/{id}/decision` | Moderator                                                  | Acts on a report or dismisses it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | FR-20         |
+| `GET /v1/admin/audit-log`              | Super admin                                                | Returns admin actions and money movements in order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | NFR-08        |
 
 **What a verified user who is both client and worker gets back.** The permission list is shortened here.
 
@@ -374,20 +392,20 @@ The app hides what this list refuses, but the API checks again on every request.
 
 `photo_url` is a signed read URL valid for 10 minutes, or `null` when no photo is saved, storage is unconfigured or the link cannot be signed (the rest of the response is still returned). The API keeps `photo_path` private. The response includes `Cache-Control: no-store`.
 
-| Status | Code | When |
-| --- | --- | --- |
-| 401 | `unauthenticated` | No token, a bad or expired token, no sign-in provider configured, or no account for the token |
-| 403 | `permission_denied` | The account may not read itself. `details` names the permission and the level required |
-| 503 | `users_unavailable` | The API has no account store configured |
+| Status | Code                | When                                                                                          |
+| ------ | ------------------- | --------------------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`   | No token, a bad or expired token, no sign-in provider configured, or no account for the token |
+| 403    | `permission_denied` | The account may not read itself. `details` names the permission and the level required        |
+| 503    | `users_unavailable` | The API has no account store configured                                                       |
 
 `PATCH /v1/me` errors:
 
-| Status | Code | When |
-| --- | --- | --- |
-| 401 | `unauthenticated` | As for `GET /v1/me` |
-| 403 | `permission_denied` | A suspended account, or an admin-only account. `details` names `account.manage` |
-| 409 | `idempotency_conflict` | The key was used with different details |
-| 422 | `validation_failed` | `details.field` is `first_name`, `surname` or `date_of_birth`. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
+| Status | Code                   | When                                                                                                                                                                   |
+| ------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`      | As for `GET /v1/me`                                                                                                                                                    |
+| 403    | `permission_denied`    | A suspended account, or an admin-only account. `details` names `account.manage`                                                                                        |
+| 409    | `idempotency_conflict` | The key was used with different details                                                                                                                                |
+| 422    | `validation_failed`    | `details.field` is `first_name`, `surname` or `date_of_birth`. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
 
 A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
 
@@ -404,65 +422,65 @@ process reuses the upload and returns a freshly signed URL with
 `Idempotency-Replayed: true`. The replay record is lost on restart and is
 local to each instance, as for job writes.
 
-| Status | Code | When |
-| --- | --- | --- |
-| 401 | `unauthenticated` | As for `GET /v1/me` |
-| 403 | `permission_denied` | The caller cannot edit their own account |
-| 405 | `method_not_allowed` | This endpoint uses PUT |
-| 409 | `idempotency_conflict` | This key already uploaded a different photo |
-| 413 | `payload_too_large` | The image exceeds 4 MiB |
-| 415 | `unsupported_media_type` | The file signature is unsupported or disagrees with `Content-Type` |
-| 422 | `validation_failed` | The retry key is missing or empty, with `details.field: "idempotency_key"` |
-| 503 | `storage_unavailable` | The API has no storage adapter configured |
+| Status | Code                     | When                                                                       |
+| ------ | ------------------------ | -------------------------------------------------------------------------- |
+| 401    | `unauthenticated`        | As for `GET /v1/me`                                                        |
+| 403    | `permission_denied`      | The caller cannot edit their own account                                   |
+| 405    | `method_not_allowed`     | This endpoint uses PUT                                                     |
+| 409    | `idempotency_conflict`   | This key already uploaded a different photo                                |
+| 413    | `payload_too_large`      | The image exceeds 4 MiB                                                    |
+| 415    | `unsupported_media_type` | The file signature is unsupported or disagrees with `Content-Type`         |
+| 422    | `validation_failed`      | The retry key is missing or empty, with `details.field: "idempotency_key"` |
+| 503    | `storage_unavailable`    | The API has no storage adapter configured                                  |
 
 ## Access by endpoint
 
 Every endpoint needs exactly one permission. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller.
 
-| Endpoint | User type | Minimum level | Permission |
-| --- | --- | --- | --- |
-| `GET /v1/categories` | Any signed-in user | 1 Registered | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own |
-| `POST /v1/jobs` | Client | 2 Verified | `jobs.post` |
-| `GET /v1/jobs` | Client | 2 Verified | `jobs.post` |
-| `GET /v1/jobs/{id}` | Client | 2 Verified | `jobs.post` |
-| `PATCH /v1/jobs/{id}` | Client | 2 Verified | `jobs.post` |
-| `POST /v1/jobs/{id}/cancel` | Client | 2 Verified | `jobs.post` |
-| `POST /v1/jobs/{id}/applications` | Worker | 2 Verified | `applications.create` |
-| `POST /v1/applications/{id}/withdraw` | Worker | 2 Verified | `applications.withdraw` |
-| `GET /v1/jobs/{id}/applicants` | Client | 2 Verified | `applicants.review` |
-| `POST /v1/applications/{id}/shortlist` | Client | 2 Verified | `applicants.review` |
-| `POST /v1/applications/{id}/reject` | Client | 2 Verified | `applicants.review` |
-| `POST /v1/applications/{id}/hire` | Client | 2 Verified | `bookings.hire` |
-| `GET /v1/bookings/{id}` | Client or worker | 2 Verified | `bookings.view` |
-| `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | 2 Verified | `bookings.cancel` |
-| `POST /v1/bookings/{id}/cancel` | Client or worker | 2 Verified | `bookings.cancel` |
-| `POST /v1/bookings/{id}/mark-done` | Worker | 2 Verified | `bookings.mark_done` |
-| `POST /v1/bookings/{id}/confirm` | Client | 2 Verified | `bookings.confirm` |
-| `POST /v1/bookings/{id}/dispute` | Client or worker | 2 Verified | `disputes.raise` |
-| `POST /v1/bookings/{id}/review` | Client or worker | 2 Verified | `reviews.create` |
-| `POST /v1/me/payout-account` | Worker | 2 Verified | `payout_account.manage` |
-| `GET /v1/recommendations/jobs` | Worker | 1 Registered | `recommendations.view` |
-| `POST /v1/jobs/{id}/draft-note` | Worker | 2 Verified | `applications.create` |
-| `POST /v1/reports` | Client or worker | 1 Registered | `reports.create` |
-| `GET /v1/me` | Any signed-in user, admins and users with no type yet included | 1 Registered | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
-| `POST /v1/me/roles` | Client or worker. A user with no type yet may pick their first types | 1 Registered | `roles.switch` |
-| `PATCH /v1/me` | Client or worker. A user with no type yet may save their details | 1 Registered | `account.manage` |
-| `PUT /v1/me/photo` | Client or worker. A user with no type yet may upload their photo | 1 Registered | `account.manage` on the caller's own account |
-| `GET /v1/admin/users/{id}` | Admin | Support | `admin.users.view` |
-| `PUT /v1/admin/users/{id}/admin-level` | Admin | Super admin | `admin.levels.assign` |
-| `POST /v1/admin/reports/{id}/decision` | Admin | Moderator | `admin.reports.decide` |
-| `GET /v1/admin/audit-log` | Admin | Super admin | `admin.audit.view` |
-| `POST /v1/admin/verifications/{id}/decision` | Admin | Moderator | `admin.verifications.decide` |
-| `POST /v1/admin/certificates/{id}/decision` | Admin | Moderator | `admin.certificates.decide` |
-| `POST /v1/admin/jobs/{id}/decision` | Admin | Moderator | `admin.jobs.decide` |
-| `POST /v1/admin/disputes/{id}/resolve` | Admin | Finance | `admin.disputes.resolve` |
-| `POST /v1/admin/users/{id}/suspend` | Admin | Moderator | `admin.users.suspend` |
-| `PUT /v1/admin/categories/{id}` | Admin | Super admin | `admin.categories.manage` |
-| `POST /v1/webhooks/payments` | Payment provider | Valid signature | None |
-| `POST /v1/tasks/expire-unpaid` | Scheduler | Service identity | None |
-| `POST /v1/tasks/auto-release` | Scheduler | Service identity | None |
-| `POST /v1/tasks/close-review-windows` | Scheduler | Service identity | None |
-| `POST /v1/tasks/reconcile` | Scheduler | Service identity | None |
+| Endpoint                                     | User type                                                            | Minimum level    | Permission                                                                                                                            |
+| -------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
+| `POST /v1/jobs`                              | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
+| `GET /v1/jobs`                               | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
+| `GET /v1/jobs/{id}`                          | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
+| `PATCH /v1/jobs/{id}`                        | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
+| `POST /v1/jobs/{id}/cancel`                  | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
+| `POST /v1/jobs/{id}/applications`            | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
+| `POST /v1/applications/{id}/withdraw`        | Worker                                                               | 2 Verified       | `applications.withdraw`                                                                                                               |
+| `GET /v1/jobs/{id}/applicants`               | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
+| `POST /v1/applications/{id}/shortlist`       | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
+| `POST /v1/applications/{id}/reject`          | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
+| `POST /v1/applications/{id}/hire`            | Client                                                               | 2 Verified       | `bookings.hire`                                                                                                                       |
+| `GET /v1/bookings/{id}`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
+| `GET /v1/bookings/{id}/cancellation-quote`   | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
+| `POST /v1/bookings/{id}/cancel`              | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
+| `POST /v1/bookings/{id}/mark-done`           | Worker                                                               | 2 Verified       | `bookings.mark_done`                                                                                                                  |
+| `POST /v1/bookings/{id}/confirm`             | Client                                                               | 2 Verified       | `bookings.confirm`                                                                                                                    |
+| `POST /v1/bookings/{id}/dispute`             | Client or worker                                                     | 2 Verified       | `disputes.raise`                                                                                                                      |
+| `POST /v1/bookings/{id}/review`              | Client or worker                                                     | 2 Verified       | `reviews.create`                                                                                                                      |
+| `POST /v1/me/payout-account`                 | Worker                                                               | 2 Verified       | `payout_account.manage`                                                                                                               |
+| `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
+| `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
+| `POST /v1/reports`                           | Client or worker                                                     | 1 Registered     | `reports.create`                                                                                                                      |
+| `GET /v1/me`                                 | Any signed-in user, admins and users with no type yet included       | 1 Registered     | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
+| `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
+| `PATCH /v1/me`                               | Client or worker. A user with no type yet may save their details     | 1 Registered     | `account.manage`                                                                                                                      |
+| `PUT /v1/me/photo`                           | Client or worker. A user with no type yet may upload their photo     | 1 Registered     | `account.manage` on the caller's own account                                                                                          |
+| `GET /v1/admin/users/{id}`                   | Admin                                                                | Support          | `admin.users.view`                                                                                                                    |
+| `PUT /v1/admin/users/{id}/admin-level`       | Admin                                                                | Super admin      | `admin.levels.assign`                                                                                                                 |
+| `POST /v1/admin/reports/{id}/decision`       | Admin                                                                | Moderator        | `admin.reports.decide`                                                                                                                |
+| `GET /v1/admin/audit-log`                    | Admin                                                                | Super admin      | `admin.audit.view`                                                                                                                    |
+| `POST /v1/admin/verifications/{id}/decision` | Admin                                                                | Moderator        | `admin.verifications.decide`                                                                                                          |
+| `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
+| `POST /v1/admin/jobs/{id}/decision`          | Admin                                                                | Moderator        | `admin.jobs.decide`                                                                                                                   |
+| `POST /v1/admin/disputes/{id}/resolve`       | Admin                                                                | Finance          | `admin.disputes.resolve`                                                                                                              |
+| `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |
+| `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
+| `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
+| `POST /v1/tasks/expire-unpaid`               | Scheduler                                                            | Service identity | None                                                                                                                                  |
+| `POST /v1/tasks/auto-release`                | Scheduler                                                            | Service identity | None                                                                                                                                  |
+| `POST /v1/tasks/close-review-windows`        | Scheduler                                                            | Service identity | None                                                                                                                                  |
+| `POST /v1/tasks/reconcile`                   | Scheduler                                                            | Service identity | None                                                                                                                                  |
 
 A super admin passes every admin check. The payout itself has no endpoint: the API sends it once the worker reaches level 3.
 
@@ -470,29 +488,31 @@ A super admin passes every admin check. The payout itself has no endpoint: the A
 
 The table lists 21 API error codes. For a 409, show the reason so the user can see what needs to change before trying again.
 
-| Code | Status | When it happens |
-| --- | --- | --- |
-| `unauthenticated` | 401 | The token is missing or expired |
-| `forbidden` | 403 | The job, application or booking belongs to someone else |
-| `id_not_verified` | 403 | The user has not passed the ID check that the action needs |
-| `blocked` | 403 | One of the two users has blocked the other |
-| `account_suspended` | 403 | The account is suspended |
-| `not_found` | 404 | The record does not exist, or the user may not see it |
-| `validation_failed` | 422 | A field is missing or invalid. `details` names the field |
-| `requirement_missing` | 422 | The category needs a certificate the worker has not had approved |
-| `already_applied` | 409 | The worker has already applied to this job |
-| `applications_closed` | 409 | Applications are paused. FR-09 will also use this when the applicant cap is reached |
-| `offering_missing` | 409 | The worker has no active offering in the job category |
-| `job_not_open` | 409 | The job status or an existing booking prevents the operation |
-| `invalid_state` | 409 | The booking is not in the status this action needs |
-| `idempotency_conflict` | 409 | The same retry key was sent with a different request |
-| `invalid_pin` | 401 | The one-time PIN is wrong or expired |
-| `pin_resend_too_soon` | 429 | A PIN was sent to this number a moment ago. `details.retry_after_seconds` says how long to wait |
-| `too_many_attempts` | 429 | Too many wrong PINs for this number. Request a new PIN |
-| `sign_in_unavailable` | 503 | No sign-in provider is wired in this environment |
-| `jobs_unavailable` | 503 | No job store is wired in this environment |
-| `rate_limited` | 429 | Too many requests. The response says when to try again |
-| permission_denied | 403 | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
+| Code                           | Status   | When it happens                                                                                                                    |
+| ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `unauthenticated`              | 401      | The token is missing or expired                                                                                                    |
+| `forbidden`                    | 403      | The job, application or booking belongs to someone else                                                                            |
+| `id_not_verified`              | 403      | The user has not passed the ID check that the action needs                                                                         |
+| `blocked`                      | 403      | One of the two users has blocked the other                                                                                         |
+| `account_suspended`            | 403      | The account is suspended                                                                                                           |
+| `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
+| `validation_failed`            | 422      | A field is missing or invalid. `details` names the field                                                                           |
+| `requirement_missing`          | 422      | The category needs a certificate the worker has not had approved                                                                   |
+| `already_applied`              | 409      | The worker has already applied to this job                                                                                         |
+| `applications_closed`          | 409      | Applications are paused. FR-09 will also use this when the applicant cap is reached                                                |
+| `offering_missing`             | 409      | The worker has no active offering in the job category                                                                              |
+| `job_not_open`                 | 409      | The job status or an existing booking prevents the operation                                                                       |
+| `invalid_state`                | 409      | The job, application or booking state prevents this action                                                                         |
+| `idempotency_conflict`         | 409      | The same retry key was sent with a different request                                                                               |
+| `invalid_pin`                  | 401      | The one-time PIN is wrong or expired                                                                                               |
+| `pin_resend_too_soon`          | 429      | A PIN was sent to this number a moment ago. `details.retry_after_seconds` says how long to wait                                    |
+| `too_many_attempts`            | 429      | Too many wrong PINs for this number. Request a new PIN                                                                             |
+| `sign_in_unavailable`          | 503      | No sign-in provider is wired in this environment                                                                                   |
+| `jobs_unavailable`             | 503      | No job store is wired in this environment                                                                                          |
+| `bookings_unavailable`         | 503      | No booking store or payment provider is wired in this environment                                                                  |
+| `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or webhook verification has no configured provider (503)                                           |
+| `rate_limited`                 | 429      | Too many requests. The response says when to try again                                                                             |
+| permission_denied              | 403      | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 
 A failed card payment is not an API error. The provider's page shows it, and the booking lapses when its payment window ends.
 

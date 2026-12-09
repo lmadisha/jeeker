@@ -820,6 +820,13 @@ CREATE INDEX bookings_client ON public.bookings USING btree (client_id, status);
 
 
 --
+-- Name: bookings_one_live_per_job; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX bookings_one_live_per_job ON public.bookings USING btree (job_id) WHERE (status <> ALL (ARRAY['cancelled'::public.booking_status, 'refunded'::public.booking_status]));
+
+
+--
 -- Name: bookings_worker; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1298,4 +1305,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261208133429'),
     ('20261208233000'),
     ('20261209072642'),
-    ('20261209111028');
+    ('20261209111028'),
+    ('20261209121503');
