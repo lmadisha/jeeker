@@ -57,3 +57,24 @@ export const MAX_JOB_PRICE_CENTS = 100_000_000_000;
 
 /** UI ceiling for the job workers stepper, matching PostgreSQL's signed integer range. */
 export const JOB_WORKERS_STEPPER_MAX = 2_147_483_647;
+
+/** Cancellation policy (docs/cancellation-policy.md). Refund percentages apply to everything the client paid. */
+export const CANCELLATION = {
+  /** Full refund within this many minutes of paying. */
+  graceMinutes: 10,
+  /** Full refund when cancelled more than this many hours before the start. */
+  fullRefundHours: 24,
+  /** Refund percent between fullRefundHours and lateHours before the start. */
+  partialRefundPercent: 75,
+  /** Hours before the start at which the late refund applies. */
+  lateHours: 2,
+  /** Refund percent under lateHours before the start, or when the client is not there. */
+  lateRefundPercent: 50,
+} as const;
+
+/** Fills a cancellation summary template's {placeholders} from CANCELLATION. */
+export function cancellationSummary(template: string): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in CANCELLATION ? String(CANCELLATION[key as keyof typeof CANCELLATION]) : match,
+  );
+}

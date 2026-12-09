@@ -1,6 +1,15 @@
 begin;
-select plan(38);
+select plan(41);
 \ir core_access_fixture.sql
+
+select has_index('public', 'bookings', 'bookings_one_live_per_job', 'one-live-booking index exists');
+
+insert into offerings (id, worker_id, category_id, base_location)
+values (md5('stranger-offering')::uuid, md5('stranger')::uuid, md5('category')::uuid,
+        'SRID=4326;POINT(18.42 -33.92)');
+insert into applications (id, job_id, worker_id, offering_id)
+values (md5('open-job-second-application')::uuid, md5('open-job')::uuid,
+        md5('stranger')::uuid, md5('stranger-offering')::uuid);
 
 set local role jeeker_app;
 
@@ -130,6 +139,13 @@ select lives_ok(
   'the hiring client can insert an unpaid booking'
 );
 
+select throws_ok(
+  $$ insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+     values (md5('open-job')::uuid, md5('open-job-second-application')::uuid, md5('client')::uuid,
+             md5('stranger')::uuid, 10000, 1500, 'ZAR', now()) $$,
+  '23505', null, 'a second pending applicant cannot be hired while the first booking is live'
+);
+
 -- UPDATE
 select throws_ok(
   $$ update bookings set expires_at = now() where id = md5('open-job-booking')::uuid $$,
@@ -233,6 +249,17 @@ select throws_ok(
 select isnt_empty(
   $$ update bookings set status = 'cancelled' where id = md5('cancel-job-booking')::uuid returning id $$,
   'the worker can cancel a funded booking'
+);
+
+set local role jeeker_system;
+update bookings set status = 'cancelled' where id = md5('open-job-booking')::uuid;
+set local role jeeker_app;
+select set_config('app.user_id', md5('client')::uuid::text, true);
+select lives_ok(
+  $$ insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+     values (md5('open-job')::uuid, md5('open-job-second-application')::uuid, md5('client')::uuid,
+             md5('stranger')::uuid, 10000, 1500, 'ZAR', now()) $$,
+  'the client can hire a different pending applicant after cancellation'
 );
 
 select * from finish();

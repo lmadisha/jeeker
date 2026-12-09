@@ -8,6 +8,19 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — One live hire per job (#91)
+
+A job can have one live booking at a time. The database enforces the limit
+when two hires happen together, including while one is awaiting payment.
+Cancelling or refunding a booking frees the job to hire another eligible
+applicant. The current flow supports a single hire even when the job lists
+more than one worker.
+
+The hire creates an unpaid booking before opening checkout. If checkout is
+unavailable, the booking still holds the slot and the application remains
+pending. The founder deferred choosing the payment window to #92 and #93.
+Until then, the booking has no expiry timestamp at hire.
+
 ## 2026-12-09 — One charge and payout per booking (#94)
 
 The ledger previously allowed multiple holds, releases and fees for one booking
@@ -40,6 +53,7 @@ Google Cloud bills for stored bytes, requests and data transfer. Replaced
 and orphaned files continue to count towards storage use. The product owner
 will decide whether to grant delete access or add a bucket lifecycle rule.
 Until then, those files are kept.
+
 ## 2026-12-09 — Local phone numbers at sign-in (#210)
 
 S-02 now lets people choose from every country and territory in the phone
@@ -49,6 +63,7 @@ prepare it for the existing sign-in endpoint. The dependency supplies the
 country rules, and the language file supplies the country names. New countries
 in the metadata need a matching translation before the dependency update passes
 the tests.
+
 ## 2026-12-09 — Clients can review applicants in a compact list (#82)
 
 The applicant count now opens a list on web and mobile. Verified clients can see who applied to their own job, the relevant offering details and the note the worker sent. First names let clients tell cards apart while surnames, phone numbers and photos stay private. The list starts with the oldest application and omits withdrawals. It uses the existing application records and access policies. Swipe, shortlist, ranking, profile links and hiring follow in their respective issues listed in the C-04 screen description.
@@ -260,6 +275,7 @@ need no font downloads. Issue #51.
 **Open:** the designs have not been tested on an entry-level Android phone. Bricolage Grotesque's coverage for languages after English is unchecked. Stitch generation timed out for most screens on 15 Nov, so only Welcome, Confirm hire and For you (mobile) were checked there. Owner: founder. Default in force: the canvas designs are the reference.
 
 ---
+
 ## 2026-11-15 — Staging, production and versioned releases
 
 **Had:** `develop` and `main` only. A hotfix could go straight to `main`. No record of what shipped.

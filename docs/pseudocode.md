@@ -4,11 +4,11 @@
 
 A job is the listing and a booking is one hire on it, so a job that needs three waiters has three bookings. All of this logic runs in the API, never on the phone.
 
-| Record | Statuses |
-| --- | --- |
-| Job | IN_REVIEW, OPEN, FILLED, COMPLETED, CANCELLED, EXPIRED |
-| Application | PENDING, HIRED, REJECTED, WITHDRAWN |
-| Booking | AWAITING_PAYMENT, FUNDED, MARKED_DONE, COMPLETED, DISPUTED, REFUNDED, CANCELLED |
+| Record      | Statuses                                                                        |
+| ----------- | ------------------------------------------------------------------------------- |
+| Job         | IN_REVIEW, OPEN, FILLED, COMPLETED, CANCELLED, EXPIRED                          |
+| Application | PENDING, HIRED, REJECTED, WITHDRAWN                                             |
+| Booking     | AWAITING_PAYMENT, FUNDED, MARKED_DONE, COMPLETED, DISPUTED, REFUNDED, CANCELLED |
 
 ```
 function postJob(clientId, input):
@@ -53,27 +53,29 @@ The application stores no CV. The client's applicant list is built from each wor
 A hire becomes real only when the payment provider confirms the money, not when the client taps Hire. The app is never trusted to say that a payment succeeded.
 
 ```
-function hireWorker(clientId, applicationId):
-    application = applications.get(applicationId)
-    job = jobs.get(application.jobId)
-    require job.clientId == clientId
-    require job.status == OPEN
-    require application.status == PENDING
-    require bookings.countActive(job.id) < job.workersNeeded
+function hireWorker(client, applicationId):
+    require can(client, BOOKINGS_HIRE)
+    booking = transactionAs(client.id):
+        application, job = loadVisibleApplicationAndJob(applicationId)
+        require job.clientId == client.id
+        require job.status == OPEN
+        require application.status == PENDING
 
-    fee = round(job.price * PLATFORM_FEE_RATE)
-    booking = bookings.create({
-        jobId: job.id, clientId, workerId: application.workerId,
-        price: job.price, fee,
-        status: AWAITING_PAYMENT,
-        expiresAt: now + PAYMENT_WINDOW })
+        fee = feeCents(job.priceCents)
+        insert booking with job, application, parties, price, fee, currency and original start
+            status = AWAITING_PAYMENT, expiresAt = null
+            // The unique index rejects a second live booking for the job.
+        return booking
 
     checkout = await paymentProvider.createCheckout({
-        amount: { cents: job.price + fee, currency: job.currency },
+        amount: { cents: booking.priceCents + booking.feeCents, currency: booking.currency },
         reference: booking.id,
-        idempotencyKey: "checkout-" + booking.id })
-    return checkout.url                                // the client pays on the provider's page
+        idempotencyKey: "checkout:" + booking.id })
+    return { booking, checkoutUrl: checkout.url }
 ```
+
+If checkout fails, the API returns 502 and the booking remains unpaid. The application
+stays pending until verified funding. See the [hire contract](api.md#hiring-payment-and-completion).
 
 Issue #54 implements the HTTP verification step described in the
 [payment webhook contract](api.md#payment-webhook). The booking and ledger

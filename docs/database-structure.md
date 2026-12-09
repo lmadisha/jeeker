@@ -7,14 +7,14 @@ definitions themselves are described in `docs/database.md`.
 
 ## What portable means here
 
-| Choice | Reason |
-| --- | --- |
-| PostgreSQL, version 15 or newer | Offered as a managed service by both AWS and GCP |
-| Plain SQL migrations | No framework or vendor format to convert later |
-| Migrator connection in `DATABASE_URL` | Local policy tests use a separate admin connection |
+| Choice                                 | Reason                                                               |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| PostgreSQL, version 15 or newer        | Offered as a managed service by both AWS and GCP                     |
+| Plain SQL migrations                   | No framework or vendor format to convert later                       |
+| Migrator connection in `DATABASE_URL`  | Local policy tests use a separate admin connection                   |
 | Only two extensions: PostGIS and pgTAP | Both are available on RDS and Cloud SQL. pgTAP is used in tests only |
-| No vendor schemas or functions | No `auth.uid()`, no storage or realtime tables, no provider roles |
-| Four database roles defined by us | `jeeker_migrator`, `jeeker_app`, `jeeker_system`, `jeeker_readonly` |
+| No vendor schemas or functions         | No `auth.uid()`, no storage or realtime tables, no provider roles    |
+| Four database roles defined by us      | `jeeker_migrator`, `jeeker_app`, `jeeker_system`, `jeeker_readonly`  |
 
 The migration runner is `dbmate`, a single program that reads plain SQL files
 and works with any PostgreSQL. It can be swapped for another runner without
@@ -69,13 +69,13 @@ switching to work that lacks it.
 
 ## Each folder's job
 
-| Folder | Answers | Edited by |
-| --- | --- | --- |
-| `migrations/` | What steps build the database, in order? | People. This is where you make a change |
-| `schema/schema.sql` | What does the database look like now? | The tool, after every migration |
-| `seeds/` | What data does a fresh local database need? | People |
-| `tests/` | Do the constraints and access rules hold? | People |
-| `roles/` | Who may connect, and with what rights? | People, rarely |
+| Folder              | Answers                                     | Edited by                               |
+| ------------------- | ------------------------------------------- | --------------------------------------- |
+| `migrations/`       | What steps build the database, in order?    | People. This is where you make a change |
+| `schema/schema.sql` | What does the database look like now?       | The tool, after every migration         |
+| `seeds/`            | What data does a fresh local database need? | People                                  |
+| `tests/`            | Do the constraints and access rules hold?   | People                                  |
+| `roles/`            | Who may connect, and with what rights?      | People, rarely                          |
 
 Read `schema/schema.sql` to understand the database. Never read the whole
 migrations folder to work out what a table looks like.
@@ -172,14 +172,14 @@ comments, then checks rollback and reapply before running pgTAP.
 
 ## Naming
 
-| Thing | Convention | Example |
-| --- | --- | --- |
-| Migration | `<YYYYMMDDHHMMSS>_<verb>_<object>.sql` | `20261116090500_create_users.sql` |
-| Verbs | create, add, alter, drop, seed, backfill | `add_shortlisted_to_applications` |
-| Tables | snake_case, plural | `ledger_entries` |
-| Index | `<table>_<columns or purpose>` | `bookings_auto_release` |
-| Policy | `<table>_api_<action>` | `bookings_api_select` |
-| Test file | `<table>_<what>.test.sql` | `bookings_access.test.sql` |
+| Thing     | Convention                               | Example                           |
+| --------- | ---------------------------------------- | --------------------------------- |
+| Migration | `<YYYYMMDDHHMMSS>_<verb>_<object>.sql`   | `20261116090500_create_users.sql` |
+| Verbs     | create, add, alter, drop, seed, backfill | `add_shortlisted_to_applications` |
+| Tables    | snake_case, plural                       | `ledger_entries`                  |
+| Index     | `<table>_<columns or purpose>`           | `bookings_auto_release`           |
+| Policy    | `<table>_api_<action>`                   | `bookings_api_select`             |
+| Test file | `<table>_<what>.test.sql`                | `bookings_access.test.sql`        |
 
 ## Access rules without a vendor
 
@@ -247,23 +247,26 @@ The policy tests create synthetic fixtures before switching roles with
 policy. Role tests also check scope and context reset on a reused connection.
 Fixture transactions roll back at the end of each test file.
 
+The booking access tests also cover the one-live-booking index and hiring a
+different pending applicant after cancellation. See the [booking indexes](database.md#indexes).
+
 ## The first migrations, in order
 
 Issue #48 creates the schema needed through sprint 4. Issue #49 adds the core
 access policies. Later migrations add tables as their features need them.
 
-| Order | Migration | Sprint | Contains |
-| --- | --- | --- | --- |
-| 1 | `create_extensions` | 0 | Checks PostGIS is present. Each enum is created in the migration of the table that uses it |
-| 2 | `create_core_schema` | 1–4 | `users`, `categories`, `offerings`, `jobs`, `applications`, `bookings`, `ledger_entries` |
-| 3 | `add_core_access_policies` | 0 | Runtime grants, core RLS and ledger mutation guards |
-| 4 | `seed_launch_categories` | 2 | The launch categories |
-| 5 | `add_offering_media` | 5 | `offering_media` |
-| 6 | `create_messages_and_device_tokens` | 6 | `messages`, `device_tokens` |
-| 7 | `create_reviews_and_disputes` | 7 | `reviews`, `disputes` |
-| 8 | `create_id_verifications` | 8 | `id_verifications` |
-| 9 | `create_certificates` | 8 | `category_requirements` when certificates need it, and `certificates` |
-| 10 | `create_blocks_reports_and_audit_log` | 8 | `blocks`, `reports`, `audit_log` |
+| Order | Migration                             | Sprint | Contains                                                                                   |
+| ----- | ------------------------------------- | ------ | ------------------------------------------------------------------------------------------ |
+| 1     | `create_extensions`                   | 0      | Checks PostGIS is present. Each enum is created in the migration of the table that uses it |
+| 2     | `create_core_schema`                  | 1–4    | `users`, `categories`, `offerings`, `jobs`, `applications`, `bookings`, `ledger_entries`   |
+| 3     | `add_core_access_policies`            | 0      | Runtime grants, core RLS and ledger mutation guards                                        |
+| 4     | `seed_launch_categories`              | 2      | The launch categories                                                                      |
+| 5     | `add_offering_media`                  | 5      | `offering_media`                                                                           |
+| 6     | `create_messages_and_device_tokens`   | 6      | `messages`, `device_tokens`                                                                |
+| 7     | `create_reviews_and_disputes`         | 7      | `reviews`, `disputes`                                                                      |
+| 8     | `create_id_verifications`             | 8      | `id_verifications`                                                                         |
+| 9     | `create_certificates`                 | 8      | `category_requirements` when certificates need it, and `certificates`                      |
+| 10    | `create_blocks_reports_and_audit_log` | 8      | `blocks`, `reports`, `audit_log`                                                           |
 
 PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every

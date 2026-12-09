@@ -12,14 +12,14 @@ An ERD of the 12 core tables is in the Claude Doc. One user has many offerings a
 
 Six rules apply to every table, so the SQL below does not repeat the reasons.
 
-| Topic | Rule |
-| --- | --- |
-| Keys | Every primary key is a `uuid` with its own default. `users.id` is Jeeker's own id, and the sign-in provider's identifier is kept separately |
-| Money | Whole cents in a `bigint` plus a three-letter currency code. No decimals or floats anywhere |
-| Time | `timestamptz`, stored in UTC |
-| Location | A PostGIS `geography` point, which makes distance filters a single indexed query |
-| Status | A Postgres enum per record, with the same values as the pseudocode |
-| Derived numbers | `jobs_completed`, `rating_avg` and `cancellations` are recalculated by the API and never typed by a user |
+| Topic           | Rule                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keys            | Every primary key is a `uuid` with its own default. `users.id` is Jeeker's own id, and the sign-in provider's identifier is kept separately |
+| Money           | Whole cents in a `bigint` plus a three-letter currency code. No decimals or floats anywhere                                                 |
+| Time            | `timestamptz`, stored in UTC                                                                                                                |
+| Location        | A PostGIS `geography` point, which makes distance filters a single indexed query                                                            |
+| Status          | A Postgres enum per record, with the same values as the pseudocode                                                                          |
+| Derived numbers | `jobs_completed`, `rating_avg` and `cancellations` are recalculated by the API and never typed by a user                                    |
 
 Each enum is created in the migration of the first table that uses it. They are listed together here for reference.
 
@@ -307,16 +307,17 @@ create table audit_log (                           -- every admin and money acti
 
 Nine indexes cover the queries the app runs constantly. The unique constraints in the tables above already index their own columns.
 
-| Index | Query it serves |
-| --- | --- |
-| `jobs_open_location` | Open jobs near a worker |
-| `jobs_open_category` | Open jobs in a category, soonest first |
-| `offerings_location` | Workers near a new job, for alerts and matching |
-| `applications_job` | A client's applicant list |
-| `bookings_client`, `bookings_worker` | Each side's list of bookings |
-| `bookings_auto_release` | The hourly automatic release |
-| `messages_thread` | A chat thread in order |
-| `reviews_subject` | A worker's published reviews in one category |
+| Index                                | Query it serves                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| `jobs_open_location`                 | Open jobs near a worker                                                |
+| `jobs_open_category`                 | Open jobs in a category, soonest first                                 |
+| `offerings_location`                 | Workers near a new job, for alerts and matching                        |
+| `applications_job`                   | A client's applicant list                                              |
+| `bookings_client`, `bookings_worker` | Each side's list of bookings                                           |
+| `bookings_auto_release`              | The hourly automatic release                                           |
+| `bookings_one_live_per_job`          | One booking per job while its status is neither cancelled nor refunded |
+| `messages_thread`                    | A chat thread in order                                                 |
+| `reviews_subject`                    | A worker's published reviews in one category                           |
 
 ```sql
 create index jobs_open_location    on jobs using gist (location) where status = 'open';
@@ -326,6 +327,7 @@ create index applications_job      on applications (job_id, status);
 create index bookings_client       on bookings (client_id, status);
 create index bookings_worker       on bookings (worker_id, status);
 create index bookings_auto_release on bookings (auto_release_at) where status = 'marked_done';
+create unique index bookings_one_live_per_job on bookings (job_id) where status not in ('cancelled', 'refunded');
 create index messages_thread       on messages (application_id, created_at);
 create index reviews_subject       on reviews (subject_id, category_id) where visible;
 ```
@@ -343,15 +345,15 @@ retains its existing behavior on `offerings` and `jobs`. The migrator owns the
 tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 [Database context and test setup](database-structure.md#access-rules-without-a-vendor)
 
-| Core table | Row access through the API |
-| --- | --- |
-| `users` | Active actors can look up profiles. Suspended actors can read their own account. Column grants exclude `date_of_birth` and `payout_recipient` for all API contexts. The owner reads those two fields via `current_user_private_fields()`. System code reads those fields for a specified account via `user_private_fields(p_user_id)`. Only system code can provision accounts or update birth dates, countries and payout tokens. Moderators and super admins can verify or suspend other accounts. Super admins can assign other accounts' admin levels. |
-| `categories` | The API and readonly roles can read the reference catalogue. |
-| `offerings` | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics. |
-| `jobs` | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review. System code controls all remaining status transitions, including filling and completing jobs. Price, currency and start time are fixed once any booking exists. |
-| `applications` | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status. |
-| `bookings` | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price and currency. The API computes and validates `fee_cents` using the configured fee rate. `jeeker_system` can read bookings and update their state and deadline columns. |
-| `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries. |
+| Core table       | Row access through the API                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`          | Active actors can look up profiles. Suspended actors can read their own account. Column grants exclude `date_of_birth` and `payout_recipient` for all API contexts. The owner reads those two fields via `current_user_private_fields()`. System code reads those fields for a specified account via `user_private_fields(p_user_id)`. Only system code can provision accounts or update birth dates, countries and payout tokens. Moderators and super admins can verify or suspend other accounts. Super admins can assign other accounts' admin levels. |
+| `categories`     | The API and readonly roles can read the reference catalogue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `offerings`      | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics.                                                                                                                                                                                                                                                                                                                      |
+| `jobs`           | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review. System code controls all remaining status transitions, including filling and completing jobs. Price, currency and start time are fixed once any booking exists.                            |
+| `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                       |
+| `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price and currency. The API computes and validates `fee_cents` using the configured fee rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                             |
+| `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                        |
 
 On a booking, the worker can mark it done after the job has started and must
 set `marked_done_at` to `now()`, the transaction timestamp. The client can

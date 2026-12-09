@@ -8,8 +8,17 @@ import type { StorageAdapter } from './adapters/storage';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
-import { createAuthRoutes, handleGetMe, handlePatchMe, handlePostRoles, type MeDeps } from './accounts/routes';
+import {
+  createAuthRoutes,
+  handleGetMe,
+  handlePatchMe,
+  handlePostRoles,
+  type MeDeps,
+} from './accounts/routes';
 import type { UserRepository } from './accounts/user.repository';
+import type { BookingRepository } from './bookings/booking.repository';
+import { BookingService } from './bookings/booking.service';
+import { createBookingRoutes } from './bookings/routes';
 import type { JobRepository } from './jobs/job.repository';
 import { JobService } from './jobs/job.service';
 import { createJobRoutes } from './jobs/routes';
@@ -28,7 +37,12 @@ async function handlePaymentWebhook(
   }
 
   if (!paymentProvider) {
-    sendError(response, 503, 'payment_provider_unavailable', 'Payment webhook verification is unavailable.');
+    sendError(
+      response,
+      503,
+      'payment_provider_unavailable',
+      'Payment webhook verification is unavailable.',
+    );
     return;
   }
 
@@ -39,7 +53,12 @@ async function handlePaymentWebhook(
     size += chunk.length;
     if (size > MAX_WEBHOOK_BYTES) {
       response.setHeader('Connection', 'close');
-      sendError(response, 413, 'payload_too_large', 'Payment webhook bodies must be at most 1 MiB.');
+      sendError(
+        response,
+        413,
+        'payload_too_large',
+        'Payment webhook bodies must be at most 1 MiB.',
+      );
       return;
     }
     chunks.push(chunk);
@@ -47,7 +66,12 @@ async function handlePaymentWebhook(
 
   const result = await paymentProvider.verifyMessage(Buffer.concat(chunks, size), request.headers);
   if (!result.ok) {
-    sendError(response, 400, 'invalid_payment_webhook', 'The payment webhook could not be verified.');
+    sendError(
+      response,
+      400,
+      'invalid_payment_webhook',
+      'The payment webhook could not be verified.',
+    );
     return;
   }
 
@@ -60,19 +84,38 @@ export interface ApiServerOptions {
   storage?: StorageAdapter;
   users?: UserRepository;
   jobs?: JobRepository;
+  bookings?: BookingRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Clock for the PIN resend wait. Tests only. */
   now?: () => number;
 }
 
-export function createApiHandler({ paymentProvider, auth, storage, users, jobs, allowedOrigin, now }: ApiServerOptions = {}) {
+export function createApiHandler({
+  paymentProvider,
+  auth,
+  storage,
+  users,
+  jobs,
+  bookings,
+  allowedOrigin,
+  now,
+}: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
   const replays: MeDeps['replays'] = new Map();
   const service = new AccountService(users, auth, now);
   const authRoutes = createAuthRoutes({ service });
   const uploadPhoto = createPhotoRoute({ service, storage });
-  const jobRoutes = createJobRoutes({ accounts: service, jobs: new JobService(jobs), storage, now });
+  const jobRoutes = createJobRoutes({
+    accounts: service,
+    jobs: new JobService(jobs),
+    storage,
+    now,
+  });
+  const hire = createBookingRoutes({
+    accounts: service,
+    bookings: new BookingService(bookings, paymentProvider),
+  });
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
@@ -116,8 +159,14 @@ export function createApiHandler({ paymentProvider, auth, storage, users, jobs, 
         sendError(response, 405, 'method_not_allowed', 'Use GET or PATCH for /v1/me.');
         return;
       }
-      void (patch ? handlePatchMe : handleGetMe)(request, response, { service, replays, now, storage }).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the account.');
+      void (patch ? handlePatchMe : handleGetMe)(request, response, {
+        service,
+        replays,
+        now,
+        storage,
+      }).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not load the account.');
       });
       return;
     }
@@ -129,7 +178,8 @@ export function createApiHandler({ paymentProvider, auth, storage, users, jobs, 
         return;
       }
       void uploadPhoto(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
       });
       return;
     }
@@ -141,27 +191,61 @@ export function createApiHandler({ paymentProvider, auth, storage, users, jobs, 
         return;
       }
       void handlePostRoles(request, response, { service, replays }).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not change the account.');
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not change the account.');
+      });
+      return;
+    }
+
+    const hireId = path?.match(/^\/v1\/applications\/([^/]+)\/hire$/)?.[1];
+    if (hireId !== undefined) {
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        sendError(response, 405, 'method_not_allowed', 'Use POST to hire an applicant.');
+        return;
+      }
+      void hire(request, response, hireId).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not hire this applicant.');
       });
       return;
     }
 
     const openJobId = path?.match(/^\/v1\/jobs\/open\/([^/]+)$/)?.[1];
-    const openJobsPath = path === '/v1/jobs/open' || (openJobId !== undefined && openJobId !== 'applicants');
-    const jobMatch = openJobsPath ? undefined : path?.match(/^\/v1\/jobs\/([^/]+)(?:\/(cancel|applications|applicants))?$/);
+    const openJobsPath =
+      path === '/v1/jobs/open' || (openJobId !== undefined && openJobId !== 'applicants');
+    const jobMatch = openJobsPath
+      ? undefined
+      : path?.match(/^\/v1\/jobs\/([^/]+)(?:\/(cancel|applications|applicants))?$/);
     const jobsPath = path === '/v1/jobs';
     if (path === '/v1/categories' || jobsPath || openJobsPath || jobMatch) {
       const action = jobMatch?.[2];
       const methods = jobMatch
-        ? (action === 'applicants' ? ['GET'] : action ? ['POST'] : ['GET', 'PATCH'])
-        : jobsPath ? ['GET', 'POST'] : ['GET'];
+        ? action === 'applicants'
+          ? ['GET']
+          : action
+            ? ['POST']
+            : ['GET', 'PATCH']
+        : jobsPath
+          ? ['GET', 'POST']
+          : ['GET'];
       if (!methods.includes(request.method ?? '')) {
         response.setHeader('Allow', methods.join(', '));
-        sendError(response, 405, 'method_not_allowed', 'This method is unavailable for this endpoint.');
+        sendError(
+          response,
+          405,
+          'method_not_allowed',
+          'This method is unavailable for this endpoint.',
+        );
         return;
       }
-      const route = openJobsPath ? jobRoutes.browse : jobsPath
-        ? (request.method === 'GET' ? jobRoutes.list : jobRoutes.post) : jobRoutes.categories;
+      const route = openJobsPath
+        ? jobRoutes.browse
+        : jobsPath
+          ? request.method === 'GET'
+            ? jobRoutes.list
+            : jobRoutes.post
+          : jobRoutes.categories;
       const pending = jobMatch
         ? action === 'applicants'
           ? jobRoutes.applicants(request, response, jobMatch[1]!)

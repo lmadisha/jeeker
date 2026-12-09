@@ -7,6 +7,8 @@ The running developer log is `CHANGELOG.md`.
 ## [Unreleased]
 
 ### What's new
+
+- From the applicant list, clients can review the job price, fee and total before opening checkout (#91).
 - Each booking's payment record accepts one charge, one payout and one fee entry, plus any number of refunds, and a retried entry is not recorded twice. Totals are not yet checked against the amount held (#207) (#94).
 - When reviewing applicants for your job, you can see their profile photos or an initial if a photo is unavailable (#211).
 - Add or replace your profile photo from basic details on web or mobile (#211).
@@ -19,6 +21,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- The hire endpoint commits one live booking per job before calling the payment provider. The payment deadline stays unset until the payment-window work (#91).
 - Migration `20261209111028_add_ledger_entry_limits.sql` adds a booking lookup index and unique per-booking hold, release and fee entries. The API ledger repository uses a dedicated `jeeker_system` pool and distinguishes identical retries from conflicts (#94).
 - `GET /v1/jobs/{id}/applicants` includes a short-lived signed photo URL when available and keeps the response uncached (#211).
 - `PUT /v1/me/photo` uploads to private Google Cloud Storage. `GET /v1/me` returns a signed read URL (#211).
@@ -52,9 +56,11 @@ The running developer log is `CHANGELOG.md`.
 ## [0.1.0] - 2026-12-08
 
 ### What's new
+
 - No app yet. This release is the plan: what Jeeker does, how it looks on phone and web, and how the team builds and ships it.
 
 ### Technical changes
+
 - Monorepo scaffold, agent rules, Claude Code config, local database setup and product docs (#2).
 - Design v2: one token set, page designs for mobile, web and admin, logo loading and error animations (#167).
 - Branch model `develop` -> `staging` -> `main`, hooks on all four protected branches, release tags from `VERSION`.
