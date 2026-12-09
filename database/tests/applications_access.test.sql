@@ -107,7 +107,7 @@ select isnt_empty(
   $$ update applications set status = 'rejected' where job_id = md5('fresh-job')::uuid returning id $$,
   'a client can reject a pending applicant'
 );
-select set_config('app.user_id', '', true), set_config('app.system', 'on', true);
+set local role jeeker_system;
 select isnt_empty(
   $$ update applications set status = 'hired' where id = md5('funded-job-application')::uuid returning id $$,
   'system can record a hire after funding'

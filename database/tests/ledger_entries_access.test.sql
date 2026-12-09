@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(13);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -65,6 +65,18 @@ select throws_ok(
 );
 set local app.system = 'on';
 set local app.user_id = '';
+select throws_ok(
+  $$ insert into ledger_entries (booking_id, type, amount_cents, currency)
+     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR') $$,
+  '42501', null, 'app system context cannot append a ledger entry'
+);
+select is_empty(
+  $$ select 1 from ledger_entries where id = md5('hold')::uuid $$,
+  'app system context cannot read the ledger'
+);
+
+set local role jeeker_system;
+set local app.system = 'off';
 select lives_ok(
   $$ insert into ledger_entries (booking_id, type, amount_cents, currency)
      values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR') $$,

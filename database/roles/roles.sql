@@ -1,4 +1,4 @@
--- Creates the three database roles and the PostGIS extension.
+-- Creates the four database roles and the PostGIS extension.
 -- Run once per database, as the provider's admin user.
 -- The passwords below are for local development only. In AWS or GCP, create the
 -- roles with real secrets from the secret manager and do not run this file as is.
@@ -11,6 +11,9 @@ begin
   if not exists (select from pg_roles where rolname = 'jeeker_app') then
     create role jeeker_app login password 'dev_only_change_me';
   end if;
+  if not exists (select from pg_roles where rolname = 'jeeker_system') then
+    create role jeeker_system login password 'dev_only_change_me';
+  end if;
   if not exists (select from pg_roles where rolname = 'jeeker_readonly') then
     create role jeeker_readonly login password 'dev_only_change_me';
   end if;
@@ -20,10 +23,10 @@ $$;
 -- PostGIS needs the admin role on a managed service.
 create extension if not exists postgis;
 
--- The migrator owns the structure. The app and the readonly role only connect.
-grant connect on database jeeker_dev to jeeker_migrator, jeeker_app, jeeker_readonly;
+-- The migrator owns the structure. Runtime table grants are defined by migrations.
+grant connect on database jeeker_dev to jeeker_migrator, jeeker_app, jeeker_system, jeeker_readonly;
 grant usage, create on schema public to jeeker_migrator;
-grant usage on schema public to jeeker_app, jeeker_readonly;
+grant usage on schema public to jeeker_app, jeeker_system, jeeker_readonly;
 
 -- The app and the readonly role may read PostGIS functions and spatial_ref_sys.
 grant select on spatial_ref_sys to jeeker_app, jeeker_readonly;

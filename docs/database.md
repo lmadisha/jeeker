@@ -318,12 +318,13 @@ create index reviews_subject       on reviews (subject_id, category_id) where vi
 
 ## Access rules
 
-The API connects as `jeeker_app` and checks the permission matrix before each
-endpoint. It sets `app.user_id` and `app.system` only with `set_config(..., true)`
-inside the transaction that runs the queries. Only verified webhook handlers
-and scheduled-task code may set `app.system = 'on'`. Any SQL injection in the
-API gives full system access because injected SQL can set this same context.
-The migrator owns the tables and seeds the catalogue. [Permission matrix](permissions.md) ·
+The API connects as `jeeker_app` for user requests, checks the permission
+matrix before each endpoint, and sets the request context with
+`set_config(..., true)` inside the transaction. Funding and ledger writes
+require a separate database connection as `jeeker_system`. The sign-in path
+still uses `app.system` for account operations on `users`. The flag also
+retains its existing behavior on `offerings` and `jobs`. The migrator owns the
+tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 [Database context and test setup](database-structure.md#access-rules-without-a-vendor)
 
 | Core table | Row access through the API |
@@ -332,9 +333,9 @@ The migrator owns the tables and seeds the catalogue. [Permission matrix](permis
 | `categories` | The API and readonly roles can read the reference catalogue. |
 | `offerings` | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics. |
 | `jobs` | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review. System code controls all remaining status transitions, including filling and completing jobs. Price, currency and start time are fixed once any booking exists. |
-| `applications` | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired. |
-| `bookings` | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price and currency. The API computes and validates `fee_cents` using the configured fee rate. |
-| `ledger_entries` | Either party on the booking, active finance and super admins can read. System code can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries. |
+| `applications` | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status. |
+| `bookings` | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price and currency. The API computes and validates `fee_cents` using the configured fee rate. `jeeker_system` can read bookings and update their state and deadline columns. |
+| `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries. |
 
 On a booking, the worker can mark it done after the job has started and must
 set `marked_done_at` to `now()`, the transaction timestamp. The client can
@@ -343,8 +344,22 @@ confirm a marked-done booking. Either party can move a funded booking to
 the refund for a cancellation. Finance and super admins can resolve a disputed booking
 to `completed` or `refunded`. The API still performs the associated payment,
 refund, dispute and audit steps described in the pseudocode. Funding, payment
-expiry, auto-release and review deadlines, and other transitions belong to
-system code. [Booking workflows](pseudocode.md#completion-payout-and-disputes)
+expiry, auto-release and review deadlines belong to the `jeeker_system` role.
+[Booking workflows](pseudocode.md#completion-payout-and-disputes)
+
+A booking must exist before its hold is written. To move it to `funded`, the
+database requires a `hold` ledger entry for that booking with a non-null
+`provider_event_id`, the booking's currency, and an amount equal to
+`price_cents + fee_cents`, the total the client pays. Every new ledger entry
+must match the booking's currency. A booking can become funded only from
+`awaiting_payment`, so a cancelled or refunded booking cannot be funded again
+from its old hold. The checks are triggers with no role exemption: they apply
+to `jeeker_app`, `jeeker_system` and the table owner, and raise `23514`
+(`check_violation`). A superuser or the owner could still disable a trigger.
+"Verified" in the database means the hold carries a `provider_event_id`. The
+database cannot tell a real provider message from an invented one: only code
+connected as `jeeker_system` can write a hold, and that code must verify the
+message first.
 
 The readonly role has access to the core catalogue.
 

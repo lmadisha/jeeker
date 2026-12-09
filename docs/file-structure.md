@@ -249,10 +249,13 @@ packages/
 ```
 database/                        See docs/database-structure.md
 ├── migrations/                  Plain SQL, timestamped, up and down
-│   └── 20261208233000_add_job_area.sql  Optional worker-visible suburb
+│   ├── 20261208233000_add_job_area.sql  Optional worker-visible suburb
+│   └── 20261209072642_separate_system_role.sql  System grants and funding checks
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
+│   ├── system_role.test.sql     Funding, currency and role access
+│   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql
 
 docs/

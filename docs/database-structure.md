@@ -14,7 +14,7 @@ definitions themselves are described in `docs/database.md`.
 | Migrator connection in `DATABASE_URL` | Local policy tests use a separate admin connection |
 | Only two extensions: PostGIS and pgTAP | Both are available on RDS and Cloud SQL. pgTAP is used in tests only |
 | No vendor schemas or functions | No `auth.uid()`, no storage or realtime tables, no provider roles |
-| Three database roles defined by us | `jeeker_migrator`, `jeeker_app`, `jeeker_readonly` |
+| Four database roles defined by us | `jeeker_migrator`, `jeeker_app`, `jeeker_system`, `jeeker_readonly` |
 
 The migration runner is `dbmate`, a single program that reads plain SQL files
 and works with any PostgreSQL. It can be swapped for another runner without
@@ -30,6 +30,7 @@ database/
 │   ├── 20261208090000_create_core_schema.sql
 │   ├── 20261208090100_add_core_access_policies.sql
 │   ├── 20261208233000_add_job_area.sql
+│   ├── 20261209072642_separate_system_role.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -47,9 +48,11 @@ database/
 │   ├── bookings_access.test.sql
 │   ├── ledger_entries_access.test.sql
 │   ├── ledger_append_only.test.sql
+│   ├── system_role.test.sql
+│   ├── perf/current_api_actor.sql  Manual actor-query plan check
 │   └── core_access_fixture.sql  Shared synthetic policy fixtures
 └── roles/
-    └── roles.sql                Creates the three roles and their grants
+    └── roles.sql                Creates the four roles and their connection grants
 ```
 
 At the repo root, `docker-compose.yml` starts a local PostgreSQL with PostGIS,
@@ -79,6 +82,11 @@ migrations folder to work out what a table looks like.
 
 ## Settings
 
+Before running migrations, a database admin must provision the roles from
+`database/roles/roles.sql`, including in the shared test environment.
+`jeeker_system` must exist before the system-role migration runs. Use
+environment-managed credentials for shared databases.
+
 Set the migration variables in `.env` locally and in the deploy pipeline elsewhere.
 
 ```bash
@@ -92,7 +100,7 @@ before running `pnpm test:db`. Use a PostgreSQL URL with an explicit loopback
 host and port. The test database must have pgTAP available. The runner
 creates the extension, then runs `psql` through Perl's TAP harness.
 This connection can set the database roles while
-the tests check privileges as the API, readonly role and table owner.
+the tests check privileges as the API, system role, readonly role and table owner.
 
 ## Seeding a local database
 
@@ -186,7 +194,7 @@ select set_config('app.user_id', $1, true),
        set_config('app.system', 'off', true);
 ```
 
-Only verified webhook handlers and scheduled-task code may establish system context.
+Sign-in establishes the legacy context on the `jeeker_app` connection.
 
 ```sql
 select set_config('app.user_id', '', true),
@@ -195,10 +203,16 @@ select set_config('app.user_id', '', true),
 
 Set `app.user_id` and `app.system` only with `set_config(..., true)` inside a
 transaction. Run all queries for that request on the same connection and
-transaction. These settings are a trust boundary inside the API. Any SQL
-injection in the API gives full system access because injected SQL can reset
-the actor and enable system mode. A migrator-owned helper reads the current actor's roles and
-suspension state without re-entering user RLS. Missing, unknown, malformed and
+transaction. A caller that can run SQL as `jeeker_app` can set those values and
+reach the existing system paths on `users`, `offerings` and `jobs`. That still
+includes `admin_level`, `payout_recipient` and other users' private fields, so
+the flag remains a route to money until issue #206 removes it. Funding,
+ledger writes and application hire updates require the separate
+`jeeker_system` database role. Its grants cover booking state and deadlines,
+application status, ledger reads and appends, and job reads. Issue #93 adds
+the API's second connection using `SYSTEM_DATABASE_URL` with the webhook handler.
+A migrator-owned helper reads the current actor's roles and suspension state
+without re-entering user RLS. Missing, unknown, malformed and
 mixed actor contexts deny access to sensitive rows. An empty actor ID is
 absent. The migrator remains the table owner for migrations and reference
 seeds. The [core access rules](database.md#access-rules) describe the grants,
@@ -225,8 +239,8 @@ The category names here are placeholders until the launch list is decided.
 
 ## How access is tested
 
-The policy tests create synthetic fixtures before switching to `jeeker_app`
-with `SET LOCAL ROLE`. They exercise permitted and refused actions for each
+The policy tests create synthetic fixtures before switching roles with
+`SET LOCAL ROLE`. They exercise permitted and refused actions for each
 policy. Role tests also check scope and context reset on a reused connection.
 Fixture transactions roll back at the end of each test file.
 

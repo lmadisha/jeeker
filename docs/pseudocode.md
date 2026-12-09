@@ -77,9 +77,13 @@ function hireWorker(clientId, applicationId):
 
 Issue #54 implements the HTTP verification step described in the
 [payment webhook contract](api.md#payment-webhook). The booking and ledger
-steps below are future work. When those writes are added, use the unique
-`provider_event_id` from issue #49 to deduplicate retries in the transaction
-that applies the event.
+steps below are future work for #93. The webhook uses `jeeker_system` for
+the ledger append, booking status change, and application hire update.
+Use the unique `provider_event_id` from issue #49 to deduplicate retries.
+Write the hold before changing the booking status in the same transaction.
+The database requires the hold to carry the provider event ID, the booking's
+currency and `price_cents + fee_cents`. The system role has read access to jobs,
+so #93 must handle the job status write through the job workflow.
 
 ```
 function onPaymentMessage(rawBody, headers):           // called by the provider, not by the app
@@ -91,7 +95,7 @@ function onPaymentMessage(rawBody, headers):           // called by the provider
 
     if event.type == CHARGE_SUCCEEDED and booking.status == AWAITING_PAYMENT:
         in one database transaction:
-            ledger.record(event.id, HOLD, booking.id, event.amount.cents)
+            ledger.record(event.id, HOLD, booking.id, event.amount.cents, event.amount.currency)
             booking.status = FUNDED
             application.status = HIRED
             if bookings.countActive(job.id) == job.workersNeeded:
@@ -140,8 +144,8 @@ function releasePayout(booking):
     in one database transaction, with the booking locked:
         require booking.status in [MARKED_DONE, DISPUTED]   // checked again inside the lock
         booking.status = COMPLETED
-        ledger.record(newId(), RELEASE, booking.id, booking.price)
-        ledger.record(newId(), FEE, booking.id, booking.fee)
+        ledger.record(newId(), RELEASE, booking.id, booking.price, booking.currency)
+        ledger.record(newId(), FEE, booking.id, booking.fee, booking.currency)
 
     await paymentProvider.releasePayout({
         destination: booking.worker.payoutAccount,
@@ -194,7 +198,7 @@ function cancelBooking(userId, bookingId):
 
 function refund(booking, amount):
     refundId = newId()
-    ledger.record(refundId, REFUND, booking.id, amount)
+    ledger.record(refundId, REFUND, booking.id, amount, booking.currency)
     await paymentProvider.refund({
         amount: { cents: amount, currency: booking.currency },
         reference: booking.id,

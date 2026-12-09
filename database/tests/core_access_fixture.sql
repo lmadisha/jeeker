@@ -46,8 +46,8 @@ insert into bookings (
 )
 select md5(job || '-booking')::uuid, md5(job)::uuid, md5(job || '-application')::uuid,
        md5('client')::uuid, md5('worker')::uuid, 10000, 1500, 'ZAR',
-       status::booking_status, now(), now()
-from (values ('funded-job', 'funded'), ('refunded-job', 'refunded'), ('disputed-job', 'disputed'), ('cancel-job', 'funded')) as jobs(job, status);
+       status::booking_status, case when status <> 'awaiting_payment' then now() end, now()
+from (values ('funded-job', 'awaiting_payment'), ('refunded-job', 'refunded'), ('disputed-job', 'disputed'), ('cancel-job', 'awaiting_payment')) as jobs(job, status);
 
 insert into applications (id, job_id, worker_id, offering_id)
 values (md5('suspended-application')::uuid, md5('suspended-booking-job')::uuid,
@@ -57,7 +57,13 @@ insert into bookings (id, job_id, application_id, client_id, worker_id, price_ce
                       currency, status, funded_at, original_starts_at)
 values (md5('suspended-booking')::uuid, md5('suspended-booking-job')::uuid,
         md5('suspended-application')::uuid, md5('client')::uuid, md5('suspended')::uuid,
-        10000, 1500, 'ZAR', 'funded', now(), now());
+        10000, 1500, 'ZAR', 'awaiting_payment', null, now());
 
-insert into ledger_entries (id, booking_id, type, amount_cents, currency)
-values (md5('hold')::uuid, md5('funded-job-booking')::uuid, 'hold', 11500, 'ZAR');
+insert into ledger_entries (id, booking_id, type, amount_cents, currency, provider_event_id)
+select md5(case when id = md5('funded-job-booking')::uuid then 'hold' else id::text end)::uuid,
+       id, 'hold', price_cents + fee_cents, currency, 'fixture-hold-' || id
+from bookings
+where id in (md5('funded-job-booking')::uuid, md5('cancel-job-booking')::uuid, md5('suspended-booking')::uuid);
+
+update bookings set status = 'funded', funded_at = now()
+where id in (md5('funded-job-booking')::uuid, md5('cancel-job-booking')::uuid, md5('suspended-booking')::uuid);

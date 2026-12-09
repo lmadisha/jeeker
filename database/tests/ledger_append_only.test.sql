@@ -36,7 +36,7 @@ select results_eq(
   $$ values (11500::bigint) $$, 'the original entry survives intact'
 );
 
-set local role jeeker_app;
+set local role jeeker_system;
 select lives_ok(
   $$ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
      values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'fixture-release') $$,
@@ -49,7 +49,7 @@ select is_empty(
   'replaying the provider event does not append a duplicate'
 );
 select results_eq(
-  $$ select count(*) from ledger_entries $$,
+  $$ select count(*) from ledger_entries where booking_id = md5('funded-job-booking')::uuid $$,
   $$ values (2::bigint) $$, 'both ledger entries remain'
 );
 

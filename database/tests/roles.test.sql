@@ -1,7 +1,8 @@
-select plan(31);
+select plan(37);
 
 select has_role('jeeker_migrator', 'migrator role exists');
 select has_role('jeeker_app', 'app role exists');
+select has_role('jeeker_system', 'system role exists');
 select has_role('jeeker_readonly', 'readonly role exists');
 
 select set_eq(
@@ -19,9 +20,9 @@ select set_eq(
   'the migrator owns every core table and only the catalogue has RLS disabled'
 );
 select is_empty(
-  $$ select rolname from pg_roles where rolname in ('jeeker_app', 'jeeker_readonly')
+  $$ select rolname from pg_roles where rolname in ('jeeker_app', 'jeeker_system', 'jeeker_readonly')
      and (rolsuper or rolbypassrls or pg_has_role(oid, 'jeeker_migrator', 'MEMBER')) $$,
-  'neither runtime role can bypass RLS or become the owner'
+  'no runtime role can bypass RLS or become the owner'
 );
 select is_empty(
   $$ select c.relname from pg_class c
@@ -43,9 +44,9 @@ select is_empty(
 select is_empty(
   $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications', 'bookings', 'ledger_entries']) relation
      where not has_any_column_privilege('jeeker_app', relation, 'SELECT')
-        or not has_table_privilege('jeeker_app', relation, 'INSERT')
+        or has_table_privilege('jeeker_app', relation, 'INSERT') <> (relation <> 'ledger_entries')
         or has_table_privilege('jeeker_app', relation, 'UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER') $$,
-  'app has sensitive-table reads and inserts and no table-wide update or removal grants'
+  'app has sensitive-table reads, inserts outside the ledger, and no table-wide update or removal grants'
 );
 select ok(not has_table_privilege('jeeker_app', 'users', 'SELECT')
       and has_column_privilege('jeeker_app', 'users', 'id', 'SELECT')
@@ -71,6 +72,36 @@ select is_empty(
 select ok(has_function_privilege('jeeker_app', 'public.current_api_actor()', 'EXECUTE')
       and not has_function_privilege('jeeker_readonly', 'public.current_api_actor()', 'EXECUTE'),
           'only the API runtime role can execute the actor helper');
+
+select ok(has_database_privilege('jeeker_system', current_database(), 'CONNECT')
+      and has_schema_privilege('jeeker_system', 'public', 'USAGE'),
+          'system can connect and use the public schema');
+select set_eq(
+  $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications',
+                                         'bookings', 'ledger_entries', 'categories']) relation
+     where has_any_column_privilege('jeeker_system', relation, 'SELECT') $$,
+  $$ values ('jobs'), ('applications'), ('bookings'), ('ledger_entries') $$,
+  'system reads only the four workflow tables'
+);
+select set_eq(
+  $$ select table_name::text, column_name::text from information_schema.columns
+     where table_schema = 'public'
+       and table_name in ('users', 'offerings', 'jobs', 'applications', 'bookings', 'ledger_entries', 'categories')
+       and has_column_privilege('jeeker_system', format('public.%I', table_name), column_name, 'UPDATE') $$,
+  $$ values ('applications', 'status'), ('bookings', 'status'), ('bookings', 'funded_at'),
+            ('bookings', 'expires_at'), ('bookings', 'auto_release_at'),
+            ('bookings', 'review_window_ends_at') $$,
+  'system can update only booking state and deadlines and application status'
+);
+select set_eq(
+  $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications',
+                                         'bookings', 'ledger_entries', 'categories']) relation
+     where has_any_column_privilege('jeeker_system', relation, 'INSERT') $$,
+  $$ values ('ledger_entries') $$,
+  'system inserts only into the ledger'
+);
+select ok(not has_function_privilege('jeeker_system', 'public.current_api_actor()', 'EXECUTE'),
+          'system cannot execute the actor helper');
 
 -- Use the same PostgreSQL session across two transactions.
 begin;
