@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- After checkout, clients can see when their payment is confirmed and return to the job. If confirmation takes longer, they can check again.
+
 - Once payment is confirmed, Jeeker records the hire and marks the job filled (#93).
 
 - From the applicant list, clients can review the job price, fee and total before opening checkout (#91).
@@ -23,6 +25,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #92 adds C-07 booking-status polling on web and mobile, a checkout return URL from `WEB_ORIGIN`, and a local fake checkout that posts signed payment events.
 
 - The payment webhook uses one system transaction for the hold, booking funding, applicant hire and job status. Migration `20261209134128_let_system_fill_jobs.sql` grants the system role job-status updates (#93).
 

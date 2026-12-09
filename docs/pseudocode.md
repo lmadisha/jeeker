@@ -77,6 +77,10 @@ function hireWorker(client, applicationId):
 If checkout fails, the API returns 502 and the booking remains unpaid. The application
 stays pending until verified funding. See the [hire contract](api.md#hiring-payment-and-completion).
 
+C-07 reads the current booking state through the [booking API](api.md#hiring-payment-and-completion).
+The client-side waiting deadline controls polling. Only the webhook can confirm
+the hold, and the payment window itself is tracked in #95.
+
 The [payment webhook](api.md#payment-webhook) verifies the provider signature
 before using `jeeker_system`. A booking row lock serializes concurrent
 deliveries. The hold and three status updates commit together. One live

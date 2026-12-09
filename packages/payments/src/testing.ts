@@ -26,21 +26,25 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function isPaymentAmount(value: unknown): value is Money {
-  return isRecord(value)
-    && typeof value.cents === 'number'
-    && Number.isSafeInteger(value.cents)
-    && value.cents > 0
-    && typeof value.currency === 'string'
-    && value.currency.length === 3
-    && /^[A-Z]{3}$/.test(value.currency);
+  return (
+    isRecord(value) &&
+    typeof value.cents === 'number' &&
+    Number.isSafeInteger(value.cents) &&
+    value.cents > 0 &&
+    typeof value.currency === 'string' &&
+    value.currency.length === 3 &&
+    /^[A-Z]{3}$/.test(value.currency)
+  );
 }
 
 function isProviderEvent(value: unknown): value is ProviderEvent {
-  return isRecord(value)
-    && isNonEmptyString(value.id)
-    && (value.type === 'CHARGE_SUCCEEDED' || value.type === 'CHARGE_FAILED')
-    && isNonEmptyString(value.reference)
-    && isPaymentAmount(value.amount);
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.id) &&
+    (value.type === 'CHARGE_SUCCEEDED' || value.type === 'CHARGE_FAILED') &&
+    isNonEmptyString(value.reference) &&
+    isPaymentAmount(value.amount)
+  );
 }
 
 interface Retry<T> {
@@ -76,34 +80,62 @@ export class FakePaymentProvider implements PaymentProvider {
   private readonly payouts = new Map<string, Retry<PaymentOperation>>();
   private readonly refunds = new Map<string, Retry<PaymentOperation>>();
 
-  constructor(private readonly signingSecret: string) {
+  constructor(
+    private readonly signingSecret: string,
+    private readonly options: { checkoutBaseUrl?: string } = {},
+  ) {
     if (!signingSecret) throw new Error('A fake payment signing secret is required');
   }
 
-  async createCheckout({ amount, reference, idempotencyKey }: PaymentRequest): Promise<Checkout> {
-    if (!isPaymentAmount(amount)) throw new Error('Expected positive safe integer cents and a currency code');
+  async createCheckout({
+    amount,
+    reference,
+    idempotencyKey,
+    returnUrl,
+  }: PaymentRequest): Promise<Checkout> {
+    if (!isPaymentAmount(amount))
+      throw new Error('Expected positive safe integer cents and a currency code');
     if (!isNonEmptyString(reference)) throw new Error('A booking reference is required');
 
-    return runOnce(this.checkouts, idempotencyKey, [reference, amount.cents, amount.currency], () => {
-      if (this.holds.has(reference)) throw new Error('A hold already exists for this reference');
-      const url = `https://payments.example.test/checkout/hold-${this.holds.size + 1}`;
-      this.holds.set(reference, { cents: amount.cents, currency: amount.currency });
-      return { url };
-    });
+    return runOnce(
+      this.checkouts,
+      idempotencyKey,
+      [reference, amount.cents, amount.currency, returnUrl ?? ''],
+      () => {
+        if (this.holds.has(reference)) throw new Error('A hold already exists for this reference');
+        const base = this.options.checkoutBaseUrl ?? 'https://payments.example.test/checkout';
+        const url = `${base}/${encodeURIComponent(reference)}`;
+        const query = returnUrl === undefined ? '' : `?return=${encodeURIComponent(returnUrl)}`;
+        this.holds.set(reference, { cents: amount.cents, currency: amount.currency });
+        return { url: url + query };
+      },
+    );
   }
 
-  async releasePayout({ reference, amount, destination, idempotencyKey }: PayoutRequest): Promise<PaymentOperation> {
-    if (!isPaymentAmount(amount)) throw new Error('Expected positive safe integer cents and a currency code');
+  async releasePayout({
+    reference,
+    amount,
+    destination,
+    idempotencyKey,
+  }: PayoutRequest): Promise<PaymentOperation> {
+    if (!isPaymentAmount(amount))
+      throw new Error('Expected positive safe integer cents and a currency code');
     if (!isNonEmptyString(destination)) throw new Error('A payout destination is required');
 
-    return runOnce(this.payouts, idempotencyKey, [reference, amount.cents, amount.currency, destination], () => {
-      this.debitHold(reference, amount);
-      return { id: `payout-${this.payouts.size + 1}` };
-    });
+    return runOnce(
+      this.payouts,
+      idempotencyKey,
+      [reference, amount.cents, amount.currency, destination],
+      () => {
+        this.debitHold(reference, amount);
+        return { id: `payout-${this.payouts.size + 1}` };
+      },
+    );
   }
 
   async refund({ reference, amount, idempotencyKey }: PaymentRequest): Promise<PaymentOperation> {
-    if (!isPaymentAmount(amount)) throw new Error('Expected positive safe integer cents and a currency code');
+    if (!isPaymentAmount(amount))
+      throw new Error('Expected positive safe integer cents and a currency code');
 
     return runOnce(this.refunds, idempotencyKey, [reference, amount.cents, amount.currency], () => {
       this.debitHold(reference, amount);
@@ -117,11 +149,17 @@ export class FakePaymentProvider implements PaymentProvider {
 
   async verifyMessage(rawBody: Uint8Array, headers: ProviderHeaders): Promise<VerificationResult> {
     try {
-      const matches = Object.entries(headers).filter(([name]) => name.toLowerCase() === SIGNATURE_HEADER);
+      const matches = Object.entries(headers).filter(
+        ([name]) => name.toLowerCase() === SIGNATURE_HEADER,
+      );
       const signature = matches[0]?.[1];
-      if (matches.length !== 1 || typeof signature !== 'string' || signature.length !== 64
-        || !/^[a-f0-9]+$/i.test(signature)
-        || !timingSafeEqual(this.digest(rawBody), Buffer.from(signature, 'hex'))) {
+      if (
+        matches.length !== 1 ||
+        typeof signature !== 'string' ||
+        signature.length !== 64 ||
+        !/^[a-f0-9]+$/i.test(signature) ||
+        !timingSafeEqual(this.digest(rawBody), Buffer.from(signature, 'hex'))
+      ) {
         return { ok: false, reason: 'invalid_signature' };
       }
     } catch {

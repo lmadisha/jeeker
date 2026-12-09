@@ -1,9 +1,16 @@
-import type { HireApplicationResponse, Job, JobApplication } from '@jeeker/shared';
+import type { Booking, HireApplicationResponse, Job, JobApplication } from '@jeeker/shared';
 
-export type Booking = HireApplicationResponse['booking'];
-export type HireResult = Booking | 'not_found' | 'forbidden' | 'invalid_state';
+export type HireResult =
+  HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state';
+
+export interface BookingRecord {
+  booking: Booking;
+  clientId: string;
+  workerId: string;
+}
 
 export interface BookingRepository {
+  find(userId: string, id: string): Promise<BookingRecord | null>;
   hire(clientId: string, applicationId: string): Promise<HireResult>;
 }
 
@@ -21,17 +28,20 @@ export interface HireApplication {
 
 export function unpaidBooking(
   id: string,
+  jobId: string,
   price: number,
   fee: number,
   currency: Booking['currency'],
-): Booking {
+): HireApplicationResponse['booking'] {
   return {
     id,
+    job_id: jobId,
     status: 'awaiting_payment',
     price_cents: price,
     fee_cents: fee,
     total_cents: price + fee,
     currency,
     expires_at: null,
+    funded_at: null,
   };
 }

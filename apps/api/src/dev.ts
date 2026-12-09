@@ -1,5 +1,8 @@
+import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
+import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
 
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
@@ -11,7 +14,8 @@ import { PostgresBookingRepository } from './bookings/booking.repository.postgre
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { createDb, createSystemDb } from './db';
-import { createApiServer } from './server';
+import { isBookingReference } from './payments/funding.service';
+import { createApiHandler } from './server';
 
 // Local development entry. Wires the fakes. The bundled entry (index.ts) must never import this file.
 const port = Number(process.env.PORT ?? 3001);
@@ -26,7 +30,15 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
 
 const fakeUsers = new InMemoryUserRepository([]);
 
-createApiServer({
+const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+const devOrigin = `http://localhost:${port}`;
+const paymentProvider = new FakePaymentProvider(
+  process.env.DEV_PAYMENT_WEBHOOK_SECRET ?? randomUUID(),
+  {
+    checkoutBaseUrl: `${devOrigin}/dev/checkout`,
+  },
+);
+const api = createApiHandler({
   systemDb,
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
@@ -39,8 +51,125 @@ createApiServer({
         fakeUsers,
       ),
   bookings: db && new PostgresBookingRepository(db),
-  // Set DEV_PAYMENT_WEBHOOK_SECRET to sign local test webhooks; otherwise a random secret.
-  paymentProvider: new FakePaymentProvider(process.env.DEV_PAYMENT_WEBHOOK_SECRET ?? randomUUID()),
-  allowedOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
-}).listen(port);
-console.log(`Dev API on :${port} with fake sign-in. PIN: ${pin}`);
+  paymentProvider,
+  allowedOrigin: webOrigin,
+});
+
+const entities: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => entities[char]!);
+
+const sendText = (response: ServerResponse, status: number, body: string) =>
+  response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(body);
+
+function safeReturn(value: string) {
+  const url = URL.parse(value);
+  return url &&
+    value.startsWith(webOrigin) &&
+    url.origin === URL.parse(webOrigin)?.origin &&
+    (url.protocol === 'http:' || url.protocol === 'https:') &&
+    !url.username &&
+    !url.password
+    ? url.href
+    : null;
+}
+
+// Dev-only checkout. The signed webhook still owns all booking and ledger writes.
+async function checkout(request: IncomingMessage, response: ServerResponse, url: URL) {
+  response.setHeader('Cache-Control', 'no-store');
+  const reference = url.pathname.slice('/dev/checkout/'.length).toLowerCase();
+  if (!isBookingReference(reference)) return sendText(response, 404, 'Booking not found.');
+  if (request.method === 'GET') {
+    const actionUrl = escapeHtml(url.pathname);
+    const returnUrl = escapeHtml(url.searchParams.get('return') ?? '');
+    const forms = ['Pay', 'Decline']
+      .map(
+        (label) =>
+          `<form action="${actionUrl}" method="post">
+        <input type="hidden" name="return" value="${returnUrl}">
+        <button name="action" value="${label.toLowerCase()}">${label}</button>
+      </form>`,
+      )
+      .join('');
+    return response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`
+      <!doctype html><html lang="en"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>Test checkout</title><h1>Test checkout</h1>
+      <p>Booking ${escapeHtml(reference)}</p>${forms}</html>`);
+  }
+  if (request.method !== 'POST') {
+    response.setHeader('Allow', 'GET, POST');
+    return sendText(response, 405, 'Use GET or POST.');
+  }
+  if (!systemDb) return sendText(response, 503, 'Test checkout database is unavailable.');
+  if (request.headers.origin && request.headers.origin !== devOrigin) {
+    return sendText(response, 403, 'Open the local test checkout to continue.');
+  }
+
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>) {
+    bytes += chunk.length;
+    if (bytes > 8192) {
+      response.setHeader('Connection', 'close');
+      return sendText(response, 413, 'Test checkout form is too large.');
+    }
+    chunks.push(chunk);
+  }
+  const form = new URLSearchParams(Buffer.concat(chunks).toString());
+  const action = form.get('action');
+  if (action !== 'pay' && action !== 'decline')
+    return sendText(response, 400, 'Choose Pay or Decline.');
+
+  const booking = await systemDb.transaction(async (tx) => {
+    const {
+      rows: [row],
+    } = await tx.query<{ price_cents: string; fee_cents: string; currency: string }>(
+      'select price_cents, fee_cents, currency from public.bookings where id = $1',
+      [reference],
+    );
+    return row;
+  });
+  if (!booking) return sendText(response, 404, 'Booking not found.');
+
+  const event: ProviderEvent = {
+    id: `dev-${action}-${reference}`,
+    type: action === 'pay' ? 'CHARGE_SUCCEEDED' : 'CHARGE_FAILED',
+    reference,
+    amount: {
+      cents: Number(booking.price_cents) + Number(booking.fee_cents),
+      currency: booking.currency,
+    },
+  };
+  const body = JSON.stringify(event);
+  const webhook = await fetch(`${devOrigin}/v1/webhooks/payments`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...paymentProvider.signMessage(Buffer.from(body)),
+    },
+    body,
+  });
+  if (!webhook.ok) return sendText(response, 502, 'Could not send the test payment.');
+
+  const returnUrl = safeReturn(form.get('return') ?? '');
+  if (returnUrl) return response.writeHead(303, { Location: returnUrl }).end();
+  return sendText(response, 200, 'Payment sent. You can close this window.');
+}
+
+createServer((request, response) => {
+  const url = URL.parse(request.url ?? '', devOrigin);
+  if (!url?.pathname.startsWith('/dev/checkout/')) return api(request, response);
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress ?? '')) {
+    return sendText(response, 404, 'Not found.');
+  }
+  void checkout(request, response, url).catch(() => {
+    if (!response.destroyed) sendText(response, 500, 'Test checkout is unavailable.');
+  });
+}).listen(port, '127.0.0.1');
+console.log(`Dev API on :${port} with fake sign-in and checkout. PIN: ${pin}`);

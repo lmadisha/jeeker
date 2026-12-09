@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Show clients when checkout is confirmed (#92)
+
+Clients can watch for confirmation after checkout and return to the job when the
+payment is confirmed or the window closes. The apps use booking status from the
+API, giving clients a clear next step when the provider takes time. The local
+test checkout exercises the existing webhook without a provider account.
+Payment expiry belongs to #95 and contact details belong to #113.
+
 ## 2026-12-09 — Confirm the hire when payment is held (#93)
 
 The webhook previously acknowledged verified messages. It now records a

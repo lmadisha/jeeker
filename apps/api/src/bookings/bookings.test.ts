@@ -28,7 +28,8 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
 
 interface Body {
   booking: { id: string };
-  error: { code: string; message: string; details?: { field?: string } };
+  checkout_url?: string;
+  error: { code: string; message: string; details?: Record<string, unknown> };
 }
 
 const open: ReturnType<typeof createApiServer>[] = [];
@@ -58,20 +59,35 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
   const server = createApiServer({ ...accounts, ...options }).listen(0, '127.0.0.1');
   open.push(server);
   const port = once(server, 'listening').then(() => (server.address() as AddressInfo).port);
-  return async (id = FIRST, options: { token?: string; key?: string | null } = {}) => {
-    const { token = 'client', key = 'hire' } = options;
-    const response = await fetch(`http://127.0.0.1:${await port}/v1/applications/${id}/hire`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(key !== null && { 'Idempotency-Key': key }),
-      },
-    });
+  async function request(path: string, init: RequestInit) {
+    const response = await fetch(`http://127.0.0.1:${await port}${path}`, init);
     return {
       status: response.status,
       headers: response.headers,
       body: (await response.json().catch(() => null)) as Body,
     };
+  }
+  return {
+    hire(
+      id = FIRST,
+      { token = 'client', key = 'hire' }: { token?: string; key?: string | null } = {},
+    ) {
+      return request(`/v1/applications/${id}/hire`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(key !== null && { 'Idempotency-Key': key }),
+        },
+      });
+    },
+    getBooking(id: string, token?: string, key?: string) {
+      return request(`/v1/bookings/${id}`, {
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...(key && { 'Idempotency-Key': key }),
+        },
+      });
+    },
   };
 }
 
@@ -89,6 +105,7 @@ const application = {
 
 function setup(
   changes: Partial<ConstructorParameters<typeof InMemoryBookingRepository>[0][number]> = {},
+  allowedOrigin?: string,
 ) {
   const bookings = new InMemoryBookingRepository([
     { ...application, ...changes },
@@ -96,8 +113,7 @@ function setup(
   ]);
   const paymentProvider = new FakePaymentProvider('test-only-secret');
   const checkout = vi.spyOn(paymentProvider, 'createCheckout');
-  const hire = start({ bookings, paymentProvider });
-  return { bookings, checkout, hire };
+  return { bookings, checkout, ...start({ bookings, paymentProvider, allowedOrigin }) };
 }
 
 test('requires an Idempotency-Key before creating a booking', async () => {
@@ -120,14 +136,16 @@ test('returns the pending booking and creates checkout for the job price plus th
   expect(result.body).toEqual({
     booking: {
       id: expect.any(String),
+      job_id: JOB,
       status: 'awaiting_payment',
       price_cents: 100000,
       fee_cents: 15000,
       total_cents: 115000,
       currency: 'ZAR',
       expires_at: null,
+      funded_at: null,
     },
-    checkout_url: 'https://payments.example.test/checkout/hold-1',
+    checkout_url: `https://payments.example.test/checkout/${id}`,
   });
   expect(bookings.bookings.size).toBe(1);
   expect(checkout).toHaveBeenCalledExactlyOnceWith({
@@ -214,7 +232,7 @@ test('a checkout failure returns 502 and leaves the booking awaiting payment', a
   });
   expect(result.body.error.message).not.toContain('Private provider failure');
   expect([...bookings.bookings.values()]).toMatchObject([
-    { status: 'awaiting_payment', expires_at: null },
+    { booking: { status: 'awaiting_payment', expires_at: null } },
   ]);
 });
 
@@ -233,9 +251,124 @@ test('the same hire key replays a checkout failure without repeating the charge 
 
 test('without a payment provider hire is refused before any booking is written', async () => {
   const bookings = new InMemoryBookingRepository([application]);
-  const hire = start({ bookings });
+  const { hire } = start({ bookings });
   const result = await hire();
   expect(result.status).toBe(503);
   expect(result.body.error.code).toBe('bookings_unavailable');
   expect(bookings.bookings.size).toBe(0);
+});
+
+test('FR-14 includes the configured checkout return URL for the booking', async () => {
+  const webOrigin = 'https://jeeker.example.test';
+  const { hire, checkout } = setup({}, webOrigin);
+  const result = await hire();
+  expect(result.status).toBe(201);
+  const id = result.body.booking.id;
+  const returnUrl = `${webOrigin}/bookings/${id}/payment`;
+  expect(checkout).toHaveBeenCalledExactlyOnceWith({
+    reference: id,
+    amount: { cents: 115000, currency: 'ZAR' },
+    idempotencyKey: `checkout:${id}`,
+    returnUrl,
+  });
+  expect(new URL(result.body.checkout_url!).searchParams.get('return')).toBe(returnUrl);
+});
+
+test.each(['client', 'worker'])(
+  'FR-14 the %s can read the booking without a provider',
+  async (token) => {
+    const { bookings, hire } = setup();
+    const hired = await hire();
+    const { getBooking } = start({ bookings });
+    const result = await getBooking(hired.body.booking.id, token);
+    expect(result.status).toBe(200);
+    expect(result.headers.get('cache-control')).toBe('no-store');
+    expect(result.body).toEqual({ booking: hired.body.booking });
+  },
+);
+
+test('FR-14 returns the current booking on repeated GETs with the same key', async () => {
+  const { bookings, getBooking, hire } = setup();
+  const hired = await hire();
+  const id = hired.body.booking.id;
+  const first = await getBooking(id, 'client', 'same-key');
+  expect(first.status).toBe(200);
+  expect(first.body).toEqual({ booking: hired.body.booking });
+
+  const fundedAt = '2026-12-09T12:30:00.000Z';
+  const row = bookings.bookings.get(id)!;
+  bookings.bookings.set(id, {
+    ...row,
+    booking: { ...row.booking, status: 'funded', funded_at: fundedAt },
+  });
+  const updated = await getBooking(id, 'client', 'same-key');
+  expect(updated.status).toBe(200);
+  expect(updated.body).toEqual({
+    booking: { ...hired.body.booking, status: 'funded', funded_at: fundedAt },
+  });
+});
+
+test('FR-14 returns the same 404 for a nonparty, a missing booking, and a malformed id', async () => {
+  const { getBooking, hire } = setup();
+  const {
+    body: { booking },
+  } = await hire();
+  const results = await Promise.all([
+    getBooking(booking.id, 'other'),
+    getBooking(UNKNOWN, 'client'),
+    getBooking('malformed', 'client'),
+  ]);
+  for (const result of results) {
+    expect(result.status).toBe(404);
+    expect(result.headers.get('cache-control')).toBe('no-store');
+    expect(result.body).toEqual({
+      error: { code: 'not_found', message: expect.any(String) },
+    });
+    expect(result.body).toEqual(results[0]!.body);
+  }
+});
+
+test('FR-14 returns 401 to a signed-out caller', async () => {
+  const { getBooking, hire } = setup();
+  const {
+    body: { booking },
+  } = await hire();
+  const result = await getBooking(booking.id);
+  expect(result.status).toBe(401);
+  expect(result.body.error.code).toBe('unauthenticated');
+  expect(result.headers.get('cache-control')).toBe('no-store');
+});
+
+test.each([
+  ['an unverified party', { idVerified: false }],
+  ['an admin-only party', { types: [], adminLevel: 'support' }],
+] satisfies [string, Partial<UserAccount>][])(
+  'FR-14 refuses %s with the permission error shape',
+  async (_label, changes) => {
+    const { bookings, hire } = setup();
+    const {
+      body: { booking },
+    } = await hire();
+    const { getBooking } = start({
+      bookings,
+      users: new InMemoryUserRepository([user('c1', changes)]),
+    });
+    const result = await getBooking(booking.id, 'client');
+    expect(result.status).toBe(403);
+    expect(result.body).toEqual({
+      error: {
+        code: 'permission_denied',
+        message: expect.any(String),
+        details: { permission: 'bookings.view', level_required: 2 },
+      },
+    });
+  },
+);
+
+test('FR-14 returns 503 when the booking repository is unavailable', async () => {
+  const { getBooking } = start();
+  const result = await getBooking(UNKNOWN, 'client');
+  expect(result.status).toBe(503);
+  expect(result.body.error.code).toBe('bookings_unavailable');
+  expect(result.headers.get('cache-control')).toBe('no-store');
 });

@@ -224,16 +224,16 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 
 Eight endpoints move a booking through its states. None of them reports that a payment succeeded, because only the payment provider's message can do that.
 
-| Endpoint                                   | Who              | What it does                                                                                                        | Requirement  |
-| ------------------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `POST /v1/applications/{id}/hire`          | Client           | Creates a booking that awaits payment and returns the amounts and a checkout link                                   | FR-14        |
-| `GET /v1/bookings/{id}`                    | Client or worker | Returns the booking and its status. Once funded, it also returns the address and the other person's contact details | FR-14, FR-21 |
-| `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                                         | FR-17        |
-| `POST /v1/bookings/{id}/cancel`            | Client or worker | Cancels a funded booking and applies the policy                                                                     | FR-17        |
-| `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done, with optional photos, and starts the release timer                                              | FR-15        |
-| `POST /v1/bookings/{id}/confirm`           | Client           | Confirms the job and releases the payout                                                                            | FR-15        |
-| `POST /v1/bookings/{id}/dispute`           | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout                                               | FR-18        |
-| `POST /v1/bookings/{id}/review`            | Client or worker | Submits stars and a comment, hidden until both sides have reviewed                                                  | FR-19        |
+| Endpoint                                   | Who              | What it does                                                                                         | Requirement  |
+| ------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------- | ------------ |
+| `POST /v1/applications/{id}/hire`          | Client           | Creates a booking that awaits payment and returns the amounts and a checkout link                    | FR-14        |
+| `GET /v1/bookings/{id}`                    | Client or worker | Returns the booking and its status for either party. Address and contact details are tracked in #113 | FR-14, FR-21 |
+| `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                          | FR-17        |
+| `POST /v1/bookings/{id}/cancel`            | Client or worker | Cancels a funded booking and applies the policy                                                      | FR-17        |
+| `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done, with optional photos, and starts the release timer                               | FR-15        |
+| `POST /v1/bookings/{id}/confirm`           | Client           | Confirms the job and releases the payout                                                             | FR-15        |
+| `POST /v1/bookings/{id}/dispute`           | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout                                | FR-18        |
+| `POST /v1/bookings/{id}/review`            | Client or worker | Submits stars and a comment, hidden until both sides have reviewed                                   | FR-19        |
 
 **Hiring on a R1,000 job.** The client pays R1,150 and the worker will receive R1,000.
 
@@ -245,12 +245,14 @@ Idempotency-Key: 0b9d6c1e-...
 {
   "booking": {
     "id": "e41a...",
+    "job_id": "b84e...",
     "status": "awaiting_payment",
     "price_cents": 100000,
     "fee_cents": 15000,
     "total_cents": 115000,
     "currency": "ZAR",
-    "expires_at": null
+    "expires_at": null,
+    "funded_at": null
   },
   "checkout_url": "https://..."
 }
@@ -258,9 +260,10 @@ Idempotency-Key: 0b9d6c1e-...
 
 The request has no body and requires an `Idempotency-Key`. The application stays
 pending. The booking is committed as `awaiting_payment` with `expires_at: null`
-until #92 and #93 define the payment window. The API then creates checkout with
-`checkout:<booking id>` and returns the URL. The same request and key replay
-the original `201` or `502` on the same API process.
+until the payment window is implemented in #95. The API creates checkout with
+`checkout:<booking id>` and returns the URL. When `WEB_ORIGIN` is configured,
+the provider receives `{WEB_ORIGIN}/bookings/{booking id}/payment` as the return URL.
+The same request and key replay the original `201` or `502` on the same API process.
 
 | Status | Code                           | When                                                                                         |
 | ------ | ------------------------------ | -------------------------------------------------------------------------------------------- |
@@ -273,6 +276,24 @@ the original `201` or `502` on the same API process.
 | 422    | `validation_failed`            | The key is missing or empty. `details.field` is `idempotency_key`                            |
 | 502    | `payment_provider_unavailable` | Checkout creation failed. The booking stays awaiting payment                                 |
 | 503    | `bookings_unavailable`         | The booking store or payment provider is unavailable                                         |
+
+**Read payment status.** `GET /v1/bookings/{id}` returns `200 { booking }` with
+the same booking fields as hire and the latest stored status. `funded_at` and
+`expires_at` are ISO timestamps or null. The API reads through the signed-in
+user’s PostgreSQL context and requires `bookings.view` for the booking party.
+Responses carry `Cache-Control: no-store`.
+
+| Status | Code                   | When                                                                              |
+| ------ | ---------------------- | --------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`      | The session is missing or invalid                                                 |
+| 403    | `permission_denied`    | The caller is a booking party whose account lacks `bookings.view` at level 2      |
+| 404    | `not_found`            | The ID is malformed, the booking is missing, or the caller is outside the booking |
+| 503    | `bookings_unavailable` | The booking store is unavailable                                                  |
+
+For local checkout testing, run the dev API with the application and system
+database connections. The fake checkout is served on `localhost` and submits a
+signed event to the webhook. **Decline** leaves the booking awaiting payment
+until the payment window workflow in #95 handles it.
 
 **Cancellation quote for the same booking, 20 hours before the start.** The client gets back 75% of what they paid.
 

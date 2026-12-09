@@ -374,6 +374,23 @@
     "metres": "{distance} m",
     "kilometres": "{distance} km"
   },
+  "paymentWaiting": {
+    "title": "Payment",
+    "loading": "Loading payment status",
+    "waiting": "Waiting for the payment provider to confirm your payment",
+    "confirmed": "Payment confirmed",
+    "closed": "This payment window has closed",
+    "timed_out": "Still waiting for confirmation",
+    "offline": "You’re offline. We’ll keep checking while you wait.",
+    "checkAgain": "Check again",
+    "retry": "Try again",
+    "backToJob": "Back to job",
+    "backToJobs": "Back to jobs",
+    "missing": "This booking is unavailable.",
+    "signIn": "Sign in",
+    "notAllowed": "A verified client or worker account is needed to view this booking.",
+    "account": "Go to your account"
+  },
   "confirmHire": {
     "hire": "Hire",
     "title": "Confirm hire",

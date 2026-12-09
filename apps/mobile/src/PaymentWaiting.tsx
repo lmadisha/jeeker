@@ -1,0 +1,107 @@
+import { getBooking, pollBooking, type PaymentWaitSnapshot } from '@jeeker/api-client';
+import { radius, size, space } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { paymentWaitState } from '@jeeker/shared';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+
+const t = en.paymentWaiting;
+
+function PaymentStatus({ id, token }: { id: string; token: string | null | undefined }) {
+  const router = useRouter();
+  const { colours } = useTheme();
+  const [snapshot, setSnapshot] = useState<PaymentWaitSnapshot>({});
+  const [attempt, setAttempt] = useState(0);
+  const { booking, offline, timedOut, error } = snapshot;
+  const status = booking && paymentWaitState(booking.status, !!timedOut);
+
+  useEffect(() => {
+    if (!token) return;
+    return pollBooking(
+      () => getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id),
+      (next) => setSnapshot((previous) => ({ ...next, booking: next.booking ?? previous.booking })),
+    );
+  }, [token, id, attempt]);
+
+  function retry() {
+    setSnapshot({ booking });
+    setAttempt((previous) => previous + 1);
+  }
+
+  if (token === null || error?.code === 'unauthenticated') {
+    return (
+      <>
+        <Body>{errorText('unauthenticated')}</Body>
+        <Button label={t.signIn} onPress={() => router.navigate('/phone')} />
+      </>
+    );
+  }
+  if (error?.code === 'not_found' || error?.code === 'permission_denied') {
+    const missing = error.code === 'not_found';
+    return (
+      <>
+        <Body>{missing ? t.missing : t.notAllowed}</Body>
+        <Button
+          label={missing ? t.backToJobs : t.account}
+          onPress={() => router.navigate(missing ? '/jobs' : '/basic-details')}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      {offline && (
+        <View
+          accessibilityLiveRegion="polite"
+          style={{ padding: space[3], backgroundColor: colours.surface, borderRadius: radius.md }}
+        >
+          <Body>{t.offline}</Body>
+        </View>
+      )}
+      <View accessibilityLiveRegion="polite">
+        {(status || timedOut) && <Body>{t[status ?? 'timed_out']}</Body>}
+        {!status && !timedOut && !offline && !error && (
+          <View
+            accessible
+            accessibilityLabel={t.loading}
+            accessibilityState={{ busy: true }}
+            style={{
+              height: size.controlMd,
+              borderRadius: radius.md,
+              backgroundColor: colours.surface,
+            }}
+          />
+        )}
+      </View>
+      {error && <ErrorText>{error.message || errorText(error.code)}</ErrorText>}
+      {(error || timedOut) && <Button label={timedOut ? t.checkAgain : t.retry} onPress={retry} />}
+      {booking && (status === 'closed' || status === 'confirmed') && (
+        <Button
+          label={t.backToJob}
+          onPress={() =>
+            router.navigate({ pathname: '/jobs/[id]', params: { id: booking.job_id } })
+          }
+        />
+      )}
+    </>
+  );
+}
+
+export default function PaymentWaiting() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { token } = useSession();
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ gap: space[4] }}>
+        <Title>{t.title}</Title>
+        <PaymentStatus key={`${id}:${token}`} id={id} token={token} />
+      </ScrollView>
+    </Screen>
+  );
+}

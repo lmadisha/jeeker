@@ -33,6 +33,8 @@ describe.skipIf(!url || !appUrl)(
       offeringId: randomUUID(),
       applicationId: randomUUID(),
     }));
+    const readJobId = randomUUID();
+    const readApplicationId = randomUUID();
     const users = new InMemoryUserRepository(
       [clientId, ...applicants.map((applicant) => applicant.workerId)].map((id) => ({
         id,
@@ -91,6 +93,20 @@ describe.skipIf(!url || !appUrl)(
             [applicationId, jobId, workerId, offeringId],
           );
         }
+        await owner.query(
+          `insert into jobs (
+             id, client_id, category_id, title, description, starts_at, location,
+             address, price_cents, currency, status, workers_needed
+           )
+           select $1, client_id, category_id, title, description, starts_at, location,
+                  address, price_cents, currency, status, workers_needed
+             from jobs where id = $2`,
+          [readJobId, jobId],
+        );
+        await owner.query(
+          'insert into applications (id, job_id, worker_id, offering_id) values ($1, $2, $3, $4)',
+          [readApplicationId, readJobId, applicants[0]!.workerId, applicants[0]!.offeringId],
+        );
         await owner.query('commit');
         fixtureCommitted = true;
       } catch (error) {
@@ -112,9 +128,10 @@ describe.skipIf(!url || !appUrl)(
         if (!fixtureCommitted) return;
         await owner.query('begin');
         try {
-          await owner.query('delete from bookings where job_id = $1', [jobId]);
-          await owner.query('delete from applications where job_id = $1', [jobId]);
-          await owner.query('delete from jobs where id = $1', [jobId]);
+          const jobIds = [jobId, readJobId];
+          await owner.query('delete from bookings where job_id = any($1::uuid[])', [jobIds]);
+          await owner.query('delete from applications where job_id = any($1::uuid[])', [jobIds]);
+          await owner.query('delete from jobs where id = any($1::uuid[])', [jobIds]);
           await owner.query('delete from offerings where category_id = $1', [categoryId]);
           await owner.query('delete from categories where id = $1', [categoryId]);
           await owner.query('delete from users where id = any($1::uuid[])', [
@@ -184,6 +201,17 @@ describe.skipIf(!url || !appUrl)(
         amount: { cents: 115000, currency: 'ZAR' },
         idempotencyKey: `checkout:${id}`,
       });
+    });
+
+    test('FR-14 booking reads apply row security for the client, worker and other applicant', async () => {
+      const hired = await hire(readApplicationId);
+      expect(hired.status).toBe(201);
+      const id = hired.body.booking.id;
+      const workerId = applicants[0]!.workerId;
+      const expected = { booking: hired.body.booking, clientId, workerId };
+      expect(await bookings.find(clientId, id)).toEqual(expected);
+      expect(await bookings.find(workerId, id)).toEqual(expected);
+      expect(await bookings.find(applicants[1]!.workerId, id)).toBeNull();
     });
   },
 );

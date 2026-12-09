@@ -1,5 +1,7 @@
+import { PAYMENT_WAIT, paymentWaitState } from '@jeeker/shared';
 import type {
   AccountResponse,
+  Booking,
   Category,
   HireApplicationResponse,
   HirePreview,
@@ -253,6 +255,81 @@ export async function hireApplication(
       'Idempotency-Key': idempotencyKey,
     },
   );
+}
+
+export async function getBooking(options: ClientOptions, id: string): Promise<Booking> {
+  const token = await options.getToken();
+  const result = await call<{ booking: Booking }>(
+    options,
+    'GET',
+    `/v1/bookings/${encodeURIComponent(id)}`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return result.booking;
+}
+
+export interface PaymentWaitSnapshot {
+  booking?: Booking;
+  offline?: boolean;
+  timedOut?: boolean;
+  error?: ApiError;
+}
+
+// The client is also built without DOM or Node types. Both app runtimes supply these timers.
+const timers = globalThis as unknown as {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(timer: unknown): void;
+};
+
+/** Poll without overlapping requests. Call the returned function when leaving the screen. */
+export function pollBooking(
+  load: () => Promise<Booking>,
+  update: (snapshot: PaymentWaitSnapshot) => void,
+): () => void {
+  let active = true;
+  let next: unknown;
+  let snapshot: PaymentWaitSnapshot = {};
+  const deadline = timers.setTimeout(() => {
+    stop();
+    update({ ...snapshot, timedOut: true });
+  }, PAYMENT_WAIT.timeoutMs);
+
+  function stop() {
+    active = false;
+    timers.clearTimeout(next);
+    timers.clearTimeout(deadline);
+  }
+
+  async function poll() {
+    try {
+      const booking = await load();
+      if (!active) return;
+      snapshot = { booking };
+      update(snapshot);
+      if (paymentWaitState(booking.status, false) !== 'waiting') {
+        stop();
+        return;
+      }
+    } catch (failure) {
+      if (!active) return;
+      if (failure instanceof ApiError && failure.code === 'network_error') {
+        snapshot = { ...snapshot, offline: true };
+        update(snapshot);
+      } else {
+        stop();
+        update({
+          ...snapshot,
+          offline: false,
+          error: failure instanceof ApiError ? failure : new ApiError(0, 'unknown', ''),
+        });
+        return;
+      }
+    }
+    next = timers.setTimeout(() => void poll(), PAYMENT_WAIT.pollMs);
+  }
+
+  void poll();
+  return stop;
 }
 
 export async function getHirePreview(

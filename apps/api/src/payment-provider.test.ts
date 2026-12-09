@@ -21,7 +21,7 @@ function setup() {
 test('an API caller can create a hold and release a payout', async () => {
   const { provider } = setup();
   const checkout = await provider.createCheckout(checkoutRequest);
-  expect(checkout.url).toBe('https://payments.example.test/checkout/hold-1');
+  expect(checkout.url).toBe('https://payments.example.test/checkout/booking-1');
 
   const payout = await provider.releasePayout({
     reference: checkoutRequest.reference,
@@ -30,6 +30,21 @@ test('an API caller can create a hold and release a payout', async () => {
     idempotencyKey: 'payout-1',
   });
   expect(payout.id).toBeTruthy();
+});
+
+test('FR-14 fake checkout encodes the booking reference and return URL', async () => {
+  const provider = new FakePaymentProvider(testSecret, {
+    checkoutBaseUrl: 'http://localhost:3001/dev/checkout',
+  });
+  const returnUrl = 'http://localhost:3000/bookings/id/payment?x=1&y=2';
+  const checkout = await provider.createCheckout({
+    ...checkoutRequest,
+    reference: 'booking/1',
+    returnUrl,
+  });
+  expect(checkout.url).toBe(
+    `http://localhost:3001/dev/checkout/booking%2F1?return=${encodeURIComponent(returnUrl)}`,
+  );
 });
 
 test('an API caller can refund the hold', async () => {
@@ -54,8 +69,9 @@ test('mutating calls return the original result on retry and support a split set
   ]);
   const [checkout, retry] = checkouts;
   expect(retry).toEqual(checkout);
-  await expect(provider.createCheckout({ ...checkoutRequest, idempotencyKey: 'other-checkout' }))
-    .rejects.toThrow('already exists for this reference');
+  await expect(
+    provider.createCheckout({ ...checkoutRequest, idempotencyKey: 'other-checkout' }),
+  ).rejects.toThrow('already exists for this reference');
 
   const refund = {
     reference: checkoutRequest.reference,
@@ -72,24 +88,30 @@ test('mutating calls return the original result on retry and support a split set
   };
   const released = await provider.releasePayout(payout);
   expect(await provider.releasePayout(payout)).toEqual(released);
-  await expect(provider.releasePayout({ ...payout, destination: 'worker-account-2' })).rejects
-    .toThrow('different request');
-  await expect(provider.releasePayout({ ...payout, idempotencyKey: 'extra-payout' })).rejects
-    .toThrow('exceeds the remaining hold');
+  await expect(
+    provider.releasePayout({ ...payout, destination: 'worker-account-2' }),
+  ).rejects.toThrow('different request');
+  await expect(
+    provider.releasePayout({ ...payout, idempotencyKey: 'extra-payout' }),
+  ).rejects.toThrow('exceeds the remaining hold');
 });
 
 test('the fake rejects fractional cents and a settlement in a different currency', async () => {
   const { provider } = setup();
-  await expect(provider.createCheckout({
-    ...checkoutRequest,
-    amount: { cents: 1.5, currency: 'ZAR' },
-  })).rejects.toThrow('positive safe integer cents');
+  await expect(
+    provider.createCheckout({
+      ...checkoutRequest,
+      amount: { cents: 1.5, currency: 'ZAR' },
+    }),
+  ).rejects.toThrow('positive safe integer cents');
   await provider.createCheckout(checkoutRequest);
-  await expect(provider.refund({
-    reference: checkoutRequest.reference,
-    amount: { cents: 100, currency: 'USD' },
-    idempotencyKey: 'wrong-currency',
-  })).rejects.toThrow('match the hold currency');
+  await expect(
+    provider.refund({
+      reference: checkoutRequest.reference,
+      amount: { cents: 100, currency: 'USD' },
+      idempotencyKey: 'wrong-currency',
+    }),
+  ).rejects.toThrow('match the hold currency');
 });
 
 const providerEvent = {
@@ -104,24 +126,33 @@ test('verification authenticates the exact raw bytes and returns the typed event
   const rawBody = Buffer.from(JSON.stringify(providerEvent, null, 2));
   const signature = createHmac('sha256', testSecret).update(rawBody).digest('hex');
   expect(fake.signMessage(rawBody)).toEqual({ 'x-fake-payment-signature': signature });
-  expect(await provider.verifyMessage(rawBody, { 'X-Fake-Payment-Signature': signature }))
-    .toEqual({ ok: true, event: providerEvent });
+  expect(await provider.verifyMessage(rawBody, { 'X-Fake-Payment-Signature': signature })).toEqual({
+    ok: true,
+    event: providerEvent,
+  });
 });
 
 test('verification rejects missing, altered, and ambiguous signatures', async () => {
   const { fake, provider } = setup();
   const rawBody = Buffer.from(JSON.stringify(providerEvent));
   const headers = fake.signMessage(rawBody);
-  expect(await provider.verifyMessage(rawBody, {}))
-    .toEqual({ ok: false, reason: 'invalid_signature' });
-  expect(await provider.verifyMessage(Buffer.concat([rawBody, Buffer.from(' ')]), headers))
-    .toEqual({ ok: false, reason: 'invalid_signature' });
-  expect(await provider.verifyMessage(rawBody, { 'x-fake-payment-signature': 'broken' }))
-    .toEqual({ ok: false, reason: 'invalid_signature' });
-  expect(await provider.verifyMessage(rawBody, {
-    ...headers,
-    'X-Fake-Payment-Signature': headers['x-fake-payment-signature'],
-  })).toEqual({ ok: false, reason: 'invalid_signature' });
+  expect(await provider.verifyMessage(rawBody, {})).toEqual({
+    ok: false,
+    reason: 'invalid_signature',
+  });
+  expect(await provider.verifyMessage(Buffer.concat([rawBody, Buffer.from(' ')]), headers)).toEqual(
+    { ok: false, reason: 'invalid_signature' },
+  );
+  expect(await provider.verifyMessage(rawBody, { 'x-fake-payment-signature': 'broken' })).toEqual({
+    ok: false,
+    reason: 'invalid_signature',
+  });
+  expect(
+    await provider.verifyMessage(rawBody, {
+      ...headers,
+      'X-Fake-Payment-Signature': headers['x-fake-payment-signature'],
+    }),
+  ).toEqual({ ok: false, reason: 'invalid_signature' });
 });
 
 test('verification rejects signed malformed JSON and invalid events without throwing', async () => {
@@ -133,7 +164,9 @@ test('verification rejects signed malformed JSON and invalid events without thro
     JSON.stringify({ ...providerEvent, amount: { ...providerEvent.amount, cents: 1.5 } }),
   ]) {
     const rawBody = Buffer.from(body);
-    expect(await provider.verifyMessage(rawBody, fake.signMessage(rawBody)))
-      .toEqual({ ok: false, reason: 'invalid_event' });
+    expect(await provider.verifyMessage(rawBody, fake.signMessage(rawBody))).toEqual({
+      ok: false,
+      reason: 'invalid_event',
+    });
   }
 });

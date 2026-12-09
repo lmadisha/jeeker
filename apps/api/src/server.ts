@@ -133,9 +133,9 @@ export function createApiHandler({
     storage,
     now,
   });
-  const hire = createBookingRoutes({
+  const bookingRoutes = createBookingRoutes({
     accounts: service,
-    bookings: new BookingService(bookings, paymentProvider),
+    bookings: new BookingService(bookings, paymentProvider, allowedOrigin),
   });
   const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
   return (request: IncomingMessage, response: ServerResponse) => {
@@ -228,9 +228,24 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use POST to hire an applicant.');
         return;
       }
-      void hire(request, response, hireId).catch(() => {
+      void bookingRoutes.hire(request, response, hireId).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not hire this applicant.');
+      });
+      return;
+    }
+
+    const bookingId = path?.match(/^\/v1\/bookings\/([^/]+)$/)?.[1];
+    if (bookingId !== undefined) {
+      response.setHeader('Cache-Control', 'no-store');
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        sendError(response, 405, 'method_not_allowed', 'Use GET to read a booking.');
+        return;
+      }
+      void bookingRoutes.find(request, response, bookingId).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not load this booking.');
       });
       return;
     }

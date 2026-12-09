@@ -1,8 +1,9 @@
-import { feeCents } from '@jeeker/shared';
+import { feeCents, type Booking } from '@jeeker/shared';
 
 import { DbError, type Db } from '../db';
 import {
   unpaidBooking,
+  type BookingRecord,
   type BookingRepository,
   type HireApplication,
   type HireResult,
@@ -10,8 +11,47 @@ import {
 
 type ApplicationRow = Omit<HireApplication, 'priceCents'> & { priceCents: string };
 
+type BookingRow = Pick<Booking, 'id' | 'job_id' | 'status' | 'currency'> & {
+  client_id: string;
+  worker_id: string;
+  price_cents: string;
+  fee_cents: string;
+  expires_at: Date | null;
+  funded_at: Date | null;
+};
+
 export class PostgresBookingRepository implements BookingRepository {
   constructor(private readonly db: Db) {}
+
+  async find(userId: string, id: string): Promise<BookingRecord | null> {
+    return this.db.asUser(userId, async (tx) => {
+      const {
+        rows: [row],
+      } = await tx.query<BookingRow>(
+        `select id, job_id, client_id, worker_id, status, price_cents, fee_cents, currency, expires_at, funded_at
+           from public.bookings where id = $1`,
+        [id],
+      );
+      if (!row) return null;
+      const price = Number(row.price_cents);
+      const fee = Number(row.fee_cents);
+      return {
+        clientId: row.client_id,
+        workerId: row.worker_id,
+        booking: {
+          id: row.id,
+          job_id: row.job_id,
+          status: row.status,
+          price_cents: price,
+          fee_cents: fee,
+          total_cents: price + fee,
+          currency: row.currency,
+          expires_at: row.expires_at?.toISOString() ?? null,
+          funded_at: row.funded_at?.toISOString() ?? null,
+        },
+      };
+    });
+  }
 
   async hire(clientId: string, applicationId: string): Promise<HireResult> {
     try {
@@ -52,7 +92,7 @@ export class PostgresBookingRepository implements BookingRepository {
             application.startsAt,
           ],
         );
-        return unpaidBooking(booking!.id, price, fee, application.currency);
+        return unpaidBooking(booking!.id, application.jobId, price, fee, application.currency);
       });
     } catch (error) {
       // asUser rolls back before a failed insert or concurrent write is turned into an API conflict.
