@@ -8,6 +8,16 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — One charge and payout per booking (#94)
+
+The ledger previously allowed multiple holds, releases and fees for one booking
+under different event IDs. It now allows one of each and supports multiple
+refunds. This prevents retries from counting the same charge, payout or fee
+twice. The limit assumes one charge and one payout per booking. Supporting
+split charges or payouts would require revisiting the schema. The founder
+tracks enforcement of the total paid out and refunded against the hold in #207.
+Until then, the per-booking entry limits apply.
+
 ## 2026-12-09 — Applicant photos for job owners (#211)
 
 Workers could see their own profile photo, and the compact applicant list

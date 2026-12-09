@@ -7,6 +7,7 @@ The running developer log is `CHANGELOG.md`.
 ## [Unreleased]
 
 ### What's new
+- Each booking's payment record accepts one charge, one payout and one fee entry, plus any number of refunds, and a retried entry is not recorded twice. Totals are not yet checked against the amount held (#207) (#94).
 - When reviewing applicants for your job, you can see their profile photos or an initial if a photo is unavailable (#211).
 - Add or replace your profile photo from basic details on web or mobile (#211).
 - Choose a country code when signing in. Jeeker formats your local phone number as you type (#210).
@@ -18,6 +19,7 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+- Migration `20261209111028_add_ledger_entry_limits.sql` adds a booking lookup index and unique per-booking hold, release and fee entries. The API ledger repository uses a dedicated `jeeker_system` pool and distinguishes identical retries from conflicts (#94).
 - `GET /v1/jobs/{id}/applicants` includes a short-lived signed photo URL when available and keeps the response uncached (#211).
 - `PUT /v1/me/photo` uploads to private Google Cloud Storage. `GET /v1/me` returns a signed read URL (#211).
 - S-02 uses shared phone metadata for country detection, formatting and possibility checks on web and mobile (#210).

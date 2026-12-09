@@ -11,6 +11,16 @@ insert into bookings (id, job_id, application_id, client_id, worker_id, price_ce
 values (md5('open-job-booking')::uuid, md5('open-job')::uuid, md5('open-job-application')::uuid,
         md5('client')::uuid, md5('worker')::uuid, 10000, 1500, 'ZAR', now());
 
+-- Each invalid funding attempt needs its own booking now that holds are unique.
+insert into applications (id, job_id, worker_id, offering_id)
+select md5(job || '-application')::uuid, md5(job)::uuid, md5('worker')::uuid, md5('worker-offering')::uuid
+from (values ('fresh-job'), ('vacant-job')) as jobs(job);
+
+insert into bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+select md5(job || '-booking')::uuid, md5(job)::uuid, md5(job || '-application')::uuid,
+       md5('client')::uuid, md5('worker')::uuid, 10000, 1500, 'ZAR', now()
+from (values ('fresh-job'), ('vacant-job')) as jobs(job);
+
 set local role jeeker_app;
 select set_config('app.user_id', '', true), set_config('app.system', 'on', true);
 select is_empty(
@@ -94,15 +104,15 @@ select throws_ok(
   '23514', null, 'the system role cannot insert a hold in the wrong currency'
 );
 insert into ledger_entries (booking_id, type, amount_cents, currency)
-values (md5('open-job-booking')::uuid, 'hold', 11500, 'ZAR');
+values (md5('fresh-job-booking')::uuid, 'hold', 11500, 'ZAR');
 select throws_ok(
-  $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid $$,
+  $$ update bookings set status = 'funded' where id = md5('fresh-job-booking')::uuid $$,
   '23514', null, 'a hold with no provider event cannot fund the booking'
 );
 insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
-values (md5('open-job-booking')::uuid, 'hold', 10000, 'ZAR', 'wrong-amount');
+values (md5('vacant-job-booking')::uuid, 'hold', 10000, 'ZAR', 'wrong-amount');
 select throws_ok(
-  $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid $$,
+  $$ update bookings set status = 'funded' where id = md5('vacant-job-booking')::uuid $$,
   '23514', null, 'a hold without the fee cannot fund the booking'
 );
 select isnt_empty(

@@ -183,6 +183,13 @@ apps/api/
 │   ├── server.test.ts           Checks the health probe over HTTP
 │   ├── accounts/
 │   │   └── photo.ts             Raw profile photo upload and caller-scoped replay handling
+│   ├── db.ts                    User and system database pools
+│   ├── ledger/
+│   │   ├── ledger.repository.ts  Repository contract and append validation
+│   │   ├── ledger.repository.postgres.ts
+│   │   ├── ledger.repository.fake.ts
+│   │   ├── ledger.repository.test.ts
+│   │   └── ledger.repository.integration.test.ts
 │   ├── routes/                  Thin handlers: check, validate, call a service
 │   │   ├── jobs.ts
 │   │   ├── applications.ts
@@ -214,7 +221,7 @@ apps/api/
 │   │   ├── push/                Notifications
 │   │   ├── realtime/            Live chat delivery
 │   │   └── llm/                 The AI model
-│   └── lib/                     db.ts, ledger.ts, config.ts, logger.ts
+│   └── lib/                     config.ts, logger.ts
 └── tests/                       Mirrors src/: routes/, services/
 ```
 
@@ -236,6 +243,7 @@ packages/
 ├── shared/
 │   └── src/
 │       ├── calendar.ts          Pure calendar and half-hour slot helpers, with calendar.test.ts
+│       ├── ledger.ts            Shared ledger types and balance, with ledger.test.ts
 │       ├── phone.ts             S-02 countries, formatting and E.164 conversion, tested in index.test.ts
 │       ├── permissions/         matrix.ts and can.ts
 │       ├── constants/           fees.ts, cancellationPolicy.ts, limits.ts
@@ -262,11 +270,13 @@ packages/
 database/                        See docs/database-structure.md
 ├── migrations/                  Plain SQL, timestamped, up and down
 │   ├── 20261208233000_add_job_area.sql  Optional worker-visible suburb
-│   └── 20261209072642_separate_system_role.sql  System grants and funding checks
+│   ├── 20261209072642_separate_system_role.sql  System grants and funding checks
+│   └── 20261209111028_add_ledger_entry_limits.sql  Booking lookup and entry limits
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
 │   ├── system_role.test.sql     Funding, currency and role access
+│   ├── ledger_balance.test.sql  Funded totals, currency and per-booking entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql
 
