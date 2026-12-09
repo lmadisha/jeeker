@@ -15,6 +15,8 @@ A client can always cancel. What they get back depends on how close the job is, 
 | Less than 2 hours before the start, or the client is not there | 50% | 50% of the job price |
 | After the worker has started | No automatic refund. The client raises a dispute | Decided in the dispute |
 
+The values in this table that the app shows live in `CANCELLATION` in `packages/shared/src/constants.ts`. Change them there and here together.
+
 **Platform fee.** The client pays the 15% fee on top of the job price, so it never reduces what the worker earns. The refund percentages above apply to everything the client paid, fee included. Jeeker keeps its fee only on the share the worker receives, so on a full refund Jeeker keeps nothing.
 
 **Rescheduling.** A new date or time needs the worker's agreement. If the client reschedules inside 24 hours and then cancels, notice is counted from the original start time, so rescheduling cannot be used to dodge the charge.

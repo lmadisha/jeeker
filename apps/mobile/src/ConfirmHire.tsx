@@ -1,7 +1,13 @@
 import { ApiError, getHirePreview, hireApplication, newIdempotencyKey } from '@jeeker/api-client';
 import { space } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import { feeCents, FEE_RATE_BPS, formatMoney, type HirePreview } from '@jeeker/shared';
+import {
+  feeCents,
+  FEE_RATE_BPS,
+  formatMoney,
+  type HirePreview,
+  cancellationSummary,
+} from '@jeeker/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
@@ -80,7 +86,7 @@ function ConfirmHire({
           <Body>{formatMoney(amount, currency)}</Body>
         </View>
       ))}
-      <Body>{t.cancellation}</Body>
+      <Body>{cancellationSummary(t.cancellation)}</Body>
       {error && <ErrorText>{hireError(error)}</ErrorText>}
       {(!error || retry) && (
         <Button

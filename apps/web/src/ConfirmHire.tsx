@@ -3,7 +3,13 @@
 import { ApiError, getHirePreview, hireApplication, newIdempotencyKey } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import { feeCents, FEE_RATE_BPS, formatMoney, type HirePreview } from '@jeeker/shared';
+import {
+  feeCents,
+  FEE_RATE_BPS,
+  formatMoney,
+  type HirePreview,
+  cancellationSummary,
+} from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -79,7 +85,7 @@ export function ConfirmHire({
         <dt>{t.total}</dt>
         <dd style={{ margin: 0 }}>{formatMoney(price_cents + fee, currency)}</dd>
       </dl>
-      <Body>{t.cancellation}</Body>
+      <Body>{cancellationSummary(t.cancellation)}</Body>
       {error && <ErrorText>{hireError(error)}</ErrorText>}
       {(!error || retry) && (
         <Button

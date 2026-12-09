@@ -382,7 +382,7 @@
     "price": "Worker receives",
     "fee": "Jeeker fee ({rate}%)",
     "total": "You pay",
-    "cancellation": "Cancel within 10 minutes of paying or more than 24 hours before the start for a full refund. After that, you get 75% back until 2 hours before the start, then 50% until the work begins.",
+    "cancellation": "Cancel within {graceMinutes} minutes of paying or more than {fullRefundHours} hours before the start for a full refund. After that, you get {partialRefundPercent}% back until {lateHours} hours before the start, then {lateRefundPercent}% until the work begins.",
     "pay": "Hire and pay",
     "openingCheckout": "Opening checkout…",
     "conflict": "This job already has a hire or the applicant is no longer available.",
