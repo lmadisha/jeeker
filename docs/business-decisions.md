@@ -8,6 +8,17 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Paystack is the payment provider (#224)
+
+The payment provider was an open question, with TradeSafe escrow plus Ozow or
+Paystack as candidates. The owner has now chosen Paystack. Nothing in the app
+changes yet: all payment code still sits behind one interface in
+`packages/payments`, so only one adapter is written for it. That adapter (#225)
+waits on Paystack's answers to questions sent on 2026-12-09, above all whether
+funds can be held between hire and job completion. The others cover transfers
+to workers, partial refunds, chargebacks, resuming checkout, webhooks, fees, KYC
+and test mode. Fees and the holding model are open until Paystack replies.
+
 ## 2026-12-09 — Tie booking settlement to the ledger (#207)
 
 The database checks that every cent held is accounted for when a booking

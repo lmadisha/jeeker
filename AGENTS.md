@@ -21,7 +21,7 @@ Do not introduce another language, framework or service without a new entry in
 - API: TypeScript service in a container. The only program that talks to the database
 - Database: PostgreSQL 15 or newer with PostGIS, on any managed service (AWS or GCP). Plain SQL only, nothing vendor-specific
 - Sign-in, file storage, push, live chat and AI: providers not chosen. Each sits behind an adapter in `apps/api/src/adapters/`
-- Payments: provider not chosen. All payment code sits behind one interface in `packages/payments`
+- Payments: Paystack. All payment code sits behind one interface in `packages/payments`
 
 ## Layout
 
