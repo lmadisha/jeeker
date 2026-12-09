@@ -39,12 +39,12 @@ select results_eq(
 set local role jeeker_system;
 select lives_ok(
   $$ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
-     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'fixture-release') $$,
+     values (md5('funded-job-booking')::uuid, 'release', 5000, 'ZAR', 'fixture-release') $$,
   'system can still append a new entry'
 );
 select is_empty(
   $$ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
-     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'fixture-release')
+     values (md5('funded-job-booking')::uuid, 'release', 5000, 'ZAR', 'fixture-release')
      on conflict (provider_event_id) do nothing returning id $$,
   'replaying the provider event does not append a duplicate'
 );

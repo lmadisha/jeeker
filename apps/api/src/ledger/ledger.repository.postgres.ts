@@ -25,12 +25,17 @@ export class PostgresLedgerRepository implements LedgerRepository {
       entry.providerEventId,
     ];
     const write = async (tx: Tx): ReturnType<LedgerRepository['append']> => {
-      // Skip known events before the insert trigger checks booking currency.
-      // The unique indexes settle races, including concurrent inserts of the same event.
+      // Serialize retries before checking the event and running the insert triggers.
+      await tx.query('select id from public.bookings where id = $1 for update', [entry.bookingId]);
+      // Skip known events and second holds before the insert triggers, so a different
+      // charge on a funded booking still reports a conflict to the webhook.
       const inserted = await tx.query(
         `insert into public.ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
          select $1::uuid, $2::ledger_type, $3::bigint, $4::char(3), $5::text
          where not exists (select 1 from public.ledger_entries where provider_event_id = $5)
+           and ($2::ledger_type <> 'hold' or not exists (
+             select 1 from public.ledger_entries where booking_id = $1 and type = 'hold'
+           ))
          on conflict do nothing returning id`,
         values,
       );

@@ -1,4 +1,4 @@
-select plan(37);
+select plan(39);
 
 select has_role('jeeker_migrator', 'migrator role exists');
 select has_role('jeeker_app', 'app role exists');
@@ -8,13 +8,14 @@ select has_role('jeeker_readonly', 'readonly role exists');
 select set_eq(
   $$ select relname::text, relrowsecurity, relforcerowsecurity, relowner::regrole::text
      from pg_class where relnamespace = 'public'::regnamespace
-       and relname in ('applications', 'bookings', 'categories', 'jobs', 'ledger_entries', 'offerings', 'users')
+       and relname in ('applications', 'bookings', 'categories', 'jobs', 'ledger_entries', 'money_config', 'offerings', 'users')
   $$,
   $$ values ('applications', true, false, 'jeeker_migrator'),
             ('bookings', true, false, 'jeeker_migrator'),
             ('categories', false, false, 'jeeker_migrator'),
             ('jobs', true, false, 'jeeker_migrator'),
             ('ledger_entries', true, false, 'jeeker_migrator'),
+            ('money_config', true, false, 'jeeker_migrator'),
             ('offerings', true, false, 'jeeker_migrator'),
             ('users', true, false, 'jeeker_migrator') $$,
   'the migrator owns every core table and only the catalogue has RLS disabled'
@@ -28,7 +29,7 @@ select is_empty(
   $$ select c.relname from pg_class c
      cross join lateral aclexplode(c.relacl) acl
      where c.relnamespace = 'public'::regnamespace
-       and c.relname in ('applications', 'bookings', 'categories', 'jobs', 'ledger_entries', 'offerings', 'users')
+       and c.relname in ('applications', 'bookings', 'categories', 'jobs', 'ledger_entries', 'money_config', 'offerings', 'users')
        and acl.grantee = 0 $$,
   'PUBLIC has no core-table privileges'
 );
@@ -102,6 +103,13 @@ select set_eq(
 );
 select ok(not has_function_privilege('jeeker_system', 'public.current_api_actor()', 'EXECUTE'),
           'system cannot execute the actor helper');
+
+select ok(not has_any_column_privilege('jeeker_app', 'public.money_config', 'SELECT, INSERT, UPDATE, REFERENCES')
+      and not has_table_privilege('jeeker_app', 'public.money_config', 'DELETE, TRUNCATE, TRIGGER'),
+          'app has no money configuration privileges');
+select ok(not has_any_column_privilege('jeeker_system', 'public.money_config', 'SELECT, INSERT, UPDATE, REFERENCES')
+      and not has_table_privilege('jeeker_system', 'public.money_config', 'DELETE, TRUNCATE, TRIGGER'),
+          'system has no money configuration privileges');
 
 -- Use the same PostgreSQL session across two transactions.
 begin;

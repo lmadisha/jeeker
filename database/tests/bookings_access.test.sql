@@ -1,5 +1,5 @@
 begin;
-select plan(41);
+select plan(54);
 \ir core_access_fixture.sql
 
 select has_index('public', 'bookings', 'bookings_one_live_per_job', 'one-live-booking index exists');
@@ -10,6 +10,11 @@ values (md5('stranger-offering')::uuid, md5('stranger')::uuid, md5('category')::
 insert into applications (id, job_id, worker_id, offering_id)
 values (md5('open-job-second-application')::uuid, md5('open-job')::uuid,
         md5('stranger')::uuid, md5('stranger-offering')::uuid);
+
+update jobs set price_cents = 10010 where id = md5('fresh-job')::uuid;
+insert into applications (id, job_id, worker_id, offering_id)
+values (md5('fresh-job-application')::uuid, md5('fresh-job')::uuid,
+        md5('worker')::uuid, md5('worker-offering')::uuid);
 
 set local role jeeker_app;
 
@@ -128,6 +133,30 @@ select throws_ok(
              md5('worker')::uuid, 10000, 1500, 'ZAR', now(), now()) $$,
   '42501', null, 'a client cannot insert a release deadline'
 );
+select throws_ok(
+  $$ insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+     values (md5('open-job')::uuid, md5('open-job-application')::uuid, md5('client')::uuid,
+             md5('worker')::uuid, 10000, 1499, 'ZAR', now()) $$,
+  '23514', null, 'a client cannot insert a booking with a fee that is too low'
+);
+select throws_ok(
+  $$ insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+     values (md5('open-job')::uuid, md5('open-job-application')::uuid, md5('client')::uuid,
+             md5('worker')::uuid, 10000, 1501, 'ZAR', now()) $$,
+  '23514', null, 'a client cannot insert a booking with a fee that is too high'
+);
+select throws_ok(
+  $$ insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+     values (md5('open-job')::uuid, md5('open-job-application')::uuid, md5('client')::uuid,
+             md5('worker')::uuid, 10000, 0, 'ZAR', now()) $$,
+  '23514', null, 'a client cannot omit a positive fee'
+);
+select lives_ok(
+  $$ insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+     values (md5('fresh-job')::uuid, md5('fresh-job-application')::uuid, md5('client')::uuid,
+             md5('worker')::uuid, 10010, 1502, 'ZAR', now()) $$,
+  'the booking fee rounds a half-cent up'
+);
 select lives_ok(
   $$ insert into bookings (
        id, job_id, application_id, client_id, worker_id, price_cents, fee_cents,
@@ -147,6 +176,14 @@ select throws_ok(
 );
 
 -- UPDATE
+select throws_ok(
+  $$ update bookings set status = 'disputed' where id = md5('open-job-booking')::uuid $$,
+  '42501', null, 'a client cannot dispute an awaiting-payment booking'
+);
+select throws_ok(
+  $$ update bookings set status = 'cancelled' where id = md5('cancel-job-booking')::uuid $$,
+  '42501', null, 'a client cannot cancel a funded booking directly'
+);
 select throws_ok(
   $$ update bookings set expires_at = now() where id = md5('open-job-booking')::uuid $$,
   '42501', null, 'a client cannot set the expiry'
@@ -186,9 +223,23 @@ select throws_ok(
   '42501', null, 'a worker cannot confirm a marked-done booking'
 );
 select set_config('app.user_id', md5('client')::uuid::text, true);
+select throws_ok(
+  $$ update bookings set status = 'completed' where id = md5('funded-job-booking')::uuid $$,
+  '42501', null, 'a client cannot complete a marked-done booking directly'
+);
 select isnt_empty(
-  $$ update bookings set status = 'completed' where id = md5('funded-job-booking')::uuid returning id $$,
-  'a client can confirm a marked-done booking'
+  $$ update bookings set status = status where id = md5('funded-job-booking')::uuid returning id $$,
+  'a party can leave the booking status and deadlines unchanged'
+);
+select set_config('app.user_id', md5('worker')::uuid::text, true);
+select isnt_empty(
+  $$ update bookings set status = 'disputed' where id = md5('funded-job-booking')::uuid returning id $$,
+  'the worker can dispute a marked-done booking'
+);
+select throws_ok(
+  $$ update bookings set status = 'marked_done', marked_done_at = now()
+     where id = md5('funded-job-booking')::uuid $$,
+  '42501', null, 'a worker cannot mark a disputed booking done'
 );
 select set_config('app.user_id', md5('suspended')::uuid::text, true);
 select is_empty(
@@ -219,10 +270,24 @@ select isnt_empty(
 );
 set local app.system = 'off';
 select set_config('app.user_id', md5('finance')::uuid::text, true);
-select isnt_empty(
-  $$ update bookings set status = 'refunded' where id = md5('disputed-job-booking')::uuid returning id $$,
-  'finance can resolve a disputed booking with a refund'
+select throws_ok(
+  $$ update bookings set status = 'refunded' where id = md5('disputed-job-booking')::uuid $$,
+  '42501', null, 'finance cannot refund a disputed booking directly'
 );
+select throws_ok(
+  $$ update bookings set status = 'completed' where id = md5('disputed-job-booking')::uuid $$,
+  '42501', null, 'finance cannot complete a disputed booking directly'
+);
+select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select throws_ok(
+  $$ update bookings set status = 'completed' where id = md5('disputed-job-booking')::uuid $$,
+  '42501', null, 'a super admin cannot complete a disputed booking directly'
+);
+select throws_ok(
+  $$ update bookings set status = 'refunded' where id = md5('disputed-job-booking')::uuid $$,
+  '42501', null, 'a super admin cannot refund a disputed booking directly'
+);
+select set_config('app.user_id', md5('finance')::uuid::text, true);
 select throws_ok(
   $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid returning id $$,
   '42501', null, 'finance cannot set funded status'
@@ -246,12 +311,18 @@ select throws_ok(
   $$ update bookings set status = 'refunded' where id = md5('cancel-job-booking')::uuid $$,
   '42501', null, 'a party cannot set refunded status'
 );
+select throws_ok(
+  $$ update bookings set status = 'cancelled' where id = md5('cancel-job-booking')::uuid $$,
+  '42501', null, 'a worker cannot cancel a funded booking directly'
+);
 select isnt_empty(
-  $$ update bookings set status = 'cancelled' where id = md5('cancel-job-booking')::uuid returning id $$,
-  'the worker can cancel a funded booking'
+  $$ update bookings set status = 'disputed' where id = md5('cancel-job-booking')::uuid returning id $$,
+  'the worker can dispute a funded booking'
 );
 
 set local role jeeker_system;
+insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+values (md5('open-job-booking')::uuid, 'refund', 11500, 'ZAR', 'open-job-refund');
 update bookings set status = 'cancelled' where id = md5('open-job-booking')::uuid;
 set local role jeeker_app;
 select set_config('app.user_id', md5('client')::uuid::text, true);

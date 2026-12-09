@@ -91,6 +91,10 @@ No admin level below super admin can both judge people and move money. Moderator
 | `admin.levels.assign`        | Grant, change or remove an admin level                | No      | No        | No      | Yes         |
 | `admin.audit.view`           | Read the audit log                                    | No      | No        | No      | Yes         |
 
+The API checks booking confirmation, cancellation and dispute resolution
+permissions against this matrix. It uses `jeeker_system` for the associated
+settlement writes. [Database access rules](database.md#access-rules)
+
 Four levels is more structure than a small team needs on day one. Give the founders super admin at launch and hand out the narrower levels as you hire.
 
 ## Rules that override the matrix

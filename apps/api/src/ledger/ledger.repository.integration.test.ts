@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { ledgerBalanceCents } from '@jeeker/shared';
+import { FEE_RATE_BPS, ledgerBalanceCents } from '@jeeker/shared';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
@@ -80,6 +80,13 @@ describe.skipIf(!url || !systemUrl)('PostgresLedgerRepository (jeeker_system)', 
     await Promise.all([owner.end(), system.end(), app?.end()]);
   });
 
+  test('the database fee rate matches the shared constant', async () => {
+    const result = await owner.query<{ fee_rate_bps: number }>(
+      'select fee_rate_bps from public.money_config',
+    );
+    expect(result.rows).toEqual([{ fee_rate_bps: FEE_RATE_BPS }]);
+  });
+
   test.skipIf(!appUrl)('the app role cannot append even with its system flag on', async () => {
     await expect(
       app!.asSystem((tx) =>
@@ -110,8 +117,38 @@ describe.skipIf(!url || !systemUrl)('PostgresLedgerRepository (jeeker_system)', 
     expect(await repo.entries(bookingId)).toEqual([]);
   });
 
+  test('a hold blocks concurrent unpaid cancellation before it commits', async () => {
+    await owner.query('begin');
+    try {
+      await owner.query(
+        `insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+         values ($1, 'hold', $2, $3, $4)`,
+        [bookingId, hold.amountCents, hold.currency, hold.providerEventId],
+      );
+      await expect(
+        system.transaction(async (tx) => {
+          await tx.query("set local lock_timeout = '250ms'");
+          return tx.query("update bookings set status = 'cancelled' where id = $1", [bookingId]);
+        }),
+      ).rejects.toMatchObject({ code: '55P03' });
+    } finally {
+      await owner.query('rollback');
+    }
+  });
+
   test('a verified hold funds a booking and retries leave one ledger row', async () => {
-    expect(await repo.append(hold)).toBe('written');
+    // Take the cancellation snapshot before another transaction records the hold.
+    // A stale repeatable-read cancellation must retry against the new booking version.
+    await owner.query('begin isolation level repeatable read');
+    try {
+      await owner.query('select id from bookings where id = $1', [bookingId]);
+      expect(await repo.append(hold)).toBe('written');
+      await expect(
+        owner.query("update bookings set status = 'cancelled' where id = $1", [bookingId]),
+      ).rejects.toMatchObject({ code: '40001' });
+    } finally {
+      await owner.query('rollback');
+    }
     const result = await system.transaction((tx) =>
       tx.query(
         "update bookings set status = 'funded', funded_at = now() where id = $1 returning status",
@@ -137,8 +174,24 @@ describe.skipIf(!url || !systemUrl)('PostgresLedgerRepository (jeeker_system)', 
     expect(ledgerBalanceCents(entries)).toBe(price + fee);
   });
 
+  test('a hold replay waits on the booking lock before checking the event', async () => {
+    await owner.query('begin');
+    try {
+      await owner.query('select id from bookings where id = $1 for update', [bookingId]);
+      await expect(
+        system.transaction(async (tx) => {
+          await tx.query("set local lock_timeout = '250ms'");
+          return repo.append(hold, tx);
+        }),
+      ).rejects.toMatchObject({ code: '55P03' });
+    } finally {
+      await owner.query('rollback');
+    }
+    expect(await repo.append(hold)).toBe('replayed');
+  });
+
   test('retried release, fee and refund rows are replayed, never written twice', async () => {
-    // Runs after the hold test: release and fee need no funded status in the database yet (#207).
+    // Runs after the verified hold test.
     for (const type of ['release', 'fee', 'refund'] as const) {
       const entry = { ...hold, type, amountCents: 100, providerEventId: `${type}:${randomUUID()}` };
       expect(await repo.append(entry)).toBe('written');
@@ -154,5 +207,22 @@ describe.skipIf(!url || !systemUrl)('PostgresLedgerRepository (jeeker_system)', 
     ).toBe('written');
     const types = (await repo.entries(hold.bookingId)).map((entry) => entry.type).sort();
     expect(types).toEqual(['fee', 'hold', 'refund', 'refund', 'release']);
+  });
+  test('concurrent retries at the hold limit write exactly one refund', async () => {
+    // The previous test paid out four 100-cent entries.
+    const entry = {
+      ...hold,
+      type: 'refund',
+      amountCents: hold.amountCents - 400,
+      providerEventId: randomUUID(),
+    } as const;
+    const write = system.transaction(async (tx) => {
+      const result = await repo.append(entry, tx);
+      await tx.query('select pg_sleep(0.1)');
+      return result;
+    });
+    const results = await Promise.all([write, repo.append(entry)]);
+    expect(results.sort()).toEqual(['replayed', 'written']);
+    expect(ledgerBalanceCents(await repo.entries(bookingId))).toBe(0);
   });
 });

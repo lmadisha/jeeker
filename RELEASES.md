@@ -13,7 +13,8 @@ The running developer log is `CHANGELOG.md`.
 - Once payment is confirmed, Jeeker records the hire and marks the job filled (#93).
 
 - From the applicant list, clients can review the job price, fee and total before opening checkout (#91).
-- Each booking's payment record accepts one charge, one payout and one fee entry, plus any number of refunds, and a retried entry is not recorded twice. Totals are not yet checked against the amount held (#207) (#94).
+- Each booking's payment record accepts one charge, one payout and one fee entry, plus any number of refunds, and a retried entry is recorded once (#94).
+- Jeeker checks that payouts, fees and refunds stay within the amount held, and accounts for the full amount when settling a booking (#207).
 - When reviewing applicants for your job, you can see their profile photos or an initial if a photo is unavailable (#211).
 - Add or replace your profile photo from basic details on web or mobile (#211).
 - Choose a country code when signing in. Jeeker formats your local phone number as you type (#210).
@@ -25,6 +26,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #207 adds system-only booking settlement writes, a ledger outflow cap and a database check for the booking fee. Every ledger insert locks the booking. Terminal states are final, completion without refunds uses the quoted split, and new outflows require a provider event ID.
 
 - #92 adds C-07 booking-status polling on web and mobile, a checkout return URL from `WEB_ORIGIN`, and a local fake checkout that posts signed payment events.
 

@@ -87,8 +87,6 @@ jobs:
             apt-get update
             apt-get install -y --no-install-recommends postgresql-16-pgtap
           '
-      - name: Run database policy tests
-        run: bash scripts/test-db.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -96,6 +94,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Run database policy tests
+        run: pnpm test:db
       - name: Seed reference data
         run: pnpm db:seed
       - name: Run repository integration tests
