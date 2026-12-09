@@ -12,3 +12,4 @@ export * from './dates';
 export * from './permissions';
 export * from './jobs';
 export * from './calendar';
+export * from './phone';

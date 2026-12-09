@@ -61,7 +61,7 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 | `bookings.mark_done` | Mark a job done | No | No | No | Own | Own |
 | `payouts.receive` | Receive a payout | No | No | No | No | Own |
 | `jobs.post` | Post, edit and cancel a job | No | Own | No | No | No |
-| `applicants.review` | See ranked applicants, shortlist and reject | No | Own | No | No | No |
+| `applicants.review` | See applicants on own jobs. Ranking, shortlist and reject are planned | No | Own | No | No | No |
 | `bookings.hire` | Hire an applicant and pay | No | Own | No | No | No |
 | `bookings.confirm` | Confirm a job is done | No | Own | No | No | No |
 | `bookings.view` | See a booking and the other person's contact details | No | Own | No | Own | Own |

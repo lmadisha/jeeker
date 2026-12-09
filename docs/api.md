@@ -67,7 +67,7 @@ These endpoints cover job discovery, posting and applications.
 | `POST /v1/jobs/{id}/cancel` | Client | Cancels an open job with zero bookings | FR-05, FR-17 |
 | `POST /v1/jobs/{id}/applications` | Worker | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note | FR-08 |
 | `POST /v1/applications/{id}/withdraw` | Worker | Withdraws an application that has not been hired | FR-08 |
-| `GET /v1/jobs/{id}/applicants` | Client | Lists applicants ranked by fit, each with a one-line reason and a profile card. Feeds both the swipe view and the compact list | FR-10, FR-26 |
+| `GET /v1/jobs/{id}/applicants` | Client | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26) | FR-10, FR-26 |
 | `POST /v1/applications/{id}/shortlist` | Client | Adds an applicant to the shortlist or removes them. A swipe right calls this | FR-10 |
 | `POST /v1/applications/{id}/reject` | Client | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this | FR-10, FR-27 |
 
@@ -175,6 +175,47 @@ FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement 
 - `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
 - Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Both require zero booking rows of any status and return `409 job_not_open` if these checks fail. Existing applications keep their status.
 - Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
+
+### Listing applicants
+
+`GET /v1/jobs/{id}/applicants` serves C-04. The caller needs `applicants.review` and must be a verified client (level 2 or higher) who owns the job. The API validates the UUID, checks the session and permission, then looks up the caller's job.
+
+The response is `200 OK` with `{ "applicants": [] }` when no applications are visible. It includes pending, hired and rejected applications, ordered by creation time ascending and then by application ID. Withdrawn applications are excluded. The offering is the one attached to the application.
+
+```json
+{
+  "applicants": [
+    {
+      "application_id": "6afd8c8c-d96d-42c0-a77b-de1b19f07e79",
+      "status": "pending",
+      "note": "I can help.",
+      "applied_at": "2026-12-09T08:15:00.000Z",
+      "worker": {
+        "id": "8d433913-cc24-4fb7-98df-4ed8d14138c8",
+        "first_name": "Sam",
+        "id_verified": true
+      },
+      "offering": {
+        "rate_cents": 20000,
+        "currency": "ZAR",
+        "jobs_completed": 0,
+        "rating_avg": 4.5
+      }
+    }
+  ]
+}
+```
+
+`note` and `first_name` may be null. `rate_cents` is an integer in whole cents or null when unset. `rating_avg` is a number or null. The response omits surname, phone, photo path, date of birth, payout details, worker location and offering ID.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The session is missing or invalid |
+| 403 | `permission_denied` | The caller cannot review applicants. Details contain `permission: applicants.review` and `level_required: 2` |
+| 404 | `not_found` | The ID is malformed, the job does not exist or the job belongs to another client |
+| 405 | `method_not_allowed` | The request method is other than GET. The response includes `Allow: GET` |
+| 500 | `internal_error` | The request failed unexpectedly |
+| 503 | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable |
 
 ## Hiring, payment and completion
 
@@ -328,7 +369,7 @@ The app hides what this list refuses, but the API checks again on every request.
 
 `permissions` lists every permission in the matrix with `yes`, `own` or `no`. A suspended account is shown with `own` on read-only permissions and `no` on everything else. `details_complete` is `true` once S-05 is saved. The signed-in user’s `first_name` is included for the application preview and is null before basic details are saved. The payout token, surname and date of birth are private.
 
-`photo_url` is a signed read URL valid for 10 minutes, or `null` when no photo is saved or storage is unconfigured. The API keeps `photo_path` private. The response includes `Cache-Control: no-store`.
+`photo_url` is a signed read URL valid for 10 minutes, or `null` when no photo is saved, storage is unconfigured or the link cannot be signed (the rest of the response is still returned). The API keeps `photo_path` private. The response includes `Cache-Control: no-store`.
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -349,7 +390,7 @@ A user who has not chosen a type yet gets `200` with `types: []`, and the app sh
 
 ### Profile photo
 
-`PUT /v1/me/photo` requires the bearer token and `Idempotency-Key`. Send up to
+`PUT /v1/me/photo` requires the bearer token and `Idempotency-Key` (at most 255 characters, else `422 validation_failed`). Send up to
 4 MiB (4,194,304 bytes) of raw image data. Set `Content-Type` to `image/jpeg`,
 `image/png` or `image/webp` to match the file signature. The API checks
 `account.manage` on the caller's own account before reading the body.

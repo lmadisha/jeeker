@@ -145,8 +145,9 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
     });
   }
   response.setHeader('Cache-Control', 'no-store');
+  // /v1/me is the app's first call: a storage fault must cost the photo, not the sign-in.
   const photoUrl = user.photoPath && deps.storage
-    ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS)
+    ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS).catch(() => null)
     : null;
   const body: MeResponse = { ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl };
   sendJson(response, 200, body);

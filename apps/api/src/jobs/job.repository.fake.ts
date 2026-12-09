@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
-import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobApplicant, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
+import type { UserRepository } from '../accounts/user.repository';
 import type { ApplyResult, JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 function publicJob(row: SavedJob): Job {
@@ -13,6 +14,13 @@ function publicJob(row: SavedJob): Job {
 
 type SavedJob = Job & { client_id: string; accepting_applications: boolean };
 type SavedOffering = MyOffering & { id: string; worker_id: string; category_id: string; is_active: boolean };
+
+type SavedApplication = Pick<JobApplication, 'job_id' | 'status'> & { worker_id: string }
+  & Partial<Pick<JobApplication, 'id' | 'note' | 'created_at'> & { offering_id: string }>;
+
+function offeringDetails({ rate_cents, currency, jobs_completed, rating_avg }: MyOffering): MyOffering {
+  return { rate_cents, currency, jobs_completed, rating_avg };
+}
 
 const isOpenFor = (job: SavedJob, userId: string, now: number) =>
   job.status === 'open' && job.client_id !== userId && Date.parse(job.starts_at) > now;
@@ -33,13 +41,14 @@ export class InMemoryJobRepository implements JobRepository {
   /** Saved jobs with their owner, so tests can check what was stored. */
   readonly jobs: SavedJob[] = [];
 
-  readonly applications: (Pick<JobApplication, 'job_id' | 'status'> & { worker_id: string })[] = [];
+  readonly applications: SavedApplication[] = [];
   private readonly offerings: SavedOffering[] = [];
   readonly bookings: { job_id: string; status: string }[] = [];
 
   constructor(
     private readonly categories: (Category & { is_active?: boolean })[] = [],
     private readonly now = Date.now,
+    private readonly users?: Pick<UserRepository, 'findById'>,
   ) {}
 
   seedOffering(workerId: string, categoryId: string, offering: MyOffering, isActive = true) {
@@ -94,10 +103,7 @@ export class InMemoryJobRepository implements JobRepository {
     const job = this.jobs.find((row) => row.id === id && isOpenFor(row, userId, point.now));
     if (!job) return null;
     const offering = this.activeOffering(userId, job.category_id);
-    const my_offering = offering ? {
-      rate_cents: offering.rate_cents, currency: offering.currency,
-      jobs_completed: offering.jobs_completed, rating_avg: offering.rating_avg,
-    } : null;
+    const my_offering = offering ? offeringDetails(offering) : null;
     return {
       ...this.toOpenJob(job, point.now, distanceMetres(job.location, point)),
       applied: this.hasApplication(userId, id), my_offering,
@@ -149,6 +155,27 @@ export class InMemoryJobRepository implements JobRepository {
       applicant_count: this.applications.filter((a) => a.job_id === id && a.status !== 'withdrawn').length,
       has_booking: this.hasBooking(id),
     };
+  }
+
+  async applicants(clientId: string, jobId: string): Promise<JobApplicant[]> {
+    if (!this.owned(clientId, jobId)) return [];
+    const cards: JobApplicant[] = [];
+    for (const application of this.applications) {
+      const { id, job_id, status, note, created_at, worker_id, offering_id } = application;
+      if (job_id !== jobId || status === 'withdrawn' || !id || !created_at) continue;
+      const offering = this.offerings.find((item) => item.id === offering_id);
+      if (!offering) continue;
+      const worker = await this.users?.findById(worker_id);
+      cards.push({
+        application_id: id,
+        status,
+        note: note ?? null,
+        applied_at: created_at,
+        worker: { id: worker_id, first_name: worker?.firstName ?? null, id_verified: worker?.idVerified ?? false },
+        offering: offeringDetails(offering),
+      });
+    }
+    return cards.sort((a, b) => a.applied_at.localeCompare(b.applied_at) || a.application_id.localeCompare(b.application_id));
   }
 
   async updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation> {

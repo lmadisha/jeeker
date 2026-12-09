@@ -1,7 +1,7 @@
 import { radius, shadow, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { useState, type ReactNode } from 'react';
-import { Keyboard, Modal, Pressable, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, FieldFrame, fieldSurface, useTheme } from '../signin/ui';
@@ -12,14 +12,16 @@ export interface PickerFieldProps {
   onChange: (value: string) => void;
   error?: string;
   hint?: string;
+  inline?: boolean;
 }
 
-export function Picker({ label, display, placeholder, error, hint, children }: {
+export function Picker({ label, display, placeholder, error, hint, inline, children }: {
   label: string;
   display?: string;
   placeholder: string;
   error?: string;
   hint?: string;
+  inline?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const { colours, scheme } = useTheme();
@@ -28,8 +30,8 @@ export function Picker({ label, display, placeholder, error, hint, children }: {
   const close = () => setOpen(false);
   const closeLabel = en.formControls.close.replace('{label}', label);
 
-  return (
-    <FieldFrame label={label} error={error} hint={hint}>
+  const control = (
+    <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${display || placeholder}`}
@@ -41,14 +43,15 @@ export function Picker({ label, display, placeholder, error, hint, children }: {
           Keyboard.dismiss();
           setOpen(true);
         }}
-        style={{ ...fieldSurface(colours, focused, error), flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+        style={{ ...fieldSurface(colours, focused, error), ...(inline ? { borderWidth: focused ? 2 : 0, paddingHorizontal: 0, minHeight: size.touchMin, minWidth: size.touchMin, gap: space[2] } : {}), flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
       >
         <Text style={{ ...type.bodyLg, color: display ? colours.text : colours.textSecondary }}>{display || placeholder}</Text>
         <Text accessible={false} style={{ ...type.bodyLg, color: colours.text }}>⌄</Text>
       </Pressable>
       {open && (
         <Modal transparent animationType="slide" visible onRequestClose={close}>
-          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colours.scrim }}>
+          <KeyboardAvoidingView behavior={inline && Platform.OS === 'ios' ? 'padding' : undefined}
+            style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: colours.scrim }}>
             <Pressable accessible={false} importantForAccessibility="no" onPress={close} style={{ flex: 1 }} />
             <SafeAreaView edges={['bottom']} accessibilityViewIsModal onAccessibilityEscape={close} style={{
               backgroundColor: colours.elevated, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
@@ -63,9 +66,10 @@ export function Picker({ label, display, placeholder, error, hint, children }: {
               </View>
               {children(close)}
             </SafeAreaView>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       )}
-    </FieldFrame>
+    </>
   );
+  return inline ? control : <FieldFrame label={label} error={error} hint={hint}>{control}</FieldFrame>;
 }

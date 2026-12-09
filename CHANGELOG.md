@@ -14,6 +14,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 - `apps/api/src/adapters/storage*.ts` and `apps/api/src/accounts/photo.ts`: private Google Cloud Storage with create-only uploads and signed reads. `GET /v1/me` returns a signed photo URL. Both `BasicDetails.tsx` screens compress and upload optional profile photos through the typed API client (#211).
+- C-04 compact applicant list in `apps/*/src/Applicants.tsx` and the `/jobs/[id]/applicants` routes, linked from C-03 in `MyJobs.tsx`. Added the owner-scoped GET endpoint in `apps/api/src/jobs/` and `server.ts`, a typed API client call, shared card type, English copy and API, repository and web tests (#82).
 - `database/roles/roles.sql` and `database/migrations/20261209072642_separate_system_role.sql`: add a dedicated system role for funding and ledger writes, require a verified hold for the full client payment before funding, and enforce booking currency on ledger inserts. Added `database/tests/system_role.test.sql` and the manual actor query plan check in `database/tests/perf/current_api_actor.sql` (#181). Funding is allowed only from `awaiting_payment`. Follow-ups filed: #206, #207.
 - W-04 application entry and W-05 on web and mobile in `BrowseJobDetail.tsx`, `ApplyToJob.tsx` and the `/browse/[id]/apply` routes. Added caller-specific job detail, the retry-safe application endpoint in `apps/api/src/jobs/`, shared types, client calls, English copy and application tests (#79).
 - W-03 filters and W-04 public job detail in `apps/*/src/BrowseJobs.tsx`, `BrowseJobDetail.tsx` and the new `/browse/[id]` routes. Added matching API, client, shared types, English copy and tests (#76).
@@ -58,6 +59,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
 
 ### Changed
+- S-02 on web and mobile now uses a searchable country-code select, local as-you-type formatting and shared E.164 validation. Updated both `Phone.tsx` screens, their form controls and `en.json`. Added `packages/shared/src/phone.ts` and `apps/web/src/signin/Phone.test.tsx` (#210).
+- Dev seed phones are now `+27000000001` and `+27000000002` (`database/seeds/dev/01_users.sql`), typed on S-02 as `0000000001` and `0000000002`. The old ones were not shaped like South African numbers (#210).
 - `docker-compose.yml`: project and volume names pinned to `jeeker`, so every checkout and worktree shares one local database (#193).
 - `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.
 - `DESIGN.md`: rewritten as the tool-facing mirror of the merged tokens. Was `#2563EB` with Plus Jakarta Sans and DM Sans.

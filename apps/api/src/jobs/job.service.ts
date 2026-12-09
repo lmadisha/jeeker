@@ -67,6 +67,10 @@ export class JobService {
     return this.jobs!.detail(userId, id);
   }
 
+  applicants(userId: string, id: string) {
+    return this.jobs!.applicants(userId, id);
+  }
+
   update(userId: string, id: string, input: JobChanges) {
     return this.jobs!.updateOwn(userId, id, input);
   }

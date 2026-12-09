@@ -1,4 +1,4 @@
-import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobApplicant, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { DbError, type Db } from '../db';
 import type { ApplyResult, JobChanges, JobMutation, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
@@ -45,6 +45,20 @@ function openJobParameters(userId: string, { lat, lng, now }: OpenJobPoint) {
 
 function toOpenJob({ starts_at, price_cents, ...job }: OpenJobRow): OpenJob {
   return { ...job, starts_at: starts_at.toISOString(), price_cents: Number(price_cents) };
+}
+
+type OfferingRow = Omit<MyOffering, 'rate_cents' | 'rating_avg'> & {
+  rate_cents: string | null;
+  rating_avg: string | null;
+};
+
+function toOffering({ rate_cents, currency, jobs_completed, rating_avg }: OfferingRow): MyOffering {
+  return {
+    rate_cents: rate_cents === null ? null : Number(rate_cents),
+    currency,
+    jobs_completed,
+    rating_avg: rating_avg === null ? null : Number(rating_avg),
+  };
 }
 
 const activeOffering = `from public.offerings where worker_id = $1 and category_id = $2 and is_active`;
@@ -126,17 +140,10 @@ export class PostgresJobRepository implements JobRepository {
         [...openJobParameters(userId, point), id],
       );
       if (!job) return null;
-      const { rows: [offering] } = await tx.query<Omit<MyOffering, 'rate_cents' | 'rating_avg'> & {
-        rate_cents: string | null; rating_avg: string | null;
-      }>(
+      const { rows: [offering] } = await tx.query<OfferingRow>(
         `select rate_cents, currency, jobs_completed, rating_avg ${activeOffering}`, [userId, job.category_id],
       );
-      const my_offering = offering ? {
-        ...offering,
-        rate_cents: offering.rate_cents === null ? null : Number(offering.rate_cents),
-        rating_avg: offering.rating_avg === null ? null : Number(offering.rating_avg),
-      } : null;
-      return { ...toOpenJob(job), applied: job.applied, my_offering };
+      return { ...toOpenJob(job), applied: job.applied, my_offering: offering ? toOffering(offering) : null };
     });
   }
 
@@ -208,6 +215,37 @@ export class PostgresJobRepository implements JobRepository {
       if (!row) return null;
       const { applicant_count, has_booking, category_name, ...job } = row;
       return { ...toJob(job), applicant_count, has_booking, category_name };
+    });
+  }
+
+  applicants(clientId: string, jobId: string) {
+    return this.db.asUser(clientId, async (tx): Promise<JobApplicant[]> => {
+      const { rows } = await tx.query<OfferingRow & Pick<JobApplicant, 'application_id' | 'status' | 'note'> & {
+        applied_at: Date;
+        worker_id: string;
+        first_name: string | null;
+        id_verified: boolean;
+      }>(
+        // Inner joins: applications.worker_id and offering_id are not-null foreign keys, so the
+        // list matches applicant_count in detail().
+        `select a.id as application_id, a.status, a.note, a.created_at as applied_at,
+                a.worker_id, u.first_name, u.id_verified,
+                o.rate_cents, o.currency, o.jobs_completed, o.rating_avg
+         from public.applications a
+         join public.jobs j on j.id = a.job_id and j.client_id = $1
+         join public.users u on u.id = a.worker_id
+         join public.offerings o on o.id = a.offering_id
+         where a.job_id = $2 and a.status <> 'withdrawn'
+         order by a.created_at, a.id`, [clientId, jobId],
+      );
+      return rows.map((row) => ({
+        application_id: row.application_id,
+        status: row.status,
+        note: row.note,
+        applied_at: row.applied_at.toISOString(),
+        worker: { id: row.worker_id, first_name: row.first_name, id_verified: row.id_verified },
+        offering: toOffering(row),
+      }));
     });
   }
 

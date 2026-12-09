@@ -1,4 +1,4 @@
-import type { AccountResponse, Category, Job, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, ProfilePhotoResponse, UserType } from '@jeeker/shared';
+import type { AccountResponse, Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, ProfilePhotoResponse, UserType } from '@jeeker/shared';
 
 // The browser's File/Blob shape, without making the shared client depend on DOM types.
 type PhotoBody = ArrayBuffer | { arrayBuffer(): Promise<ArrayBuffer> };
@@ -191,6 +191,13 @@ export async function getOpenJob(options: ClientOptions, id: string, { lat, lng 
 export async function getJob(options: ClientOptions, id: string): Promise<JobDetail> {
   const token = await options.getToken();
   return call<JobDetail>(options, 'GET', `/v1/jobs/${encodeURIComponent(id)}`, token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+export async function getJobApplicants(options: ClientOptions, id: string): Promise<JobApplicant[]> {
+  const token = await options.getToken();
+  const result = await call<{ applicants: JobApplicant[] }>(options, 'GET', `/v1/jobs/${encodeURIComponent(id)}/applicants`,
+    token ? { Authorization: `Bearer ${token}` } : {});
+  return result.applicants;
 }
 
 /** Pass the same key when retrying the same edit. */

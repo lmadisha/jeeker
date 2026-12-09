@@ -16,13 +16,15 @@ const pin = process.env.DEV_SIGN_IN_PIN ?? '123456';
 // Postgres when DATABASE_URL is set (the jeeker_app role), else the in-memory fakes.
 const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 
+const fakeUsers = new InMemoryUserRepository([]);
+
 createApiServer({
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
-  users: db ? new PostgresUserRepository(db) : new InMemoryUserRepository([]),
+  users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db
     ? new PostgresJobRepository(db)
-    : new InMemoryJobRepository([{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }]),
+    : new InMemoryJobRepository([{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }], undefined, fakeUsers),
   allowedOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
 }).listen(port);
 console.log(`Dev API on :${port} with fake sign-in. PIN: ${pin}`);

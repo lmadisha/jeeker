@@ -439,7 +439,7 @@ on top. The live versions are on the design system canvas.
 | Control | Rules |
 | --- | --- |
 | Text field | Height 56, `radius.md`, 1 dp `interactiveBoundary`, transparent fill, label above in `label`, hint below in `textSecondary`. Focus: 2 dp `action`. Error: 2 dp `error` and a message with an icon. Disabled: `surface` fill |
-| Phone field | A text field with a fixed "+27" segment, divided by a `borderStrong` line |
+| Phone field | A searchable country-code select defaults to +27. A `borderStrong` divider separates the dial code from the as-you-type national number. The list shows country names and dial codes. |
 | One-time PIN | Six cells, 48 by 56, `radius.md`, the digit in `title2`. Focus moves on as you type |
 | Search | A text field at height 48 with `radius.full`, a search icon and a clear button |
 | Money field | A text field with an "R" prefix. The amount is in the display face |

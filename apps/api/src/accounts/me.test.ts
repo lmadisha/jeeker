@@ -493,6 +493,22 @@ describe('PUT /v1/me/photo', () => {
     expect((await get(options, 't1')).body).toMatchObject({ photo_url: null });
   });
 
+  test('GET /v1/me still answers with a null photo when the link cannot be signed', async () => {
+    const options = setup();
+    expect((await upload(options, 't1')).status).toBe(200);
+    vi.spyOn(options.storage, 'signedReadUrl').mockRejectedValueOnce(new Error('signing failure'));
+    const { status, body } = await get(options, 't1');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ photo_url: null });
+  });
+
+  test('rejects an Idempotency-Key longer than 255 characters before storing anything', async () => {
+    const options = setup();
+    const { status } = await upload(options, 't1', undefined, undefined, 'k'.repeat(256));
+    expect(status).toBe(422);
+    expect(options.put).not.toHaveBeenCalled();
+  });
+
   test('405 for another method', async () => {
     const { status, body } = await get(setup(), 't1', 'GET', '/v1/me/photo');
     expect(status).toBe(405);

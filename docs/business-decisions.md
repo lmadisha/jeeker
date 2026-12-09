@@ -21,6 +21,18 @@ Google Cloud bills for stored bytes, requests and data transfer. Replaced
 and orphaned files continue to count towards storage use. The product owner
 will decide whether to grant delete access or add a bucket lifecycle rule.
 Until then, those files are kept.
+## 2026-12-09 — Local phone numbers at sign-in (#210)
+
+S-02 now lets people choose from every country and territory in the phone
+metadata. South Africa appears first and is selected when the screen opens.
+Both apps use a shared phone-number library to format the local number and
+prepare it for the existing sign-in endpoint. The dependency supplies the
+country rules, and the language file supplies the country names. New countries
+in the metadata need a matching translation before the dependency update passes
+the tests.
+## 2026-12-09 — Clients can review applicants in a compact list (#82)
+
+The applicant count now opens a list on web and mobile. Verified clients can see who applied to their own job, the relevant offering details and the note the worker sent. First names let clients tell cards apart while surnames, phone numbers and photos stay private. The list starts with the oldest application and omits withdrawals. It uses the existing application records and access policies. Swipe, shortlist, ranking, profile links and hiring follow in their respective issues listed in the C-04 screen description.
 
 ## 2026-12-09 — Separate database access for funding (#181)
 

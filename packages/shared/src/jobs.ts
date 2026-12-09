@@ -95,6 +95,16 @@ export interface MyOffering {
   rating_avg: number | null;
 }
 
+/** One card from GET /v1/jobs/{id}/applicants, scoped to the job owner. */
+export interface JobApplicant {
+  application_id: string;
+  status: Exclude<JobApplication['status'], 'withdrawn'>;
+  note: string | null;
+  applied_at: string;
+  worker: { id: string; first_name: string | null; id_verified: boolean };
+  offering: MyOffering;
+}
+
 export type OpenJobDetail = OpenJob & {
   client_rating: number | null;
   applied: boolean;

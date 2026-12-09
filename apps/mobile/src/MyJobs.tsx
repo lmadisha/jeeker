@@ -50,8 +50,8 @@ function MyJobsView({ jobs, onOpen, onPost, onHome }: {
   );
 }
 
-function JobDetailView({ job, onEdit, onCancel, cancelling }: {
-  job: JobDetail; onEdit(): void; onCancel(): void; cancelling: boolean;
+function JobDetailView({ job, onEdit, onCancel, onApplicants, cancelling }: {
+  job: JobDetail; onEdit(): void; onCancel(): void; onApplicants(): void; cancelling: boolean;
 }) {
   const editable = !job.has_booking && (job.status === 'open' || job.status === 'in_review');
   const cancellable = !job.has_booking && job.status === 'open';
@@ -64,7 +64,7 @@ function JobDetailView({ job, onEdit, onCancel, cancelling }: {
       {job.area && <Body>{job.area}</Body>}
       <Body>{job.address}</Body>
       <Body>{t.workers.replace('{count}', String(job.workers_needed))}</Body>
-      <Body>{t.applicants.replace('{count}', String(job.applicant_count))}</Body>
+      <Button quiet label={en.applicants.count.replace('{count}', String(job.applicant_count))} onPress={onApplicants} />
       <JobAmounts cents={job.price_cents} />
       {editable && <Button label={t.edit} disabled={cancelling} onPress={onEdit} />}
       {cancellable && <Button quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onPress={onCancel} />}
@@ -111,10 +111,13 @@ export function JobDetailPage() {
   const { token } = useSession();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <JobDetails key={`${id}:${token}`} id={id} token={token} onBack={() => router.navigate('/jobs')} />;
+  return <JobDetails key={`${id}:${token}`} id={id} token={token} onBack={() => router.navigate('/jobs')}
+    onApplicants={() => router.push({ pathname: '/jobs/[id]/applicants', params: { id } })} />;
 }
 
-function JobDetails({ id, token, onBack }: { id: string; token: string | null | undefined; onBack(): void }) {
+function JobDetails({ id, token, onBack, onApplicants }: {
+  id: string; token: string | null | undefined; onBack(): void; onApplicants(): void;
+}) {
   const [result, setResult] = useState<JobDetail | string>();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState<string>();
@@ -171,7 +174,7 @@ function JobDetails({ id, token, onBack }: { id: string; token: string | null | 
     <Screen>
       <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
         {notice && notice !== error && <ErrorText>{errorText(notice)}</ErrorText>}
-        {job ? <JobDetailView job={job} cancelling={cancelling} onEdit={() => setEditing(true)} onCancel={confirm} /> : (
+        {job ? <JobDetailView job={job} cancelling={cancelling} onEdit={() => setEditing(true)} onCancel={confirm} onApplicants={onApplicants} /> : (
           <>
             <Title>{t.detail}</Title>
             {error ? <ErrorText>{errorText(error)}</ErrorText> : <View accessibilityLiveRegion="polite"><Body>{t.loadingDetail}</Body></View>}

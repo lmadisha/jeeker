@@ -33,7 +33,7 @@ export function createPhotoRoute(deps: MeDeps) {
       });
     }
     const key = request.headers['idempotency-key'];
-    if (typeof key !== 'string' || !key.trim()) {
+    if (typeof key !== 'string' || !key.trim() || key.length > 255) {
       return sendError(response, 422, 'validation_failed', 'Send an Idempotency-Key.', { field: 'idempotency_key' });
     }
     if (!storage) return sendError(response, 503, 'storage_unavailable', 'Photo storage is unavailable.');
