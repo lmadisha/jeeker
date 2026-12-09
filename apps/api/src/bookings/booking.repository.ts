@@ -1,4 +1,4 @@
-import type { Booking, HireApplicationResponse, Job, JobApplication } from '@jeeker/shared';
+import type { Booking, BookingListItem, BookingRole, HireApplicationResponse, Job, JobApplication } from '@jeeker/shared';
 
 export type HireResult =
   HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state';
@@ -11,6 +11,7 @@ export interface BookingRecord {
 
 export interface BookingRepository {
   find(userId: string, id: string): Promise<BookingRecord | null>;
+  list(userId: string): Promise<BookingListItem[]>;
   hire(clientId: string, applicationId: string): Promise<HireResult>;
 }
 
@@ -24,6 +25,15 @@ export interface HireApplication {
   priceCents: number;
   currency: Booking['currency'];
   startsAt: string | Date;
+  job?: Booking['job'];
+  clientFirstName?: string | null;
+  workerFirstName?: string | null;
+}
+
+export function bookingReadAmounts(role: BookingRole, fee_cents: number, total_cents: number) {
+  return role === 'client'
+    ? { role, fee_cents, total_cents }
+    : { role };
 }
 
 export function unpaidBooking(

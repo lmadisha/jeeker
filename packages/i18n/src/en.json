@@ -427,6 +427,51 @@
     "retry": "Try again",
     "back": "Back to job details"
   },
+  "bookings": {
+    "title": "My bookings",
+    "detail": "Booking detail",
+    "bookingLink": "View booking",
+    "continuePayment": "Continue to payment",
+    "checkoutForbidden": "Only the client can pay for this booking.",
+    "checkoutInvalidState": "This booking is no longer awaiting payment.",
+    "checkoutUnavailable": "Checkout is temporarily unavailable. Try again later.",
+    "address": "Address",
+    "addressPending": "Shown once payment is confirmed",
+    "jobUnavailable": "Job details unavailable",
+    "loading": "Loading bookings…",
+    "loadingDetail": "Loading booking…",
+    "missing": "This booking is unavailable.",
+    "retry": "Try again",
+    "roleLabel": "Booking role",
+    "groupLabel": "Booking status",
+    "client": "Client",
+    "worker": "Worker",
+    "price": "Job price",
+    "fee": "Jeeker fee",
+    "total": "Total",
+    "statuses": {
+      "awaiting_payment": "Awaiting payment",
+      "funded": "Funded",
+      "marked_done": "Marked done",
+      "completed": "Completed",
+      "disputed": "Disputed",
+      "cancelled": "Cancelled",
+      "refunded": "Refunded"
+    },
+    "groups": {
+      "upcoming": "Upcoming",
+      "to_confirm": "To confirm",
+      "completed": "Completed",
+      "disputed": "Disputed"
+    },
+    "workerToConfirm": "Awaiting confirmation",
+    "empty": {
+      "upcoming": "No upcoming bookings.",
+      "to_confirm": "No bookings awaiting confirmation.",
+      "completed": "No completed bookings.",
+      "disputed": "No disputed bookings."
+    }
+  },
   "myJobs": {
     "title": "My jobs",
     "detail": "Job details",

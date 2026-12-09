@@ -100,6 +100,9 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
       {booking && (status === 'closed' || status === 'confirmed') && (
         <PaymentLink href={`/jobs/${booking.job_id}`} label={t.backToJob} />
       )}
+      {booking && status === 'confirmed' && (
+        <PaymentLink href={`/bookings/${booking.id}`} label={en.bookings.bookingLink} />
+      )}
     </>
   );
 }

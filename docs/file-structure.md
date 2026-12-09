@@ -37,6 +37,7 @@ jeeker/
 apps/mobile/
 ├── app.config.ts                Expo configuration and native splash
 ├── app.config.test.ts           Checks native splash assets and theme configuration
+├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
 ├── package.json
 ├── app/                         Routes. One file is one screen
 │   ├── _layout.tsx              Startup splash, theme, sign-in state, offline banner
@@ -50,11 +51,9 @@ apps/mobile/
 │   ├── (worker)/                Bottom tabs for a worker
 │   │   ├── _layout.tsx
 │   │   ├── for-you.tsx          W-01
-│   │   ├── bookings.tsx         W-07
 │   │   └── profile.tsx          W-09
 │   ├── (client)/                Bottom tabs for a client
 │   │   ├── _layout.tsx
-│   │   ├── bookings.tsx         C-08
 │   │   └── payments.tsx         C-10
 │   ├── browse.tsx               W-02 Browse jobs
 │   ├── browse/[id].tsx          W-04 Open job detail
@@ -68,7 +67,8 @@ apps/mobile/
 │   │   ├── [id]/applicants/[applicationId]/hire.tsx  C-06 confirm hire
 │   │   └── [id]/shortlist.tsx   C-05
 │   ├── bookings/
-│   │   ├── [id].tsx             S-11
+│   │   ├── index.tsx            W-07 and C-08
+│   │   ├── [id]/index.tsx       S-11
 │   │   ├── [id]/payment.tsx     C-07 payment waiting
 │   │   ├── [id]/done.tsx        W-08 and C-09
 │   │   ├── [id]/cancel.tsx      S-12
@@ -90,6 +90,7 @@ apps/mobile/
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Compact applicant cards and list states
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
+│   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
@@ -140,6 +141,8 @@ apps/web/
 │   │   ├── [id]/applicants/page.tsx C-04 compact applicant list
 │   │   └── [id]/applicants/[applicationId]/hire/page.tsx C-06 confirm hire
 │   ├── bookings/                S-11 to S-14, C-07, C-09, W-08
+│   │   ├── page.tsx             W-07 and C-08
+│   │   ├── [id]/page.tsx        S-11
 │   │   └── [id]/payment/page.tsx C-07 payment waiting
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
@@ -153,12 +156,14 @@ apps/web/
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Compact applicant cards and list states
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
+│   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
 │   ├── Applicants.test.tsx      Checks applicant cards, list states and hire navigation
 │   ├── ConfirmHire.test.tsx     Checks price, submission, retry and errors
+│   ├── Bookings.test.tsx        Checks role tabs, visibility, amounts and offline retry
 │   ├── PaymentWaiting.test.tsx  Checks polling, timeout, retry and offline recovery
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── signin/
@@ -334,4 +339,4 @@ A feature folder always has the same three parts: `components/`, `hooks/` and
 `api.ts`. If you know where one feature keeps something, you know where every
 feature keeps it.
 
-The shared booking contract and C-07 status mapping live in `packages/shared/src/bookings.ts`, with state tests in `bookings.test.ts`.
+The shared booking contracts and status grouping live in `packages/shared/src/bookings.ts`, with state tests in `bookings.test.ts`.

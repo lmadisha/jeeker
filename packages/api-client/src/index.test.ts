@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, listCategories, postJob, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
+import { ApiError, getMe, listCategories, postJob, resumeCheckout, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -154,4 +154,18 @@ test('postJob throws the field from a 422', async () => {
     status: 422,
     details: { field: 'price_cents' },
   });
+});
+
+test('resumeCheckout sends the token and idempotency key and returns the checkout URL', async () => {
+  const body = { checkout_url: 'https://payments.example.test/session' };
+  const { seen, fetch } = recorder(200, body);
+  const client = { baseUrl: 'http://api', getToken: () => 't', fetch };
+  expect(await resumeCheckout(client, 'booking/id', 'retry-key')).toEqual(body);
+  expect(seen[0]).toEqual({
+    url: 'http://api/v1/bookings/booking%2Fid/checkout',
+    method: 'POST',
+    headers: { Authorization: 'Bearer t', 'Idempotency-Key': 'retry-key' },
+  });
+  await resumeCheckout(client, 'booking/id');
+  expect(seen[1]?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
 });

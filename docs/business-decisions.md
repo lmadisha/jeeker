@@ -30,6 +30,16 @@ plus VAT, still to be confirmed. Open: who absorbs that fee, whether Jeeker or
 TradeSafe decides disputes, the inspection-period auto-release, and whether
 under-18 sellers are allowed. The adapter is #225.
 
+## 2026-12-09 — Show booking history and the job address (#97)
+
+Clients and workers can see their bookings in one place and open a booking for
+its details. Jeeker shows workers the job price and clients their total, with a
+fee breakdown on the detail screen. Cancelled and refunded bookings stay in the
+Completed tab with their own status labels. Eligible paid bookings show the job
+address under the existing access rules. Phone and other contact details remain
+scheduled for #113. The existing booking and job records support this without
+a migration.
+
 ## 2026-12-09 — Tie booking settlement to the ledger (#207)
 
 The database checks that every cent held is accounted for when a booking

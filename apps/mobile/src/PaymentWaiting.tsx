@@ -88,6 +88,12 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
           }
         />
       )}
+      {booking && status === 'confirmed' && (
+        <Button
+          label={en.bookings.bookingLink}
+          onPress={() => router.navigate({ pathname: '/bookings/[id]', params: { id: booking.id } })}
+        />
+      )}
     </>
   );
 }
