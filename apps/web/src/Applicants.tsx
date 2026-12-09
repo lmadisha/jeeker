@@ -14,6 +14,21 @@ import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
 const t = en.applicants;
 
+function ApplicantAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const circle = {
+    width: size.controlMd, height: size.controlMd, borderRadius: radius.full, flexShrink: 0,
+  };
+  if (photoUrl && !failed) {
+    return <img src={photoUrl} alt={t.photoLabel.replace('{name}', name)} referrerPolicy="no-referrer"
+      loading="lazy" onError={() => setFailed(true)}
+      style={{ ...circle, backgroundColor: c('surface'), objectFit: 'cover' }} />;
+  }
+  return <span aria-hidden="true" style={{
+    ...circle, ...text(type.title3), display: 'grid', placeItems: 'center', backgroundColor: c('selected'),
+  }}>{Array.from(name)[0]?.toUpperCase()}</span>;
+}
+
 export function ApplicantsView({ id, result, onRetry }: {
   id: string; result: JobApplicant[] | string | undefined; onRetry?: () => void;
 }) {
@@ -35,7 +50,10 @@ export function ApplicantsView({ id, result, onRetry }: {
               display: 'grid', gap: space[1], padding: space[3], minWidth: 0,
               border: `1px solid ${c('borderStrong')}`, borderRadius: radius.md, overflowWrap: 'anywhere',
             }}>
-              <h2 style={{ ...text(type.title3), margin: 0 }}>{worker.first_name ?? t.fallbackName}</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: space[2] }}>
+                <ApplicantAvatar key={worker.photo_url} photoUrl={worker.photo_url} name={worker.first_name ?? t.fallbackName} />
+                <h2 style={{ ...text(type.title3), margin: 0 }}>{worker.first_name ?? t.fallbackName}</h2>
+              </div>
               {worker.id_verified && <Body>{t.idVerified}</Body>}
               {offering.rate_cents !== null && <Body>{t.rate.replace('{rate}', formatMoney(offering.rate_cents, offering.currency))}</Body>}
               <Body>{t.jobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>

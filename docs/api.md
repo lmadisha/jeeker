@@ -193,7 +193,8 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
       "worker": {
         "id": "8d433913-cc24-4fb7-98df-4ed8d14138c8",
         "first_name": "Sam",
-        "id_verified": true
+        "id_verified": true,
+        "photo_url": null
       },
       "offering": {
         "rate_cents": 20000,
@@ -207,6 +208,8 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 ```
 
 `note` and `first_name` may be null. `rate_cents` is an integer in whole cents or null when unset. `rating_avg` is a number or null. The response omits surname, phone, photo path, date of birth, payout details, worker location and offering ID.
+
+`worker.photo_url` is a signed read URL valid for 10 minutes. It is null when the worker has no photo, storage is unavailable, or signing fails for that worker. The response uses `Cache-Control: no-store`.
 
 | Status | Code | When |
 | --- | --- | --- |

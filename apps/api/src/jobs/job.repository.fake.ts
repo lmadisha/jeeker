@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { URGENT_WINDOW_MS, type Category, type Job, type JobApplicant, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import type { UserRepository } from '../accounts/user.repository';
-import type { ApplyResult, JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 function publicJob(row: SavedJob): Job {
   const job: Job & Partial<Pick<SavedJob, 'client_id' | 'accepting_applications'>> = { ...row };
@@ -157,9 +157,9 @@ export class InMemoryJobRepository implements JobRepository {
     };
   }
 
-  async applicants(clientId: string, jobId: string): Promise<JobApplicant[]> {
+  async applicants(clientId: string, jobId: string): Promise<JobApplicantRow[]> {
     if (!this.owned(clientId, jobId)) return [];
-    const cards: JobApplicant[] = [];
+    const cards: JobApplicantRow[] = [];
     for (const application of this.applications) {
       const { id, job_id, status, note, created_at, worker_id, offering_id } = application;
       if (job_id !== jobId || status === 'withdrawn' || !id || !created_at) continue;
@@ -171,7 +171,12 @@ export class InMemoryJobRepository implements JobRepository {
         status,
         note: note ?? null,
         applied_at: created_at,
-        worker: { id: worker_id, first_name: worker?.firstName ?? null, id_verified: worker?.idVerified ?? false },
+        worker: {
+          id: worker_id,
+          first_name: worker?.firstName ?? null,
+          id_verified: worker?.idVerified ?? false,
+          photo_path: worker?.photoPath ?? null,
+        },
         offering: offeringDetails(offering),
       });
     }

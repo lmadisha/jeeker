@@ -160,6 +160,8 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     const { id: worker } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(worker, ['worker']);
     await users.updateDetails(worker, { firstName: 'Sam', surname: 'Test', dateOfBirth: '2000-01-01' });
+    const photoPath = `profile-photos/${worker}/example.jpg`;
+    expect(await users.updatePhotoPath(worker, photoPath)).toBe(true);
     const { plain } = await categories(owner);
     const saved = await repo.create(owner, job(plain.id));
     const point = { ...saved.location, now: Date.now() };
@@ -184,7 +186,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     await apply(saved.id, plain.id, true);
     expect(await repo.applicants(owner, saved.id)).toEqual([{
       application_id: result.id, status: 'pending', note: 'I can help.', applied_at: result.created_at,
-      worker: { id: worker, first_name: 'Sam', id_verified: false }, offering: preview,
+      worker: { id: worker, first_name: 'Sam', id_verified: false, photo_path: photoPath }, offering: preview,
     }]);
     expect(await repo.applicants(other, saved.id)).toEqual([]);
     expect(await repo.apply(worker, saved.id, null)).toBe('already_applied');

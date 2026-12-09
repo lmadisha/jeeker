@@ -101,7 +101,7 @@ export interface JobApplicant {
   status: Exclude<JobApplication['status'], 'withdrawn'>;
   note: string | null;
   applied_at: string;
-  worker: { id: string; first_name: string | null; id_verified: boolean };
+  worker: { id: string; first_name: string | null; id_verified: boolean; photo_url: string | null };
   offering: MyOffering;
 }
 

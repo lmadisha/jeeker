@@ -72,7 +72,7 @@ export function createApiHandler({ paymentProvider, auth, storage, users, jobs, 
   const service = new AccountService(users, auth, now);
   const authRoutes = createAuthRoutes({ service });
   const uploadPhoto = createPhotoRoute({ service, storage });
-  const jobRoutes = createJobRoutes({ accounts: service, jobs: new JobService(jobs), now });
+  const jobRoutes = createJobRoutes({ accounts: service, jobs: new JobService(jobs), storage, now });
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {

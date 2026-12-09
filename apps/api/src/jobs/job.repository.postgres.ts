@@ -1,7 +1,7 @@
-import { URGENT_WINDOW_MS, type Category, type Job, type JobApplicant, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { DbError, type Db } from '../db';
-import type { ApplyResult, JobChanges, JobMutation, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -219,17 +219,18 @@ export class PostgresJobRepository implements JobRepository {
   }
 
   applicants(clientId: string, jobId: string) {
-    return this.db.asUser(clientId, async (tx): Promise<JobApplicant[]> => {
-      const { rows } = await tx.query<OfferingRow & Pick<JobApplicant, 'application_id' | 'status' | 'note'> & {
+    return this.db.asUser(clientId, async (tx): Promise<JobApplicantRow[]> => {
+      const { rows } = await tx.query<OfferingRow & Pick<JobApplicantRow, 'application_id' | 'status' | 'note'> & {
         applied_at: Date;
         worker_id: string;
         first_name: string | null;
         id_verified: boolean;
+        photo_path: string | null;
       }>(
         // Inner joins: applications.worker_id and offering_id are not-null foreign keys, so the
         // list matches applicant_count in detail().
         `select a.id as application_id, a.status, a.note, a.created_at as applied_at,
-                a.worker_id, u.first_name, u.id_verified,
+                a.worker_id, u.first_name, u.id_verified, u.photo_path,
                 o.rate_cents, o.currency, o.jobs_completed, o.rating_avg
          from public.applications a
          join public.jobs j on j.id = a.job_id and j.client_id = $1
@@ -243,7 +244,7 @@ export class PostgresJobRepository implements JobRepository {
         status: row.status,
         note: row.note,
         applied_at: row.applied_at.toISOString(),
-        worker: { id: row.worker_id, first_name: row.first_name, id_verified: row.id_verified },
+        worker: { id: row.worker_id, first_name: row.first_name, id_verified: row.id_verified, photo_path: row.photo_path },
         offering: toOffering(row),
       }));
     });

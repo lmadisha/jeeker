@@ -12,6 +12,10 @@ export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'appli
 
 export type OpenJobWithApplication = Omit<OpenJobDetail, 'client_rating'>;
 
+export type JobApplicantRow = Omit<JobApplicant, 'worker'> & {
+  worker: Omit<JobApplicant['worker'], 'photo_url'> & { photo_path: string | null };
+};
+
 export type OpenJobCursor = Pick<OpenJob, 'urgent' | 'distance_m' | 'id'>;
 
 export type OpenJobPoint = JobInput['location'] & { now: number };
@@ -41,7 +45,7 @@ export interface JobRepository {
   listOwn(clientId: string): Promise<JobSummary[]>;
   findOwn(clientId: string, id: string): Promise<{ client_id: string } | null>;
   detail(clientId: string, id: string): Promise<JobDetail | null>;
-  applicants(clientId: string, jobId: string): Promise<JobApplicant[]>;
+  applicants(clientId: string, jobId: string): Promise<JobApplicantRow[]>;
   updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation>;
   cancelOwn(clientId: string, id: string): Promise<JobMutation>;
 }

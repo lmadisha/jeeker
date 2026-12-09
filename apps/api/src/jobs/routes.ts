@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can } from '@jeeker/shared';
+import { can, PROFILE_PHOTO_READ_TTL_SECONDS, type JobApplicant } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
+import type { StorageAdapter } from '../adapters/storage';
 import { readJson, sendError, sendJson } from '../http';
 import { isJobId, parseApplication, parseJobInput, parseJobUpdate, parseOpenJobPoint, parseOpenJobsQuery } from './job.input';
 import type { JobMutation } from './job.repository';
@@ -13,6 +14,7 @@ import type { JobService } from './job.service';
 export interface JobDeps {
   accounts: AccountService;
   jobs: JobService;
+  storage?: StorageAdapter;
   /** Clock in ms, so tests can pin today. */
   now?: () => number;
 }
@@ -39,7 +41,7 @@ const missing = (response: ServerResponse) =>
 const invalid = (response: ServerResponse, field: string) =>
   sendError(response, 422, 'validation_failed', 'Check the details and try again.', { field });
 
-export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
+export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: JobDeps) {
   // In-flight and successful mutations share the same per-user replay store.
   // ponytail: in-memory, per process, like the account replays. Move to a table before a second API instance.
   const replays = new Map<string, { fingerprint: string; pending: Promise<Result> }>();
@@ -171,7 +173,19 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
     const job = await jobs.findOwn(me.id, id);
     if (!job || job.client_id !== me.id) return missing(response);
     response.setHeader('Cache-Control', 'no-store');
-    sendJson(response, 200, { applicants: await jobs.applicants(me.id, id) });
+    const rows = await jobs.applicants(me.id, id);
+    const cards = await Promise.all(rows.map(async ({ worker: { photo_path, ...worker }, ...row }): Promise<JobApplicant> => {
+      let photoUrl: string | null = null;
+      if (photo_path && storage) {
+        try {
+          photoUrl = await storage.signedReadUrl(photo_path, PROFILE_PHOTO_READ_TTL_SECONDS);
+        } catch {
+          // The rest of the card remains available when its photo cannot be signed.
+        }
+      }
+      return { ...row, worker: { ...worker, photo_url: photoUrl } };
+    }));
+    sendJson(response, 200, { applicants: cards });
   }
 
   async function apply(request: IncomingMessage, response: ServerResponse, rawId: string) {

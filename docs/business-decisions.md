@@ -8,6 +8,15 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Applicant photos for job owners (#211)
+
+Workers could see their own profile photo, and the compact applicant list
+introduced in #82 omitted it. Workers can still see their own photo, and
+verified clients can now see it on applications to jobs they own. This helps
+clients recognise the workers they are reviewing. Viewing photos adds storage
+requests and data transfer. The open decision about cleanup of replaced photos
+is recorded in the private storage entry below.
+
 ## 2026-12-09 — Private profile photo storage (#211)
 
 Basic details previously had a disabled photo control while storage was
