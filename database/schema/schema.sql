@@ -164,6 +164,26 @@ CREATE TYPE public.ledger_type AS ENUM (
 
 
 --
+-- Name: check_ledger_currency(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.check_ledger_currency() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if exists (
+    select 1 from public.bookings booking
+    where booking.id = new.booking_id and booking.currency <> new.currency
+  ) then
+    raise exception 'ledger entry currency must match the booking currency' using errcode = '23514';
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: current_api_actor(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -217,9 +237,6 @@ begin
   end if;
 
   select * into actor from public.current_api_actor();
-  if actor.is_system then
-    return new;
-  end if;
 
   if actor.actor_id = old.worker_id and new.shortlisted = old.shortlisted
     and (new.status = old.status or (old.status = 'pending' and new.status = 'withdrawn')) then
@@ -286,13 +303,14 @@ begin
   end if;
 
   select * into actor from public.current_api_actor();
-  if actor.is_system then
-    return new;
-  end if;
 
   if (new.expires_at, new.funded_at, new.auto_release_at, new.review_window_ends_at)
     is distinct from (old.expires_at, old.funded_at, old.auto_release_at, old.review_window_ends_at) then
-    raise exception 'booking deadlines and funding require system context' using errcode = '42501';
+    raise exception 'booking deadlines and funding require the system role' using errcode = '42501';
+  end if;
+
+  if old.status <> 'funded' and new.status = 'funded' then
+    raise exception 'booking transition is not allowed for this actor' using errcode = '42501';
   end if;
 
   if actor.actor_id = old.worker_id and old.status = 'funded' and new.status = 'marked_done'
@@ -450,6 +468,40 @@ CREATE FUNCTION public.reject_ledger_mutation() RETURNS trigger
     AS $$
 begin
   raise exception 'ledger entries are append-only' using errcode = '55000';
+end
+$$;
+
+
+--
+-- Name: require_verified_booking_hold(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.require_verified_booking_hold() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if new.status is distinct from 'funded' then
+    return new;
+  end if;
+
+  -- A hold can reference only a booking that already exists.
+  if tg_op = 'UPDATE' then
+    if old.status = 'funded' then
+      return new;
+    end if;
+    if old.status = 'awaiting_payment' and exists (
+      select 1 from public.ledger_entries entry
+      where entry.booking_id = new.id and entry.type = 'hold'
+        and entry.provider_event_id is not null and entry.currency = new.currency
+        and entry.amount_cents = new.price_cents::numeric + new.fee_cents
+    ) then
+      return new;
+    end if;
+  end if;
+
+  raise exception 'funding requires an unpaid booking and a verified hold for its total and currency'
+    using errcode = '23514';
 end
 $$;
 
@@ -817,6 +869,13 @@ CREATE TRIGGER bookings_guard_update BEFORE UPDATE ON public.bookings FOR EACH R
 
 
 --
+-- Name: bookings bookings_require_verified_hold; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER bookings_require_verified_hold BEFORE INSERT OR UPDATE OF status ON public.bookings FOR EACH ROW EXECUTE FUNCTION public.require_verified_booking_hold();
+
+
+--
 -- Name: jobs jobs_guard_price; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -835,6 +894,13 @@ CREATE TRIGGER jobs_guard_update BEFORE UPDATE ON public.jobs FOR EACH ROW EXECU
 --
 
 CREATE TRIGGER ledger_entries_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.ledger_entries FOR EACH STATEMENT EXECUTE FUNCTION public.reject_ledger_mutation();
+
+
+--
+-- Name: ledger_entries ledger_entries_check_currency; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ledger_entries_check_currency BEFORE INSERT ON public.ledger_entries FOR EACH ROW EXECUTE FUNCTION public.check_ledger_currency();
 
 
 --
@@ -971,7 +1037,7 @@ CREATE POLICY applications_api_insert ON public.applications FOR INSERT TO jeeke
 
 CREATE POLICY applications_api_select ON public.applications FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.actor_id = applications.worker_id) OR (a.is_active AND a.is_client AND (EXISTS ( SELECT 1
+  WHERE ((a.actor_id = applications.worker_id) OR (a.is_active AND a.is_client AND (EXISTS ( SELECT 1
            FROM public.jobs j
           WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id)))))))));
 
@@ -982,13 +1048,27 @@ CREATE POLICY applications_api_select ON public.applications FOR SELECT TO jeeke
 
 CREATE POLICY applications_api_update ON public.applications FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = applications.worker_id) OR (a.is_client AND (EXISTS ( SELECT 1
+  WHERE (a.is_active AND ((a.actor_id = applications.worker_id) OR (a.is_client AND (EXISTS ( SELECT 1
            FROM public.jobs j
-          WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id))))))))))) WITH CHECK ((EXISTS ( SELECT 1
+          WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id)))))))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = applications.worker_id) OR (a.is_client AND (EXISTS ( SELECT 1
+  WHERE (a.is_active AND ((a.actor_id = applications.worker_id) OR (a.is_client AND (EXISTS ( SELECT 1
            FROM public.jobs j
-          WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id)))))))))));
+          WHERE ((j.id = applications.job_id) AND (j.client_id = a.actor_id))))))))));
+
+
+--
+-- Name: applications applications_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY applications_system_select ON public.applications FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: applications applications_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY applications_system_update ON public.applications FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
 
 
 --
@@ -1012,7 +1092,7 @@ CREATE POLICY bookings_api_insert ON public.bookings FOR INSERT TO jeeker_app WI
 
 CREATE POLICY bookings_api_select ON public.bookings FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.is_active AND (a.admin_level IS NOT NULL))))));
+  WHERE ((a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.is_active AND (a.admin_level IS NOT NULL))))));
 
 
 --
@@ -1021,9 +1101,23 @@ CREATE POLICY bookings_api_select ON public.bookings FOR SELECT TO jeeker_app US
 
 CREATE POLICY bookings_api_update ON public.bookings FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level])))))))) WITH CHECK ((EXISTS ( SELECT 1
+  WHERE (a.is_active AND ((a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))))))));
+  WHERE (a.is_active AND ((a.actor_id = ANY (ARRAY[bookings.client_id, bookings.worker_id])) OR (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level])))))));
+
+
+--
+-- Name: bookings bookings_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bookings_system_select ON public.bookings FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: bookings bookings_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY bookings_system_update ON public.bookings FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
 
 
 --
@@ -1066,18 +1160,17 @@ CREATE POLICY jobs_api_update ON public.jobs FOR UPDATE TO jeeker_app USING ((EX
 
 
 --
+-- Name: jobs jobs_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY jobs_system_select ON public.jobs FOR SELECT TO jeeker_system USING (true);
+
+
+--
 -- Name: ledger_entries; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
-
---
--- Name: ledger_entries ledger_entries_api_insert; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY ledger_entries_api_insert ON public.ledger_entries FOR INSERT TO jeeker_app WITH CHECK (( SELECT current_api_actor.is_system
-   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
-
 
 --
 -- Name: ledger_entries ledger_entries_api_select; Type: POLICY; Schema: public; Owner: -
@@ -1085,9 +1178,23 @@ CREATE POLICY ledger_entries_api_insert ON public.ledger_entries FOR INSERT TO j
 
 CREATE POLICY ledger_entries_api_select ON public.ledger_entries FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))) OR (EXISTS ( SELECT 1
+  WHERE ((a.is_active AND (a.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))) OR (EXISTS ( SELECT 1
            FROM public.bookings b
           WHERE ((b.id = ledger_entries.booking_id) AND ((a.actor_id = b.client_id) OR (a.actor_id = b.worker_id)))))))));
+
+
+--
+-- Name: ledger_entries ledger_entries_system_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY ledger_entries_system_insert ON public.ledger_entries FOR INSERT TO jeeker_system WITH CHECK (true);
+
+
+--
+-- Name: ledger_entries ledger_entries_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY ledger_entries_system_select ON public.ledger_entries FOR SELECT TO jeeker_system USING (true);
 
 
 --
@@ -1175,4 +1282,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261208090000'),
     ('20261208090100'),
     ('20261208133429'),
-    ('20261208233000');
+    ('20261208233000'),
+    ('20261209072642');

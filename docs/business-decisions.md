@@ -8,6 +8,24 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Separate database access for funding (#181)
+
+One application role previously relied on a session flag to authorize money
+writes. Funding and ledger writes now use a separate database role, and
+PostgreSQL checks that the ledger shows a matching hold for the full amount
+before a booking becomes funded. A caller with the ordinary application
+connection can set the session flag but cannot use it to fund a booking or
+append to the ledger. Each environment needs one more credential, and a
+database admin must create the role before the migration runs. Issue #93 will
+connect the webhook to that role. Sign-in still uses the flag until the
+sign-in path moves to a separate boundary.
+
+**Risk that remains:** the flag still unlocks user records, including admin
+level and payout details, so an injection in the API could still reach money
+indirectly. Issue #206 removes the flag. Later money states (completed,
+refunded) and the fee are not yet tied to the ledger by the database: issue
+#207.
+
 ## 2026-12-09 — Workers apply with their offering for the job type (#79)
 
 Workers with a verified ID can apply on web and mobile once they have the job type on their profile. They see the name and offering details the client will use and can attach a short note. Each worker has one application per job. The initial release respects the client's application pause flag. Automatic closure at the applicant cap follows in FR-09.

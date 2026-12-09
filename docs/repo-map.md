@@ -73,6 +73,8 @@ root. The runtime stage copies the single esbuild bundle. See the
 | An outside service (sign-in, storage, push, AI) | An adapter in `apps/api/src/adapters/` | `docs/decisions.md` |
 | A payment provider | `packages/payments/src/adapters/` | `docs/decisions.md` |
 | A table, column, index or policy | A new file in `database/migrations/` | `docs/database.md` |
+| A database policy test | `database/tests/*.test.sql` | `database/tests/system_role.test.sql` covers the role and funding checks from `database/migrations/20261209072642_separate_system_role.sql` |
+| A manual database query plan check | `database/tests/perf/` | Run `current_api_actor.sql` manually on a disposable database |
 | Reference data such as categories | A data migration, plus `database/seeds/reference/` | Nothing |
 | An admin page | `apps/admin/src/pages/` | `docs/screens.md` if new |
 | A decision that settles an open question | `docs/decisions.md` | The doc it affects |

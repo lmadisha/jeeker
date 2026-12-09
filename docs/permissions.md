@@ -119,8 +119,8 @@ The API and database enforce permissions. The app mirrors them.
 | App | Web and mobile both hide what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted |
 
 `admin.cases.view` covers jobs and bookings. `admin.ledger.view` covers ledger
-entries. Verified webhook handlers and scheduled tasks can establish system
-context. The API checks eligibility and applies private response field rules.
+entries. Verified webhook handlers and scheduled tasks connect as the
+`jeeker_system` database role for funding and ledger writes. The API checks eligibility and applies private response field rules.
 [Database access rules](database.md#access-rules)
 
 ```

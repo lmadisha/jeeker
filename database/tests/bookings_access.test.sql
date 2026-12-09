@@ -71,7 +71,7 @@ select throws_ok(
        md5('open-job-booking')::uuid, md5('open-job')::uuid, md5('open-job-application')::uuid,
        md5('client')::uuid, md5('worker')::uuid, 10000, 1500, 'ZAR', 'funded', null, now()
      ) $$,
-  '42501', null, 'a client cannot insert a funded booking'
+  '23514', null, 'a client cannot insert a funded booking'
 );
 select throws_ok(
   $$ insert into bookings (
@@ -211,12 +211,14 @@ select throws_ok(
   $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid returning id $$,
   '42501', null, 'finance cannot set funded status'
 );
-set local app.system = 'on';
-set local app.user_id = '';
+set local role jeeker_system;
+insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+values (md5('open-job-booking')::uuid, 'hold', 11500, 'ZAR', 'open-job-hold');
 select isnt_empty(
   $$ update bookings set status = 'funded', funded_at = now() where id = md5('open-job-booking')::uuid returning id $$,
-  'system can fund a booking'
+  'system can fund a booking with a verified hold'
 );
+set local role jeeker_app;
 set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select throws_ok(
