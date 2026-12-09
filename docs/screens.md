@@ -62,8 +62,8 @@ Eleven screens take a client from posting a job to confirming it was done. All a
 | --- | --- | --- | --- |
 | C-01 | My jobs | The client's jobs grouped as Open, In review, Filled and Completed, with a Post a job action. Reach it from the signed-in home and the post success screen on web and mobile. Cancelled and expired jobs are omitted | FR-05 |
 | C-02 | Post a job | Four steps: category, then details with a date picker, half-hour start times and place, then a rand amount, a workers-needed stepper and an optional applicant cap, then a summary. The price step shows the 15% fee and the total. The place includes an address, an optional public Area (suburb), and "use my current location", which supplies the coordinates. The same area field is available when editing. The applicant cap is not built yet. Built in #73 on mobile (`/post-job`) and web (`/post-job`), reached from the signed-in home for clients | FR-05, FR-09 |
-| C-03 | Job detail | Status, schedule, place, price breakdown, workers needed and applicant count. Unbooked open jobs can be edited or cancelled after confirmation. Unbooked in-review jobs can be edited. The edit reuses the posting details and price steps with category read-only | FR-05 |
-| C-04 | Applicants | Applicants ranked by fit, each with a one-line reason. A switch changes between cards and a compact list. On mobile a swipe right shortlists and a swipe left rejects. On web, card drag does the same, and the list layout has shortlist and reject buttons. Rejecting can always be undone | FR-10, FR-26, FR-27 |
+| C-03 | Job detail | Status, schedule, place, price breakdown, workers needed and an applicant count that opens C-04, including at zero. Unbooked open jobs can be edited or cancelled after confirmation. Unbooked in-review jobs can be edited. The edit reuses the posting details and price steps with category read-only | FR-05, FR-10 |
+| C-04 | Applicants | Verified clients see a compact list for their own job on web and mobile. Each card shows first name, ID verification when present, offering rate when set, completed jobs, rating, optional note and status. The list is oldest first, with loading, empty, offline, retryable error and ID-verification states. Swipe and reject (#83), shortlist (#84), ranking and reasons (#125), profile links (#70) and Hire (#91) follow | FR-10, FR-26, FR-27 |
 | C-05 | Shortlist | The shortlisted applicants together, with a hire button on each | FR-10 |
 | C-06 | Confirm hire | The worker, the job price, the 15% fee, the total and a short summary of the cancellation rules, with a pay button | FR-14 |
 | C-07 | Payment | The payment provider's checkout page inside the app, then a waiting state until the payment is confirmed | FR-14 |
@@ -98,7 +98,7 @@ The features are the same. These are the places where the way of doing it change
 
 | Screens | Mobile | Web |
 | --- | --- | --- |
-| C-04 | Swipe cards or list | Card drag or list, with buttons and keyboard |
+| C-04 | Compact list. Swipe follows in #83 | Compact list with keyboard navigation. Card drag follows in #83 |
 | S-06, W-08, W-11, W-12 | Take a photo with the camera | Upload a file, or use the camera where the browser allows it |
 | W-01, W-02 | Location from the phone | Browser location, with a typed area as the fallback |
 | C-07 | Provider checkout inside the app | Provider checkout in the browser |

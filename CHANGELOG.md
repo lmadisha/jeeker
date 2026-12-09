@@ -13,6 +13,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+- C-04 compact applicant list in `apps/*/src/Applicants.tsx` and the `/jobs/[id]/applicants` routes, linked from C-03 in `MyJobs.tsx`. Added the owner-scoped GET endpoint in `apps/api/src/jobs/` and `server.ts`, a typed API client call, shared card type, English copy and API, repository and web tests (#82).
 - `database/roles/roles.sql` and `database/migrations/20261209072642_separate_system_role.sql`: add a dedicated system role for funding and ledger writes, require a verified hold for the full client payment before funding, and enforce booking currency on ledger inserts. Added `database/tests/system_role.test.sql` and the manual actor query plan check in `database/tests/perf/current_api_actor.sql` (#181). Funding is allowed only from `awaiting_payment`. Follow-ups filed: #206, #207.
 - W-04 application entry and W-05 on web and mobile in `BrowseJobDetail.tsx`, `ApplyToJob.tsx` and the `/browse/[id]/apply` routes. Added caller-specific job detail, the retry-safe application endpoint in `apps/api/src/jobs/`, shared types, client calls, English copy and application tests (#79).
 - W-03 filters and W-04 public job detail in `apps/*/src/BrowseJobs.tsx`, `BrowseJobDetail.tsx` and the new `/browse/[id]` routes. Added matching API, client, shared types, English copy and tests (#76).

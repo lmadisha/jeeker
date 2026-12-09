@@ -64,7 +64,7 @@ apps/mobile/
 │   │   ├── index.tsx            C-01 My jobs
 │   │   ├── [id].tsx             C-03 Job detail
 │   │   ├── [id]/apply.tsx       W-05
-│   │   ├── [id]/applicants.tsx  C-04 swipe view and compact list
+│   │   ├── [id]/applicants.tsx  C-04 compact applicant list
 │   │   └── [id]/shortlist.tsx   C-05
 │   ├── bookings/
 │   │   ├── [id].tsx             S-11
@@ -87,6 +87,7 @@ apps/mobile/
 │   ├── ApplyToJob.tsx           Offering preview and application form
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
+│   ├── Applicants.tsx           Compact applicant cards and list states
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
 │   │   ├── jobs/
@@ -132,7 +133,8 @@ apps/web/
 │   ├── post-job/page.tsx        C-02 Post a job
 │   ├── jobs/
 │   │   ├── page.tsx             C-01 My jobs
-│   │   └── [id]/page.tsx        C-03 Job detail
+│   │   ├── [id]/page.tsx        C-03 Job detail
+│   │   └── [id]/applicants/page.tsx C-04 compact applicant list
 │   ├── bookings/                S-11 to S-14, C-06, C-07, C-09, W-08
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
@@ -144,9 +146,11 @@ apps/web/
 │   ├── ApplyToJob.tsx           Offering preview and application form
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
+│   ├── Applicants.tsx           Compact applicant cards and list states
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
+│   ├── Applicants.test.tsx      Checks applicant cards, list states and job detail navigation
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
 │   ├── startup-screen.css       SVG keyframes and reduced-motion rules
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker popover
