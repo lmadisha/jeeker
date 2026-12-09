@@ -1,5 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 
+import messages from '../../packages/i18n/src/en.json';
+
 // Expo loads this file with plain Node, which cannot import the TypeScript token package.
 // app.config.test.ts asserts these values equal the design tokens.
 const config: ExpoConfig = {
@@ -11,6 +13,7 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     ['expo-location', { locationWhenInUsePermission: 'Jeeker uses your location to fill in where a job is.' }],
+    ['expo-image-picker', { photosPermission: messages.details.photoPermissionUsage, cameraPermission: false, microphonePermission: false }],
     [
       'expo-splash-screen',
       {

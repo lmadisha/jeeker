@@ -30,6 +30,13 @@ export class InMemoryUserRepository implements UserRepository {
     return user;
   }
 
+  async updatePhotoPath(id: string, path: string) {
+    const user = await this.findById(id);
+    if (!user) return false;
+    user.photoPath = path;
+    return true;
+  }
+
   /** The fake uses the phone as the account id. The Postgres version looks it up in users.phone. */
   findByPhone(phone: string) {
     return this.findById(phone);

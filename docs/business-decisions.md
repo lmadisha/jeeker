@@ -8,6 +8,19 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Private profile photo storage (#211)
+
+Basic details previously had a disabled photo control while storage was
+undecided. Web and mobile now let users add or replace a profile photo. The
+API stores it in a private Google Cloud Storage bucket in Johannesburg and
+grants temporary read access through signed links. Keeping images outside
+PostgreSQL lets the API retain ownership checks while storing only a photo
+reference. Compressing images on the device reduces upload data.
+
+Google Cloud bills for stored bytes, requests and data transfer. Replaced
+and orphaned files continue to count towards storage use. The product owner
+will decide whether to grant delete access or add a bucket lifecycle rule.
+Until then, those files are kept.
 ## 2026-12-09 — Local phone numbers at sign-in (#210)
 
 S-02 now lets people choose from every country and territory in the phone

@@ -7,6 +7,7 @@ import type { AdminLevel, UserType } from '@jeeker/shared';
 export interface UserAccount {
   id: string;
   firstName?: string | null;
+  photoPath?: string | null;
   types: UserType[];
   idVerified: boolean;
   hasPayoutAccount: boolean;
@@ -40,6 +41,8 @@ export interface UserRepository {
    * Sign-in creates the user before details exist, so the three columns are all set or all null.
    */
   updateDetails(id: string, details: UserDetails): Promise<UserAccount | 'dob_locked' | null>;
+  /** Saves the private object path. Returns false if the account no longer exists. */
+  updatePhotoPath(id: string, path: string): Promise<boolean>;
   /** The account for a phone number (E.164), or null. Never log the phone. */
   findByPhone(phone: string): Promise<UserAccount | null>;
   /** Returns the account for a phone number, creating a type-less one the first time. */

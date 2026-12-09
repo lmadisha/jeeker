@@ -4,8 +4,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { PaymentProvider } from '@jeeker/payments';
 
 import type { AuthAdapter } from './adapters/auth';
+import type { StorageAdapter } from './adapters/storage';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
+import { createPhotoRoute } from './accounts/photo';
 import { createAuthRoutes, handleGetMe, handlePatchMe, handlePostRoles, type MeDeps } from './accounts/routes';
 import type { UserRepository } from './accounts/user.repository';
 import type { JobRepository } from './jobs/job.repository';
@@ -55,6 +57,7 @@ async function handlePaymentWebhook(
 export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
   auth?: AuthAdapter;
+  storage?: StorageAdapter;
   users?: UserRepository;
   jobs?: JobRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
@@ -63,11 +66,12 @@ export interface ApiServerOptions {
   now?: () => number;
 }
 
-export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOrigin, now }: ApiServerOptions = {}) {
+export function createApiHandler({ paymentProvider, auth, storage, users, jobs, allowedOrigin, now }: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
   const replays: MeDeps['replays'] = new Map();
   const service = new AccountService(users, auth, now);
   const authRoutes = createAuthRoutes({ service });
+  const uploadPhoto = createPhotoRoute({ service, storage });
   const jobRoutes = createJobRoutes({ accounts: service, jobs: new JobService(jobs), now });
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
@@ -76,7 +80,7 @@ export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOr
       response.setHeader('Vary', 'Origin');
       if (request.method === 'OPTIONS') {
         response.writeHead(204, {
-          'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
           'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
         });
         response.end();
@@ -112,8 +116,20 @@ export function createApiHandler({ paymentProvider, auth, users, jobs, allowedOr
         sendError(response, 405, 'method_not_allowed', 'Use GET or PATCH for /v1/me.');
         return;
       }
-      void (patch ? handlePatchMe : handleGetMe)(request, response, { service, replays, now }).catch(() => {
+      void (patch ? handlePatchMe : handleGetMe)(request, response, { service, replays, now, storage }).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the account.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/photo') {
+      if (request.method !== 'PUT') {
+        response.setHeader('Allow', 'PUT');
+        sendError(response, 405, 'method_not_allowed', 'Use PUT for /v1/me/photo.');
+        return;
+      }
+      void uploadPhoto(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
       });
       return;
     }

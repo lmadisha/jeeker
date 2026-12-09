@@ -11,12 +11,15 @@ import {
   parseIsoDate,
   PIN_LENGTH,
   permissionsFor,
+  PROFILE_PHOTO_READ_TTL_SECONDS,
   USER_TYPES,
+  type AccountResponse,
   type MeResponse,
   type UserType,
 } from '@jeeker/shared';
 
 import { bearerToken } from '../adapters/auth';
+import type { StorageAdapter } from '../adapters/storage';
 import { readJson, sendError, sendJson } from '../http';
 import type { AccountService } from './account.service';
 import type { UserAccount } from './user.repository';
@@ -103,12 +106,13 @@ export function createAuthRoutes({ service }: AuthDeps) {
 export interface MeDeps {
   service: AccountService;
   /** Replies already sent to POST /v1/me/roles, by user and Idempotency-Key. */
-  replays?: Map<string, { body: string; response: MeResponse }>;
+  replays?: Map<string, { body: string; response: AccountResponse }>;
+  storage?: StorageAdapter;
   /** Clock in ms, so tests can pin today's date. */
   now?: () => number;
 }
 
-function meBody(user: UserAccount): MeResponse {
+function meBody(user: UserAccount): AccountResponse {
   return {
     id: user.id,
     types: user.types,
@@ -140,7 +144,13 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
       level_required: 1,
     });
   }
-  sendJson(response, 200, { ...meBody(user), first_name: user.firstName ?? null });
+  response.setHeader('Cache-Control', 'no-store');
+  // /v1/me is the app's first call: a storage fault must cost the photo, not the sign-in.
+  const photoUrl = user.photoPath && deps.storage
+    ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS).catch(() => null)
+    : null;
+  const body: MeResponse = { ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl };
+  sendJson(response, 200, body);
 }
 
 export async function handlePostRoles(request: IncomingMessage, response: ServerResponse, deps: MeDeps) {

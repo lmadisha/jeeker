@@ -1,14 +1,15 @@
 'use client';
 
-import { ApiError, newIdempotencyKey, updateDetails, type ClientOptions } from '@jeeker/api-client';
+import { ApiError, getMe, newIdempotencyKey, updateDetails, uploadProfilePhoto, type ClientOptions } from '@jeeker/api-client';
+import { radius, size, space } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { MIN_AGE_YEARS, type MeResponse } from '@jeeker/shared';
+import { MIN_AGE_YEARS, PROFILE_PHOTO_JPEG_QUALITY, PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_MAX_SIDE, type AccountResponse } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Field, Screen, Title } from './signin/ui';
+import { Body, Button, c, ErrorText, Field, Screen, Title } from './signin/ui';
 
 type Problem = { message: string; field?: string };
 
@@ -23,12 +24,66 @@ function problemFor(error: unknown): Problem {
   return { message: en.details.failed };
 }
 
-/** S-05 on web. Calls PATCH /v1/me and hands the updated account to `onDone`. The photo is not built yet. */
-export function BasicDetailsForm({ client, onDone }: { client: ClientOptions; onDone: (me: MeResponse) => void }) {
+const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+async function compressPhoto(image: ImageBitmap) {
+  const scale = Math.min(1, PROFILE_PHOTO_MAX_SIDE / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext('2d', { alpha: false });
+  if (!context) throw new Error('Canvas unavailable.');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const photo = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', PROFILE_PHOTO_JPEG_QUALITY));
+  if (!photo) throw new Error('JPEG encoding failed.');
+  return photo;
+}
+
+/** S-05 on web. Saves the details and optional profile photo independently. */
+export function BasicDetailsForm({ client, onDone }: { client: ClientOptions; onDone: (me: AccountResponse) => void }) {
   const [values, setValues] = useState({ firstName: '', surname: '', dateOfBirth: '' });
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const key = useRef(newIdempotencyKey());
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photoChanged = useRef(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    void getMe(client).then((me) => {
+      if (active && !photoChanged.current) setPhoto(me.photo_url);
+    }).catch(() => { /* The form stays usable if the current photo cannot be loaded. */ });
+    return () => { active = false; };
+  }, [client]);
+
+  const pickPhoto = async (file: File) => {
+    setUploading(true);
+    setPhotoError(undefined);
+    try {
+      const image = !file.type || photoTypes.includes(file.type)
+        ? await createImageBitmap(file).catch(() => null)
+        : null;
+      if (!image) return setPhotoError(en.details.photoWrongType);
+      let compressed: Blob;
+      try {
+        compressed = await compressPhoto(image);
+      } finally {
+        image.close();
+      }
+      if (compressed.size > PROFILE_PHOTO_MAX_BYTES) return setPhotoError(en.details.photoTooLarge);
+      const result = await uploadProfilePhoto(client, compressed, 'image/jpeg');
+      photoChanged.current = true;
+      setPhoto(result.photo_url);
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : undefined;
+      setPhotoError(status === 413 ? en.details.photoTooLarge : status === 415 ? en.details.photoWrongType : en.details.photoFailed);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const edit = (name: keyof typeof values) => (e: { target: { value: string } }) => {
     key.current = newIdempotencyKey(); // different details are a different request
@@ -52,7 +107,7 @@ export function BasicDetailsForm({ client, onDone }: { client: ClientOptions; on
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (complete && !saving) void submit();
+          if (complete && !saving && !uploading) void submit();
         }}
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
@@ -69,11 +124,32 @@ export function BasicDetailsForm({ client, onDone }: { client: ClientOptions; on
           onChange={edit('dateOfBirth')}
           error={problem?.field === 'date_of_birth'}
         />
-        <Button quiet disabled label={en.details.addPhoto} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
+          {photo ? (
+            <img src={photo} alt={en.details.photoLabel} referrerPolicy="no-referrer" onError={() => setPhoto(null)}
+              style={{ width: size.controlLg, height: size.controlLg, borderRadius: radius.full, backgroundColor: c('surface'), objectFit: 'cover' }} />
+          ) : <Body>{en.details.photoPlaceholder}</Body>}
+          <input
+            ref={photoInput}
+            type="file"
+            accept={photoTypes.join(',')}
+            hidden
+            aria-label={en.details.photoLabel}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file && !uploading && !saving) void pickPhoto(file);
+            }}
+          />
+          <Button quiet disabled={uploading || saving} label={photo ? en.details.changePhoto : en.details.addPhoto}
+            onClick={() => photoInput.current?.click()} />
+        </div>
+        {uploading && <div role="status"><Body>{en.details.photoUploading}</Body></div>}
+        <ErrorText>{photoError}</ErrorText>
         <ErrorText>{problem?.message}</ErrorText>
         <Button
           submit
-          disabled={!complete || saving}
+          disabled={!complete || saving || uploading}
           label={saving ? en.details.saving : problem ? en.details.retry : en.details.save}
         />
       </form>
@@ -84,9 +160,10 @@ export function BasicDetailsForm({ client, onDone }: { client: ClientOptions; on
 export default function BasicDetails() {
   const router = useRouter();
   const { token } = useSession();
+  const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
   return (
     <BasicDetailsForm
-      client={{ baseUrl: apiBaseUrl, getToken: () => token ?? null }}
+      client={client}
       onDone={() => router.replace('/')}
     />
   );

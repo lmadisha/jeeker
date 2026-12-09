@@ -55,6 +55,23 @@ describe.skipIf(!url)('PostgresUserRepository (jeeker_app, row-level security on
     expect((await repo.findById(id))?.types).toEqual(['worker']);
   });
 
+  test('updatePhotoPath saves and replaces the photo for the scoped user', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    const firstPath = `profile-photos/${id}/${randomUUID()}.jpg`;
+    const secondPath = `profile-photos/${id}/${randomUUID()}.png`;
+    expect(await repo.updatePhotoPath(id, firstPath)).toBe(true);
+    expect((await repo.findById(id))?.photoPath).toBe(firstPath);
+    expect(await repo.updatePhotoPath(id, secondPath)).toBe(true);
+    expect((await repo.findById(id))?.photoPath).toBe(secondPath);
+    expect(await repo.updatePhotoPath(randomUUID(), secondPath)).toBe(false);
+
+    // Row-level security: another signed-in user cannot change this user's photo.
+    const other = await repo.findOrCreateByPhone(phone());
+    const changed = await db.asUser(other.id, (tx) => tx.query('update public.users set photo_path = $1 where id = $2', ['x', id]));
+    expect(changed.rowCount).toBe(0);
+    expect((await repo.findById(id))?.photoPath).toBe(secondPath);
+  });
+
   test('updateDetails sets detailsComplete and keeps the date of birth out of the account', async () => {
     const { id } = await repo.findOrCreateByPhone(phone());
     const updated = await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' });

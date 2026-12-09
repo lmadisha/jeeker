@@ -1,6 +1,8 @@
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
+import { FakeStorageAdapter } from './adapters/storage.fake';
+import { configuredStorage } from './adapters/storage.gcs';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { createDb } from './db';
@@ -18,6 +20,7 @@ const fakeUsers = new InMemoryUserRepository([]);
 
 createApiServer({
   auth: new FakeAuthAdapter({}, { pin }),
+  storage: configuredStorage() ?? new FakeStorageAdapter(),
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db
     ? new PostgresJobRepository(db)

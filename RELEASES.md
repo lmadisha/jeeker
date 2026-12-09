@@ -7,6 +7,7 @@ The running developer log is `CHANGELOG.md`.
 ## [Unreleased]
 
 ### What's new
+- Add or replace your profile photo from basic details on web or mobile (#211).
 - Choose a country code when signing in. Jeeker formats your local phone number as you type (#210).
 - Verified clients can open a list of applicants from their job details on web and mobile and see each applicant's offering details and note (#82).
 - Verified workers can apply for a job type on their profile, preview what the client will see and add an optional note (#79).
@@ -16,6 +17,7 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+- `PUT /v1/me/photo` uploads to private Google Cloud Storage. `GET /v1/me` returns a signed read URL (#211).
 - S-02 uses shared phone metadata for country detection, formatting and possibility checks on web and mobile (#210).
 - `GET /v1/jobs/{id}/applicants` joins application, worker and offering details in the owner's database context. The list excludes withdrawals and orders applications by time and ID (#82).
 - `POST /v1/jobs/{id}/applications` uses the existing retry key handling and user-scoped transaction. Open job detail adds the caller's application status and active offering. `GET /v1/me` supplies the first name for W-05 (#79).

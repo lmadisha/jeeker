@@ -15,7 +15,7 @@ Product API requests carry the session token returned by sign-in, and requests t
 
 | Topic | Rule |
 | --- | --- |
-| Base path | `/v1`, JSON over HTTPS |
+| Base path | `/v1`, JSON over HTTPS except the raw image upload |
 | Who is calling | `Authorization: Bearer <session token>`. The API reads the user id from the token and never from the request body |
 | Safe retries | `Idempotency-Key: <uuid>` on every `POST` except the [payment webhook](#payment-webhook). The same key returns the first response again, so a retry on a weak connection cannot apply, hire or pay twice |
 | Money | Whole cents plus a currency code, as in the database |
@@ -328,13 +328,14 @@ Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
 
 ## Roles and permissions
 
-Seven endpoints let a user see their own access and let admins manage accounts and each other's levels.
+These endpoints let users see and update their own account and let admins manage accounts and each other's levels.
 
 | Endpoint | Who | What it does | Requirement |
 | --- | --- | --- | --- |
 | `GET /v1/me` | Any signed-in user | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show | FR-01 |
-| `POST /v1/me/roles` | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name`. A suspended user cannot change types | FR-01 |
-| `PATCH /v1/me` | Any signed-in user, a user with no type yet included | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name`. A suspended user cannot change details | FR-02 |
+| `POST /v1/me/roles` | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change types | FR-01 |
+| `PATCH /v1/me` | Any signed-in user, a user with no type yet included | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change details | FR-02 |
+| `PUT /v1/me/photo` | Client or worker, including a user with no type yet | Uploads or replaces the caller's profile photo on S-05 | FR-02, NFR-02 |
 | `GET /v1/admin/users/{id}` | Support and above | Returns a user's account, level and history | FR-23 |
 | `PUT /v1/admin/users/{id}/admin-level` | Super admin | Grants, changes or removes an admin level | FR-23 |
 | `POST /v1/admin/reports/{id}/decision` | Moderator | Acts on a report or dismisses it | FR-20 |
@@ -354,6 +355,7 @@ GET /v1/me
   "suspended": false,
   "details_complete": true,
   "first_name": "Thandi",
+  "photo_url": null,
   "permissions": {
     "jobs.post": "own",
     "bookings.hire": "own",
@@ -366,6 +368,8 @@ GET /v1/me
 The app hides what this list refuses, but the API checks again on every request.
 
 `permissions` lists every permission in the matrix with `yes`, `own` or `no`. A suspended account is shown with `own` on read-only permissions and `no` on everything else. `details_complete` is `true` once S-05 is saved. The signed-in user’s `first_name` is included for the application preview and is null before basic details are saved. The payout token, surname and date of birth are private.
+
+`photo_url` is a signed read URL valid for 10 minutes, or `null` when no photo is saved, storage is unconfigured or the link cannot be signed (the rest of the response is still returned). The API keeps `photo_path` private. The response includes `Cache-Control: no-store`.
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -383,6 +387,30 @@ The app hides what this list refuses, but the API checks again on every request.
 | 422 | `validation_failed` | `details.field` is `first_name`, `surname` or `date_of_birth`. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
 
 A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
+
+### Profile photo
+
+`PUT /v1/me/photo` requires the bearer token and `Idempotency-Key` (at most 255 characters, else `422 validation_failed`). Send up to
+4 MiB (4,194,304 bytes) of raw image data. Set `Content-Type` to `image/jpeg`,
+`image/png` or `image/webp` to match the file signature. The API checks
+`account.manage` on the caller's own account before reading the body.
+
+Success is `200 { "photo_url": "<signed read URL>" }` with
+`Cache-Control: no-store`. Repeating the same key and bytes in the same API
+process reuses the upload and returns a freshly signed URL with
+`Idempotency-Replayed: true`. The replay record is lost on restart and is
+local to each instance, as for job writes.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | As for `GET /v1/me` |
+| 403 | `permission_denied` | The caller cannot edit their own account |
+| 405 | `method_not_allowed` | This endpoint uses PUT |
+| 409 | `idempotency_conflict` | This key already uploaded a different photo |
+| 413 | `payload_too_large` | The image exceeds 4 MiB |
+| 415 | `unsupported_media_type` | The file signature is unsupported or disagrees with `Content-Type` |
+| 422 | `validation_failed` | The retry key is missing or empty, with `details.field: "idempotency_key"` |
+| 503 | `storage_unavailable` | The API has no storage adapter configured |
 
 ## Access by endpoint
 
@@ -416,6 +444,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/me` | Any signed-in user, admins and users with no type yet included | 1 Registered | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles` | Client or worker. A user with no type yet may pick their first types | 1 Registered | `roles.switch` |
 | `PATCH /v1/me` | Client or worker. A user with no type yet may save their details | 1 Registered | `account.manage` |
+| `PUT /v1/me/photo` | Client or worker. A user with no type yet may upload their photo | 1 Registered | `account.manage` on the caller's own account |
 | `GET /v1/admin/users/{id}` | Admin | Support | `admin.users.view` |
 | `PUT /v1/admin/users/{id}/admin-level` | Admin | Super admin | `admin.levels.assign` |
 | `POST /v1/admin/reports/{id}/decision` | Admin | Moderator | `admin.reports.decide` |
