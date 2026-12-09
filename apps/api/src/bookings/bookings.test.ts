@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { FakePaymentProvider } from '@jeeker/payments/testing';
+import type { HireApplicationResponse } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -14,6 +15,7 @@ const FIRST = '11111111-1111-4111-8111-111111111111';
 const SECOND = '22222222-2222-4222-8222-222222222222';
 const UNKNOWN = '33333333-3333-4333-8333-333333333333';
 const JOB = '44444444-4444-4444-8444-444444444444';
+const LATER_JOB = '55555555-5555-4555-8555-555555555555';
 
 const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id,
@@ -27,7 +29,7 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
 });
 
 interface Body {
-  booking: { id: string };
+  booking: HireApplicationResponse['booking'];
   checkout_url?: string;
   error: { code: string; message: string; details?: Record<string, unknown> };
 }
@@ -50,9 +52,10 @@ const accounts = {
     user('c1'),
     user('c2'),
     user('w1', { types: ['worker'] }),
+    user('dual', { types: ['client', 'worker'] }),
     user('c3', { idVerified: false }),
   ]),
-  auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverified: 'c3' }),
+  auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', dual: 'dual', unverified: 'c3' }),
 };
 
 function start(options: Parameters<typeof createApiServer>[0] = {}) {
@@ -80,6 +83,20 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
         },
       });
     },
+    resume(
+      id: string,
+      { token = 'client', key = 'resume', body }: { token?: string; key?: string | null; body?: object } = {},
+    ) {
+      return request(`/v1/bookings/${id}/checkout`, {
+        method: 'POST',
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...(key !== null && { 'Idempotency-Key': key }),
+          ...(body && { 'Content-Type': 'application/json' }),
+        },
+        ...(body && { body: JSON.stringify(body) }),
+      });
+    },
     getBooking(id: string, token?: string, key?: string) {
       return request(`/v1/bookings/${id}`, {
         headers: {
@@ -87,6 +104,9 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
           ...(key && { 'Idempotency-Key': key }),
         },
       });
+    },
+    listBookings(token?: string) {
+      return request('/v1/bookings', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     },
   };
 }
@@ -101,6 +121,14 @@ const application = {
   priceCents: 100000,
   currency: 'ZAR',
   startsAt: '2030-01-01T08:00:00.000Z',
+  job: {
+    title: 'Paint a fence',
+    starts_at: '2030-01-01T08:00:00.000Z',
+    area: 'Claremont',
+    address: '1 Fixture Street',
+  },
+  clientFirstName: 'Cleo',
+  workerFirstName: 'Wade',
 } as const;
 
 function setup(
@@ -283,9 +311,57 @@ test.each(['client', 'worker'])(
     const result = await getBooking(hired.body.booking.id, token);
     expect(result.status).toBe(200);
     expect(result.headers.get('cache-control')).toBe('no-store');
-    expect(result.body).toEqual({ booking: hired.body.booking });
+    const { fee_cents, total_cents, ...booking } = hired.body.booking;
+    expect(result.body).toEqual({
+      booking: {
+        ...booking,
+        ...(token === 'client' && { fee_cents, total_cents }),
+        role: token,
+        job: { ...application.job, address: null },
+        other_party:
+          token === 'client' ? { id: 'w1', first_name: 'Wade' } : { id: 'c1', first_name: 'Cleo' },
+      },
+    });
   },
 );
+
+test.each(['awaiting_payment', 'cancelled'] as const)(
+  'the fake repository hides the address for %s bookings',
+  async (status) => {
+    const bookings = new InMemoryBookingRepository([application]);
+    const hired = await bookings.hire(application.clientId, application.applicationId);
+    if (typeof hired === 'string') throw new Error(hired);
+    const row = bookings.bookings.get(hired.id)!;
+    row.booking.status = status;
+    for (const userId of [application.clientId, application.workerId]) {
+      expect(await bookings.find(userId, hired.id)).toMatchObject({ booking: { status, job: { address: null } } });
+    }
+  },
+);
+
+test.each([
+  ['awaiting_payment', null],
+  ['cancelled', null],
+  ['refunded', null],
+  ['funded', application.job.address],
+  ['marked_done', application.job.address],
+  ['completed', application.job.address],
+  ['disputed', application.job.address],
+] as const)('restricts the address for %s bookings for both parties', async (status, address) => {
+  const { bookings, getBooking, hire } = setup();
+  const {
+    body: {
+      booking: { id },
+    },
+  } = await hire();
+  const row = bookings.bookings.get(id)!;
+  bookings.bookings.set(id, { ...row, booking: { ...row.booking, status } });
+  for (const token of ['client', 'worker']) {
+    const result = await getBooking(id, token);
+    expect(result.status).toBe(200);
+    expect(result.body.booking).toMatchObject({ status, job: { address } });
+  }
+});
 
 test('FR-14 returns the current booking on repeated GETs with the same key', async () => {
   const { bookings, getBooking, hire } = setup();
@@ -293,7 +369,7 @@ test('FR-14 returns the current booking on repeated GETs with the same key', asy
   const id = hired.body.booking.id;
   const first = await getBooking(id, 'client', 'same-key');
   expect(first.status).toBe(200);
-  expect(first.body).toEqual({ booking: hired.body.booking });
+  expect(first.body.booking).toMatchObject(hired.body.booking);
 
   const fundedAt = '2026-12-09T12:30:00.000Z';
   const row = bookings.bookings.get(id)!;
@@ -304,7 +380,7 @@ test('FR-14 returns the current booking on repeated GETs with the same key', asy
   const updated = await getBooking(id, 'client', 'same-key');
   expect(updated.status).toBe(200);
   expect(updated.body).toEqual({
-    booking: { ...hired.body.booking, status: 'funded', funded_at: fundedAt },
+    booking: { ...first.body.booking, status: 'funded', funded_at: fundedAt, job: application.job },
   });
 });
 
@@ -371,4 +447,178 @@ test('FR-14 returns 503 when the booking repository is unavailable', async () =>
   expect(result.status).toBe(503);
   expect(result.body.error.code).toBe('bookings_unavailable');
   expect(result.headers.get('cache-control')).toBe('no-store');
+});
+
+test('lists the caller’s bookings by job start with roles and no addresses', async () => {
+  const laterStart = '2030-01-02T08:00:00.000Z';
+  const laterJob = { ...application.job, title: 'Trim a hedge', starts_at: laterStart };
+  const bookings = new InMemoryBookingRepository([
+    application,
+    {
+      ...application,
+      applicationId: SECOND,
+      jobId: LATER_JOB,
+      workerId: 'c2',
+      workerFirstName: 'Alex',
+      startsAt: laterStart,
+      job: laterJob,
+    },
+  ]);
+  const { hire, listBookings } = start({
+    bookings,
+    paymentProvider: new FakePaymentProvider('test-only-secret'),
+  });
+  const first = await hire(FIRST);
+  const second = await hire(SECOND, { key: 'later' });
+  expect([first.status, second.status]).toEqual([201, 201]);
+  const { listBookings: listWithoutProvider } = start({ bookings });
+
+  const expected = {
+    status: 'awaiting_payment',
+    price_cents: 100000,
+    currency: 'ZAR',
+  };
+  const firstJob = { title: application.job.title, starts_at: application.job.starts_at };
+  const client = await listBookings('client');
+  expect(client.status).toBe(200);
+  expect(client.headers.get('cache-control')).toBe('no-store');
+  expect(client.body).toEqual({
+    bookings: [
+      {
+        ...expected,
+        id: second.body.booking.id,
+        role: 'client',
+        fee_cents: 15000,
+        total_cents: 115000,
+        job: { title: laterJob.title, starts_at: laterStart },
+        other_party: { first_name: 'Alex' },
+      },
+      {
+        ...expected,
+        id: first.body.booking.id,
+        role: 'client',
+        fee_cents: 15000,
+        total_cents: 115000,
+        job: firstJob,
+        other_party: { first_name: 'Wade' },
+      },
+    ],
+  });
+  const worker = await listWithoutProvider('worker');
+  expect(worker.status).toBe(200);
+  expect(worker.body).toEqual({
+    bookings: [
+      {
+        ...expected,
+        id: first.body.booking.id,
+        role: 'worker',
+        job: firstJob,
+        other_party: { first_name: 'Cleo' },
+      },
+    ],
+  });
+});
+
+test.each([
+  [undefined, 401, 'unauthenticated'],
+  ['unverified', 403, 'permission_denied'],
+  ['client', 503, 'bookings_unavailable'],
+] as const)('returns %s list failure with no-store', async (token, status, code) => {
+  const result = await start().listBookings(token);
+  expect(result.status).toBe(status);
+  expect(result.body.error.code).toBe(code);
+  expect(result.headers.get('cache-control')).toBe('no-store');
+});
+
+test.each([
+  ['', 401, 'unauthenticated'],
+  ['unverified', 403, 'permission_denied'],
+  ['worker', 403, 'permission_denied'],
+  ['dual', 403, 'forbidden'],
+  ['other', 404, 'not_found'],
+])('checkout checks access for token %j', async (token, status, code) => {
+  const { bookings, hire, resume, checkout } = setup({ workerId: 'dual' });
+  const hired = await hire();
+  const find = vi.spyOn(bookings, 'find');
+  const response = await resume(hired.body.booking.id, { token });
+  expect(response.status).toBe(status);
+  expect(response.body.error.code).toBe(code);
+  if (code === 'permission_denied') {
+    expect(response.body.error.details).toEqual({ permission: 'bookings.hire', level_required: 2 });
+  }
+  if (code === 'unauthenticated' || code === 'permission_denied') expect(find).not.toHaveBeenCalled();
+  expect(checkout).toHaveBeenCalledTimes(1);
+});
+
+test.each([UNKNOWN, 'malformed'])('checkout returns 404 for %s', async (id) => {
+  const { resume, checkout } = setup();
+  const response = await resume(id);
+  expect(response.status).toBe(404);
+  expect(response.body.error.code).toBe('not_found');
+  expect(checkout).not.toHaveBeenCalled();
+});
+
+test('checkout requires a key before reading the booking', async () => {
+  const { bookings, resume } = setup();
+  const find = vi.spyOn(bookings, 'find');
+  const response = await resume(UNKNOWN, { key: null });
+  expect(response.status).toBe(422);
+  expect(response.body.error).toMatchObject({
+    code: 'validation_failed', details: { field: 'idempotency_key' },
+  });
+  expect(find).not.toHaveBeenCalled();
+});
+
+test('checkout is unavailable without a provider', async () => {
+  const { resume } = start({ bookings: new InMemoryBookingRepository([application]) });
+  const response = await resume(UNKNOWN);
+  expect(response.status).toBe(503);
+  expect(response.body.error.code).toBe('bookings_unavailable');
+  expect(response.headers.get('cache-control')).toBe('no-store');
+});
+
+test('checkout rejects a funded booking', async () => {
+  const { bookings, hire, resume, checkout } = setup();
+  const { body: { booking: { id } } } = await hire();
+  bookings.bookings.get(id)!.booking.status = 'funded';
+  const response = await resume(id);
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('invalid_state');
+  expect(checkout).toHaveBeenCalledTimes(1);
+});
+
+test('checkout reports a provider failure and leaves the booking pending', async () => {
+  const { bookings, hire, resume, checkout } = setup();
+  const { body: { booking: { id } } } = await hire();
+  checkout.mockRejectedValueOnce(new Error('Private provider failure'));
+  const response = await resume(id);
+  expect(response.status).toBe(502);
+  expect(response.body.error.code).toBe('payment_provider_unavailable');
+  expect(bookings.bookings.get(id)?.booking.status).toBe('awaiting_payment');
+});
+
+test('checkout reuses the hire session with stored amounts and replays the same request', async () => {
+  const { bookings, hire, resume, checkout } = setup({}, 'https://web.example.test');
+  const hired = await hire();
+  const { id } = hired.body.booking;
+  const before = structuredClone(bookings.bookings);
+  const opts = { body: { amount: { cents: 1, currency: 'USD' } } };
+  const first = await resume(id, opts);
+  const replay = await resume(id, opts);
+  expect(first.status).toBe(200);
+  expect(first.headers.get('cache-control')).toBe('no-store');
+  expect(first.body).toEqual({ checkout_url: hired.body.checkout_url });
+  expect(replay.status).toBe(200);
+  expect(replay.body).toEqual(first.body);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  expect(checkout).toHaveBeenCalledTimes(2);
+  expect(checkout).toHaveBeenLastCalledWith({
+    reference: id,
+    amount: { cents: 115000, currency: 'ZAR' },
+    idempotencyKey: `checkout:${id}`,
+    returnUrl: `https://web.example.test/bookings/${id}/payment`,
+  });
+  // The fake rejects a second hold for this reference. It returns the original checkout object.
+  expect(await checkout.mock.results[1]!.value).toBe(await checkout.mock.results[0]!.value);
+  expect(bookings.bookings).toEqual(before);
 });

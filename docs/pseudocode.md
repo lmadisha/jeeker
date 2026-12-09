@@ -77,6 +77,12 @@ function hireWorker(client, applicationId):
 If checkout fails, the API returns 502 and the booking remains unpaid. The application
 stays pending until verified funding. See the [hire contract](api.md#hiring-payment-and-completion).
 
+S-11 opens the existing checkout for a verified client who owns an
+awaiting-payment booking. Hire and resume call the same checkout helper with
+the booking’s stored total and currency, return URL and `checkout:<booking id>`
+key. Only the webhook changes funding state or writes a hold to the ledger.
+See [Resume checkout](api.md#resume-checkout).
+
 C-07 reads the current booking state through the [booking API](api.md#hiring-payment-and-completion).
 The client-side waiting deadline controls polling. Only the webhook can confirm
 the hold, and the payment window itself is tracked in #95.

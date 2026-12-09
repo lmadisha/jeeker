@@ -2,6 +2,9 @@ import { PAYMENT_WAIT, paymentWaitState } from '@jeeker/shared';
 import type {
   AccountResponse,
   Booking,
+  BookingCheckoutResponse,
+  BookingDetailResponse,
+  BookingListResponse,
   Category,
   HireApplicationResponse,
   HirePreview,
@@ -257,15 +260,41 @@ export async function hireApplication(
   );
 }
 
+/** POST /v1/bookings/{id}/checkout (S-11). */
+export async function resumeCheckout(
+  options: ClientOptions,
+  bookingId: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<BookingCheckoutResponse> {
+  const token = await options.getToken();
+  return call<BookingCheckoutResponse>(
+    options,
+    'POST',
+    `/v1/bookings/${encodeURIComponent(bookingId)}/checkout`,
+    {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      'Idempotency-Key': idempotencyKey,
+    },
+  );
+}
+
 export async function getBooking(options: ClientOptions, id: string): Promise<Booking> {
   const token = await options.getToken();
-  const result = await call<{ booking: Booking }>(
+  const result = await call<BookingDetailResponse>(
     options,
     'GET',
     `/v1/bookings/${encodeURIComponent(id)}`,
     token ? { Authorization: `Bearer ${token}` } : {},
   );
   return result.booking;
+}
+
+export async function listBookings(options: ClientOptions): Promise<BookingListResponse['bookings']> {
+  const token = await options.getToken();
+  const result = await call<BookingListResponse>(
+    options, 'GET', '/v1/bookings', token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return result.bookings;
 }
 
 export interface PaymentWaitSnapshot {

@@ -15,6 +15,9 @@ vi.mock('./session', () => ({ useSession: () => ({ token: 'session' }) }));
 const booking: Booking = {
   id: 'booking-id',
   job_id: 'job-id',
+  role: 'client',
+  job: { title: 'Set up chairs', starts_at: '2026-12-10T10:00:00Z', area: null, address: null },
+  other_party: { id: 'worker-id', first_name: 'Lebo' },
   status: 'awaiting_payment',
   price_cents: 10000,
   fee_cents: 1500,
@@ -61,6 +64,7 @@ test('FR-14 polls while awaiting and only confirms after the API returns funded'
     load.mockResolvedValue({ ...booking, status: 'funded', funded_at: '2026-12-09T10:00:00.000Z' });
     await advance();
     expect(container.textContent).toContain(confirmed);
+    expect(container.querySelector('a[href="/bookings/booking-id"]')?.textContent).toBe('View booking');
     expect(container.querySelector('a')?.getAttribute('href')).toBe('/jobs/job-id');
     await advance();
     expect(load).toHaveBeenCalledTimes(3);
