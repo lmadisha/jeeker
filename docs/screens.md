@@ -1,8 +1,8 @@
 # Jeeker: screen list
 
-Jeeker has 52 screens: 43 in the mobile app and 9 in the admin console. Each has an ID so the screen map can refer to it later.
+Jeeker has 52 screens: 43 for clients and workers, and 9 in the admin console. Each has an ID so the screen map can refer to it later.
 
-> Web ships at the same time as mobile (see `decisions.md`). Every shared, worker and client screen below is built for both, with the same ID. The admin console is web only.
+> Client and worker flows are available on web and mobile at launch with the same features (NFR-15). Every shared, worker and client screen below is built for both, with the same ID. The admin console is web only.
 
 ## Shared screens
 
@@ -63,7 +63,7 @@ Eleven screens take a client from posting a job to confirming it was done. All a
 | C-01 | My jobs | The client's jobs grouped as Open, In review, Filled and Completed, with a Post a job action. Reach it from the signed-in home and the post success screen on web and mobile. Cancelled and expired jobs are omitted | FR-05 |
 | C-02 | Post a job | Four steps: category, then details with a date picker, half-hour start times and place, then a rand amount, a workers-needed stepper and an optional applicant cap, then a summary. The price step shows the 15% fee and the total. The place includes an address, an optional public Area (suburb), and "use my current location", which supplies the coordinates. The same area field is available when editing. The applicant cap is not built yet. Built in #73 on mobile (`/post-job`) and web (`/post-job`), reached from the signed-in home for clients | FR-05, FR-09 |
 | C-03 | Job detail | Status, schedule, place, price breakdown, workers needed and applicant count. Unbooked open jobs can be edited or cancelled after confirmation. Unbooked in-review jobs can be edited. The edit reuses the posting details and price steps with category read-only | FR-05 |
-| C-04 | Applicants | Applicants ranked by fit, each with a one-line reason. A switch changes between swipe cards and a compact list. A swipe right shortlists, and a swipe left rejects with an undo | FR-10, FR-26, FR-27 |
+| C-04 | Applicants | Applicants ranked by fit, each with a one-line reason. A switch changes between cards and a compact list. On mobile a swipe right shortlists and a swipe left rejects. On web, card drag does the same, and the list layout has shortlist and reject buttons. Rejecting can always be undone | FR-10, FR-26, FR-27 |
 | C-05 | Shortlist | The shortlisted applicants together, with a hire button on each | FR-10 |
 | C-06 | Confirm hire | The worker, the job price, the 15% fee, the total and a short summary of the cancellation rules, with a pay button | FR-14 |
 | C-07 | Payment | The payment provider's checkout page inside the app, then a waiting state until the payment is confirmed | FR-14 |
@@ -72,7 +72,9 @@ Eleven screens take a client from posting a job to confirming it was done. All a
 | C-10 | Payments and receipts | Every charge and refund, with a receipt for each | FR-14 |
 | C-11 | Rehire | A direct offer of a new job to a worker the client has hired before. Later release | FR-13 |
 
-The swipe view and the compact list are one screen with two layouts, not two screens. They share the same data and the same actions.
+The card view and the compact list are one screen with two layouts, not two screens. They share the same data and the same actions.
+
+On web, dragging must never be the only way in. Every card also has visible shortlist and reject buttons and keyboard shortcuts, so the screen works with a trackpad, a keyboard or a screen reader.
 
 ## Admin console screens
 
@@ -90,14 +92,26 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-08 | Categories | Create and edit categories and what each one requires | FR-23 |
 | A-09 | Audit log | Every admin action and money movement, in order | NFR-08 |
 
+## Where web and mobile differ
+
+The features are the same. These are the places where the way of doing it changes, so each needs its own design.
+
+| Screens | Mobile | Web |
+| --- | --- | --- |
+| C-04 | Swipe cards or list | Card drag or list, with buttons and keyboard |
+| S-06, W-08, W-11, W-12 | Take a photo with the camera | Upload a file, or use the camera where the browser allows it |
+| W-01, W-02 | Location from the phone | Browser location, with a typed area as the fallback |
+| C-07 | Provider checkout inside the app | Provider checkout in the browser |
+| S-07 | Push notifications | Open decision: web push, or email and the in-app list |
+
 ## States every screen handles
 
-Each mobile screen needs five states designed, not only the one where everything works. On a weak connection users will see the other four often.
+Each screen, on web and mobile, needs five states designed, not only the one where everything works. On a weak connection users will see the other four often.
 
 | State | What the user sees |
 | --- | --- |
 | Loading | Grey placeholders in the shape of the content, not a spinner on a blank page |
 | Empty | One line saying why there is nothing yet, and a button for the next step |
-| Offline | The last content that loaded, a small banner, and actions that queue until the connection returns |
+| Offline | The last content that loaded, a small banner, and actions that queue until the connection returns. Whether web queues actions is an open decision |
 | Error | The message from the API in plain words, with a retry button |
 | Not allowed yet | What is missing, such as ID verification or a certificate, with a button that goes straight to it |

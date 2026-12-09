@@ -74,7 +74,7 @@ A requirement marked Must is one the core loop cannot run without.
 | FR-07 | Jobs | Job alerts for a worker's categories and area | Should |
 | FR-08 | Applying | One-tap apply where the profile is the application, with an optional short note | Must |
 | FR-09 | Applying | The client can set a cap on applicants for a job, which closes it to new applications once reached | Should |
-| FR-10 | Hiring | Client reviews applicants as profile cards in a swipe view or a compact list, then shortlists and hires | Must |
+| FR-10 | Hiring | Client reviews applicants as profile cards in a swipe view or a compact list, then shortlists and hires. On web the swipe view is card drag or the list layout (NFR-15) | Must |
 | FR-11 | Hiring | Instant booking for verified workers, with no application step | Could |
 | FR-12 | Hiring | More than one worker hired on a single job | Should |
 | FR-13 | Hiring | Rehire a past worker with a direct offer | Should |
@@ -102,7 +102,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 | ID | Area | Requirement |
 | --- | --- | --- |
 | NFR-01 | Devices | Runs smoothly on entry-level Android phones. Proposed floor: Android 8 with 2 GB of RAM |
-| NFR-02 | Data use | Images are compressed on the phone before upload, clips are capped at 30 seconds, and lists load thumbnails first |
+| NFR-02 | Data use | Images are compressed on the phone or in the browser before upload, clips are capped at 30 seconds, and lists load thumbnails first |
 | NFR-03 | Connectivity | Apply, send message and mark done are queued when offline and retried when the connection returns |
 | NFR-04 | Performance | The job list shows its first screen within 3 seconds on a 3G connection |
 | NFR-05 | Access control | A user reads only their own applications, chats and payments. The rule is enforced in the database, not only in the app |
@@ -115,6 +115,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 | NFR-12 | AI fairness | Ranking uses only job-related signals such as category, distance, availability, rating and completed jobs. It never uses a photo, name, gender or age, and it always shows its reason |
 | NFR-13 | AI fallback | Matching still works when the AI service is slow or down, by falling back to rule-based scoring. New workers with no history are not ranked last by default |
 | NFR-14 | Other countries | Every price stores its currency and every job its country, and the payment provider sits behind one interface, so a second country does not need a rewrite |
+| NFR-15 | Platforms | Client and worker flows are available on web and mobile at launch with the same features. The swipe view on web uses the list layout or card drag. The admin console is web only |
 
 ## Decisions
 
@@ -135,5 +136,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 - [ ] The minimum age. Provisionally 18 (owner decision 2026-12-08, `MIN_AGE_YEARS`). Open until issue #57 confirms it.
 - [ ] The automatic release window. The draft policy proposes 48 hours.
 - [ ] Targets for the four success measures.
+- [ ] Exceptions to web and mobile parity (NFR-15). Queued offline actions (NFR-03), push notifications (FR-22) and camera capture for ID and job photos work differently in a browser. For each, decide whether web gets an equivalent or a stated exception.
+- [ ] The browser floor for web. Proposed: the latest two versions of Chrome, Safari, Edge and Firefox.
 - [ ] Which AI model provider to use, and which personal data it is allowed to see.
 - [ ] Legal review of the draft policy, worker classification, holding client money, POPIA and the AI ranking.
