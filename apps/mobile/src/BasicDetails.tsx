@@ -4,7 +4,7 @@ import { en } from '@jeeker/i18n';
 import { MIN_AGE_YEARS, PROFILE_PHOTO_JPEG_QUALITY, PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_MAX_SIDE, type AccountResponse } from '@jeeker/shared';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { launchImageLibraryAsync, requestMediaLibraryPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker';
+import { launchImageLibraryAsync, type ImagePickerAsset } from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 
@@ -74,8 +74,7 @@ export default function BasicDetails({ client, onDone }: { client: ClientOptions
     setPicking(true);
     setPhotoError(undefined);
     try {
-      const permission = await requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) return setPhotoError(en.details.photoPermission);
+      // The system photo picker hands over only the chosen image, so no library permission is asked for.
       const selection = await launchImageLibraryAsync({ mediaTypes: ['images'] });
       if (selection.canceled) return;
       setUploading(true);

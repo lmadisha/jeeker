@@ -28,7 +28,6 @@
     "photoTooLarge": "This photo is too large. Choose a smaller one.",
     "photoWrongType": "We could not use this image. Choose a JPEG, PNG or WebP.",
     "photoFailed": "We could not upload your photo. Try again.",
-    "photoPermission": "Allow photo library access to choose a profile photo.",
     "photoPermissionUsage": "Jeeker uses your photo library to let you choose a profile photo.",
     "save": "Continue",
     "saving": "Saving",
