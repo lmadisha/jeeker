@@ -222,7 +222,7 @@ test('detail displays applicants and only offers eligible actions', async () => 
   const render = (has_booking: boolean) =>
     renderToStaticMarkup(<JobDetailView job={{ ...job, has_booking }} onEdit={noop} onCancel={noop} />);
   expect(render(false)).toContain('Gardens');
-  expect(render(false)).toContain(en.myJobs.applicants.replace('{count}', '3'));
+  expect(render(false)).toContain(en.applicants.count.replace('{count}', '3'));
   expect(render(false)).toContain(`>${en.myJobs.edit}</button>`);
   expect(render(false)).not.toContain(`>${en.myJobs.cancel}</button>`);
   expect(render(true)).not.toContain(`>${en.myJobs.edit}</button>`);

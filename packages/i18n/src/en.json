@@ -114,6 +114,27 @@
     "metres": "{distance} m",
     "kilometres": "{distance} km"
   },
+  "applicants": {
+    "title": "Applicants",
+    "count": "Applicants: {count}",
+    "loading": "Loading applicants",
+    "empty": "No applicants yet",
+    "emptyHint": "Applications for this job will appear here.",
+    "fallbackName": "Applicant",
+    "idVerified": "ID verified",
+    "rate": "Rate: {rate}",
+    "jobsCompleted": "Jobs completed: {count}",
+    "rating": "Rating: {rating}",
+    "noRatings": "No ratings yet",
+    "statuses": {
+      "pending": "Pending",
+      "hired": "Hired",
+      "rejected": "Rejected"
+    },
+    "notAllowed": "Only verified clients can review applicants. Verify your ID to continue.",
+    "retry": "Try again",
+    "back": "Back to job details"
+  },
   "myJobs": {
     "title": "My jobs",
     "detail": "Job details",
@@ -141,7 +162,6 @@
       "cancelled": "Cancelled",
       "expired": "Expired"
     },
-    "applicants": "Applicants: {count}",
     "workers": "Workers needed: {count}",
     "edit": "Edit job",
     "cancel": "Cancel job",

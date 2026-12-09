@@ -8,6 +8,10 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Clients can review applicants in a compact list (#82)
+
+The applicant count now opens a list on web and mobile. Verified clients can see who applied to their own job, the relevant offering details and the note the worker sent. First names let clients tell cards apart while surnames, phone numbers and photos stay private. The list starts with the oldest application and omits withdrawals. It uses the existing application records and access policies. Swipe, shortlist, ranking, profile links and hiring follow in their respective issues listed in the C-04 screen description.
+
 ## 2026-12-09 — Separate database access for funding (#181)
 
 One application role previously relied on a session flag to authorize money

@@ -1,0 +1,66 @@
+import type { JobDetail, JobApplicant } from '@jeeker/shared';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test } from 'vitest';
+
+import { ApplicantsView } from './Applicants';
+import { JobDetailView } from './MyJobs';
+
+const applicant: JobApplicant = {
+  application_id: 'application', status: 'pending', note: 'I can help.',
+  applied_at: '2026-12-09T09:00:00.000Z',
+  worker: { id: 'worker', first_name: 'Lebo', id_verified: true },
+  offering: { rate_cents: 20000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.5 },
+};
+
+const render = (result: Parameters<typeof ApplicantsView>[0]['result']) =>
+  renderToStaticMarkup(<ApplicantsView id="job" result={result} onRetry={() => {}} />);
+
+test('renders compact cards with only the available details', () => {
+  const html = render([
+    applicant,
+    {
+      ...applicant, application_id: 'other', status: 'hired', note: null,
+      worker: { id: 'other-worker', first_name: null, id_verified: false },
+      offering: { ...applicant.offering, rate_cents: null, rating_avg: null },
+    },
+    { ...applicant, application_id: 'third', status: 'rejected' },
+  ]);
+  for (const label of [
+    'Lebo', 'ID verified', 'R200.00', 'Jobs completed: 3', 'Rating: 4.5',
+    'I can help.', 'Pending', 'Applicant', 'No ratings yet', 'Hired', 'Rejected',
+  ]) expect(html).toContain(label);
+  expect(html.match(/<li[ >]/g)).toHaveLength(3);
+  const [, fallback] = html.split(/<li[ >]/).slice(1);
+  expect(fallback).not.toMatch(/ID verified|Rate:|I can help/);
+});
+
+test('shows loading and empty states', () => {
+  expect(render(undefined)).toContain('Loading applicants');
+  expect(render([])).toContain('No applicants yet');
+});
+
+test.each([
+  ['unknown', 'Something went wrong'],
+  ['network_error', 'Check your connection'],
+])('shows a retry for %s', (code, message) => {
+  const html = render(code);
+  expect(html).toContain(message);
+  expect(html).toContain('Try again');
+});
+
+test('tells the client to verify their ID when access is denied', () => {
+  const html = render('permission_denied');
+  expect(html).toContain('Verify your ID to continue');
+  expect(html).not.toContain('Try again');
+});
+
+test('job detail links to the applicants list even when empty', () => {
+  const job: JobDetail = {
+    id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables',
+    description: 'Twenty tables', starts_at: '2026-12-20T12:00:00Z', created_at: '2026-12-09T09:00:00Z',
+    price_cents: 25000, currency: 'ZAR', workers_needed: 2, location: { lat: 0, lng: 0 },
+    address: 'Hall', area: null, status: 'open', applicant_count: 0, has_booking: false,
+  };
+  const html = renderToStaticMarkup(<JobDetailView job={job} onEdit={() => {}} onCancel={() => {}} />);
+  expect(html).toMatch(/<a[^>]+href="\/jobs\/job\/applicants"[^>]*>Applicants: 0<\/a>/);
+});
