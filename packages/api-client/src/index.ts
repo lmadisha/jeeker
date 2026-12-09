@@ -1,9 +1,12 @@
-import type { Category, Job, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, UserType } from '@jeeker/shared';
+import type { AccountResponse, Category, Job, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MeResponse, OpenJobDetail, OpenJobsFilters, OpenJobsPage, ProfilePhotoResponse, UserType } from '@jeeker/shared';
+
+// The browser's File/Blob shape, without making the shared client depend on DOM types.
+type PhotoBody = ArrayBuffer | { arrayBuffer(): Promise<ArrayBuffer> };
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string },
+  init: { method: string; headers: Record<string, string>; body?: string | ArrayBuffer },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export interface PublicClientOptions {
@@ -36,6 +39,7 @@ async function call<T>(
   path: string,
   headers: Record<string, string>,
   body?: unknown,
+  rawBody?: ArrayBuffer,
 ): Promise<T> {
   const send = doFetch ?? (globalThis as unknown as { fetch: FetchLike }).fetch;
   let response;
@@ -43,7 +47,7 @@ async function call<T>(
     response = await send(`${baseUrl}${path}`, {
       method,
       headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
+      ...(rawBody !== undefined ? { body: rawBody } : body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, 'network_error', 'Could not reach the server.');
@@ -59,6 +63,22 @@ async function call<T>(
 export async function getMe(options: ClientOptions): Promise<MeResponse> {
   const token = await options.getToken();
   return call<MeResponse>(options, 'GET', '/v1/me', token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** Upload a browser Blob/File or native image bytes. Use the same key when retrying the same image. */
+export async function uploadProfilePhoto(
+  options: ClientOptions,
+  photo: PhotoBody,
+  contentType: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<ProfilePhotoResponse> {
+  const token = await options.getToken();
+  const bytes = 'arrayBuffer' in photo ? await photo.arrayBuffer() : photo;
+  return call<ProfilePhotoResponse>(options, 'PUT', '/v1/me/photo', {
+    ...(token && { Authorization: `Bearer ${token}` }),
+    'Content-Type': contentType,
+    'Idempotency-Key': idempotencyKey,
+  }, undefined, bytes);
 }
 
 /** A v4 UUID for `Idempotency-Key`. Not for secrets, so the Math.random fallback is fine. */
@@ -82,9 +102,9 @@ export function createSession(options: PublicClientOptions, phone: string, pin: 
 }
 
 /** Sets the user's types. Pass the same `idempotencyKey` when retrying the same choice. */
-export async function setRoles(options: ClientOptions, types: UserType[], idempotencyKey: string): Promise<MeResponse> {
+export async function setRoles(options: ClientOptions, types: UserType[], idempotencyKey: string): Promise<AccountResponse> {
   const token = await options.getToken();
-  return call<MeResponse>(
+  return call<AccountResponse>(
     options,
     'POST',
     '/v1/me/roles',
@@ -98,9 +118,9 @@ export async function updateDetails(
   options: ClientOptions,
   details: { firstName: string; surname: string; dateOfBirth: string },
   idempotencyKey: string,
-): Promise<MeResponse> {
+): Promise<AccountResponse> {
   const token = await options.getToken();
-  return call<MeResponse>(
+  return call<AccountResponse>(
     options,
     'PATCH',
     '/v1/me',

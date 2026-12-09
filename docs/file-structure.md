@@ -175,6 +175,8 @@ apps/api/
 │   ├── index.ts                 Starts the HTTP listener
 │   ├── server.ts                Creates the HTTP server and serves the health probe
 │   ├── server.test.ts           Checks the health probe over HTTP
+│   ├── accounts/
+│   │   └── photo.ts             Raw profile photo upload and caller-scoped replay handling
 │   ├── routes/                  Thin handlers: check, validate, call a service
 │   │   ├── jobs.ts
 │   │   ├── applications.ts
@@ -197,9 +199,12 @@ apps/api/
 │   │   ├── can.ts               Calls the permission check
 │   │   ├── idempotency.ts
 │   │   └── errors.ts            The one error shape
-│   ├── adapters/                One folder per outside service, each behind an interface
+│   ├── adapters/                Outside services behind interfaces
 │   │   ├── auth/                Sign-in and one-time PINs
-│   │   ├── storage/             Photos, clips, certificates, ID documents
+│   │   ├── storage.ts           Object creation and signed reads
+│   │   ├── storage.gcs.ts       Private Google Cloud Storage adapter
+│   │   ├── storage.fake.ts      In-memory object storage for dev and tests
+│   │   ├── storage.fake.test.ts Verifies that the fake refuses overwrites
 │   │   ├── push/                Notifications
 │   │   ├── realtime/            Live chat delivery
 │   │   └── llm/                 The AI model

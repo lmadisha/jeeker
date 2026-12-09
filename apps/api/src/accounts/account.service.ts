@@ -62,4 +62,9 @@ export class AccountService {
   updateDetails(userId: string, details: UserDetails) {
     return this.users!.updateDetails(userId, details);
   }
+
+  /** `userId` must be the authenticated user's own id. */
+  updatePhotoPath(userId: string, path: string) {
+    return this.users!.updatePhotoPath(userId, path);
+  }
 }

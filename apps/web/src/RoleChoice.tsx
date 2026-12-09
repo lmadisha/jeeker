@@ -3,7 +3,7 @@
 import { newIdempotencyKey, setRoles, ApiError, type ClientOptions } from '@jeeker/api-client';
 import { dark, fontFamily, light, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import type { MeResponse, UserType } from '@jeeker/shared';
+import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
 
 const pair = (name: keyof typeof light) => `light-dark(${light[name]}, ${dark[name]})`;
@@ -14,7 +14,7 @@ const options: { type: UserType; label: string; hint: string }[] = [
 ];
 
 /** S-04 on web. Calls POST /v1/me/roles and hands the updated account to `onDone`. */
-export default function RoleChoice({ client, onDone }: { client: ClientOptions; onDone: (me: MeResponse) => void }) {
+export default function RoleChoice({ client, onDone }: { client: ClientOptions; onDone: (me: AccountResponse) => void }) {
   const [chosen, setChosen] = useState<UserType[]>([]);
   const [status, setStatus] = useState<'idle' | 'saving' | 'offline' | 'failed'>('idle');
   const key = useRef(newIdempotencyKey());

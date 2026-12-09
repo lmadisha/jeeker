@@ -44,7 +44,7 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 
 | Permission | What it allows | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `account.manage` | Edit own profile and settings | Own | Own | Own | Own | Own |
+| `account.manage` | Edit own profile, profile photo and settings | Own | Own | Own | Own | Own |
 | `account.verify_id` | Submit an ID document | Yes | Yes | Yes | Yes | Yes |
 | `roles.switch` | Add or drop the client or worker type | Yes | Yes | Yes | Yes | Yes |
 

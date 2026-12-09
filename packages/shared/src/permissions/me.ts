@@ -1,8 +1,8 @@
 import type { AdminLevel, Permission, Scope, UserType } from './matrix';
 import type { AppLevel } from './can';
 
-/** Body of GET /v1/me. */
-export interface MeResponse {
+/** Account fields shared by the read and write endpoints. */
+export interface AccountResponse {
   id: string;
   first_name?: string | null;
   types: UserType[];
@@ -12,6 +12,16 @@ export interface MeResponse {
   /** True once S-05 is saved. The date of birth itself is never returned. */
   details_complete: boolean;
   permissions: Partial<Record<Permission, Scope>>;
+}
+
+/** Body of GET /v1/me. */
+export interface MeResponse extends AccountResponse {
+  photo_url: string | null;
+}
+
+/** Body of PUT /v1/me/photo. */
+export interface ProfilePhotoResponse {
+  photo_url: string;
 }
 
 /** For hiding UI. A convenience only: the API checks again on every request. */

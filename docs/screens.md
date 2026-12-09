@@ -14,7 +14,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-02 | Phone number | The user enters a phone number and is sent a one-time PIN | FR-01 |
 | S-03 | One-time PIN | The user enters the PIN, with a resend option after a short wait | FR-01 |
 | S-04 | Role choice | Client, worker or both. It can be changed later in settings | FR-01 |
-| S-05 | Basic details | First name, surname, date of birth and a photo. Stops anyone under the minimum age | FR-02 |
+| S-05 | Basic details | First name, surname, date of birth and optional profile photo. Web and mobile show the current photo or a placeholder and resize a selected image to a JPEG of at most 1,024 px on its longest side. The screen shows upload progress and explains size, format or upload errors. Mobile requests photo library access when tapped. Stops anyone under the minimum age | FR-02, NFR-02 |
 | S-06 | ID verification | The user photographs an ID document and sees its status: pending, approved or rejected | FR-02 |
 | S-07 | Notifications | A list of events such as a new applicant, a hire, a payment or a message. Tapping one opens the right screen | FR-22 |
 | S-08 | Chats | Every chat thread, labelled with the job it belongs to | FR-21 |

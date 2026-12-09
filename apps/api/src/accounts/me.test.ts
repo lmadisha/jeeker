@@ -1,9 +1,12 @@
 import { once } from 'node:events';
+import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { InMemoryUserRepository } from './user.repository.fake';
 import type { UserAccount } from './user.repository';
 import { createApiServer, type ApiServerOptions } from '../server';
@@ -75,7 +78,7 @@ test('returns types, level, admin level and permissions', async () => {
 
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'first_name', 'id', 'level', 'permissions', 'suspended', 'types']);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'first_name', 'id', 'level', 'permissions', 'photo_url', 'suspended', 'types']);
 });
 
 test.each([
@@ -146,10 +149,11 @@ async function post(options: ApiServerOptions, token: string | undefined, body: 
 
 function fresh() {
   return {
-    auth: new FakeAuthAdapter({ t1: 'u1', t2: 'u2', t5: 'u5' }),
+    auth: new FakeAuthAdapter({ t1: 'u1', t2: 'u2', t3: 'u3', t5: 'u5' }),
     users: new InMemoryUserRepository([
       { ...verifiedBoth },
       { ...suspended },
+      { ...adminOnly },
       { ...typeless },
     ]),
   };
@@ -322,5 +326,176 @@ describe('PATCH /v1/me', () => {
     await patch(withClock(), 't5', { ...valid, date_of_birth: '2015-01-01' });
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     vi.restoreAllMocks();
+  });
+});
+
+describe('PUT /v1/me/photo', () => {
+  // One-pixel images in each supported format.
+  const images = [
+    ['image/jpeg', 'jpg', '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAABAAEDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAVAQEBAAAAAAAAAAAAAAAAAAAHCf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/ADoDFU3/2Q=='],
+    ['image/png', 'png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg=='],
+    ['image/webp', 'webp', 'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoBAAEAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8gP+QH/ID/+PIAAAA='],
+  ] as const;
+  const jpeg = Buffer.from(images[0][2], 'base64');
+
+  function setup() {
+    const storage = new FakeStorageAdapter();
+    return { ...fresh(), storage, put: vi.spyOn(storage, 'put') };
+  }
+
+  async function upload(options: ApiServerOptions, token: string | undefined, bytes = jpeg, contentType = 'image/jpeg', key: string | null = 'photo-1') {
+    const port = await portFor(options);
+    const response = await fetch(`http://127.0.0.1:${port}/v1/me/photo`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': contentType,
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(key && { 'Idempotency-Key': key }),
+      },
+      body: bytes,
+    });
+    return { status: response.status, cacheControl: response.headers.get('cache-control'), body: (await response.json()) as Body };
+  }
+
+  test('401 when signed out, before checking the key or image', async () => {
+    const options = setup();
+    const { status, body } = await upload(options, undefined, Buffer.from('text'), 'image/jpeg', null);
+    expect(status).toBe(401);
+    expect(body.error.code).toBe('unauthenticated');
+    expect(options.put).not.toHaveBeenCalled();
+  });
+
+  test('403 when suspended, before checking the key or image', async () => {
+    const options = setup();
+    const { status, body } = await upload(options, 't2', Buffer.from('text'), 'image/jpeg', null);
+    expect(status).toBe(403);
+    expect(body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'account.manage' } });
+    expect(options.put).not.toHaveBeenCalled();
+  });
+
+  test('403 when an admin-only account tries to write a photo', async () => {
+    const options = setup();
+    const { status, body } = await upload(options, 't3');
+    expect(status).toBe(403);
+    expect(body.error.code).toBe('permission_denied');
+    expect(options.put).not.toHaveBeenCalled();
+  });
+
+  test('422 when missing Idempotency-Key', async () => {
+    const options = setup();
+    const { status, body } = await upload(options, 't1', jpeg, 'image/jpeg', null);
+    expect(status).toBe(422);
+    expect(body.error).toMatchObject({ code: 'validation_failed', details: { field: 'idempotency_key' } });
+    expect(options.put).not.toHaveBeenCalled();
+  });
+
+  test('413 when the body exceeds 4 MiB, with no upload or account update', async () => {
+    const options = setup();
+    const oversized = Buffer.alloc(PROFILE_PHOTO_MAX_BYTES + 1);
+    jpeg.copy(oversized);
+    const { status, body } = await upload(options, 't1', oversized);
+    expect(status).toBe(413);
+    expect(body.error.code).toBe('payload_too_large');
+    expect(options.put).not.toHaveBeenCalled();
+    expect((await get(options, 't1')).body).toMatchObject({ photo_url: null });
+  });
+
+  test('413 for a chunked upload even if the sender has not ended the body', async () => {
+    const options = setup();
+    const port = await portFor(options);
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      const req = request({
+        host: '127.0.0.1',
+        port,
+        path: '/v1/me/photo',
+        method: 'PUT',
+        headers: {
+          Authorization: 'Bearer t1',
+          'Idempotency-Key': 'chunked',
+          'Content-Type': 'image/jpeg',
+        },
+      });
+      req.on('error', reject);
+      req.on('response', (res) => {
+        res.resume();
+        res.on('end', () => {
+          resolve(res.statusCode);
+          req.destroy();
+        });
+      });
+      req.setTimeout(2000, () => req.destroy(new Error('Timed out waiting for 413.')));
+      req.write(Buffer.alloc(PROFILE_PHOTO_MAX_BYTES + 1));
+    });
+    expect(status).toBe(413);
+    expect(options.put).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['text with an image header', Buffer.from('This is not a photo.'), 'image/jpeg'],
+    ['image with a mismatched image header', jpeg, 'image/png'],
+  ])('415 for %s', async (_label, bytes, contentType) => {
+    const options = setup();
+    const { status, body } = await upload(options, 't1', bytes, contentType);
+    expect(status).toBe(415);
+    expect(body.error.code).toBe('unsupported_media_type');
+    expect(options.put).not.toHaveBeenCalled();
+  });
+
+  test.each(images)('200 uploads %s and saves the private path under the caller id', async (contentType, ext, encoded) => {
+    const options = setup();
+    const bytes = Buffer.from(encoded, 'base64');
+    // Basic details can be completed before the user has chosen a role.
+    const { status, body, cacheControl } = await upload(options, 't5', bytes, contentType);
+    expect(status).toBe(200);
+    expect(cacheControl).toBe('no-store');
+    expect(body).toEqual({ photo_url: expect.stringMatching(/^https:\/\/fake-storage\.invalid\//) });
+    expect(options.put).toHaveBeenCalledTimes(1);
+    const [path, storedBytes, storedType] = options.put.mock.calls[0]!;
+    expect(path).toMatch(new RegExp(`^profile-photos/u5/[0-9a-f-]{36}\\.${ext}$`));
+    expect(storedBytes).toEqual(bytes);
+    expect(storedType).toBe(contentType);
+    expect((await options.users.findById('u5'))?.photoPath).toBe(path);
+    expect(JSON.stringify(body)).not.toContain(path);
+  });
+
+  test('was null, then GET returns the current signed URL after each upload', async () => {
+    const options = setup();
+    expect((await get(options, 't1')).body).toMatchObject({ photo_url: null });
+    const first = await upload(options, 't1');
+    expect((await get(options, 't1')).body).toMatchObject(first.body);
+    const second = await upload(options, 't1', jpeg, 'image/jpeg', 'photo-2');
+    const latest = (await get(options, 't1')).body;
+    expect(latest).toMatchObject(second.body);
+    expect(latest).not.toHaveProperty('photo_path');
+    expect(options.put.mock.calls[1]?.[0]).not.toBe(options.put.mock.calls[0]?.[0]);
+    expect(second.body).not.toEqual(first.body);
+  });
+
+  test('concurrent identical requests reuse the upload and a different image with the same key returns 409', async () => {
+    const options = setup();
+    const [first, replay] = await Promise.all([upload(options, 't1'), upload(options, 't1')]);
+    expect(first.status).toBe(200);
+    expect(replay).toEqual(first);
+    const conflict = await upload(options, 't1', Buffer.from(images[1][2], 'base64'), 'image/png');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error.code).toBe('idempotency_conflict');
+    expect(options.put).toHaveBeenCalledTimes(1);
+  });
+
+  test('returns an error when saving the path fails after upload', async () => {
+    const options = setup();
+    vi.spyOn(options.users, 'updatePhotoPath').mockRejectedValueOnce(new Error('database failure'));
+    const { status, body } = await upload(options, 't1');
+    expect(status).toBe(500);
+    expect(body.error.code).toBe('internal_error');
+    expect(body).not.toHaveProperty('photo_url');
+    expect(options.put).toHaveBeenCalledTimes(1);
+    expect((await get(options, 't1')).body).toMatchObject({ photo_url: null });
+  });
+
+  test('405 for another method', async () => {
+    const { status, body } = await get(setup(), 't1', 'GET', '/v1/me/photo');
+    expect(status).toBe(405);
+    expect(body.error.code).toBe('method_not_allowed');
   });
 });

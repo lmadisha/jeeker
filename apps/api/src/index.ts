@@ -1,4 +1,5 @@
 import { createDb } from './db';
+import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { createApiServer } from './server';
@@ -9,6 +10,7 @@ const { DATABASE_URL } = process.env;
 // Sign-in stays unconfigured (503) until a provider is chosen (#61).
 const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 createApiServer({
+  storage: configuredStorage(),
   users: db && new PostgresUserRepository(db),
   jobs: db && new PostgresJobRepository(db),
 }).listen(port);

@@ -26,6 +26,11 @@ export const MIN_AGE_YEARS = 18;
 /** Longest first name or surname, after trimming. */
 export const MAX_NAME_LENGTH = 60;
 
+export const PROFILE_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+export const PROFILE_PHOTO_READ_TTL_SECONDS = 10 * 60;
+export const PROFILE_PHOTO_MAX_SIDE = 1024;
+export const PROFILE_PHOTO_JPEG_QUALITY = 0.8;
+
 /** The client's fee on top of the job price, in basis points (1500 = 15%). Change it here only. */
 export const FEE_RATE_BPS = 1500;
 

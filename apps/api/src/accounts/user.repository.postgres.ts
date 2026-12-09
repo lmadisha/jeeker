@@ -6,6 +6,7 @@ import type { UserAccount, UserDetails, UserRepository } from './user.repository
 interface Row {
   id: string;
   first_name: string | null;
+  photo_path: string | null;
   is_client: boolean;
   is_worker: boolean;
   id_verified: boolean;
@@ -18,7 +19,7 @@ interface Row {
 // date_of_birth and payout_recipient have no column grant: they come from the SECURITY DEFINER
 // functions, as booleans only. current_user_private_fields() answers for the signed-in user;
 // user_private_fields(id) answers only in system context.
-const columns = `u.id, u.first_name, u.is_client, u.is_worker, u.id_verified, u.admin_level,
+const columns = `u.id, u.first_name, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
   u.suspended_at is not null as suspended,
   p.payout_recipient is not null as has_payout,
   (u.first_name is not null and u.surname is not null and p.date_of_birth is not null) as details_complete`;
@@ -34,6 +35,7 @@ function toAccount(row: Row): UserAccount {
   return {
     id: row.id,
     firstName: row.first_name,
+    photoPath: row.photo_path,
     types,
     idVerified: row.id_verified,
     hasPayoutAccount: row.has_payout,
@@ -76,6 +78,13 @@ export class PostgresUserRepository implements UserRepository {
         types.includes('worker'),
       ]);
       return rowCount ? one(tx, `${ownSelect} where u.id = $1`, [id]) : null;
+    });
+  }
+
+  updatePhotoPath(id: string, path: string) {
+    return this.db.asUser(id, async (tx) => {
+      const { rowCount } = await tx.query('update public.users set photo_path = $2 where id = $1', [id, path]);
+      return rowCount === 1;
     });
   }
 

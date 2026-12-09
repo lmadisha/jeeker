@@ -55,6 +55,17 @@ describe.skipIf(!url)('PostgresUserRepository (jeeker_app, row-level security on
     expect((await repo.findById(id))?.types).toEqual(['worker']);
   });
 
+  test('updatePhotoPath saves and replaces the photo for the scoped user', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    const firstPath = `profile-photos/${id}/${randomUUID()}.jpg`;
+    const secondPath = `profile-photos/${id}/${randomUUID()}.png`;
+    expect(await repo.updatePhotoPath(id, firstPath)).toBe(true);
+    expect((await repo.findById(id))?.photoPath).toBe(firstPath);
+    expect(await repo.updatePhotoPath(id, secondPath)).toBe(true);
+    expect((await repo.findById(id))?.photoPath).toBe(secondPath);
+    expect(await repo.updatePhotoPath(randomUUID(), secondPath)).toBe(false);
+  });
+
   test('updateDetails sets detailsComplete and keeps the date of birth out of the account', async () => {
     const { id } = await repo.findOrCreateByPhone(phone());
     const updated = await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' });

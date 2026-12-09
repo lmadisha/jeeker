@@ -7,6 +7,9 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-09 | Google Cloud Storage provides profile photo storage in one private bucket in `africa-south1` (#211). This supersedes the 2026-12-08 S-05 storage decision below. The API accepts JPEG, PNG and WebP up to 4 MiB and signs read URLs for 10 minutes | Image uploads fit within the Vercel function limit and the API controls access |
+| 2026-12-09 | Photo retries use the existing process-local replay model, store the successful object path and sign a fresh link on replay (#211). The upload requires a key and uses `422 validation_failed` when it is missing. With storage unconfigured, account reads return a null photo URL and uploads return `503 storage_unavailable` | Retries share an upload within an instance, links retain their full validity and account reads can run without storage |
+| 2026-12-09 | The basic-details screens encode JPEG at quality 0.8 after limiting the longest side to 1,024 px (#211) | Use the same size and quality settings on web and mobile to reduce upload data |
 | 2026-12-09 | The `jeeker_system` database role replaces `app.system` for money operations (#181) | PostgreSQL binds those grants to the connection's role |
 | 2026-12-09 | `jeeker_app` keeps `app.system` for sign-in on `users` and for the existing `offerings` paths. Moving sign-in off the flag is separate work. Existing job policies retain their flag behavior (#181) | Preserve sign-in and existing job workflows while separating money access |
 | 2026-12-09 | A booking can become funded only with a verified hold equal to `price_cents + fee_cents` in the booking's currency (#181) | The hold covers the total the client pays |
@@ -124,7 +127,8 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | --- | --- |
 | Payment provider | Not chosen. Candidates: TradeSafe escrow with Ozow for pay-in, or Paystack. Get written confirmation that funds can be held for several days before choosing |
 | Web framework | Next.js is assumed |
-| Sign-in, storage, push, realtime and AI providers | Not chosen. Each sits behind an adapter |
+| Sign-in, push, realtime and AI providers | Not chosen. Each sits behind an adapter |
+| Old and orphaned profile photo objects (#211, 2026-12-09) | Owner: product owner. The service account reads and creates objects, so every upload gets a unique name. Default in force: keep replaced photos and orphaned objects until delete access is granted or a bucket lifecycle rule exists |
 | When ID verification is required | The permission matrix requires it before posting or applying. FR-02 says before a first hire or payout |
 | Exceptions to web and mobile parity | Offline queue, push notifications and camera capture differ in a browser. Decide an equivalent or an exception for each. Default in force: none decided (NFR-15) |
 | Browser floor for web | Latest two versions of Chrome, Safari, Edge and Firefox is proposed |
