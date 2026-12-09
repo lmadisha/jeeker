@@ -154,10 +154,12 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     });
   }
 
-  test('applies with the active offering and returns the worker’s details only on the job detail', async () => {
+  test('FR-10 joins the applicant card for the job owner using the offering the worker applied with', async () => {
     const owner = await newClient();
+    const other = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(worker, ['worker']);
+    await users.updateDetails(worker, { firstName: 'Sam', surname: 'Test', dateOfBirth: '2000-01-01' });
     const { plain } = await categories(owner);
     const saved = await repo.create(owner, job(plain.id));
     const point = { ...saved.location, now: Date.now() };
@@ -178,6 +180,13 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(await repo.findOpen(worker, saved.id, point)).toMatchObject({ applied: false, my_offering: preview });
     const result = await repo.apply(worker, saved.id, 'I can help.');
     expect(result).toMatchObject({ id: expect.any(String), job_id: saved.id, status: 'pending', note: 'I can help.' });
+    if (typeof result === 'string') throw new Error(result);
+    await apply(saved.id, plain.id, true);
+    expect(await repo.applicants(owner, saved.id)).toEqual([{
+      application_id: result.id, status: 'pending', note: 'I can help.', applied_at: result.created_at,
+      worker: { id: worker, first_name: 'Sam', id_verified: false }, offering: preview,
+    }]);
+    expect(await repo.applicants(other, saved.id)).toEqual([]);
     expect(await repo.apply(worker, saved.id, null)).toBe('already_applied');
     const stored = await db.asUser(worker, (tx) => tx.query(
       'select worker_id, offering_id, status from applications where job_id = $1', [saved.id],

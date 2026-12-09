@@ -11,6 +11,12 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 | 2026-12-09 | S-02 lists every country and territory in the phone metadata, with South Africa (+27) first and selected by default (#210) | Product owner decision |
 | 2026-12-09 | Use `libphonenumber-js/min` in `packages/shared` for S-02 (#210) | Country-specific formatting, possibility checks and trunk-prefix rules let both apps send the existing E.164 format. Italy, for example, keeps the leading zero of landline numbers |
 | 2026-12-09 | Store S-02 country names in the English language file (#210) | The names are translatable UI text and need to work consistently on Hermes and in browsers |
+| 2026-12-09 | Show first name, ID-verified flag, rate, jobs completed, rating and optional note. Omit surname, phone and photo (#82) | Give clients the details needed to review an application while limiting personal data |
+| 2026-12-09 | Omit withdrawn applications (#82) | Match the applicant count on job detail |
+| 2026-12-09 | List applications oldest first, breaking ties by application ID, until ranking (#125) | Give the list a stable order |
+| 2026-12-09 | Return 404 for another client's job (#82) | Keep job ownership private, as on job detail |
+| 2026-12-09 | Applicant cards gain profile links with #70 | The profile screen ships separately |
+| 2026-12-09 | The Hire button arrives with #91 | Hiring ships with the booking flow |
 | 2026-12-09 | The `jeeker_system` database role replaces `app.system` for money operations (#181) | PostgreSQL binds those grants to the connection's role |
 | 2026-12-09 | `jeeker_app` keeps `app.system` for sign-in on `users` and for the existing `offerings` paths. Moving sign-in off the flag is separate work. Existing job policies retain their flag behavior (#181) | Preserve sign-in and existing job workflows while separating money access |
 | 2026-12-09 | A booking can become funded only with a verified hold equal to `price_cents + fee_cents` in the booking's currency (#181) | The hold covers the total the client pays |

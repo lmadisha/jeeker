@@ -26,21 +26,23 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
 });
 
 function setup() {
+  const users = new InMemoryUserRepository([
+    user('c1'),
+    user('c2'),
+    user('w1', { types: ['worker'], firstName: 'Sam' }),
+    user('w2', { types: ['worker'], idVerified: false }),
+    user('c3', { idVerified: false }),
+    user('b1', { types: ['client', 'worker'] }),
+    user('s1', { suspended: true }),
+  ]);
   const jobs = new InMemoryJobRepository([
     { id: OPEN, name: 'Event setup', needs_review: false },
     { id: REVIEW, name: 'Other', needs_review: true },
     { id: INACTIVE, name: 'Retired', needs_review: false, is_active: false },
-  ], () => NOW);
+  ], () => NOW, users);
   const server = createApiServer({
-    auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', ghost: 'nobody' }),
-    users: new InMemoryUserRepository([
-      user('c1'),
-      user('c2'),
-      user('w1', { types: ['worker'] }),
-      user('w2', { types: ['worker'], idVerified: false }),
-      user('c3', { idVerified: false }),
-      user('b1', { types: ['client', 'worker'] }),
-    ]),
+    auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
+    users,
     jobs,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
@@ -460,6 +462,77 @@ test('post and patch store trimmed area, clear it on blank, and reject overlong 
 });
 
 const offeringPreview = { rate_cents: 12000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.75 };
+
+test('FR-10 lists only non-withdrawn applicants in chronological order, breaking ties by application ID', async () => {
+  const { env, body } = await post(valid);
+  const noRate = { ...offeringPreview, rate_cents: null, rating_avg: null, jobs_completed: 0 };
+  const older = '2026-12-08T08:00:00.000Z';
+  const newer = '2026-12-08T09:00:00.000Z';
+  const laterId = '22222222-2222-4222-8222-222222222222';
+  const earlierId = '11111111-1111-4111-8111-111111111111';
+  const oldestId = '33333333-3333-4333-8333-333333333333';
+  const seeds = [
+    { worker: 'w1', id: laterId, date: newer, status: 'pending', note: 'I can help.', offering: offeringPreview },
+    { worker: 'w2', id: earlierId, date: newer, status: 'rejected', note: null, offering: noRate },
+    { worker: 'b1', id: oldestId, date: older, status: 'hired', note: null, offering: offeringPreview },
+    { worker: 'w3', id: '44444444-4444-4444-8444-444444444444', date: older, status: 'withdrawn', note: null, offering: offeringPreview },
+  ];
+  for (const { worker, id, date, status, note, offering } of seeds) {
+    env.jobs.seedOffering(worker, OPEN, offering);
+    expect(await env.jobs.apply(worker, body.id!, note)).toMatchObject({ status: 'pending' });
+    Object.assign(env.jobs.applications.at(-1)!, { id, created_at: date, status });
+  }
+
+  const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token: 'client' }, env);
+  expect(result.status).toBe(200);
+  expect(result.body).toEqual({ applicants: [
+    { application_id: oldestId, status: 'hired', note: null, applied_at: older,
+      worker: { id: 'b1', first_name: null, id_verified: true }, offering: offeringPreview },
+    { application_id: earlierId, status: 'rejected', note: null, applied_at: newer,
+      worker: { id: 'w2', first_name: null, id_verified: false }, offering: noRate },
+    { application_id: laterId, status: 'pending', note: 'I can help.', applied_at: newer,
+      worker: { id: 'w1', first_name: 'Sam', id_verified: true }, offering: offeringPreview },
+  ] });
+});
+
+test('FR-10 returns an empty applicant list for an own job with no applications', async () => {
+  const { env, body } = await post(valid);
+  const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token: 'client' }, env);
+  expect(result.status).toBe(200);
+  expect(result.body).toEqual({ applicants: [] });
+});
+
+test('FR-10 denies workers, unverified clients and suspended clients before looking up the job', async () => {
+  const { env, body } = await post(valid);
+  const findOwn = vi.spyOn(env.jobs, 'findOwn');
+  for (const token of ['worker', 'unverified', 'suspended']) {
+    const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token }, env);
+    expect(result.status).toBe(403);
+    expect(result.body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'applicants.review', level_required: 2 } });
+  }
+  expect(findOwn).not.toHaveBeenCalled();
+});
+
+test('FR-10 hides applicant lists for another client, unknown IDs, and malformed IDs', async () => {
+  const { env, body } = await post(valid, 'other');
+  for (const id of [body.id, OPEN, 'malformed']) {
+    const result = await call('GET', `/v1/jobs/${id}/applicants`, { token: 'client' }, env);
+    expect(result.status).toBe(404);
+    expect(result.body.error.code).toBe('not_found');
+  }
+});
+
+test('FR-10 requires a signed-in caller and supports only GET', async () => {
+  const { env, body } = await post(valid);
+  const path = `/v1/jobs/${body.id}/applicants`;
+  const signedOut = await call('GET', path, {}, env);
+  expect(signedOut.status).toBe(401);
+  expect(signedOut.body.error.code).toBe('unauthenticated');
+  const postResult = await call('POST', path, { token: 'client' }, env);
+  expect(postResult.status).toBe(405);
+  expect(postResult.body.error.code).toBe('method_not_allowed');
+  expect(postResult.headers.get('allow')).toBe('GET');
+});
 
 async function applicationFixture() {
   const { env, body } = await post(valid);

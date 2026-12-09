@@ -53,6 +53,8 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - W-05 uses `apps/web/app/browse/[id]/apply/page.tsx` and `apps/mobile/app/browse/[id]/apply.tsx`. Each app’s `src/ApplyToJob.tsx` uses device location, `getOpenJob` and `getMe` to show the preview, then calls `applyToJob` with one retry key per visit. The application write stays in `apps/api/src/jobs/`.
 - My jobs routes live at `apps/web/app/jobs/page.tsx` and `apps/web/app/jobs/[id]/page.tsx`, with mobile equivalents at `apps/mobile/app/jobs/index.tsx` and `apps/mobile/app/jobs/[id].tsx`. Each app's `src/MyJobs.tsx` calls the shared API client and uses `src/PostJob.tsx` for the edit steps.
 
+- C-04 uses `apps/web/app/jobs/[id]/applicants/page.tsx` and `apps/mobile/app/jobs/[id]/applicants.tsx`. Each app's `src/Applicants.tsx` calls `getJobApplicants` from the shared API client. The owner-scoped applicant query lives in `apps/api/src/jobs/`.
+
 The API image recipe is in `apps/api/Dockerfile` and builds from the repository
 root. The runtime stage copies the single esbuild bundle. See the
 [API README](../apps/api/README.md) for the local build and smoke test.

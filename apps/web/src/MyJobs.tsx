@@ -4,6 +4,7 @@ import { ApiError, cancelJob, getJob, listMyJobs, newIdempotencyKey, type Client
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatJobStart, formatMoney, type JobDetail, type JobSummary } from '@jeeker/shared';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -64,7 +65,9 @@ export function JobDetailView({ job, onEdit, onCancel, cancelling }: {
       {job.area && <Body>{job.area}</Body>}
       <Body>{job.address}</Body>
       <Body>{t.workers.replace('{count}', String(job.workers_needed))}</Body>
-      <Body>{t.applicants.replace('{count}', String(job.applicant_count))}</Body>
+      <Link href={`/jobs/${job.id}/applicants`} className="jk-btn" style={{
+        ...text(type.button), display: 'flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
+      }}>{en.applicants.count.replace('{count}', String(job.applicant_count))}</Link>
       <JobAmounts cents={job.price_cents} />
       {editable && <Button label={t.edit} disabled={cancelling} onClick={onEdit} />}
       {cancellable && <Button quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onClick={onCancel} />}

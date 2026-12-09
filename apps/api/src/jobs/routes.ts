@@ -160,6 +160,20 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
     });
   }
 
+  async function applicants(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    if (!isJobId(rawId)) return missing(response);
+    const id = rawId.toLowerCase();
+    const me = await user(request, response);
+    if (!me) return;
+    if (!can(me, 'applicants.review', { ownerId: me.id }, 'read')) {
+      return denied(response, 'applicants.review', 2);
+    }
+    const job = await jobs.findOwn(me.id, id);
+    if (!job || job.client_id !== me.id) return missing(response);
+    response.setHeader('Cache-Control', 'no-store');
+    sendJson(response, 200, { applicants: await jobs.applicants(me.id, id) });
+  }
+
   async function apply(request: IncomingMessage, response: ServerResponse, rawId: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
@@ -174,5 +188,5 @@ export function createJobRoutes({ accounts, jobs, now = Date.now }: JobDeps) {
       () => ({ run: () => jobs.apply(me.id, id, parsed.note) }), { body });
   }
 
-  return { categories, list, browse, post, byId, apply };
+  return { categories, list, browse, post, byId, apply, applicants };
 }

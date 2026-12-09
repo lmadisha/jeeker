@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 - Choose a country code when signing in. Jeeker formats your local phone number as you type (#210).
+- Verified clients can open a list of applicants from their job details on web and mobile and see each applicant's offering details and note (#82).
 - Verified workers can apply for a job type on their profile, preview what the client will see and add an optional note (#79).
 - Workers can filter open jobs by category, distance, date and minimum pay, then open a job to see its details. Clients can add a suburb that workers can see before hire (#76).
 - Workers can browse and search open jobs on web and mobile, with urgent jobs first and approximate distances from their location.
@@ -16,6 +17,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 - S-02 uses shared phone metadata for country detection, formatting and possibility checks on web and mobile (#210).
+- `GET /v1/jobs/{id}/applicants` joins application, worker and offering details in the owner's database context. The list excludes withdrawals and orders applications by time and ID (#82).
 - `POST /v1/jobs/{id}/applications` uses the existing retry key handling and user-scoped transaction. Open job detail adds the caller's application status and active offering. `GET /v1/me` supplies the first name for W-05 (#79).
 - `GET /v1/jobs/open` accepts filters and `GET /v1/jobs/open/{id}` uses the existing browse permission. Migration `20261208233000_add_job_area.sql` stores the optional suburb. Client rating is null until reviews exist (#76).
 - W-02 uses `GET /v1/jobs/open` with caller-scoped reads, literal search and cursor paging. The feed omits addresses and rounds displayed distances to 100 metres (#75).

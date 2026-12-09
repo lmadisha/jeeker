@@ -1,4 +1,4 @@
-import type { Category, Job, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
+import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
 
 /** What gets saved: the validated input plus the status the service chose. */
 export type NewJob = Omit<JobInput, 'area'> & { area?: string | null } & { status: 'open' | 'in_review' };
@@ -41,6 +41,7 @@ export interface JobRepository {
   listOwn(clientId: string): Promise<JobSummary[]>;
   findOwn(clientId: string, id: string): Promise<{ client_id: string } | null>;
   detail(clientId: string, id: string): Promise<JobDetail | null>;
+  applicants(clientId: string, jobId: string): Promise<JobApplicant[]>;
   updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation>;
   cancelOwn(clientId: string, id: string): Promise<JobMutation>;
 }
