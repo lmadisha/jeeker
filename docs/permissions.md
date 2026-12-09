@@ -64,7 +64,7 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 | `applicants.review` | See applicants on own jobs, including profile photos when available. Ranking, shortlist and reject are planned | No | Own | No | No | No |
 | `bookings.hire` | Hire an applicant and pay | No | Own | No | No | No |
 | `bookings.confirm` | Confirm a job is done | No | Own | No | No | No |
-| `bookings.view` | See a booking and the other person's contact details | No | Own | No | Own | Own |
+| `bookings.view` | Read own bookings and the other party's first name. See #113 for contact details | No | Own | No | Own | Own |
 | `bookings.cancel` | Cancel a booking | No | Own | No | Own | Own |
 | `disputes.raise` | Raise a dispute | No | Own | No | Own | Own |
 | `reviews.create` | Review the other person | No | Own | No | Own | Own |

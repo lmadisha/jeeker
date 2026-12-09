@@ -236,16 +236,19 @@ export function createApiHandler({
     }
 
     const bookingId = path?.match(/^\/v1\/bookings\/([^/]+)$/)?.[1];
-    if (bookingId !== undefined) {
+    if (path === '/v1/bookings' || bookingId !== undefined) {
       response.setHeader('Cache-Control', 'no-store');
       if (request.method !== 'GET') {
         response.setHeader('Allow', 'GET');
         sendError(response, 405, 'method_not_allowed', 'Use GET to read a booking.');
         return;
       }
-      void bookingRoutes.find(request, response, bookingId).catch(() => {
+      const read = bookingId === undefined
+        ? bookingRoutes.list(request, response)
+        : bookingRoutes.find(request, response, bookingId);
+      void read.catch(() => {
         if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not load this booking.');
+          sendError(response, 500, 'internal_error', 'Could not load bookings.');
       });
       return;
     }

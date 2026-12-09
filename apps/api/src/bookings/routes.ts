@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can } from '@jeeker/shared';
+import { can, type BookingDetailResponse, type BookingListResponse } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
@@ -13,6 +13,15 @@ type Result = Awaited<ReturnType<BookingService['hire']>>;
 
 const missing = (response: ServerResponse) =>
   sendError(response, 404, 'not_found', 'Application not found.');
+
+const unavailable = (response: ServerResponse) =>
+  sendError(response, 503, 'bookings_unavailable', 'Bookings are unavailable.');
+
+const viewDenied = (response: ServerResponse) =>
+  sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+    permission: 'bookings.view',
+    level_required: 2,
+  });
 
 export function createBookingRoutes({
   accounts,
@@ -33,8 +42,7 @@ export function createBookingRoutes({
 
     if (!isJobId(id)) return notFound();
     const pending = bookings.find(me.id, id.toLowerCase());
-    if (!pending)
-      return sendError(response, 503, 'bookings_unavailable', 'Bookings are unavailable.');
+    if (!pending) return unavailable(response);
 
     const record = await pending;
     if (!record) return notFound();
@@ -43,13 +51,18 @@ export function createBookingRoutes({
     // can() needs the record's parties, so it runs after the RLS-scoped read.
     // RLS can allow staff to read bookings. This route only serves the parties.
     if (!partyIds.includes(me.id)) return notFound();
-    if (!can(me, 'bookings.view', { ownerId: clientId, partyIds })) {
-      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
-        permission: 'bookings.view',
-        level_required: 2,
-      });
-    }
-    sendJson(response, 200, { booking });
+    if (!can(me, 'bookings.view', { ownerId: clientId, partyIds }, 'read'))
+      return viewDenied(response);
+    sendJson(response, 200, { booking } satisfies BookingDetailResponse);
+  }
+
+  async function list(request: IncomingMessage, response: ServerResponse) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'bookings.view', { partyIds: [me.id] }, 'read')) return viewDenied(response);
+    const pending = bookings.list(me.id);
+    if (!pending) return unavailable(response);
+    sendJson(response, 200, { bookings: await pending } satisfies BookingListResponse);
   }
 
   async function hire(request: IncomingMessage, response: ServerResponse, rawId: string) {
@@ -62,8 +75,7 @@ export function createBookingRoutes({
       });
     }
     if (!isJobId(rawId)) return missing(response);
-    if (!bookings.available)
-      return sendError(response, 503, 'bookings_unavailable', 'Bookings are unavailable.');
+    if (!bookings.available) return unavailable(response);
     const id = rawId.toLowerCase();
     response.setHeader('Cache-Control', 'no-store');
     await mutate(
@@ -85,5 +97,5 @@ export function createBookingRoutes({
       { requireKey: true },
     );
   }
-  return { find, hire };
+  return { find, hire, list };
 }

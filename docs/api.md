@@ -222,12 +222,13 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 
 ## Hiring, payment and completion
 
-Eight endpoints move a booking through its states. None of them reports that a payment succeeded, because only the payment provider's message can do that.
+These endpoints read bookings and move them through their states. Only a verified payment provider message funds a booking.
 
 | Endpoint                                   | Who              | What it does                                                                                         | Requirement  |
 | ------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------- | ------------ |
 | `POST /v1/applications/{id}/hire`          | Client           | Creates a booking that awaits payment and returns the amounts and a checkout link                    | FR-14        |
-| `GET /v1/bookings/{id}`                    | Client or worker | Returns the booking and its status for either party. Address and contact details are tracked in #113 | FR-14, FR-21 |
+| `GET /v1/bookings`                         | Client or worker | Lists the caller's bookings in descending job start order                                           | FR-15        |
+| `GET /v1/bookings/{id}`                    | Client or worker | Returns one booking, its job and the other party's first name                                       | FR-14, FR-15 |
 | `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                          | FR-17        |
 | `POST /v1/bookings/{id}/cancel`            | Client or worker | Cancels a funded booking and applies the policy                                                      | FR-17        |
 | `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done, with optional photos, and starts the release timer                               | FR-15        |
@@ -277,18 +278,42 @@ The same request and key replay the original `201` or `502` on the same API proc
 | 502    | `payment_provider_unavailable` | Checkout creation failed. The booking stays awaiting payment                                 |
 | 503    | `bookings_unavailable`         | The booking store or payment provider is unavailable                                         |
 
-**Read payment status.** `GET /v1/bookings/{id}` returns `200 { booking }` with
-the same booking fields as hire and the latest stored status. `funded_at` and
-`expires_at` are ISO timestamps or null. The API reads through the signed-in
-user’s PostgreSQL context and requires `bookings.view` for the booking party.
-Responses carry `Cache-Control: no-store`.
+**Read a booking.** `GET /v1/bookings/{id}` returns `200 { booking }` with the
+hire booking fields, the latest stored status, and these additional fields.
+Client bookings include `fee_cents` and `total_cents`. Worker bookings include
+`price_cents` and omit both client amounts.
 
-| Status | Code                   | When                                                                              |
-| ------ | ---------------------- | --------------------------------------------------------------------------------- |
-| 401    | `unauthenticated`      | The session is missing or invalid                                                 |
-| 403    | `permission_denied`    | The caller is a booking party whose account lacks `bookings.view` at level 2      |
-| 404    | `not_found`            | The ID is malformed, the booking is missing, or the caller is outside the booking |
-| 503    | `bookings_unavailable` | The booking store is unavailable                                                  |
+| Field | Shape |
+| --- | --- |
+| `role` | `client` or `worker`, the caller's side of this booking |
+| `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
+| `other_party` | `{ id, first_name }`, with a nullable first name. |
+
+The API returns the address only for `funded`, `marked_done`, `completed` and
+`disputed` bookings when the job is visible under row-level security. In every
+other case, `address` is null. Contact details are tracked in #113. If the job is
+hidden by row-level security, `title` and `area` are null and `starts_at` is the
+original start recorded on the booking. `starts_at` is an ISO timestamp.
+`funded_at` and `expires_at` are ISO timestamps or null.
+
+**List bookings.** `GET /v1/bookings` returns `200 { bookings: [...] }` for
+bookings where the caller is the client or worker, ordered by `job.starts_at`
+descending. The list is unpaginated and can be empty. Each row contains `id`,
+`role`, `status`, `price_cents`, `currency`, `job: { title, starts_at }` and
+`other_party: { first_name }`. Only rows with `role: "client"` include
+`fee_cents` and `total_cents`.
+
+Both reads require `bookings.view` at level 2 and use the signed-in caller's
+PostgreSQL context under `jeeker_app`. Both send `Cache-Control: no-store`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The session is missing or invalid |
+| 403 | `permission_denied` | The caller lacks `bookings.view`. For detail, the caller must first be a party to the booking. |
+| 404 | `not_found` | For detail, the ID is malformed, the booking is missing, or the caller is outside the booking |
+| 405 | `method_not_allowed` | The request uses a method other than GET |
+| 500 | `internal_error` | The read failed unexpectedly |
+| 503 | `bookings_unavailable` | The booking store is unconfigured |
 
 For local checkout testing, run the dev API with the application and system
 database connections. The fake checkout is served on `localhost` and submits a
@@ -481,6 +506,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/applications/{id}/shortlist`       | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
 | `POST /v1/applications/{id}/reject`          | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
 | `POST /v1/applications/{id}/hire`            | Client                                                               | 2 Verified       | `bookings.hire`                                                                                                                       |
+| `GET /v1/bookings`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}/cancellation-quote`   | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
 | `POST /v1/bookings/{id}/cancel`              | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |

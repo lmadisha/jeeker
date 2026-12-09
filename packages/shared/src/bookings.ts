@@ -10,22 +10,61 @@ export type BookingStatus =
   | 'refunded'
   | 'cancelled';
 
-export interface Booking {
+export type BookingRole = 'client' | 'worker';
+
+type BookingReadAmounts =
+  | { role: 'client'; fee_cents: number; total_cents: number }
+  | { role: 'worker'; fee_cents?: never; total_cents?: never };
+
+interface BookingListFields {
   id: string;
-  job_id: string;
   status: BookingStatus;
   price_cents: number;
-  fee_cents: number;
-  total_cents: number;
   currency: JobDetail['currency'];
+  job: { title: string | null; starts_at: string };
+  other_party: { first_name: string | null };
+}
+
+export type BookingListItem = BookingListFields & BookingReadAmounts;
+
+export type Booking = BookingListItem & {
+  job_id: string;
   expires_at: string | null;
   funded_at: string | null;
+  job: BookingListItem['job'] & { area: JobDetail['area']; address: string | null };
+  other_party: BookingListItem['other_party'] & { id: string };
+};
+
+export interface BookingDetailResponse {
+  booking: Booking;
+}
+
+export interface BookingListResponse {
+  bookings: BookingListItem[];
 }
 
 /** The 201 body of POST /v1/applications/{id}/hire. */
 export interface HireApplicationResponse {
-  booking: Booking & { status: 'awaiting_payment'; expires_at: null; funded_at: null };
+  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents'> & {
+    fee_cents: number;
+    total_cents: number;
+    status: 'awaiting_payment'; expires_at: null; funded_at: null;
+  };
   checkout_url: string;
+}
+
+export type BookingGroup = 'upcoming' | 'to_confirm' | 'completed' | 'disputed';
+
+export function bookingGroup(status: BookingStatus, role: BookingRole): BookingGroup | null {
+  switch (status) {
+    case 'awaiting_payment': return role === 'client' ? 'upcoming' : null;
+    case 'funded': return 'upcoming';
+    case 'marked_done': return 'to_confirm';
+    case 'completed':
+    case 'cancelled':
+    case 'refunded': return 'completed';
+    case 'disputed': return 'disputed';
+  }
 }
 
 export type HirePreview = Pick<JobDetail, 'price_cents' | 'currency'> &

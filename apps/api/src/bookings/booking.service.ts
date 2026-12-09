@@ -21,7 +21,19 @@ export class BookingService {
   }
 
   find(userId: string, id: string) {
-    return this.bookings?.find(userId, id);
+    return this.bookings?.find(userId, id).then((record) => {
+      if (!record) return null;
+      const { booking } = record;
+      const showAddress = ['funded', 'marked_done', 'completed', 'disputed'].includes(booking.status);
+      return {
+        ...record,
+        booking: { ...booking, job: { ...booking.job, address: showAddress ? booking.job.address : null } },
+      };
+    });
+  }
+
+  list(userId: string) {
+    return this.bookings?.list(userId);
   }
 
   async hire(clientId: string, applicationId: string) {

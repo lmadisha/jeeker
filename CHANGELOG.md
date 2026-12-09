@@ -15,6 +15,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #97 adds Booking detail and My bookings on web and mobile in `apps/*/src/Bookings.tsx` and `app/bookings/`. `apps/api/src/bookings/` adds the party-scoped list and expands detail. The typed client, status grouping and English copy live in `packages/api-client`, `packages/shared/src/bookings.ts` and `packages/i18n/src/en.json`.
+
 - FR-14 (#92) adds the C-07 payment waiting route to web and mobile, a party-scoped booking read in `apps/api/src/bookings/`, and a signed local test checkout in `apps/api/src/dev.ts`. Mobile checkout uses `expo-web-browser`.
 
 - `apps/api/src/payments/`, `server.ts` and `database/migrations/20261209134128_let_system_fill_jobs.sql`: verified payment funding, with the hold and the booking, application and job status updates in one system transaction. Added route, integration and system-role coverage (#93).
@@ -67,6 +69,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - Completed tab (job history) of W-07 and C-08 My bookings, mobile and web (canvas version 64). All 43 mobile boards were checked in dark: no contrast faults. Notes in `docs/design/coverage.md`.
 - `docs/brand/logo-error.svg`: animated error logo for web error pages. The j's dot becomes a red X, then the mark melts. Light, dark and reduced motion built in.
 - `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
+
+### Fixed
+
+- #97 review adds address filtering in the booking repositories and limits worker reads to the job price in `apps/api/src/bookings/`. The booking screens in `apps/*/src/Bookings.tsx` keep status tabs on one row, label the other party and address, and provide a back control on detail.
 
 ### Changed
 
