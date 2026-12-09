@@ -1,11 +1,14 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
+import { PROFILE_PHOTO_READ_TTL_SECONDS } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import type { UserAccount } from '../accounts/user.repository';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakeStorageAdapter } from '../adapters/storage.fake';
+import type { StorageAdapter } from '../adapters/storage';
 import { createApiServer } from '../server';
 import { InMemoryJobRepository } from './job.repository.fake';
 
@@ -25,14 +28,17 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   ...over,
 });
 
-function setup() {
+const samPhotoPath = 'profile-photos/w1/sam.jpg';
+const secondPhotoPath = 'profile-photos/b1/second.jpg';
+
+function setup(storage?: StorageAdapter) {
   const users = new InMemoryUserRepository([
     user('c1'),
     user('c2'),
-    user('w1', { types: ['worker'], firstName: 'Sam' }),
+    user('w1', { types: ['worker'], firstName: 'Sam', photoPath: samPhotoPath }),
     user('w2', { types: ['worker'], idVerified: false }),
     user('c3', { idVerified: false }),
-    user('b1', { types: ['client', 'worker'] }),
+    user('b1', { types: ['client', 'worker'], photoPath: secondPhotoPath }),
     user('s1', { suspended: true }),
   ]);
   const jobs = new InMemoryJobRepository([
@@ -44,6 +50,7 @@ function setup() {
     auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
     users,
     jobs,
+    storage,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
   return { jobs, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
@@ -464,7 +471,10 @@ test('post and patch store trimmed area, clear it on blank, and reject overlong 
 const offeringPreview = { rate_cents: 12000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.75 };
 
 test('FR-10 lists only non-withdrawn applicants in chronological order, breaking ties by application ID', async () => {
-  const { env, body } = await post(valid);
+  const storage = new FakeStorageAdapter();
+  const signedUrl = await storage.signedReadUrl(samPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS);
+  const sign = vi.spyOn(storage, 'signedReadUrl').mockRejectedValueOnce(new Error('signing failed'));
+  const { env, body } = await post(valid, 'client', setup(storage));
   const noRate = { ...offeringPreview, rate_cents: null, rating_avg: null, jobs_completed: 0 };
   const older = '2026-12-08T08:00:00.000Z';
   const newer = '2026-12-08T09:00:00.000Z';
@@ -485,14 +495,29 @@ test('FR-10 lists only non-withdrawn applicants in chronological order, breaking
 
   const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token: 'client' }, env);
   expect(result.status).toBe(200);
+  expect(result.headers.get('cache-control')).toBe('no-store');
   expect(result.body).toEqual({ applicants: [
     { application_id: oldestId, status: 'hired', note: null, applied_at: older,
-      worker: { id: 'b1', first_name: null, id_verified: true }, offering: offeringPreview },
+      worker: { id: 'b1', first_name: null, id_verified: true, photo_url: null }, offering: offeringPreview },
     { application_id: earlierId, status: 'rejected', note: null, applied_at: newer,
-      worker: { id: 'w2', first_name: null, id_verified: false }, offering: noRate },
+      worker: { id: 'w2', first_name: null, id_verified: false, photo_url: null }, offering: noRate },
     { application_id: laterId, status: 'pending', note: 'I can help.', applied_at: newer,
-      worker: { id: 'w1', first_name: 'Sam', id_verified: true }, offering: offeringPreview },
+      worker: { id: 'w1', first_name: 'Sam', id_verified: true, photo_url: signedUrl }, offering: offeringPreview },
   ] });
+  expect(sign.mock.calls).toEqual([
+    [secondPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
+    [samPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
+  ]);
+});
+
+test('FR-10 returns a null applicant photo when storage is unavailable', async () => {
+  const { env, body } = await post(valid);
+  env.jobs.seedOffering('w1', OPEN, offeringPreview);
+  await env.jobs.apply('w1', body.id!, null);
+
+  const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token: 'client' }, env);
+  expect(result.status).toBe(200);
+  expect(result.body.applicants).toMatchObject([{ worker: { id: 'w1', photo_url: null } }]);
 });
 
 test('FR-10 returns an empty applicant list for an own job with no applications', async () => {
@@ -514,12 +539,18 @@ test('FR-10 denies workers, unverified clients and suspended clients before look
 });
 
 test('FR-10 hides applicant lists for another client, unknown IDs, and malformed IDs', async () => {
-  const { env, body } = await post(valid, 'other');
+  const storage = new FakeStorageAdapter();
+  const sign = vi.spyOn(storage, 'signedReadUrl');
+  const { env, body } = await post(valid, 'other', setup(storage));
+  env.jobs.seedOffering('w1', OPEN, offeringPreview);
+  await env.jobs.apply('w1', body.id!, null);
   for (const id of [body.id, OPEN, 'malformed']) {
     const result = await call('GET', `/v1/jobs/${id}/applicants`, { token: 'client' }, env);
     expect(result.status).toBe(404);
     expect(result.body.error.code).toBe('not_found');
+    expect(result.body).toEqual({ error: expect.objectContaining({ code: 'not_found' }) });
   }
+  expect(sign).not.toHaveBeenCalled();
 });
 
 test('FR-10 requires a signed-in caller and supports only GET', async () => {

@@ -7,6 +7,7 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-09 | Show applicant profile photos in C-04 to the verified client who owns the job, via short-lived signed links (#211). This reverses the photo omission in the 2026-12-09 #82 row below | Help clients recognise applicants while keeping access scoped to their own jobs |
 | 2026-12-09 | Google Cloud Storage provides profile photo storage in one private bucket in `africa-south1` (#211). This supersedes the 2026-12-08 S-05 storage decision below. The API accepts JPEG, PNG and WebP up to 4 MiB and signs read URLs for 10 minutes | Image uploads fit within the Vercel function limit and the API controls access |
 | 2026-12-09 | Photo retries use the existing process-local replay model, store the successful object path and sign a fresh link on replay (#211). The upload requires a key and uses `422 validation_failed` when it is missing. With storage unconfigured, account reads return a null photo URL and uploads return `503 storage_unavailable` | Retries share an upload within an instance, links retain their full validity and account reads can run without storage |
 | 2026-12-09 | The basic-details screens encode JPEG at quality 0.8 after limiting the longest side to 1,024 px (#211) | Use the same size and quality settings on web and mobile to reduce upload data |

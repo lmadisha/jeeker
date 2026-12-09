@@ -13,6 +13,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+- C-04 applicant cards show profile photos with initial fallbacks in `apps/*/src/Applicants.tsx`. The owner-scoped endpoint in `apps/api/src/jobs/` returns short-lived signed links under `worker.photo_url` (#211).
 - `apps/api/src/adapters/storage*.ts` and `apps/api/src/accounts/photo.ts`: private Google Cloud Storage with create-only uploads and signed reads. `GET /v1/me` returns a signed photo URL. Both `BasicDetails.tsx` screens compress and upload optional profile photos through the typed API client. Mobile uses the system photo picker, so it asks for no photo library permission (#211).
 - C-04 compact applicant list in `apps/*/src/Applicants.tsx` and the `/jobs/[id]/applicants` routes, linked from C-03 in `MyJobs.tsx`. Added the owner-scoped GET endpoint in `apps/api/src/jobs/` and `server.ts`, a typed API client call, shared card type, English copy and API, repository and web tests (#82).
 - `database/roles/roles.sql` and `database/migrations/20261209072642_separate_system_role.sql`: add a dedicated system role for funding and ledger writes, require a verified hold for the full client payment before funding, and enforce booking currency on ledger inserts. Added `database/tests/system_role.test.sql` and the manual actor query plan check in `database/tests/perf/current_api_actor.sql` (#181). Funding is allowed only from `awaiting_payment`. Follow-ups filed: #206, #207.

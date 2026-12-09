@@ -378,6 +378,7 @@
     "empty": "No applicants yet",
     "emptyHint": "Applications for this job will appear here.",
     "fallbackName": "Applicant",
+    "photoLabel": "Photo of {name}",
     "idVerified": "ID verified",
     "rate": "Rate: {rate}",
     "jobsCompleted": "Jobs completed: {count}",

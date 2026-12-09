@@ -1,6 +1,10 @@
+// @vitest-environment jsdom
+
 import type { JobDetail, JobApplicant } from '@jeeker/shared';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { ApplicantsView } from './Applicants';
 import { JobDetailView } from './MyJobs';
@@ -8,7 +12,7 @@ import { JobDetailView } from './MyJobs';
 const applicant: JobApplicant = {
   application_id: 'application', status: 'pending', note: 'I can help.',
   applied_at: '2026-12-09T09:00:00.000Z',
-  worker: { id: 'worker', first_name: 'Lebo', id_verified: true },
+  worker: { id: 'worker', first_name: 'Lebo', id_verified: true, photo_url: null },
   offering: { rate_cents: 20000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.5 },
 };
 
@@ -20,7 +24,7 @@ test('renders compact cards with only the available details', () => {
     applicant,
     {
       ...applicant, application_id: 'other', status: 'hired', note: null,
-      worker: { id: 'other-worker', first_name: null, id_verified: false },
+      worker: { id: 'other-worker', first_name: null, id_verified: false, photo_url: null },
       offering: { ...applicant.offering, rate_cents: null, rating_avg: null },
     },
     { ...applicant, application_id: 'third', status: 'rejected' },
@@ -32,6 +36,30 @@ test('renders compact cards with only the available details', () => {
   expect(html.match(/<li[ >]/g)).toHaveLength(3);
   const [, fallback] = html.split(/<li[ >]/).slice(1);
   expect(fallback).not.toMatch(/ID verified|Rate:|I can help/);
+  expect(html).toMatch(/<span[^>]*aria-hidden="true"[^>]*>L<\/span>/);
+  expect(fallback).toMatch(/<span[^>]*aria-hidden="true"[^>]*>A<\/span>/);
+});
+
+test('shows the named photo and falls back to a decorative initial if it fails', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const photoUrl = 'https://fake-storage.invalid/applicant';
+  try {
+    await act(async () => root.render(<ApplicantsView id="job" result={[
+      { ...applicant, worker: { ...applicant.worker, photo_url: photoUrl } },
+    ]} />));
+    const image = container.querySelector('img')!;
+    expect(image.getAttribute('src')).toBe(photoUrl);
+    expect(image.alt).toBe('Photo of Lebo');
+
+    await act(async () => image.dispatchEvent(new Event('error')));
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('span[aria-hidden="true"]')?.textContent).toBe('L');
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });
 
 test('shows loading and empty states', () => {

@@ -1,16 +1,32 @@
 import { ApiError, getJobApplicants } from '@jeeker/api-client';
-import { fontFamily, radius, space, type } from '@jeeker/design-tokens';
+import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, type JobApplicant } from '@jeeker/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Image, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.applicants;
+
+function ApplicantAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
+  const { colours } = useTheme();
+  const [failed, setFailed] = useState(false);
+  const circle = { width: size.controlMd, height: size.controlMd, borderRadius: radius.full };
+  if (photoUrl && !failed) {
+    return <Image source={{ uri: photoUrl }} accessibilityLabel={t.photoLabel.replace('{name}', name)}
+      accessible accessibilityRole="image" onError={() => setFailed(true)}
+      style={{ ...circle, backgroundColor: colours.surface }} />;
+  }
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{
+    ...circle, alignItems: 'center', justifyContent: 'center', backgroundColor: colours.selected,
+  }}>
+    <Text style={{ ...type.title3, fontFamily: fontFamily.display, color: colours.text }}>{Array.from(name)[0]?.toUpperCase()}</Text>
+  </View>;
+}
 
 export default function ApplicantsPage() {
   const { token } = useSession();
@@ -58,7 +74,10 @@ function Applicants({ id, token, onBack }: {
             contentContainerStyle={{ gap: space[2] }}
             renderItem={({ item: { worker, offering, note, status } }) => (
               <View style={{ gap: space[1], padding: space[3], borderWidth: 1, borderColor: colours.borderStrong, borderRadius: radius.md }}>
-                <Text accessibilityRole="header" style={heading}>{worker.first_name ?? t.fallbackName}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                  <ApplicantAvatar key={worker.photo_url} photoUrl={worker.photo_url} name={worker.first_name ?? t.fallbackName} />
+                  <Text accessibilityRole="header" style={{ ...heading, flexShrink: 1 }}>{worker.first_name ?? t.fallbackName}</Text>
+                </View>
                 {worker.id_verified && <Body>{t.idVerified}</Body>}
                 {offering.rate_cents !== null && <Body>{t.rate.replace('{rate}', formatMoney(offering.rate_cents, offering.currency))}</Body>}
                 <Body>{t.jobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
