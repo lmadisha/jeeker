@@ -318,7 +318,7 @@ Six endpoints are for admins and five are called by machines, not people.
 | `POST /v1/admin/disputes/{id}/resolve`       | Admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
 | `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
 | `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
-| `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and acknowledges it. See [payment webhook](#payment-webhook) | FR-14       |
+| `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
 | `POST /v1/tasks/expire-unpaid`               | Scheduler, every 5 minutes | Cancels bookings that were never paid                                                           | FR-14       |
 | `POST /v1/tasks/auto-release`                | Scheduler, hourly          | Releases payouts whose timer has run out                                                        | FR-16       |
 | `POST /v1/tasks/close-review-windows`        | Scheduler, daily           | Publishes one-sided reviews                                                                     | FR-19       |
@@ -332,20 +332,29 @@ The four task endpoints accept only the scheduler's service identity. Every admi
 against the original body bytes and request headers. It has no end-user token
 or `can(...)` check. The API does not log the body or headers.
 
-Issue #54 verifies messages and returns HTTP 200 with an empty body on success.
-It performs no booking or ledger writes, so providers can safely retry without
-an `Idempotency-Key`. When ledger writes arrive, deduplicate by the unique
-`provider_event_id` from issue #49 before applying side effects.
+A verified `CHARGE_SUCCEEDED` funds an awaiting-payment booking when its
+reference identifies the booking and its amount equals the booking price plus
+fee in the booking currency. One transaction inserts the hold, sets the
+booking to `funded` with `funded_at`, marks the selected application `hired`, and
+sets the job to `filled`. Other pending applications stay pending.
+
+The API returns HTTP 200 with an empty body for funded, replayed and ignored
+events. Providers can retry without an `Idempotency-Key` because the ledger
+deduplicates by the unique `provider_event_id`. An unknown booking,
+non-payable booking, amount or currency mismatch, or ledger conflict is
+acknowledged and raises an alarm without changing records. A verified
+`CHARGE_FAILED` is acknowledged without changing records. Expiry and
+cancellation belong to #95.
 
 Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
 
-| Status | Code                           | When it happens                                                              |
-| ------ | ------------------------------ | ---------------------------------------------------------------------------- |
-| 400    | `invalid_payment_webhook`      | The signature is missing or invalid, or the event is malformed               |
-| 405    | `method_not_allowed`           | The method is unsupported. The response includes `Allow: POST`               |
-| 413    | `payload_too_large`            | With a provider configured, the request body exceeds 1 MiB (1,048,576 bytes) |
-| 500    | `internal_error`               | Verification fails unexpectedly                                              |
-| 503    | `payment_provider_unavailable` | The API has no payment provider configured                                   |
+| Status | Code                           | When it happens                                                     |
+| ------ | ------------------------------ | ------------------------------------------------------------------- |
+| 400    | `invalid_payment_webhook`      | The signature is missing or invalid, or the event is malformed      |
+| 405    | `method_not_allowed`           | The method is unsupported. The response includes `Allow: POST`      |
+| 413    | `payload_too_large`            | The request body exceeds 1 MiB (1,048,576 bytes)                    |
+| 500    | `internal_error`               | Verification or funding fails unexpectedly. The provider can retry. |
+| 503    | `payment_provider_unavailable` | The payment provider or system database is unconfigured             |
 
 ## Roles and permissions
 
@@ -510,7 +519,7 @@ The table lists 21 API error codes. For a 409, show the reason so the user can s
 | `sign_in_unavailable`          | 503      | No sign-in provider is wired in this environment                                                                                   |
 | `jobs_unavailable`             | 503      | No job store is wired in this environment                                                                                          |
 | `bookings_unavailable`         | 503      | No booking store or payment provider is wired in this environment                                                                  |
-| `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or webhook verification has no configured provider (503)                                           |
+| `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or the webhook is missing its provider or system database (503)                                    |
 | `rate_limited`                 | 429      | Too many requests. The response says when to try again                                                                             |
 | permission_denied              | 403      | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 

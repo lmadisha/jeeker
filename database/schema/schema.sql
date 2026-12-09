@@ -1188,6 +1188,13 @@ CREATE POLICY jobs_system_select ON public.jobs FOR SELECT TO jeeker_system USIN
 
 
 --
+-- Name: jobs jobs_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY jobs_system_update ON public.jobs FOR UPDATE TO jeeker_system USING ((status = 'open'::public.job_status)) WITH CHECK ((status = 'filled'::public.job_status));
+
+
+--
 -- Name: ledger_entries; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -1306,4 +1313,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261208233000'),
     ('20261209072642'),
     ('20261209111028'),
-    ('20261209121503');
+    ('20261209121503'),
+    ('20261209134128');

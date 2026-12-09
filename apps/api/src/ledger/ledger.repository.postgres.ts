@@ -1,6 +1,6 @@
 import type { LedgerEntry } from '@jeeker/shared';
 
-import type { SystemDb } from '../db';
+import type { SystemDb, Tx } from '../db';
 import {
   validateLedgerEntry,
   type LedgerRepository,
@@ -15,7 +15,7 @@ type LedgerRow = Omit<LedgerEntry, 'amount_cents' | 'created_at'> & {
 export class PostgresLedgerRepository implements LedgerRepository {
   constructor(private readonly db: SystemDb) {}
 
-  async append(entry: NewLedgerEntry) {
+  async append(entry: NewLedgerEntry, tx?: Tx) {
     validateLedgerEntry(entry);
     const values = [
       entry.bookingId,
@@ -24,7 +24,7 @@ export class PostgresLedgerRepository implements LedgerRepository {
       entry.currency,
       entry.providerEventId,
     ];
-    return this.db.transaction(async (tx) => {
+    const write = async (tx: Tx): ReturnType<LedgerRepository['append']> => {
       // Skip known events before the insert trigger checks booking currency.
       // The unique indexes settle races, including concurrent inserts of the same event.
       const inserted = await tx.query(
@@ -43,7 +43,8 @@ export class PostgresLedgerRepository implements LedgerRepository {
         values,
       );
       return matching.rowCount === 1 ? 'replayed' : 'conflict';
-    });
+    };
+    return tx ? write(tx) : this.db.transaction(write);
   }
 
   async entries(bookingId: string): Promise<LedgerEntry[]> {

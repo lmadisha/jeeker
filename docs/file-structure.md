@@ -204,6 +204,9 @@ apps/api/
 │   │   ├── ledger.repository.fake.ts
 │   │   ├── ledger.repository.test.ts
 │   │   └── ledger.repository.integration.test.ts
+│   ├── payments/
+│   │   ├── funding.service.ts  Applies a verified payment in one system transaction
+│   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
 │   ├── routes/                  Thin handlers: check, validate, call a service
 │   │   ├── jobs.ts
 │   │   ├── applications.ts
@@ -286,6 +289,7 @@ database/                        See docs/database-structure.md
 │   ├── 20261208233000_add_job_area.sql  Optional worker-visible suburb
 │   ├── 20261209072642_separate_system_role.sql  System grants and funding checks
 │   ├── 20261209111028_add_ledger_entry_limits.sql  Booking lookup and entry limits
+│   ├── 20261209134128_let_system_fill_jobs.sql  Job status grant and policy for funding
 │   └── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/

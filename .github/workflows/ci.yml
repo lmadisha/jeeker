@@ -107,3 +107,4 @@ jobs:
           apps/api/src/jobs/job.repository.integration.test.ts
           apps/api/src/bookings/booking.repository.integration.test.ts
           apps/api/src/ledger/ledger.repository.integration.test.ts
+          apps/api/src/payments/payment-webhook.integration.test.ts

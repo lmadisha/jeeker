@@ -15,6 +15,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- `apps/api/src/payments/`, `server.ts` and `database/migrations/20261209134128_let_system_fill_jobs.sql`: verified payment funding, with the hold and the booking, application and job status updates in one system transaction. Added route, integration and system-role coverage (#93).
+
 - `CANCELLATION` constants and `cancellationSummary()` in `packages/shared/src/constants.ts`, with `cancellation.test.ts`. The C-06 cancellation summary is filled from them, not hard-coded in `en.json` (Codex review, #91).
 - C-04 Hire and C-06 Confirm hire on web and mobile in `apps/*/src/Applicants.tsx` and `ConfirmHire.tsx`. Added the hire API and tests in `apps/api/src/bookings/`, a typed client call, and the one-live-booking index and pgTAP coverage in `database/` (#91).
 - Added `20261209111028_add_ledger_entry_limits.sql` and `ledger_balance.test.sql` for per-booking ledger limits and funded totals. Added the system pool in `apps/api/src/db.ts`, the retry-safe ledger repository and tests in `apps/api/src/ledger/`, and shared balance arithmetic in `packages/shared/src/ledger.ts` (#94).

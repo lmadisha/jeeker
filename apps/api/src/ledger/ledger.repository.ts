@@ -1,5 +1,7 @@
 import type { LedgerEntry, LedgerEntryType } from '@jeeker/shared';
 
+import type { Tx } from '../db';
+
 export interface NewLedgerEntry {
   bookingId: string;
   type: LedgerEntryType;
@@ -17,7 +19,7 @@ export interface LedgerRepository {
    * A conflict is an alarm. Callers must never treat it as a successful append.
    * A row the database refuses for another reason (wrong currency, unknown booking) throws instead.
    */
-  append(entry: NewLedgerEntry): Promise<'written' | 'replayed' | 'conflict'>;
+  append(entry: NewLedgerEntry, tx?: Tx): Promise<'written' | 'replayed' | 'conflict'>;
   entries(bookingId: string): Promise<LedgerEntry[]>;
 }
 

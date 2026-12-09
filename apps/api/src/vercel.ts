@@ -1,4 +1,4 @@
-import { createDb } from './db';
+import { createDb, createSystemDb } from './db';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
@@ -11,7 +11,11 @@ const { DATABASE_URL } = process.env;
 // Vercel parses it lazily, and the payment webhook needs the raw stream.
 // Sign-in stays unconfigured (503) until a provider is chosen (#61).
 const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
+const systemDb = process.env.SYSTEM_DATABASE_URL
+  ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
+  : undefined;
 export default createApiHandler({
+  systemDb,
   storage: configuredStorage(),
   users: db && new PostgresUserRepository(db),
   jobs: db && new PostgresJobRepository(db),

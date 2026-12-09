@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { LedgerEntry } from '@jeeker/shared';
 
+import type { Tx } from '../db';
 import {
   validateLedgerEntry,
   type LedgerRepository,
@@ -11,7 +12,9 @@ import {
 export class InMemoryLedgerRepository implements LedgerRepository {
   private readonly rows: { entry: LedgerEntry; providerEventId: string }[] = [];
 
-  async append(input: NewLedgerEntry) {
+  async append(input: NewLedgerEntry, tx?: Tx) {
+    // The in-memory fake does not run SQL or simulate rollback.
+    void tx;
     validateLedgerEntry(input);
     const { bookingId, type, amountCents, currency, providerEventId } = input;
     const booking = bookingId.toLowerCase();
