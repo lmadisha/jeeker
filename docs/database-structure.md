@@ -31,6 +31,7 @@ database/
 │   ├── 20261208090100_add_core_access_policies.sql
 │   ├── 20261208233000_add_job_area.sql
 │   ├── 20261209072642_separate_system_role.sql
+│   ├── 20261209111028_add_ledger_entry_limits.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -48,6 +49,7 @@ database/
 │   ├── bookings_access.test.sql
 │   ├── ledger_entries_access.test.sql
 │   ├── ledger_append_only.test.sql
+│   ├── ledger_balance.test.sql
 │   ├── system_role.test.sql
 │   ├── perf/current_api_actor.sql  Manual actor-query plan check
 │   └── core_access_fixture.sql  Shared synthetic policy fixtures
@@ -209,8 +211,9 @@ includes `admin_level`, `payout_recipient` and other users' private fields, so
 the flag remains a route to money until issue #206 removes it. Funding,
 ledger writes and application hire updates require the separate
 `jeeker_system` database role. Its grants cover booking state and deadlines,
-application status, ledger reads and appends, and job reads. Issue #93 adds
-the API's second connection using `SYSTEM_DATABASE_URL` with the webhook handler.
+application status, ledger reads and appends, and job reads. The API's
+separate pool uses `SYSTEM_DATABASE_URL`. Issue #93 connects the pool to the
+payment webhook handler.
 A migrator-owned helper reads the current actor's roles and suspension state
 without re-entering user RLS. Missing, unknown, malformed and
 mixed actor contexts deny access to sensitive rows. An empty actor ID is

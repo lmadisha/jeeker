@@ -201,7 +201,7 @@ create table ledger_entries (
   type               ledger_type not null,
   amount_cents       bigint not null check (amount_cents > 0),
   currency           char(3) not null,
-  provider_event_id  text unique,                  -- a repeated provider message is ignored
+  provider_event_id  text unique,                  -- one row per provider event
   created_at         timestamptz not null default now()
 );
 ```
@@ -236,7 +236,21 @@ create table disputes (
 );
 ```
 
-For any completed booking the ledger must balance: the hold equals the release plus the fee plus any refund. The daily payment check tests exactly this.
+Ledger amounts stay positive and the entry type gives the direction. The
+`ledger_entries_booking_id_idx` index supports reads by booking. A partial
+unique index on `(booking_id, type)` allows one hold, one release and one fee
+per booking. A booking can have multiple refunds.
+
+The API's ledger writer requires a retry key on every row, stored in
+`provider_event_id` (unique): a retried row with the same values is skipped, and
+the same key with different values is reported as a conflict. The limits cap the
+number of rows, not their totals. The table was empty when the unique index was
+added (2026-12-09); the indexes are built without `concurrently`, which is fine
+before launch.
+
+For a completed booking, the hold should equal the release plus the fee plus
+any refunds. The daily payment check is pending. Issue #207 tracks enforcing
+that the release, fee and refunds together stay within the hold.
 
 ## Messaging and safety
 
@@ -321,8 +335,10 @@ create index reviews_subject       on reviews (subject_id, category_id) where vi
 The API connects as `jeeker_app` for user requests, checks the permission
 matrix before each endpoint, and sets the request context with
 `set_config(..., true)` inside the transaction. Funding and ledger writes
-require a separate database connection as `jeeker_system`. The sign-in path
-still uses `app.system` for account operations on `users`. The flag also
+use a separate API pool as `jeeker_system`, configured with
+`SYSTEM_DATABASE_URL`. Each system transaction sets `app.user_id` to an empty
+string and `app.system` to `off`. The payment webhook in #93 will be the first
+caller. The sign-in path still uses `app.system` for account operations on `users`. The flag also
 retains its existing behavior on `offerings` and `jobs`. The migrator owns the
 tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 [Database context and test setup](database-structure.md#access-rules-without-a-vendor)

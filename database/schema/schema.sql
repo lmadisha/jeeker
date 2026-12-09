@@ -841,6 +841,20 @@ CREATE INDEX jobs_open_location ON public.jobs USING gist (location) WHERE (stat
 
 
 --
+-- Name: ledger_entries_booking_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ledger_entries_booking_id_idx ON public.ledger_entries USING btree (booking_id);
+
+
+--
+-- Name: ledger_entries_booking_type_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ledger_entries_booking_type_unique ON public.ledger_entries USING btree (booking_id, type) WHERE (type = ANY (ARRAY['hold'::public.ledger_type, 'release'::public.ledger_type, 'fee'::public.ledger_type]));
+
+
+--
 -- Name: offerings_location; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1283,4 +1297,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261208090100'),
     ('20261208133429'),
     ('20261208233000'),
-    ('20261209072642');
+    ('20261209072642'),
+    ('20261209111028');

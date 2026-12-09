@@ -14,6 +14,10 @@ export interface Db {
   asSystem<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
 }
 
+export interface SystemDb {
+  transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+}
+
 /**
  * A pg error's message, detail and parameters can hold a phone, a name or a date of birth
  * (unique and check violations quote the row). Only the code and constraint name leave this file.
@@ -29,14 +33,17 @@ export class DbError extends Error {
 }
 
 export function sanitize(error: unknown): unknown {
-  return error instanceof DatabaseError ? new DbError(error.code ?? 'unknown', error.constraint) : error;
+  return error instanceof DatabaseError
+    ? new DbError(error.code ?? 'unknown', error.constraint)
+    : error;
 }
 
-/** `connectionString` is DATABASE_URL, the jeeker_app role. Settings are transaction-local, so a transaction pooler works. */
-export function createDb(connectionString: string): Db & { end(): Promise<void> } {
+function createTransactionPool(connectionString: string) {
   const pool = new Pool({ connectionString });
   // An idle client dropping must not crash the process or log connection details.
-  pool.on('error', (error) => console.error('Database pool error', (error as { code?: string }).code ?? 'unknown'));
+  pool.on('error', (error) =>
+    console.error('Database pool error', (error as { code?: string }).code ?? 'unknown'),
+  );
 
   async function run<T>(userId: string, system: 'on' | 'off', fn: (tx: Tx) => Promise<T>) {
     const client = await pool.connect();
@@ -44,7 +51,10 @@ export function createDb(connectionString: string): Db & { end(): Promise<void> 
     try {
       await client.query('begin');
       // is_local = true: the settings vanish at commit or rollback, so a pooled connection never keeps a user.
-      await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [userId, system]);
+      await client.query(
+        "select set_config('app.user_id', $1, true), set_config('app.system', $2, true)",
+        [userId, system],
+      );
       const result = await fn(client);
       await client.query('commit');
       return result;
@@ -59,9 +69,24 @@ export function createDb(connectionString: string): Db & { end(): Promise<void> 
     }
   }
 
+  return { run, end: () => pool.end() };
+}
+
+/** `connectionString` is DATABASE_URL, the jeeker_app role. Settings are transaction-local, so a transaction pooler works. */
+export function createDb(connectionString: string): Db & { end(): Promise<void> } {
+  const { run, end } = createTransactionPool(connectionString);
   return {
     asUser: (userId, fn) => run(userId, 'off', fn),
     asSystem: (fn) => run('', 'on', fn),
-    end: () => pool.end(),
+    end,
   };
+}
+
+/**
+ * `connectionString` is SYSTEM_DATABASE_URL, the jeeker_system role.
+ * Only money and scheduled-job code may use this pool. Never use it for a user's request data.
+ */
+export function createSystemDb(connectionString: string): SystemDb & { end(): Promise<void> } {
+  const { run, end } = createTransactionPool(connectionString);
+  return { transaction: (fn) => run('', 'off', fn), end };
 }

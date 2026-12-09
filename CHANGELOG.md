@@ -13,6 +13,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+- Added `20261209111028_add_ledger_entry_limits.sql` and `ledger_balance.test.sql` for per-booking ledger limits and funded totals. Added the system pool in `apps/api/src/db.ts`, the retry-safe ledger repository and tests in `apps/api/src/ledger/`, and shared balance arithmetic in `packages/shared/src/ledger.ts` (#94).
 - C-04 applicant cards show profile photos with initial fallbacks in `apps/*/src/Applicants.tsx`. The owner-scoped endpoint in `apps/api/src/jobs/` returns short-lived signed links under `worker.photo_url` (#211).
 - `apps/api/src/adapters/storage*.ts` and `apps/api/src/accounts/photo.ts`: private Google Cloud Storage with create-only uploads and signed reads. `GET /v1/me` returns a signed photo URL. Both `BasicDetails.tsx` screens compress and upload optional profile photos through the typed API client. Mobile uses the system photo picker, so it asks for no photo library permission (#211).
 - C-04 compact applicant list in `apps/*/src/Applicants.tsx` and the `/jobs/[id]/applicants` routes, linked from C-03 in `MyJobs.tsx`. Added the owner-scoped GET endpoint in `apps/api/src/jobs/` and `server.ts`, a typed API client call, shared card type, English copy and API, repository and web tests (#82).
