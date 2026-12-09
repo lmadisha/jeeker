@@ -1,6 +1,6 @@
 'use client';
 
-import { radius, shadow, space } from '@jeeker/design-tokens';
+import { radius, shadow, size, space } from '@jeeker/design-tokens';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { c, fieldDescription, FieldFrame, fieldSurface } from '../signin/ui';
@@ -12,14 +12,16 @@ export interface PickerFieldProps {
   onChange: (value: string) => void;
   error?: string;
   hint?: string;
+  inline?: boolean;
 }
 
-export function Picker({ label, display, placeholder, error, hint, role, children }: {
+export function Picker({ label, display, placeholder, error, hint, inline, role, children }: {
   label: string;
   display?: string;
   placeholder: string;
   error?: string;
   hint?: string;
+  inline?: boolean;
   role: 'listbox' | 'dialog';
   children: (close: () => void, id: string) => ReactNode;
 }) {
@@ -60,56 +62,56 @@ export function Picker({ label, display, placeholder, error, hint, role, childre
     return () => window.removeEventListener('resize', place);
   }, [open]);
 
-  return (
-    <FieldFrame id={id} label={label} hint={hint} error={error}>
-      <div ref={root} style={{ position: 'relative' }} onBlur={(event) => {
-        if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }} onKeyDown={(event) => {
-        if (open && event.key === 'Escape') {
-          event.stopPropagation();
-          event.preventDefault();
-          close();
-        }
-      }}>
-        <button
-          id={id}
-          ref={trigger}
-          type="button"
-          className="jk-field-trigger"
-          aria-haspopup={role}
-          aria-expanded={open}
-          aria-controls={open ? `${id}-picker` : undefined}
-          aria-labelledby={`${id}-label ${id}-value`}
-          aria-invalid={Boolean(error) || undefined}
-          aria-describedby={fieldDescription(id, hint, error)}
-          onClick={() => {
-            if (open) close();
-            else setOpen(true);
-          }}
-          style={{ ...fieldSurface(error), cursor: 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left' }}
-        >
-          <span id={`${id}-value`} style={{ color: c(display ? 'text' : 'textSecondary') }}>{display || placeholder}</span>
-          <span aria-hidden="true">⌄</span>
-        </button>
-        {open && (
-          <div ref={overlay} className="jk-picker-popup" style={{
-            '--jk-overlay-shadow': shadow.overlay,
-            '--jk-focus': c('action'),
-            position: 'absolute',
-            zIndex: 1,
-            top: `calc(100% + ${space[2]}px)`,
-            width: role === 'dialog' ? 'max-content' : '100%',
-            maxWidth: `calc(100vw - ${space[2] * 2}px)`,
-            boxSizing: 'border-box',
-            borderRadius: role === 'dialog' ? radius.lg : radius.md,
-            border: `1px solid ${c('borderStrong')}`,
-            backgroundColor: c('elevated'),
-            overflow: 'auto',
-          } as CSSProperties}>
-            {children(close, `${id}-picker`)}
-          </div>
-        )}
-      </div>
-    </FieldFrame>
+  const control = (
+    <div ref={root} style={{ position: 'relative' }} onBlur={(event) => {
+      if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={(event) => {
+      if (open && event.key === 'Escape') {
+        event.stopPropagation();
+        event.preventDefault();
+        close();
+      }
+    }}>
+      <button
+        id={id}
+        ref={trigger}
+        type="button"
+        className="jk-field-trigger"
+        aria-haspopup={role}
+        aria-expanded={open}
+        aria-controls={open ? `${id}-picker` : undefined}
+        aria-label={inline ? `${label}, ${display || placeholder}` : undefined}
+        aria-labelledby={inline ? undefined : `${id}-label ${id}-value`}
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={fieldDescription(id, hint, error)}
+        onClick={() => {
+          if (open) close();
+          else setOpen(true);
+        }}
+        style={{ ...fieldSurface(error), ...(inline ? { border: 0, padding: 0, minHeight: size.touchMin, minWidth: size.touchMin, gap: space[2] } : {}), cursor: 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left' }}
+      >
+        <span id={`${id}-value`} style={{ color: c(display ? 'text' : 'textSecondary') }}>{display || placeholder}</span>
+        <span aria-hidden="true">⌄</span>
+      </button>
+      {open && (
+        <div ref={overlay} className="jk-picker-popup" style={{
+          '--jk-overlay-shadow': shadow.overlay,
+          '--jk-focus': c('action'),
+          position: 'absolute',
+          zIndex: 1,
+          top: `calc(100% + ${space[2]}px)`,
+          width: inline ? size.contextColumn : role === 'dialog' ? 'max-content' : '100%',
+          maxWidth: `calc(100vw - ${space[2] * 2}px)`,
+          boxSizing: 'border-box',
+          borderRadius: role === 'dialog' ? radius.lg : radius.md,
+          border: `1px solid ${c('borderStrong')}`,
+          backgroundColor: c('elevated'),
+          overflow: 'auto',
+        } as CSSProperties}>
+          {children(close, `${id}-picker`)}
+        </div>
+      )}
+    </div>
   );
+  return inline ? control : <FieldFrame id={id} label={label} hint={hint} error={error}>{control}</FieldFrame>;
 }

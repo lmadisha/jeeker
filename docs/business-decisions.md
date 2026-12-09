@@ -8,6 +8,16 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Local phone numbers at sign-in (#210)
+
+S-02 now lets people choose from every country and territory in the phone
+metadata. South Africa appears first and is selected when the screen opens.
+Both apps use a shared phone-number library to format the local number and
+prepare it for the existing sign-in endpoint. The dependency supplies the
+country rules, and the language file supplies the country names. New countries
+in the metadata need a matching translation before the dependency update passes
+the tests.
+
 ## 2026-12-09 — Separate database access for funding (#181)
 
 One application role previously relied on a session flag to authorize money

@@ -2,26 +2,43 @@
 
 import { requestPin } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
-import { E164_PATTERN, normalizePhone } from '@jeeker/shared';
+import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, detectCountry, formatNational, toE164 } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
+import { Select } from '../components/Select';
 import { apiBaseUrl } from '../config';
 import { useSession } from '../session';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
+
+const t = en.signIn;
+const countryOptions = PHONE_COUNTRIES.map(({ country, dialCode }) => ({
+  value: country,
+  name: en.countries[country],
+  label: `${en.countries[country]} (${dialCode})`,
+  display: dialCode,
+})).sort((a, b) => Number(b.value === DEFAULT_PHONE_COUNTRY) - Number(a.value === DEFAULT_PHONE_COUNTRY)
+  || a.name.localeCompare(b.name, 'en'));
 
 /** S-02 */
 export default function Phone() {
   const router = useRouter();
   const { startPin } = useSession();
+  const [country, setCountry] = useState<(typeof PHONE_COUNTRIES)[number]['country']>(DEFAULT_PHONE_COUNTRY);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
+  function changeNumber(input: string) {
+    const detected = detectCountry(input);
+    if (detected) setCountry(detected.country);
+    setValue(detected?.nationalNumber ?? formatNational(country, input));
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const phone = normalizePhone(value);
-    if (!E164_PATTERN.test(phone)) return setError(errorText('validation_failed'));
+    const phone = toE164(country, value);
+    if (!phone) return setError(errorText('validation_failed'));
     setBusy(true);
     setError(undefined);
     try {
@@ -44,21 +61,27 @@ export default function Phone() {
   return (
     <Screen>
       <form onSubmit={submit} style={{ display: 'contents' }}>
-        <Title>{en.signIn.phoneTitle}</Title>
-        <Body>{en.signIn.phoneBody}</Body>
+        <Title>{t.phoneTitle}</Title>
+        <Body>{t.phoneBody}</Body>
         <Field
-          label={en.signIn.phoneLabel}
+          label={t.phoneLabel}
+          prefix={<Select inline label={t.countryCodeLabel} searchable={t.countrySearch}
+            options={countryOptions} value={country} onChange={(next) => {
+              const selected = countryOptions.find((option) => option.value === next);
+              if (!selected) return;
+              setCountry(selected.value);
+              setValue(formatNational(selected.value, value));
+            }} />}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => changeNumber(e.target.value)}
           type="tel"
           inputMode="tel"
-          autoComplete="tel"
-          placeholder="+27 82 123 4567"
+          autoComplete="tel-national"
           error={!!error}
         />
-        <Body>{en.signIn.phoneHint}</Body>
+        <Body>{t.phoneHint}</Body>
         <ErrorText>{error}</ErrorText>
-        <Button submit label={busy ? en.signIn.sending : en.signIn.sendPin} disabled={busy} />
+        <Button submit label={busy ? t.sending : t.sendPin} disabled={busy} />
       </form>
     </Screen>
   );
