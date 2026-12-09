@@ -58,6 +58,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/brand/jeeker-logo-wink.mp4`, `docs/brand/jeeker-logo-wink-dark.mp4`: reference videos for the loading screen in issue #168.
 
 ### Changed
+- S-02 on web and mobile now uses a searchable country-code select, local as-you-type formatting and shared E.164 validation. Updated both `Phone.tsx` screens, their form controls and `en.json`. Added `packages/shared/src/phone.ts` and `apps/web/src/signin/Phone.test.tsx` (#210).
+- Dev seed phones are now `+27000000001` and `+27000000002` (`database/seeds/dev/01_users.sql`), typed on S-02 as `0000000001` and `0000000002`. The old ones were not shaped like South African numbers (#210).
 - `docker-compose.yml`: project and volume names pinned to `jeeker`, so every checkout and worktree shares one local database (#193).
 - `docs/design.md`: token names and values merged with `DESIGN.md`; status badges replaced by status text (8.2); new section 8.4 for controls drawn by Jeeker (date and time picker, select, checkbox, radio, switch and others); web layout added (4.2); the code block in section 11 replaced by a pointer to `packages/design-tokens`.
 - `DESIGN.md`: rewritten as the tool-facing mirror of the merged tokens. Was `#2563EB` with Plus Jakarta Sans and DM Sans.

@@ -64,7 +64,8 @@ root. The runtime stage copies the single esbuild bundle. See the
 | You are adding | It goes in | Also update |
 | --- | --- | --- |
 | A screen | Both `apps/mobile/app/` and `apps/web/app/`, unless the task names one | `docs/screens.md` if the screen is new |
-| Logic a screen needs on both platforms | `packages/api-client` for data, `packages/shared` for rules | Nothing |
+| Logic a screen needs on both platforms | `packages/api-client` for data, `packages/shared` for rules. Phone formatting and validation for S-02 live in `packages/shared/src/phone.ts` | Nothing |
+| S-02 country copy and browser component coverage | `packages/i18n/src/en.json` for labels and country names, `apps/web/src/signin/Phone.test.tsx` for coverage | `docs/screens.md` |
 | A reusable button, field or card | `src/components/` in the app. Mobile and web each have their own Select, DateField, TimeField, NumberField and Stepper. Pure calendar and time helpers live in `packages/shared/src/calendar.ts` | Nothing |
 | A colour, size or font | `packages/design-tokens` | `docs/design.md` |
 | User-facing text | `packages/i18n/en.json` | Nothing |

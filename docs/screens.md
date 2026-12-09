@@ -11,7 +11,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | ID | Screen | What it shows and does | Requirement |
 | --- | --- | --- | --- |
 | S-01 | Welcome | Says what Jeeker is in one line, with a button to start | FR-01 |
-| S-02 | Phone number | The user enters a phone number and is sent a one-time PIN | FR-01 |
+| S-02 | Phone number | Search for a country code or use South Africa (+27), enter a local number with automatic formatting, and request a one-time PIN. Typing or pasting an international number selects its country when identified. | FR-01 |
 | S-03 | One-time PIN | The user enters the PIN, with a resend option after a short wait | FR-01 |
 | S-04 | Role choice | Client, worker or both. It can be changed later in settings | FR-01 |
 | S-05 | Basic details | First name, surname, date of birth and a photo. Stops anyone under the minimum age | FR-02 |

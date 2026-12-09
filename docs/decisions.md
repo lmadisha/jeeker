@@ -7,6 +7,10 @@ If the answer is not here, ask. Add a line, with the date and the reason, when y
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-09 | Dev seed phones change to `+27000000001` (client) and `+27000000002` (worker), typed on S-02 as `0000000001` and `0000000002`. Replaces the numbers in the 2026-12-08 dev seed row | The old numbers had ten digits after +27, which is not a South African number, so the S-02 country-code field (#210) could not produce them |
+| 2026-12-09 | S-02 lists every country and territory in the phone metadata, with South Africa (+27) first and selected by default (#210) | Product owner decision |
+| 2026-12-09 | Use `libphonenumber-js/min` in `packages/shared` for S-02 (#210) | Country-specific formatting, possibility checks and trunk-prefix rules let both apps send the existing E.164 format. Italy, for example, keeps the leading zero of landline numbers |
+| 2026-12-09 | Store S-02 country names in the English language file (#210) | The names are translatable UI text and need to work consistently on Hermes and in browsers |
 | 2026-12-09 | Show first name, ID-verified flag, rate, jobs completed, rating and optional note. Omit surname, phone and photo (#82) | Give clients the details needed to review an application while limiting personal data |
 | 2026-12-09 | Omit withdrawn applications (#82) | Match the applicant count on job detail |
 | 2026-12-09 | List applications oldest first, breaking ties by application ID, until ranking (#125) | Give the list a stable order |

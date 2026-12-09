@@ -8,5 +8,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "libphonenumber-js": "^1.13.18"
   }
 }

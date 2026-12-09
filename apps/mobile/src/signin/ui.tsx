@@ -117,7 +117,7 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
   label: string;
   error?: string;
   hint?: string;
-  prefix?: string;
+  prefix?: ReactNode;
   inlineError?: boolean;
 }) {
   const { colours } = useTheme();
@@ -128,7 +128,13 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
         fieldSurface(colours, focused, error, input.editable === false),
         { flexDirection: 'row', alignItems: 'center' },
       ]}>
-        {prefix && <Text accessible={false} style={{ ...type.bodyLg, color: colours.text, borderRightWidth: 1, borderRightColor: colours.borderStrong, paddingRight: space[3], marginRight: space[3] }}>{prefix}</Text>}
+        {prefix && (
+          <View style={{ borderRightWidth: 1, borderRightColor: colours.borderStrong, paddingRight: space[3], marginRight: space[3] }}>
+            {typeof prefix === 'string'
+              ? <Text accessible={false} style={{ ...type.bodyLg, color: colours.text }}>{prefix}</Text>
+              : prefix}
+          </View>
+        )}
         <TextInput
           accessibilityLabel={label}
           accessibilityHint={[hint, inlineError && error?.trim()].filter(Boolean).join(' ') || undefined}
@@ -138,7 +144,7 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
           onBlur={(event) => { setFocused(false); input.onBlur?.(event); }}
           style={[
             {
-              ...(prefix ? type.display : type.bodyLg),
+              ...(typeof prefix === 'string' ? type.display : type.bodyLg),
               flex: 1,
               alignSelf: 'stretch',
               paddingHorizontal: 0,

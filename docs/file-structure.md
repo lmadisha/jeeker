@@ -152,6 +152,8 @@ apps/web/
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
 │   ├── Applicants.test.tsx      Checks applicant cards, list states and job detail navigation
 │   ├── StartupScreen.test.tsx   Checks the loading mark in server HTML
+│   ├── signin/
+│   │   └── Phone.test.tsx       S-02 formatting, country selection, validation, and PIN requests
 │   ├── startup-screen.css       SVG keyframes and reduced-motion rules
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker popover
 │   ├── features/                Same folders and shape as mobile: components/, hooks/, api.ts
@@ -229,6 +231,7 @@ packages/
 ├── shared/
 │   └── src/
 │       ├── calendar.ts          Pure calendar and half-hour slot helpers, with calendar.test.ts
+│       ├── phone.ts             S-02 countries, formatting and E.164 conversion, tested in index.test.ts
 │       ├── permissions/         matrix.ts and can.ts
 │       ├── constants/           fees.ts, cancellationPolicy.ts, limits.ts
 │       ├── types/               database.types.ts (generated), api.ts

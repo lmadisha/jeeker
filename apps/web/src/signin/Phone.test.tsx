@@ -1,0 +1,122 @@
+import { requestPin } from '@jeeker/api-client';
+import { en, errorText } from '@jeeker/i18n';
+import { PHONE_COUNTRIES } from '@jeeker/shared';
+import { isValidElement, type ReactNode } from 'react';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import Phone from './Phone';
+
+const { push, startPin } = vi.hoisted(() => ({ push: vi.fn(), startPin: vi.fn() }));
+
+vi.mock('@jeeker/api-client', () => ({ requestPin: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('../session', () => ({ useSession: () => ({ startPin }) }));
+
+// Exercise the rendered handlers in Node, as in the other web form tests.
+function noop() {}
+const state = new Map<string, unknown[]>();
+let path = '';
+let hook = 0;
+
+vi.mock('react', async (load) => ({
+  ...await load<typeof import('react')>(),
+  useState: <T,>(initial: T | (() => T)) => {
+    const slots = state.get(path) ?? [];
+    state.set(path, slots);
+    const index = hook++;
+    if (!(index in slots)) slots[index] = initial instanceof Function ? initial() : initial;
+    return [slots[index], (value: T) => { slots[index] = value; }];
+  },
+  useId: () => path,
+  useRef: (current: unknown) => ({ current }),
+  useEffect: noop,
+  useLayoutEffect: noop,
+}));
+
+type Props = {
+  children?: ReactNode;
+  onClick?: () => void;
+  onChange?: (event: { target: { value: string } }) => void;
+  onKeyDown?: (event: { key: string; preventDefault: () => void }) => void;
+  onSubmit?: (event: { preventDefault: () => void }) => Promise<void>;
+  [name: string]: unknown;
+};
+
+function nodes() {
+  const found: Props[] = [];
+  function visit(node: ReactNode, position: string) {
+    if (Array.isArray(node)) return node.forEach((child, index) => visit(child, `${position}.${index}`));
+    if (!isValidElement<Props>(node)) return;
+    if (typeof node.type === 'function') {
+      path = position;
+      hook = 0;
+      visit((node.type as (props: Props) => ReactNode)(node.props), `${position}.child`);
+    } else {
+      found.push({ ...node.props, tag: node.type });
+      visit(node.props.children, `${position}.children`);
+    }
+  }
+  visit(<Phone />, 'phone');
+  return found;
+}
+
+function find(prop: string, value: unknown) {
+  const node = nodes().find((entry) => entry[prop] === value);
+  if (!node) throw new Error(`Missing element with ${prop}=${String(value)}`);
+  return node;
+}
+
+function enterPhone(value: string) {
+  find('type', 'tel').onChange!({ target: { value } });
+}
+
+beforeEach(() => {
+  state.clear();
+  vi.clearAllMocks();
+});
+
+test('defaults to South Africa, formats the number as it is typed and requests a PIN in E.164', async () => {
+  expect(find('children', '+27')).toBeTruthy();
+  for (const digit of '0294924995') enterPhone(String(find('type', 'tel').value) + digit);
+  expect(find('type', 'tel').value).toBe('029 492 4995');
+  await find('tag', 'form').onSubmit!({ preventDefault: noop });
+  expect(requestPin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ baseUrl: expect.any(String) }), '+27294924995');
+  expect(startPin).toHaveBeenCalledWith('+27294924995');
+  expect(push).toHaveBeenCalledWith('/pin');
+});
+
+test('shows the existing error for an impossible number without requesting a PIN', async () => {
+  enterPhone('029');
+  await find('tag', 'form').onSubmit!({ preventDefault: noop });
+  expect(find('role', 'alert').children).toContain(errorText('validation_failed'));
+  expect(requestPin).not.toHaveBeenCalled();
+});
+
+test('lists South Africa first and can choose another country by dial-code search and keyboard', () => {
+  enterPhone('0236618300');
+  find('aria-haspopup', 'listbox').onClick!();
+  expect(find('role', 'option').children).toContain('South Africa (+27)');
+  find('aria-label', en.signIn.countrySearch).onChange!({ target: { value: '+39' } });
+  const options = nodes().filter((node) => node.role === 'option');
+  expect(options[0]?.children).toContain('Italy (+39)');
+  find('role', 'listbox').onKeyDown!({ key: 'Enter', preventDefault: noop });
+  expect(find('children', '+39')).toBeTruthy();
+  expect(find('type', 'tel').value).toBe('02 3661 8300');
+});
+
+test('pasting an international number switches the code and keeps the national number', () => {
+  enterPhone('+39 02 3661 8300');
+  expect(find('children', '+39')).toBeTruthy();
+  expect(find('type', 'tel').value).toBe('02 3661 8300');
+});
+
+test('typing an international number applies the country code and formats the remaining digits', () => {
+  for (const character of '+27821234567') enterPhone(String(find('type', 'tel').value) + character);
+  expect(find('children', '+27')).toBeTruthy();
+  expect(find('type', 'tel').value).toBe('82 123 4567');
+});
+
+test('every listed phone country has an English name', () => {
+  const names: Partial<Record<string, string>> = en.countries;
+  expect(PHONE_COUNTRIES.filter(({ country }) => !names[country]?.trim())).toEqual([]);
+});

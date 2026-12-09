@@ -122,26 +122,31 @@ export function fieldSurface(error?: boolean | string, disabled?: boolean): CSSP
   } as CSSProperties;
 }
 
-export function Field({ id: inputId, label, error, hint, prefix, style, ...input }: InputHTMLAttributes<HTMLInputElement> & {
+export function Field({ id: inputId, label, error, hint, prefix, style, ...input }: Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix'> & {
   label: string;
   error?: boolean | string;
   hint?: string;
-  prefix?: string;
+  prefix?: ReactNode;
 }) {
   const generatedId = useId();
   const id = inputId ?? generatedId;
   return (
     <FieldFrame id={id} label={label} hint={hint} error={error}>
       <div className="jk-field" style={{ ...fieldSurface(error, input.disabled), display: 'flex', alignItems: 'center' }}>
-        {prefix && <span aria-hidden="true" style={{ borderInlineEnd: `1px solid ${c('borderStrong')}`, paddingInlineEnd: space[3], marginInlineEnd: space[3] }}>{prefix}</span>}
+        {prefix && (
+          <div aria-hidden={typeof prefix === 'string' ? true : undefined}
+            style={{ borderInlineEnd: `1px solid ${c('borderStrong')}`, paddingInlineEnd: space[3], marginInlineEnd: space[3] }}>
+            {prefix}
+          </div>
+        )}
         <input
           id={id}
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={fieldDescription(id, hint, error)}
           {...input}
           style={{
-            ...text(prefix ? type.display : type.bodyLg),
-            fontFamily: prefix ? fontFamily.displayWeb : 'inherit',
+            ...text(typeof prefix === 'string' ? type.display : type.bodyLg),
+            fontFamily: typeof prefix === 'string' ? fontFamily.displayWeb : 'inherit',
             flex: 1,
             minWidth: 0,
             alignSelf: 'stretch',
