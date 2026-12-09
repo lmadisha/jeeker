@@ -33,6 +33,7 @@ database/
 │   ├── 20261209072642_separate_system_role.sql
 │   ├── 20261209111028_add_ledger_entry_limits.sql
 │   ├── 20261209134128_let_system_fill_jobs.sql
+│   ├── 20261209160507_require_ledger_for_settlement.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -247,6 +248,9 @@ The policy tests create synthetic fixtures before switching roles with
 `SET LOCAL ROLE`. They exercise permitted and refused actions for each
 policy. Role tests also check scope and context reset on a reused connection.
 Fixture transactions roll back at the end of each test file.
+
+`bookings_settlement.test.sql` checks the ledger requirements across settlement
+states. `ledger_balance.test.sql` checks the outflow cap.
 
 The booking access tests also cover the one-live-booking index and hiring a
 different pending applicant after cancellation. See the [booking indexes](database.md#indexes).

@@ -52,22 +52,22 @@ select is_empty(
 set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select throws_ok(
-  $$ insert into ledger_entries (booking_id, type, amount_cents, currency)
-     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR') $$,
+  $$ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'access-test-release') $$,
   '42501', null, 'a booking participant cannot append a ledger entry'
 );
 set local app.system = 'off';
 select set_config('app.user_id', md5('finance')::uuid::text, true);
 select throws_ok(
-  $$ insert into ledger_entries (booking_id, type, amount_cents, currency)
-     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR') $$,
+  $$ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'access-test-release') $$,
   '42501', null, 'finance must use the trusted workflow to append'
 );
 set local app.system = 'on';
 set local app.user_id = '';
 select throws_ok(
-  $$ insert into ledger_entries (booking_id, type, amount_cents, currency)
-     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR') $$,
+  $$ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'access-test-release') $$,
   '42501', null, 'app system context cannot append a ledger entry'
 );
 select is_empty(
@@ -78,8 +78,8 @@ select is_empty(
 set local role jeeker_system;
 set local app.system = 'off';
 select lives_ok(
-  $$ insert into ledger_entries (booking_id, type, amount_cents, currency)
-     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR') $$,
+  $$ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+     values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'access-test-release') $$,
   'system can append a ledger entry'
 );
 select isnt_empty(

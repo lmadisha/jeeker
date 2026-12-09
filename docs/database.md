@@ -1,6 +1,6 @@
 # Jeeker: database schema
 
-The database is plain PostgreSQL 15 or newer with PostGIS, with 18 tables, and runs on any managed service (AWS or GCP). Twelve tables carry the core loop. How the `database/` folder, migrations, roles and tests are laid out is in `database-structure.md`.
+The database is plain PostgreSQL 15 or newer with PostGIS, with 19 tables, and runs on any managed service (AWS or GCP). Twelve tables carry the core loop. How the `database/` folder, migrations, roles and tests are laid out is in `database-structure.md`.
 
 > This tab started life for Supabase and was changed to be vendor-neutral. `users.id` is now a plain `uuid` and no longer points at a vendor's sign-in table. Access policies read `current_setting('app.user_id', true)`. Sign-in tables are not designed yet, because the sign-in provider is not chosen.
 
@@ -243,15 +243,38 @@ per booking. A booking can have multiple refunds.
 
 The API's ledger writer requires a retry key on every row, stored in
 `provider_event_id` (unique): a retried row with the same values is skipped, and
-the same key with different values is reported as a conflict. The limits cap the
-number of rows, not their totals. The table was empty when the unique index was
-added (2026-12-09); the indexes are built without `concurrently`, which is fine
-before launch. The ledger repository accepts the caller's transaction for an
-append, so the hold can commit or roll back with the funding updates.
+the same key with different values is reported as a conflict. A second charge
+for a booking with an existing hold also reports a conflict. The ledger
+repository accepts the caller's transaction so the hold can commit or roll
+back with the funding updates.
 
-For a completed booking, the hold should equal the release plus the fee plus
-any refunds. The daily payment check is pending. Issue #207 tracks enforcing
-that the release, fee and refunds together stay within the hold.
+The database locks and updates the booking row on every ledger insert. A
+hold can be written only while the booking is awaiting payment. This
+serializes holds with unpaid cancellation and causes a transaction with an
+older repeatable-read snapshot to retry. Release, fee and refund entries are
+allowed only while funded, marked done or disputed. Each new outflow needs a
+provider event ID and an existing hold, and total outflows may not exceed
+that hold. The repository takes the same booking lock before looking up the
+retry key for any entry.
+
+| Booking transition | Required ledger state |
+| --- | --- |
+| Funded, marked done or disputed to `completed` | Total outflows equal the hold. When there are no refunds, the release equals the booking price and the fee equals the booking fee. A zero fee needs no row. |
+| Funded, marked done or disputed to `refunded` | At least one refund and total outflows equal the hold. |
+| Funded, marked done or disputed to `cancelled` | Total outflows equal the hold. |
+| Awaiting payment to `cancelled` | Empty ledger. |
+
+Completed, refunded and cancelled bookings keep their terminal status.
+The database enforces these settlement rules on status changes for all roles.
+
+`money_config` stores the booking fee rate in one row. It starts at 1,500 basis
+points (15%) and must match `FEE_RATE_BPS` in `packages/shared/src/constants.ts`.
+The booking insert trigger checks the fee in whole cents, rounding half cents
+up. Row-level security is enabled and runtime roles have no grants on the
+table. The owner-defined insert trigger reads the rate. An integration test
+compares it with the shared constant.
+
+The daily payment check is pending.
 
 ## Messaging and safety
 
@@ -354,17 +377,17 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `offerings`      | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics.                                                                                                                                                                                                                                                                                                                                |
 | `jobs`           | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review. `jeeker_system` can read jobs and update only their `status` column, and only from `open` to `filled`. The verified payment webhook uses this grant to fill the job. Price, currency and start time are fixed once any booking exists. |
 | `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                                 |
-| `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price and currency. The API computes and validates `fee_cents` using the configured fee rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                                       |
+| `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price, currency and fee. The API calculates the fee using the shared rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                                       |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
 
 On a booking, the worker can mark it done after the job has started and must
-set `marked_done_at` to `now()`, the transaction timestamp. The client can
-confirm a marked-done booking. Either party can move a funded booking to
-`cancelled` or dispute a funded or marked-done booking. System code records
-the refund for a cancellation. Finance and super admins can resolve a disputed booking
-to `completed` or `refunded`. The API still performs the associated payment,
-refund, dispute and audit steps described in the pseudocode. Funding, payment
-expiry, auto-release and review deadlines belong to the `jeeker_system` role.
+set `marked_done_at` to `now()`, the transaction timestamp. Either party can
+dispute a funded or marked-done booking. The `jeeker_app` role can also make
+updates that leave status, timestamps and deadlines unchanged. The API
+authorizes client confirmations, cancellations and admin dispute decisions,
+then uses `jeeker_system` to record the ledger entries and settlement status.
+Funding, payment expiry, auto-release and review deadlines also belong to
+`jeeker_system`.
 [Booking workflows](pseudocode.md#completion-payout-and-disputes)
 
 A booking must exist before its hold is written. To move it to `funded`, the

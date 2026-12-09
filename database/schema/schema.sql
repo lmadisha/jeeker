@@ -279,6 +279,13 @@ begin
   ) then
     raise exception 'booking must match an open job and pending application' using errcode = '42501';
   end if;
+  if new.fee_cents is distinct from (
+    select div(new.price_cents::numeric * fee_rate_bps + 5000, 10000)
+    from public.money_config
+  ) then
+    raise exception 'booking fee must match the configured fee rate' using errcode = '23514';
+  end if;
+
   -- Version the job as well as locking it. A concurrent job edit with
   -- an older repeatable-read snapshot must retry rather than miss the booking.
   update public.jobs set price_cents = price_cents where id = new.job_id;
@@ -309,10 +316,6 @@ begin
     raise exception 'booking deadlines and funding require the system role' using errcode = '42501';
   end if;
 
-  if old.status <> 'funded' and new.status = 'funded' then
-    raise exception 'booking transition is not allowed for this actor' using errcode = '42501';
-  end if;
-
   if actor.actor_id = old.worker_id and old.status = 'funded' and new.status = 'marked_done'
     and new.marked_done_at = now() and new.marked_done_at is distinct from old.marked_done_at
     and exists (select 1 from public.jobs j where j.id = old.job_id and j.starts_at <= now()) then
@@ -321,13 +324,8 @@ begin
 
   if new.marked_done_at is not distinct from old.marked_done_at and (
     new.status = old.status
-    or (actor.actor_id = old.client_id and old.status = 'marked_done' and new.status = 'completed')
-    or (actor.actor_id in (old.client_id, old.worker_id) and (
-      (old.status = 'funded' and new.status = 'cancelled')
-      or (old.status in ('funded', 'marked_done') and new.status = 'disputed')
-    ))
-    or (actor.admin_level in ('finance', 'super_admin') and old.status = 'disputed'
-      and new.status in ('completed', 'refunded'))
+    or (actor.actor_id in (old.client_id, old.worker_id)
+      and old.status in ('funded', 'marked_done') and new.status = 'disputed')
   ) then
     return new;
   end if;
@@ -391,6 +389,59 @@ begin
   end if;
 
   raise exception 'job update is not allowed for this actor' using errcode = '42501';
+end
+$$;
+
+
+--
+-- Name: guard_ledger_insert(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_ledger_insert() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  booking_state public.booking_status;
+  hold_cents bigint;
+  outflow_cents numeric;
+begin
+  select status into booking_state
+  from public.bookings where id = new.booking_id for update;
+
+  if not found then
+    return new; -- The foreign key rejects a missing booking.
+  end if;
+
+  if new.type = 'hold' then
+    if booking_state <> 'awaiting_payment' then
+      raise exception 'ledger holds require an awaiting-payment booking' using errcode = '23514';
+    end if;
+  else
+    if booking_state not in ('funded', 'marked_done', 'disputed') then
+      raise exception 'ledger outflows require a funded, marked-done or disputed booking' using errcode = '23514';
+    end if;
+    if new.provider_event_id is null then
+      raise exception 'ledger outflows require a provider event id' using errcode = '23514';
+    end if;
+
+    select max(amount_cents) filter (where type = 'hold'),
+           coalesce(sum(amount_cents) filter (where type in ('release', 'fee', 'refund')), 0)
+    into hold_cents, outflow_cents
+    from public.ledger_entries where booking_id = new.booking_id;
+
+    if hold_cents is null then
+      raise exception 'ledger outflows require a hold for the booking' using errcode = '23514';
+    end if;
+    if outflow_cents + new.amount_cents > hold_cents then
+      raise exception 'ledger outflows cannot exceed the booking hold' using errcode = '23514';
+    end if;
+  end if;
+
+  -- A waiter with an older snapshot must retry so it can see this ledger row.
+  update public.bookings set funded_at = funded_at where id = new.booking_id;
+
+  return new;
 end
 $$;
 
@@ -468,6 +519,66 @@ CREATE FUNCTION public.reject_ledger_mutation() RETURNS trigger
     AS $$
 begin
   raise exception 'ledger entries are append-only' using errcode = '55000';
+end
+$$;
+
+
+--
+-- Name: require_booking_settlement(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.require_booking_settlement() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  hold_cents bigint;
+  release_cents bigint;
+  fee_cents bigint;
+  refund_cents numeric;
+begin
+  if new.status = old.status then
+    return new;
+  end if;
+
+  if old.status in ('completed', 'refunded', 'cancelled') then
+    raise exception 'terminal booking status cannot change' using errcode = '23514';
+  end if;
+
+  if new.status in ('completed', 'refunded') and old.status not in ('funded', 'marked_done', 'disputed') then
+    raise exception 'booking settlement requires a funded, marked-done or disputed booking' using errcode = '23514';
+  end if;
+
+  if new.status = 'cancelled' and old.status = 'awaiting_payment' then
+    if exists (select 1 from public.ledger_entries where booking_id = new.id) then
+      raise exception 'cancelling an unpaid booking requires an empty ledger' using errcode = '23514';
+    end if;
+    return new;
+  end if;
+
+  if new.status in ('completed', 'refunded')
+    or (new.status = 'cancelled' and old.status in ('funded', 'marked_done', 'disputed')) then
+    select max(amount_cents) filter (where type = 'hold'),
+           max(amount_cents) filter (where type = 'release'),
+           max(amount_cents) filter (where type = 'fee'),
+           sum(amount_cents) filter (where type = 'refund')
+    into hold_cents, release_cents, fee_cents, refund_cents
+    from public.ledger_entries where booking_id = new.id;
+
+    if new.status = 'refunded' and refund_cents is null then
+      raise exception 'refunding a booking requires a ledger refund' using errcode = '23514';
+    end if;
+    if hold_cents is null
+      or coalesce(release_cents, 0)::numeric + coalesce(fee_cents, 0) + coalesce(refund_cents, 0) <> hold_cents then
+      raise exception 'booking settlement requires ledger outflows equal to the hold' using errcode = '23514';
+    end if;
+    if new.status = 'completed' and refund_cents is null
+      and (release_cents is distinct from new.price_cents or coalesce(fee_cents, 0) <> new.fee_cents) then
+      raise exception 'completing without a refund requires the booking price and fee split' using errcode = '23514';
+    end if;
+  end if;
+
+  return new;
 end
 $$;
 
@@ -632,6 +743,18 @@ CREATE TABLE public.ledger_entries (
 
 
 --
+-- Name: money_config; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.money_config (
+    id boolean DEFAULT true NOT NULL,
+    fee_rate_bps integer NOT NULL,
+    CONSTRAINT money_config_fee_rate_bps_check CHECK (((fee_rate_bps >= 0) AND (fee_rate_bps <= 10000))),
+    CONSTRAINT money_config_id_check CHECK (id)
+);
+
+
+--
 -- Name: offerings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -756,6 +879,14 @@ ALTER TABLE ONLY public.ledger_entries
 
 ALTER TABLE ONLY public.ledger_entries
     ADD CONSTRAINT ledger_entries_provider_event_id_key UNIQUE (provider_event_id);
+
+
+--
+-- Name: money_config money_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.money_config
+    ADD CONSTRAINT money_config_pkey PRIMARY KEY (id);
 
 
 --
@@ -890,6 +1021,13 @@ CREATE TRIGGER bookings_guard_update BEFORE UPDATE ON public.bookings FOR EACH R
 
 
 --
+-- Name: bookings bookings_require_settlement; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER bookings_require_settlement BEFORE UPDATE OF status ON public.bookings FOR EACH ROW EXECUTE FUNCTION public.require_booking_settlement();
+
+
+--
 -- Name: bookings bookings_require_verified_hold; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -922,6 +1060,13 @@ CREATE TRIGGER ledger_entries_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON
 --
 
 CREATE TRIGGER ledger_entries_check_currency BEFORE INSERT ON public.ledger_entries FOR EACH ROW EXECUTE FUNCTION public.check_ledger_currency();
+
+
+--
+-- Name: ledger_entries ledger_entries_guard_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER ledger_entries_guard_insert BEFORE INSERT ON public.ledger_entries FOR EACH ROW EXECUTE FUNCTION public.guard_ledger_insert();
 
 
 --
@@ -1226,6 +1371,12 @@ CREATE POLICY ledger_entries_system_select ON public.ledger_entries FOR SELECT T
 
 
 --
+-- Name: money_config; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.money_config ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: offerings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -1314,4 +1465,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261209072642'),
     ('20261209111028'),
     ('20261209121503'),
-    ('20261209134128');
+    ('20261209134128'),
+    ('20261209160507');

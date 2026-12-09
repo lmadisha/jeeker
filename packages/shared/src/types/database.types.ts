@@ -77,6 +77,12 @@ export interface Database {
           "created_at": string;
         };
       };
+      "money_config": {
+        Row: {
+          "id": boolean;
+          "fee_rate_bps": number;
+        };
+      };
       "offerings": {
         Row: {
           "id": string;

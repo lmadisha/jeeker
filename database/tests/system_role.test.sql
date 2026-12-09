@@ -156,6 +156,8 @@ select is(
   (select status::text from bookings where id = md5('open-job-booking')::uuid),
   'funded', 'the booking is funded'
 );
+insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+values (md5('open-job-booking')::uuid, 'refund', 11500, 'ZAR', 'verified-refund');
 update bookings set status = 'cancelled' where id = md5('open-job-booking')::uuid;
 select throws_ok(
   $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid $$,

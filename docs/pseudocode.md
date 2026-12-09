@@ -129,7 +129,7 @@ PLATFORM_FEE_RATE is 0.15 for now. The client pays the fee on top of the job pri
 
 ## Completion, payout and disputes
 
-A full payout to the worker goes through one function, `releasePayout`, whether the client confirms, the timer runs out or an admin decides.
+A full payout to the worker goes through one function, `releasePayout`, whether the client confirms, the timer runs out or an admin decides. The API uses `jeeker_system` to append the settlement entries and then update the booking status in the same transaction. [Ledger requirements](database.md#money-and-trust)
 
 ```
 function markDone(workerId, bookingId, proofMedia):
@@ -153,9 +153,9 @@ function confirmDone(clientId, bookingId):
 function releasePayout(booking):
     in one database transaction, with the booking locked:
         require booking.status in [MARKED_DONE, DISPUTED]   // checked again inside the lock
-        booking.status = COMPLETED
         ledger.record(newId(), RELEASE, booking.id, booking.price, booking.currency)
         ledger.record(newId(), FEE, booking.id, booking.fee, booking.currency)
+        booking.status = COMPLETED
 
     await paymentProvider.releasePayout({
         destination: booking.worker.payoutAccount,
@@ -186,9 +186,14 @@ function resolveDispute(adminId, disputeId, decision): // RELEASE, REFUND or SPL
     require can(users.get(adminId), "admin.disputes.resolve", dispute)
     booking = disputes.get(disputeId).booking
     if decision.type == RELEASE: releasePayout(booking)
-    if decision.type == REFUND:  refund(booking, booking.price + booking.fee)
-    if decision.type == SPLIT:   refund(booking, decision.clientAmount)
-                                 payWorker(booking, decision.workerAmount)
+    if decision.type in [REFUND, SPLIT]:
+        in one system database transaction, with the booking locked:
+            if decision.type == REFUND:
+                refund(booking, booking.price + booking.fee)
+            else:
+                refund(booking, decision.clientAmount)
+                payWorker(booking, decision.workerAmount)  // records release and applicable fee
+            booking.status = REFUNDED
     auditLog.record(adminId, disputeId, decision)
 ```
 
@@ -200,8 +205,10 @@ function cancelBooking(userId, bookingId):
     hoursLeft = hoursBetween(now, booking.job.startsAt)
     amountBack = cancellationPolicy(cancelledBy: userId, hoursLeft, booking.price + booking.fee)
 
-    refund(booking, amountBack)                        // the rest goes to the other side
-    booking.status = REFUNDED
+    in one system database transaction, with the booking locked:
+        refund(booking, amountBack)
+        record any worker release and applicable fee from the remainder
+        booking.status = REFUNDED
     if userId == booking.workerId:
         job.status = OPEN                              // the client can hire someone else
         offerings.addCancellation(userId, job.categoryId)   // shown on the profile
@@ -213,7 +220,6 @@ function refund(booking, amount):
         amount: { cents: amount, currency: booking.currency },
         reference: booking.id,
         idempotencyKey: "refund-" + refundId })         // reuse this key when retrying this refund
-    if booking.status == DISPUTED: booking.status = REFUNDED
 ```
 
 ```

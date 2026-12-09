@@ -8,6 +8,19 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-09 — Tie booking settlement to the ledger (#207)
+
+The database checks that every cent held is accounted for when a booking
+completes, is refunded or is cancelled after funding. The API uses the system
+role for those writes. This prevents settlement from changing the booking status
+before its money has been recorded. Completed, refunded and cancelled
+bookings stay in their terminal state. A hold and an unpaid cancellation
+lock the same booking so only one can succeed. Completion with no refund
+pays the quoted price and fee, and each new outflow carries a provider
+event ID. The database also checks the quoted fee against the shared API rate.
+The provider payout and refund workflows still need to use these checks when
+implemented.
+
 ## 2026-12-09 — Show clients when checkout is confirmed (#92)
 
 Clients can watch for confirmation after checkout and return to the job when the

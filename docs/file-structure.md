@@ -294,12 +294,14 @@ database/                        See docs/database-structure.md
 │   ├── 20261209072642_separate_system_role.sql  System grants and funding checks
 │   ├── 20261209111028_add_ledger_entry_limits.sql  Booking lookup and entry limits
 │   ├── 20261209134128_let_system_fill_jobs.sql  Job status grant and policy for funding
+│   ├── 20261209160507_require_ledger_for_settlement.sql  Settlement, outflow and fee checks
 │   └── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
 │   ├── system_role.test.sql     Funding, currency and role access
-│   ├── ledger_balance.test.sql  Funded totals, currency and per-booking entry limits
+│   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
+│   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql
 

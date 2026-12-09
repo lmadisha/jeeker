@@ -2,6 +2,11 @@
 
 This is a draft for legal review, not a final policy. Every number in it is a proposal.
 
+The database checks that all money held for a funded cancellation is accounted
+for in the ledger before the booking status changes. An awaiting-payment
+booking can be cancelled with an empty ledger.
+[Ledger requirements](database.md#money-and-trust)
+
 ## When the client cancels
 
 A client can always cancel. What they get back depends on how close the job is, because the worker has turned down other work to hold the slot.

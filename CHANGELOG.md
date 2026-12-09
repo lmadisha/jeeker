@@ -70,6 +70,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Changed
 
+- `database/migrations/20261209160507_require_ledger_for_settlement.sql` enforces terminal booking states, the exact price and fee split on completion without refunds, and provider event IDs on new outflows. It caps outflows at the hold and locks the booking for every ledger insert. `apps/api/src/ledger/ledger.repository.postgres.ts` takes the same lock before looking up a retry. Added coverage in `database/tests/bookings_settlement.test.sql` and `apps/api/src/ledger/ledger.repository.integration.test.ts` (#207).
+
 - S-02 on web and mobile now uses a searchable country-code select, local as-you-type formatting and shared E.164 validation. Updated both `Phone.tsx` screens, their form controls and `en.json`. Added `packages/shared/src/phone.ts` and `apps/web/src/signin/Phone.test.tsx` (#210).
 - Dev seed phones are now `+27000000001` and `+27000000002` (`database/seeds/dev/01_users.sql`), typed on S-02 as `0000000001` and `0000000002`. The old ones were not shaped like South African numbers (#210).
 - `docker-compose.yml`: project and volume names pinned to `jeeker`, so every checkout and worktree shares one local database (#193).
