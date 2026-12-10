@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Once a job starts, the worker can mark it done and add optional proof photos. Both people see the photos and the payment release date in Booking detail (#98). Retrying mark-done shows the latest booking status.
+
 - Continue an unpaid booking from Booking detail. My bookings includes past bookings from roles you have since removed (#97).
 
 - Open My bookings on web or mobile to see each booking's status and price. Open a booking to see its start time, who it is with and its address once payment is confirmed. Swipe or scroll the status tabs on narrow screens (#97).
@@ -30,6 +32,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #98 adds the mark-done and proof photo endpoints and stores the database-calculated release deadline on the booking. The scheduled release job is tracked in #99.
 
 - Booking checkout resume reuses the original payment provider key and checks the client and booking status before requesting the checkout URL (#97).
 

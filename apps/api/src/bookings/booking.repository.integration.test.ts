@@ -3,18 +3,19 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { FakePaymentProvider } from '@jeeker/payments/testing';
-import type { HireApplicationResponse } from '@jeeker/shared';
+import { PROFILE_PHOTO_MAX_BYTES, PROOF_PHOTO_MAX_COUNT, type HireApplicationResponse } from '@jeeker/shared';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createDb } from '../db';
 import { createApiServer } from '../server';
 import { PostgresBookingRepository } from './booking.repository.postgres';
 
 interface Body {
-  booking: HireApplicationResponse['booking'];
+  booking: HireApplicationResponse['booking'] & { proof_photos?: { id: string; url: string }[] };
   error: { code: string };
 }
 
@@ -56,7 +57,8 @@ describe.skipIf(!url || !appUrl)(
     const createCheckout = paymentProvider.createCheckout.bind(paymentProvider);
     const checkout = vi.spyOn(paymentProvider, 'createCheckout');
     const bookings = new PostgresBookingRepository(db);
-    const server = createApiServer({ auth, users, bookings, paymentProvider });
+    const storage = new FakeStorageAdapter();
+    const server = createApiServer({ auth, users, bookings, paymentProvider, storage });
     let fixtureCommitted = false;
     let readFixtureFunded = false;
 
@@ -103,7 +105,7 @@ describe.skipIf(!url || !appUrl)(
              address, area, price_cents, currency, status, workers_needed
            )
            select $1, client_id, category_id, 'Booking read test job', description,
-                  starts_at + interval '1 day', location, '1 Fixture Street', 'Claremont',
+                  starts_at - interval '2 days', location, '1 Fixture Street', 'Claremont',
                   price_cents, currency, status, workers_needed
              from jobs where id = $2`,
           [readJobId, jobId],
@@ -175,6 +177,20 @@ describe.skipIf(!url || !appUrl)(
       };
     }
 
+    async function complete(id: string, action: 'proof-photos' | 'mark-done', body?: Buffer<ArrayBuffer>) {
+      const address = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${address.port}/v1/bookings/${id}/${action}`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer applicant',
+          'Idempotency-Key': randomUUID(),
+          ...(body && { 'Content-Type': 'image/png' }),
+        },
+        ...(body && { body }),
+      });
+      return { status: response.status, body: (await response.json()) as Body & { id?: string } };
+    }
+
     test('a client cannot hire against a job they do not own', async () => {
       const id = applicants[0]!.applicationId;
       const visible = await hire(id, 'applicant');
@@ -242,7 +258,7 @@ describe.skipIf(!url || !appUrl)(
       }
     });
 
-    test('booking reads respect row security and reveal a funded job address to its worker', async () => {
+    test('booking reads, proof upload and mark-done use the party’s database context', async () => {
       const hired = await hire(readApplicationId);
       expect(hired.status).toBe(201);
       const id = hired.body.booking.id;
@@ -259,6 +275,7 @@ describe.skipIf(!url || !appUrl)(
       };
       const { fee_cents, total_cents, ...booking } = hired.body.booking;
       const clientAmounts = { fee_cents, total_cents };
+      const emptyCompletion = { marked_done_at: null, auto_release_at: null, proof_photos: [] };
       const workerDetail = { role: 'worker', other_party: { id: clientId, first_name: 'Cleo' } };
       const clientDetail = { role: 'client', other_party: { id: workerId, first_name: 'Wade' } };
       for (const [token, detail] of [
@@ -268,7 +285,13 @@ describe.skipIf(!url || !appUrl)(
         const unpaid = await read(path, token);
         expect(unpaid.status).toBe(200);
         expect(unpaid.body).toEqual({
-          booking: { ...booking, ...(token === 'owner' && clientAmounts), ...detail, job: { ...job, address: null } },
+          booking: {
+            ...booking,
+            ...(token === 'owner' && clientAmounts),
+            ...detail,
+            ...emptyCompletion,
+            job: { ...job, address: null },
+          },
         });
       }
       expect((await read(path, 'other')).status).toBe(404);
@@ -304,6 +327,7 @@ describe.skipIf(!url || !appUrl)(
         booking: {
           ...booking,
           ...workerDetail,
+          ...emptyCompletion,
           status: 'funded',
           funded_at: expect.any(String),
           job: { ...job, address: '1 Fixture Street' },
@@ -323,7 +347,7 @@ describe.skipIf(!url || !appUrl)(
       ] as const) {
         const list = await read('', token);
         expect(list.status).toBe(200);
-        expect(list.body.bookings[0]).toEqual({
+        expect(list.body.bookings.find((row) => row.id === id)).toEqual({
           ...expectedListItem,
           ...(role === 'client' && clientAmounts),
           role,
@@ -333,6 +357,81 @@ describe.skipIf(!url || !appUrl)(
       const unrelated = await read('', 'other');
       expect(unrelated.status).toBe(200);
       expect(unrelated.body.bookings.map((row) => row.id)).not.toContain(id);
+
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==', 'base64');
+      await owner.query('begin');
+      try {
+        const insert = (size: number) => owner.query(
+          `insert into booking_proof_photos (booking_id, uploaded_by, object_path, content_type, size_bytes)
+           values ($1, $2, $3, 'image/png', $4)`,
+          [id, workerId, randomUUID(), size],
+        );
+        await insert(PROFILE_PHOTO_MAX_BYTES);
+        await expect(insert(PROFILE_PHOTO_MAX_BYTES + 1)).rejects.toMatchObject({ code: '23514' });
+      } finally {
+        await owner.query('rollback');
+      }
+
+      const put = storage.put.bind(storage);
+      const putPhoto = vi.spyOn(storage, 'put').mockImplementationOnce(async (...args) => {
+        // A second connection can acquire the parent row lock while storage is running.
+        await owner.query('select id from bookings where id = $1 for update nowait', [id]);
+        await put(...args);
+      });
+      const firstUpload = await complete(id, 'proof-photos', png);
+      expect(firstUpload.status).toBe(201);
+
+      // Let every request pass the pre-check so the database must enforce the limit.
+      let releaseUploads!: () => void;
+      const allUploadsStaged = new Promise<void>((resolve) => { releaseUploads = resolve; });
+      let staged = 0;
+      putPhoto.mockImplementation(async (...args) => {
+        await put(...args);
+        staged += 1;
+        if (staged === PROOF_PHOTO_MAX_COUNT) releaseUploads();
+        await allUploadsStaged;
+      });
+      const deletePhoto = vi.spyOn(storage, 'delete');
+      const parallelUploads = await Promise.all(
+        Array.from({ length: PROOF_PHOTO_MAX_COUNT }, () => complete(id, 'proof-photos', png)),
+      );
+      expect(parallelUploads.map(({ status }) => status).sort()).toEqual([
+        ...Array.from({ length: PROOF_PHOTO_MAX_COUNT - 1 }, () => 201), 409,
+      ]);
+      expect(deletePhoto).toHaveBeenCalledTimes(1);
+      expect(parallelUploads.find(({ status }) => status === 409)?.body.error.code).toBe('invalid_state');
+      const uploadedIds = [firstUpload, ...parallelUploads].flatMap(({ status, body }) => status === 201 ? [body.id] : []).sort();
+      const completed = await complete(id, 'mark-done');
+      expect(completed.status).toBe(200);
+      expect(completed.body.booking).toMatchObject({
+        status: 'marked_done',
+        marked_done_at: expect.any(String),
+        auto_release_at: expect.any(String),
+      });
+
+      const lateUpload = await complete(id, 'proof-photos', png);
+      expect(lateUpload.status).toBe(409);
+      expect(lateUpload.body.error.code).toBe('invalid_state');
+      for (const token of ['owner', 'applicant']) {
+        const detail = await read(path, token);
+        expect(detail.status).toBe(200);
+        expect(detail.body.booking.status).toBe('marked_done');
+        expect(detail.body.booking.proof_photos?.map((photo) => photo.id).sort()).toEqual(uploadedIds);
+        expect(typeof detail.body.booking.proof_photos?.[0]?.url).toBe('string');
+      }
+      const persisted = await owner.query(
+        `select b.auto_release_at = b.marked_done_at + interval '48 hours' as release_matches,
+                p.uploaded_by, p.content_type, p.size_bytes
+           from bookings b join booking_proof_photos p on p.booking_id = b.id
+          where b.id = $1`,
+        [id],
+      );
+      expect(persisted.rows).toEqual(Array.from({ length: PROOF_PHOTO_MAX_COUNT }, () => ({
+        release_matches: true,
+        uploaded_by: workerId,
+        content_type: 'image/png',
+        size_bytes: png.length,
+      })));
     });
   },
 );

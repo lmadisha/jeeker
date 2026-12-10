@@ -3,15 +3,32 @@ import type { Booking, BookingListItem, BookingRole, HireApplicationResponse, Jo
 export type HireResult =
   HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state';
 
+export type CompletionError = 'not_found' | 'forbidden' | 'invalid_state' | 'not_started' | 'photo_limit';
+
+export interface StoredProofPhoto {
+  id: string;
+  objectPath: string;
+}
+
+export interface ProofUpload {
+  objectPath: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
 export interface BookingRecord {
   booking: Booking;
   clientId: string;
   workerId: string;
+  photos: StoredProofPhoto[];
 }
 
 export interface BookingRepository {
   find(userId: string, id: string): Promise<BookingRecord | null>;
   list(userId: string): Promise<BookingListItem[]>;
+  markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'>;
+  checkProofUpload(userId: string, id: string): Promise<CompletionError | null>;
+  addProofPhoto(userId: string, id: string, photo: ProofUpload): Promise<StoredProofPhoto | 'photo_limit' | 'invalid_state'>;
   hire(clientId: string, applicationId: string): Promise<HireResult>;
 }
 

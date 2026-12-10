@@ -1,13 +1,18 @@
-import type { PaymentProvider } from '@jeeker/payments';
-import type { BookingCheckoutResponse, HireApplicationResponse } from '@jeeker/shared';
+import { randomUUID } from 'node:crypto';
 
-import type { BookingRepository } from './booking.repository';
+import type { PaymentProvider } from '@jeeker/payments';
+import { PROFILE_PHOTO_READ_TTL_SECONDS, type BookingCheckoutResponse, type HireApplicationResponse } from '@jeeker/shared';
+
+import type { StorageAdapter } from '../adapters/storage';
+import type { BookingRecord, BookingRepository, CompletionError, StoredProofPhoto } from './booking.repository';
 
 export class BookingService {
   constructor(
     private readonly bookings?: BookingRepository,
     private readonly paymentProvider?: PaymentProvider,
     webOrigin?: string,
+    readonly storage?: StorageAdapter,
+    private readonly now = Date.now,
   ) {
     // Parse at startup: a bad WEB_ORIGIN must fail here, not after a hire has committed a booking.
     this.webOrigin = webOrigin === undefined ? undefined : new URL(webOrigin).origin;
@@ -34,6 +39,85 @@ export class BookingService {
 
   list(userId: string) {
     return this.bookings?.list(userId);
+  }
+
+  get readable() {
+    return this.bookings !== undefined;
+  }
+
+  async withProofPhotos({ booking, photos }: BookingRecord) {
+    if (!this.storage) return { ...booking, proof_photos: [] };
+    try {
+      const proof_photos = await Promise.all(photos.map((photo) => this.signPhoto(photo)));
+      return { ...booking, proof_photos };
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      const safeCode = String(typeof code === 'number' || typeof code === 'string' ? code : '');
+      console.warn('Booking proof URL signing failed', booking.id,
+        /^[A-Z0-9_]{1,32}$/.test(safeCode) ? safeCode : 'unknown');
+      return { ...booking, proof_photos: [] };
+    }
+  }
+
+  async signPhoto(photo: StoredProofPhoto) {
+    return {
+      id: photo.id,
+      url: await this.storage!.signedReadUrl(photo.objectPath, PROFILE_PHOTO_READ_TTL_SECONDS),
+    };
+  }
+
+  private async fundedWorker(userId: string, id: string): Promise<BookingRecord | CompletionError> {
+    const record = await this.find(userId, id);
+    if (!record) return 'not_found';
+    if (record.workerId !== userId) return 'forbidden';
+    if (record.booking.status !== 'funded') return 'invalid_state';
+    return record;
+  }
+
+  private async canMarkDone(userId: string, id: string): Promise<CompletionError | null> {
+    const record = await this.fundedWorker(userId, id);
+    if (typeof record === 'string') return record;
+    return this.now() < Date.parse(record.booking.job.starts_at) ? 'not_started' : null;
+  }
+
+  async markDone(userId: string, id: string): Promise<{ id: string } | CompletionError> {
+    const rejection = await this.canMarkDone(userId, id);
+    if (rejection) return rejection;
+    const result = await this.bookings!.markDone(userId, id);
+    if (result !== 'invalid_state') return result;
+    // The update has rolled back. Check the current state in a fresh transaction.
+    return (await this.canMarkDone(userId, id)) ?? 'invalid_state';
+  }
+
+  checkProofUpload(userId: string, id: string) {
+    return this.bookings!.checkProofUpload(userId, id);
+  }
+
+  async uploadProofPhoto(
+    userId: string, id: string, bytes: Uint8Array, format: { ext: string; type: string },
+  ): Promise<StoredProofPhoto | CompletionError> {
+    const storage = this.storage!;
+    const objectPath = `bookings/${id}/proof/${randomUUID()}.${format.ext}`;
+    await storage.put(objectPath, bytes, format.type);
+
+    let stored = false;
+    try {
+      const result = await this.bookings!.addProofPhoto(userId, id, {
+        objectPath,
+        contentType: format.type,
+        sizeBytes: bytes.byteLength,
+      });
+      stored = typeof result !== 'string';
+      return result;
+    } finally {
+      if (!stored) {
+        try {
+          await storage.delete(objectPath);
+        } catch {
+          // Preserve the original insert failure when cleanup is unavailable.
+        }
+      }
+    }
   }
 
   async hire(clientId: string, applicationId: string) {

@@ -1,12 +1,15 @@
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can, type BookingDetailResponse, type BookingListResponse } from '@jeeker/shared';
+import { can, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import { sendError, sendJson } from '../http';
+import { readImage } from '../image-upload';
 import { isJobId } from '../jobs/job.input';
-import { createMutationReplay } from '../mutate';
+import { createMutationReplay, invalid, mutationKey } from '../mutate';
+import type { CompletionError } from './booking.repository';
 import type { BookingService } from './booking.service';
 
 type Result = Awaited<ReturnType<BookingService['hire' | 'resumeCheckout']>>;
@@ -29,6 +32,21 @@ const viewDenied = (response: ServerResponse) =>
     level_required: 2,
   });
 
+const missingBooking = (response: ServerResponse) =>
+  sendError(response, 404, 'not_found', 'Booking not found.');
+
+function completionError(response: ServerResponse, error: CompletionError) {
+  if (error === 'not_found') return missingBooking(response);
+  if (error === 'forbidden') return sendError(response, 403, error, 'Only the worker can do this.');
+  if (error === 'not_started') {
+    return sendError(response, 409, 'invalid_state', 'The job has not started.', { reason: error });
+  }
+  if (error === 'photo_limit') {
+    return sendError(response, 409, 'invalid_state', 'The booking already has the maximum number of photos.', { reason: error });
+  }
+  return sendError(response, 409, error, 'The booking is no longer funded.');
+}
+
 export function createBookingRoutes({
   accounts,
   bookings,
@@ -43,25 +61,94 @@ export function createBookingRoutes({
   // Resume commits nothing, so a provider failure must stay retryable with the same key.
   const resume = createMutationReplay<Result>((result) => typeof result !== 'string');
 
+  const complete = createMutationReplay<Awaited<ReturnType<BookingService['markDone']>>>(
+    (result) => typeof result !== 'string',
+  );
+  const upload = createMutationReplay<Awaited<ReturnType<BookingService['uploadProofPhoto']>>>(
+    (result) => typeof result !== 'string',
+  );
+
+  async function completionActor(request: IncomingMessage, response: ServerResponse) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'bookings.mark_done', { partyIds: [me.id] })) {
+      sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+        permission: 'bookings.mark_done', level_required: 2,
+      });
+      return;
+    }
+    if (!mutationKey(request)) {
+      invalid(response, 'idempotency_key');
+      return;
+    }
+    return me;
+  }
+
+  async function markDone(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await completionActor(request, response);
+    if (!me) return;
+    if (!isJobId(rawId)) return missingBooking(response);
+    if (!bookings.readable) return unavailable(response);
+    const id = rawId.toLowerCase();
+    return complete(request, response, me.id, `bookings.mark_done:${id}`,
+      () => ({ run: () => bookings.markDone(me.id, id) }),
+      async (result) => {
+        if (typeof result === 'string') return completionError(response, result);
+        const record = await bookings.find(me.id, result.id);
+        if (!record) return missingBooking(response);
+        sendJson(response, 200, { booking: await bookings.withProofPhotos(record) } satisfies BookingDetailResponse);
+      }, { requireKey: true });
+  }
+
+  async function proofPhoto(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await completionActor(request, response);
+    if (!me) return;
+    if (!bookings.storage) return sendError(response, 503, 'storage_unavailable', 'Photo storage is unavailable.');
+    if (!isJobId(rawId)) return missingBooking(response);
+    if (!bookings.readable) return unavailable(response);
+    const id = rawId.toLowerCase();
+    const operation = `bookings.proof_photos:${id}`;
+    let checked = false;
+    if (!upload.has(request, me.id, operation)) {
+      const rejection = await bookings.checkProofUpload(me.id, id);
+      if (rejection && !upload.has(request, me.id, operation)) return completionError(response, rejection);
+      checked = rejection === null;
+    }
+    const image = await readImage(request, response, PROFILE_PHOTO_MAX_BYTES, 'The proof photo exceeds the size limit.');
+    if (!image) return;
+    const { bytes, format } = image;
+    const fingerprint = createHash('sha256').update(bytes).digest('hex');
+    return upload(request, response, me.id, operation,
+      () => ({
+        run: async () => {
+          // An in-flight replay can fail and leave the cache while this request reads its body.
+          const rejection = checked ? null : await bookings.checkProofUpload(me.id, id);
+          return rejection ?? bookings.uploadProofPhoto(me.id, id, bytes, format);
+        },
+      }),
+      async (result) => {
+        if (typeof result === 'string') return completionError(response, result);
+        sendJson(response, 201, await bookings.signPhoto(result));
+      }, { body: fingerprint, requireKey: true });
+  }
+
   async function find(request: IncomingMessage, response: ServerResponse, id: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    const notFound = () => sendError(response, 404, 'not_found', 'Booking not found.');
-
-    if (!isJobId(id)) return notFound();
+    if (!isJobId(id)) return missingBooking(response);
     const pending = bookings.find(me.id, id.toLowerCase());
     if (!pending) return unavailable(response);
 
     const record = await pending;
-    if (!record) return notFound();
-    const { booking, clientId, workerId } = record;
+    if (!record) return missingBooking(response);
+    const { clientId, workerId } = record;
     const partyIds = [clientId, workerId];
     // can() needs the record's parties, so it runs after the RLS-scoped read.
     // RLS can allow staff to read bookings. This route only serves the parties.
-    if (!partyIds.includes(me.id)) return notFound();
+    if (!partyIds.includes(me.id)) return missingBooking(response);
     if (!can(me, 'bookings.view', { ownerId: clientId, partyIds }, 'read'))
       return viewDenied(response);
-    sendJson(response, 200, { booking } satisfies BookingDetailResponse);
+    sendJson(response, 200, { booking: await bookings.withProofPhotos(record) } satisfies BookingDetailResponse);
   }
 
   async function list(request: IncomingMessage, response: ServerResponse) {
@@ -129,5 +216,5 @@ export function createBookingRoutes({
     );
   }
 
-  return { checkout, find, hire, list };
+  return { checkout, find, hire, list, markDone, proofPhoto };
 }

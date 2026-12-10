@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { FEE_RATE_BPS, ledgerBalanceCents } from '@jeeker/shared';
+import { AUTO_RELEASE_HOURS, FEE_RATE_BPS, ledgerBalanceCents } from '@jeeker/shared';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
@@ -80,11 +80,11 @@ describe.skipIf(!url || !systemUrl)('PostgresLedgerRepository (jeeker_system)', 
     await Promise.all([owner.end(), system.end(), app?.end()]);
   });
 
-  test('the database fee rate matches the shared constant', async () => {
-    const result = await owner.query<{ fee_rate_bps: number }>(
-      'select fee_rate_bps from public.money_config',
+  test('the database money settings match the shared constants', async () => {
+    const result = await owner.query<{ fee_rate_bps: number; auto_release_hours: number }>(
+      'select fee_rate_bps, auto_release_hours from public.money_config',
     );
-    expect(result.rows).toEqual([{ fee_rate_bps: FEE_RATE_BPS }]);
+    expect(result.rows).toEqual([{ fee_rate_bps: FEE_RATE_BPS, auto_release_hours: AUTO_RELEASE_HOURS }]);
   });
 
   test.skipIf(!appUrl)('the app role cannot append even with its system flag on', async () => {

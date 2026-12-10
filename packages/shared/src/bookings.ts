@@ -27,10 +27,18 @@ interface BookingListFields {
 
 export type BookingListItem = BookingListFields & BookingReadAmounts;
 
+export interface BookingProofPhoto {
+  id: string;
+  url: string;
+}
+
 export type Booking = BookingListItem & {
   job_id: string;
   expires_at: string | null;
   funded_at: string | null;
+  marked_done_at: string | null;
+  auto_release_at: string | null;
+  proof_photos: BookingProofPhoto[];
   job: BookingListItem['job'] & { area: JobDetail['area']; address: string | null };
   other_party: BookingListItem['other_party'] & { id: string };
 };
@@ -50,7 +58,7 @@ export interface BookingCheckoutResponse {
 
 /** The 201 body of POST /v1/applications/{id}/hire. */
 export interface HireApplicationResponse extends BookingCheckoutResponse {
-  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents'> & {
+  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos'> & {
     fee_cents: number;
     total_cents: number;
     status: 'awaiting_payment'; expires_at: null; funded_at: null;

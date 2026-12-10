@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Fixed
+
+- #98 review updates `apps/api/src/bookings/` and `apps/api/src/adapters/storage*` to check proof uploads before reading the image, write storage before the insert transaction, and attempt cleanup on rejection. Mark-done retries read the latest booking. The API tests isolate PostgreSQL transactions and pgTAP verifies the proof photo policies.
+
 ### Noted
 
 - `docs/decisions.md`, `docs/business-decisions.md`, `AGENTS.md`: TradeSafe is the escrow and payment provider, still behind `packages/payments`. The open questions for TradeSafe are listed under Open; the adapter is #225 (#224).
@@ -15,6 +19,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+
+- #98 adds W-08 and completion details to `apps/*/src/Bookings.tsx`, backed by mark-done and proof photo routes in `apps/api/src/bookings/`. Shared types, API calls and copy support both apps. The `set_auto_release_and_proof_photos` migration sets the 48-hour deadline and protects proof photo rows, with pgTAP and API coverage.
 
 - #97 review adds checkout resume in `apps/api/src/bookings/` and `server.ts`, with the response type in `packages/shared/src/bookings.ts` and the request in `packages/api-client/src/index.ts`. On both platforms, `Bookings.tsx` opens checkout from S-11 and offers historical booking roles in My bookings. Checkout messages live in `packages/i18n/src/`.
 

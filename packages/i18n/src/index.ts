@@ -21,3 +21,19 @@ export function browseDistance(metres: number): string {
     ? en.browseJobs.metres.replace('{distance}', String(metres))
     : en.browseJobs.kilometres.replace('{distance}', (metres / 1000).toFixed(1));
 }
+
+
+export function bookingCompletionErrorText(code: string, reason: unknown, startsAt: string, photo: boolean, count: number) {
+  if (code === 'network_error') return errorText(code);
+  if (code === 'not_found') return en.bookings.missing;
+  if (code === 'invalid_state') {
+    if (reason === 'not_started') return en.bookings.notStarted.replace('{time}', startsAt);
+    if (reason === 'photo_limit') return en.bookings.photoLimit.replace('{count}', String(count));
+    return en.bookings.completionChanged;
+  }
+  if (code === 'payload_too_large') return en.details.photoTooLarge;
+  if (code === 'unsupported_media_type') return en.details.photoWrongType;
+  if (code === 'storage_unavailable') return en.bookings.proofUnavailable;
+  if (code === 'permission_denied' || code === 'unauthenticated') return errorText(code);
+  return photo ? en.details.photoFailed : en.bookings.completionFailed;
+}

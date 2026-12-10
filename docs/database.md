@@ -274,6 +274,22 @@ up. Row-level security is enabled and runtime roles have no grants on the
 table. The owner-defined insert trigger reads the rate. An integration test
 compares it with the shared constant.
 
+`money_config.auto_release_hours` is a positive integer with a default of 48
+hours, matched against `AUTO_RELEASE_HOURS` in the shared constants.
+`guard_booking_update` sets `auto_release_at` from `marked_done_at` plus
+that window on the worker's allowed transition. The guard keeps its invoker
+privileges and reads the one setting through a restricted owner-defined
+helper. Scheduled release is tracked in #99.
+
+`booking_proof_photos` stores the booking and uploader IDs, unique object
+path, MIME type, size in bytes and creation time. Its booking foreign key
+restricts deletion and has an index. The upload trigger locks the booking
+while enforcing the five-photo cap and the funded-state requirement against
+concurrent uploads and mark-done requests. The API writes to object storage
+before opening the insert transaction and attempts to delete the object if
+the insert fails. The integration test checks the photo count and size
+limits against the shared constants. See [proof upload inputs and responses](api.md#upload-a-booking-proof-photo).
+
 The daily payment check is pending.
 
 ## Messaging and safety
@@ -378,6 +394,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `jobs`           | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review. `jeeker_system` can read jobs and update only their `status` column, and only from `open` to `filled`. The verified payment webhook uses this grant to fill the job. Price, currency and start time are fixed once any booking exists. |
 | `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                                 |
 | `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price, currency and fee. The API calculates the fee using the shared rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                                       |
+| `booking_proof_photos` | Active booking parties can read through `jeeker_app`. Only the booking worker can insert, while funded and with their own uploader ID. There are no runtime update or delete grants. |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
 
 On a booking, the worker can mark it done after the job has started and must
@@ -386,8 +403,7 @@ dispute a funded or marked-done booking. The `jeeker_app` role can also make
 updates that leave status, timestamps and deadlines unchanged. The API
 authorizes client confirmations, cancellations and admin dispute decisions,
 then uses `jeeker_system` to record the ledger entries and settlement status.
-Funding, payment expiry, auto-release and review deadlines also belong to
-`jeeker_system`.
+Funding, payment expiry and review deadlines belong to `jeeker_system`. The database sets the auto-release deadline during the worker’s mark-done transition. Direct app writes to deadline fields are restricted outside that transition.
 [Booking workflows](pseudocode.md#completion-payout-and-disputes)
 
 A booking must exist before its hold is written. To move it to `funded`, the

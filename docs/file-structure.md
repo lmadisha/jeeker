@@ -185,6 +185,8 @@ What web and mobile share, and what they do not:
 | Design tokens                   | Sign-in token storage       |
 | All user-facing text            | Offline queue (mobile only) |
 
+Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos.test.sql`.
+
 ## apps/api
 
 ```
@@ -197,6 +199,7 @@ apps/api/
 │   ├── server.test.ts           Checks the health probe over HTTP
 │   ├── accounts/
 │   │   └── photo.ts             Raw profile photo upload and caller-scoped replay handling
+│   ├── image-upload.ts          Shared raw image validation
 │   ├── db.ts                    User and system database pools
 │   ├── mutate.ts                Shared write replay handling
 │   ├── bookings/

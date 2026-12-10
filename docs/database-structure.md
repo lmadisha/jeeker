@@ -48,6 +48,7 @@ database/
 │   ├── offerings_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
+│   ├── booking_proof_photos.test.sql
 │   ├── bookings_access.test.sql
 │   ├── ledger_entries_access.test.sql
 │   ├── ledger_append_only.test.sql
@@ -272,6 +273,9 @@ access policies. Later migrations add tables as their features need them.
 | 8     | `create_id_verifications`             | 8      | `id_verifications`                                                                         |
 | 9     | `create_certificates`                 | 8      | `category_requirements` when certificates need it, and `certificates`                      |
 | 10    | `create_blocks_reports_and_audit_log` | 8      | `blocks`, `reports`, `audit_log`                                                           |
+
+The #98 migration `set_auto_release_and_proof_photos` adds the
+`booking_proof_photos` table and the database-owned release deadline.
 
 PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every

@@ -33,6 +33,8 @@ export const PROFILE_PHOTO_JPEG_QUALITY = 0.8;
 
 /** The client's fee on top of the job price, in basis points (1500 = 15%). Change it here only. */
 export const FEE_RATE_BPS = 1500;
+export const AUTO_RELEASE_HOURS = 48;
+export const PROOF_PHOTO_MAX_COUNT = 5;
 
 export const PAYMENT_WAIT = { pollMs: 3000, timeoutMs: 300000 } as const;
 

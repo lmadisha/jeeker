@@ -138,15 +138,18 @@ PLATFORM_FEE_RATE is 0.15 for now. The client pays the fee on top of the job pri
 A full payout to the worker goes through one function, `releasePayout`, whether the client confirms, the timer runs out or an admin decides. The API uses `jeeker_system` to append the settlement entries and then update the booking status in the same transaction. [Ledger requirements](database.md#money-and-trust)
 
 ```
-function markDone(workerId, bookingId, proofMedia):
-    booking = bookings.get(bookingId)
+function markDone(workerId, bookingId, idempotencyKey):
+    require can(worker, bookings.mark_done)
+    replay only successful requests on this API process
+    booking = bookings.getAsUser(workerId, bookingId)
     require booking.workerId == workerId
     require booking.status == FUNDED
-    require now >= booking.job.startsAt                // cannot finish before it starts
-    booking.status = MARKED_DONE
-    booking.proof = proofMedia                         // optional photos
-    booking.autoReleaseAt = now + AUTO_RELEASE_WINDOW
-    notify(client, "Confirm the job is done")
+    require now >= booking.job.startsAt
+    change funded booking to MARKED_DONE as workerId
+        database sets marked_done_at to its transaction time
+        database guard sets auto_release_at from marked_done_at and money_config.auto_release_hours
+    return booking with optional proof photos already uploaded through the proof endpoint
+    // The client sees the booking in To confirm. Push notification is tracked in #115.
 
 function confirmDone(clientId, bookingId):
     booking = bookings.get(bookingId)
@@ -174,7 +177,7 @@ function releasePayout(booking):
     openReviewWindow(booking)
     notify(worker, "You have been paid")
 
-scheduled every hour: autoRelease()                   // FR-16
+pg_cron every hour (#99): autoRelease()                   // FR-16
     for each booking where status == MARKED_DONE and autoReleaseAt < now:
         releasePayout(booking)
 ```

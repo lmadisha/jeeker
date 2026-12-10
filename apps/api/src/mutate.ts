@@ -8,17 +8,22 @@ type Work<Result> = { run: () => Promise<Result> } | { field: string };
 export const invalid = (response: ServerResponse, field: string) =>
   sendError(response, 422, 'validation_failed', 'Check the details and try again.', { field });
 
+export function mutationKey(request: IncomingMessage) {
+  const key = request.headers['idempotency-key'];
+  return typeof key === 'string' && key.trim() && key.length <= 255 ? key : undefined;
+}
+
 export function createMutationReplay<Result>(isReplayable: (result: Result) => boolean) {
   // In-flight and completed responses share the same per-user, per-process replay store.
-  const replays = new Map<string, { fingerprint: string; pending: Promise<Result> }>();
+  const replays = new Map<string, { fingerprint: string; operation: string; pending: Promise<Result> }>();
 
-  return async function mutate(
+  async function mutate(
     request: IncomingMessage,
     response: ServerResponse,
     userId: string,
     operation: string,
     prepare: (body: unknown) => Work<Result>,
-    send: (result: Result) => void,
+    send: (result: Result) => void | Promise<void>,
     options?: { body?: unknown; requireKey?: boolean },
   ) {
     const key = request.headers['idempotency-key'];
@@ -43,7 +48,7 @@ export function createMutationReplay<Result>(isReplayable: (result: Result) => b
       const work = prepare(body);
       if ('field' in work) return invalid(response, work.field);
       pending = work.run();
-      if (replayId) replays.set(replayId, { fingerprint, pending });
+      if (replayId) replays.set(replayId, { fingerprint, operation, pending });
     }
 
     // Several callers may be awaiting the same promise. Only evict that promise.
@@ -59,6 +64,13 @@ export function createMutationReplay<Result>(isReplayable: (result: Result) => b
     }
     if (!isReplayable(result)) forget();
     else if (earlier) response.setHeader('Idempotency-Replayed', 'true');
-    send(result);
-  };
+    return send(result);
+  }
+
+  return Object.assign(mutate, {
+    has(request: IncomingMessage, userId: string, operation: string) {
+      const key = mutationKey(request);
+      return key !== undefined && replays.get(`${userId}:${key}`)?.operation === operation;
+    },
+  });
 }

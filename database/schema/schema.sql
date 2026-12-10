@@ -164,6 +164,18 @@ CREATE TYPE public.ledger_type AS ENUM (
 
 
 --
+-- Name: booking_auto_release_hours(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.booking_auto_release_hours() RETURNS integer
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select auto_release_hours from public.money_config;
+$$;
+
+
+--
 -- Name: check_ledger_currency(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -295,6 +307,36 @@ $$;
 
 
 --
+-- Name: guard_booking_proof_photo_insert(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_booking_proof_photo_insert() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  -- Lock the parent before counting. Mark-done and other inserts take the same lock.
+  perform 1 from public.bookings
+  where id = new.booking_id and status = 'funded' and worker_id = new.uploaded_by
+    and (current_user <> 'jeeker_app' or worker_id = (select actor_id from public.current_api_actor()))
+  for update;
+  if not found then
+    raise exception 'proof requires the worker on a funded booking' using errcode = '42501';
+  end if;
+
+  -- Keep this in sync with PROOF_PHOTO_MAX_COUNT in packages/shared/src/constants.ts.
+  if (select count(*) from public.booking_proof_photos where booking_id = new.booking_id) >= 5 then
+    raise exception 'booking proof photo limit reached'
+      using errcode = '23514', constraint = 'booking_proof_photos_limit';
+  end if;
+  -- Version the parent so a concurrent repeatable-read insert must retry.
+  update public.bookings set status = status where id = new.booking_id;
+  return new;
+end
+$$;
+
+
+--
 -- Name: guard_booking_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -311,15 +353,20 @@ begin
 
   select * into actor from public.current_api_actor();
 
-  if (new.expires_at, new.funded_at, new.auto_release_at, new.review_window_ends_at)
-    is distinct from (old.expires_at, old.funded_at, old.auto_release_at, old.review_window_ends_at) then
+  if (new.expires_at, new.funded_at, new.review_window_ends_at)
+    is distinct from (old.expires_at, old.funded_at, old.review_window_ends_at) then
     raise exception 'booking deadlines and funding require the system role' using errcode = '42501';
   end if;
 
   if actor.actor_id = old.worker_id and old.status = 'funded' and new.status = 'marked_done'
     and new.marked_done_at = now() and new.marked_done_at is distinct from old.marked_done_at
     and exists (select 1 from public.jobs j where j.id = old.job_id and j.starts_at <= now()) then
+    new.auto_release_at := new.marked_done_at + make_interval(hours => public.booking_auto_release_hours());
     return new;
+  end if;
+
+  if new.auto_release_at is distinct from old.auto_release_at then
+    raise exception 'booking deadlines and funding require the system role' using errcode = '42501';
   end if;
 
   if new.marked_done_at is not distinct from old.marked_done_at and (
@@ -653,6 +700,23 @@ CREATE TABLE public.applications (
 
 
 --
+-- Name: booking_proof_photos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.booking_proof_photos (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    booking_id uuid NOT NULL,
+    uploaded_by uuid NOT NULL,
+    object_path text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT booking_proof_photos_content_type_check CHECK ((content_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
+    CONSTRAINT booking_proof_photos_size_bytes_check CHECK (((size_bytes > 0) AND (size_bytes <= 4194304)))
+);
+
+
+--
 -- Name: bookings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -749,6 +813,8 @@ CREATE TABLE public.ledger_entries (
 CREATE TABLE public.money_config (
     id boolean DEFAULT true NOT NULL,
     fee_rate_bps integer NOT NULL,
+    auto_release_hours integer DEFAULT 48 NOT NULL,
+    CONSTRAINT money_config_auto_release_hours_check CHECK ((auto_release_hours > 0)),
     CONSTRAINT money_config_fee_rate_bps_check CHECK (((fee_rate_bps >= 0) AND (fee_rate_bps <= 10000))),
     CONSTRAINT money_config_id_check CHECK (id)
 );
@@ -823,6 +889,22 @@ ALTER TABLE ONLY public.applications
 
 ALTER TABLE ONLY public.applications
     ADD CONSTRAINT applications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: booking_proof_photos booking_proof_photos_object_path_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_proof_photos
+    ADD CONSTRAINT booking_proof_photos_object_path_key UNIQUE (object_path);
+
+
+--
+-- Name: booking_proof_photos booking_proof_photos_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_proof_photos
+    ADD CONSTRAINT booking_proof_photos_pkey PRIMARY KEY (id);
 
 
 --
@@ -937,6 +1019,13 @@ CREATE INDEX applications_job ON public.applications USING btree (job_id, status
 
 
 --
+-- Name: booking_proof_photos_booking_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX booking_proof_photos_booking_id ON public.booking_proof_photos USING btree (booking_id);
+
+
+--
 -- Name: bookings_auto_release; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1004,6 +1093,13 @@ CREATE INDEX offerings_location ON public.offerings USING gist (base_location) W
 --
 
 CREATE TRIGGER applications_guard_update BEFORE UPDATE ON public.applications FOR EACH ROW EXECUTE FUNCTION public.guard_application_update();
+
+
+--
+-- Name: booking_proof_photos booking_proof_photos_guard_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER booking_proof_photos_guard_insert BEFORE INSERT ON public.booking_proof_photos FOR EACH ROW EXECUTE FUNCTION public.guard_booking_proof_photo_insert();
 
 
 --
@@ -1105,6 +1201,22 @@ ALTER TABLE ONLY public.applications
 
 ALTER TABLE ONLY public.applications
     ADD CONSTRAINT applications_worker_id_fkey FOREIGN KEY (worker_id) REFERENCES public.users(id);
+
+
+--
+-- Name: booking_proof_photos booking_proof_photos_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_proof_photos
+    ADD CONSTRAINT booking_proof_photos_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: booking_proof_photos booking_proof_photos_uploaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_proof_photos
+    ADD CONSTRAINT booking_proof_photos_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id);
 
 
 --
@@ -1235,6 +1347,32 @@ CREATE POLICY applications_system_select ON public.applications FOR SELECT TO je
 --
 
 CREATE POLICY applications_system_update ON public.applications FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
+-- Name: booking_proof_photos; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.booking_proof_photos ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: booking_proof_photos booking_proof_photos_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY booking_proof_photos_insert ON public.booking_proof_photos FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM (public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+     JOIN public.bookings b ON ((b.worker_id = a.actor_id)))
+  WHERE ((b.id = booking_proof_photos.booking_id) AND (b.status = 'funded'::public.booking_status) AND a.is_active AND (a.actor_id = booking_proof_photos.uploaded_by)))));
+
+
+--
+-- Name: booking_proof_photos booking_proof_photos_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY booking_proof_photos_select ON public.booking_proof_photos FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM (public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+     JOIN public.bookings b ON (((a.actor_id = b.client_id) OR (a.actor_id = b.worker_id))))
+  WHERE ((b.id = booking_proof_photos.booking_id) AND a.is_active))));
 
 
 --
@@ -1466,4 +1604,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261209111028'),
     ('20261209121503'),
     ('20261209134128'),
-    ('20261209160507');
+    ('20261209160507'),
+    ('20261210003224');

@@ -8,6 +8,21 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-10 — Schedule booking deadlines in PostgreSQL (#99)
+
+The owner chose pg_cron in PostgreSQL on 2026-12-10, replacing the default
+external scheduler with a `TASKS_TOKEN`. The deadline stays with the booking
+state. Issue #99 owns the jobs, database image and CI setup. The managed
+database must enable pg_cron before the release schedule can run.
+
+## 2026-12-10 — Private booking proof photos (#98)
+
+Workers can show the client what they completed by adding up to five optional
+photos. The existing private Google Cloud Storage bucket holds the images
+under the booking ID. JPEG, PNG and WebP files can be up to 4 MiB each, and
+the worker and client receive ten-minute read links. Reusing the existing
+bucket keeps proof on the same storage service as profile photos.
+
 ## 2026-12-09 — TradeSafe holds the money (#224)
 
 The payment provider was an open question, with TradeSafe escrow plus Ozow or

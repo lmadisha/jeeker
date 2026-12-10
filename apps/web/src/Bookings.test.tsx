@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { ApiError, getBooking, getMe, listBookings, resumeCheckout } from '@jeeker/api-client';
+import { ApiError, getBooking, getMe, listBookings, markDone, resumeCheckout, uploadProofPhoto } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { act, type ReactNode } from 'react';
@@ -17,6 +17,8 @@ vi.mock('@jeeker/api-client', async (load) => {
     getMe: vi.fn(),
     listBookings: vi.fn(),
     resumeCheckout: vi.fn(),
+    markDone: vi.fn(),
+    uploadProofPhoto: vi.fn(),
   };
 });
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'booking-id' }) }));
@@ -33,6 +35,9 @@ const booking: Booking = {
   currency: 'ZAR',
   expires_at: null,
   funded_at: null,
+  marked_done_at: null,
+  auto_release_at: null,
+  proof_photos: [],
   job: { title: 'Set up chairs', starts_at: '2026-12-10T10:00:00Z', area: 'Cape Town', address: null },
   other_party: { id: 'worker-id', first_name: 'Lebo' },
 };
@@ -171,5 +176,66 @@ test('My bookings lets a client-only account open historical worker bookings', a
     expect(container.querySelector('button[aria-pressed=true]')?.textContent).toBe('Client');
     await choose(container, 'Worker');
     expect(container.querySelector('a[href="/bookings/booking-id"]')?.textContent).toContain('Set up chairs');
+  });
+});
+
+test('W-08 confirms with no photos and keeps the same key after an offline retry', async () => {
+  const funded = {
+    ...booking, role: 'worker', status: 'funded', fee_cents: undefined, total_cents: undefined,
+    job: { ...booking.job, starts_at: '2020-12-10T10:00:00Z' },
+  } as const;
+  vi.mocked(getBooking).mockResolvedValue(funded);
+  vi.mocked(markDone)
+    .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
+    .mockResolvedValue({ ...funded, status: 'marked_done', auto_release_at: '2020-12-12T12:00:00Z' });
+  await render(<BookingDetailPage />, async (container) => {
+    await choose(container, 'Mark job done');
+    expect(container.textContent).toContain('The client has 48 hours to confirm or raise a problem');
+    expect(container.querySelector('input[type=file]')?.getAttribute('capture')).toBe('environment');
+    await choose(container, 'Confirm');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('You look offline');
+    await choose(container, 'Confirm');
+    expect(vi.mocked(markDone).mock.calls[0]?.[2]).toBeTruthy();
+    expect(vi.mocked(markDone).mock.calls[1]?.[2]).toBe(vi.mocked(markDone).mock.calls[0]?.[2]);
+    expect(container.textContent).toContain('Marked done');
+    expect(container.textContent).toContain('Payment releases on');
+  });
+});
+
+test('S-11 holds the worker action until the job starts', async () => {
+  vi.mocked(getBooking).mockResolvedValue({
+    ...booking, role: 'worker', status: 'funded', fee_cents: undefined, total_cents: undefined,
+    job: { ...booking.job, starts_at: '2099-12-10T10:00:00Z' },
+  });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.textContent).toContain('You can mark this done once the job starts on');
+    expect(container.textContent).not.toContain('Mark job done');
+  });
+});
+
+test('W-08 shows an uploaded photo and S-11 shows it after confirmation', async () => {
+  const funded = {
+    ...booking, role: 'worker', status: 'funded', fee_cents: undefined, total_cents: undefined,
+    job: { ...booking.job, starts_at: '2020-12-10T10:00:00Z' },
+  } as const;
+  const photo = { id: 'proof', url: 'https://example.test/proof.png' };
+  vi.mocked(getBooking).mockResolvedValue(funded);
+  vi.mocked(uploadProofPhoto).mockResolvedValue(photo);
+  vi.mocked(markDone).mockResolvedValue({
+    ...funded, status: 'marked_done', auto_release_at: '2020-12-12T12:00:00Z', proof_photos: [photo],
+  });
+  await render(<BookingDetailPage />, async (container) => {
+    await choose(container, 'Mark job done');
+    const input = container.querySelector('input[type=file]')!;
+    const file = new File(['fixture'], 'proof.png', { type: 'image/png' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(uploadProofPhoto).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(), funded.id, file, 'image/png', expect.any(String),
+    );
+    expect(container.querySelector('img[alt="Proof photo 1"]')).toBeTruthy();
+    await choose(container, 'Confirm');
+    expect(container.textContent).toContain('Marked done');
+    expect(container.querySelector('img[alt="Proof photo 1"]')).toBeTruthy();
   });
 });
