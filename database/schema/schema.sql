@@ -1006,6 +1006,44 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: unmatched_charges; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.unmatched_charges (
+    provider_event_id text NOT NULL,
+    reference text NOT NULL,
+    booking_id uuid,
+    amount_cents bigint NOT NULL,
+    currency character(3) NOT NULL,
+    reason text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    idempotency_key text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    refund_operation_id text,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT unmatched_charges_amount_cents_check CHECK ((amount_cents > 0)),
+    CONSTRAINT unmatched_charges_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT unmatched_charges_check CHECK ((idempotency_key = ('refund-unmatched:'::text || provider_event_id))),
+    CONSTRAINT unmatched_charges_check1 CHECK (((reason = 'unknown_booking'::text) = (booking_id IS NULL))),
+    CONSTRAINT unmatched_charges_check2 CHECK (((status = 'refunded'::text) = (refund_operation_id IS NOT NULL))),
+    CONSTRAINT unmatched_charges_check3 CHECK (
+CASE status
+    WHEN 'refunded'::text THEN (last_error IS NULL)
+    WHEN 'failed'::text THEN (last_error IS NOT NULL)
+    ELSE true
+END),
+    CONSTRAINT unmatched_charges_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT unmatched_charges_last_error_check CHECK ((last_error = ANY (ARRAY['refund_provider_error'::text, 'invalid_refund_amount'::text]))),
+    CONSTRAINT unmatched_charges_reason_check CHECK ((reason = ANY (ARRAY['unknown_booking'::text, 'not_payable'::text, 'amount_mismatch'::text, 'duplicate_charge'::text]))),
+    CONSTRAINT unmatched_charges_reference_check CHECK (((char_length(reference) >= 1) AND (char_length(reference) <= 255))),
+    CONSTRAINT unmatched_charges_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'refunded'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1158,6 +1196,22 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: unmatched_charges unmatched_charges_idempotency_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unmatched_charges
+    ADD CONSTRAINT unmatched_charges_idempotency_key_key UNIQUE (idempotency_key);
+
+
+--
+-- Name: unmatched_charges unmatched_charges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unmatched_charges
+    ADD CONSTRAINT unmatched_charges_pkey PRIMARY KEY (provider_event_id);
+
+
+--
 -- Name: users users_phone_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1269,6 +1323,13 @@ CREATE INDEX offerings_location ON public.offerings USING gist (base_location) W
 --
 
 CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, created_at, booking_id) WHERE (status = 'pending'::text);
+
+
+--
+-- Name: unmatched_charges_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX unmatched_charges_pending ON public.unmatched_charges USING btree (next_attempt_at, created_at, provider_event_id) WHERE (status = 'pending'::text);
 
 
 --
@@ -1480,6 +1541,14 @@ ALTER TABLE ONLY public.offerings
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: unmatched_charges unmatched_charges_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unmatched_charges
+    ADD CONSTRAINT unmatched_charges_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
 
 
 --
@@ -1761,6 +1830,33 @@ CREATE POLICY payouts_system_update ON public.payouts FOR UPDATE TO jeeker_syste
 
 
 --
+-- Name: unmatched_charges; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.unmatched_charges ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: unmatched_charges unmatched_charges_system_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY unmatched_charges_system_insert ON public.unmatched_charges FOR INSERT TO jeeker_system WITH CHECK ((status = 'pending'::text));
+
+
+--
+-- Name: unmatched_charges unmatched_charges_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY unmatched_charges_system_select ON public.unmatched_charges FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: unmatched_charges unmatched_charges_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY unmatched_charges_system_update ON public.unmatched_charges FOR UPDATE TO jeeker_system USING ((status = 'pending'::text)) WITH CHECK ((status = ANY (ARRAY['pending'::text, 'refunded'::text, 'failed'::text])));
+
+
+--
 -- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -1818,4 +1914,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261209160507'),
     ('20261210003224'),
     ('20261210100000'),
-    ('20261210141938');
+    ('20261210141938'),
+    ('20261210212657');

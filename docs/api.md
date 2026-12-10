@@ -504,9 +504,13 @@ The API returns HTTP 200 with an empty body for funded, replayed and ignored
 events. Providers can retry without an `Idempotency-Key` because the ledger
 deduplicates by the unique `provider_event_id`. An unknown booking,
 non-payable booking, amount or currency mismatch, or ledger conflict is
-acknowledged and raises an alarm without changing records. A verified
-`CHARGE_FAILED` is acknowledged without changing records. Expiry and
-cancellation belong to #95.
+acknowledged and raises an alarm. The booking and ledger stay unchanged.
+The charge is recorded in `unmatched_charges` (one row per `provider_event_id`)
+and refunded in full by the refund dispatcher, using the idempotency key
+`refund-unmatched:<provider_event_id>`. If recording fails the API returns 500 so
+the provider retries and the charge is never lost. A replayed message returns 200
+and creates no second row or refund. A verified `CHARGE_FAILED` is acknowledged
+without changing records. Expiry and cancellation belong to #95.
 
 Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
 

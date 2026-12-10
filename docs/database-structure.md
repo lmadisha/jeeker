@@ -282,6 +282,8 @@ The #98 migration `set_auto_release_and_proof_photos` adds the
 `booking_proof_photos` table and the database-owned release deadline.
 `release_bookings_and_queue_payouts` adds the payout outbox with
 `next_attempt_at`, guarded settlement functions and two optional pg_cron jobs.
+`record_unmatched_charges` adds the `unmatched_charges` refund outbox, tested in
+`database/tests/unmatched_charges.test.sql`.
 `expire_unpaid_bookings` adds the configured payment deadline, backfill and
 partial index for the unpaid sweep. It also enforces one live booking per
 application with a partial unique index. Rollback restores the original unique

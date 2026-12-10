@@ -26,12 +26,14 @@ import { JobService } from './jobs/job.service';
 import { createJobRoutes } from './jobs/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
 import { fundFromPaymentEvent, isBookingReference } from './payments/funding.service';
+import { RefundDispatcher } from './refunds/dispatcher';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
 function createPaymentWebhook(
   paymentProvider: PaymentProvider | undefined,
   systemDb: SystemDb | undefined,
+  refunds: RefundDispatcher | undefined,
 ) {
   const funding = systemDb && { systemDb, ledger: new PostgresLedgerRepository(systemDb) };
   return async function handlePaymentWebhook(request: IncomingMessage, response: ServerResponse) {
@@ -93,6 +95,7 @@ function createPaymentWebhook(
         bookingId: isBookingReference(event.reference) ? event.reference : undefined,
         eventId: /^[a-z0-9_.-]{1,255}$/i.test(event.id) ? event.id : undefined,
       });
+      void refunds?.dispatch(event.id);
     }
     response.writeHead(200).end();
   };
@@ -102,6 +105,7 @@ export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
   systemDb?: SystemDb;
   payouts?: PayoutDispatcher;
+  refunds?: RefundDispatcher;
   /** Direct or session-pooled URL for LISTEN in a long-lived API process. */
   payoutListenUrl?: string;
   auth?: AuthAdapter;
@@ -122,10 +126,18 @@ function createLiveDispatcher(systemDb?: SystemDb, provider?: PaymentProvider) {
   });
 }
 
+function createLiveRefundDispatcher(systemDb?: SystemDb, provider?: PaymentProvider) {
+  return systemDb && provider && new RefundDispatcher(systemDb, provider, {
+    mode: 'live',
+    liveEnabled: process.env.REFUNDS_LIVE === 'true',
+  });
+}
+
 export function createApiHandler({
   paymentProvider,
   systemDb,
   payouts = createLiveDispatcher(systemDb, paymentProvider),
+  refunds = createLiveRefundDispatcher(systemDb, paymentProvider),
   auth,
   storage,
   users,
@@ -149,7 +161,7 @@ export function createApiHandler({
     accounts: service,
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts),
   });
-  const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
+  const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb, refunds);
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
@@ -350,7 +362,9 @@ export function createApiHandler({
 
 export function createApiServer(options: ApiServerOptions = {}) {
   const payouts = options.payouts ?? createLiveDispatcher(options.systemDb, options.paymentProvider);
-  const server = createServer(createApiHandler({ ...options, payouts }));
+  const refunds = options.refunds ?? createLiveRefundDispatcher(options.systemDb, options.paymentProvider);
+  const server = createServer(createApiHandler({ ...options, payouts, refunds }));
+  if (refunds) server.once('listening', () => server.once('close', refunds.start()));
   const { payoutListenUrl } = options;
   if (payouts && payoutListenUrl) {
     server.once('listening', () => server.once('close', payouts.start(payoutListenUrl)));

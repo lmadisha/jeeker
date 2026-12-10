@@ -8,6 +8,21 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-10 — Refund payments that cannot fund a booking (#218)
+
+A client can pay after their booking expired, pay twice, pay the wrong amount, or
+pay for a job that is no longer open. The money reached the provider but no
+booking was funded, and nothing refunded it. The owner approved on 2026-12-10 that
+Jeeker records each such charge and refunds the full amount the provider reported,
+automatically. The record is separate from the ledger, so the one-hold-per-booking
+rule is unchanged. A repeated provider message never causes a second refund.
+
+If the provider fails, Jeeker retries from one minute up to an hour, and gives up
+after 8 attempts. A failed refund shows as a row and an alarm in the logs until the
+admin console exists. With a live provider, refunds wait until `REFUNDS_LIVE=true`,
+as payouts do with `PAYOUTS_LIVE`. This replaces the manual refund described under
+#95. The real TradeSafe refund call is #225.
+
 ## 2026-12-10 — Release unpaid bookings after 30 minutes (#95)
 
 An unpaid hire reserved its job indefinitely. The owner approved a 30-minute

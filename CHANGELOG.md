@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Added
+
+- #218 refunds verified charges that could not fund a booking (late, duplicate, wrong amount, job or application no longer open, unknown reference). `database/migrations/20261210212657_record_unmatched_charges.sql` adds the `unmatched_charges` outbox. `apps/api/src/payments/funding.service.ts` records each one and the webhook in `apps/api/src/server.ts` returns 500 if recording fails. `apps/api/src/refunds/dispatcher.ts` refunds with backoff and a live gate (`REFUNDS_LIVE`). `apps/api/src/payments/retry.ts` shares the backoff with payouts. `packages/payments/src/testing.ts` lets the fake provider refund a charge that never funded a booking.
+
 ### Changed
 
 - #95 adds the payment deadline and pg_cron sweep in `database/migrations/20261210141938_expire_unpaid_bookings.sql`. `apps/api/src/bookings/` returns `payment_window_closed` for expired checkout. `apps/*/src/PaymentWaiting.tsx` and `Bookings.tsx` show the deadline and close checkout when time runs out.

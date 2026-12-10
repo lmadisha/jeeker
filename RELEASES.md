@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- If a payment arrives too late, is paid twice, or does not match the booking, Jeeker now refunds the full amount automatically instead of leaving it for an admin (#218).
+
 - Clients have 30 minutes to pay after hiring. If payment times out, they can return to the applicant list and hire the same worker or choose another applicant (#95).
 
 - Clients can review proof photos and confirm a job is done. If they wait, the job completes automatically after the release deadline. Workers can see the payout status in Booking detail (#99).
@@ -37,6 +39,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #218 adds the `unmatched_charges` refund outbox (`database/migrations/20261210212657_record_unmatched_charges.sql`), `apps/api/src/refunds/dispatcher.ts` and the `REFUNDS_LIVE` gate. The webhook returns 500 when recording fails so the provider retries.
 
 - #95 sets payment deadlines from `money_config`, sends them to checkout, cancels overdue unpaid bookings through pg_cron, and blocks expired checkout and hire replays. A partial index enforces one live booking per application.
 

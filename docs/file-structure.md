@@ -217,7 +217,8 @@ apps/api/
 │   │   ├── ledger.repository.test.ts
 │   │   └── ledger.repository.integration.test.ts
 │   ├── payments/
-│   │   ├── funding.service.ts  Applies a verified payment in one system transaction
+│   │   ├── funding.service.ts  Applies a verified payment, or records it as an unmatched charge
+│   │   ├── retry.ts  Backoff shared by payouts and refunds
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
 │   ├── routes/                  Thin handlers: check, validate, call a service
 │   │   ├── jobs.ts
@@ -305,6 +306,7 @@ database/                        See docs/database-structure.md
 │   ├── 20261209160507_require_ledger_for_settlement.sql  Settlement, outflow and fee checks
 │   ├── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 │   ├── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
+│   ├── 20261210212657_record_unmatched_charges.sql  Refund outbox for unmatched charges
 │   └── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
@@ -312,6 +314,7 @@ database/                        See docs/database-structure.md
 │   ├── system_role.test.sql     Funding, currency and role access
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
+│   ├── unmatched_charges.test.sql  Refund outbox grants, policies and terminal states
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
@@ -348,5 +351,6 @@ feature keeps it.
 
 The shared booking contracts and status grouping live in `packages/shared/src/bookings.ts`, with state tests in `bookings.test.ts`.
 
-The payout dispatcher lives in `apps/api/src/payouts/dispatcher.ts`. The local
+The payout dispatcher lives in `apps/api/src/payouts/dispatcher.ts`. The refund
+dispatcher for unmatched charges lives in `apps/api/src/refunds/dispatcher.ts`. The local
 and CI database use `database/docker/Dockerfile`.

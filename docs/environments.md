@@ -65,6 +65,11 @@ deployed TradeSafe adapter and transfer-confirmation webhook are tracked in
 #225. Keep `PAYOUTS_LIVE` unset for now. Even with `PAYOUTS_LIVE=true`, the
 dispatcher leaves live rows pending until #100 provides real destinations.
 
+The refund dispatcher for charges that could not fund a booking (#218) runs in
+the same process and sweep. With a live provider it leaves refunds pending unless
+`REFUNDS_LIVE=true`. The local entry and tests use the fake provider in test mode.
+Keep `REFUNDS_LIVE` unset until #225 delivers the TradeSafe refund call.
+
 ## Local and CI
 
 `pnpm --filter api dev` reads `DATABASE_URL`: set it to the `jeeker_app` login of the local database to use PostgreSQL with the fake sign-in. The repository integration tests (`pnpm test apps/api/src/repositories`) run only when `TEST_APP_DATABASE_URL` is set to that same login; each test rolls back. The CI `Database checks` job sets it after the migrations.

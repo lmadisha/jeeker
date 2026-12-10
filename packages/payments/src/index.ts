@@ -19,6 +19,10 @@ export interface PayoutRequest extends PaymentRequest {
   readonly destination: string;
 }
 
+export interface RefundRequest extends PaymentRequest {
+  readonly chargeId?: string;
+}
+
 export interface PaymentOperation {
   readonly id: string;
 }
@@ -26,8 +30,10 @@ export interface PaymentOperation {
 export type ProviderHeaders = Readonly<Record<string, string | readonly string[] | undefined>>;
 
 export interface ProviderEvent {
+  /** Non-empty, trimmed, at most 255 characters. */
   readonly id: string;
   readonly type: 'CHARGE_SUCCEEDED' | 'CHARGE_FAILED';
+  /** Non-empty, at most 255 characters. Preserve the original provider reference. */
   readonly reference: string;
   readonly amount: Money;
 }
@@ -44,11 +50,16 @@ export interface PaymentProvider {
    */
   createCheckout(request: CheckoutRequest): Promise<Checkout>;
   releasePayout(request: PayoutRequest): Promise<PaymentOperation>;
-  refund(request: PaymentRequest): Promise<PaymentOperation>;
+  /**
+   * Refund money the provider took. `chargeId` is the provider event id of the charge to refund.
+   * Adapters must refund that charge, not every charge on `reference`: a duplicate charge shares
+   * the booking reference with the charge that funded it (#218).
+   */
+  refund(request: RefundRequest): Promise<PaymentOperation>;
   /**
    * Authenticate the original request bytes and return a failure for invalid messages.
    * Verification does not reject replays. Before applying an event, callers must
-   * deduplicate on event.id using the ledger's unique provider_event_id from #49.
+   * deduplicate on event.id using the ledger and unmatched-charge outbox.
    * Real adapters should reject stale messages using the provider's timestamp header
    * if one is available.
    */

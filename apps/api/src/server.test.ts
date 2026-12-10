@@ -50,6 +50,9 @@ const unusedSystemDb: SystemDb = {
   },
 };
 
+// Answers the webhook's queries with no prior disposition and accepts the unmatched-charge insert.
+const emptyTx = (): Tx => ({ query: (async () => ({ rows: [], rowCount: 0 })) as unknown as Tx['query'] });
+
 const webhookTest = test.extend<{
   paymentProvider: FakePaymentProvider;
   start: (options?: Parameters<typeof createApiServer>[0]) => Promise<string>;
@@ -82,7 +85,8 @@ const webhookTest = test.extend<{
 webhookTest(
   'acknowledges the original signed bytes for an unknown booking, including a provider retry',
   async ({ paymentProvider, start }) => {
-    const url = await start({ paymentProvider, systemDb: unusedSystemDb });
+    const tx = emptyTx();
+    const url = await start({ paymentProvider, systemDb: { transaction: (run) => run(tx) } });
     const reference = 'https://example.test/unexpected-reference';
     const body = signedBody.replace('booking-1', reference);
     const headers = paymentProvider.signMessage(Buffer.from(body));
@@ -117,6 +121,7 @@ webhookTest(
     const query = vi.fn(async (statement: string) => {
       if (/from public\.jobs j/i.test(statement))
         return { rows: [{ job: 'open', application: 'pending' }] };
+      if (/from public\.ledger_entries/i.test(statement)) return { rows: [{}], rowCount: 1 };
       if (statement.trim().startsWith('select')) return { rows: [{ ...booking }] };
       if (/update public\.bookings/i.test(statement)) booking.status = 'funded';
       return { rowCount: 1 };
@@ -135,7 +140,8 @@ webhookTest(
         expect(await response.text()).toBe('');
       }
 
-      expect(append).toHaveBeenCalledTimes(2);
+      // The replay is recognised from the existing hold before the ledger is touched.
+      expect(append).toHaveBeenCalledTimes(1);
       expect(append).toHaveBeenCalledWith(
         {
           bookingId: booking.id,
@@ -147,7 +153,6 @@ webhookTest(
         tx,
       );
       expect(await append.mock.results[0]?.value).toBe('written');
-      expect(await append.mock.results[1]?.value).toBe('replayed');
 
       const updates = query.mock.calls
         .map(([sql]) => sql)
@@ -172,8 +177,9 @@ for (const [name, bookingStatus, overrides] of [
 ] satisfies [string, string | null, Partial<ProviderEvent>][]) {
   webhookTest(`acknowledges a ${name} without writing`, async ({ paymentProvider, start }) => {
     const bookingId = randomUUID();
-    const query = vi.fn(async () => ({
-      rows: bookingStatus
+    const query = vi.fn(async (statement: string) => ({
+      rowCount: 0,
+      rows: !/from public\.bookings/i.test(statement) ? [] : bookingStatus
         ? [
             {
               id: bookingId,
@@ -207,9 +213,12 @@ for (const [name, bookingStatus, overrides] of [
       const failed = overrides.type === 'CHARGE_FAILED';
       expect(response.status).toBe(200);
       expect(await response.text()).toBe('');
-      expect(query).toHaveBeenCalledTimes(failed ? 0 : 1);
-      if (!failed)
+      if (failed) expect(query).not.toHaveBeenCalled();
+      else {
         expect(query).toHaveBeenCalledWith(expect.stringMatching(/for update/i), [bookingId]);
+        const inserts = query.mock.calls.filter(([sql]) => /insert into public\.unmatched_charges/i.test(sql));
+        expect(inserts).toHaveLength(1);
+      }
       expect(append).not.toHaveBeenCalled();
       expect(alarm).toHaveBeenCalledTimes(failed ? 0 : 1);
     } finally {

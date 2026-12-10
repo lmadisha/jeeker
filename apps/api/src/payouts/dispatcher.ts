@@ -3,6 +3,7 @@ import { PAYOUT_MAX_ATTEMPTS, PAYOUT_SWEEP_SECONDS } from '@jeeker/shared';
 import { Client } from 'pg';
 
 import type { SystemDb } from '../db';
+import { paymentRetryDelaySeconds } from '../payments/retry';
 
 type PayoutRow = {
   booking_id: string;
@@ -74,7 +75,7 @@ export class PayoutDispatcher {
       }
 
       const retry = errorCode === 'payout_provider_error' && payout.attempts + 1 < PAYOUT_MAX_ATTEMPTS;
-      const retryDelaySeconds = retry ? Math.min(60 * 2 ** payout.attempts, 3600) : null;
+      const retryDelaySeconds = retry ? paymentRetryDelaySeconds(payout.attempts) : null;
       const status = retry ? 'pending' : errorCode ? 'failed' : 'sent';
       await tx.query(
         `update public.payouts set status = $2, attempts = attempts + 1,

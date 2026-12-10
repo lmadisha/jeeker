@@ -16,6 +16,7 @@ import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
 import { PayoutDispatcher } from './payouts/dispatcher';
+import { RefundDispatcher } from './refunds/dispatcher';
 import { createApiHandler } from './server';
 
 // Local development entry. Wires the fakes. The bundled entry (index.ts) must never import this file.
@@ -40,7 +41,9 @@ const paymentProvider = new FakePaymentProvider(
   },
 );
 const payouts = systemDb && new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' });
+const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mode: 'test' });
 const api = createApiHandler({
+  refunds,
   systemDb,
   payouts,
   auth: new FakeAuthAdapter({}, { pin }),
@@ -177,6 +180,7 @@ const server = createServer((request, response) => {
     if (!response.destroyed) sendText(response, 500, 'Test checkout is unavailable.');
   });
 }).listen(port, '127.0.0.1');
+if (refunds) server.once('close', refunds.start());
 if (payouts && process.env.SYSTEM_DATABASE_URL) {
   server.once('close', payouts.start(process.env.SYSTEM_DATABASE_URL));
 }

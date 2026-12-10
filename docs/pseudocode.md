@@ -103,26 +103,40 @@ function onPaymentMessage(rawBody, headers):
     if !verified.ok: return 400
     event = verified.event
     if event.type == CHARGE_FAILED: return 200
-    if !isUuid(event.reference): return acknowledgeAlarm(UNKNOWN_BOOKING)
 
-    in one system database transaction:
+    in one system database transaction (a failure here returns 500):
+        lock event.id
+        if unmatchedCharges.exists(event.id): return 200      # replay
+        if !isUuid(event.reference): recordUnmatched(UNKNOWN_BOOKING)
         booking = bookings.getForUpdate(event.reference)
-        if !booking: return acknowledgeAlarm(UNKNOWN_BOOKING)
-        if booking.status not in [AWAITING_PAYMENT, FUNDED]:
-            return acknowledgeAlarm(NOT_PAYABLE)
+        if !booking: recordUnmatched(UNKNOWN_BOOKING)
+        if booking.status != AWAITING_PAYMENT:
+            if ledger.hasHold(event.id, booking.id): return 200   # replay
+            if booking.status != FUNDED: recordUnmatched(NOT_PAYABLE)
         total = booking.price + booking.fee
         if event.amount != Money(total, booking.currency):
-            return acknowledgeAlarm(AMOUNT_MISMATCH)
-
+            recordUnmatched(AMOUNT_MISMATCH)
+        if booking.status == FUNDED: recordUnmatched(DUPLICATE_CHARGE)
+        if job.status != OPEN or application.status != PENDING:
+            recordUnmatched(NOT_PAYABLE)
         result = ledger.append(event.id, HOLD, booking.id, total, booking.currency, transaction)
-        if result == REPLAYED: return 200
-        if result == CONFLICT: return acknowledgeAlarm(CONFLICT)
-        if booking.status == FUNDED: roll back and acknowledgeAlarm(CONFLICT)
+        if result == CONFLICT: recordUnmatched(DUPLICATE_CHARGE)
         booking.status = FUNDED
         booking.fundedAt = now()
         application.status = HIRED
         job.status = FILLED
+    # recordUnmatched inserts one pending row, on conflict do nothing, then the
+    # webhook logs the alarm (ids only) and calls refundUnmatched(event.id).
     return 200
+
+function refundUnmatched(eventId optional):      # after the webhook and every 60 seconds
+    if live provider and REFUNDS_LIVE != "true": return    # rows stay pending
+    for each pending row that is due (for update skip locked):
+        try paymentProvider.refund(reference, amount = row.amount, key = row.idempotencyKey)
+            mark REFUNDED with the operation id
+        on provider error:
+            attempts + 1 < 8: stay PENDING, next_attempt_at = now + min(60 * 2^attempts, 3600) seconds
+            else: mark FAILED with last_error and log an alarm (ids only)
 ```
 
 An alarm is logged after the transaction and acknowledged with HTTP 200. An

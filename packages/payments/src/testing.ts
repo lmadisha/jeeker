@@ -42,8 +42,10 @@ function isProviderEvent(value: unknown): value is ProviderEvent {
   return (
     isRecord(value) &&
     isNonEmptyString(value.id) &&
+    value.id.length <= 255 && value.id === value.id.trim() && !value.id.includes('\0') &&
     (value.type === 'CHARGE_SUCCEEDED' || value.type === 'CHARGE_FAILED') &&
     isNonEmptyString(value.reference) &&
+    value.reference.length <= 255 && !value.reference.includes('\0') &&
     isPaymentAmount(value.amount)
   );
 }
@@ -145,7 +147,9 @@ export class FakePaymentProvider implements PaymentProvider {
       throw new Error('Expected positive safe integer cents and a currency code');
 
     return runOnce(this.refunds, idempotencyKey, [reference, amount.cents, amount.currency], () => {
-      this.debitHold(reference, amount);
+      // The outbox supplies a verified charge. An unmatched refund never debits a checkout hold.
+      if (!idempotencyKey.startsWith('refund-unmatched:')) this.debitHold(reference, amount);
+      else if (!isNonEmptyString(reference)) throw new Error('A charge reference is required');
       return { id: `refund-${this.refunds.size + 1}` };
     });
   }
