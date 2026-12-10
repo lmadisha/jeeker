@@ -15,6 +15,10 @@ class GcsStorageAdapter implements StorageAdapter {
     });
   }
 
+  async delete(path: string) {
+    await this.bucket.file(path).delete({ ignoreNotFound: true });
+  }
+
   async signedReadUrl(path: string, ttlSeconds: number) {
     const [url] = await this.bucket.file(path).getSignedUrl({
       version: 'v4',

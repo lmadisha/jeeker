@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
-import { feeCents, type Booking, type BookingListItem, type HireApplicationResponse } from '@jeeker/shared';
+import { AUTO_RELEASE_HOURS, feeCents, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem, type HireApplicationResponse } from '@jeeker/shared';
 
 import {
   bookingReadAmounts,
   unpaidBooking,
   type BookingRecord,
   type BookingRepository,
+  type CompletionError,
   type HireApplication,
   type HireResult,
+  type ProofUpload,
+  type StoredProofPhoto,
 } from './booking.repository';
 
 interface StoredBooking {
@@ -20,6 +23,8 @@ interface StoredBooking {
 }
 
 export class InMemoryBookingRepository implements BookingRepository {
+  private readonly photos = new Map<string, StoredProofPhoto[]>();
+  private readonly completion = new Map<string, Pick<Booking, 'marked_done_at' | 'auto_release_at'>>();
   readonly bookings = new Map<string, StoredBooking>();
 
   constructor(private readonly applications: HireApplication[]) {}
@@ -45,13 +50,51 @@ export class InMemoryBookingRepository implements BookingRepository {
     return {
       clientId,
       workerId,
+      photos: [...(this.photos.get(id) ?? [])],
       booking: {
         ...fields,
+        marked_done_at: null,
+        auto_release_at: null,
+        ...this.completion.get(id),
+        proof_photos: [],
         ...bookingReadAmounts(role, fee_cents, total_cents),
         job: { ...job, address: showAddress ? job.address : null },
         other_party: { id: role === 'client' ? workerId : clientId, first_name },
       },
     };
+  }
+
+  async markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'> {
+    const record = this.forUser(id, userId);
+    if (!record || record.row.workerId !== userId || record.row.booking.status !== 'funded')
+      return 'invalid_state';
+    const now = Date.now();
+    record.row.booking.status = 'marked_done';
+    this.completion.set(id, {
+      marked_done_at: new Date(now).toISOString(),
+      auto_release_at: new Date(now + AUTO_RELEASE_HOURS * 60 * 60 * 1000).toISOString(),
+    });
+    return { id };
+  }
+
+  async checkProofUpload(userId: string, id: string): Promise<CompletionError | null> {
+    const record = this.forUser(id, userId);
+    if (!record) return 'not_found';
+    if (record.row.workerId !== userId) return 'forbidden';
+    if (record.row.booking.status !== 'funded') return 'invalid_state';
+    const count = this.photos.get(id)?.length ?? 0;
+    return count >= PROOF_PHOTO_MAX_COUNT ? 'photo_limit' : null;
+  }
+
+  async addProofPhoto(userId: string, id: string, photo: ProofUpload) {
+    const record = this.forUser(id, userId);
+    if (!record || record.row.workerId !== userId || record.row.booking.status !== 'funded')
+      return 'invalid_state' as const;
+    const photos = this.photos.get(id) ?? [];
+    if (photos.length >= PROOF_PHOTO_MAX_COUNT) return 'photo_limit' as const;
+    const stored = { id: randomUUID(), objectPath: photo.objectPath };
+    this.photos.set(id, [...photos, stored]);
+    return stored;
   }
 
   async list(userId: string): Promise<BookingListItem[]> {

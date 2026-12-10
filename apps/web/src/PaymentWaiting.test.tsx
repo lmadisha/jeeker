@@ -25,6 +25,9 @@ const booking: Booking = {
   currency: 'ZAR',
   expires_at: null,
   funded_at: null,
+  marked_done_at: null,
+  auto_release_at: null,
+  proof_photos: [],
 };
 
 const load = vi.mocked(getBooking);

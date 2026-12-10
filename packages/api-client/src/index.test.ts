@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, listCategories, postJob, resumeCheckout, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
+import { ApiError, getMe, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -168,4 +168,34 @@ test('resumeCheckout sends the token and idempotency key and returns the checkou
   });
   await resumeCheckout(client, 'booking/id');
   expect(seen[1]?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test('booking completion sends keys and proof bytes to the booking routes', async () => {
+  const seen: SeenRequest[] = [];
+  const bytes = new Uint8Array([1, 2, 3]).buffer;
+  const booking = { id: 'booking/id', status: 'marked_done' };
+  const photo = { id: 'photo' };
+  const fetch: FetchLike = async (url, init) => {
+    seen.push({ url, ...init });
+    return { ok: true, status: 200, json: async () => init.body ? photo : { booking } };
+  };
+  const client = { baseUrl: 'http://api', getToken: () => 'session', fetch };
+  expect(await markDone(client, booking.id, 'completion-key')).toEqual(booking);
+  expect(await uploadProofPhoto(client, booking.id, { arrayBuffer: async () => bytes }, 'image/png', 'photo-key')).toEqual(photo);
+  expect(seen).toEqual([
+    { url: 'http://api/v1/bookings/booking%2Fid/mark-done', method: 'POST',
+      headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'completion-key' } },
+    { url: 'http://api/v1/bookings/booking%2Fid/proof-photos', method: 'POST', body: bytes,
+      headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'photo-key', 'Content-Type': 'image/png' } },
+  ]);
+});
+
+test('proof photo upload rejects an oversized file before reading or sending it', async () => {
+  const unexpected = () => { throw new Error('An oversized file must be rejected locally.'); };
+  const options = { baseUrl: 'http://api', getToken: () => 'session', fetch: unexpected };
+  const oversized = { size: 4 * 1024 * 1024 + 1, arrayBuffer: unexpected };
+  await expect(uploadProofPhoto(options, 'booking', oversized, 'image/png')).rejects.toMatchObject({
+    status: 413,
+    code: 'payload_too_large',
+  });
 });

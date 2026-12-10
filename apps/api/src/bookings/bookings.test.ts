@@ -2,12 +2,13 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { FakePaymentProvider } from '@jeeker/payments/testing';
-import type { HireApplicationResponse } from '@jeeker/shared';
+import { PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_READ_TTL_SECONDS, type BookingStatus, type HireApplicationResponse } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import type { UserAccount } from '../accounts/user.repository';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createApiServer } from '../server';
 import { InMemoryBookingRepository } from './booking.repository.fake';
 
@@ -16,6 +17,7 @@ const SECOND = '22222222-2222-4222-8222-222222222222';
 const UNKNOWN = '33333333-3333-4333-8333-333333333333';
 const JOB = '44444444-4444-4444-8444-444444444444';
 const LATER_JOB = '55555555-5555-4555-8555-555555555555';
+const PNG_BYTES = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==', 'base64');
 
 const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id,
@@ -29,7 +31,13 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
 });
 
 interface Body {
-  booking: HireApplicationResponse['booking'];
+  booking: HireApplicationResponse['booking'] & {
+    marked_done_at?: string;
+    auto_release_at?: string;
+    proof_photos?: { id: string; url: string }[];
+  };
+  id?: string;
+  url?: string;
   checkout_url?: string;
   error: { code: string; message: string; details?: Record<string, unknown> };
 }
@@ -53,9 +61,13 @@ const accounts = {
     user('c2'),
     user('w1', { types: ['worker'] }),
     user('dual', { types: ['client', 'worker'] }),
+    user('w2', { types: ['worker'] }),
+    user('unverified-worker', { types: ['worker'], idVerified: false }),
     user('c3', { idVerified: false }),
   ]),
-  auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', dual: 'dual', unverified: 'c3' }),
+  auth: new FakeAuthAdapter({
+    client: 'c1', other: 'c2', worker: 'w1', dual: 'dual', stranger: 'w2', unverified: 'c3', trainee: 'unverified-worker',
+  }),
 };
 
 function start(options: Parameters<typeof createApiServer>[0] = {}) {
@@ -95,6 +107,30 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
           ...(body && { 'Content-Type': 'application/json' }),
         },
         ...(body && { body: JSON.stringify(body) }),
+      });
+    },
+    markDone(id: string, { token = 'worker', key = 'mark-done' }: { token?: string; key?: string | null } = {}) {
+      return request(`/v1/bookings/${id}/mark-done`, {
+        method: 'POST',
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...(key !== null && { 'Idempotency-Key': key }),
+        },
+      });
+    },
+    proof(
+      id: string,
+      { token = 'worker', key = 'proof', bytes = PNG_BYTES, type = 'image/png' }:
+        { token?: string; key?: string | null; bytes?: Buffer<ArrayBuffer>; type?: string } = {},
+    ) {
+      return request(`/v1/bookings/${id}/proof-photos`, {
+        method: 'POST',
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...(key !== null && { 'Idempotency-Key': key }),
+          'Content-Type': type,
+        },
+        body: bytes,
       });
     },
     getBooking(id: string, token?: string, key?: string) {
@@ -316,6 +352,9 @@ test.each(['client', 'worker'])(
       booking: {
         ...booking,
         ...(token === 'client' && { fee_cents, total_cents }),
+        marked_done_at: null,
+        auto_release_at: null,
+        proof_photos: [],
         role: token,
         job: { ...application.job, address: null },
         other_party:
@@ -621,4 +660,278 @@ test('checkout reuses the hire session with stored amounts and replays the same 
   // The fake rejects a second hold for this reference. It returns the original checkout object.
   expect(await checkout.mock.results[1]!.value).toBe(await checkout.mock.results[0]!.value);
   expect(bookings.bookings).toEqual(before);
+});
+
+async function completionSetup({
+  startsAt = '2026-01-01T08:00:00.000Z',
+  status = 'funded',
+}: {
+  startsAt?: string;
+  status?: BookingStatus;
+} = {}) {
+  const bookings = new InMemoryBookingRepository([
+    { ...application, clientId: 'dual', startsAt, job: { ...application.job, starts_at: startsAt } },
+  ]);
+  const hired = await bookings.hire('dual', FIRST);
+  if (typeof hired === 'string') throw new Error(hired);
+  bookings.bookings.get(hired.id)!.booking.status = status;
+  const storage = new FakeStorageAdapter();
+  return {
+    id: hired.id,
+    bookings,
+    storage,
+    put: vi.spyOn(storage, 'put'),
+    sign: vi.spyOn(storage, 'signedReadUrl'),
+    ...start({ bookings, storage }),
+  };
+}
+
+test.each(['markDone', 'proof'] as const)(
+  '%s checks the role and account level before looking up a booking',
+  async (operation) => {
+    const fixture = await completionSetup();
+    const read = vi.spyOn(fixture.bookings, operation === 'markDone' ? 'find' : 'checkProofUpload');
+    for (const [token, status, code] of [
+      ['', 401, 'unauthenticated'],
+      ['client', 403, 'permission_denied'],
+      ['trainee', 403, 'permission_denied'],
+    ] as const) {
+      const result = await fixture[operation](fixture.id, { token, key: null });
+      expect(result.status).toBe(status);
+      expect(result.body.error.code).toBe(code);
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(fixture.put).not.toHaveBeenCalled();
+  },
+);
+
+test.each(['markDone', 'proof'] as const)('%s requires a key before accessing booking data', async (operation) => {
+  const fixture = await completionSetup();
+  const read = vi.spyOn(fixture.bookings, operation === 'markDone' ? 'find' : 'checkProofUpload');
+  const result = await fixture[operation](fixture.id, { key: null });
+  expect(result.status).toBe(422);
+  expect(result.body.error).toMatchObject({
+    code: 'validation_failed',
+    details: { field: 'idempotency_key' },
+  });
+  expect(read).not.toHaveBeenCalled();
+  expect(fixture.put).not.toHaveBeenCalled();
+});
+
+test.each(['markDone', 'proof'] as const)(
+  '%s hides booking info from another worker and refuses the visible client',
+  async (operation) => {
+    const fixture = await completionSetup();
+    const [missing, hidden, forbidden] = await Promise.all([
+      fixture[operation](UNKNOWN),
+      fixture[operation](fixture.id, { token: 'stranger' }),
+      fixture[operation](fixture.id, { token: 'dual' }),
+    ]);
+    expect(missing.status).toBe(404);
+    expect(hidden.status).toBe(404);
+    expect(missing.body.error.code).toBe('not_found');
+    expect(hidden.body.error).toEqual(missing.body.error);
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.error.code).toBe('forbidden');
+    expect(fixture.put).not.toHaveBeenCalled();
+  },
+);
+
+test('a future start rejects mark-done with a retryable error', async () => {
+  const fixture = await completionSetup({ startsAt: '2099-01-01T08:00:00.000Z' });
+  const result = await fixture.markDone(fixture.id);
+  expect(result.status).toBe(409);
+  expect(result.body.error).toMatchObject({ code: 'invalid_state', details: { reason: 'not_started' } });
+  const retry = await fixture.markDone(fixture.id);
+  expect(retry.status).toBe(409);
+  expect(retry.headers.has('idempotency-replayed')).toBe(false);
+});
+
+test('mark-done refuses a booking awaiting payment, then the same key can succeed after funding', async () => {
+  const fixture = await completionSetup({ status: 'awaiting_payment' });
+  const result = await fixture.markDone(fixture.id);
+  expect(result.status).toBe(409);
+  expect(result.body.error.code).toBe('invalid_state');
+  fixture.bookings.bookings.get(fixture.id)!.booking.status = 'funded';
+  expect((await fixture.markDone(fixture.id)).status).toBe(200);
+});
+
+test('mark-done returns the worker booking and release time, and replays the successful transition', async () => {
+  const { id, markDone, getBooking } = await completionSetup();
+  const [first, replay] = await Promise.all([markDone(id), markDone(id)]);
+  expect([first.status, replay.status]).toEqual([200, 200]);
+  expect([first, replay].filter(({ headers }) => headers.get('idempotency-replayed') === 'true')).toHaveLength(1);
+  expect(replay.body).toEqual(first.body);
+  expect(first.body.booking).toMatchObject({
+    id,
+    status: 'marked_done',
+    role: 'worker',
+    marked_done_at: expect.any(String),
+    auto_release_at: expect.any(String),
+  });
+  const { marked_done_at: markedDoneAt, auto_release_at: autoReleaseAt } = first.body.booking;
+  expect(Date.parse(autoReleaseAt!) - Date.parse(markedDoneAt!)).toBe(48 * 60 * 60 * 1000);
+  expect((await getBooking(id, 'dual')).body.booking).toMatchObject({
+    status: 'marked_done',
+    marked_done_at: markedDoneAt,
+    auto_release_at: autoReleaseAt,
+  });
+  const fresh = await markDone(id, { key: 'fresh' });
+  expect(fresh.status).toBe(409);
+  expect(fresh.body.error.code).toBe('invalid_state');
+});
+
+test('mark-done replay reads the current booking without applying the transition twice', async () => {
+  const { id, bookings, markDone } = await completionSetup();
+  const update = vi.spyOn(bookings, 'markDone');
+  expect((await markDone(id)).status).toBe(200);
+  bookings.bookings.get(id)!.booking.status = 'completed';
+
+  const replay = await markDone(id);
+  expect(replay.status).toBe(200);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  expect(replay.body.booking.status).toBe('completed');
+  expect(update).toHaveBeenCalledTimes(1);
+});
+
+test.each(['rescheduled', 'disputed'] as const)('mark-done reports the current state after a rejected update (%s)', async (change) => {
+  const { id, bookings, markDone } = await completionSetup();
+  const find = bookings.find.bind(bookings);
+  vi.spyOn(bookings, 'markDone').mockImplementationOnce(async () => {
+    if (change === 'disputed') bookings.bookings.get(id)!.booking.status = 'disputed';
+    else vi.spyOn(bookings, 'find').mockImplementationOnce(async (userId, bookingId) => {
+      const record = (await find(userId, bookingId))!;
+      record.booking.job.starts_at = '2099-01-01T08:00:00.000Z';
+      return record;
+    });
+    return 'invalid_state';
+  });
+
+  const result = await markDone(id);
+  expect(result.status).toBe(409);
+  expect(result.body.error).toMatchObject({ code: 'invalid_state' });
+  expect(result.body.error.details?.reason).toBe(change === 'rescheduled' ? 'not_started' : undefined);
+});
+
+test.each(['returned rejection', 'thrown rejection', 'cleanup failure'] as const)(
+  'proof upload attempts cleanup after a failed insert (%s)',
+  async (failure) => {
+    const { id, proof, put, sign, storage, bookings } = await completionSetup();
+    const deleted = vi.spyOn(storage, 'delete');
+    if (failure === 'cleanup failure') deleted.mockRejectedValueOnce(new Error('Cleanup failed'));
+    const insert = vi.spyOn(bookings, 'addProofPhoto');
+    if (failure === 'thrown rejection') insert.mockRejectedValueOnce(new Error('Insert failed'));
+    else insert.mockResolvedValueOnce('invalid_state');
+
+    const result = await proof(id);
+    expect(result.status).toBe(failure === 'thrown rejection' ? 500 : 409);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.invocationCallOrder[0]).toBeLessThan(insert.mock.invocationCallOrder[0]!);
+    expect(deleted).toHaveBeenCalledExactlyOnceWith(put.mock.calls[0]![0]);
+    expect(sign).not.toHaveBeenCalled();
+  },
+);
+
+test('proof upload requires storage while detail reads still work without it', async () => {
+  const { id, bookings } = await completionSetup();
+  const api = start({ bookings });
+  const upload = await api.proof(id);
+  expect(upload.status).toBe(503);
+  expect(upload.body.error.code).toBe('storage_unavailable');
+  const read = await api.getBooking(id, 'worker');
+  expect(read.status).toBe(200);
+  expect(read.body.booking.proof_photos).toEqual([]);
+});
+
+test.each([
+  ['unsupported content', Buffer.from('not an image'), 'image/png', 415, 'unsupported_media_type'],
+  ['mismatched media', PNG_BYTES, 'image/jpeg', 415, 'unsupported_media_type'],
+  ['too much data', Buffer.alloc(PROFILE_PHOTO_MAX_BYTES + 1), 'image/png', 413, 'payload_too_large'],
+] as const)('proof upload rejects %s before writing storage', async (_label, bytes, type, status, code) => {
+  const { id, proof, put } = await completionSetup();
+  const result = await proof(id, { bytes, type });
+  expect(result.status).toBe(status);
+  expect(result.body.error.code).toBe(code);
+  expect(put).not.toHaveBeenCalled();
+});
+
+test.each(['awaiting_payment', 'marked_done', 'completed'] as const)(
+  'proof upload does not store images for %s bookings',
+  async (status) => {
+    const { id, proof, put } = await completionSetup({ status });
+    const result = await proof(id, { bytes: Buffer.from('unread image'), type: 'text/plain' });
+    expect(result.status).toBe(409);
+    expect(result.body.error.code).toBe('invalid_state');
+    expect(put).not.toHaveBeenCalled();
+  },
+);
+
+test('proof upload replays once and both parties can read fresh signed proof links', async () => {
+  const { id, proof, getBooking, put, sign } = await completionSetup();
+  const [upload, replay] = await Promise.all([proof(id), proof(id)]);
+  expect([upload.status, replay.status]).toEqual([201, 201]);
+  expect([upload, replay].filter(({ headers }) => headers.get('idempotency-replayed') === 'true')).toHaveLength(1);
+  expect(typeof upload.body.id).toBe('string');
+  expect(typeof upload.body.url).toBe('string');
+  expect(replay.body.id).toBe(upload.body.id);
+  expect(put).toHaveBeenCalledTimes(1);
+  const [storedPath, storedBytes, type] = put.mock.calls[0]!;
+  expect(storedPath).toMatch(new RegExp(`^bookings/${id}/proof/[a-f0-9-]{36}\\.png$`));
+  expect(storedBytes).toEqual(PNG_BYTES);
+  expect(type).toBe('image/png');
+
+  const changed = await proof(id, { bytes: Buffer.concat([PNG_BYTES, Buffer.from([0])]) });
+  expect(changed.status).toBe(409);
+  expect(changed.body.error.code).toBe('idempotency_conflict');
+
+  expect(sign).toHaveBeenCalledTimes(2);
+  const laterReplay = await proof(id);
+  expect(laterReplay.body.id).toBe(upload.body.id);
+  expect(sign).toHaveBeenCalledTimes(3);
+  expect(put).toHaveBeenCalledTimes(1);
+
+  sign.mockClear();
+  for (const token of ['worker', 'dual']) {
+    const result = await getBooking(id, token);
+    expect(result.status).toBe(200);
+    expect(result.body.booking.proof_photos?.map(({ id: photoId }) => photoId)).toEqual([upload.body.id]);
+    expect(result.body.booking.proof_photos?.every(({ url }) => typeof url === 'string')).toBe(true);
+  }
+  expect(sign.mock.calls).toEqual([
+    [storedPath, PROFILE_PHOTO_READ_TTL_SECONDS],
+    [storedPath, PROFILE_PHOTO_READ_TTL_SECONDS],
+  ]);
+  expect((await getBooking(id, 'stranger')).status).toBe(404);
+  expect(sign).toHaveBeenCalledTimes(2);
+});
+
+test('a sixth proof photo is refused before writing storage', async () => {
+  const { id, proof, put } = await completionSetup();
+  for (let index = 0; index < 5; index += 1) {
+    expect((await proof(id, { key: `proof-${index}` })).status).toBe(201);
+  }
+  const replay = await proof(id, { key: 'proof-0' });
+  expect(replay.status).toBe(201);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  const result = await proof(id, { key: 'sixth', bytes: Buffer.from('unread image'), type: 'text/plain' });
+  expect(result.status).toBe(409);
+  expect(result.body.error).toMatchObject({ code: 'invalid_state', details: { reason: 'photo_limit' } });
+  expect(put).toHaveBeenCalledTimes(5);
+});
+
+test('booking detail stays readable when photo signing is unavailable', async () => {
+  const fixture = await completionSetup();
+  expect((await fixture.proof(fixture.id)).status).toBe(201);
+  fixture.sign.mockRejectedValueOnce(Object.assign(new Error('private object details'), { code: 'EACCES' }));
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const result = await fixture.getBooking(fixture.id, 'dual');
+    expect(result.status).toBe(200);
+    expect(result.body.booking.proof_photos).toEqual([]);
+    expect(warning).toHaveBeenCalledExactlyOnceWith(
+      'Booking proof URL signing failed', fixture.id, 'EACCES',
+    );
+  } finally {
+    warning.mockRestore();
+  }
 });

@@ -1,15 +1,16 @@
 'use client';
 
-import { ApiError, getBooking, getMe, listBookings, resumeCheckout } from '@jeeker/api-client';
-import { size, space, type } from '@jeeker/design-tokens';
-import { bookingCheckoutErrorText, en, errorText } from '@jeeker/i18n';
+import { ApiError, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto } from '@jeeker/api-client';
+import { radius, size, space, type } from '@jeeker/design-tokens';
+import { bookingCheckoutErrorText, bookingCompletionErrorText, en, errorText } from '@jeeker/i18n';
 import {
-  bookingGroup, formatJobStart, formatMoney, type Booking, type BookingGroup,
+  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney,
+  PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -19,7 +20,116 @@ const t = en.bookings;
 const groups: BookingGroup[] = ['upcoming', 'to_confirm', 'completed', 'disputed'];
 const roles: BookingRole[] = ['worker', 'client'];
 
-function BookingDetail({ booking, token }: { booking: Booking; token: string }) {
+function ProofPhotos({ photos }: { photos: BookingProofPhoto[] }) {
+  if (photos.length === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: space[2] }}>
+      {photos.map(({ id, url }, index) => (
+        // Signed URLs are used directly so the web image optimiser never receives them.
+        <img key={id} src={url} alt={t.proofPhoto.replace('{number}', String(index + 1))}
+          referrerPolicy="no-referrer" style={{
+            width: space[16], height: space[16], borderRadius: radius.sm, objectFit: 'cover',
+          }} />
+      ))}
+    </div>
+  );
+}
+
+type MarkDoneProps = {
+  booking: Booking;
+  token: string;
+  completionKey: string;
+  onBack: () => void;
+  onChange: (booking: Booking) => void;
+  onDone: (booking: Booking) => void;
+};
+
+function MarkDone({ booking, token, completionKey, onBack, onChange, onDone }: MarkDoneProps) {
+  const [busy, setBusy] = useState<'upload' | 'confirm'>();
+  const [error, setError] = useState<string>();
+  const inFlight = useRef(false);
+  const client = { baseUrl: apiBaseUrl, getToken: () => token };
+  const full = booking.proof_photos.length >= PROOF_PHOTO_MAX_COUNT;
+
+  async function run(action: 'upload' | 'confirm', work: () => Promise<void>) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(action);
+    setError(undefined);
+    try {
+      await work();
+    } catch (failure) {
+      const apiError = failure instanceof ApiError ? failure : undefined;
+      setError(bookingCompletionErrorText(apiError?.code ?? 'unknown', apiError?.details?.reason,
+        formatJobStart(booking.job.starts_at), action === 'upload', PROOF_PHOTO_MAX_COUNT));
+    } finally {
+      inFlight.current = false;
+      setBusy(undefined);
+    }
+  }
+
+  function confirm() {
+    return run('confirm', async () => onDone(await markDone(client, booking.id, completionKey)));
+  }
+
+  const inputId = useId();
+  const heading = useRef<HTMLDivElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const [pendingPhoto, setPendingPhoto] = useState<{ file: File; key: string }>();
+
+  function upload(file: File, key: string) {
+    return run('upload', async () => {
+      const photo = await uploadProofPhoto(client, booking.id, file, file.type, key);
+      onChange({ ...booking, proof_photos: [...booking.proof_photos, photo] });
+      setPendingPhoto(undefined);
+    });
+  }
+
+  return (
+    <>
+      <div tabIndex={-1} ref={heading}><Title>{t.markDone}</Title></div>
+      <Body>{t.releaseWindow.replace('{hours}', String(AUTO_RELEASE_HOURS))}</Body>
+      <ProofPhotos photos={booking.proof_photos} />
+      {full ? <Body>{t.photoLimit.replace('{count}', String(PROOF_PHOTO_MAX_COUNT))}</Body> : (
+        <>
+          <Body>{t.proofHint.replace('{count}', String(PROOF_PHOTO_MAX_COUNT))}</Body>
+          <label htmlFor={inputId} style={text(type.label)}>{t.addProof}</label>
+          <input id={inputId} className="jk-btn" type="file" accept="image/jpeg,image/png,image/webp"
+            capture="environment" disabled={!!busy} style={{ ...text(type.button), minHeight: size.touchMin, maxWidth: '100%' }}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (!file || inFlight.current) return;
+              const key = newIdempotencyKey();
+              setPendingPhoto({ file, key });
+              void upload(file, key);
+            }} />
+          {pendingPhoto && error && (
+            <Button quiet label={t.retry} disabled={!!busy} onClick={() => void upload(pendingPhoto.file, pendingPhoto.key)} />
+          )}
+        </>
+      )}
+      {busy === 'upload' && <div role="status"><Body>{t.proofUploading}</Body></div>}
+      {error && <ErrorText>{error}</ErrorText>}
+      <Button label={busy === 'confirm' ? t.confirmingDone : t.confirmDone} disabled={!!busy} onClick={() => void confirm()} />
+      <Button quiet label={t.backToBooking} disabled={!!busy} onClick={onBack} />
+    </>
+  );
+}
+
+function BookingDetail({ booking, token, onChange }: {
+  booking: Booking; token: string; onChange: (booking: Booking) => void;
+}) {
+  const [completing, setCompleting] = useState(false);
+  const [completionKey] = useState(newIdempotencyKey);
+  const [, updateTime] = useState(0);
+  const startsAt = Date.parse(booking.job.starts_at);
+  const started = Date.now() >= startsAt;
+  useEffect(() => {
+    if (started || booking.role !== 'worker' || booking.status !== 'funded') return;
+    const timeout = setTimeout(() => updateTime((tick) => tick + 1), Math.min(startsAt - Date.now(), 2_147_483_647));
+    return () => clearTimeout(timeout);
+  });
   const [sending, setSending] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>();
   const inFlight = useRef(false);
@@ -38,6 +148,13 @@ function BookingDetail({ booking, token }: { booking: Booking; token: string }) 
       inFlight.current = false;
       setSending(false);
     }
+  }
+
+  if (completing && booking.role === 'worker' && booking.status === 'funded') {
+    return <MarkDone booking={booking} token={token} completionKey={completionKey}
+      onBack={() => setCompleting(false)}
+      onChange={onChange}
+      onDone={(updated) => { setCompleting(false); onChange(updated); }} />;
   }
 
   const { job, other_party, currency, role, status } = booking;
@@ -60,6 +177,13 @@ function BookingDetail({ booking, token }: { booking: Booking; token: string }) 
           </div>
         ))}
       </dl>
+      {status === 'marked_done' && booking.auto_release_at && (
+        <div role="status"><Body>{t.releaseAt.replace('{time}', formatJobStart(booking.auto_release_at))}</Body></div>
+      )}
+      <ProofPhotos photos={booking.proof_photos} />
+      {role === 'worker' && status === 'funded' && (started
+        ? <Button label={t.markDone} onClick={() => setCompleting(true)} />
+        : <Body>{t.notStarted.replace('{time}', formatJobStart(job.starts_at))}</Body>)}
       {role === 'client' && status === 'awaiting_payment' && (
         <>
           {checkoutError && <ErrorText>{checkoutError}</ErrorText>}
@@ -188,7 +312,7 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
             : <div role="status"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></div>}
           {retry && <Button label={t.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
         </>
-      ) : 'booking' in result && token ? <BookingDetail booking={result.booking} token={token} />
+      ) : 'booking' in result && token ? <BookingDetail booking={result.booking} token={token} onChange={(booking) => setResult({ booking })} />
         : 'bookings' in result && <BookingList bookings={result.bookings} availableRoles={result.availableRoles} />}
     </Screen>
   );

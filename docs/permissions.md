@@ -58,7 +58,7 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 | `applications.create` | Apply for a job with an optional note. AI drafting is deferred to FR-25 | No | No | No | Yes | Yes |
 | `applications.withdraw` | Withdraw an application | No | No | No | Own | Own |
 | `payout_account.manage` | Register a payout account | No | No | No | Own | Own |
-| `bookings.mark_done` | Mark a job done | No | No | No | Own | Own |
+| `bookings.mark_done` | Mark a job done or upload proof photos while funded | No | No | No | Own | Own |
 | `payouts.receive` | Receive a payout | No | No | No | No | Own |
 | `jobs.post` | Post, edit and cancel a job | No | Own | No | No | No |
 | `applicants.review` | See applicants on own jobs, including profile photos when available. Ranking, shortlist and reject are planned | No | Own | No | No | No |
@@ -122,8 +122,12 @@ The API and database enforce permissions. The app mirrors them.
 | Database | The API uses transaction-local actor context. Grants and row-level security enforce core row ownership and visibility, with guards on protected account fields, derived statistics, booking and application transitions, job moderation and booked prices, and ledger mutation. |
 | App      | Web and mobile both hide what the user may not do, using the list from `GET /v1/me`. This is a convenience and is never trusted                                                                                                                                                 |
 
+The verified worker on the booking uses `bookings.mark_done` to upload proof
+photos while funded and to mark the job done after it starts. Both booking
+parties can read proof through `bookings.view`.
+
 `admin.cases.view` covers jobs and bookings. `admin.ledger.view` covers ledger
-entries. Verified webhook handlers and scheduled tasks connect as the
+entries. Verified webhook handlers connect as the
 `jeeker_system` database role for funding and ledger writes. The webhook may
 set the job status to `filled` and the selected application status to `hired`.
 The system role has a column-level update grant on `jobs.status`, and its policy allows only `open` to `filled`. The API

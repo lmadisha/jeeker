@@ -1,13 +1,16 @@
-import { feeCents, type Booking, type BookingListItem } from '@jeeker/shared';
+import { feeCents, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem } from '@jeeker/shared';
 
-import { DbError, type Db } from '../db';
+import { DbError, type Db, type Tx } from '../db';
 import {
   bookingReadAmounts,
   unpaidBooking,
   type BookingRecord,
   type BookingRepository,
+  type CompletionError,
   type HireApplication,
   type HireResult,
+  type ProofUpload,
+  type StoredProofPhoto,
 } from './booking.repository';
 
 type ApplicationRow = Omit<HireApplication, 'priceCents'> & { priceCents: string };
@@ -27,6 +30,8 @@ type BookingRow = BookingListRow & Pick<Booking, 'job_id'> & {
   address: string | null;
   expires_at: Date | null;
   funded_at: Date | null;
+  marked_done_at: Date | null;
+  auto_release_at: Date | null;
 };
 
 const listColumns = `b.id, b.client_id, b.worker_id, b.status, b.price_cents, b.fee_cents, b.currency,
@@ -55,32 +60,99 @@ function toListItem(row: BookingListRow, userId: string): BookingListItem {
 export class PostgresBookingRepository implements BookingRepository {
   constructor(private readonly db: Db) {}
 
-  async find(userId: string, id: string): Promise<BookingRecord | null> {
-    return this.db.asUser(userId, async (tx) => {
-      const { rows: [row] } = await tx.query<BookingRow>(
-        `select ${listColumns}, b.job_id, b.expires_at, b.funded_at, j.area,
-                case when b.status in ('funded','marked_done','completed','disputed') then j.address end as address
-           ${bookingSource} and b.id = $2`,
-        [userId, id],
-      );
-      if (!row) return null;
-      const item = toListItem(row, userId);
-      return {
-        clientId: row.client_id,
-        workerId: row.worker_id,
-        booking: {
-          ...item,
-          job_id: row.job_id,
-          expires_at: row.expires_at?.toISOString() ?? null,
-          funded_at: row.funded_at?.toISOString() ?? null,
-          job: { ...item.job, area: row.area, address: row.address },
-          other_party: {
-            ...item.other_party,
-            id: item.role === 'client' ? row.worker_id : row.client_id,
-          },
+  find(userId: string, id: string): Promise<BookingRecord | null> {
+    return this.db.asUser(userId, (tx) => this.read(tx, userId, id));
+  }
+
+  private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
+    const { rows: [row] } = await tx.query<BookingRow>(
+      `select ${listColumns}, b.job_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area,
+              case when b.status in ('funded','marked_done','completed','disputed') then j.address end as address
+         ${bookingSource} and b.id = $2`,
+      [userId, id],
+    );
+    if (!row) return null;
+    const { rows: photos } = await tx.query<StoredProofPhoto>(
+      `select id, object_path as "objectPath" from public.booking_proof_photos
+       where booking_id = $1 order by created_at, id`,
+      [id],
+    );
+    const item = toListItem(row, userId);
+    return {
+      clientId: row.client_id,
+      workerId: row.worker_id,
+      photos,
+      booking: {
+        ...item,
+        job_id: row.job_id,
+        expires_at: row.expires_at?.toISOString() ?? null,
+        funded_at: row.funded_at?.toISOString() ?? null,
+        marked_done_at: row.marked_done_at?.toISOString() ?? null,
+        auto_release_at: row.auto_release_at?.toISOString() ?? null,
+        proof_photos: [],
+        job: { ...item.job, area: row.area, address: row.address },
+        other_party: {
+          ...item.other_party,
+          id: item.role === 'client' ? row.worker_id : row.client_id,
         },
-      };
+      },
+    };
+  }
+
+  async markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'> {
+    try {
+      return await this.db.asUser(userId, async (tx) => {
+        const { rows: [updated] } = await tx.query<{ id: string }>(
+          `update public.bookings set status = 'marked_done', marked_done_at = now()
+           where id = $1 and worker_id = $2 and status = 'funded' returning id`,
+          [id, userId],
+        );
+        return updated ?? 'invalid_state';
+      });
+    } catch (error) {
+      if (error instanceof DbError && (error.code === '42501' || error.code === '40001'))
+        return 'invalid_state';
+      throw error;
+    }
+  }
+
+  checkProofUpload(userId: string, id: string): Promise<CompletionError | null> {
+    return this.db.asUser(userId, async (tx) => {
+      const { rows: [booking] } = await tx.query<{
+        worker_id: string;
+        status: Booking['status'];
+        photos_full: boolean;
+      }>(
+        `select b.worker_id, b.status,
+                (select count(*) >= $3 from public.booking_proof_photos p where p.booking_id = b.id) as photos_full
+           from public.bookings b
+          where b.id = $1 and $2 in (b.client_id, b.worker_id)`,
+        [id, userId, PROOF_PHOTO_MAX_COUNT],
+      );
+      if (!booking) return 'not_found';
+      if (booking.worker_id !== userId) return 'forbidden';
+      if (booking.status !== 'funded') return 'invalid_state';
+      return booking.photos_full ? 'photo_limit' : null;
     });
+  }
+
+  async addProofPhoto(userId: string, id: string, photo: ProofUpload) {
+    try {
+      return await this.db.asUser(userId, async (tx) => {
+        const { rows: [stored] } = await tx.query<StoredProofPhoto>(
+          `insert into public.booking_proof_photos (booking_id, uploaded_by, object_path, content_type, size_bytes)
+           values ($1, $2, $3, $4, $5) returning id, object_path as "objectPath"`,
+          [id, userId, photo.objectPath, photo.contentType, photo.sizeBytes],
+        );
+        return stored!;
+      });
+    } catch (error) {
+      if (error instanceof DbError) {
+        if (error.constraint === 'booking_proof_photos_limit') return 'photo_limit';
+        if (error.code === '42501' || error.code === '40001') return 'invalid_state';
+      }
+      throw error;
+    }
   }
 
   async list(userId: string): Promise<BookingListItem[]> {

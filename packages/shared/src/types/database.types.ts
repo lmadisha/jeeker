@@ -17,6 +17,17 @@ export interface Database {
           "created_at": string;
         };
       };
+      "booking_proof_photos": {
+        Row: {
+          "id": string;
+          "booking_id": string;
+          "uploaded_by": string;
+          "object_path": string;
+          "content_type": string;
+          "size_bytes": number;
+          "created_at": string;
+        };
+      };
       "bookings": {
         Row: {
           "id": string;
@@ -81,6 +92,7 @@ export interface Database {
         Row: {
           "id": boolean;
           "fee_rate_bps": number;
+          "auto_release_hours": number;
         };
       };
       "offerings": {

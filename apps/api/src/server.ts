@@ -135,7 +135,7 @@ export function createApiHandler({
   });
   const bookingRoutes = createBookingRoutes({
     accounts: service,
-    bookings: new BookingService(bookings, paymentProvider, allowedOrigin),
+    bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now),
   });
   const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
   return (request: IncomingMessage, response: ServerResponse) => {
@@ -245,6 +245,22 @@ export function createApiHandler({
       void bookingRoutes.checkout(request, response, checkoutId).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not resume checkout.');
+      });
+      return;
+    }
+
+    const completion = path?.match(/^\/v1\/bookings\/([^/]+)\/(mark-done|proof-photos)$/);
+    if (completion) {
+      response.setHeader('Cache-Control', 'no-store');
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        sendError(response, 405, 'method_not_allowed', 'Use POST to update booking completion.');
+        return;
+      }
+      const handler = completion[2] === 'mark-done' ? bookingRoutes.markDone : bookingRoutes.proofPhoto;
+      void handler(request, response, completion[1]!).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not update booking completion.');
       });
       return;
     }

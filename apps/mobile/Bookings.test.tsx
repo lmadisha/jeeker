@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, getBooking, getMe, listBookings, resumeCheckout } from '@jeeker/api-client';
+import { ApiError, getBooking, getMe, listBookings, markDone, resumeCheckout } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { openBrowserAsync } from 'expo-web-browser';
@@ -28,6 +28,7 @@ vi.mock('@jeeker/api-client', async (load) => {
     getMe: vi.fn(),
     listBookings: vi.fn(),
     resumeCheckout: vi.fn(),
+    markDone: vi.fn(),
   };
 });
 vi.mock('expo-router', () => ({
@@ -35,6 +36,8 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'booking-id' }),
   useRouter: () => ({ push }),
 }));
+vi.mock('expo-image-picker', () => ({}));
+vi.mock('./src/compressPhoto', () => ({ compressPhoto: vi.fn() }));
 vi.mock('expo-web-browser', () => ({
   openBrowserAsync: vi.fn(),
   WebBrowserResultType: { OPENED: 'opened' },
@@ -46,6 +49,7 @@ vi.mock('react-native', () => ({
     children: ReactNode; onPress: () => void; accessibilityState?: { selected?: boolean };
   }) => <button onClick={onPress} aria-pressed={accessibilityState?.selected}>{children}</button>,
   ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Image: 'img',
   Text: 'span',
   View: 'div',
 }));
@@ -72,6 +76,9 @@ const booking: Booking = {
   currency: 'ZAR',
   expires_at: null,
   funded_at: null,
+  marked_done_at: null,
+  auto_release_at: null,
+  proof_photos: [],
   job: { title: 'Set up chairs', starts_at: '2026-12-10T10:00:00Z', area: null, address: null },
   other_party: { id: 'worker-id', first_name: 'Lebo' },
 };
@@ -171,5 +178,24 @@ test('Android S-11 waits for the app to regain focus after opening checkout', as
       pathname: '/bookings/[id]/payment', params: { id: booking.id },
     });
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('W-08 shows offline feedback, then returns to S-11 after confirmation', async () => {
+  const funded = {
+    ...booking, role: 'worker', status: 'funded', fee_cents: undefined, total_cents: undefined,
+    job: { ...booking.job, starts_at: '2020-12-10T10:00:00Z' },
+  } as const;
+  vi.mocked(getBooking).mockResolvedValue(funded);
+  vi.mocked(markDone)
+    .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
+    .mockResolvedValue({ ...funded, status: 'marked_done', auto_release_at: '2020-12-12T12:00:00Z' });
+  await render(<BookingDetailPage />, async (container) => {
+    await act(async () => button(container, 'Mark job done').click());
+    await act(async () => button(container, 'Confirm').click());
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('You look offline');
+    await act(async () => button(container, 'Confirm').click());
+    expect(container.textContent).toContain('Marked done');
+    expect(container.textContent).toContain('Payment releases on');
   });
 });

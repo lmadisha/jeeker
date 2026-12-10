@@ -13,7 +13,7 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     ['expo-location', { locationWhenInUsePermission: 'Jeeker uses your location to fill in where a job is.' }],
-    ['expo-image-picker', { photosPermission: messages.details.photoPermissionUsage, cameraPermission: false, microphonePermission: false }],
+    ['expo-image-picker', { photosPermission: messages.details.photoPermissionUsage, cameraPermission: messages.bookings.cameraUsage, microphonePermission: false }],
     [
       'expo-splash-screen',
       {

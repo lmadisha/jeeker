@@ -1,10 +1,11 @@
-import { PAYMENT_WAIT, paymentWaitState } from '@jeeker/shared';
+import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
   Booking,
   BookingCheckoutResponse,
   BookingDetailResponse,
   BookingListResponse,
+  BookingProofPhoto,
   Category,
   HireApplicationResponse,
   HirePreview,
@@ -24,7 +25,7 @@ import type {
 } from '@jeeker/shared';
 
 // The browser's File/Blob shape, without making the shared client depend on DOM types.
-type PhotoBody = ArrayBuffer | { arrayBuffer(): Promise<ArrayBuffer> };
+type PhotoBody = ArrayBuffer | { size?: number; arrayBuffer(): Promise<ArrayBuffer> };
 
 /** The slice of `fetch` the client uses, so it runs on a phone, in a browser and in tests. */
 export type FetchLike = (
@@ -275,6 +276,38 @@ export async function resumeCheckout(
       ...(token && { Authorization: `Bearer ${token}` }),
       'Idempotency-Key': idempotencyKey,
     },
+  );
+}
+
+export async function markDone(
+  options: ClientOptions, id: string, idempotencyKey = newIdempotencyKey(),
+): Promise<Booking> {
+  const token = await options.getToken();
+  const { booking } = await call<BookingDetailResponse>(
+    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/mark-done`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+  );
+  return booking;
+}
+
+export async function uploadProofPhoto(
+  options: ClientOptions, id: string, photo: PhotoBody, contentType: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<BookingProofPhoto> {
+  const tooLarge = () => new ApiError(413, 'payload_too_large', 'The proof photo exceeds the size limit.');
+  if ('size' in photo && photo.size !== undefined && photo.size > PROFILE_PHOTO_MAX_BYTES)
+    throw tooLarge();
+  const bytes = 'arrayBuffer' in photo ? await photo.arrayBuffer() : photo;
+  if (bytes.byteLength > PROFILE_PHOTO_MAX_BYTES) throw tooLarge();
+  const token = await options.getToken();
+  return call<BookingProofPhoto>(
+    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/proof-photos`,
+    {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      'Content-Type': contentType,
+      'Idempotency-Key': idempotencyKey,
+    },
+    undefined, bytes,
   );
 }
 

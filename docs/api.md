@@ -232,7 +232,8 @@ These endpoints read bookings and move them through their states. Only a verifie
 | `GET /v1/bookings/{id}`                    | Client or worker | Returns one booking, its job and the other party's first name                                       | FR-14, FR-15 |
 | `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                          | FR-17        |
 | `POST /v1/bookings/{id}/cancel`            | Client or worker | Cancels a funded booking and applies the policy                                                      | FR-17        |
-| `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done, with optional photos, and starts the release timer                               | FR-15        |
+| `POST /v1/bookings/{id}/proof-photos`     | Worker           | Adds an optional proof photo to a funded booking                                                     | FR-15        |
+| `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done and records the release deadline                               | FR-15        |
 | `POST /v1/bookings/{id}/confirm`           | Client           | Confirms the job and releases the payout                                                             | FR-15        |
 | `POST /v1/bookings/{id}/dispute`           | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout                                | FR-18        |
 | `POST /v1/bookings/{id}/review`            | Client or worker | Submits stars and a comment, hidden until both sides have reviewed                                   | FR-19        |
@@ -322,7 +323,59 @@ The API returns the address only for `funded`, `marked_done`, `completed` and
 other case, `address` is null. Contact details are tracked in #113. If the job is
 hidden by row-level security, `title` and `area` are null and `starts_at` is the
 original start recorded on the booking. `starts_at` is an ISO timestamp.
-`funded_at` and `expires_at` are ISO timestamps or null.
+`funded_at`, `expires_at`, `marked_done_at` and `auto_release_at` are ISO
+timestamps or null. `proof_photos` contains `{ id, url }` entries for either
+booking party. URLs are freshly signed for ten minutes. The list is empty
+when there are no photos or storage is unavailable.
+
+### Mark a booking done
+
+`POST /v1/bookings/{id}/mark-done` takes an empty body and requires an
+`Idempotency-Key`. The verified worker on the booking can mark it done
+from `funded` once the job has started. Returns `200 { booking }` in the
+same shape as the detail read. PostgreSQL sets the deadline from its own
+transaction timestamp and the configured 48-hour window. A successful
+request can be replayed on the same API process. Replay reads the booking
+again and returns its current state with `200`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The session is missing or invalid |
+| 403 | `permission_denied` | The account lacks `bookings.mark_done` at level 2 |
+| 403 | `forbidden` | A visible booking belongs to another worker |
+| 404 | `not_found` | The ID is invalid, missing or hidden |
+| 405 | `method_not_allowed` | The method is other than POST |
+| 409 | `invalid_state` | The booking is no longer funded, or the job has not started (`details.reason: "not_started"`) |
+| 409 | `idempotency_conflict` | The key is in use for a different mark-done request |
+| 422 | `validation_failed` | The key is missing or invalid (`details.field: "idempotency_key"`) |
+| 500 | `internal_error` | An unexpected error occurred |
+| 503 | `bookings_unavailable`, `users_unavailable` | The booking or account store is unavailable |
+
+### Upload a booking proof photo
+
+`POST /v1/bookings/{id}/proof-photos` takes one raw JPEG, PNG or WebP image
+with the matching `Content-Type`. Send an `Idempotency-Key` for each image and
+reuse it when retrying the same bytes. A verified worker may add up to five
+photos to their funded booking. Returns `201 { id, url }` with a ten-minute
+signed read URL. Same-process replay returns the existing photo ID and signs
+a fresh URL. For new uploads, the API checks the worker, funded status and
+photo count before reading the image. The database verifies those conditions
+again on insert. Both completion endpoints send `Cache-Control: no-store`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The session is missing or invalid |
+| 403 | `permission_denied` | The account lacks `bookings.mark_done` at level 2 |
+| 403 | `forbidden` | A visible booking belongs to another worker |
+| 404 | `not_found` | The ID is invalid, missing or hidden |
+| 405 | `method_not_allowed` | The method is other than POST |
+| 409 | `invalid_state` | The booking is no longer funded, or it has five photos (`details.reason: "photo_limit"`) |
+| 409 | `idempotency_conflict` | The key was used for a different booking or different image bytes |
+| 413 | `payload_too_large` | The body exceeds 4 MiB |
+| 415 | `unsupported_media_type` | The file signature and declared type do not match an accepted format |
+| 422 | `validation_failed` | The key is missing or invalid (`details.field: "idempotency_key"`) |
+| 500 | `internal_error` | An unexpected error occurred |
+| 503 | `storage_unavailable`, `bookings_unavailable`, `users_unavailable` | The storage adapter or the booking or account store is unavailable |
 
 ### List bookings
 
@@ -541,6 +594,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/bookings/{id}`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}/cancellation-quote`   | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
 | `POST /v1/bookings/{id}/cancel`              | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
+| `POST /v1/bookings/{id}/proof-photos`        | Worker | 2 Verified | `bookings.mark_done` and booking worker assignment |
 | `POST /v1/bookings/{id}/mark-done`           | Worker                                                               | 2 Verified       | `bookings.mark_done`                                                                                                                  |
 | `POST /v1/bookings/{id}/confirm`             | Client                                                               | 2 Verified       | `bookings.confirm`                                                                                                                    |
 | `POST /v1/bookings/{id}/dispute`             | Client or worker                                                     | 2 Verified       | `disputes.raise`                                                                                                                      |

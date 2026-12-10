@@ -1,13 +1,12 @@
 import { ApiError, getMe, newIdempotencyKey, updateDetails, uploadProfilePhoto, type ClientOptions } from '@jeeker/api-client';
 import { radius, size, space } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { MIN_AGE_YEARS, PROFILE_PHOTO_JPEG_QUALITY, PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_MAX_SIDE, type AccountResponse } from '@jeeker/shared';
-import { File } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { launchImageLibraryAsync, type ImagePickerAsset } from 'expo-image-picker';
+import { MIN_AGE_YEARS, PROFILE_PHOTO_MAX_BYTES, type AccountResponse } from '@jeeker/shared';
+import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 
+import { compressPhoto } from './compressPhoto';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
 type Problem = { message: string; field?: string };
@@ -21,32 +20,6 @@ function problemFor(error: unknown): Problem {
       : { message: en.details.invalid, field };
   }
   return { message: en.details.failed };
-}
-
-async function compressPhoto(asset: ImagePickerAsset) {
-  const context = ImageManipulator.manipulate(asset.uri);
-  try {
-    let image = await context.renderAsync().catch(() => null);
-    if (!image) return null;
-    try {
-      const scale = PROFILE_PHOTO_MAX_SIDE / Math.max(image.width, image.height);
-      if (scale < 1) {
-        context.resize({
-          width: Math.max(1, Math.round(image.width * scale)),
-          height: Math.max(1, Math.round(image.height * scale)),
-        });
-        const resized = await context.renderAsync();
-        image.release();
-        image = resized;
-      }
-      const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: PROFILE_PHOTO_JPEG_QUALITY });
-      return new File(saved.uri);
-    } finally {
-      image.release();
-    }
-  } finally {
-    context.release();
-  }
 }
 
 /** S-05 on mobile. Saves the details and optional profile photo independently. */
@@ -80,7 +53,7 @@ export default function BasicDetails({ client, onDone }: { client: ClientOptions
       setUploading(true);
       const asset = selection.assets[0];
       if (!asset) return;
-      const file = await compressPhoto(asset);
+      const file = await compressPhoto(asset.uri);
       if (!file) return setPhotoError(en.details.photoWrongType);
       try {
         if (file.size > PROFILE_PHOTO_MAX_BYTES) return setPhotoError(en.details.photoTooLarge);

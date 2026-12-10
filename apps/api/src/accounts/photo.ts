@@ -1,22 +1,12 @@
-import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { can, PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_READ_TTL_SECONDS, type ProfilePhotoResponse } from '@jeeker/shared';
 
 import { sendError, sendJson } from '../http';
+import { readImage } from '../image-upload';
+import { mutationKey } from '../mutate';
 import { signedIn, type MeDeps } from './routes';
-
-const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-function imageFormat(bytes: Buffer) {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { type: 'image/jpeg', ext: 'jpg' };
-  if (bytes.subarray(0, pngSignature.length).equals(pngSignature)) return { type: 'image/png', ext: 'png' };
-  if (bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP'
-    && ['VP8 ', 'VP8L', 'VP8X'].includes(bytes.toString('latin1', 12, 16))) {
-    return { type: 'image/webp', ext: 'webp' };
-  }
-}
 
 export function createPhotoRoute(deps: MeDeps) {
   // Like job writes, share in-flight work and replays within this API process.
@@ -32,30 +22,15 @@ export function createPhotoRoute(deps: MeDeps) {
         permission: 'account.manage', level_required: 1,
       });
     }
-    const key = request.headers['idempotency-key'];
-    if (typeof key !== 'string' || !key.trim() || key.length > 255) {
+    const key = mutationKey(request);
+    if (!key) {
       return sendError(response, 422, 'validation_failed', 'Send an Idempotency-Key.', { field: 'idempotency_key' });
     }
     if (!storage) return sendError(response, 503, 'storage_unavailable', 'Photo storage is unavailable.');
 
-    const tooLarge = () => {
-      response.setHeader('Connection', 'close');
-      return sendError(response, 413, 'payload_too_large', 'The profile photo exceeds the size limit.');
-    };
-    const chunks: Buffer[] = [];
-    let size = 0;
-    // Preserve the socket long enough to send 413 even when the request is chunked.
-    for await (const chunk of request.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>) {
-      size += chunk.length;
-      if (size > PROFILE_PHOTO_MAX_BYTES) return tooLarge();
-      chunks.push(chunk);
-    }
-    const bytes = Buffer.concat(chunks, size);
-    const format = imageFormat(bytes);
-    const contentType = request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase();
-    if (!format || contentType !== format.type) {
-      return sendError(response, 415, 'unsupported_media_type', 'Send a JPEG, PNG or WebP matching the Content-Type.');
-    }
+    const image = await readImage(request, response, PROFILE_PHOTO_MAX_BYTES, 'The profile photo exceeds the size limit.');
+    if (!image) return;
+    const { bytes, format } = image;
 
     const replayId = JSON.stringify([user.id, key]);
     const fingerprint = createHash('sha256').update(bytes).digest('hex');
