@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(39);
 \ir core_access_fixture.sql
 
 with jobs_to_release as (
@@ -96,6 +96,10 @@ set local role jeeker_readonly;
 select throws_ok('select * from payouts', '42501', null, 'readonly cannot read payout rows');
 reset role;
 
+-- FR-16 (#102): an overdue disputed or cancelled booking is never released by the sweep.
+update bookings set auto_release_at = now() - interval '5 minutes'
+where id in (md5('disputed-job-booking')::uuid, md5('cancelled-release-booking')::uuid);
+
 select ok((select prosecdef from pg_proc where oid = 'public.release_due_bookings()'::regprocedure),
   'the due sweep runs with its owner privileges');
 select 'set local role jeeker_migrator' where exists (select from pg_roles where rolname = 'jeeker_migrator')
@@ -106,6 +110,16 @@ select is((select status::text from bookings where id = md5('poison-release-book
   'marked_done', 'the failed settlement rolls back');
 select is((select status::text from bookings where id = md5('due-release-booking')::uuid), 'completed', 'expired booking releases');
 select is((select status::text from bookings where id = md5('future-release-booking')::uuid), 'marked_done', 'future booking is untouched');
+select is((select status::text from bookings where id = md5('disputed-job-booking')::uuid),
+  'disputed', 'an overdue disputed booking is not released');
+select is((select status::text from bookings where id = md5('cancelled-release-booking')::uuid),
+  'cancelled', 'an overdue cancelled booking is not released');
+select is((select count(*) from ledger_entries
+  where booking_id in (md5('disputed-job-booking')::uuid, md5('cancelled-release-booking')::uuid)
+    and type in ('release', 'fee')), 0::bigint, 'the sweep writes no release or fee for them');
+select is((select count(*) from payouts
+  where booking_id in (md5('disputed-job-booking')::uuid, md5('cancelled-release-booking')::uuid)),
+  0::bigint, 'the sweep queues no payout for them');
 
 set local role jeeker_app;
 select throws_ok(

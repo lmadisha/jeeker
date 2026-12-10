@@ -188,7 +188,7 @@ test('W-08 confirms with no photos and keeps the same key after an offline retry
   vi.mocked(getBooking).mockResolvedValue(funded);
   vi.mocked(markDone)
     .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
-    .mockResolvedValue({ ...funded, status: 'marked_done', auto_release_at: '2020-12-12T12:00:00Z' });
+    .mockResolvedValue({ ...funded, status: 'marked_done', auto_release_at: new Date(Date.now() + 48 * 3600000).toISOString() });
   await render(<BookingDetailPage />, async (container) => {
     await choose(container, 'Mark job done');
     expect(container.textContent).toContain('The client has 48 hours to confirm or raise a problem');
@@ -200,6 +200,7 @@ test('W-08 confirms with no photos and keeps the same key after an offline retry
     expect(vi.mocked(markDone).mock.calls[1]?.[2]).toBe(vi.mocked(markDone).mock.calls[0]?.[2]);
     expect(container.textContent).toContain('Marked done');
     expect(container.textContent).toContain('Payment releases on');
+    expect(container.textContent).toContain('Releases automatically in');
   });
 });
 

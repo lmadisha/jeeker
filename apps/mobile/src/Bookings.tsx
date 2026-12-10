@@ -249,8 +249,8 @@ function BookingDetail({ booking, token, onChange }: {
       )}
       {status === 'marked_done' && booking.auto_release_at && (
         <View accessibilityLiveRegion="polite">
-          <Body>{role === 'client' ? bookingReleaseTime(booking.auto_release_at, Date.now())
-            : t.releaseAt.replace('{time}', formatJobStart(booking.auto_release_at))}</Body>
+          <Body>{bookingReleaseTime(booking.auto_release_at, Date.now())}</Body>
+          {role === 'worker' && <Body>{t.releaseAt.replace('{time}', formatJobStart(booking.auto_release_at))}</Body>}
         </View>
       )}
       <ProofPhotos photos={booking.proof_photos} />
