@@ -11,20 +11,31 @@ const refundReasons = {
 } as const;
 
 type UnmatchedOutcome = keyof typeof refundReasons;
-type FundingResult = UnmatchedOutcome | 'funded' | 'replayed' | 'ignored_charge_failed';
+type FundingResult =
+  | UnmatchedOutcome
+  | 'funded'
+  | 'replayed'
+  | 'ignored_charge_failed'
+  | 'ignored_unrecordable_amount'
+  | 'ignored_event_collision';
 
 async function recordUnmatched(
   tx: Tx,
   event: ProviderEvent,
   outcome: UnmatchedOutcome,
   bookingId?: string,
-): Promise<UnmatchedOutcome> {
+): Promise<UnmatchedOutcome | 'ignored_unrecordable_amount'> {
+  // Store what can be refunded. A malformed amount cannot be refunded, so alarm instead of failing every retry.
+  const currency = event.amount.currency.toUpperCase();
+  if (!Number.isSafeInteger(event.amount.cents) || event.amount.cents <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+    return 'ignored_unrecordable_amount';
+  }
   await tx.query(
     `insert into public.unmatched_charges
        (provider_event_id, reference, booking_id, amount_cents, currency, reason, idempotency_key)
      values ($1, $2, $3, $4, $5, $6, 'refund-unmatched:' || $1)
      on conflict (provider_event_id) do nothing`,
-    [event.id, event.reference, bookingId ?? null, event.amount.cents, event.amount.currency, refundReasons[outcome]],
+    [event.id, event.reference, bookingId ?? null, event.amount.cents, currency, refundReasons[outcome]],
   );
   return outcome;
 }
@@ -113,7 +124,13 @@ export async function fundFromPaymentEvent(
       },
       tx,
     );
-    if (result === 'conflict') return recordUnmatched(tx, event, result, booking.id);
+    if (result === 'conflict') {
+      // This event already holds money on another ledger row. Refunding it by charge id would take back
+      // money the ledger still holds, so alarm for a person instead of refunding (#218 review).
+      const collision = await tx.query('select 1 from public.ledger_entries where provider_event_id = $1', [event.id]);
+      if (collision.rowCount) return 'ignored_event_collision';
+      return recordUnmatched(tx, event, result, booking.id);
+    }
     // A replayed hold on an unfunded booking (written outside this flow) still completes the funding.
 
     await tx.query(

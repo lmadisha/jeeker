@@ -412,6 +412,42 @@ describe.skipIf(!url || !appUrl || !systemUrl)('payment webhook (jeeker_system)'
     }
   });
 
+  test('FR-14: an event id that already funded another booking is alarmed, never refunded', async () => {
+    const first = await seedBooking();
+    expect(await deliver(first.event)).toEqual({ status: 200, body: '' });
+    const second = await seedBooking();
+    const before = await snapshot(second);
+    const event = { ...second.event, id: first.event.id };
+    const alarm = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const refund = vi.spyOn(paymentProvider, 'refund');
+    try {
+      expect(await deliver(event)).toEqual({ status: 200, body: '' });
+      expect(alarm.mock.calls[0]?.[1]).toBe('ignored_event_collision');
+      expect(await snapshot(second)).toEqual(before);
+      expect((await snapshot(first)).booking).toMatchObject({ status: 'funded' });
+      expect(await charges(event)).toEqual([]);
+      expect(refund).not.toHaveBeenCalled();
+    } finally {
+      refund.mockRestore();
+      alarm.mockRestore();
+    }
+  });
+
+  test('FR-14: a hung provider refund times out and backs off', async () => {
+    const event = unknownCharge();
+    await owner.query(
+      `insert into public.unmatched_charges
+         (provider_event_id, reference, amount_cents, currency, reason, idempotency_key)
+       values ($1, $2, 1250, 'ZAR', 'unknown_booking', 'refund-unmatched:' || $1)`,
+      [event.id, event.reference],
+    );
+    const hung = { refund: () => new Promise(() => {}) } as unknown as typeof paymentProvider;
+    await new RefundDispatcher(systemDb, hung, { mode: 'test', timeoutMs: 50 }).dispatch(event.id);
+    expect(await charges(event)).toEqual([
+      expect.objectContaining({ status: 'pending', attempts: 1, last_error: 'refund_provider_error' }),
+    ]);
+  });
+
   test('FR-14: a failed outbox insert returns 500 and a provider retry records the charge', async () => {
     const event = unknownCharge();
     let failInsert = true;

@@ -17,7 +17,7 @@ export class RefundDispatcher {
   constructor(
     private readonly db: SystemDb,
     private readonly provider: PaymentProvider,
-    private readonly options: { mode: 'test' | 'live'; liveEnabled?: boolean },
+    private readonly options: { mode: 'test' | 'live'; liveEnabled?: boolean; timeoutMs?: number },
   ) {}
 
   async dispatch(eventId?: string): Promise<void> {
@@ -50,12 +50,19 @@ export class RefundDispatcher {
       } else {
         try {
           // If the provider succeeds but the commit fails, retry with the same key.
-          const operation = await this.provider.refund({
-            reference: charge.reference,
-            chargeId: charge.provider_event_id,
-            amount: { cents, currency: charge.currency },
-            idempotencyKey: charge.idempotency_key,
-          });
+          // A hung provider call must not hold the row lock and a pooled connection forever.
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const operation = await Promise.race([
+            this.provider.refund({
+              reference: charge.reference,
+              chargeId: charge.provider_event_id,
+              amount: { cents, currency: charge.currency },
+              idempotencyKey: charge.idempotency_key,
+            }),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => reject(new Error('Refund timed out')), this.options.timeoutMs ?? 30_000);
+            }),
+          ]).finally(() => clearTimeout(timer));
           operationId = operation.id;
         } catch {
           errorCode = 'refund_provider_error';
