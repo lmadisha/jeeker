@@ -29,6 +29,12 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
     return watchPaymentWindow(paymentDeadline, () => updateTime((tick) => tick + 1));
   }, [paymentDeadline, paymentClosed]);
 
+  // The local deadline is only a hint: refresh once so a booking funded meanwhile is not shown as cancelled.
+  const closedLocally = paymentClosed && booking?.status === 'awaiting_payment';
+  useEffect(() => {
+    if (closedLocally) setAttempt((previous) => previous + 1);
+  }, [closedLocally]);
+
   useEffect(() => {
     if (!token) return;
     return pollBooking(
@@ -94,7 +100,7 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
       </View>
       {paymentDeadline && !paymentClosed && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
       {error && <ErrorText>{error.message || errorText(error.code)}</ErrorText>}
-      {(error || timedOut) && !paymentClosed && <Button label={timedOut ? t.checkAgain : t.retry} onPress={retry} />}
+      {(error || timedOut || paymentClosed) && <Button label={error && !timedOut && !paymentClosed ? t.retry : t.checkAgain} onPress={retry} />}
       {booking && (status === 'closed' || status === 'confirmed') && (
         <Button
           label={t.backToJob}
