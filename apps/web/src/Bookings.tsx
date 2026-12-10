@@ -1,11 +1,11 @@
 'use client';
 
-import { ApiError, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto } from '@jeeker/api-client';
+import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { bookingCheckoutErrorText, bookingCompletionErrorText, en, errorText } from '@jeeker/i18n';
+import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
   AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney,
-  PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
+  PAYOUT_SWEEP_SECONDS, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
 import Link from 'next/link';
@@ -134,6 +134,43 @@ function BookingDetail({ booking, token, onChange }: {
   const [checkoutError, setCheckoutError] = useState<string>();
   const inFlight = useRef(false);
 
+  const [confirming, setConfirming] = useState(false);
+  const [releaseKey] = useState(newIdempotencyKey);
+  const [releasing, setReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState<string>();
+  const releasingRef = useRef(false);
+  const promptHeading = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (confirming) promptHeading.current?.focus(); }, [confirming]);
+
+  async function releasePayment() {
+    if (releasingRef.current) return;
+    releasingRef.current = true;
+    setReleasing(true);
+    setReleaseError(undefined);
+    const client = { baseUrl: apiBaseUrl, getToken: () => token };
+    try {
+      const updated = await confirmBooking(client, booking.id, releaseKey);
+      setConfirming(false);
+      onChange(updated);
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code
+        : failure instanceof TypeError ? 'network_error' : 'unknown';
+      if (code === 'invalid_state') {
+        // The automatic release may have completed while the prompt was open.
+        const latest = await getBooking(client, booking.id).catch(() => undefined);
+        if (latest && latest.status !== 'marked_done') {
+          setConfirming(false);
+          onChange(latest);
+          return;
+        }
+      }
+      setReleaseError(bookingConfirmErrorText(code));
+    } finally {
+      releasingRef.current = false;
+      setReleasing(false);
+    }
+  }
+
   async function continuePayment() {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -158,6 +195,7 @@ function BookingDetail({ booking, token, onChange }: {
   }
 
   const { job, other_party, currency, role, status } = booking;
+  const paid = role === 'worker' && booking.payout_status === 'sent';
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
   if (role === 'client') amounts.push([t.fee, booking.fee_cents], [t.total, booking.total_cents]);
 
@@ -169,18 +207,34 @@ function BookingDetail({ booking, token, onChange }: {
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
       <Body>{`${t.address}: ${job.address ?? t.addressPending}`}</Body>
-      <dl style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gap: space[2] }}>
-        {amounts.map(([label, cents]) => (
-          <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: space[3] }}>
-            <dt>{label}</dt>
-            <dd style={{ margin: 0 }}>{formatMoney(cents, currency)}</dd>
-          </div>
-        ))}
-      </dl>
+      {paid ? <Body>{t.paid.replace('{amount}', formatMoney(booking.price_cents, currency))}</Body> : (
+        <dl style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gap: space[2] }}>
+          {amounts.map(([label, cents]) => (
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: space[3] }}>
+              <dt>{label}</dt>
+              <dd style={{ margin: 0 }}>{formatMoney(cents, currency)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {status === 'marked_done' && booking.auto_release_at && (
-        <div role="status"><Body>{t.releaseAt.replace('{time}', formatJobStart(booking.auto_release_at))}</Body></div>
+        <Body>{role === 'client' ? bookingReleaseTime(booking.auto_release_at, Date.now())
+          : t.releaseAt.replace('{time}', formatJobStart(booking.auto_release_at))}</Body>
       )}
       <ProofPhotos photos={booking.proof_photos} />
+      {booking.payout_status === 'pending' && <Body>{t.payoutPending}</Body>}
+      {booking.payout_status === 'failed' && <Body>{t.payoutFailed}</Body>}
+      {role === 'client' && status === 'marked_done' && (confirming
+        ? <>
+            <div tabIndex={-1} ref={promptHeading}><Body>{t.releasePrompt.replace('{amount}', formatMoney(booking.price_cents, currency))
+              .replace('{worker}', other_party.first_name || t.workerFallback)}</Body></div>
+            {releaseError && <ErrorText>{releaseError}</ErrorText>}
+            <Button label={releasing ? t.releasingPayment : t.releasePayment}
+              disabled={releasing} onClick={() => void releasePayment()} />
+            <Button quiet label={t.backToBooking} disabled={releasing}
+              onClick={() => { setConfirming(false); setReleaseError(undefined); }} />
+          </>
+        : <Button label={t.confirmDone} onClick={() => setConfirming(true)} />)}
       {role === 'worker' && status === 'funded' && (started
         ? <Button label={t.markDone} onClick={() => setCompleting(true)} />
         : <Body>{t.notStarted.replace('{time}', formatJobStart(job.starts_at))}</Body>)}
@@ -292,6 +346,22 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
     );
     return () => { active = false; };
   }, [id, token, attempt]);
+
+  const displayed = result && 'booking' in result ? result.booking : undefined;
+  const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending';
+  useEffect(() => {
+    if (!id || !token || !refreshPayout) return;
+    let active = true;
+    const timer = setInterval(() => {
+      void getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id).then((booking) => {
+        if (!active) return;
+        setResult((current) => current && 'booking' in current && (
+          current.booking.status === 'marked_done' || current.booking.payout_status === 'pending'
+        ) ? { booking } : current);
+      }).catch(() => {});
+    }, PAYOUT_SWEEP_SECONDS * 1000);
+    return () => { active = false; clearInterval(timer); };
+  }, [id, token, refreshPayout]);
 
   const error = token === null ? 'unauthenticated' : result && 'error' in result ? result.error : undefined;
   const retry = error && !['unauthenticated', 'permission_denied', 'not_found'].includes(error);

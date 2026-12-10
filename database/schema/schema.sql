@@ -1,7 +1,7 @@
 \restrict dbmate
 
--- Dumped from database version 16.4 (Debian 16.4-1.pgdg110+2)
--- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg13+1)
+-- Dumped from database version 16.15 (Debian 16.15-1.pgdg11+2)
+-- Dumped by pg_dump version 16.16
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -173,6 +173,22 @@ CREATE FUNCTION public.booking_auto_release_hours() RETURNS integer
     AS $$
   select auto_release_hours from public.money_config;
 $$;
+
+
+--
+-- Name: booking_payout_status(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.booking_payout_status(booking_id uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $_$
+  select p.status
+  from public.payouts p
+  join public.bookings b on b.id = p.booking_id
+  join public.current_api_actor() a on a.actor_id = b.worker_id and a.is_active
+  where p.booking_id = $1;
+$_$;
 
 
 --
@@ -571,6 +587,69 @@ $$;
 
 
 --
+-- Name: release_booking(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.release_booking(booking_id uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $_$
+declare
+  booking public.bookings%rowtype;
+begin
+  select * into booking from public.bookings where id = $1 for update;
+  if booking.status = 'completed' then
+    return 'already_completed';
+  end if;
+  if booking.status is distinct from 'marked_done' then
+    return 'invalid_state';
+  end if;
+
+  insert into public.ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+  values (booking.id, 'release', booking.price_cents, booking.currency, 'release:' || booking.id);
+  if booking.fee_cents > 0 then
+    insert into public.ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+    values (booking.id, 'fee', booking.fee_cents, booking.currency, 'fee:' || booking.id);
+  end if;
+
+  update public.bookings set status = 'completed' where id = booking.id;
+  insert into public.payouts (booking_id, amount_cents, currency, idempotency_key)
+  values (booking.id, booking.price_cents, booking.currency, 'payout:' || booking.id);
+  perform pg_notify('payouts', booking.id::text);
+  return 'released';
+end
+$_$;
+
+
+--
+-- Name: release_due_bookings(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.release_due_bookings() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  due_id uuid;
+begin
+  for due_id in
+    select id from public.bookings
+    where status = 'marked_done' and auto_release_at <= now()
+    order by auto_release_at, id
+    limit 100
+    for update skip locked
+  loop
+    begin
+      perform public.release_booking(due_id);
+    exception when others then
+      raise warning 'auto-release failed for booking %', due_id;
+    end;
+  end loop;
+end
+$$;
+
+
+--
 -- Name: require_booking_settlement(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -843,6 +922,37 @@ CREATE TABLE public.offerings (
 
 
 --
+-- Name: payouts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payouts (
+    booking_id uuid NOT NULL,
+    amount_cents bigint NOT NULL,
+    currency text NOT NULL,
+    idempotency_key text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    provider_operation_id text,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT payouts_amount_cents_check CHECK ((amount_cents > 0)),
+    CONSTRAINT payouts_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT payouts_check CHECK ((idempotency_key = ('payout:'::text || booking_id))),
+    CONSTRAINT payouts_check1 CHECK (((status = 'sent'::text) = (provider_operation_id IS NOT NULL))),
+    CONSTRAINT payouts_check2 CHECK (
+CASE status
+    WHEN 'sent'::text THEN (last_error IS NULL)
+    WHEN 'failed'::text THEN (last_error IS NOT NULL)
+    ELSE true
+END),
+    CONSTRAINT payouts_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT payouts_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -988,6 +1098,22 @@ ALTER TABLE ONLY public.offerings
 
 
 --
+-- Name: payouts payouts_idempotency_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payouts
+    ADD CONSTRAINT payouts_idempotency_key_key UNIQUE (idempotency_key);
+
+
+--
+-- Name: payouts payouts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payouts
+    ADD CONSTRAINT payouts_pkey PRIMARY KEY (booking_id);
+
+
+--
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1086,6 +1212,13 @@ CREATE UNIQUE INDEX ledger_entries_booking_type_unique ON public.ledger_entries 
 --
 
 CREATE INDEX offerings_location ON public.offerings USING gist (base_location) WHERE is_active;
+
+
+--
+-- Name: payouts_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, created_at, booking_id) WHERE (status = 'pending'::text);
 
 
 --
@@ -1289,6 +1422,14 @@ ALTER TABLE ONLY public.offerings
 
 ALTER TABLE ONLY public.offerings
     ADD CONSTRAINT offerings_worker_id_fkey FOREIGN KEY (worker_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: payouts payouts_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payouts
+    ADD CONSTRAINT payouts_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
 
 
 --
@@ -1550,6 +1691,26 @@ CREATE POLICY offerings_api_update ON public.offerings FOR UPDATE TO jeeker_app 
 
 
 --
+-- Name: payouts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.payouts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: payouts payouts_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY payouts_system_select ON public.payouts FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: payouts payouts_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY payouts_system_update ON public.payouts FOR UPDATE TO jeeker_system USING ((status = 'pending'::text)) WITH CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text])));
+
+
+--
 -- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -1605,4 +1766,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261209121503'),
     ('20261209134128'),
     ('20261209160507'),
-    ('20261210003224');
+    ('20261210003224'),
+    ('20261210100000');

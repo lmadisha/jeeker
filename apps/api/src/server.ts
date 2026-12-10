@@ -16,6 +16,7 @@ import {
   type MeDeps,
 } from './accounts/routes';
 import type { UserRepository } from './accounts/user.repository';
+import { PayoutDispatcher } from './payouts/dispatcher';
 import type { BookingRepository } from './bookings/booking.repository';
 import { BookingService } from './bookings/booking.service';
 import { createBookingRoutes } from './bookings/routes';
@@ -100,6 +101,9 @@ function createPaymentWebhook(
 export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
   systemDb?: SystemDb;
+  payouts?: PayoutDispatcher;
+  /** Direct or session-pooled URL for LISTEN in a long-lived API process. */
+  payoutListenUrl?: string;
   auth?: AuthAdapter;
   storage?: StorageAdapter;
   users?: UserRepository;
@@ -111,9 +115,17 @@ export interface ApiServerOptions {
   now?: () => number;
 }
 
+function createLiveDispatcher(systemDb?: SystemDb, provider?: PaymentProvider) {
+  return systemDb && provider && new PayoutDispatcher(systemDb, provider, {
+    mode: 'live',
+    liveEnabled: process.env.PAYOUTS_LIVE === 'true',
+  });
+}
+
 export function createApiHandler({
   paymentProvider,
   systemDb,
+  payouts = createLiveDispatcher(systemDb, paymentProvider),
   auth,
   storage,
   users,
@@ -135,7 +147,7 @@ export function createApiHandler({
   });
   const bookingRoutes = createBookingRoutes({
     accounts: service,
-    bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now),
+    bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts),
   });
   const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
   return (request: IncomingMessage, response: ServerResponse) => {
@@ -249,7 +261,7 @@ export function createApiHandler({
       return;
     }
 
-    const completion = path?.match(/^\/v1\/bookings\/([^/]+)\/(mark-done|proof-photos)$/);
+    const completion = path?.match(/^\/v1\/bookings\/([^/]+)\/(mark-done|proof-photos|confirm)$/);
     if (completion) {
       response.setHeader('Cache-Control', 'no-store');
       if (request.method !== 'POST') {
@@ -257,7 +269,8 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use POST to update booking completion.');
         return;
       }
-      const handler = completion[2] === 'mark-done' ? bookingRoutes.markDone : bookingRoutes.proofPhoto;
+      const handler = completion[2] === 'confirm' ? bookingRoutes.confirm
+        : completion[2] === 'mark-done' ? bookingRoutes.markDone : bookingRoutes.proofPhoto;
       void handler(request, response, completion[1]!).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not update booking completion.');
@@ -336,5 +349,11 @@ export function createApiHandler({
 }
 
 export function createApiServer(options: ApiServerOptions = {}) {
-  return createServer(createApiHandler(options));
+  const payouts = options.payouts ?? createLiveDispatcher(options.systemDb, options.paymentProvider);
+  const server = createServer(createApiHandler({ ...options, payouts }));
+  const { payoutListenUrl } = options;
+  if (payouts && payoutListenUrl) {
+    server.once('listening', () => server.once('close', payouts.start(payoutListenUrl)));
+  }
+  return server;
 }

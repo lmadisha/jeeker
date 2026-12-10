@@ -70,7 +70,12 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 | `reviews.create` | Review the other person | No | Own | No | Own | Own |
 | `chat.use` | Chat about an application | No | Own | No | Own | Own |
 
-A worker at level 2 can be hired and can mark a job done, but the payout waits until they reach level 3. The app should push a hired worker to add a payout account straight away.
+A worker at level 2 can be hired and can mark a job done. A real payout requires
+level 3. Until payout-account onboarding in #100, test mode uses a fixed fake
+destination. The booking client must pass `bookings.confirm` and own the
+booking before the API settles it as `jeeker_system`. Only the assigned active
+worker can read the payout state through their booking. Provider references
+and payout errors stay behind the system role.
 
 ## Admin permission matrix
 

@@ -8,6 +8,9 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Clients can review proof photos and confirm a job is done. If they wait, the job completes automatically after the release deadline. Workers can see the payout status in Booking detail (#99).
+- Jeeker retries payouts automatically when a provider call fails (#99).
+
 - Once a job starts, the worker can mark it done and add optional proof photos. Both people see the photos and the payment release date in Booking detail (#98). Retrying mark-done shows the latest booking status.
 
 - Continue an unpaid booking from Booking detail. My bookings includes past bookings from roles you have since removed (#97).
@@ -32,6 +35,9 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #99 adds a transactional payout queue and minute-by-minute PostgreSQL release scheduling with daily run-history cleanup. Test payouts use the fake provider while live destinations and TradeSafe transfer confirmation are pending.
+- #99 caps payout attempts at eight and isolates settlement failures within the automatic release sweep.
 
 - #98 adds the mark-done and proof photo endpoints and stores the database-calculated release deadline on the booking. The scheduled release job is tracked in #99.
 

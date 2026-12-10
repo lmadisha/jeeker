@@ -279,6 +279,17 @@ export async function resumeCheckout(
   );
 }
 
+export async function confirmBooking(
+  options: ClientOptions, id: string, idempotencyKey = newIdempotencyKey(),
+): Promise<Booking> {
+  const token = await options.getToken();
+  const { booking } = await call<BookingDetailResponse>(
+    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/confirm`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+  );
+  return booking;
+}
+
 export async function markDone(
   options: ClientOptions, id: string, idempotencyKey = newIdempotencyKey(),
 ): Promise<Booking> {

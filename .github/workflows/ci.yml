@@ -37,24 +37,22 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jeeker_dev
       DBMATE_MIGRATIONS_DIR: database/migrations
       DBMATE_SCHEMA_FILE: database/schema/schema.sql
-    services:
-      db:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: jeeker_dev
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d jeeker_dev"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
+      DBMATE_NO_DUMP_SCHEMA: "true"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Build and start the database
+        run: |
+          docker build -t jeeker-db-ci database/docker
+          docker run -d --name jeeker-db-ci -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=jeeker_dev \
+            jeeker-db-ci
+          for attempt in {1..30}; do
+            if docker exec jeeker-db-ci pg_isready -h 127.0.0.1 -U postgres -d jeeker_dev; then exit 0; fi
+            sleep 2
+          done
+          exit 1
       - name: Install dbmate and select PostgreSQL 16 client tools
         run: |
           cd "$RUNNER_TEMP"
@@ -67,26 +65,13 @@ jobs:
       - name: Apply migrations and check the schema dump
         run: |
           dbmate up
-          # The automatic dump is best effort. Require an explicit dump to succeed.
-          dbmate dump
+          # Keep optional scheduler and test extensions out of the portable snapshot.
+          dbmate dump -- --extension='postgis*' --extension=fuzzystrmatch
           git diff --exit-code -I '^-- Dumped (from database|by pg_dump) version ' -- "$DBMATE_SCHEMA_FILE"
       - name: Roll back and reapply the latest migration
         run: |
           dbmate down
           dbmate up
-      - name: Install pgTAP if needed
-        env:
-          DB_CONTAINER: ${{ job.services.db.id }}
-        run: |
-          docker exec --user root "$DB_CONTAINER" bash -euc '
-            if [[ -f "$(pg_config --sharedir)/extension/pgtap.control" ]]; then
-              exit 0
-            fi
-            # The Bullseye repository used by this PostGIS image has moved to the PGDG archive.
-            sed -i "/bullseye-pgdg/s|https\?://apt.postgresql.org/pub/repos/apt/|https://apt-archive.postgresql.org/pub/repos/apt/|" /etc/apt/sources.list.d/pgdg.list
-            apt-get update
-            apt-get install -y --no-install-recommends postgresql-16-pgtap
-          '
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -96,6 +81,29 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run database policy tests
         run: pnpm test:db
+      - name: Verify the booking release job runs
+        run: |
+          for attempt in {1..15}; do
+            ran=$(psql "$TEST_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "
+              select exists (
+                select from cron.job_run_details r
+                join cron.job j using (jobid)
+                where j.jobname = 'jeeker-auto-release' and r.status = 'succeeded'
+              )")
+            if [ "$ran" = t ]; then exit 0; fi
+            sleep 5
+          done
+          echo 'The booking release cron job did not complete successfully.'
+          exit 1
+      - name: Unschedule booking release before integration tests
+        run: |
+          # pg_cron resolves named jobs under their owner, even for a superuser connection.
+          psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          begin;
+          set local role jeeker_migrator;
+          select cron.unschedule('jeeker-auto-release');
+          commit;
+          SQL
       - name: Seed reference data
         run: pnpm db:seed
       - name: Run repository integration tests

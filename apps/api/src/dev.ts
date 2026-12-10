@@ -15,6 +15,7 @@ import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
+import { PayoutDispatcher } from './payouts/dispatcher';
 import { createApiHandler } from './server';
 
 // Local development entry. Wires the fakes. The bundled entry (index.ts) must never import this file.
@@ -38,8 +39,10 @@ const paymentProvider = new FakePaymentProvider(
     checkoutBaseUrl: `${devOrigin}/dev/checkout`,
   },
 );
+const payouts = systemDb && new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' });
 const api = createApiHandler({
   systemDb,
+  payouts,
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   users: db ? new PostgresUserRepository(db) : fakeUsers,
@@ -162,7 +165,7 @@ async function checkout(request: IncomingMessage, response: ServerResponse, url:
   return sendText(response, 200, 'Payment sent. You can close this window.');
 }
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   const url = URL.parse(request.url ?? '', devOrigin);
   if (!url?.pathname.startsWith('/dev/checkout/')) return api(request, response);
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress ?? '')) {
@@ -172,4 +175,7 @@ createServer((request, response) => {
     if (!response.destroyed) sendText(response, 500, 'Test checkout is unavailable.');
   });
 }).listen(port, '127.0.0.1');
+if (payouts && process.env.SYSTEM_DATABASE_URL) {
+  server.once('close', payouts.start(process.env.SYSTEM_DATABASE_URL));
+}
 console.log(`Dev API on :${port} with fake sign-in and checkout. PIN: ${pin}`);

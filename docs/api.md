@@ -234,9 +234,37 @@ These endpoints read bookings and move them through their states. Only a verifie
 | `POST /v1/bookings/{id}/cancel`            | Client or worker | Cancels a funded booking and applies the policy                                                      | FR-17        |
 | `POST /v1/bookings/{id}/proof-photos`     | Worker           | Adds an optional proof photo to a funded booking                                                     | FR-15        |
 | `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done and records the release deadline                               | FR-15        |
-| `POST /v1/bookings/{id}/confirm`           | Client           | Confirms the job and releases the payout                                                             | FR-15        |
+| `POST /v1/bookings/{id}/confirm`           | Client           | Confirms the job and queues the payout                                                             | FR-15        |
 | `POST /v1/bookings/{id}/dispute`           | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout                                | FR-18        |
 | `POST /v1/bookings/{id}/review`            | Client or worker | Submits stars and a comment, hidden until both sides have reviewed                                   | FR-19        |
+
+**Confirming completion**
+
+`POST /v1/bookings/{id}/confirm` takes no body and requires an
+`Idempotency-Key`. The API checks `bookings.confirm` for a verified client
+before reading the booking under the caller's database permissions. Then it
+checks that the caller is the booking client and that the booking is
+`marked_done`. A successful confirmation returns `200 { "booking": ... }`
+using the S-11 response with `status: "completed"`. It rereads the booking
+on same-process replays. PostgreSQL prevents duplicate settlement across API
+processes. A new request for a completed booking returns `invalid_state`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The session is missing or invalid |
+| 403 | `permission_denied` | The caller lacks `bookings.confirm` at level 2 |
+| 403 | `forbidden` | The caller can see the booking and is not its client |
+| 404 | `not_found` | The booking ID is malformed, missing or hidden |
+| 409 | `invalid_state` | The booking is no longer marked done |
+| 409 | `idempotency_conflict` | The key already identifies a different confirm request |
+| 422 | `validation_failed` | The key is invalid. `details.field` is `idempotency_key` |
+| 503 | `bookings_unavailable` | Booking storage or the system pool is unavailable |
+
+A completed booking can have a payout in progress. The assigned worker's S-11
+response includes `payout_status` when a payout exists. It is `pending`,
+`sent` or `failed`. The API omits the field for the client and omits provider
+references and payout errors for both parties. PostgreSQL runs auto-release
+every minute through pg_cron. [Deployment requirements](environments.md#scheduled-booking-release)
 
 **Hiring on a R1,000 job.** The client pays R1,150 and the worker will receive R1,000.
 
@@ -449,7 +477,6 @@ Six endpoints are for admins and five are called by machines, not people.
 | `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
 | `POST /v1/tasks/expire-unpaid`               | Scheduler, every 5 minutes | Cancels bookings that were never paid                                                           | FR-14       |
-| `POST /v1/tasks/auto-release`                | Scheduler, hourly          | Releases payouts whose timer has run out                                                        | FR-16       |
 | `POST /v1/tasks/close-review-windows`        | Scheduler, daily           | Publishes one-sided reviews                                                                     | FR-19       |
 | `POST /v1/tasks/reconcile`                   | Scheduler, daily           | Compares the ledger with the provider's records and alerts on any difference                    | NFR-06      |
 
@@ -619,11 +646,10 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
 | `POST /v1/tasks/expire-unpaid`               | Scheduler                                                            | Service identity | None                                                                                                                                  |
-| `POST /v1/tasks/auto-release`                | Scheduler                                                            | Service identity | None                                                                                                                                  |
 | `POST /v1/tasks/close-review-windows`        | Scheduler                                                            | Service identity | None                                                                                                                                  |
 | `POST /v1/tasks/reconcile`                   | Scheduler                                                            | Service identity | None                                                                                                                                  |
 
-A super admin passes every admin check. The payout itself has no endpoint: the API sends it once the worker reaches level 3.
+A super admin passes every admin check. The payout dispatcher has no HTTP endpoint. Test payouts use a fake destination. Worker payout-account onboarding is tracked in #100.
 
 ## Errors
 

@@ -135,7 +135,11 @@ PLATFORM_FEE_RATE is 0.15 for now. The client pays the fee on top of the job pri
 
 ## Completion, payout and disputes
 
-A full payout to the worker goes through one function, `releasePayout`, whether the client confirms, the timer runs out or an admin decides. The API uses `jeeker_system` to append the settlement entries and then update the booking status in the same transaction. [Ledger requirements](database.md#money-and-trust)
+Client confirmation and automatic release use the same database transaction to settle a booking and queue the payout. The API dispatcher sends the payout after the transaction commits. [Ledger requirements](database.md#money-and-trust)
+
+For client confirmation, `release_booking` relies on the API's `can()` and
+ownership checks and checks booking state again under lock. A disputed booking
+returns `invalid_state`.
 
 ```
 function markDone(workerId, bookingId, idempotencyKey):
@@ -151,36 +155,50 @@ function markDone(workerId, bookingId, idempotencyKey):
     return booking with optional proof photos already uploaded through the proof endpoint
     // The client sees the booking in To confirm. Push notification is tracked in #115.
 
-function confirmDone(clientId, bookingId):
-    booking = bookings.get(bookingId)
+function confirmDone(clientId, bookingId, idempotencyKey):
+    require can(client, bookings.confirm)
+    require idempotencyKey
+    booking = bookings.getAsUser(clientId, bookingId)
     require booking.clientId == clientId
     require booking.status == MARKED_DONE
-    releasePayout(booking)
-```
+    release_booking(bookingId) using jeeker_system
+    dispatchPayouts(bookingId)
+    return bookings.getAsUser(clientId, bookingId)
 
-```
-function releasePayout(booking):
+function release_booking(bookingId):
     in one database transaction, with the booking locked:
-        require booking.status in [MARKED_DONE, DISPUTED]   // checked again inside the lock
-        ledger.record(newId(), RELEASE, booking.id, booking.price, booking.currency)
-        ledger.record(newId(), FEE, booking.id, booking.fee, booking.currency)
+        return already_completed if booking.status == COMPLETED
+        return invalid_state if booking.status != MARKED_DONE
+        ledger.record(RELEASE, booking.id, booking.price, "release:" + booking.id)
+        if booking.fee > 0:
+            ledger.record(FEE, booking.id, booking.fee, "fee:" + booking.id)
         booking.status = COMPLETED
+        payouts.insertPending(booking.id, booking.price, booking.currency, "payout:" + booking.id)
+        pg_notify("payouts", booking.id)
 
-    await paymentProvider.releasePayout({
-        destination: booking.worker.payoutAccount,
-        amount: { cents: booking.price, currency: booking.currency },
-        reference: booking.id,
-        idempotencyKey: "payout-" + booking.id })
+pg_cron every minute (#99): release_due_bookings()        // FR-16
+    as the function owner, select up to 100 MARKED_DONE bookings with autoReleaseAt <= databaseNow
+    skip locked bookings
+    release each booking separately, warning on a failed settlement and continuing the sweep
 
-    if every booking on the job is COMPLETED:
-        job.status = COMPLETED
-    openReviewWindow(booking)
-    notify(worker, "You have been paid")
+pg_cron daily at 03:00 UTC:
+    remove the scheduler's run details older than seven days
 
-pg_cron every hour (#99): autoRelease()                   // FR-16
-    for each booking where status == MARKED_DONE and autoReleaseAt < now:
-        releasePayout(booking)
+after successful confirm, on LISTEN payouts, and every 60 seconds:
+    dispatchPayouts(optional bookingId)
+        leave live rows pending until live payouts and real destinations are enabled
+        claim pending rows with next_attempt_at <= databaseNow using FOR UPDATE SKIP LOCKED
+        in one transaction per row, hold the lock while calling paymentProvider.releasePayout
+        the provider must honour the same payout:<id> key on every attempt
+        on success record sent and the provider operation ID
+        on provider error increment attempts and record payout_provider_error
+        at PAYOUT_MAX_ATTEMPTS (8), record failed
+        otherwise keep pending and set next_attempt_at to databaseNow + min(1 minute * 2^(attempts - 1), 1 hour)
+        sent and failed are terminal
 ```
+
+Job-level completion, review windows and worker payout notifications belong to
+their follow-up workflows.
 
 ```
 function raiseDispute(userId, bookingId, reason, evidence):
@@ -194,7 +212,7 @@ function raiseDispute(userId, bookingId, reason, evidence):
 function resolveDispute(adminId, disputeId, decision): // RELEASE, REFUND or SPLIT
     require can(users.get(adminId), "admin.disputes.resolve", dispute)
     booking = disputes.get(disputeId).booking
-    if decision.type == RELEASE: releasePayout(booking)
+    if decision.type == RELEASE: settleDisputedBooking(booking) // future dispute workflow
     if decision.type in [REFUND, SPLIT]:
         in one system database transaction, with the booking locked:
             if decision.type == REFUND:

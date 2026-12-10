@@ -35,6 +35,32 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.
 
+## Scheduled booking release
+
+Enable the hosted provider's pg_cron flag and preload `pg_cron` in
+`shared_preload_libraries`. Set `cron.database_name` to the target database
+and configure `cron.timezone` as UTC. Restart as the provider requires. As a
+database admin, run `create extension pg_cron` in the app database and apply
+the cron schema and run-history grants from `database/roles/roles.sql` before
+applying #99. If the migration skipped scheduling, run its two `cron.schedule`
+calls as the migrator once the extension and grants are in place. Some hosts
+may disallow `cron.use_background_workers`. Use the provider's supported
+execution mode. Confirm both jobs are active, inspect the first successful
+runs, and alert on failed runs in `cron.job_run_details`.
+[pg_cron setup and configuration](https://github.com/citusdata/pg_cron#setting-up-pg_cron)
+
+Use one fake-provider API process per local test database. Its checkout balances
+and provider operations are in memory, so run the database-backed integration
+suite with the walkthrough API stopped.
+
+The payout dispatcher uses a long-lived API process and a direct or
+session-pooled `SYSTEM_DATABASE_URL` connection for PostgreSQL `LISTEN`.
+A request-scoped Vercel function can settle a client confirmation, but
+automatic provider dispatch requires a separate long-lived process. The
+deployed TradeSafe adapter and transfer-confirmation webhook are tracked in
+#225. Keep `PAYOUTS_LIVE` unset for now. Even with `PAYOUTS_LIVE=true`, the
+dispatcher leaves live rows pending until #100 provides real destinations.
+
 ## Local and CI
 
 `pnpm --filter api dev` reads `DATABASE_URL`: set it to the `jeeker_app` login of the local database to use PostgreSQL with the fake sign-in. The repository integration tests (`pnpm test apps/api/src/repositories`) run only when `TEST_APP_DATABASE_URL` is set to that same login; each test rolls back. The CI `Database checks` job sets it after the migrations.

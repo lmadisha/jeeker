@@ -32,6 +32,7 @@ type BookingRow = BookingListRow & Pick<Booking, 'job_id'> & {
   funded_at: Date | null;
   marked_done_at: Date | null;
   auto_release_at: Date | null;
+  payout_status: Booking['payout_status'] | null;
 };
 
 const listColumns = `b.id, b.client_id, b.worker_id, b.status, b.price_cents, b.fee_cents, b.currency,
@@ -67,6 +68,7 @@ export class PostgresBookingRepository implements BookingRepository {
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
     const { rows: [row] } = await tx.query<BookingRow>(
       `select ${listColumns}, b.job_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area,
+              case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status,
               case when b.status in ('funded','marked_done','completed','disputed') then j.address end as address
          ${bookingSource} and b.id = $2`,
       [userId, id],
@@ -90,6 +92,7 @@ export class PostgresBookingRepository implements BookingRepository {
         marked_done_at: row.marked_done_at?.toISOString() ?? null,
         auto_release_at: row.auto_release_at?.toISOString() ?? null,
         proof_photos: [],
+        ...(row.payout_status && { payout_status: row.payout_status }),
         job: { ...item.job, area: row.area, address: row.address },
         other_party: {
           ...item.other_party,

@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, getBooking, getMe, listBookings, markDone, resumeCheckout } from '@jeeker/api-client';
+import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, resumeCheckout } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { openBrowserAsync } from 'expo-web-browser';
@@ -24,6 +24,7 @@ vi.mock('@jeeker/api-client', async (load) => {
   const actual = await load<typeof import('@jeeker/api-client')>();
   return {
     ...actual,
+    confirmBooking: vi.fn(),
     getBooking: vi.fn(),
     getMe: vi.fn(),
     listBookings: vi.fn(),
@@ -199,3 +200,26 @@ test('W-08 shows offline feedback, then returns to S-11 after confirmation', asy
     expect(container.textContent).toContain('Payment releases on');
   });
 });
+
+test('C-09 retries an offline confirmation with the same key and shows completion', async () => {
+  const ready = { ...booking, status: 'marked_done', auto_release_at: new Date(Date.now() + 3600000).toISOString() } as const;
+  vi.mocked(getBooking).mockResolvedValue(ready);
+  vi.mocked(confirmBooking)
+    .mockRejectedValueOnce(new TypeError('Network request failed'))
+    .mockResolvedValueOnce({ ...ready, status: 'completed' });
+  await render(<BookingDetailPage />, async (container) => {
+    expect(container.textContent).toContain('Releases automatically in');
+    await tapConfirm(container, 'Confirm');
+    expect(container.textContent).toContain('to Lebo?');
+    await tapConfirm(container, 'Release payment');
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/connection/i);
+    await tapConfirm(container, 'Release payment');
+    expect(container.textContent).toContain('Completed');
+    expect(vi.mocked(confirmBooking).mock.calls[0]?.[2]).toBeTruthy();
+    expect(vi.mocked(confirmBooking).mock.calls[1]?.[2]).toBe(vi.mocked(confirmBooking).mock.calls[0]?.[2]);
+  });
+});
+
+async function tapConfirm(container: HTMLElement, label: string) {
+  await act(async () => button(container, label).click());
+}
