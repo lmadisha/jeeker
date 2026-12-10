@@ -15,6 +15,7 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   : undefined;
 createApiServer({
   systemDb,
+  payoutListenUrl: process.env.SYSTEM_DATABASE_URL,
   allowedOrigin: process.env.WEB_ORIGIN,
   storage: configuredStorage(),
   users: db && new PostgresUserRepository(db),

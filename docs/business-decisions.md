@@ -15,6 +15,23 @@ external scheduler with a `TASKS_TOKEN`. The deadline stays with the booking
 state. Issue #99 owns the jobs, database image and CI setup. The managed
 database must enable pg_cron before the release schedule can run.
 
+## 2026-12-10 — Settle the booking before sending the payout (#99)
+
+PostgreSQL settles confirmed and expired bookings in one transaction, then the
+API sends the payout with a stable reference. The database checks every minute
+to keep release close to the 48-hour deadline. It clears the scheduler's run
+history older than seven days daily at 03:00 UTC.
+
+Live payouts stay pending without `PAYOUTS_LIVE=true` and a real worker
+destination from #100. Test mode uses a fixed fake destination. The
+transfer-confirmation webhook waits for the TradeSafe adapter in #225. The
+dispute action stays hidden until #105 can freeze a payout.
+
+As of 2026-12-10, the dispatcher retries provider errors with the same payout
+key and stops after eight attempts. This covers transient outages and limits
+repeated calls. The product owner still needs to decide how admins can requeue
+a failed payout. See [open decisions](decisions.md#open).
+
 ## 2026-12-10 — Private booking proof photos (#98)
 
 Workers can show the client what they completed by adding up to five optional

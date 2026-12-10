@@ -5,7 +5,8 @@ name: jeeker
 
 services:
   db:
-    image: postgis/postgis:16-3.4
+    build: ./database/docker
+    platform: linux/amd64
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres

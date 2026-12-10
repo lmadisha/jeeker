@@ -395,6 +395,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                                 |
 | `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price, currency and fee. The API calculates the fee using the shared rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                                       |
 | `booking_proof_photos` | Active booking parties can read through `jeeker_app`. Only the booking worker can insert, while funded and with their own uploader ID. There are no runtime update or delete grants. |
+| `payouts` | `jeeker_system` can read payouts and update dispatch fields on pending rows. The new state can be pending, sent or failed. Sent and failed rows are terminal. An active worker can read the payout status for their booking through `booking_payout_status()`. |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
 
 On a booking, the worker can mark it done after the job has started and must
@@ -404,6 +405,23 @@ updates that leave status, timestamps and deadlines unchanged. The API
 authorizes client confirmations, cancellations and admin dispute decisions,
 then uses `jeeker_system` to record the ledger entries and settlement status.
 Funding, payment expiry and review deadlines belong to `jeeker_system`. The database sets the auto-release deadline during the worker’s mark-done transition. Direct app writes to deadline fields are restricted outside that transition.
+`release_booking(uuid)` relies on the API's `can()` and booking ownership
+checks for client confirmation. It locks the booking and checks its state
+again. A disputed booking returns `invalid_state`. For a marked-done booking,
+the function writes the price and any
+nonzero fee using `release:<id>` and `fee:<id>`, and completes it. The same
+transaction records a pending `payouts` row with `payout:<id>` and notifies
+the API. A repeat cannot append a second settlement. The dispatcher claims
+pending payouts whose `next_attempt_at` has arrived and holds the row lock
+through the provider call. See the retry schedule in the booking workflow.
+
+`release_due_bookings()` runs with owner privileges and checks every
+marked-done booking whose deadlines have passed. It uses the existing partial
+index, skips locked rows, and warns when a booking fails to settle before
+continuing with the rest. pg_cron calls it every minute and clears run details
+older than seven days each day at 03:00 UTC.
+[Deployment requirements](environments.md#scheduled-booking-release)
+
 [Booking workflows](pseudocode.md#completion-payout-and-disputes)
 
 A booking must exist before its hold is written. To move it to `funded`, the

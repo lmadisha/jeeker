@@ -4,9 +4,12 @@
 `staging` or `main`, and on pushes to `develop`. It uses Node 22 and the pnpm
 version declared in `package.json`.
 
-The **Database checks** job uses a disposable PostgreSQL 16 and PostGIS service.
+The **Database checks** job builds the disposable PostgreSQL 16 image with PostGIS and pg_cron.
 It applies migrations as the migrator role, checks the tracked schema dump,
-rolls back and reapplies the latest migration, then runs the pgTAP policy suite.
+rolls back and reapplies the latest migration, then runs the pgTAP policy suite
+and waits for a successful release job run. It unschedules booking release
+before running the integration tests so the scheduler cannot pick up their
+fixtures.
 See the [database workflow](../../docs/database-structure.md#changing-the-schema).
 
 After the first successful GitHub Actions run, the repository owner must require

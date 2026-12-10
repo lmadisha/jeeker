@@ -118,6 +118,15 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
         },
       });
     },
+    confirm(id: string, { token = 'dual', key = 'confirm' }: { token?: string; key?: string | null } = {}) {
+      return request(`/v1/bookings/${id}/confirm`, {
+        method: 'POST',
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...(key !== null && { 'Idempotency-Key': key }),
+        },
+      });
+    },
     proof(
       id: string,
       { token = 'worker', key = 'proof', bytes = PNG_BYTES, type = 'image/png' }:
@@ -665,26 +674,76 @@ test('checkout reuses the hire session with stored amounts and replays the same 
 async function completionSetup({
   startsAt = '2026-01-01T08:00:00.000Z',
   status = 'funded',
+  clientId = 'dual',
+  workerId = 'w1',
 }: {
   startsAt?: string;
   status?: BookingStatus;
+  clientId?: string;
+  workerId?: string;
 } = {}) {
   const bookings = new InMemoryBookingRepository([
-    { ...application, clientId: 'dual', startsAt, job: { ...application.job, starts_at: startsAt } },
+    { ...application, clientId, workerId, startsAt, job: { ...application.job, starts_at: startsAt } },
   ]);
-  const hired = await bookings.hire('dual', FIRST);
+  const hired = await bookings.hire(clientId, FIRST);
   if (typeof hired === 'string') throw new Error(hired);
   bookings.bookings.get(hired.id)!.booking.status = status;
   const storage = new FakeStorageAdapter();
+  const transaction = vi.fn(async () => { throw new Error('Unexpected system database access'); });
   return {
     id: hired.id,
     bookings,
     storage,
     put: vi.spyOn(storage, 'put'),
     sign: vi.spyOn(storage, 'signedReadUrl'),
-    ...start({ bookings, storage }),
+    transaction,
+    ...start({ bookings, storage, systemDb: { transaction } }),
   };
 }
+
+test('confirm checks authentication, permission and key before reading a booking', async () => {
+  const { id, bookings, confirm, transaction } = await completionSetup({ status: 'marked_done' });
+  const read = vi.spyOn(bookings, 'find');
+  for (const [token, status, code] of [
+    ['', 401, 'unauthenticated'],
+    ['worker', 403, 'permission_denied'],
+    ['unverified', 403, 'permission_denied'],
+    ['dual', 422, 'validation_failed'],
+  ] as const) {
+    const result = await confirm(id, { token, key: null });
+    expect(result.status).toBe(status);
+    expect(result.body.error.code).toBe(code);
+  }
+  expect(read).not.toHaveBeenCalled();
+  expect(transaction).not.toHaveBeenCalled();
+});
+
+test('confirm hides bookings from outsiders and forbids the assigned worker', async () => {
+  const { id, confirm, transaction } = await completionSetup({ status: 'marked_done', clientId: 'c1', workerId: 'dual' });
+  const [missing, hidden, forbidden] = await Promise.all([
+    confirm(UNKNOWN, { token: 'client' }),
+    confirm(id, { token: 'other' }),
+    confirm(id, { token: 'dual' }),
+  ]);
+  expect(missing.status).toBe(404);
+  expect(hidden.status).toBe(404);
+  expect(missing.body.error.code).toBe('not_found');
+  expect(hidden.body.error).toEqual(missing.body.error);
+  expect(forbidden.status).toBe(403);
+  expect(forbidden.body.error.code).toBe('forbidden');
+  expect(transaction).not.toHaveBeenCalled();
+});
+
+test.each(['awaiting_payment', 'funded', 'disputed', 'cancelled', 'completed'] as const)(
+  'confirm rejects a booking with status %s',
+  async (status) => {
+    const { id, confirm, transaction } = await completionSetup({ status });
+    const result = await confirm(id);
+    expect(result.status).toBe(409);
+    expect(result.body.error.code).toBe('invalid_state');
+    expect(transaction).not.toHaveBeenCalled();
+  },
+);
 
 test.each(['markDone', 'proof'] as const)(
   '%s checks the role and account level before looking up a booking',

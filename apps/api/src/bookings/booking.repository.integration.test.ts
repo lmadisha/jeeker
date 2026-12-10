@@ -10,7 +10,8 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
-import { createDb } from '../db';
+import { createDb, createSystemDb } from '../db';
+import { PayoutDispatcher } from '../payouts/dispatcher';
 import { createApiServer } from '../server';
 import { PostgresBookingRepository } from './booking.repository.postgres';
 
@@ -21,6 +22,7 @@ interface Body {
 
 const url = process.env.TEST_DATABASE_URL;
 const appUrl = process.env.TEST_APP_DATABASE_URL;
+const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 describe.skipIf(!url || !appUrl)(
   'PostgresBookingRepository (jeeker_app, row-level security on)',
@@ -58,7 +60,9 @@ describe.skipIf(!url || !appUrl)(
     const checkout = vi.spyOn(paymentProvider, 'createCheckout');
     const bookings = new PostgresBookingRepository(db);
     const storage = new FakeStorageAdapter();
-    const server = createApiServer({ auth, users, bookings, paymentProvider, storage });
+    const systemDb = systemUrl ? createSystemDb(systemUrl) : undefined;
+    const payouts = systemDb ? new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' }) : undefined;
+    const server = createApiServer({ auth, users, bookings, paymentProvider, storage, systemDb, payouts });
     let fixtureCommitted = false;
     let readFixtureFunded = false;
 
@@ -153,7 +157,7 @@ describe.skipIf(!url || !appUrl)(
           throw error;
         }
       } finally {
-        await Promise.all([owner.end(), db.end()]);
+        await Promise.all([owner.end(), db.end(), systemDb?.end()]);
       }
     });
 
@@ -433,5 +437,129 @@ describe.skipIf(!url || !appUrl)(
         size_bytes: png.length,
       })));
     });
+
+    test.skipIf(!systemUrl).each(['confirm', 'scheduled release', 'retry then send', 'retry until failed'] as const)(
+      '%s settles the ledger and handles the full payout after hire, funding and mark-done',
+      async (path) => {
+        const releaseJobId = randomUUID();
+        const applicationId = randomUUID();
+        await owner.query(
+          `insert into jobs (id, client_id, category_id, title, description, starts_at,
+                             location, address, price_cents, currency, status)
+           select $1, client_id, category_id, 'Release test job', description, now() - interval '1 day',
+                  location, address, price_cents, currency, 'open'
+             from jobs where id = $2`,
+          [releaseJobId, jobId],
+        );
+        await owner.query(
+          'insert into applications (id, job_id, worker_id, offering_id) values ($1, $2, $3, $4)',
+          [applicationId, releaseJobId, applicants[0]!.workerId, applicants[0]!.offeringId],
+        );
+        const hired = await hire(applicationId);
+        expect(hired.status).toBe(201);
+        const id = hired.body.booking.id;
+        const { port } = server.address() as AddressInfo;
+        const origin = `http://127.0.0.1:${port}`;
+        const event = JSON.stringify({
+          id: randomUUID(), type: 'CHARGE_SUCCEEDED', reference: id,
+          amount: { cents: 115000, currency: 'ZAR' },
+        });
+        const webhook = await fetch(`${origin}/v1/webhooks/payments`, {
+          method: 'POST', headers: paymentProvider.signMessage(Buffer.from(event)), body: event,
+        });
+        expect(webhook.status).toBe(200);
+        expect((await read(`/${id}`, 'owner')).body.booking.status).toBe('funded');
+        expect((await complete(id, 'mark-done')).body.booking.status).toBe('marked_done');
+
+        const releasePayout = vi.spyOn(paymentProvider, 'releasePayout');
+        try {
+          if (path === 'confirm') {
+            const key = randomUUID();
+            const confirm = (idempotencyKey = key) => fetch(`${origin}/v1/bookings/${id}/confirm`, {
+              method: 'POST', headers: { Authorization: 'Bearer owner', 'Idempotency-Key': idempotencyKey },
+            });
+            for (const response of await Promise.all([confirm(), confirm()])) {
+              expect(response.status).toBe(200);
+              expect(await response.json()).toMatchObject({ booking: { id, status: 'completed', role: 'client' } });
+            }
+            expect((await confirm()).headers.get('idempotency-replayed')).toBe('true');
+            const fresh = await confirm(randomUUID());
+            expect(fresh.status).toBe(409);
+            expect(await fresh.json()).toMatchObject({ error: { code: 'invalid_state' } });
+          } else {
+            await owner.query('begin');
+            try {
+              await owner.query("update bookings set auto_release_at = now() - interval '1 minute' where id = $1", [id]);
+              await owner.query('select public.release_due_bookings()');
+              await owner.query('commit');
+            } catch (error) {
+              await owner.query('rollback');
+              throw error;
+            }
+            // The live gate must leave the queued payout untouched unless enabled.
+            const live = new PayoutDispatcher(systemDb!, paymentProvider, { mode: 'live' });
+            await live.dispatch();
+            expect(releasePayout).not.toHaveBeenCalled();
+            expect((await owner.query(
+              'select status, attempts from payouts where booking_id = $1', [id],
+            )).rows).toEqual([{ status: 'pending', attempts: 0 }]);
+            expect((await read(`/${id}`, 'applicant')).body.booking).toMatchObject({
+              status: 'completed', payout_status: 'pending',
+            });
+            if (path === 'retry then send' || path === 'retry until failed') {
+              const backoffSeconds = path === 'retry then send' ? [60] : [60, 120, 240, 480, 960, 1920, 3600];
+              for (const [index, delay] of backoffSeconds.entries()) {
+                releasePayout.mockRejectedValueOnce(new Error('Provider details must stay private'));
+                await payouts!.dispatch(id);
+                expect((await owner.query(
+                  `select status, attempts, last_error,
+                          extract(epoch from next_attempt_at - updated_at)::integer as backoff_seconds
+                   from payouts where booking_id = $1`, [id],
+                )).rows).toEqual([{
+                  status: 'pending', attempts: index + 1, last_error: 'payout_provider_error', backoff_seconds: delay,
+                }]);
+                await payouts!.dispatch(id);
+                expect(releasePayout).toHaveBeenCalledTimes(index + 1);
+                await owner.query('update payouts set next_attempt_at = now() where booking_id = $1', [id]);
+              }
+              if (path === 'retry until failed') {
+                releasePayout.mockRejectedValueOnce(new Error('Provider unavailable'));
+              }
+            }
+            await payouts!.dispatch(id);
+          }
+
+          // A second sweep must leave the provider operation and ledger unchanged.
+          await payouts!.dispatch(id);
+          const expectedAttempts = path === 'retry until failed' ? 8 : path === 'retry then send' ? 2 : 1;
+          const expectedStatus = path === 'retry until failed' ? 'failed' : 'sent';
+          expect(releasePayout.mock.calls.filter(([request]) => request.reference === id)).toEqual(
+            Array.from({ length: expectedAttempts }, () => [{
+              destination: expect.any(String), amount: { cents: 100000, currency: 'ZAR' }, reference: id, idempotencyKey: `payout:${id}`,
+            }]),
+          );
+          expect((await read(`/${id}`, 'applicant')).body.booking).toMatchObject({
+            status: 'completed', payout_status: expectedStatus,
+          });
+          expect((await owner.query(
+            'select type, amount_cents from ledger_entries where booking_id = $1 order by type::text', [id],
+          )).rows).toEqual([
+            { type: 'fee', amount_cents: '15000' },
+            { type: 'hold', amount_cents: '115000' },
+            { type: 'release', amount_cents: '100000' },
+          ]);
+          expect((await owner.query(
+            'select status, attempts, provider_operation_id, last_error from payouts where booking_id = $1', [id],
+          )).rows).toEqual([{
+            status: expectedStatus,
+            attempts: expectedAttempts,
+            provider_operation_id: expectedStatus === 'sent' ? expect.stringMatching(/^payout-\d+$/) : null,
+            last_error: expectedStatus === 'failed' ? 'payout_provider_error' : null,
+          }]);
+        } finally {
+          releasePayout.mockRestore();
+        }
+      },
+    );
   },
 );

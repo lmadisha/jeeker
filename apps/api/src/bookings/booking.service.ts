@@ -4,6 +4,8 @@ import type { PaymentProvider } from '@jeeker/payments';
 import { PROFILE_PHOTO_READ_TTL_SECONDS, type BookingCheckoutResponse, type HireApplicationResponse } from '@jeeker/shared';
 
 import type { StorageAdapter } from '../adapters/storage';
+import type { SystemDb } from '../db';
+import type { PayoutDispatcher } from '../payouts/dispatcher';
 import type { BookingRecord, BookingRepository, CompletionError, StoredProofPhoto } from './booking.repository';
 
 export class BookingService {
@@ -13,6 +15,8 @@ export class BookingService {
     webOrigin?: string,
     readonly storage?: StorageAdapter,
     private readonly now = Date.now,
+    private readonly systemDb?: SystemDb,
+    private readonly payouts?: PayoutDispatcher,
   ) {
     // Parse at startup: a bad WEB_ORIGIN must fail here, not after a hire has committed a booking.
     this.webOrigin = webOrigin === undefined ? undefined : new URL(webOrigin).origin;
@@ -87,6 +91,24 @@ export class BookingService {
     if (result !== 'invalid_state') return result;
     // The update has rolled back. Check the current state in a fresh transaction.
     return (await this.canMarkDone(userId, id)) ?? 'invalid_state';
+  }
+
+  async confirm(clientId: string, id: string) {
+    const record = await this.find(clientId, id);
+    if (!record) return 'not_found' as const;
+    if (record.clientId !== clientId) return 'forbidden' as const;
+    if (record.booking.status !== 'marked_done') return 'invalid_state' as const;
+    if (!this.systemDb) return 'bookings_unavailable' as const;
+
+    const outcome = await this.systemDb.transaction(async (tx) => {
+      const { rows: [row] } = await tx.query<{ outcome: string }>(
+        'select public.release_booking($1) as outcome', [id],
+      );
+      return row?.outcome;
+    });
+    if (outcome !== 'released' && outcome !== 'already_completed') return 'invalid_state' as const;
+    await this.payouts?.dispatch(id);
+    return { id };
   }
 
   checkProofUpload(userId: string, id: string) {

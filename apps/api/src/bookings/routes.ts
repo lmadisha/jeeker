@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse } from '@jeeker/shared';
+import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
@@ -64,6 +64,9 @@ export function createBookingRoutes({
   const complete = createMutationReplay<Awaited<ReturnType<BookingService['markDone']>>>(
     (result) => typeof result !== 'string',
   );
+  const confirmReplay = createMutationReplay<Awaited<ReturnType<BookingService['confirm']>>>(
+    (result) => typeof result !== 'string',
+  );
   const upload = createMutationReplay<Awaited<ReturnType<BookingService['uploadProofPhoto']>>>(
     (result) => typeof result !== 'string',
   );
@@ -94,6 +97,34 @@ export function createBookingRoutes({
       () => ({ run: () => bookings.markDone(me.id, id) }),
       async (result) => {
         if (typeof result === 'string') return completionError(response, result);
+        const record = await bookings.find(me.id, result.id);
+        if (!record) return missingBooking(response);
+        sendJson(response, 200, { booking: await bookings.withProofPhotos(record) } satisfies BookingDetailResponse);
+      }, { requireKey: true });
+  }
+
+  async function confirm(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    response.setHeader('Cache-Control', 'no-store');
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'bookings.confirm', { ownerId: me.id })) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+        permission: 'bookings.confirm',
+        level_required: APP_MATRIX['bookings.confirm'].client.findIndex((scope) => scope !== 'no') + 1,
+      });
+    }
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    if (!isJobId(rawId)) return missingBooking(response);
+    if (!bookings.readable) return unavailable(response);
+
+    const id = rawId.toLowerCase();
+    return confirmReplay(request, response, me.id, `bookings.confirm:${id}`,
+      () => ({ run: () => bookings.confirm(me.id, id) }),
+      async (result) => {
+        if (result === 'not_found') return missingBooking(response);
+        if (result === 'forbidden') return sendError(response, 403, result, 'Only the client can confirm this booking.');
+        if (result === 'invalid_state') return sendError(response, 409, result, 'The booking is no longer awaiting confirmation.');
+        if (result === 'bookings_unavailable') return unavailable(response);
         const record = await bookings.find(me.id, result.id);
         if (!record) return missingBooking(response);
         sendJson(response, 200, { booking: await bookings.withProofPhotos(record) } satisfies BookingDetailResponse);
@@ -216,5 +247,5 @@ export function createBookingRoutes({
     );
   }
 
-  return { checkout, find, hire, list, markDone, proofPhoto };
+  return { checkout, confirm, find, hire, list, markDone, proofPhoto };
 }

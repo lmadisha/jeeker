@@ -48,6 +48,7 @@ database/
 │   ├── offerings_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
+│   ├── booking_release.test.sql
 │   ├── booking_proof_photos.test.sql
 │   ├── bookings_access.test.sql
 │   ├── ledger_entries_access.test.sql
@@ -156,8 +157,10 @@ without a running database.
 
 Generate `schema.sql` on a freshly bootstrapped PostgreSQL 16 and PostGIS
 database using dbmate 2.38.1 and `pg_dump` 16.10 or newer in the 16 series.
-Dump before running the policy tests, which add the test-only pgTAP extension.
-If the tests have already run, use a fresh disposable database for the dump.
+Run `dbmate dump -- --extension='postgis*' --extension=fuzzystrmatch` to
+include the required spatial extensions and keep pg_cron and pgTAP out of the
+portable snapshot. Set `DBMATE_NO_DUMP_SCHEMA=true` when applying and rolling
+back migrations to leave snapshot generation to the explicit dump.
 The [Database checks job](../.github/workflows/README.md) compares the generated
 file to the tracked copy, ignoring only the dump's client and server version
 comments, then checks rollback and reapply before running pgTAP.
@@ -276,6 +279,10 @@ access policies. Later migrations add tables as their features need them.
 
 The #98 migration `set_auto_release_and_proof_photos` adds the
 `booking_proof_photos` table and the database-owned release deadline.
+`release_bookings_and_queue_payouts` adds the payout outbox with
+`next_attempt_at`, guarded settlement functions and two optional pg_cron jobs.
+Migration and rollback manage the jobs when pg_cron is installed and the
+migrator has usage on the cron schema. The extension stays under admin control.
 
 PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every

@@ -39,6 +39,7 @@ export type Booking = BookingListItem & {
   marked_done_at: string | null;
   auto_release_at: string | null;
   proof_photos: BookingProofPhoto[];
+  payout_status?: 'pending' | 'sent' | 'failed';
   job: BookingListItem['job'] & { area: JobDetail['area']; address: string | null };
   other_party: BookingListItem['other_party'] & { id: string };
 };

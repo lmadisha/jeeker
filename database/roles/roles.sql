@@ -30,3 +30,15 @@ grant usage on schema public to jeeker_app, jeeker_system, jeeker_readonly;
 
 -- The app and the readonly role may read PostGIS functions and spatial_ref_sys.
 grant select on spatial_ref_sys to jeeker_app, jeeker_readonly;
+
+-- pg_cron needs the admin to install it. The migrator owns and runs Jeeker's jobs.
+do $$
+begin
+  if current_database() = current_setting('cron.database_name', true)
+    and exists (select from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    grant usage on schema cron to jeeker_migrator;
+    grant select, delete on cron.job_run_details to jeeker_migrator;
+  end if;
+end
+$$;

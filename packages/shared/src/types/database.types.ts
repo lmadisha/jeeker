@@ -112,6 +112,21 @@ export interface Database {
           "created_at": string;
         };
       };
+      "payouts": {
+        Row: {
+          "booking_id": string;
+          "amount_cents": number;
+          "currency": string;
+          "idempotency_key": string;
+          "status": string;
+          "attempts": number;
+          "next_attempt_at": string;
+          "provider_operation_id": string | null;
+          "last_error": string | null;
+          "created_at": string;
+          "updated_at": string;
+        };
+      };
       "users": {
         Row: {
           "id": string;

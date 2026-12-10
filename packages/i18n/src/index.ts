@@ -37,3 +37,19 @@ export function bookingCompletionErrorText(code: string, reason: unknown, starts
   if (code === 'permission_denied' || code === 'unauthenticated') return errorText(code);
   return photo ? en.details.photoFailed : en.bookings.completionFailed;
 }
+
+export function bookingReleaseTime(deadline: string, now: number) {
+  const minutes = Math.ceil((Date.parse(deadline) - now) / 60_000);
+  if (minutes <= 0) return en.bookings.autoReleaseDue;
+  const duration = minutes >= 60
+    ? new Intl.NumberFormat('en-ZA', { style: 'unit', unit: 'hour' }).format(Math.ceil(minutes / 60))
+    : new Intl.NumberFormat('en-ZA', { style: 'unit', unit: 'minute' }).format(minutes);
+  return en.bookings.autoReleaseCountdown.replace('{time}', duration);
+}
+
+export function bookingConfirmErrorText(code: string) {
+  if (code === 'not_found') return en.bookings.missing;
+  if (code === 'invalid_state') return en.bookings.confirmChanged;
+  if (['network_error', 'unauthenticated', 'permission_denied'].includes(code)) return errorText(code);
+  return en.bookings.confirmFailed;
+}

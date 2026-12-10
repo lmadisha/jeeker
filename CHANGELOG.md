@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #99 review adds bounded provider retries in `apps/api/src/payouts/dispatcher.ts`, isolates failed bookings in the release migration, and expands booking integration and pgTAP coverage. The CI workflow unschedules release before integration tests, and Compose uses the pinned amd64 database image.
 - #98 review updates `apps/api/src/bookings/` and `apps/api/src/adapters/storage*` to check proof uploads before reading the image, write storage before the insert transaction, and attempt cleanup on rejection. Mark-done retries read the latest booking. The API tests isolate PostgreSQL transactions and pgTAP verifies the proof photo policies.
 
 ### Noted
@@ -19,6 +20,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+
+- #99 adds C-09 to web and mobile `Bookings.tsx`, the confirmed-booking route in `apps/api/src/bookings/`, and the dispatcher in `apps/api/src/payouts/`. The payout migration adds atomic settlement, the outbox and pg_cron scheduling. `database/docker/Dockerfile`, Compose and CI use the same database image.
 
 - #98 adds W-08 and completion details to `apps/*/src/Bookings.tsx`, backed by mark-done and proof photo routes in `apps/api/src/bookings/`. Shared types, API calls and copy support both apps. The `set_auto_release_and_proof_photos` migration sets the 48-hour deadline and protects proof photo rows, with pgTAP and API coverage.
 

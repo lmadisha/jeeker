@@ -6,13 +6,19 @@ Google Cloud SQL or AlloyDB, or the container below. Full guide:
 
 ```bash
 cp .env.example .env
-pnpm db:up          # start local PostgreSQL with PostGIS and the three roles
-dbmate up           # apply migrations and rewrite schema/schema.sql
+docker compose up -d --build db  # start PostgreSQL with PostGIS and pg_cron
+DBMATE_NO_DUMP_SCHEMA=true dbmate up
+dbmate dump -- --extension='postgis*' --extension=fuzzystrmatch
 pnpm test:db        # run the pgTAP tests
 ```
 
 `dbmate new <verb>_<object>` creates a migration. Never edit `schema/schema.sql`
 or a merged migration. Install dbmate with `brew install dbmate`.
+
+For an existing development volume, after rebuilding, apply the idempotent
+role bootstrap as the local database admin with
+`psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/roles/roles.sql`
+before applying #99. The volume is retained. [Hosted setup](../docs/environments.md#scheduled-booking-release)
 
 ## Earlier schema draft (not yet ported)
 
