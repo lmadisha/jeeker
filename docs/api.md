@@ -227,7 +227,7 @@ These endpoints read bookings and move them through their states. Only a verifie
 | Endpoint                                   | Who              | What it does                                                                                         | Requirement  |
 | ------------------------------------------ | ---------------- | ---------------------------------------------------------------------------------------------------- | ------------ |
 | `POST /v1/applications/{id}/hire`          | Client           | Creates a booking that awaits payment and returns the amounts and a checkout link                    | FR-14        |
-| `POST /v1/bookings/{id}/checkout`           | Client           | Returns the checkout link for the client’s awaiting-payment booking                                 | FR-14        |
+| `POST /v1/bookings/{id}/checkout`           | Client           | Returns the checkout link during the client’s payment window                                 | FR-14        |
 | `GET /v1/bookings`                         | Client or worker | Lists the caller's bookings in descending job start order                                           | FR-15        |
 | `GET /v1/bookings/{id}`                    | Client or worker | Returns one booking, its job and the other party's first name                                       | FR-14, FR-15 |
 | `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                          | FR-17        |
@@ -282,7 +282,7 @@ Idempotency-Key: 0b9d6c1e-...
     "fee_cents": 15000,
     "total_cents": 115000,
     "currency": "ZAR",
-    "expires_at": null,
+    "expires_at": "2026-12-10T10:30:00.000Z",
     "funded_at": null
   },
   "checkout_url": "https://..."
@@ -290,11 +290,14 @@ Idempotency-Key: 0b9d6c1e-...
 ```
 
 The request has no body and requires an `Idempotency-Key`. The application stays
-pending. The booking is committed as `awaiting_payment` with `expires_at: null`
-until the payment window is implemented in #95. The API creates checkout with
-`checkout:<booking id>` and returns the URL. When `WEB_ORIGIN` is configured,
+pending. The booking is committed as `awaiting_payment` and PostgreSQL sets
+`expires_at` from the configured 30-minute window. The API creates checkout with
+`checkout:<booking id>` and the booking deadline, then returns the URL. When `WEB_ORIGIN` is configured,
 the provider receives `{WEB_ORIGIN}/bookings/{booking id}/payment` as the return URL.
-The same request and key replay the original `201` or `502` on the same API process.
+On the same API process, the same request and key replay a `201` only while the
+original booking remains payable. Otherwise the API returns `409 payment_window_closed`
+without a checkout URL. A cached `502` still replays. After expiry cancels the
+booking, a fresh key can hire the same pending application.
 
 | Status | Code                           | When                                                                                         |
 | ------ | ------------------------------ | -------------------------------------------------------------------------------------------- |
@@ -304,6 +307,7 @@ The same request and key replay the original `201` or `502` on the same API proc
 | 404    | `not_found`                    | The application ID is malformed, missing or hidden by the access policy                      |
 | 409    | `invalid_state`                | The job is closed, the application is no longer pending or a booking conflicts with the hire |
 | 409    | `idempotency_conflict`         | The key was already used for a different hire request                                        |
+| 409    | `payment_window_closed`       | The key refers to a successful hire whose booking is no longer payable                        |
 | 422    | `validation_failed`            | The key is missing or empty. `details.field` is `idempotency_key`                            |
 | 502    | `payment_provider_unavailable` | Checkout creation failed. The booking stays awaiting payment                                 |
 | 503    | `bookings_unavailable`         | The booking store or payment provider is unavailable                                         |
@@ -314,10 +318,10 @@ The same request and key replay the original `201` or `502` on the same API proc
 an `Idempotency-Key` header. Send the request with an empty body. On success
 the API returns `200 { "checkout_url": "https://..." }` with
 `Cache-Control: no-store`. It reads the booking under the caller's row-level
-security context and uses the stored amount and currency, the hire return URL,
+security context and uses the stored amount, currency and deadline, the hire return URL,
 and the same provider key (`checkout:<booking id>`). The booking status and
-ledger stay unchanged. Repeating the request with the same key replays the
-original `200` or `502` on the same API process.
+ledger stay unchanged. While the booking is payable, the same key replays a
+success on the same API process. Provider failures stay retryable.
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -327,7 +331,8 @@ original `200` or `502` on the same API process.
 | 403 | `forbidden` | The caller has `bookings.hire` and is the worker on this booking. |
 | 404 | `not_found` | The ID is malformed or the booking is missing or hidden from the caller. |
 | 405 | `method_not_allowed` | The request uses a method other than POST. |
-| 409 | `invalid_state` | The booking has left `awaiting_payment`. |
+| 409 | `payment_window_closed` | The unpaid booking has reached its deadline, either before or after automatic cancellation. |
+| 409 | `invalid_state` | The booking has left `awaiting_payment` for another reason. |
 | 409 | `idempotency_conflict` | The caller already used the key for a different booking mutation. |
 | 500 | `internal_error` | Checkout failed unexpectedly. |
 | 502 | `payment_provider_unavailable` | The payment provider could not return the checkout session. |
@@ -338,7 +343,8 @@ original `200` or `502` on the same API process.
 `GET /v1/bookings/{id}` returns `200 { booking }` with the
 hire booking fields, the latest stored status, and these additional fields.
 Client bookings include `fee_cents` and `total_cents`. Worker bookings include
-`price_cents` and omit both client amounts.
+`price_cents` and omit both client amounts. Expired unpaid cancellations
+remain visible to the client and are omitted from worker booking reads and lists.
 
 | Field | Shape |
 | --- | --- |
@@ -428,8 +434,9 @@ PostgreSQL context under `jeeker_app`. Both send `Cache-Control: no-store`.
 
 For local checkout testing, run the dev API with the application and system
 database connections. The fake checkout is served on `localhost` and submits a
-signed event to the webhook. **Decline** leaves the booking awaiting payment
-until the payment window workflow in #95 handles it.
+signed event to the webhook. **Pay** is refused at and after the checkout deadline.
+**Decline** leaves the booking awaiting payment
+until the unpaid-expiry sweep cancels it.
 
 **Cancellation quote for the same booking, 20 hours before the start.** The client gets back 75% of what they paid.
 
@@ -465,7 +472,7 @@ Bank details pass through the API on their way to the provider and are never wri
 
 ## Admin and system
 
-Six endpoints are for admins and five are called by machines, not people.
+Six endpoints are for admins. The webhook and two task endpoints are called by machines.
 
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
@@ -476,11 +483,10 @@ Six endpoints are for admins and five are called by machines, not people.
 | `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
 | `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
-| `POST /v1/tasks/expire-unpaid`               | Scheduler, every 5 minutes | Cancels bookings that were never paid                                                           | FR-14       |
 | `POST /v1/tasks/close-review-windows`        | Scheduler, daily           | Publishes one-sided reviews                                                                     | FR-19       |
 | `POST /v1/tasks/reconcile`                   | Scheduler, daily           | Compares the ledger with the provider's records and alerts on any difference                    | NFR-06      |
 
-The four task endpoints accept only the scheduler's service identity. Every admin call is written to the audit log.
+The two task endpoints accept only the scheduler's service identity. Every admin call is written to the audit log. PostgreSQL runs unpaid expiry every minute through pg_cron. [Deployment requirements](environments.md#scheduled-booking-release)
 
 ### Payment webhook
 
@@ -645,7 +651,6 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
-| `POST /v1/tasks/expire-unpaid`               | Scheduler                                                            | Service identity | None                                                                                                                                  |
 | `POST /v1/tasks/close-review-windows`        | Scheduler                                                            | Service identity | None                                                                                                                                  |
 | `POST /v1/tasks/reconcile`                   | Scheduler                                                            | Service identity | None                                                                                                                                  |
 
@@ -653,7 +658,7 @@ A super admin passes every admin check. The payout dispatcher has no HTTP endpoi
 
 ## Errors
 
-The table lists 21 API error codes. For a 409, show the reason so the user can see what needs to change before trying again.
+The table lists common API error codes. For a 409, show the reason so the user can see what needs to change before trying again.
 
 | Code                           | Status   | When it happens                                                                                                                    |
 | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -670,6 +675,7 @@ The table lists 21 API error codes. For a 409, show the reason so the user can s
 | `offering_missing`             | 409      | The worker has no active offering in the job category                                                                              |
 | `job_not_open`                 | 409      | The job status or an existing booking prevents the operation                                                                       |
 | `invalid_state`                | 409      | The job, application or booking state prevents this action                                                                         |
+| `payment_window_closed`        | 409      | The unpaid booking reached its payment deadline |
 | `idempotency_conflict`         | 409      | The same retry key was sent with a different request                                                                               |
 | `invalid_pin`                  | 401      | The one-time PIN is wrong or expired                                                                                               |
 | `pin_resend_too_soon`          | 429      | A PIN was sent to this number a moment ago. `details.retry_after_seconds` says how long to wait                                    |

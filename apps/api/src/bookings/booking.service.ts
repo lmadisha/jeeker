@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { PaymentProvider } from '@jeeker/payments';
-import { PROFILE_PHOTO_READ_TTL_SECONDS, type BookingCheckoutResponse, type HireApplicationResponse } from '@jeeker/shared';
+import { paymentWindowClosed, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingCheckoutResponse, type HireApplicationResponse } from '@jeeker/shared';
 
 import type { StorageAdapter } from '../adapters/storage';
 import type { SystemDb } from '../db';
@@ -152,24 +152,25 @@ export class BookingService {
       : { booking, ...checkout } satisfies HireApplicationResponse;
   }
 
-  async resumeCheckout(clientId: string, bookingId: string) {
+  async payableBooking(clientId: string, bookingId: string) {
     const record = await this.find(clientId, bookingId);
     if (!record) return 'not_found' as const;
     const { booking } = record;
     if (record.clientId !== clientId || booking.role !== 'client') return 'forbidden' as const;
+    if (paymentWindowClosed(booking, this.now())) return 'payment_window_closed' as const;
     if (booking.status !== 'awaiting_payment') return 'invalid_state' as const;
-
-    return this.createCheckout(booking);
+    return booking;
   }
 
-  private async createCheckout(
-    booking: Pick<HireApplicationResponse['booking'], 'id' | 'total_cents' | 'currency'>,
+  async createCheckout(
+    booking: Pick<Booking, 'id' | 'currency' | 'expires_at'> & { total_cents: number },
   ): Promise<BookingCheckoutResponse | 'payment_provider_unavailable'> {
     try {
       const checkout = await this.paymentProvider!.createCheckout({
         reference: booking.id,
         amount: { cents: booking.total_cents, currency: booking.currency },
         idempotencyKey: `checkout:${booking.id}`,
+        expiresAt: booking.expires_at ?? undefined,
         ...(this.webOrigin && {
           returnUrl: `${this.webOrigin}/bookings/${booking.id}/payment`,
         }),

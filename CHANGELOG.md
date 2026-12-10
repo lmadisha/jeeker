@@ -8,10 +8,13 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Changed
 
+- #95 adds the payment deadline and pg_cron sweep in `database/migrations/20261210141938_expire_unpaid_bookings.sql`. `apps/api/src/bookings/` returns `payment_window_closed` for expired checkout. `apps/*/src/PaymentWaiting.tsx` and `Bookings.tsx` show the deadline and close checkout when time runs out.
+
 - #102 shows the automatic release countdown to the worker as well as the client on S-11 (`apps/web/src/Bookings.tsx`, `apps/mobile/src/Bookings.tsx`). `database/tests/booking_release.test.sql` proves the sweep leaves overdue disputed and cancelled bookings untouched. FR-16 runs through pg_cron from #99, so `POST /v1/tasks/auto-release` is not built.
 
 ### Fixed
 
+- #95 review lets clients rehire the same pending application after expiry and blocks stale hire replays in `apps/api/src/bookings/`. The expiry migration preserves booking history and the checkout deadline is passed to `packages/payments`.
 - #99 review adds bounded provider retries in `apps/api/src/payouts/dispatcher.ts`, isolates failed bookings in the release migration, and expands booking integration and pgTAP coverage. The CI workflow unschedules release before integration tests, and Compose uses the pinned amd64 database image.
 - #98 review updates `apps/api/src/bookings/` and `apps/api/src/adapters/storage*` to check proof uploads before reading the image, write storage before the insert transaction, and attempt cleanup on rejection. Mark-done retries read the latest booking. The API tests isolate PostgreSQL transactions and pgTAP verifies the proof photo policies.
 

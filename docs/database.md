@@ -6,7 +6,7 @@ The database is plain PostgreSQL 15 or newer with PostGIS, with 19 tables, and r
 
 ## ERD
 
-An ERD of the 12 core tables is in the Claude Doc. One user has many offerings and many jobs, one job has many applications, and one application becomes at most one booking. To keep the picture readable, the links from most tables back to `users`, and from `applications` to `offerings`, are shown as FK columns and not as lines. Six support tables are left out of the drawing: `id_verifications`, `offering_media`, `device_tokens`, `blocks`, `reports` and `audit_log`.
+An ERD of the 12 core tables is in the Claude Doc. One user has many offerings and many jobs, one job has many applications, and an application can have booking history with at most one live booking. To keep the picture readable, the links from most tables back to `users`, and from `applications` to `offerings`, are shown as FK columns and not as lines. Six support tables are left out of the drawing: `id_verifications`, `offering_media`, `device_tokens`, `blocks`, `reports` and `audit_log`.
 
 ## Conventions
 
@@ -171,7 +171,7 @@ create table applications (
 create table bookings (
   id                     uuid primary key default gen_random_uuid(),
   job_id                 uuid not null references jobs (id),
-  application_id         uuid not null unique references applications (id),
+  application_id         uuid not null references applications (id),
   client_id              uuid not null references users (id),
   worker_id              uuid not null references users (id),
   price_cents            bigint not null check (price_cents > 0),  -- the worker receives this in full
@@ -274,6 +274,11 @@ up. Row-level security is enabled and runtime roles have no grants on the
 table. The owner-defined insert trigger reads the rate. An integration test
 compares it with the shared constant.
 
+`money_config.payment_window_minutes` defaults to 30 minutes. The app insert
+guard overwrites the submitted deadline with database time plus the configured
+window. Existing unpaid bookings with no deadline are backfilled from
+`created_at`.
+
 `money_config.auto_release_hours` is a positive integer with a default of 48
 hours, matched against `AUTO_RELEASE_HOURS` in the shared constants.
 `guard_booking_update` sets `auto_release_at` from `marked_done_at` plus
@@ -345,7 +350,7 @@ create table audit_log (                           -- every admin and money acti
 
 ## Indexes
 
-Nine indexes cover the queries the app runs constantly. The unique constraints in the tables above already index their own columns.
+Indexes cover the queries the app runs constantly. The unique constraints in the tables above already index their own columns.
 
 | Index                                | Query it serves                                                        |
 | ------------------------------------ | ---------------------------------------------------------------------- |
@@ -354,8 +359,10 @@ Nine indexes cover the queries the app runs constantly. The unique constraints i
 | `offerings_location`                 | Workers near a new job, for alerts and matching                        |
 | `applications_job`                   | A client's applicant list                                              |
 | `bookings_client`, `bookings_worker` | Each side's list of bookings                                           |
-| `bookings_auto_release`              | The hourly automatic release                                           |
+| `bookings_unpaid_expiry`            | Due awaiting-payment bookings |
+| `bookings_auto_release`              | The every-minute automatic release                                           |
 | `bookings_one_live_per_job`          | One booking per job while its status is neither cancelled nor refunded |
+| `bookings_one_live_per_application`  | One booking per application while its status is neither cancelled nor refunded |
 | `messages_thread`                    | A chat thread in order                                                 |
 | `reviews_subject`                    | A worker's published reviews in one category                           |
 
@@ -368,6 +375,7 @@ create index bookings_client       on bookings (client_id, status);
 create index bookings_worker       on bookings (worker_id, status);
 create index bookings_auto_release on bookings (auto_release_at) where status = 'marked_done';
 create unique index bookings_one_live_per_job on bookings (job_id) where status not in ('cancelled', 'refunded');
+create unique index bookings_one_live_per_application on bookings (application_id) where status not in ('cancelled', 'refunded');
 create index messages_thread       on messages (application_id, created_at);
 create index reviews_subject       on reviews (subject_id, category_id) where visible;
 ```
@@ -404,7 +412,8 @@ dispute a funded or marked-done booking. The `jeeker_app` role can also make
 updates that leave status, timestamps and deadlines unchanged. The API
 authorizes client confirmations, cancellations and admin dispute decisions,
 then uses `jeeker_system` to record the ledger entries and settlement status.
-Funding, payment expiry and review deadlines belong to `jeeker_system`. The database sets the auto-release deadline during the worker’s mark-done transition. Direct app writes to deadline fields are restricted outside that transition.
+Funding and review deadlines belong to `jeeker_system`. The database sets payment and release deadlines during hire and mark-done. The migrator-owned `expire_unpaid_bookings()` sweeps only due awaiting-payment rows, skips locked rows and isolates each cancellation in its own exception block. The sweep is unavailable to `jeeker_app` and `jeeker_system`. It writes no ledger entries and leaves applications pending.
+Existing unpaid rows are backfilled from `created_at` plus the configured payment window, so overdue rows can expire on the first sweep. The cancelled row stays in booking history while the same pending application can receive a new booking.
 `release_booking(uuid)` relies on the API's `can()` and booking ownership
 checks for client confirmation. It locks the booking and checks its state
 again. A disputed booking returns `invalid_state`. For a marked-done booking,

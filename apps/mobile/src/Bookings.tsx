@@ -1,8 +1,8 @@
-import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto } from '@jeeker/api-client';
+import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto, watchPaymentWindow } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
-import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
+import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingPaymentTime, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
-  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney,
+  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney, paymentWindowClosed,
   PAYOUT_SWEEP_SECONDS, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
@@ -160,6 +160,14 @@ function BookingDetail({ booking, token, onChange }: {
   const router = useRouter();
   const [sending, setSending] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>();
+  const paymentDeadline = booking.role === 'client' && booking.status === 'awaiting_payment' ? booking.expires_at : null;
+  const paymentTime = Date.now();
+  const paymentClosed = booking.role === 'client' && (paymentWindowClosed(booking, paymentTime)
+    || (booking.status === 'awaiting_payment' && checkoutError === 'payment_window_closed'));
+  useEffect(() => {
+    if (!paymentDeadline || paymentClosed) return;
+    return watchPaymentWindow(paymentDeadline, () => updateTime((tick) => tick + 1));
+  }, [paymentDeadline, paymentClosed]);
   const inFlight = useRef<AbortController | null>(null);
   useEffect(() => () => inFlight.current?.abort(), []);
 
@@ -210,7 +218,7 @@ function BookingDetail({ booking, token, onChange }: {
       if (!signal.aborted) router.push({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
     } catch (failure) {
       if (!signal.aborted)
-        setCheckoutError(bookingCheckoutErrorText(failure instanceof ApiError ? failure.code : 'unknown'));
+        setCheckoutError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
       inFlight.current = null;
       if (!signal.aborted) setSending(false);
@@ -232,7 +240,7 @@ function BookingDetail({ booking, token, onChange }: {
   return (
     <>
       <Title>{job.title ?? t.jobUnavailable}</Title>
-      <Body>{t.statuses[status]}</Body>
+      <Body>{t.statuses[paymentClosed ? 'cancelled' : status]}</Body>
       <Body>{formatJobStart(job.starts_at)}</Body>
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
@@ -270,9 +278,11 @@ function BookingDetail({ booking, token, onChange }: {
       {role === 'worker' && status === 'funded' && (started
         ? <Button label={t.markDone} onPress={() => setCompleting(true)} />
         : <Body>{t.notStarted.replace('{time}', formatJobStart(job.starts_at))}</Body>)}
-      {role === 'client' && status === 'awaiting_payment' && (
+      {paymentClosed && <Body>{errorText('payment_window_closed')}</Body>}
+      {role === 'client' && status === 'awaiting_payment' && !paymentClosed && (
         <>
-          {checkoutError && <ErrorText>{checkoutError}</ErrorText>}
+          {paymentDeadline && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
+          {checkoutError && <ErrorText>{bookingCheckoutErrorText(checkoutError)}</ErrorText>}
           <Button
             label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
             disabled={sending}

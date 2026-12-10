@@ -228,7 +228,7 @@ apps/api/
 │   │   ├── reports.ts
 │   │   ├── admin/               verifications, certificates, jobs, disputes, users, categories, audit-log
 │   │   ├── webhooks/payments.ts
-│   │   └── tasks/               expire-unpaid, auto-release, close-review-windows, reconcile
+│   │   └── tasks/               close-review-windows, reconcile
 │   ├── services/                The business rules from docs/pseudocode.md
 │   │   ├── hiring.ts
 │   │   ├── payouts.ts
@@ -304,11 +304,13 @@ database/                        See docs/database-structure.md
 │   ├── 20261209134128_let_system_fill_jobs.sql  Job status grant and policy for funding
 │   ├── 20261209160507_require_ledger_for_settlement.sql  Settlement, outflow and fee checks
 │   ├── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
-│   └── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
+│   ├── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
+│   └── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
 │   ├── system_role.test.sql     Funding, currency and role access
+│   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits

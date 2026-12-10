@@ -260,3 +260,21 @@ test('C-09 retries an offline confirmation with the same key and shows completio
     expect(vi.mocked(confirmBooking).mock.calls[1]?.[2]).toBe(vi.mocked(confirmBooking).mock.calls[0]?.[2]);
   });
 });
+
+test('S-11 counts down to expiry and hides checkout at the deadline', async () => {
+  vi.useFakeTimers();
+  vi.mocked(getBooking).mockResolvedValue({
+    ...booking, expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  try {
+    await render(<BookingDetailPage />, async (container) => {
+      expect(container.textContent).toContain('Pay within 1 min');
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(container.textContent).toContain('Payment window ended. You can hire again from the applicant list.');
+      expect(container.textContent).toContain('Cancelled');
+      expect(container.textContent).not.toContain(en.bookings.continuePayment);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});

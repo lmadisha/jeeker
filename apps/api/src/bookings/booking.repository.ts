@@ -59,6 +59,7 @@ export function unpaidBooking(
   price: number,
   fee: number,
   currency: Booking['currency'],
+  expiresAt: string,
 ): HireApplicationResponse['booking'] {
   return {
     id,
@@ -68,7 +69,7 @@ export function unpaidBooking(
     fee_cents: fee,
     total_cents: price + fee,
     currency,
-    expires_at: null,
+    expires_at: expiresAt,
     funded_at: null,
   };
 }

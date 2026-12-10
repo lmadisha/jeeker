@@ -7,6 +7,10 @@ export interface PaymentRequest {
   readonly returnUrl?: string;
 }
 
+export interface CheckoutRequest extends PaymentRequest {
+  readonly expiresAt?: string;
+}
+
 export interface Checkout {
   readonly url: string;
 }
@@ -33,8 +37,12 @@ export type VerificationResult =
   | { readonly ok: false; readonly reason: 'invalid_signature' | 'invalid_event' };
 
 export interface PaymentProvider {
-  /** Start checkout for a hold. Funding is confirmed by a verified provider event. */
-  createCheckout(request: PaymentRequest): Promise<Checkout>;
+  /**
+   * Start checkout for a hold. Funding is confirmed by a verified provider event.
+   * When expiresAt is provided as an ISO 8601 timestamp, the adapter must make the
+   * provider session expire at or before that time.
+   */
+  createCheckout(request: CheckoutRequest): Promise<Checkout>;
   releasePayout(request: PayoutRequest): Promise<PaymentOperation>;
   refund(request: PaymentRequest): Promise<PaymentOperation>;
   /**

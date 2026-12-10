@@ -42,7 +42,10 @@ const listColumns = `b.id, b.client_id, b.worker_id, b.status, b.price_cents, b.
 const bookingSource = `from public.bookings b
   left join public.jobs j on j.id = b.job_id
   left join public.users u on u.id = case when b.client_id = $1 then b.worker_id else b.client_id end
-  where $1 in (b.client_id, b.worker_id)`;
+  where $1 in (b.client_id, b.worker_id)
+    and ($1 = b.client_id or not (
+      b.status = 'cancelled' and b.funded_at is null and b.expires_at is not null and b.expires_at <= now()
+    ))`;
 
 function toListItem(row: BookingListRow, userId: string): BookingListItem {
   const price = Number(row.price_cents);
@@ -191,11 +194,11 @@ export class PostgresBookingRepository implements BookingRepository {
         // Pass the original timestamp through SQL without losing its PostgreSQL microseconds in a JS Date.
         const {
           rows: [booking],
-        } = await tx.query<{ id: string }>(
+        } = await tx.query<{ id: string; expires_at: Date }>(
           `insert into public.bookings
              (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
            values ($1, $2, $3, $4, $5, $6, $7, $8)
-           returning id`,
+           returning id, expires_at`,
           [
             application.jobId,
             applicationId,
@@ -207,7 +210,7 @@ export class PostgresBookingRepository implements BookingRepository {
             application.startsAt,
           ],
         );
-        return unpaidBooking(booking!.id, application.jobId, price, fee, application.currency);
+        return unpaidBooking(booking!.id, application.jobId, price, fee, application.currency, booking!.expires_at.toISOString());
       });
     } catch (error) {
       // asUser rolls back before a failed insert or concurrent write is turned into an API conflict.

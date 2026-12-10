@@ -6,6 +6,7 @@ import type { Money } from '@jeeker/shared';
 
 import type {
   Checkout,
+  CheckoutRequest,
   PaymentOperation,
   PaymentProvider,
   PaymentRequest,
@@ -75,7 +76,7 @@ function runOnce<T extends object>(
 
 /** In-memory test adapter. Each checkout creates a simulated balance for settlement tests. */
 export class FakePaymentProvider implements PaymentProvider {
-  private readonly holds = new Map<string, Money>();
+  private readonly holds = new Map<string, Money & { expiresAt?: string }>();
   private readonly checkouts = new Map<string, Retry<Checkout>>();
   private readonly payouts = new Map<string, Retry<PaymentOperation>>();
   private readonly refunds = new Map<string, Retry<PaymentOperation>>();
@@ -92,7 +93,8 @@ export class FakePaymentProvider implements PaymentProvider {
     reference,
     idempotencyKey,
     returnUrl,
-  }: PaymentRequest): Promise<Checkout> {
+    expiresAt,
+  }: CheckoutRequest): Promise<Checkout> {
     if (!isPaymentAmount(amount))
       throw new Error('Expected positive safe integer cents and a currency code');
     if (!isNonEmptyString(reference)) throw new Error('A booking reference is required');
@@ -100,16 +102,21 @@ export class FakePaymentProvider implements PaymentProvider {
     return runOnce(
       this.checkouts,
       idempotencyKey,
-      [reference, amount.cents, amount.currency, returnUrl ?? ''],
+      [reference, amount.cents, amount.currency, returnUrl ?? '', expiresAt ?? ''],
       () => {
         if (this.holds.has(reference)) throw new Error('A hold already exists for this reference');
         const base = this.options.checkoutBaseUrl ?? 'https://payments.example.test/checkout';
         const url = `${base}/${encodeURIComponent(reference)}`;
         const query = returnUrl === undefined ? '' : `?return=${encodeURIComponent(returnUrl)}`;
-        this.holds.set(reference, { cents: amount.cents, currency: amount.currency });
+        this.holds.set(reference, { cents: amount.cents, currency: amount.currency, expiresAt });
         return { url: url + query };
       },
     );
+  }
+
+  isCheckoutExpired(reference: string, now = Date.now()): boolean {
+    const expiresAt = this.holds.get(reference)?.expiresAt;
+    return expiresAt !== undefined && Date.parse(expiresAt) <= now;
   }
 
   async releasePayout({
@@ -180,7 +187,7 @@ export class FakePaymentProvider implements PaymentProvider {
     if (!hold) throw new Error('Unknown hold');
     if (hold.currency !== amount.currency) throw new Error('Currency must match the hold currency');
     if (amount.cents > hold.cents) throw new Error('Amount exceeds the remaining hold');
-    this.holds.set(reference, { cents: hold.cents - amount.cents, currency: hold.currency });
+    this.holds.set(reference, { ...hold, cents: hold.cents - amount.cents });
   }
 
   private digest(rawBody: Uint8Array): Buffer {

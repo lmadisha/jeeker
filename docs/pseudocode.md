@@ -63,29 +63,33 @@ function hireWorker(client, applicationId):
 
         fee = feeCents(job.priceCents)
         insert booking with job, application, parties, price, fee, currency and original start
-            status = AWAITING_PAYMENT, expiresAt = null
-            // The unique index rejects a second live booking for the job.
+            status = AWAITING_PAYMENT
+            database guard sets expiresAt = now() + money_config.payment_window_minutes
+            // Partial unique indexes allow one live booking per job and per application.
         return booking
 
     checkout = await paymentProvider.createCheckout({
         amount: { cents: booking.priceCents + booking.feeCents, currency: booking.currency },
         reference: booking.id,
+        expiresAt: booking.expiresAt,
         idempotencyKey: "checkout:" + booking.id })
     return { booking, checkoutUrl: checkout.url }
 ```
 
 If checkout fails, the API returns 502 and the booking remains unpaid. The application
-stays pending until verified funding. See the [hire contract](api.md#hiring-payment-and-completion).
+stays pending until verified funding. After the sweep cancels the expired booking,
+the client can hire the same pending application with a fresh key. The cancelled
+booking remains in history. See the [hire contract](api.md#hiring-payment-and-completion).
 
 S-11 opens the existing checkout for a verified client who owns an
-awaiting-payment booking. Hire and resume call the same checkout helper with
-the booking’s stored total and currency, return URL and `checkout:<booking id>`
+awaiting-payment booking before its deadline. Hire and resume call the same checkout helper with
+the booking’s stored total, currency and deadline, return URL and `checkout:<booking id>`
 key. Only the webhook changes funding state or writes a hold to the ledger.
 See [Resume checkout](api.md#resume-checkout).
 
 C-07 reads the current booking state through the [booking API](api.md#hiring-payment-and-completion).
-The client-side waiting deadline controls polling. Only the webhook can confirm
-the hold, and the payment window itself is tracked in #95.
+The five-minute waiting timeout controls polling. The booking’s `expires_at`
+controls the payment countdown. Only the webhook can confirm the hold.
 
 The [payment webhook](api.md#payment-webhook) verifies the provider signature
 before using `jeeker_system`. A booking row lock serializes concurrent
@@ -123,12 +127,18 @@ function onPaymentMessage(rawBody, headers):
 
 An alarm is logged after the transaction and acknowledged with HTTP 200. An
 unexpected database error rolls back the transaction and returns HTTP 500 so
-the provider can retry. Payment expiry and cancellation are tracked in #95.
+the provider can retry. A charge on a booking already cancelled by expiry
+raises `NOT_PAYABLE` and writes no ledger entry. The admin handles refunds
+manually until the TradeSafe adapter implements [#225](decisions.md#open).
 
 ```
-scheduled every 5 minutes: expireUnpaidBookings()
-    for each booking where status == AWAITING_PAYMENT and expiresAt < now:
-        booking.status = CANCELLED                     // the worker is free for other jobs
+pg_cron every minute: expireUnpaidBookings()            // public.expire_unpaid_bookings()
+    select AWAITING_PAYMENT bookings with expiresAt <= now() for update skip locked
+    for each selected booking:
+        try in its own exception block:
+            booking.status = CANCELLED
+        on failure: log booking ID and error message, then continue
+    // Applications stay pending. No ledger entries are written.
 ```
 
 PLATFORM_FEE_RATE is 0.15 for now. The client pays the fee on top of the job price, so the worker receives the full price. job.applicantCap is set by the client when posting.

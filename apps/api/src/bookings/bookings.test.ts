@@ -215,7 +215,7 @@ test('returns the pending booking and creates checkout for the job price plus th
       fee_cents: 15000,
       total_cents: 115000,
       currency: 'ZAR',
-      expires_at: null,
+      expires_at: expect.any(String),
       funded_at: null,
     },
     checkout_url: `https://payments.example.test/checkout/${id}`,
@@ -225,6 +225,7 @@ test('returns the pending booking and creates checkout for the job price plus th
     reference: id,
     amount: { cents: 115000, currency: 'ZAR' },
     idempotencyKey: `checkout:${id}`,
+    expiresAt: result.body.booking.expires_at,
   });
 });
 
@@ -238,6 +239,38 @@ test('the same hire key replays a concurrent request and its first response', as
   ).toHaveLength(1);
   expect(bookings.bookings.size).toBe(1);
   expect(checkout).toHaveBeenCalledTimes(1);
+});
+
+test.each(['awaiting_payment', 'cancelled'] as const)(
+  'the same hire key does not replay checkout for an expired %s booking',
+  async (status) => {
+    const { hire, bookings, checkout } = setup();
+    const hired = await hire();
+    expect(hired.status).toBe(201);
+    const { booking } = bookings.bookings.get(hired.body.booking.id)!;
+    booking.expires_at = '2000-01-01T00:00:00.000Z';
+    booking.status = status;
+
+    const replay = await hire();
+    expect(replay.status).toBe(409);
+    expect(replay.body.error.code).toBe('payment_window_closed');
+    expect(replay.body.checkout_url).toBeUndefined();
+    expect(checkout).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('a fresh hire key can rehire the same applicant after expiry', async () => {
+  const { hire, bookings } = setup();
+  const hired = await hire();
+  expect(hired.status).toBe(201);
+  const { booking } = bookings.bookings.get(hired.body.booking.id)!;
+  booking.expires_at = '2000-01-01T00:00:00.000Z';
+  booking.status = 'cancelled';
+
+  const rehired = await hire(FIRST, { key: 'rehire' });
+  expect(rehired.status).toBe(201);
+  expect(rehired.body.booking.id).not.toBe(booking.id);
+  expect(booking.status).toBe('cancelled');
 });
 
 test('the same hire key cannot hire a different application', async () => {
@@ -305,7 +338,7 @@ test('a checkout failure returns 502 and leaves the booking awaiting payment', a
   });
   expect(result.body.error.message).not.toContain('Private provider failure');
   expect([...bookings.bookings.values()]).toMatchObject([
-    { booking: { status: 'awaiting_payment', expires_at: null } },
+    { booking: { status: 'awaiting_payment', expires_at: expect.any(String) } },
   ]);
 });
 
@@ -342,6 +375,7 @@ test('FR-14 includes the configured checkout return URL for the booking', async 
     reference: id,
     amount: { cents: 115000, currency: 'ZAR' },
     idempotencyKey: `checkout:${id}`,
+    expiresAt: result.body.booking.expires_at,
     returnUrl,
   });
   expect(new URL(result.body.checkout_url!).searchParams.get('return')).toBe(returnUrl);
@@ -629,10 +663,36 @@ test('checkout rejects a funded booking', async () => {
   const { bookings, hire, resume, checkout } = setup();
   const { body: { booking: { id } } } = await hire();
   bookings.bookings.get(id)!.booking.status = 'funded';
+  bookings.bookings.get(id)!.booking.expires_at = '2000-01-01T00:00:00.000Z';
   const response = await resume(id);
   expect(response.status).toBe(409);
   expect(response.body.error.code).toBe('invalid_state');
   expect(checkout).toHaveBeenCalledTimes(1);
+});
+
+test.each(['awaiting_payment', 'cancelled'] as const)('checkout rejects an expired %s booking', async (status) => {
+  const { bookings, hire, resume, checkout } = setup();
+  const { body: { booking: { id } } } = await hire();
+  const { booking } = bookings.bookings.get(id)!;
+  booking.status = status;
+  booking.expires_at = '2000-01-01T00:00:00.000Z';
+
+  const response = await resume(id);
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('payment_window_closed');
+  expect(checkout).toHaveBeenCalledTimes(1);
+});
+
+test('checkout does not replay the provider link after the payment window closes', async () => {
+  const { bookings, hire, resume, checkout } = setup();
+  const { body: { booking: { id } } } = await hire();
+  expect((await resume(id)).status).toBe(200);
+  bookings.bookings.get(id)!.booking.expires_at = '2000-01-01T00:00:00.000Z';
+
+  const response = await resume(id);
+  expect(response.status).toBe(409);
+  expect(response.body.error.code).toBe('payment_window_closed');
+  expect(checkout).toHaveBeenCalledTimes(2);
 });
 
 test('checkout reports a provider failure and leaves the booking pending', async () => {
@@ -664,6 +724,7 @@ test('checkout reuses the hire session with stored amounts and replays the same 
     reference: id,
     amount: { cents: 115000, currency: 'ZAR' },
     idempotencyKey: `checkout:${id}`,
+    expiresAt: hired.body.booking.expires_at,
     returnUrl: `https://web.example.test/bookings/${id}/payment`,
   });
   // The fake rejects a second hold for this reference. It returns the original checkout object.

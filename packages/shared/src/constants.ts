@@ -33,6 +33,8 @@ export const PROFILE_PHOTO_JPEG_QUALITY = 0.8;
 
 /** The client's fee on top of the job price, in basis points (1500 = 15%). Change it here only. */
 export const FEE_RATE_BPS = 1500;
+// Keep in sync with money_config.payment_window_minutes.
+export const PAYMENT_WINDOW_MINUTES = 30;
 export const AUTO_RELEASE_HOURS = 48;
 export const PAYOUT_SWEEP_SECONDS = 60;
 export const PAYOUT_MAX_ATTEMPTS = 8;
