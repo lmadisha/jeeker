@@ -177,7 +177,7 @@ function release_booking(bookingId):
         pg_notify("payouts", booking.id)
 
 pg_cron every minute (#99): release_due_bookings()        // FR-16
-    as the function owner, select up to 100 MARKED_DONE bookings with autoReleaseAt <= databaseNow
+    as the function owner, select every MARKED_DONE booking with autoReleaseAt <= databaseNow
     skip locked bookings
     release each booking separately, warning on a failed settlement and continuing the sweep
 

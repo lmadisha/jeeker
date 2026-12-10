@@ -636,7 +636,9 @@ begin
     select id from public.bookings
     where status = 'marked_done' and auto_release_at <= now()
     order by auto_release_at, id
-    limit 100
+    -- No batch limit: a capped batch would retry the same failing rows every run and
+    -- starve newer bookings. ponytail: one sweep holds its row locks until it commits;
+    -- add a cursor past failed rows if the due backlog ever reaches thousands.
     for update skip locked
   loop
     begin

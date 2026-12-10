@@ -415,8 +415,8 @@ the API. A repeat cannot append a second settlement. The dispatcher claims
 pending payouts whose `next_attempt_at` has arrived and holds the row lock
 through the provider call. See the retry schedule in the booking workflow.
 
-`release_due_bookings()` runs with owner privileges and checks up to 100
-marked-done bookings whose deadlines have passed. It uses the existing partial
+`release_due_bookings()` runs with owner privileges and checks every
+marked-done booking whose deadlines have passed. It uses the existing partial
 index, skips locked rows, and warns when a booking fails to settle before
 continuing with the rest. pg_cron calls it every minute and clears run details
 older than seven days each day at 03:00 UTC.
