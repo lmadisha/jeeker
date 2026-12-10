@@ -168,6 +168,15 @@ function BookingDetail({ booking, token, onChange }: {
     if (!paymentDeadline || paymentClosed) return;
     return watchPaymentWindow(paymentDeadline, () => updateTime((tick) => tick + 1));
   }, [paymentDeadline, paymentClosed]);
+  // The local deadline is only a hint: refresh once so a booking paid meanwhile is not shown as cancelled.
+  const closedLocally = paymentClosed && booking.status === 'awaiting_payment' && checkoutError === undefined;
+  useEffect(() => {
+    if (!closedLocally) return;
+    let active = true;
+    void getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id)
+      .then((latest) => { if (active) onChange(latest); }).catch(() => {});
+    return () => { active = false; };
+  }, [closedLocally]);
   const inFlight = useRef<AbortController | null>(null);
   useEffect(() => () => inFlight.current?.abort(), []);
 
@@ -383,7 +392,8 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
   }, [id, token, attempt, focused]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
-  const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending';
+  const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending'
+    || displayed?.status === 'awaiting_payment';
   useEffect(() => {
     if (!id || !token || !refreshPayout || !focused) return;
     let active = true;
@@ -392,6 +402,7 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
         if (!active) return;
         setResult((current) => current && 'booking' in current && (
           current.booking.status === 'marked_done' || current.booking.payout_status === 'pending'
+          || current.booking.status === 'awaiting_payment'
         ) ? { booking } : current);
       }).catch(() => {});
     }, PAYOUT_SWEEP_SECONDS * 1000);

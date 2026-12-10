@@ -278,3 +278,20 @@ test('S-11 counts down to expiry and hides checkout at the deadline', async () =
     vi.useRealTimers();
   }
 });
+
+test('S-11 refreshes at the local deadline instead of showing a paid booking as cancelled', async () => {
+  vi.useFakeTimers();
+  const expires_at = new Date(Date.now() + 60_000).toISOString();
+  vi.mocked(getBooking).mockResolvedValue({ ...booking, expires_at });
+  try {
+    await render(<BookingDetailPage />, async (container) => {
+      expect(container.textContent).toContain('Pay within 1 min');
+      vi.mocked(getBooking).mockResolvedValue({ ...booking, expires_at, status: 'funded', funded_at: new Date().toISOString() });
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(container.textContent).not.toContain('Cancelled');
+      expect(container.textContent).not.toContain('Payment window ended');
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
