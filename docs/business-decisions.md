@@ -8,6 +8,18 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-10 — Release unpaid bookings after 30 minutes (#95)
+
+An unpaid hire reserved its job indefinitely. The owner approved a 30-minute
+window in `money_config` on 2026-12-10 so a client can hire the same or another
+pending applicant after expiry. PostgreSQL checks each minute through the existing pg_cron
+setup, replacing the planned five-minute HTTP scheduler. The partial index
+keeps the frequent checks limited to unpaid bookings.
+
+Live payments remain off. A payment received after cancellation raises the
+`NOT_PAYABLE` alarm and an admin refunds it manually. The product owner
+tracks provider checkout expiry and automatic refunds in [#225](decisions.md#open).
+
 ## 2026-12-10 — Schedule booking deadlines in PostgreSQL (#99)
 
 The owner chose pg_cron in PostgreSQL on 2026-12-10, replacing the default

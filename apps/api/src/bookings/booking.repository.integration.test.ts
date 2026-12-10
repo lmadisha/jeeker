@@ -217,10 +217,11 @@ describe.skipIf(!url || !appUrl)(
       const results = await Promise.all(applicants.map(({ applicationId }) => hire(applicationId)));
       expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
       expect(results.find(({ status }) => status === 409)?.body.error.code).toBe('invalid_state');
-      const id = results.find(({ status }) => status === 201)?.body.booking.id;
+      const { id, expires_at } = results.find(({ status }) => status === 201)!.body.booking;
       const result = await db.asUser(clientId, (tx) =>
-        tx.query(
-          `select b.id, b.status, b.expires_at, a.status as application_status
+        tx.query<{ expires_at: Date }>(
+          `select b.id, b.status, b.expires_at, a.status as application_status,
+                  extract(epoch from b.expires_at - b.created_at)::int as payment_window_seconds
        from public.bookings b join public.applications a on a.id = b.application_id
        where b.job_id = $1`,
           [jobId],
@@ -230,15 +231,18 @@ describe.skipIf(!url || !appUrl)(
         {
           id,
           status: 'awaiting_payment',
-          expires_at: null,
+          expires_at: expect.any(Date),
           application_status: 'pending',
+          payment_window_seconds: 30 * 60,
         },
       ]);
+      expect(expires_at).toBe(result.rows[0]!.expires_at.toISOString());
       expect(rowsAtCheckout).toEqual([{ status: 'awaiting_payment' }]);
       expect(checkout).toHaveBeenCalledExactlyOnceWith({
         reference: id,
         amount: { cents: 115000, currency: 'ZAR' },
         idempotencyKey: `checkout:${id}`,
+        expiresAt: expires_at,
       });
     });
 
@@ -259,6 +263,46 @@ describe.skipIf(!url || !appUrl)(
         }
       } finally {
         await owner.query('delete from bookings where id = $1', [id]);
+      }
+    });
+
+    test('an expired unpaid cancellation stays out of worker booking reads', async () => {
+      const hired = await hire(readApplicationId);
+      expect(hired.status).toBe(201);
+      const { id } = hired.body.booking;
+      try {
+        await owner.query("update bookings set status = 'cancelled' where id = $1", [id]);
+        expect((await read('', 'applicant')).body.bookings).toContainEqual(expect.objectContaining({ id }));
+        expect((await read(`/${id}`, 'applicant')).status).toBe(200);
+
+        await owner.query("update bookings set expires_at = now() - interval '1 minute' where id = $1", [id]);
+        expect((await read('', 'applicant')).body.bookings).not.toContainEqual(expect.objectContaining({ id }));
+        expect((await read(`/${id}`, 'applicant')).status).toBe(404);
+        expect((await read('', 'owner')).body.bookings).toContainEqual(expect.objectContaining({ id }));
+        expect((await read(`/${id}`, 'owner')).body.booking.status).toBe('cancelled');
+      } finally {
+        await owner.query('delete from bookings where id = $1', [id]);
+      }
+    });
+
+    test('the API rehires the same pending application after its unpaid booking expires', async () => {
+      const hired = await hire(readApplicationId);
+      expect(hired.status).toBe(201);
+      const { id } = hired.body.booking;
+      try {
+        // Apply the sweep's outcome only to this fixture while other integration suites share the DB.
+        await owner.query(
+          "update bookings set status = 'cancelled', expires_at = now() - interval '1 minute' where id = $1",
+          [id],
+        );
+        const rehired = await hire(readApplicationId);
+        expect(rehired.status).toBe(201);
+        expect(rehired.body.booking).toMatchObject({ status: 'awaiting_payment', job_id: readJobId });
+        expect(rehired.body.booking.id).not.toBe(id);
+        expect((await read(`/${id}`, 'owner')).body.booking.status).toBe('cancelled');
+        expect((await hire(readApplicationId)).status).toBe(409);
+      } finally {
+        await owner.query('delete from bookings where application_id = $1', [readApplicationId]);
       }
     });
 

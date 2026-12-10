@@ -42,11 +42,15 @@ Enable the hosted provider's pg_cron flag and preload `pg_cron` in
 and configure `cron.timezone` as UTC. Restart as the provider requires. As a
 database admin, run `create extension pg_cron` in the app database and apply
 the cron schema and run-history grants from `database/roles/roles.sql` before
-applying #99. If the migration skipped scheduling, run its two `cron.schedule`
-calls as the migrator once the extension and grants are in place. Some hosts
+applying the scheduling migrations. If a migration skipped scheduling, run its
+`cron.schedule` calls as the migrator once the extension and grants are in place. Some hosts
 may disallow `cron.use_background_workers`. Use the provider's supported
-execution mode. Confirm both jobs are active, inspect the first successful
+execution mode. Confirm all three jobs are active, inspect the first successful
 runs, and alert on failed runs in `cron.job_run_details`.
+
+- `jeeker-auto-release` releases due bookings every minute (#99).
+- `jeeker-expire-unpaid` cancels overdue unpaid bookings every minute (#95).
+- `jeeker-cron-cleanup` clears run history older than seven days at 03:00 UTC daily (#99).
 [pg_cron setup and configuration](https://github.com/citusdata/pg_cron#setting-up-pg_cron)
 
 Use one fake-provider API process per local test database. Its checkout balances

@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Clients have 30 minutes to pay after hiring. If payment times out, they can return to the applicant list and hire the same worker or choose another applicant (#95).
+
 - Clients can review proof photos and confirm a job is done. If they wait, the job completes automatically after the release deadline. Workers can see the payout status in Booking detail (#99).
 - Jeeker retries payouts automatically when a provider call fails (#99).
 
@@ -35,6 +37,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #95 sets payment deadlines from `money_config`, sends them to checkout, cancels overdue unpaid bookings through pg_cron, and blocks expired checkout and hire replays. A partial index enforces one live booking per application.
 
 - #99 adds a transactional payout queue and minute-by-minute PostgreSQL release scheduling with daily run-history cleanup. Test payouts use the fake provider while live destinations and TradeSafe transfer confirmation are pending.
 - #99 caps payout attempts at eight and isolates settlement failures within the automatic release sweep.

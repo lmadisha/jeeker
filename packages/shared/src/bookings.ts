@@ -62,7 +62,7 @@ export interface HireApplicationResponse extends BookingCheckoutResponse {
   booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos'> & {
     fee_cents: number;
     total_cents: number;
-    status: 'awaiting_payment'; expires_at: null; funded_at: null;
+    status: 'awaiting_payment'; expires_at: string; funded_at: null;
   };
 }
 
@@ -82,6 +82,11 @@ export function bookingGroup(status: BookingStatus, role: BookingRole): BookingG
 
 export type HirePreview = Pick<JobDetail, 'price_cents' | 'currency'> &
   Pick<JobApplicant, 'worker'>;
+
+export function paymentWindowClosed(booking: Pick<Booking, 'status' | 'expires_at' | 'funded_at'>, now: number) {
+  return (booking.status === 'awaiting_payment' || booking.status === 'cancelled')
+    && booking.funded_at === null && booking.expires_at !== null && Date.parse(booking.expires_at) <= now;
+}
 
 export function paymentWaitState(status: BookingStatus, timedOut: boolean) {
   if (status === 'cancelled' || status === 'refunded') return 'closed';

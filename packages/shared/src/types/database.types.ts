@@ -93,6 +93,7 @@ export interface Database {
           "id": boolean;
           "fee_rate_bps": number;
           "auto_release_hours": number;
+          "payment_window_minutes": number;
         };
       };
       "offerings": {

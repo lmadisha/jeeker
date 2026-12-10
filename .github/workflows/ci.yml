@@ -102,6 +102,7 @@ jobs:
           begin;
           set local role jeeker_migrator;
           select cron.unschedule('jeeker-auto-release');
+          select cron.unschedule('jeeker-expire-unpaid');
           commit;
           SQL
       - name: Seed reference data

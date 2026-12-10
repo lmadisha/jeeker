@@ -75,9 +75,9 @@ test('FR-14 polls while awaiting and only confirms after the API returns funded'
 });
 
 test('FR-14 shows a closed payment window and stops polling', async () => {
-  load.mockResolvedValue({ ...booking, status: 'cancelled' });
+  load.mockResolvedValue({ ...booking, status: 'cancelled', expires_at: new Date(0).toISOString() });
   await render(async (container) => {
-    expect(container.textContent).toContain('This payment window has closed');
+    expect(container.textContent).toContain('Payment window ended. You can hire again from the applicant list.');
     expect(container.textContent).not.toContain(confirmed);
     expect(container.querySelector('a')?.getAttribute('href')).toBe('/jobs/job-id');
     await advance();
@@ -123,5 +123,30 @@ test('FR-14 shows the API error and offers a retry', async () => {
     expect(container.textContent).toContain('Bookings are unavailable.');
     await act(async () => container.querySelector('button')!.click());
     expect(container.textContent).toContain(waiting);
+  });
+});
+
+test('C-07 counts down from the last booking snapshot even while offline', async () => {
+  load.mockResolvedValue({ ...booking, expires_at: new Date(Date.now() + 60_000).toISOString() });
+  await render(async (container) => {
+    expect(container.textContent).toContain('Pay within 1 min');
+    load.mockRejectedValue(new ApiError(0, 'network_error', 'Offline'));
+    await advance(60_000);
+    expect(container.textContent).toContain('Payment window ended. You can hire again from the applicant list.');
+    expect(container.textContent).toContain('Cancelled');
+  });
+});
+
+test('C-07 refreshes at the local deadline instead of trusting a stale unpaid snapshot', async () => {
+  vi.useFakeTimers();
+  const deadline = new Date(Date.now() + PAYMENT_WAIT.timeoutMs + 60_000).toISOString();
+  load.mockResolvedValue({ ...booking, expires_at: deadline });
+  await render(async (container) => {
+    await advance(PAYMENT_WAIT.timeoutMs);
+    expect(container.textContent).toContain('Still waiting for confirmation');
+    load.mockResolvedValue({ ...booking, status: 'funded', expires_at: deadline, funded_at: new Date().toISOString() });
+    await advance(60_000);
+    expect(container.textContent).toContain(confirmed);
+    expect(container.textContent).not.toContain('Cancelled');
   });
 });

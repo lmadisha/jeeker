@@ -38,13 +38,21 @@ export function bookingCompletionErrorText(code: string, reason: unknown, starts
   return photo ? en.details.photoFailed : en.bookings.completionFailed;
 }
 
+function formatBookingDuration(minutes: number) {
+  return minutes >= 60
+    ? new Intl.NumberFormat('en-ZA', { style: 'unit', unit: 'hour' }).format(Math.ceil(minutes / 60))
+    : new Intl.NumberFormat('en-ZA', { style: 'unit', unit: 'minute' }).format(minutes);
+}
+
 export function bookingReleaseTime(deadline: string, now: number) {
   const minutes = Math.ceil((Date.parse(deadline) - now) / 60_000);
   if (minutes <= 0) return en.bookings.autoReleaseDue;
-  const duration = minutes >= 60
-    ? new Intl.NumberFormat('en-ZA', { style: 'unit', unit: 'hour' }).format(Math.ceil(minutes / 60))
-    : new Intl.NumberFormat('en-ZA', { style: 'unit', unit: 'minute' }).format(minutes);
-  return en.bookings.autoReleaseCountdown.replace('{time}', duration);
+  return en.bookings.autoReleaseCountdown.replace('{time}', formatBookingDuration(minutes));
+}
+
+export function bookingPaymentTime(deadline: string, now: number) {
+  const minutes = Math.ceil((Date.parse(deadline) - now) / 60_000);
+  return en.bookings.paymentCountdown.replace('{time}', formatBookingDuration(minutes));
 }
 
 export function bookingConfirmErrorText(code: string) {

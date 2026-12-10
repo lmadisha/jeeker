@@ -47,6 +47,19 @@ test('FR-14 fake checkout encodes the booking reference and return URL', async (
   );
 });
 
+test('the fake checkout retains its deadline on retry and expires at that deadline', async () => {
+  const { fake, provider } = setup();
+  const expiresAt = '2099-01-01T00:00:00.000Z';
+  const request = { ...checkoutRequest, expiresAt };
+  const checkout = await provider.createCheckout(request);
+  expect(await provider.createCheckout(request)).toBe(checkout);
+  expect(fake.isCheckoutExpired(request.reference, Date.parse(expiresAt) - 1)).toBe(false);
+  expect(fake.isCheckoutExpired(request.reference, Date.parse(expiresAt))).toBe(true);
+  await expect(
+    provider.createCheckout({ ...request, expiresAt: '2099-01-02T00:00:00.000Z' }),
+  ).rejects.toThrow('different request');
+});
+
 test('an API caller can refund the hold', async () => {
   const { provider } = setup();
   await provider.createCheckout(checkoutRequest);

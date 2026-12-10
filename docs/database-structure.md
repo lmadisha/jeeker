@@ -12,7 +12,7 @@ definitions themselves are described in `docs/database.md`.
 | PostgreSQL, version 15 or newer        | Offered as a managed service by both AWS and GCP                     |
 | Plain SQL migrations                   | No framework or vendor format to convert later                       |
 | Migrator connection in `DATABASE_URL`  | Local policy tests use a separate admin connection                   |
-| Only two extensions: PostGIS and pgTAP | Both are available on RDS and Cloud SQL. pgTAP is used in tests only |
+| PostGIS, pg_cron and pgTAP | PostGIS provides spatial data, pg_cron runs scheduled booking work, and pgTAP is used in tests only |
 | No vendor schemas or functions         | No `auth.uid()`, no storage or realtime tables, no provider roles    |
 | Four database roles defined by us      | `jeeker_migrator`, `jeeker_app`, `jeeker_system`, `jeeker_readonly`  |
 
@@ -48,6 +48,7 @@ database/
 │   ├── offerings_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
+│   ├── booking_expiry.test.sql
 │   ├── booking_release.test.sql
 │   ├── booking_proof_photos.test.sql
 │   ├── bookings_access.test.sql
@@ -281,6 +282,10 @@ The #98 migration `set_auto_release_and_proof_photos` adds the
 `booking_proof_photos` table and the database-owned release deadline.
 `release_bookings_and_queue_payouts` adds the payout outbox with
 `next_attempt_at`, guarded settlement functions and two optional pg_cron jobs.
+`expire_unpaid_bookings` adds the configured payment deadline, backfill and
+partial index for the unpaid sweep. It also enforces one live booking per
+application with a partial unique index. Rollback restores the original unique
+constraint and requires at most one booking per application. Its pg_cron job runs every minute.
 Migration and rollback manage the jobs when pg_cron is installed and the
 migrator has usage on the cron schema. The extension stays under admin control.
 

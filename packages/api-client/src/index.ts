@@ -354,6 +354,24 @@ const timers = globalThis as unknown as {
   clearTimeout(timer: unknown): void;
 };
 
+/** Refresh the displayed payment time when the remaining whole minutes change. */
+export function watchPaymentWindow(deadline: string, tick: () => void): () => void {
+  const end = Date.parse(deadline);
+  let timer: unknown;
+  function schedule() {
+    const remaining = end - Date.now();
+    if (remaining > 0) {
+      timer = timers.setTimeout(() => {
+        tick();
+        schedule();
+      }, remaining % 60_000 || 60_000);
+    }
+  }
+  if (end <= Date.now()) tick();
+  else schedule();
+  return () => timers.clearTimeout(timer);
+}
+
 /** Poll without overlapping requests. Call the returned function when leaving the screen. */
 export function pollBooking(
   load: () => Promise<Booking>,

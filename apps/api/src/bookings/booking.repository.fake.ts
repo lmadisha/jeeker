@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { AUTO_RELEASE_HOURS, feeCents, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem, type HireApplicationResponse } from '@jeeker/shared';
+import { AUTO_RELEASE_HOURS, feeCents, PAYMENT_WINDOW_MINUTES, paymentWindowClosed, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem, type HireApplicationResponse } from '@jeeker/shared';
 
 import {
   bookingReadAmounts,
@@ -34,6 +34,7 @@ export class InMemoryBookingRepository implements BookingRepository {
     if (!row || (row.clientId !== userId && row.workerId !== userId)) return null;
     const application = this.applications.find(({ applicationId }) => applicationId === row.applicationId)!;
     const role = row.clientId === userId ? 'client' : 'worker';
+    if (role === 'worker' && row.booking.status === 'cancelled' && paymentWindowClosed(row.booking, Date.now())) return null;
     const job = application.job ?? {
       title: null, starts_at: new Date(application.startsAt).toISOString(), area: null, address: null,
     };
@@ -119,12 +120,14 @@ export class InMemoryBookingRepository implements BookingRepository {
     if (application.jobStatus !== 'open' || application.applicationStatus !== 'pending')
       return 'invalid_state';
     for (const row of this.bookings.values()) {
+      if (row.booking.status === 'cancelled' || row.booking.status === 'refunded') continue;
       if (row.applicationId === applicationId || row.booking.job_id === application.jobId)
         return 'invalid_state';
     }
 
     const { jobId, priceCents, currency } = application;
-    const booking = unpaidBooking(randomUUID(), jobId, priceCents, feeCents(priceCents), currency);
+    const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60_000).toISOString();
+    const booking = unpaidBooking(randomUUID(), jobId, priceCents, feeCents(priceCents), currency, expiresAt);
     this.bookings.set(booking.id, {
       booking,
       applicationId,

@@ -23,7 +23,7 @@ export function createMutationReplay<Result>(isReplayable: (result: Result) => b
     userId: string,
     operation: string,
     prepare: (body: unknown) => Work<Result>,
-    send: (result: Result) => void | Promise<void>,
+    send: (result: Result, replayed: boolean) => void | Promise<void>,
     options?: { body?: unknown; requireKey?: boolean },
   ) {
     const key = request.headers['idempotency-key'];
@@ -64,7 +64,7 @@ export function createMutationReplay<Result>(isReplayable: (result: Result) => b
     }
     if (!isReplayable(result)) forget();
     else if (earlier) response.setHeader('Idempotency-Replayed', 'true');
-    return send(result);
+    return send(result, earlier !== undefined);
   }
 
   return Object.assign(mutate, {

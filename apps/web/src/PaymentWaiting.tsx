@@ -1,9 +1,9 @@
 'use client';
 
-import { getBooking, pollBooking, type PaymentWaitSnapshot } from '@jeeker/api-client';
+import { getBooking, pollBooking, watchPaymentWindow, type PaymentWaitSnapshot } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
-import { paymentWaitState } from '@jeeker/shared';
+import { bookingPaymentTime, en, errorText } from '@jeeker/i18n';
+import { paymentWaitState, paymentWindowClosed } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -36,7 +36,22 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
   const [snapshot, setSnapshot] = useState<PaymentWaitSnapshot>({});
   const [attempt, setAttempt] = useState(0);
   const { booking, offline, timedOut, error } = snapshot;
-  const status = booking && paymentWaitState(booking.status, !!timedOut);
+  const [, updateTime] = useState(0);
+  const paymentDeadline = booking?.role === 'client' && booking.status === 'awaiting_payment' ? booking.expires_at : null;
+  const paymentTime = Date.now();
+  const paymentClosed = booking?.role === 'client' && paymentWindowClosed(booking, paymentTime);
+  const status = paymentClosed ? 'closed' : booking && paymentWaitState(booking.status, !!timedOut);
+
+  useEffect(() => {
+    if (!paymentDeadline || paymentClosed) return;
+    return watchPaymentWindow(paymentDeadline, () => updateTime((tick) => tick + 1));
+  }, [paymentDeadline, paymentClosed]);
+
+  // The local deadline is only a hint: refresh once so a booking funded meanwhile is not shown as cancelled.
+  const closedLocally = paymentClosed && booking?.status === 'awaiting_payment';
+  useEffect(() => {
+    if (closedLocally) setAttempt((previous) => previous + 1);
+  }, [closedLocally]);
 
   useEffect(() => {
     if (!token) return;
@@ -82,7 +97,12 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
         </div>
       )}
       <div role="status">
-        {(status || timedOut) && <Body>{t[status ?? 'timed_out']}</Body>}
+        {paymentClosed ? (
+          <>
+            <Body>{en.bookings.statuses.cancelled}</Body>
+            <Body>{errorText('payment_window_closed')}</Body>
+          </>
+        ) : (status || timedOut) && <Body>{t[status ?? 'timed_out']}</Body>}
         {!status && !timedOut && !offline && !error && (
           <div
             aria-label={t.loading}
@@ -95,8 +115,9 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
           />
         )}
       </div>
+      {paymentDeadline && !paymentClosed && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
       {error && <ErrorText>{error.message || errorText(error.code)}</ErrorText>}
-      {(error || timedOut) && <Button label={timedOut ? t.checkAgain : t.retry} onClick={retry} />}
+      {(error || timedOut || paymentClosed) && <Button label={error && !timedOut && !paymentClosed ? t.retry : t.checkAgain} onClick={retry} />}
       {booking && (status === 'closed' || status === 'confirmed') && (
         <PaymentLink href={`/jobs/${booking.job_id}`} label={t.backToJob} />
       )}

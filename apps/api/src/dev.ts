@@ -132,13 +132,15 @@ async function checkout(request: IncomingMessage, response: ServerResponse, url:
   const booking = await systemDb.transaction(async (tx) => {
     const {
       rows: [row],
-    } = await tx.query<{ price_cents: string; fee_cents: string; currency: string }>(
-      'select price_cents, fee_cents, currency from public.bookings where id = $1',
+    } = await tx.query<{ price_cents: string; fee_cents: string; currency: string; expired: boolean | null }>(
+      'select price_cents, fee_cents, currency, expires_at <= now() as expired from public.bookings where id = $1',
       [reference],
     );
     return row;
   });
   if (!booking) return sendText(response, 404, 'Booking not found.');
+  if (action === 'pay' && (booking.expired || paymentProvider.isCheckoutExpired(reference)))
+    return sendText(response, 409, 'The payment window has ended.');
 
   const event: ProviderEvent = {
     id: `dev-${action}-${reference}`,

@@ -176,6 +176,18 @@ $$;
 
 
 --
+-- Name: booking_payment_window_minutes(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.booking_payment_window_minutes() RETURNS integer
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select payment_window_minutes from public.money_config;
+$$;
+
+
+--
 -- Name: booking_payout_status(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -250,6 +262,33 @@ $$;
 
 
 --
+-- Name: expire_unpaid_bookings(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.expire_unpaid_bookings() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  due_id uuid;
+begin
+  for due_id in
+    select id from public.bookings
+    where status = 'awaiting_payment' and expires_at <= now()
+    order by expires_at
+    for update skip locked
+  loop
+    begin
+      update public.bookings set status = 'cancelled' where id = due_id;
+    exception when others then
+      raise warning 'unpaid expiry failed for booking %: %', due_id, SQLERRM;
+    end;
+  end loop;
+end
+$$;
+
+
+--
 -- Name: guard_application_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -317,6 +356,7 @@ begin
   -- Version the job as well as locking it. A concurrent job edit with
   -- an older repeatable-read snapshot must retry rather than miss the booking.
   update public.jobs set price_cents = price_cents where id = new.job_id;
+  new.expires_at := now() + make_interval(mins => public.booking_payment_window_minutes());
   return new;
 end
 $$;
@@ -895,9 +935,11 @@ CREATE TABLE public.money_config (
     id boolean DEFAULT true NOT NULL,
     fee_rate_bps integer NOT NULL,
     auto_release_hours integer DEFAULT 48 NOT NULL,
+    payment_window_minutes integer DEFAULT 30 NOT NULL,
     CONSTRAINT money_config_auto_release_hours_check CHECK ((auto_release_hours > 0)),
     CONSTRAINT money_config_fee_rate_bps_check CHECK (((fee_rate_bps >= 0) AND (fee_rate_bps <= 10000))),
-    CONSTRAINT money_config_id_check CHECK (id)
+    CONSTRAINT money_config_id_check CHECK (id),
+    CONSTRAINT money_config_payment_window_minutes_check CHECK ((payment_window_minutes > 0))
 );
 
 
@@ -1017,14 +1059,6 @@ ALTER TABLE ONLY public.booking_proof_photos
 
 ALTER TABLE ONLY public.booking_proof_photos
     ADD CONSTRAINT booking_proof_photos_pkey PRIMARY KEY (id);
-
-
---
--- Name: bookings bookings_application_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.bookings
-    ADD CONSTRAINT bookings_application_id_key UNIQUE (application_id);
 
 
 --
@@ -1168,10 +1202,24 @@ CREATE INDEX bookings_client ON public.bookings USING btree (client_id, status);
 
 
 --
+-- Name: bookings_one_live_per_application; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX bookings_one_live_per_application ON public.bookings USING btree (application_id) WHERE (status <> ALL (ARRAY['cancelled'::public.booking_status, 'refunded'::public.booking_status]));
+
+
+--
 -- Name: bookings_one_live_per_job; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX bookings_one_live_per_job ON public.bookings USING btree (job_id) WHERE (status <> ALL (ARRAY['cancelled'::public.booking_status, 'refunded'::public.booking_status]));
+
+
+--
+-- Name: bookings_unpaid_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX bookings_unpaid_expiry ON public.bookings USING btree (expires_at) WHERE (status = 'awaiting_payment'::public.booking_status);
 
 
 --
@@ -1528,7 +1576,7 @@ ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
 -- Name: bookings bookings_api_insert; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY bookings_api_insert ON public.bookings FOR INSERT TO jeeker_app WITH CHECK (((status = 'awaiting_payment'::public.booking_status) AND (funded_at IS NULL) AND (expires_at IS NULL) AND (marked_done_at IS NULL) AND (auto_release_at IS NULL) AND (review_window_ends_at IS NULL) AND (EXISTS ( SELECT 1
+CREATE POLICY bookings_api_insert ON public.bookings FOR INSERT TO jeeker_app WITH CHECK (((status = 'awaiting_payment'::public.booking_status) AND (funded_at IS NULL) AND (expires_at IS NOT NULL) AND (marked_done_at IS NULL) AND (auto_release_at IS NULL) AND (review_window_ends_at IS NULL) AND (EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
   WHERE (a.is_active AND a.is_client AND (a.actor_id = bookings.client_id))))));
 
@@ -1769,4 +1817,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261209134128'),
     ('20261209160507'),
     ('20261210003224'),
-    ('20261210100000');
+    ('20261210100000'),
+    ('20261210141938');

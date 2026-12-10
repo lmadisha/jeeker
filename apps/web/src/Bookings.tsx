@@ -1,10 +1,10 @@
 'use client';
 
-import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto } from '@jeeker/api-client';
+import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto, watchPaymentWindow } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
+import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingPaymentTime, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
-  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney,
+  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney, paymentWindowClosed,
   PAYOUT_SWEEP_SECONDS, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
@@ -132,6 +132,23 @@ function BookingDetail({ booking, token, onChange }: {
   });
   const [sending, setSending] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>();
+  const paymentDeadline = booking.role === 'client' && booking.status === 'awaiting_payment' ? booking.expires_at : null;
+  const paymentTime = Date.now();
+  const paymentClosed = booking.role === 'client' && (paymentWindowClosed(booking, paymentTime)
+    || (booking.status === 'awaiting_payment' && checkoutError === 'payment_window_closed'));
+  useEffect(() => {
+    if (!paymentDeadline || paymentClosed) return;
+    return watchPaymentWindow(paymentDeadline, () => updateTime((tick) => tick + 1));
+  }, [paymentDeadline, paymentClosed]);
+  // The local deadline is only a hint: refresh once so a booking paid meanwhile is not shown as cancelled.
+  const closedLocally = paymentClosed && booking.status === 'awaiting_payment' && checkoutError === undefined;
+  useEffect(() => {
+    if (!closedLocally) return;
+    let active = true;
+    void getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id)
+      .then((latest) => { if (active) onChange(latest); }).catch(() => {});
+    return () => { active = false; };
+  }, [closedLocally]);
   const inFlight = useRef(false);
 
   const [confirming, setConfirming] = useState(false);
@@ -180,7 +197,7 @@ function BookingDetail({ booking, token, onChange }: {
       const { checkout_url } = await resumeCheckout({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id);
       window.location.assign(checkout_url);
     } catch (failure) {
-      setCheckoutError(bookingCheckoutErrorText(failure instanceof ApiError ? failure.code : 'unknown'));
+      setCheckoutError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
       inFlight.current = false;
       setSending(false);
@@ -202,7 +219,7 @@ function BookingDetail({ booking, token, onChange }: {
   return (
     <>
       <Title>{job.title ?? t.jobUnavailable}</Title>
-      <Body>{t.statuses[status]}</Body>
+      <Body>{t.statuses[paymentClosed ? 'cancelled' : status]}</Body>
       <time dateTime={job.starts_at} style={text(type.bodyLg)}>{formatJobStart(job.starts_at)}</time>
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
@@ -240,9 +257,11 @@ function BookingDetail({ booking, token, onChange }: {
       {role === 'worker' && status === 'funded' && (started
         ? <Button label={t.markDone} onClick={() => setCompleting(true)} />
         : <Body>{t.notStarted.replace('{time}', formatJobStart(job.starts_at))}</Body>)}
-      {role === 'client' && status === 'awaiting_payment' && (
+      {paymentClosed && <Body>{errorText('payment_window_closed')}</Body>}
+      {role === 'client' && status === 'awaiting_payment' && !paymentClosed && (
         <>
-          {checkoutError && <ErrorText>{checkoutError}</ErrorText>}
+          {paymentDeadline && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
+          {checkoutError && <ErrorText>{bookingCheckoutErrorText(checkoutError)}</ErrorText>}
           <Button
             label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
             disabled={sending}
@@ -350,7 +369,8 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
   }, [id, token, attempt]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
-  const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending';
+  const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending'
+    || displayed?.status === 'awaiting_payment';
   useEffect(() => {
     if (!id || !token || !refreshPayout) return;
     let active = true;
@@ -359,6 +379,7 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
         if (!active) return;
         setResult((current) => current && 'booking' in current && (
           current.booking.status === 'marked_done' || current.booking.payout_status === 'pending'
+          || current.booking.status === 'awaiting_payment'
         ) ? { booking } : current);
       }).catch(() => {});
     }, PAYOUT_SWEEP_SECONDS * 1000);

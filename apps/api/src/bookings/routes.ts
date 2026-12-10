@@ -12,7 +12,8 @@ import { createMutationReplay, invalid, mutationKey } from '../mutate';
 import type { CompletionError } from './booking.repository';
 import type { BookingService } from './booking.service';
 
-type Result = Awaited<ReturnType<BookingService['hire' | 'resumeCheckout']>>;
+type HireResult = Awaited<ReturnType<BookingService['hire']>>;
+type CheckoutResult = Awaited<ReturnType<BookingService['createCheckout']>>;
 
 const missing = (response: ServerResponse) =>
   sendError(response, 404, 'not_found', 'Application not found.');
@@ -55,11 +56,11 @@ export function createBookingRoutes({
   bookings: BookingService;
 }) {
   // A hire can commit before checkout fails, so replay provider failures as well as successes.
-  const mutate = createMutationReplay<Result>(
+  const mutate = createMutationReplay<HireResult>(
     (result) => typeof result !== 'string' || result === 'payment_provider_unavailable',
   );
   // Resume commits nothing, so a provider failure must stay retryable with the same key.
-  const resume = createMutationReplay<Result>((result) => typeof result !== 'string');
+  const resume = createMutationReplay<CheckoutResult>((result) => typeof result !== 'string');
 
   const complete = createMutationReplay<Awaited<ReturnType<BookingService['markDone']>>>(
     (result) => typeof result !== 'string',
@@ -205,7 +206,7 @@ export function createBookingRoutes({
       me.id,
       `${id}:hire`,
       () => ({ run: () => bookings.hire(me.id, id) }),
-      (result) => {
+      async (result, replayed) => {
         if (result === 'not_found') return missing(response);
         if (result === 'forbidden')
           return sendError(response, 403, result, 'This application belongs to another client.');
@@ -213,6 +214,8 @@ export function createBookingRoutes({
           return sendError(response, 409, result, 'This application can no longer be hired.');
         if (result === 'payment_provider_unavailable')
           return sendError(response, 502, result, 'Checkout is temporarily unavailable.');
+        if (replayed && typeof (await bookings.payableBooking(me.id, result.booking.id)) === 'string')
+          return sendError(response, 409, 'payment_window_closed', 'The payment window has ended.');
         sendJson(response, 201, result);
       },
       { requireKey: true },
@@ -227,18 +230,25 @@ export function createBookingRoutes({
     if (!bookings.available) return unavailable(response);
 
     const id = rawId.toLowerCase();
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+
+    // Check the current state before replaying a previously issued provider link.
+    const booking = await bookings.payableBooking(me.id, id);
+    if (booking === 'not_found') return missingBooking(response);
+    if (booking === 'forbidden')
+      return sendError(response, 403, booking, 'Only the client can pay for this booking.');
+    if (booking === 'invalid_state')
+      return sendError(response, 409, booking, 'This booking is no longer awaiting payment.');
+    if (booking === 'payment_window_closed')
+      return sendError(response, 409, booking, 'The payment window has ended.');
+
     await resume(
       request,
       response,
       me.id,
       `${id}:checkout`,
-      () => ({ run: () => bookings.resumeCheckout(me.id, id) }),
+      () => ({ run: () => bookings.createCheckout(booking) }),
       (result) => {
-        if (result === 'not_found') return sendError(response, 404, result, 'Booking not found.');
-        if (result === 'forbidden')
-          return sendError(response, 403, result, 'Only the client can pay for this booking.');
-        if (result === 'invalid_state')
-          return sendError(response, 409, result, 'This booking is no longer awaiting payment.');
         if (result === 'payment_provider_unavailable')
           return sendError(response, 502, result, 'Checkout is temporarily unavailable.');
         sendJson(response, 200, result);
