@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Changed
+
+- #102 shows the automatic release countdown to the worker as well as the client on S-11 (`apps/web/src/Bookings.tsx`, `apps/mobile/src/Bookings.tsx`). `database/tests/booking_release.test.sql` proves the sweep leaves overdue disputed and cancelled bookings untouched. FR-16 runs through pg_cron from #99, so `POST /v1/tasks/auto-release` is not built.
+
 ### Fixed
 
 - #99 review adds bounded provider retries in `apps/api/src/payouts/dispatcher.ts`, isolates failed bookings in the release migration, and expands booking integration and pgTAP coverage. The CI workflow unschedules release before integration tests, and Compose uses the pinned amd64 database image.

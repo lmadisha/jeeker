@@ -218,8 +218,10 @@ function BookingDetail({ booking, token, onChange }: {
         </dl>
       )}
       {status === 'marked_done' && booking.auto_release_at && (
-        <Body>{role === 'client' ? bookingReleaseTime(booking.auto_release_at, Date.now())
-          : t.releaseAt.replace('{time}', formatJobStart(booking.auto_release_at))}</Body>
+        <>
+          <Body>{bookingReleaseTime(booking.auto_release_at, Date.now())}</Body>
+          {role === 'worker' && <Body>{t.releaseAt.replace('{time}', formatJobStart(booking.auto_release_at))}</Body>}
+        </>
       )}
       <ProofPhotos photos={booking.proof_photos} />
       {booking.payout_status === 'pending' && <Body>{t.payoutPending}</Body>}

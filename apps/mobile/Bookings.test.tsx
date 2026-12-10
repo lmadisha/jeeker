@@ -190,7 +190,7 @@ test('W-08 shows offline feedback, then returns to S-11 after confirmation', asy
   vi.mocked(getBooking).mockResolvedValue(funded);
   vi.mocked(markDone)
     .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
-    .mockResolvedValue({ ...funded, status: 'marked_done', auto_release_at: '2020-12-12T12:00:00Z' });
+    .mockResolvedValue({ ...funded, status: 'marked_done', auto_release_at: new Date(Date.now() + 48 * 3600000).toISOString() });
   await render(<BookingDetailPage />, async (container) => {
     await act(async () => button(container, 'Mark job done').click());
     await act(async () => button(container, 'Confirm').click());
@@ -198,6 +198,7 @@ test('W-08 shows offline feedback, then returns to S-11 after confirmation', asy
     await act(async () => button(container, 'Confirm').click());
     expect(container.textContent).toContain('Marked done');
     expect(container.textContent).toContain('Payment releases on');
+    expect(container.textContent).toContain('Releases automatically in');
   });
 });
 
