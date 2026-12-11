@@ -27,6 +27,8 @@ import { createJobRoutes } from './jobs/routes';
 import type { ProfileRepository } from './profiles/profile.repository';
 import { ProfileService } from './profiles/profile.service';
 import { createProfileRoutes } from './profiles/routes';
+import type { OfferingRepository } from './offerings/offering.repository';
+import { createOfferingRoutes } from './offerings/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
 import { fundFromPaymentEvent, isBookingReference } from './payments/funding.service';
 
@@ -112,9 +114,12 @@ export interface ApiServerOptions {
   users?: UserRepository;
   jobs?: JobRepository;
   profiles?: ProfileRepository;
+  offerings?: OfferingRepository;
   bookings?: BookingRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
+  /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
+  appReturnUrl?: string;
   /** Clock for the PIN resend wait. Tests only. */
   now?: () => number;
 }
@@ -135,8 +140,10 @@ export function createApiHandler({
   users,
   jobs,
   profiles,
+  offerings,
   bookings,
   allowedOrigin,
+  appReturnUrl,
   now,
 }: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
@@ -155,9 +162,10 @@ export function createApiHandler({
     profiles: new ProfileService(profiles),
     storage,
   });
+  const offeringRoutes = createOfferingRoutes({ accounts: service, offerings });
   const bookingRoutes = createBookingRoutes({
     accounts: service,
-    bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts),
+    bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
   });
   const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
   return (request: IncomingMessage, response: ServerResponse) => {
@@ -226,6 +234,26 @@ export function createApiHandler({
       void uploadPhoto(request, response).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
+      });
+      return;
+    }
+
+    const offeringPath = path?.match(/^\/v1\/me\/offerings(?:\/([^/]+))?$/);
+    if (offeringPath) {
+      const id = offeringPath[1];
+      const method = id === undefined ? 'GET' : 'PUT';
+      if (request.method !== method) {
+        response.setHeader('Allow', method);
+        sendError(response, 405, 'method_not_allowed', `Use ${method} for this endpoint.`);
+        return;
+      }
+      const pending =
+        id === undefined
+          ? offeringRoutes.list(request, response)
+          : offeringRoutes.save(request, response, id);
+      void pending.catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not save the offering.');
       });
       return;
     }

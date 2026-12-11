@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, requestPin, getWorkerProfile } from '.';
+import { ApiError, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, requestPin, getWorkerProfile } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -168,6 +168,18 @@ test('resumeCheckout sends the token and idempotency key and returns the checkou
   });
   await resumeCheckout(client, 'booking/id');
   expect(seen[1]?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test('hire and resume send return_to only when given', async () => {
+  const { seen, fetch } = recorder(200, { checkout_url: 'https://payments.example.test/session' });
+  const client = { baseUrl: 'http://api', getToken: () => 't', fetch };
+  await hireApplication(client, 'app-id', 'k');
+  await hireApplication(client, 'app-id', 'k', 'app');
+  await resumeCheckout(client, 'b', 'k', 'app');
+  expect(seen[0]?.body).toBeUndefined();
+  expect(seen[1]?.body).toBe('{"return_to":"app"}');
+  expect(seen[2]?.body).toBe('{"return_to":"app"}');
+  expect(seen[2]?.headers['Content-Type']).toBe('application/json');
 });
 
 test('booking completion sends keys and proof bytes to the booking routes', async () => {

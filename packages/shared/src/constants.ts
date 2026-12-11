@@ -44,6 +44,10 @@ export const PAYMENT_WAIT = { pollMs: 3000, timeoutMs: 300000 } as const;
 
 /** The only currency jobs are posted in for now. */
 export const JOB_CURRENCY = 'ZAR';
+/** Largest hourly-style rate a worker may set on an offering, in cents (R1 000 000). */
+export const OFFERING_MAX_RATE_CENTS = 100_000_000;
+/** Furthest a worker may say they will travel from their base, in km. */
+export const OFFERING_MAX_DISTANCE_KM = 100;
 export const OPEN_JOBS_DEFAULT_LIMIT = 20;
 export const OPEN_JOBS_MAX_LIMIT = 100;
 export const OPEN_JOBS_MAX_QUERY_LENGTH = 100;
@@ -86,3 +90,19 @@ export function cancellationSummary(template: string): string {
     key in CANCELLATION ? String(CANCELLATION[key as keyof typeof CANCELLATION]) : match,
   );
 }
+
+/** Applicant and job matching (docs/pseudocode.md "AI matching"). Starting weights, to tune once real hires exist. Change them here only. */
+export const MATCH_WEIGHTS = {
+  closeness: 0.35,
+  rating: 0.3,
+  experience: 0.2,
+  reliability: 0.15,
+} as const;
+/** Rating (out of 5) used for a new worker when the category has no rated offerings. */
+export const MATCH_DEFAULT_RATING = 4;
+/** Completed jobs scale at which experience reaches about 63% of its maximum. */
+export const MATCH_EXPERIENCE_SCALE = 3;
+/** Weekdays are read in this time zone. */
+export const MATCH_TIME_ZONE = 'Africa/Johannesburg';
+/** A newcomer (no completed jobs) is kept inside the first this many pending applicants. */
+export const MATCH_NEWCOMER_WINDOW = 5;

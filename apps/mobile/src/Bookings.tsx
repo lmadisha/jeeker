@@ -9,8 +9,9 @@ import {
 import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync } from 'expo-image-picker';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { compressPhoto } from './compressPhoto';
@@ -20,30 +21,6 @@ import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 const t = en.bookings;
 const groups: BookingGroup[] = ['upcoming', 'to_confirm', 'completed', 'disputed'];
 const roles: BookingRole[] = ['worker', 'client'];
-
-async function openCheckout(url: string, signal: AbortSignal) {
-  if (Platform.OS !== 'android') {
-    await WebBrowser.openBrowserAsync(url);
-    return;
-  }
-
-  // Android Custom Tabs resolve with "opened" before the user returns to Jeeker.
-  let returnToApp!: () => void;
-  const returned = new Promise<void>((resolve) => { returnToApp = resolve; });
-  let leftApp = false;
-  const subscription = AppState.addEventListener('change', (state) => {
-    if (state !== 'active') leftApp = true;
-    else if (leftApp) returnToApp();
-  });
-  signal.addEventListener('abort', returnToApp, { once: true });
-  try {
-    const result = await WebBrowser.openBrowserAsync(url);
-    if (result.type === WebBrowser.WebBrowserResultType.OPENED) await returned;
-  } finally {
-    subscription.remove();
-    signal.removeEventListener('abort', returnToApp);
-  }
-}
 
 function ProofPhotos({ photos }: { photos: BookingProofPhoto[] }) {
   if (photos.length === 0) return null;
@@ -221,10 +198,12 @@ function BookingDetail({ booking, token, onChange }: {
     setSending(true);
     setCheckoutError(undefined);
     try {
-      const { checkout_url } = await resumeCheckout({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id);
+      const { checkout_url } = await resumeCheckout({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id, undefined, 'app');
       if (signal.aborted) return;
-      await openCheckout(checkout_url, signal);
-      if (!signal.aborted) router.push({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
+      // Closes itself when the provider redirects to the app URL.
+      await WebBrowser.openAuthSessionAsync(checkout_url, Linking.createURL(`bookings/${booking.id}/payment`));
+      // navigate, not push: on Android the app link may already have opened this screen.
+      if (!signal.aborted) router.navigate({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
     } catch (failure) {
       if (!signal.aborted)
         setCheckoutError(failure instanceof ApiError ? failure.code : 'unknown');

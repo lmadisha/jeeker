@@ -67,7 +67,7 @@ export default function MyProfilePage() {
           <Button key={prompt.href} quiet label={prompt.text} onPress={() => router.push(prompt.href as never)} />
         ))}
       <Button label={t.editDetails} onPress={() => router.push('/basic-details')} />
-      <Button label={t.manageCategories} onPress={() => router.push('/offerings' as never)} />
+      <Button label={t.manageCategories} onPress={() => router.push('/offerings')} />
     </Screen>
   );
 }

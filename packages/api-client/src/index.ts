@@ -7,6 +7,7 @@ import type {
   BookingListResponse,
   BookingProofPhoto,
   Category,
+  CheckoutReturnTo,
   HireApplicationResponse,
   HirePreview,
   Job,
@@ -17,6 +18,8 @@ import type {
   JobSummary,
   JobUpdate,
   MeResponse,
+  Offering,
+  OfferingInput,
   OpenJobDetail,
   OpenJobsFilters,
   OpenJobsPage,
@@ -249,6 +252,7 @@ export async function hireApplication(
   options: ClientOptions,
   applicationId: string,
   idempotencyKey: string,
+  returnTo?: CheckoutReturnTo,
 ): Promise<HireApplicationResponse> {
   const token = await options.getToken();
   return call<HireApplicationResponse>(
@@ -259,6 +263,7 @@ export async function hireApplication(
       ...(token && { Authorization: `Bearer ${token}` }),
       'Idempotency-Key': idempotencyKey,
     },
+    returnTo && { return_to: returnTo },
   );
 }
 
@@ -267,6 +272,7 @@ export async function resumeCheckout(
   options: ClientOptions,
   bookingId: string,
   idempotencyKey = newIdempotencyKey(),
+  returnTo?: CheckoutReturnTo,
 ): Promise<BookingCheckoutResponse> {
   const token = await options.getToken();
   return call<BookingCheckoutResponse>(
@@ -277,6 +283,7 @@ export async function resumeCheckout(
       ...(token && { Authorization: `Bearer ${token}` }),
       'Idempotency-Key': idempotencyKey,
     },
+    returnTo && { return_to: returnTo },
   );
 }
 
@@ -571,4 +578,34 @@ export async function cancelJob(
     ...(token && { Authorization: `Bearer ${token}` }),
     'Idempotency-Key': idempotencyKey,
   });
+}
+
+/** GET /v1/me/offerings: the worker's own categories, for W-10 and W-11. */
+export async function listMyOfferings(options: ClientOptions): Promise<Offering[]> {
+  const token = await options.getToken();
+  const result = await call<{ offerings: Offering[] }>(
+    options,
+    'GET',
+    '/v1/me/offerings',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return result.offerings;
+}
+
+/** PUT /v1/me/offerings/{categoryId}: creates or replaces the offering. Reuse the key when retrying the same save. */
+export async function saveOffering(
+  options: ClientOptions,
+  categoryId: string,
+  input: OfferingInput,
+  idempotencyKey: string,
+): Promise<Offering> {
+  const token = await options.getToken();
+  const result = await call<{ offering: Offering }>(
+    options,
+    'PUT',
+    `/v1/me/offerings/${encodeURIComponent(categoryId)}`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    input,
+  );
+  return result.offering;
 }

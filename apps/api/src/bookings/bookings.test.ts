@@ -11,6 +11,7 @@ import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createApiServer } from '../server';
 import { InMemoryBookingRepository } from './booking.repository.fake';
+import { appReturnBase } from './booking.service';
 
 const FIRST = '11111111-1111-4111-8111-111111111111';
 const SECOND = '22222222-2222-4222-8222-222222222222';
@@ -85,28 +86,30 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
   return {
     hire(
       id = FIRST,
-      { token = 'client', key = 'hire' }: { token?: string; key?: string | null } = {},
+      { token = 'client', key = 'hire', body }: { token?: string; key?: string | null; body?: unknown } = {},
     ) {
       return request(`/v1/applications/${id}/hire`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
           ...(key !== null && { 'Idempotency-Key': key }),
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
         },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
       });
     },
     resume(
       id: string,
-      { token = 'client', key = 'resume', body }: { token?: string; key?: string | null; body?: object } = {},
+      { token = 'client', key = 'resume', body }: { token?: string; key?: string | null; body?: unknown } = {},
     ) {
       return request(`/v1/bookings/${id}/checkout`, {
         method: 'POST',
         headers: {
           ...(token && { Authorization: `Bearer ${token}` }),
           ...(key !== null && { 'Idempotency-Key': key }),
-          ...(body && { 'Content-Type': 'application/json' }),
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
         },
-        ...(body && { body: JSON.stringify(body) }),
+        ...(body !== undefined && { body: JSON.stringify(body) }),
       });
     },
     markDone(id: string, { token = 'worker', key = 'mark-done' }: { token?: string; key?: string | null } = {}) {
@@ -179,6 +182,7 @@ const application = {
 function setup(
   changes: Partial<ConstructorParameters<typeof InMemoryBookingRepository>[0][number]> = {},
   allowedOrigin?: string,
+  appReturnUrl?: string,
 ) {
   const bookings = new InMemoryBookingRepository([
     { ...application, ...changes },
@@ -186,7 +190,7 @@ function setup(
   ]);
   const paymentProvider = new FakePaymentProvider('test-only-secret');
   const checkout = vi.spyOn(paymentProvider, 'createCheckout');
-  return { bookings, checkout, ...start({ bookings, paymentProvider, allowedOrigin }) };
+  return { bookings, checkout, ...start({ bookings, paymentProvider, allowedOrigin, appReturnUrl }) };
 }
 
 test('requires an Idempotency-Key before creating a booking', async () => {
@@ -379,6 +383,64 @@ test('FR-14 includes the configured checkout return URL for the booking', async 
     returnUrl,
   });
   expect(new URL(result.body.checkout_url!).searchParams.get('return')).toBe(returnUrl);
+});
+
+test('return_to: return_to app sends the app return URL, with or without a web origin', async () => {
+  for (const origin of [undefined, 'https://jeeker.example.test']) {
+    const { hire, resume, checkout } = setup({}, origin);
+    const hired = await hire(FIRST, { body: { return_to: 'app' } });
+    expect(hired.status).toBe(201);
+    const id = hired.body.booking.id;
+    const returnUrl = `jeeker://bookings/${id}/payment`;
+    expect(checkout.mock.calls[0]![0].returnUrl).toBe(returnUrl);
+    expect(new URL(hired.body.checkout_url!).searchParams.get('return')).toBe(returnUrl);
+    const resumed = await resume(id, { body: { return_to: 'app' } });
+    expect(resumed.status).toBe(200);
+    expect(checkout.mock.calls[1]![0].returnUrl).toBe(returnUrl);
+  }
+});
+
+test('return_to: a configured APP_RETURN_URL is normalised and used', async () => {
+  const { hire, checkout } = setup({}, undefined, 'exp://127.0.0.1:8081/--');
+  const result = await hire(FIRST, { body: { return_to: 'app' } });
+  expect(checkout.mock.calls[0]![0].returnUrl).toBe(`exp://127.0.0.1:8081/--/bookings/${result.body.booking.id}/payment`);
+});
+
+test('return_to: APP_RETURN_URL must be an app scheme', () => {
+  expect(appReturnBase()).toBe('jeeker://');
+  expect(appReturnBase('exp://127.0.0.1:8081/--')).toBe('exp://127.0.0.1:8081/--/');
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'https://evil.example', 'nope', 'jeeker:', 'file:///tmp/x', 'blob://x'])
+    expect(() => appReturnBase(bad)).toThrow();
+});
+
+test('return_to: return_to web, or no body, keeps the web return URL', async () => {
+  const { hire, checkout } = setup({}, 'https://jeeker.example.test');
+  const result = await hire(FIRST, { body: { return_to: 'web' } });
+  expect(checkout.mock.calls[0]![0].returnUrl).toBe(`https://jeeker.example.test/bookings/${result.body.booking.id}/payment`);
+});
+
+test.each(['evil', 'https://x', 5, null, ['app']])('return_to: rejects return_to %j', async (value) => {
+  const { bookings, hire, resume } = setup();
+  const result = await hire(FIRST, { body: { return_to: value } });
+  expect(result.status).toBe(422);
+  expect(result.body.error.code).toBe('validation_failed');
+  expect(result.body.error.details?.field).toBe('return_to');
+  expect(bookings.bookings.size).toBe(0);
+  const hired = await hire(SECOND, { key: 'second' });
+  const resumed = await resume(hired.body.booking.id, { body: { return_to: value } });
+  expect(resumed.status).toBe(422);
+  expect(resumed.body.error.details?.field).toBe('return_to');
+});
+
+test('return_to: the same key with a different return_to is an idempotency conflict', async () => {
+  const { hire, resume } = setup();
+  const hired = await hire(FIRST, { body: { return_to: 'app' } });
+  const changed = await hire(FIRST, { body: { return_to: 'web' } });
+  expect(changed.status).toBe(409);
+  expect(changed.body.error.code).toBe('idempotency_conflict');
+  await resume(hired.body.booking.id, { body: { return_to: 'app' } });
+  const other = await resume(hired.body.booking.id, { body: { return_to: 'web' } });
+  expect(other.body.error.code).toBe('idempotency_conflict');
 });
 
 test.each(['client', 'worker'])(

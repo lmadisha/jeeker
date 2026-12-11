@@ -3,6 +3,7 @@ import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
+import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { createApiServer } from './server';
 
@@ -18,9 +19,11 @@ createApiServer({
   systemDb,
   payoutListenUrl: process.env.SYSTEM_DATABASE_URL,
   allowedOrigin: process.env.WEB_ORIGIN,
+  appReturnUrl: process.env.APP_RETURN_URL,
   storage: configuredStorage(),
   users: db && new PostgresUserRepository(db),
   jobs: db && new PostgresJobRepository(db),
   profiles: db && new PostgresProfileRepository(db),
+  offerings: db && new PostgresOfferingRepository(db),
   bookings: db && new PostgresBookingRepository(db),
 }).listen(port);

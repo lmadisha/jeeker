@@ -57,6 +57,9 @@ export interface BookingCheckoutResponse {
   checkout_url: string;
 }
 
+/** Where the payment provider sends the buyer afterwards. The API maps it to a fixed URL. */
+export type CheckoutReturnTo = 'app' | 'web';
+
 /** The 201 body of POST /v1/applications/{id}/hire. */
 export interface HireApplicationResponse extends BookingCheckoutResponse {
   booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos'> & {

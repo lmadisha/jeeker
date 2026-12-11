@@ -10,6 +10,8 @@ The running developer log is `CHANGELOG.md`.
 
 - Clients can open a worker's profile from the applicant list and see their photo, first name, ID check, categories and rates. Workers can open My profile to see the same page and what is still missing (#70).
 - Workers can retry when My profile fails to load. On mobile, My profile refreshes when they return from editing (#70).
+- Workers can add job categories to their profile, each with its own rate, travel distance, days available and an on/off switch, from My categories on web and mobile (#68).
+- Applicants for your job are listed best fit first, by distance, rating, experience and reliability. New workers keep a place in the top five (#125).
 
 - Clients have 30 minutes to pay after hiring. If payment times out, they can return to the applicant list and hire the same worker or choose another applicant (#95).
 
@@ -43,6 +45,8 @@ The running developer log is `CHANGELOG.md`.
 
 - #70 adds `GET /v1/workers/{id}/profile` (public fields only, active offerings, signed photo link, 404 for non-workers and suspended users), `getWorkerProfile` in the API client, and S-10 and W-09 on web and mobile.
 - #70 retries the failed account or profile request on W-09 and fetches the mobile profile on screen focus.
+- #68 adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}` in `apps/api/src/offerings/`, with W-10 and W-11 in each app's `src/Offerings.tsx`. No migration.
+- #125 orders `GET /v1/jobs/{id}/applicants` by a pure score in `apps/api/src/matching/score.ts`, with weights in `packages/shared/src/constants.ts`. The response shape is unchanged.
 
 - #95 sets payment deadlines from `money_config`, sends them to checkout, cancels overdue unpaid bookings through pg_cron, and blocks expired checkout and hire replays. A partial index enforces one live booking per application.
 
