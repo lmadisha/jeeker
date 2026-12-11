@@ -61,6 +61,17 @@ export interface BookingCancellationQuoteResponse {
   quote: CancellationQuote & { currency: Booking['currency']; quoted_at: string };
 }
 
+export interface BookingCancelResponse {
+  booking: Booking;
+  cancellation: {
+    refund_cents: number;
+    worker_cents: number;
+    platform_cents: number;
+    currency: Booking['currency'];
+    cancelled_by: 'client' | 'worker';
+  };
+}
+
 export interface BookingListResponse {
   bookings: BookingListItem[];
 }

@@ -14,6 +14,13 @@ export function cancellationQuoteErrorText(code: string): string {
   return en.cancellationQuote.unavailable;
 }
 
+export function cancelBookingErrorText(code: string): string {
+  if (code === 'not_cancellable') return en.cancellationQuote.notCancellable;
+  if (code === 'not_found') return en.bookings.missing;
+  if (['network_error', 'unauthenticated', 'permission_denied'].includes(code)) return errorText(code);
+  return en.cancellationQuote.failed;
+}
+
 export function bookingCheckoutErrorText(code: string): string {
   if (code === 'not_found') return en.bookings.missing;
   if (code === 'forbidden') return en.bookings.checkoutForbidden;
@@ -70,7 +77,7 @@ export function bookingConfirmErrorText(code: string) {
 }
 
 /** Title and body of a notification (S-07). `params.job_title` fills {job}. */
-export function notificationText(kind: 'application' | 'hire' | 'payment' | 'message', params: { job_title?: string } = {}) {
+export function notificationText(kind: 'application' | 'hire' | 'payment' | 'message' | 'cancellation', params: { job_title?: string } = {}) {
   const { title, body } = en.notifications[kind];
   return { title, body: body.replace('{job}', params.job_title || en.notifications.fallbackJob) };
 }

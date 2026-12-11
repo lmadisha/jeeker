@@ -63,7 +63,7 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 | `bookings.hire` | Hire an applicant and resume checkout for an own booking | No | Own | No | No | No |
 | `bookings.confirm` | Confirm a job is done | No | Own | No | No | No |
 | `bookings.view` | Read own bookings and the other party's first name. Detail includes contact when the booking meets the funding rule in [the booking API](api.md#read-a-booking) | No | Own | No | Own | Own |
-| `bookings.cancel` | Quote cancellation on a funded own booking before its original start, and cancel a booking | No | Own | No | Own | Own |
+| `bookings.cancel` | Quote cancellation on a funded own booking before its original start, and confirm that cancellation (`POST /v1/bookings/{id}/cancel`) | No | Own | No | Own | Own |
 | `disputes.raise` | Raise a dispute | No | Own | No | Own | Own |
 | `reviews.create` | Review the other person | No | Own | No | Own | Own |
 | `chat.use` | Read or send as a party to an application (send while pending or hired) | No | Own | No | Own | Own |

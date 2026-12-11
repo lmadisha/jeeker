@@ -289,7 +289,7 @@ The #98 migration `set_auto_release_and_proof_photos` adds the
 `booking_proof_photos` table and the database-owned release deadline.
 `release_bookings_and_queue_payouts` adds the payout outbox with
 `next_attempt_at`, guarded settlement functions and two optional pg_cron jobs.
-`expire_unpaid_bookings` adds the configured payment deadline, backfill and
+`create_booking_refunds` (#104) adds the refund outbox, the narrow system grants a cancellation needs on payouts, jobs and offering counts, and the `cancellation` notification kind. `expire_unpaid_bookings` adds the configured payment deadline, backfill and
 partial index for the unpaid sweep. It also enforces one live booking per
 application with a partial unique index. Rollback restores the original unique
 constraint and requires at most one booking per application. Its pg_cron job runs every minute.

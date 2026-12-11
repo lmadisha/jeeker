@@ -328,7 +328,7 @@ create table device_tokens (                       -- where push notifications g
 ```
 
 `notifications` (#115) holds one row per notice: `user_id`, `kind` (`application`,
-`hire`, `payment`, `message`), `path` (one of `/jobs/<id>/applicants`,
+`hire`, `payment`, `message`, `cancellation`), `path` (one of `/jobs/<id>/applicants`,
 `/bookings/<id>`, `/chats/<id>`, checked against `kind`), `params` (a small JSON
 object such as the job title) and `read_at`. The API role has SELECT, INSERT and
 UPDATE of `read_at` only. A user reads and marks read only their own rows (an
@@ -336,8 +336,9 @@ init-plan lookup of the actor, not a per-row call). Insert goes through
 `public.can_notify(user, kind, path)`: the actor must be an active party to an
 open thread (application pending or hired), and may write only the notice its own
 event makes (message either way, application worker to client, hire client to
-worker with a booking for that application). `payment` is written only by
-`jeeker_system` (insert only) in the funding transaction. A unique partial index
+worker with a booking for that application). `payment` and `cancellation` are
+written only by `jeeker_system` (insert only), in the funding and cancel
+transactions. A unique partial index
 keeps one unread `message` row per user and thread. Event code writes a notice
 inside a savepoint, so a failed notice never fails the event.
 
@@ -443,6 +444,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price, currency and fee. The API calculates the fee using the shared rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                                       |
 | `booking_proof_photos` | Active booking parties can read through `jeeker_app`. Only the booking worker can insert, while funded and with their own uploader ID. There are no runtime update or delete grants. |
 | `payouts` | `jeeker_system` can read payouts and update dispatch fields on pending rows. The new state can be pending, sent or failed. Sent and failed rows are terminal. An active worker can read the payout status for their booking through `booking_payout_status()`. |
+| `booking_refunds` | One refund owed to the client of a cancelled funded booking (#104), with the `refund:<id>` key and who cancelled. `jeeker_system` can read it, insert only the refund the ledger already records for a refunded booking, and update dispatch fields on pending rows. Either booking party can read the amount and status through `jeeker_app`, never the provider's operation or error. |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
 
 On a booking, the worker can mark it done after the job has started and must
@@ -462,6 +464,17 @@ transaction records a pending `payouts` row with `payout:<id>` and notifies
 the API. A repeat cannot append a second settlement. The dispatcher claims
 pending payouts whose `next_attempt_at` has arrived and holds the row lock
 through the provider call. See the retry schedule in the booking workflow.
+
+Cancelling a funded booking (#104) is done by the API as `jeeker_system` in one
+transaction with the booking locked: ledger rows `refund`, `release` and `fee`
+(keys `refund:<id>`, `release:<id>`, `fee:<id>`, zero amounts skipped), status
+`refunded`, then a pending `booking_refunds` row and, for a worker share above
+zero, a pending `payouts` row. The settlement trigger already requires the
+outflows to equal the hold. The system role may insert only a payout or refund
+matching the ledger, move a filled job to `open` or `cancelled` only when no
+live booking remains (policy `jobs_system_release`, with
+`guard_system_job_transition` holding the exact transitions), and update
+`offerings.cancellations`.
 
 `release_due_bookings()` runs with owner privileges and checks every
 marked-done booking whose deadlines have passed. It uses the existing partial
