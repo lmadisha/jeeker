@@ -22,6 +22,7 @@ import type {
   OfferingInput,
   OfferingMedia,
   OfferingWithMedia,
+  OpenJob,
   OpenJobDetail,
   OpenJobsFilters,
   OpenJobsPage,
@@ -496,6 +497,17 @@ export async function browseOpenJobs(
     `/v1/jobs/open?${params.join('&')}`,
     token ? { Authorization: `Bearer ${token}` } : {},
   );
+}
+
+export async function getRecommendedJobs(options: ClientOptions): Promise<OpenJob[]> {
+  const token = await options.getToken();
+  const result = await call<{ jobs: OpenJob[] }>(
+    options,
+    'GET',
+    '/v1/recommendations/jobs',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return result.jobs;
 }
 
 export async function getOpenJob(

@@ -1,14 +1,15 @@
 import { ApiError, browseOpenJobs, listCategories } from '@jeeker/api-client';
-import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
-import { browseDistance, en, errorText } from '@jeeker/i18n';
-import { emptyOpenJobsFilterDraft, formatJobStart, formatMoney, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
+import { radius, size, space, type } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
   OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
-import { Link, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { OpenJobRow } from './OpenJobRow';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
@@ -134,18 +135,7 @@ function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, onHo
         {state.kind === 'ready' && !state.page.jobs.length && (
           <View accessibilityLiveRegion="polite"><Body>{t.empty}</Body></View>
         )}
-        {page?.jobs.map((job) => (
-          <Link key={job.id} href={{ pathname: '/browse/[id]', params: { id: job.id } }} asChild>
-            <Pressable accessibilityRole="link" style={{ minHeight: space[16], gap: space[1], paddingBottom: space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colours.borderStrong }}>
-              <Text accessibilityRole="header" style={{ ...type.label, fontFamily: fontFamily.text, color: colours.text }}>{job.title}</Text>
-              <Body>{job.category_name}</Body>
-              <Body>{formatJobStart(job.starts_at)}</Body>
-              <Body>{formatMoney(job.price_cents, job.currency)}</Body>
-              <Body>{browseDistance(job.distance_m)}</Body>
-              {job.urgent && <Body>{t.urgent}</Body>}
-            </Pressable>
-          </Link>
-        ))}
+        {page?.jobs.map((job) => <OpenJobRow key={job.id} job={job} />)}
         {state.kind === 'ready' && state.page.next_cursor !== null && <Button quiet label={t.loadMore} onPress={onMore} />}
         <Button quiet label={en.myJobs.home} onPress={onHome} />
       </ScrollView>

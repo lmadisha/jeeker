@@ -571,11 +571,19 @@ Four endpoints cover what a user needs outside a job. The two AI endpoints only 
 | Endpoint                        | Who      | What it does                                                                                   | Requirement  |
 | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------- | ------------ |
 | `POST /v1/me/payout-account`    | Worker   | Sends bank details to the payment provider and stores only the token it returns                | FR-15        |
-| `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs across all the worker's categories, ranked by fit, each with a one-line reason | FR-24        |
+| `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs in the worker's active categories, ranked by fit. Reasons follow in #123 | FR-24        |
 | `POST /v1/jobs/{id}/draft-note` | Worker   | Returns a suggested note for an application. Nothing is sent until the worker applies          | FR-25, FR-27 |
 | `POST /v1/reports`              | Any user | Reports a user or a job to the admins                                                          | FR-20        |
 
 Bank details pass through the API on their way to the provider and are never written to the database or the logs.
+
+### Recommended jobs (FR-24)
+
+`GET /v1/recommendations/jobs` requires a signed-in worker with `recommendations.view` and takes no parameters. It returns `200 { "jobs": [] }` when there are no matches. Each job uses the same public `OpenJob` fields as browse. Its `distance_m` is measured from the matching offering’s base and rounded to 100 m.
+
+The feed covers future open jobs accepting applications in categories where the worker has an active offering. It excludes the worker’s own jobs, all jobs they have already applied to, and jobs with a zero fit score. The API returns up to 20 jobs, ordered by descending score, then by earliest start time and job ID. Scores and exact locations are private. Reasons follow in #123.
+
+Errors are `401 unauthenticated`, `403 permission_denied` (with `permission` and `level_required`), and `503 jobs_unavailable`.
 
 ## Admin and system
 

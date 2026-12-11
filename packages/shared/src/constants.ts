@@ -113,3 +113,5 @@ export const MATCH_EXPERIENCE_SCALE = 3;
 export const MATCH_TIME_ZONE = 'Africa/Johannesburg';
 /** A newcomer (no completed jobs) is kept inside the first this many pending applicants. */
 export const MATCH_NEWCOMER_WINDOW = 5;
+/** Maximum jobs in the worker recommendations feed. */
+export const RECOMMENDATIONS_LIMIT = 20;

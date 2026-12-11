@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { PROFILE_PHOTO_READ_TTL_SECONDS } from '@jeeker/shared';
+import { PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -12,6 +12,7 @@ import type { StorageAdapter } from '../adapters/storage';
 import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryJobRepository } from './job.repository.fake';
+import type { NewJob } from './job.repository';
 
 const NOW = Date.parse('2026-12-08T10:00:00Z');
 const OPEN = '11111111-1111-4111-8111-111111111111';
@@ -57,7 +58,7 @@ function setup(storage?: StorageAdapter) {
     storage,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
-  return { jobs, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
+  return { jobs, offerings, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
 }
 
 interface Body {
@@ -722,4 +723,97 @@ test.each([{}, { note: '   ' }])('stores a missing or blank note as null', async
   const { apply, seedOffering } = await applicationFixture();
   seedOffering();
   expect((await apply(body)).body.application).toMatchObject({ note: null });
+});
+
+const recommendations = '/v1/recommendations/jobs';
+const offering = { rate_cents: null, currency: 'ZAR', jobs_completed: 0, rating_avg: null };
+
+test('recommendations require a signed-in worker', async () => {
+  expect((await call('GET', recommendations)).status).toBe(401);
+  const { status, body } = await call('GET', recommendations, { token: 'client' });
+  expect(status).toBe(403);
+  expect(body.error).toMatchObject({
+    code: 'permission_denied', details: { permission: 'recommendations.view', level_required: 1 },
+  });
+});
+
+test('recommendations rank across active categories and return only eligible public job rows', async () => {
+  const env = setup();
+  const { jobs } = env;
+  const seed = (change: Partial<NewJob> = {}, owner = 'c1') =>
+    jobs.create(owner, { ...valid, currency: 'ZAR', status: 'open', ...change });
+  jobs.seedOffering('b1', OPEN, offering, true, { availableDays: ['sun'], maxDistanceKm: 5 }, valid.location);
+  jobs.seedOffering('b1', REVIEW, { ...offering, rating_avg: 5, jobs_completed: 10 }, true, {}, valid.location);
+  jobs.seedOffering('b1', INACTIVE, offering, false);
+
+  const farther = await seed({ location: { ...valid.location, lat: -33.91 } });
+  const best = await seed({ category_id: REVIEW, starts_at: '2026-12-21T08:00:00Z' });
+  await seed({ location: { lat: -34, lng: 18.42 } });
+  await seed({ starts_at: '2026-12-21T08:00:00Z' });
+  await seed({}, 'b1');
+  await seed({ status: 'in_review' });
+  await seed({ starts_at: '2026-12-07T08:00:00Z' });
+  await seed({ category_id: INACTIVE });
+  const closed = await seed();
+  jobs.jobs.find(({ id }) => id === closed.id)!.accepting_applications = false;
+  const applied = await seed();
+  jobs.applications.push({ worker_id: 'b1', job_id: applied.id, status: 'withdrawn' });
+
+  const { status, body } = await call('GET', recommendations, { token: 'both' }, env);
+  expect(status).toBe(200);
+  expect(body).toEqual({ jobs: [best, farther].map((job, index) => ({
+    id: job.id, category_id: job.category_id, category_name: index === 0 ? 'Other' : 'Event setup',
+    title: job.title, description: job.description, starts_at: job.starts_at,
+    currency: job.currency, price_cents: job.price_cents, workers_needed: job.workers_needed,
+    area: null, urgent: false, distance_m: index === 0 ? 0 : 1100,
+  })) });
+  expect((await call('GET', recommendations, { token: 'unverifiedWorker' }, env)).body).toEqual({ jobs: [] });
+});
+
+test('recommendations use the saved offering distance and available days', async () => {
+  const env = setup();
+  const { jobs, offerings } = env;
+  const save = (max_distance_km: number, days: WeekDay[]) => offerings.save('w1', OPEN, {
+    rate_cents: null, currency: 'ZAR', base_location: valid.location, max_distance_km, availability: { days },
+  });
+  const seed = (lat: number, day: number) => jobs.create('c1', {
+    ...valid, currency: 'ZAR', status: 'open',
+    location: { ...valid.location, lat }, starts_at: `2026-12-${day}T08:00:00Z`,
+  });
+  const nearbyTuesday = await seed(-33.91, 15);
+  await seed(-33.91, 16); // About 1 km away on Wednesday.
+  await seed(-33.83, 15); // About 10 km away on Tuesday.
+  await seed(-33.83, 16); // About 10 km away on Wednesday.
+  const fartherWednesday = await seed(-33.65, 16); // About 30 km away.
+
+  await save(2, ['tue']);
+  const narrow = await call('GET', recommendations, { token: 'worker' }, env);
+  expect(narrow.status).toBe(200);
+  expect(narrow.body.jobs).toEqual([expect.objectContaining({ id: nearbyTuesday.id })]);
+
+  await save(50, []);
+  const wide = await call('GET', recommendations, { token: 'worker' }, env);
+  expect(wide.status).toBe(200);
+  expect(wide.body.jobs).toContainEqual(expect.objectContaining({ id: fartherWednesday.id, distance_m: 30000 }));
+});
+
+test('recommendations cap the list at 20 and break score ties by start time and id', async () => {
+  const env = setup();
+  env.jobs.seedOffering('w1', OPEN, offering);
+  const later = await env.jobs.create('c1', { ...valid, currency: 'ZAR', status: 'open', starts_at: '2026-12-22T08:00:00Z' });
+  const earlier = await Promise.all(Array.from({ length: 22 }, () =>
+    env.jobs.create('c1', { ...valid, currency: 'ZAR', status: 'open' })));
+  const { status, body } = await call('GET', recommendations, { token: 'worker' }, env);
+  expect(status).toBe(200);
+  const ids = (body.jobs as { id: string }[]).map(({ id }) => id);
+  expect(ids).toEqual(earlier.map(({ id }) => id).sort().slice(0, 20));
+  expect(ids).not.toContain(later.id);
+});
+
+test('recommendations return jobs_unavailable when the repository cannot read jobs', async () => {
+  const env = setup();
+  vi.spyOn(env.jobs, 'listRecommendationCandidates').mockRejectedValueOnce(new Error('database unavailable'));
+  const { status, body } = await call('GET', recommendations, { token: 'worker' }, env);
+  expect(status).toBe(503);
+  expect(body.error.code).toBe('jobs_unavailable');
 });

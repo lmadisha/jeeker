@@ -1,4 +1,6 @@
-import type { Job, OpenJobDetail, OpenJobsPage } from '@jeeker/shared';
+import { RECOMMENDATIONS_LIMIT, type Job, type OpenJobDetail, type OpenJobsPage } from '@jeeker/shared';
+
+import { scoreMatch } from '../matching/score';
 
 import type { JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
@@ -42,6 +44,18 @@ export class JobService {
       jobs: page,
       next_cursor,
     };
+  }
+
+  async recommend(userId: string, now: number) {
+    const candidates = await this.jobs!.listRecommendationCandidates(userId, now);
+    const jobs = candidates
+      .map(({ job, match }) => ({ job, score: scoreMatch(match) }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score
+        || a.job.starts_at.localeCompare(b.job.starts_at) || a.job.id.localeCompare(b.job.id))
+      .slice(0, RECOMMENDATIONS_LIMIT)
+      .map(({ job }) => job);
+    return { jobs };
   }
 
   async openDetail(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null> {
