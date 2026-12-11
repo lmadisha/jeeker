@@ -17,6 +17,7 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
 export default createApiHandler({
   systemDb,
   allowedOrigin: process.env.WEB_ORIGIN,
+  appReturnUrl: process.env.APP_RETURN_URL,
   storage: configuredStorage(),
   users: db && new PostgresUserRepository(db),
   jobs: db && new PostgresJobRepository(db),

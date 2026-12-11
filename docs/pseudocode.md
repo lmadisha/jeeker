@@ -83,7 +83,7 @@ booking remains in history. See the [hire contract](api.md#hiring-payment-and-co
 
 S-11 opens the existing checkout for a verified client who owns an
 awaiting-payment booking before its deadline. Hire and resume call the same checkout helper with
-the booking’s stored total, currency and deadline, return URL and `checkout:<booking id>`
+the booking’s stored total, currency and deadline, the return URL for the caller's `return_to` (app or web) and `checkout:<booking id>`
 key. Only the webhook changes funding state or writes a hold to the ledger.
 See [Resume checkout](api.md#resume-checkout).
 

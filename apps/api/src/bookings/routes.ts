@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse } from '@jeeker/shared';
+import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
@@ -46,6 +46,13 @@ function completionError(response: ServerResponse, error: CompletionError) {
     return sendError(response, 409, 'invalid_state', 'The booking already has the maximum number of photos.', { reason: error });
   }
   return sendError(response, 409, error, 'The booking is no longer funded.');
+}
+
+// Only a fixed choice is accepted: the API picks the URL, never the caller.
+function returnTo(body: unknown): CheckoutReturnTo | undefined {
+  if (body === undefined) return 'web';
+  const value = body && typeof body === 'object' && !Array.isArray(body) ? (body as { return_to?: unknown }).return_to : null;
+  return value === undefined ? 'web' : value === 'app' || value === 'web' ? value : undefined;
 }
 
 export function createBookingRoutes({
@@ -205,7 +212,10 @@ export function createBookingRoutes({
       response,
       me.id,
       `${id}:hire`,
-      () => ({ run: () => bookings.hire(me.id, id) }),
+      (body) => {
+        const target = returnTo(body);
+        return target ? { run: () => bookings.hire(me.id, id, target) } : { field: 'return_to' };
+      },
       async (result, replayed) => {
         if (result === 'not_found') return missing(response);
         if (result === 'forbidden')
@@ -247,7 +257,10 @@ export function createBookingRoutes({
       response,
       me.id,
       `${id}:checkout`,
-      () => ({ run: () => bookings.createCheckout(booking) }),
+      (body) => {
+        const target = returnTo(body);
+        return target ? { run: () => bookings.createCheckout(booking, target) } : { field: 'return_to' };
+      },
       (result) => {
         if (result === 'payment_provider_unavailable')
           return sendError(response, 502, result, 'Checkout is temporarily unavailable.');

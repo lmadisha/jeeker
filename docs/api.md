@@ -295,11 +295,10 @@ Idempotency-Key: 0b9d6c1e-...
 }
 ```
 
-The request has no body and requires an `Idempotency-Key`. The application stays
+The request requires an `Idempotency-Key`. The optional JSON body `{ "return_to": "app" | "web" }` picks where checkout returns (default `web`); see [Checkout return URL](#checkout-return-url). The application stays
 pending. The booking is committed as `awaiting_payment` and PostgreSQL sets
 `expires_at` from the configured 30-minute window. The API creates checkout with
-`checkout:<booking id>` and the booking deadline, then returns the URL. When `WEB_ORIGIN` is configured,
-the provider receives `{WEB_ORIGIN}/bookings/{booking id}/payment` as the return URL.
+`checkout:<booking id>` and the booking deadline, then returns the URL.
 On the same API process, the same request and key replay a `201` only while the
 original booking remains payable. Otherwise the API returns `409 payment_window_closed`
 without a checkout URL. A cached `502` still replays. After expiry cancels the
@@ -314,24 +313,35 @@ booking, a fresh key can hire the same pending application.
 | 409    | `invalid_state`                | The job is closed, the application is no longer pending or a booking conflicts with the hire |
 | 409    | `idempotency_conflict`         | The key was already used for a different hire request                                        |
 | 409    | `payment_window_closed`       | The key refers to a successful hire whose booking is no longer payable                        |
-| 422    | `validation_failed`            | The key is missing or empty. `details.field` is `idempotency_key`                            |
+| 422    | `validation_failed`            | The key is missing or empty (`idempotency_key`), or `return_to` is invalid (`return_to`)                  |
 | 502    | `payment_provider_unavailable` | Checkout creation failed. The booking stays awaiting payment                                 |
 | 503    | `bookings_unavailable`         | The booking store or payment provider is unavailable                                         |
+
+#### Checkout return URL
+
+`return_to` is a fixed choice, never a URL. The API builds the return URL itself:
+
+- `web` (default, also when the body or field is missing): `{WEB_ORIGIN}/bookings/{booking id}/payment`. With no `WEB_ORIGIN` the provider receives no return URL.
+- `app`: `{APP_RETURN_URL}bookings/{booking id}/payment`. `APP_RETURN_URL` defaults to `jeeker://` (the `scheme` in `apps/mobile/app.config.ts`). It must be a `scheme://` link, not `javascript:`, `data:`, `file:`, `blob:` or a non-local `http(s):` URL, or the API fails at startup. It must match what the app build opens (`Linking.createURL`), or the in-app browser will not close itself. A missing trailing `/` is added. In local Expo Go use `exp://127.0.0.1:8081/--/`. It works without `WEB_ORIGIN`. The dev checkout also redirects to URLs under this base.
+
+Any other value or type returns `422 validation_failed` with `details.field` `return_to`. The body is part of the idempotency fingerprint, so one key with a different `return_to` returns `409 idempotency_conflict`.
+
+Known limit: the provider key stays `checkout:<booking id>` and the provider remembers the return URL it first saw. Resuming a booking from the other platform than the one that hired it (for example hired on web, resumed in the app) returns `502 payment_provider_unavailable` with the fake provider. Per-target keys would create two provider sessions for one booking, so they are not used.
 
 ### Resume checkout
 
 `POST /v1/bookings/{id}/checkout` requires a signed-in verified client and
-an `Idempotency-Key` header. Send the request with an empty body. On success
+an `Idempotency-Key` header. The optional body `{ "return_to": "app" | "web" }` works as for hire. On success
 the API returns `200 { "checkout_url": "https://..." }` with
 `Cache-Control: no-store`. It reads the booking under the caller's row-level
-security context and uses the stored amount, currency and deadline, the hire return URL,
+security context and uses the stored amount, currency and deadline, the chosen return URL,
 and the same provider key (`checkout:<booking id>`). The booking status and
 ledger stay unchanged. While the booking is payable, the same key replays a
 success on the same API process. Provider failures stay retryable.
 
 | Status | Code | When |
 | --- | --- | --- |
-| 422 | `validation_failed` | The key is missing or empty. `details.field` is `idempotency_key`. |
+| 422 | `validation_failed` | The key is missing or empty (`details.field` is `idempotency_key`), or `return_to` is not `app` or `web` (`details.field` is `return_to`). |
 | 401 | `unauthenticated` | The session is missing or invalid. |
 | 403 | `permission_denied` | The caller lacks `bookings.hire` at level 2. |
 | 403 | `forbidden` | The caller has `bookings.hire` and is the worker on this booking. |

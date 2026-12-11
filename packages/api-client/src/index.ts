@@ -7,6 +7,7 @@ import type {
   BookingListResponse,
   BookingProofPhoto,
   Category,
+  CheckoutReturnTo,
   HireApplicationResponse,
   HirePreview,
   Job,
@@ -248,6 +249,7 @@ export async function hireApplication(
   options: ClientOptions,
   applicationId: string,
   idempotencyKey: string,
+  returnTo?: CheckoutReturnTo,
 ): Promise<HireApplicationResponse> {
   const token = await options.getToken();
   return call<HireApplicationResponse>(
@@ -258,6 +260,7 @@ export async function hireApplication(
       ...(token && { Authorization: `Bearer ${token}` }),
       'Idempotency-Key': idempotencyKey,
     },
+    returnTo && { return_to: returnTo },
   );
 }
 
@@ -266,6 +269,7 @@ export async function resumeCheckout(
   options: ClientOptions,
   bookingId: string,
   idempotencyKey = newIdempotencyKey(),
+  returnTo?: CheckoutReturnTo,
 ): Promise<BookingCheckoutResponse> {
   const token = await options.getToken();
   return call<BookingCheckoutResponse>(
@@ -276,6 +280,7 @@ export async function resumeCheckout(
       ...(token && { Authorization: `Bearer ${token}` }),
       'Idempotency-Key': idempotencyKey,
     },
+    returnTo && { return_to: returnTo },
   );
 }
 

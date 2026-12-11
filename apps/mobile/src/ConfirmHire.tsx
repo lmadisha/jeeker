@@ -9,6 +9,7 @@ import {
   type HirePreview,
   cancellationSummary,
 } from '@jeeker/shared';
+import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
@@ -53,7 +54,7 @@ function ConfirmHire({
     try {
       const { booking, checkout_url } = await onHire(key);
       router.replace({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
-      await WebBrowser.openBrowserAsync(checkout_url);
+      await WebBrowser.openAuthSessionAsync(checkout_url, Linking.createURL(`bookings/${booking.id}/payment`));
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
@@ -177,7 +178,7 @@ function HirePage({
             <ConfirmHire
               preview={result}
               onHire={(key) =>
-                hireApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, key)
+                hireApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, key, 'app')
               }
             />
           )
