@@ -369,6 +369,20 @@ export function createApiHandler({
       return;
     }
 
+    const shortlistId = path?.match(/^\/v1\/applications\/([^/]+)\/shortlist$/)?.[1];
+    if (shortlistId !== undefined) {
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        sendError(response, 405, 'method_not_allowed', 'Use POST to update the shortlist.');
+        return;
+      }
+      void jobRoutes.shortlist(request, response, shortlistId).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not update the shortlist.');
+      });
+      return;
+    }
+
     const openJobId = path?.match(/^\/v1\/jobs\/open\/([^/]+)$/)?.[1];
     const openJobsPath =
       path === '/v1/jobs/open' || (openJobId !== undefined && openJobId !== 'applicants');

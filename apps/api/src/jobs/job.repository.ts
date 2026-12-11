@@ -11,6 +11,8 @@ export type JobMutation = Job | 'not_found' | 'job_not_open';
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
   | 'already_applied' | 'offering_missing';
 
+export type ShortlistResult = { id: string; shortlisted: boolean } | 'not_found' | 'application_not_pending';
+
 export type OpenJobWithApplication = Omit<OpenJobDetail, 'client_rating'>;
 
 export type JobApplicantRow = Omit<JobApplicant, 'worker'> & {
@@ -52,6 +54,8 @@ export interface JobRepository {
   findOwn(clientId: string, id: string): Promise<{ client_id: string } | null>;
   detail(clientId: string, id: string): Promise<JobDetail | null>;
   applicants(clientId: string, jobId: string): Promise<JobApplicantRow[]>;
+  findApplicationOwner(clientId: string, id: string): Promise<{ client_id: string } | null>;
+  setShortlisted(clientId: string, id: string, shortlisted: boolean): Promise<ShortlistResult>;
   updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation>;
   cancelOwn(clientId: string, id: string): Promise<JobMutation>;
 }

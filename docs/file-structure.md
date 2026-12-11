@@ -67,7 +67,7 @@ apps/mobile/
 │   │   ├── [id]/apply.tsx       W-05
 │   │   ├── [id]/applicants.tsx  C-04 compact applicant list
 │   │   ├── [id]/applicants/[applicationId]/hire.tsx  C-06 confirm hire
-│   │   └── [id]/shortlist.tsx   C-05
+│   │   └── [id]/shortlist.tsx     C-05 saved applicant shortlist
 │   ├── bookings/
 │   │   ├── index.tsx            W-07 and C-08
 │   │   ├── [id]/index.tsx       S-11
@@ -93,6 +93,7 @@ apps/mobile/
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Compact applicant cards and list states
+│   ├── Shortlist.tsx            Shared applicant screen in shortlist mode
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
 │   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── PaymentWaiting.tsx      C-07 status and retry
@@ -146,7 +147,8 @@ apps/web/
 │   │   ├── page.tsx             C-01 My jobs
 │   │   ├── [id]/page.tsx        C-03 Job detail
 │   │   ├── [id]/applicants/page.tsx C-04 compact applicant list
-│   │   └── [id]/applicants/[applicationId]/hire/page.tsx C-06 confirm hire
+│   │   ├── [id]/applicants/[applicationId]/hire/page.tsx C-06 confirm hire
+│   │   └── [id]/shortlist/page.tsx C-05 saved applicant shortlist
 │   ├── bookings/                S-11 to S-14, C-07, C-09, W-08
 │   │   ├── page.tsx             W-07 and C-08
 │   │   ├── [id]/page.tsx        S-11
@@ -171,7 +173,9 @@ apps/web/
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
-│   ├── Applicants.test.tsx      Checks applicant cards, list states and hire navigation
+│   ├── Shortlist.tsx            Shared applicant screen in shortlist mode
+│   ├── Shortlist.test.tsx       Checks pending shortlist cards, removal, states and hire links
+│   ├── Applicants.test.tsx      Checks applicant cards, shortlist controls, list states and hire navigation
 │   ├── ConfirmHire.test.tsx     Checks price, submission, retry and errors
 │   ├── Bookings.test.tsx        Checks role tabs, visibility, amounts and offline retry
 │   ├── PaymentWaiting.test.tsx  Checks polling, timeout, retry and offline recovery

@@ -6,7 +6,7 @@ import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
 import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, ShortlistResult } from './job.repository';
 
 function publicJob(row: SavedJob): Job {
   const job: Job & Partial<Pick<SavedJob, 'client_id' | 'accepting_applications'>> = { ...row };
@@ -20,7 +20,7 @@ type SavedJob = Job & { client_id: string; accepting_applications: boolean };
 type ScoredOffering = SavedOffering & { facts?: Partial<MatchInput>; nextDoor?: boolean };
 
 type SavedApplication = Pick<JobApplication, 'job_id' | 'status'> & { worker_id: string }
-  & Partial<Pick<JobApplication, 'id' | 'note' | 'created_at'> & { offering_id: string }>;
+  & Partial<Pick<JobApplication, 'id' | 'note' | 'created_at'> & { offering_id: string; shortlisted: boolean }>;
 
 function offeringDetails({ rate_cents, currency, jobs_completed, rating_avg }: MyOffering): MyOffering {
   return { rate_cents, currency, jobs_completed, rating_avg };
@@ -211,6 +211,7 @@ export class InMemoryJobRepository implements JobRepository {
       cards.push({
         application_id: id,
         status,
+        shortlisted: application.shortlisted ?? false,
         note: note ?? null,
         applied_at: created_at,
         worker: {
@@ -229,6 +230,22 @@ export class InMemoryJobRepository implements JobRepository {
       });
     }
     return cards; // the route ranks them
+  }
+
+  private ownApplication(clientId: string, id: string) {
+    return this.applications.find((row) => row.id === id && this.owned(clientId, row.job_id));
+  }
+
+  async findApplicationOwner(clientId: string, id: string) {
+    return this.ownApplication(clientId, id) ? { client_id: clientId } : null;
+  }
+
+  async setShortlisted(clientId: string, id: string, shortlisted: boolean): Promise<ShortlistResult> {
+    const application = this.ownApplication(clientId, id);
+    if (!application) return 'not_found';
+    if (application.status !== 'pending') return 'application_not_pending';
+    application.shortlisted = shortlisted;
+    return { id, shortlisted };
   }
 
   async updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation> {

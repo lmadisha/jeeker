@@ -85,6 +85,14 @@ export class JobService {
     return this.jobs!.applicants(userId, id);
   }
 
+  findApplicationOwner(userId: string, id: string) {
+    return this.jobs!.findApplicationOwner(userId, id);
+  }
+
+  setShortlisted(userId: string, id: string, shortlisted: boolean) {
+    return this.jobs!.setShortlisted(userId, id, shortlisted);
+  }
+
   update(userId: string, id: string, input: JobChanges) {
     return this.jobs!.updateOwn(userId, id, input);
   }
