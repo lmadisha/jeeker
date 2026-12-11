@@ -5,7 +5,7 @@ import { createUndoWindow, formatMoney, type JobApplicant } from '@jeeker/shared
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, FlatList, Image, PanResponder, Pressable, Text, View } from 'react-native';
+import { Animated, AppState, FlatList, Image, PanResponder, Pressable, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -211,6 +211,14 @@ function Applicants({
   const error =
     token === null ? 'unauthenticated' : typeof result === 'string' ? result : undefined;
   const heading = { ...type.title3, fontFamily: fontFamily.display, color: colours.text };
+
+  // Send a pending rejection when the app leaves the foreground; timers stop in the background.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') undoWindow.flush();
+    });
+    return () => subscription.remove();
+  }, [undoWindow]);
 
   useFocusEffect(useCallback(() => {
     if (!token) return;
