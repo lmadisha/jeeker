@@ -108,7 +108,7 @@ create table offering_media (
   id           uuid primary key default gen_random_uuid(),
   offering_id  uuid not null references offerings (id) on delete cascade,
   file_path    text not null,
-  thumb_path   text,                               -- loaded first on slow connections
+  thumb_path   text,                               -- reserved for thumbnails
   kind         text not null check (kind in ('photo', 'clip')),
   created_at   timestamptz not null default now()
 );
@@ -124,6 +124,9 @@ create table certificates (
   unique (offering_id, requirement_id)
 );
 ```
+
+Issue #69 adds `offering_media` with an index on `offering_id`. The API
+keeps `thumb_path` null until thumbnails are built.
 
 ## Jobs and hiring
 
@@ -356,6 +359,7 @@ Indexes cover the queries the app runs constantly. The unique constraints in the
 | ------------------------------------ | ---------------------------------------------------------------------- |
 | `jobs_open_location`                 | Open jobs near a worker                                                |
 | `jobs_open_category`                 | Open jobs in a category, soonest first                                 |
+| `offering_media_offering_id`          | Look up media for an offering and support cascaded deletes |
 | `offerings_location`                 | Workers near a new job, for alerts and matching                        |
 | `applications_job`                   | A client's applicant list                                              |
 | `bookings_client`, `bookings_worker` | Each side's list of bookings                                           |
@@ -398,6 +402,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `users`          | Active actors can look up profiles. Suspended actors can read their own account. Column grants exclude `date_of_birth` and `payout_recipient` for all API contexts. The owner reads those two fields via `current_user_private_fields()`. System code reads those fields for a specified account via `user_private_fields(p_user_id)`. Only system code can provision accounts or update birth dates, countries and payout tokens. Moderators and super admins can verify or suspend other accounts. Super admins can assign other accounts' admin levels.           |
 | `categories`     | The API and readonly roles can read the reference catalogue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `offering_media` | Active actors and offering owners can read media. Active owning workers and the system context can insert or delete rows. `jeeker_app` has select, insert and delete grants. |
 | `offerings`      | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics.                                                                                                                                                                                                                                                                                                                                |
 | `jobs`           | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review. `jeeker_system` can read jobs and update only their `status` column, and only from `open` to `filled`. The verified payment webhook uses this grant to fill the job. Price, currency and start time are fixed once any booking exists. |
 | `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                                 |

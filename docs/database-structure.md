@@ -46,6 +46,7 @@ database/
 ├── tests/                       One test file per table's rules
 │   ├── users_access.test.sql
 │   ├── offerings_access.test.sql
+│   ├── offering_media_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
 │   ├── booking_expiry.test.sql
@@ -271,7 +272,7 @@ access policies. Later migrations add tables as their features need them.
 | 2     | `create_core_schema`                  | 1–4    | `users`, `categories`, `offerings`, `jobs`, `applications`, `bookings`, `ledger_entries`   |
 | 3     | `add_core_access_policies`            | 0      | Runtime grants, core RLS and ledger mutation guards                                        |
 | 4     | `seed_launch_categories`              | 2      | The launch categories                                                                      |
-| 5     | `add_offering_media`                  | 5      | `offering_media`                                                                           |
+| 5     | `create_offering_media`                  | 5      | `offering_media`                                                                           |
 | 6     | `create_messages_and_device_tokens`   | 6      | `messages`, `device_tokens`                                                                |
 | 7     | `create_reviews_and_disputes`         | 7      | `reviews`, `disputes`                                                                      |
 | 8     | `create_id_verifications`             | 8      | `id_verifications`                                                                         |

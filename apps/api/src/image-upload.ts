@@ -14,7 +14,7 @@ function imageFormat(bytes: Buffer) {
   }
 }
 
-export async function readImage(
+async function readBytes(
   request: IncomingMessage, response: ServerResponse, maxBytes: number, sizeError: string,
 ) {
   const chunks: Buffer[] = [];
@@ -29,11 +29,46 @@ export async function readImage(
     }
     chunks.push(chunk);
   }
-  const bytes = Buffer.concat(chunks, size);
+  return Buffer.concat(chunks, size);
+}
+
+export function uploadContentType(request: IncomingMessage) {
+  return request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase();
+}
+
+export async function readImage(
+  request: IncomingMessage, response: ServerResponse, maxBytes: number, sizeError: string,
+) {
+  const bytes = await readBytes(request, response, maxBytes, sizeError);
+  if (!bytes) return;
   const format = imageFormat(bytes);
-  const contentType = request.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase();
+  const contentType = uploadContentType(request);
   if (!format || contentType !== format.type) {
     sendError(response, 415, 'unsupported_media_type', 'Send a JPEG, PNG or WebP matching the Content-Type.');
+    return;
+  }
+  return { bytes, format };
+}
+
+function clipFormat(bytes: Buffer) {
+  if (bytes.length < 16 || bytes.toString('latin1', 4, 8) !== 'ftyp') return;
+  const boxSize = bytes.readUInt32BE(0);
+  if (boxSize < 16 || boxSize > bytes.length || boxSize % 4 !== 0) return;
+  const brand = bytes.toString('latin1', 8, 12);
+  if (brand === 'qt  ') return { type: 'video/quicktime', ext: 'mov' };
+  if (/^iso[m2-9]$/.test(brand) || ['mp41', 'mp42', 'avc1', 'M4V ', 'MSNV', 'dash'].includes(brand)) {
+    return { type: 'video/mp4', ext: 'mp4' };
+  }
+}
+
+export async function readClip(
+  request: IncomingMessage, response: ServerResponse, maxBytes: number, sizeError: string,
+) {
+  const bytes = await readBytes(request, response, maxBytes, sizeError);
+  if (!bytes) return;
+  const format = clipFormat(bytes);
+  if (!format || uploadContentType(request) !== format.type) {
+    sendError(response, 415, 'unsupported_media_type', 'Send an MP4 or QuickTime clip matching the Content-Type.');
     return;
   }
   return { bytes, format };

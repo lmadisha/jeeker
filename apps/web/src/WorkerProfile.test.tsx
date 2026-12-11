@@ -19,6 +19,7 @@ const offering = {
   jobs_completed: 3,
   rating_avg: null,
   reviews: [] as never[],
+  media: [],
 };
 const profile: WorkerProfile = {
   id: 'worker',
@@ -98,5 +99,21 @@ test('W-09 renders the profile after retrying a failed account lookup', async ()
     await act(async () => root.unmount());
     clearToken();
     vi.unstubAllGlobals();
+  }
+});
+
+test('S-10 and W-09 show category clips with native playback controls', () => {
+  const result: WorkerProfile = {
+    ...profile,
+    offerings: [{ ...offering, media: [{ id: 'clip', kind: 'clip', url: 'https://example.test/clip.mp4' }] }],
+  };
+  for (const view of [<ProfileBody result={result} />, <MyProfileView result={result} />]) {
+    const container = document.createElement('div');
+    container.innerHTML = renderToStaticMarkup(view);
+    const video = container.querySelector('video');
+    expect(video?.getAttribute('src')).toBe('https://example.test/clip.mp4');
+    expect(video?.controls).toBe(true);
+    expect(video?.preload).toBe('metadata');
+    expect(video?.playsInline).toBe(true);
   }
 });

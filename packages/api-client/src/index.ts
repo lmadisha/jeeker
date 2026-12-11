@@ -20,6 +20,8 @@ import type {
   MeResponse,
   Offering,
   OfferingInput,
+  OfferingMedia,
+  OfferingWithMedia,
   OpenJob,
   OpenJobDetail,
   OpenJobsFilters,
@@ -593,9 +595,9 @@ export async function cancelJob(
 }
 
 /** GET /v1/me/offerings: the worker's own categories, for W-10 and W-11. */
-export async function listMyOfferings(options: ClientOptions): Promise<Offering[]> {
+export async function listMyOfferings(options: ClientOptions): Promise<OfferingWithMedia[]> {
   const token = await options.getToken();
-  const result = await call<{ offerings: Offering[] }>(
+  const result = await call<{ offerings: OfferingWithMedia[] }>(
     options,
     'GET',
     '/v1/me/offerings',
@@ -620,4 +622,44 @@ export async function saveOffering(
     input,
   );
   return result.offering;
+}
+
+/** Reuse the key when retrying the same upload. */
+export async function uploadOfferingMedia(
+  options: ClientOptions,
+  categoryId: string,
+  file: PhotoBody,
+  contentType: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<OfferingMedia> {
+  const token = await options.getToken();
+  const bytes = 'arrayBuffer' in file ? await file.arrayBuffer() : file;
+  const result = await call<{ media: OfferingMedia }>(
+    options,
+    'POST',
+    `/v1/me/offerings/${encodeURIComponent(categoryId)}/media`,
+    {
+      ...(token && { Authorization: `Bearer ${token}` }),
+      'Content-Type': contentType,
+      'Idempotency-Key': idempotencyKey,
+    },
+    undefined,
+    bytes,
+  );
+  return result.media;
+}
+
+export async function deleteOfferingMedia(
+  options: ClientOptions,
+  categoryId: string,
+  mediaId: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<void> {
+  const token = await options.getToken();
+  await call(
+    options,
+    'DELETE',
+    `/v1/me/offerings/${encodeURIComponent(categoryId)}/media/${encodeURIComponent(mediaId)}`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+  );
 }

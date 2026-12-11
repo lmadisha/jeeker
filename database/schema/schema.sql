@@ -1,7 +1,7 @@
 \restrict dbmate
 
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg11+2)
--- Dumped by pg_dump version 16.16
+-- Dumped by pg_dump version 16.16 (Debian 16.16-1.pgdg13+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -944,6 +944,21 @@ CREATE TABLE public.money_config (
 
 
 --
+-- Name: offering_media; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.offering_media (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    offering_id uuid NOT NULL,
+    file_path text NOT NULL,
+    thumb_path text,
+    kind text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT offering_media_kind_check CHECK ((kind = ANY (ARRAY['photo'::text, 'clip'::text])))
+);
+
+
+--
 -- Name: offerings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1118,6 +1133,14 @@ ALTER TABLE ONLY public.money_config
 
 
 --
+-- Name: offering_media offering_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.offering_media
+    ADD CONSTRAINT offering_media_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: offerings offerings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1255,6 +1278,13 @@ CREATE INDEX ledger_entries_booking_id_idx ON public.ledger_entries USING btree 
 --
 
 CREATE UNIQUE INDEX ledger_entries_booking_type_unique ON public.ledger_entries USING btree (booking_id, type) WHERE (type = ANY (ARRAY['hold'::public.ledger_type, 'release'::public.ledger_type, 'fee'::public.ledger_type]));
+
+
+--
+-- Name: offering_media_offering_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX offering_media_offering_id ON public.offering_media USING btree (offering_id);
 
 
 --
@@ -1456,6 +1486,14 @@ ALTER TABLE ONLY public.jobs
 
 ALTER TABLE ONLY public.ledger_entries
     ADD CONSTRAINT ledger_entries_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: offering_media offering_media_offering_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.offering_media
+    ADD CONSTRAINT offering_media_offering_id_fkey FOREIGN KEY (offering_id) REFERENCES public.offerings(id) ON DELETE CASCADE;
 
 
 --
@@ -1706,6 +1744,45 @@ CREATE POLICY ledger_entries_system_select ON public.ledger_entries FOR SELECT T
 ALTER TABLE public.money_config ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: offering_media; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.offering_media ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: offering_media offering_media_api_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offering_media_api_delete ON public.offering_media FOR DELETE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (EXISTS ( SELECT 1
+           FROM public.offerings o
+          WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id)))))))));
+
+
+--
+-- Name: offering_media offering_media_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offering_media_api_insert ON public.offering_media FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (EXISTS ( SELECT 1
+           FROM public.offerings o
+          WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id)))))))));
+
+
+--
+-- Name: offering_media offering_media_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offering_media_api_select ON public.offering_media FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR a.is_active OR (EXISTS ( SELECT 1
+           FROM public.offerings o
+          WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id))))))));
+
+
+--
 -- Name: offerings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -1818,4 +1895,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261209160507'),
     ('20261210003224'),
     ('20261210100000'),
-    ('20261210141938');
+    ('20261210141938'),
+    ('20261211011837');

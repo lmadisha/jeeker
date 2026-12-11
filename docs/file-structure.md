@@ -195,6 +195,8 @@ What web and mobile share, and what they do not:
 | Design tokens                   | Sign-in token storage       |
 | All user-facing text            | Offline queue (mobile only) |
 
+Offering media uses `apps/web/src/OfferingMedia.tsx` and `apps/mobile/src/OfferingMedia.tsx`. The `20261211011837_create_offering_media.sql` migration is covered by `database/tests/offering_media_access.test.sql`.
+
 Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos.test.sql`.
 
 ## apps/api
@@ -209,7 +211,8 @@ apps/api/
 │   ├── server.test.ts           Checks the health probe over HTTP
 │   ├── accounts/
 │   │   └── photo.ts             Raw profile photo upload and caller-scoped replay handling
-│   ├── image-upload.ts          Shared raw image validation
+│   ├── image-upload.ts          Shared raw photo and clip validation
+│   ├── image-upload.test.ts     Clip format detection
 │   ├── db.ts                    User and system database pools
 │   ├── mutate.ts                Shared write replay handling
 │   ├── bookings/
@@ -227,6 +230,8 @@ apps/api/
 │   │   ├── ledger.repository.test.ts
 │   │   └── ledger.repository.integration.test.ts
 │   ├── offerings/               Worker offerings per category (FR-03): routes, input, repositories, tests
+│   │   ├── media.ts             Signed URLs for offering photos and clips
+│   │   └── offering-media.test.ts  Upload, removal and media listing route tests
 │   ├── matching/
 │   │   ├── score.ts  Plain fit score and applicant ranking (FR-26), no language model
 │   │   └── score.test.ts

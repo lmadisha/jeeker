@@ -5,7 +5,7 @@ export type WorkerProfileRow = {
   first_name: string | null;
   photo_path: string | null;
   id_verified: boolean;
-  offerings: Omit<WorkerProfileOffering, 'reviews'>[];
+  offerings: Omit<WorkerProfileOffering, 'reviews' | 'media'>[];
 };
 
 /**

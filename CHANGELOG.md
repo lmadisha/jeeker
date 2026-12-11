@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #69 adds category photos and clips to W-11, S-10 and W-09 through `apps/*/src/OfferingMedia.tsx`. Upload and removal live in `apps/api/src/offerings/`, with signed URLs on both reads. `database/migrations/20261211011837_create_offering_media.sql` adds the table and RLS, covered by `database/tests/offering_media_access.test.sql`.
+
 - #70 adds `GET /v1/workers/{id}/profile` (`apps/api/src/profiles/`, `packages/shared/src/profiles.ts`, `getWorkerProfile` in `packages/api-client`), S-10 at `/workers/[id]` and W-09 at `/profile` on web and mobile (`src/WorkerProfile.tsx`, `src/MyProfile.tsx`). C-04 applicant cards link to S-10, and the signed-in home links workers to W-09. Reviews stay empty until FR-19.
 - #68 lets a worker add a category and edit its offering (FR-03). `apps/api/src/offerings/` adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}`, `packages/api-client` adds `listMyOfferings` and `saveOffering`, and `apps/web/src/Offerings.tsx` and `apps/mobile/src/Offerings.tsx` add W-10, W-11 and a My categories list. The limits are in `packages/shared/src/constants.ts`. No migration.
   - Review fixes normalize stored availability in the API, reject a zero rate, and share saved offerings with jobs in the local API without PostgreSQL.

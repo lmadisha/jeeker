@@ -8,6 +8,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
+import { OfferingMediaGrid } from './OfferingMedia';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
@@ -106,6 +107,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
               </Body>
             </>
           )}
+          <OfferingMediaGrid items={offering.media} />
           <Body>{t.noReviews}</Body>
         </View>
       ))}

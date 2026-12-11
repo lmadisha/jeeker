@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Category, Offering, OfferingInput } from '@jeeker/shared';
+import { OFFERING_MEDIA_MAX_ITEMS, type Category, type Offering, type OfferingInput, type OfferingMedia } from '@jeeker/shared';
 
 import { normalizeAvailability } from './offering.input';
-import type { OfferingRepository, OfferingSave } from './offering.repository';
+import type { OfferingMediaAdd, OfferingMediaRow, OfferingRepository, OfferingSave } from './offering.repository';
 
 export type SavedOffering = Omit<Offering, 'availability'> & {
   worker_id: string;
@@ -19,6 +19,8 @@ const publicRow = (row: SavedOffering): Offering => {
 /** Fake for tests and local development without a database. Never imported by the production entry. */
 export class InMemoryOfferingRepository implements OfferingRepository {
   readonly offerings: SavedOffering[] = [];
+  private readonly media: (OfferingMediaRow & { offering_id: string })[] = [];
+  private readonly pending = new Map<string, number>();
 
   constructor(private readonly categories: (Category & { is_active?: boolean })[] = []) {}
 
@@ -27,6 +29,44 @@ export class InMemoryOfferingRepository implements OfferingRepository {
       .filter((o) => o.worker_id === workerId)
       .sort((a, b) => a.category_name.localeCompare(b.category_name))
       .map(publicRow);
+  }
+
+  async findOfferingId(workerId: string, categoryId: string) {
+    return this.offerings.find((o) => o.worker_id === workerId && o.category_id === categoryId)?.id;
+  }
+
+  async listMedia(_viewerId: string, workerId: string, activeOnly: boolean) {
+    const ids = new Set(this.offerings.filter((o) => o.worker_id === workerId && (!activeOnly || o.is_active)).map((o) => o.id));
+    return this.media.filter((m) => ids.has(m.offering_id)).map(({ id, kind, file_path, category_id }) => ({
+      id, kind, file_path, category_id,
+    }));
+  }
+
+  async addMedia(workerId: string, offeringId: string, kind: OfferingMedia['kind'], store: () => Promise<string>): Promise<OfferingMediaAdd> {
+    const offering = this.offerings.find((o) => o.worker_id === workerId && o.id === offeringId);
+    if (!offering) return 'not_found';
+    const pending = this.pending.get(offeringId) ?? 0;
+    if (this.media.filter((m) => m.offering_id === offeringId).length + pending >= OFFERING_MEDIA_MAX_ITEMS) {
+      return 'media_limit_reached';
+    }
+    this.pending.set(offeringId, pending + 1);
+    try {
+      const media = { id: randomUUID(), kind, file_path: await store(), category_id: offering.category_id };
+      this.media.push({ ...media, offering_id: offeringId });
+      return media;
+    } finally {
+      const remaining = this.pending.get(offeringId)! - 1;
+      if (remaining) this.pending.set(offeringId, remaining);
+      else this.pending.delete(offeringId);
+    }
+  }
+
+  async removeMedia(workerId: string, categoryId: string, mediaId: string) {
+    const offeringId = await this.findOfferingId(workerId, categoryId);
+    const index = this.media.findIndex((m) => m.id === mediaId && m.offering_id === offeringId);
+    if (index === -1) return false;
+    this.media.splice(index, 1);
+    return true;
   }
 
   async save(workerId: string, categoryId: string, input: OfferingInput): Promise<OfferingSave> {
