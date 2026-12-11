@@ -121,6 +121,7 @@ export interface JobApplicant {
 export type OpenJobDetail = OpenJob & {
   client_rating: number | null;
   applied: boolean;
+  application_id?: string;
   my_offering: MyOffering | null;
 };
 

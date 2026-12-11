@@ -61,6 +61,7 @@ export default function ApplicantsPage() {
           params: { id, applicationId },
         })
       }
+      onMessage={(applicationId) => router.push({ pathname: '/chats/[applicationId]', params: { applicationId } })}
       onBack={() => router.navigate({ pathname: '/jobs/[id]', params: { id } })}
       onProfile={(workerId) => router.push({ pathname: '/workers/[id]', params: { id: workerId } })}
     />
@@ -72,12 +73,14 @@ function Applicants({
   token,
   onBack,
   onHire,
+  onMessage,
   onProfile,
 }: {
   id: string;
   token: string | null | undefined;
   onBack(): void;
   onHire(applicationId: string): void;
+  onMessage(applicationId: string): void;
   onProfile(workerId: string): void;
 }) {
   const { colours } = useTheme();
@@ -184,6 +187,7 @@ function Applicants({
                   </Body>
                   {note && <Body secondary={false}>{note}</Body>}
                   <Body>{t.statuses[status]}</Body>
+                  <Button quiet label={en.chat.message} onPress={() => onMessage(application_id)} />
                   {status === 'pending' && (
                     <Button
                       quiet

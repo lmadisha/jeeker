@@ -27,6 +27,7 @@ type BookingListRow = Pick<Booking, 'id' | 'status' | 'currency'> & {
 };
 
 type BookingRow = BookingListRow & Pick<Booking, 'job_id'> & {
+  application_id: string;
   area: string | null;
   address: string | null;
   phone: string | null;
@@ -72,7 +73,7 @@ export class PostgresBookingRepository implements BookingRepository {
 
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
     const { rows: [row] } = await tx.query<BookingRow>(
-      `select ${listColumns}, b.job_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area, j.address, u.phone,
+      `select ${listColumns}, b.job_id, b.application_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area, j.address, u.phone,
               case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status
          ${bookingSource} and b.id = $2`,
       [userId, id],
@@ -92,6 +93,7 @@ export class PostgresBookingRepository implements BookingRepository {
       booking: {
         ...item,
         job_id: row.job_id,
+        application_id: row.application_id,
         expires_at: row.expires_at?.toISOString() ?? null,
         funded_at,
         marked_done_at: row.marked_done_at?.toISOString() ?? null,

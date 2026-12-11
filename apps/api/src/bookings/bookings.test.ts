@@ -458,6 +458,7 @@ test.each(['client', 'worker'])(
     expect(result.body).toEqual({
       booking: {
         ...booking,
+        application_id: application.applicationId,
         ...(token === 'client' && { fee_cents, total_cents }),
         marked_done_at: null,
         auto_release_at: null,

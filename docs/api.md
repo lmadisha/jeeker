@@ -133,7 +133,7 @@ Idempotency-Key: 0b9d6c1e-...
 The response is `{ job: { ...openJob, client_rating, applied, my_offering } }`. The job includes the same public fields as the list, with these detail-only additions:
 
 - `client_rating` is null until client reviews exist.
-- `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one.
+- `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one. The detail includes `application_id` when the worker has applied, so they can open the conversation.
 - `my_offering` is the worker's active offering in the job category, or null. It contains `rate_cents` (integer cents, or null when the worker has not set a rate), `currency`, `jobs_completed`, `rating_avg` (number or null) and `media`.
 
 The exact address, coordinates and client ID remain private.
@@ -456,6 +456,7 @@ remain visible to the client and are omitted from worker booking reads and lists
 | Field | Shape |
 | --- | --- |
 | `role` | `client` or `worker`, the caller's side of this booking |
+| `application_id` | Booking application ID, used to open its chat thread |
 | `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
 | `contact` | The other party's `{ first_name, phone }`, with a nullable first name, or null. |
@@ -565,6 +566,35 @@ GET /v1/bookings/e41a.../cancellation-quote
 ```
 
 The three amounts add up to the R1,150 paid: R862.50 back to the client, R250 to the worker and R37.50 to Jeeker.
+
+## Chat (FR-21)
+
+All routes check `chat.use` at level 2 and scope reads and writes to the client
+and applicant on the thread. The application ID identifies the thread.
+Responses are private (`Cache-Control: no-store`). Booking contact details
+are available through the funded booking flow.
+
+- `GET /v1/threads` returns `200 { threads: [...] }`, capped at 50, newest activity first. Each row is
+  `{ application_id, job: { id, title }, other: { id, first_name, photo_url }, last_message, writable }`.
+  The name and signed photo URL can be null. `last_message` is
+  `{ body, sender_id, created_at }` or null. The list includes threads with a
+  message and the client's pending or hired applications, so a client can
+  start a conversation. For a row without messages, activity is the application date.
+- `GET /v1/threads/{applicationId}/messages?after=...` returns
+  `200 { messages: [{ id, sender_id, body, created_at }], writable }`.
+  Pages contain up to 100 messages, oldest first. Omit `after` to start at
+  the beginning. Pass the last message ID to continue without skipping
+  messages that share a timestamp, or an ISO timestamp for strictly newer messages.
+- `POST /v1/threads/{applicationId}/messages` takes `{ "body": "..." }` and
+  requires an `Idempotency-Key`. It returns `201 { message }` with the same
+  message fields as the read. The body is trimmed plain text of 1–2,000 characters.
+  A retry with the same key and message returns the stored message.
+
+Malformed and inaccessible thread IDs return `404 not_found`. Sending to a
+rejected or withdrawn application returns `409 thread_closed`. Reusing a
+key for a different send returns `409 idempotency_conflict`. Invalid body,
+cursor or key returns `422 validation_failed`. An unavailable chat repository
+returns `503 chat_unavailable`.
 
 ## Account, AI matching and reports
 
@@ -755,6 +785,9 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/bookings/{id}/dispute`             | Client or worker                                                     | 2 Verified       | `disputes.raise`                                                                                                                      |
 | `POST /v1/bookings/{id}/review`              | Client or worker                                                     | 2 Verified       | `reviews.create`                                                                                                                      |
 | `POST /v1/me/payout-account`                 | Worker                                                               | 2 Verified       | `payout_account.manage`                                                                                                               |
+| `GET /v1/threads` | Client or worker | 2 Verified | `chat.use` on the caller's threads |
+| `GET /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use` and thread participation |
+| `POST /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use`, thread participation and a pending or hired application |
 | `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
 | `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
 | `POST /v1/reports`                           | Client or worker                                                     | 1 Registered     | `reports.create`                                                                                                                      |

@@ -234,6 +234,8 @@ function BookingDetail({ booking, token, onChange }: {
       <Body>{formatJobStart(job.starts_at)}</Body>
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
+      {role === 'worker' && booking.application_id && <Button quiet label={en.chat.message}
+        onPress={() => router.push({ pathname: '/chats/[applicationId]', params: { applicationId: booking.application_id! } })} />}
       <Body>{`${t.address}: ${job.address ?? t.addressPending}`}</Body>
       {contact ? (
         <View>

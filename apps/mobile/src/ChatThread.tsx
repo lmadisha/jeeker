@@ -1,0 +1,92 @@
+import { openChatThread, watchChat, type ChatThreadState } from '@jeeker/api-client';
+import { radius, size, space, type } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { CHAT_MESSAGE_MAX_CHARS, CHAT_POLL_SECONDS, formatJobStart } from '@jeeker/shared';
+import { Link, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
+import { useChatVisible } from './useChatVisible';
+
+const t = en.chat;
+
+export default function ChatThread() {
+  const { token } = useSession();
+  const { applicationId } = useLocalSearchParams<{ applicationId: string }>();
+  return <Thread key={`${applicationId}:${token}`} applicationId={applicationId} token={token} />;
+}
+
+function Thread({ applicationId, token }: { applicationId: string; token: string | null | undefined }) {
+  const { colours } = useTheme();
+  const visible = useChatVisible();
+  const [state, setState] = useState<ChatThreadState>({});
+  const [value, setValue] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [thread] = useState(() => openChatThread({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, applicationId, setState));
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const nearEnd = useRef(true);
+
+  useEffect(() => {
+    if (visible && token) return watchChat(thread.refresh, CHAT_POLL_SECONDS);
+  }, [visible, token, thread, attempt]);
+
+  const { me, messages, pending, writable } = state;
+  const error = token === null ? 'unauthenticated' : state.error;
+  const tooLong = [...value.trim()].length > CHAT_MESSAGE_MAX_CHARS;
+  const bubble = (own: boolean) => ({
+    alignSelf: own ? 'flex-end' as const : 'flex-start' as const,
+    maxWidth: '85%' as const, padding: space[3], borderRadius: radius.md,
+    backgroundColor: own ? colours.selected : colours.surface,
+  });
+
+  return (
+    <Screen>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, gap: space[2] }}>
+        <Link href="/chats" asChild>
+          <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center', alignSelf: 'flex-start' }}>
+            <Text style={{ ...type.button, color: colours.link }}>{t.messages}</Text>
+          </Pressable>
+        </Link>
+        <Title>{t.conversation}</Title>
+        {!messages && !error && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
+        {error && <>
+          <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>
+          {token && <Button quiet label={en.postJob.retry} onPress={() => setAttempt((n) => n + 1)} />}
+        </>}
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[2] }}
+          onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
+            nearEnd.current = contentSize.height - contentOffset.y - layoutMeasurement.height <= size.touchMin;
+          }}
+          onContentSizeChange={() => { if (nearEnd.current) scroll.current?.scrollToEnd(); }}>
+          {messages?.length === 0 && !pending && <Body>{t.emptyThread}</Body>}
+          {messages?.map((message) => (
+            <View key={message.id} style={bubble(message.sender_id === me)}>
+              <Body secondary={false}>{message.body}</Body>
+              <Text style={{ ...type.caption, color: colours.textSecondary }}>{formatJobStart(message.created_at)}</Text>
+            </View>
+          ))}
+          {pending && <View style={bubble(true)}>
+            <Body secondary={false}>{pending.body}</Body>
+            {pending.error ? <>
+              <ErrorText>{pending.error === 'network_error' ? errorText(pending.error) : t.sendFailed}</ErrorText>
+              {writable && <Button quiet label={t.retrySend} onPress={thread.retry} />}
+            </> : <Body>{t.sending}</Body>}
+          </View>}
+        </ScrollView>
+        {writable === false && <View accessibilityLiveRegion="polite"><Body>{t.closed}</Body></View>}
+        {writable && <>
+          <Field label={t.composer} value={value} onChangeText={setValue} multiline
+            style={{ maxHeight: size.controlLg * 2 }}
+            error={tooLong ? t.tooLong.replace('{max}', String(CHAT_MESSAGE_MAX_CHARS)) : undefined} />
+          <Button label={t.send} disabled={!value.trim() || !!pending || tooLong} onPress={() => {
+            nearEnd.current = true;
+            if (thread.send(value)) setValue('');
+          }} />
+        </>}
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}

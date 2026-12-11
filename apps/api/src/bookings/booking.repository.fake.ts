@@ -55,6 +55,7 @@ export class InMemoryBookingRepository implements BookingRepository {
       photos: [...(this.photos.get(id) ?? [])],
       booking: {
         ...fields,
+        application_id: application.applicationId,
         marked_done_at: null,
         auto_release_at: null,
         ...this.completion.get(id),

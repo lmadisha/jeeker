@@ -35,6 +35,11 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
           <Body>{formatMoney(job.price_cents, job.currency)}</Body>
           <Body>{t.workersNeeded.replace('{count}', String(job.workers_needed))}</Body>
           <Body>{job.client_rating === null ? t.noReviews : t.clientRating.replace('{rating}', job.client_rating.toFixed(1))}</Body>
+          {job.application_id && <Link href={{ pathname: '/chats/[applicationId]', params: { applicationId: job.application_id } }} asChild>
+            <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
+              <Text style={{ ...type.button, color: colours.link }}>{en.chat.message}</Text>
+            </Pressable>
+          </Link>}
           {job.applied ? <Body>{errorText('already_applied')}</Body> : (
             <Link href={`/browse/${job.id}/apply`} asChild>
               <Pressable accessibilityRole="link" style={{

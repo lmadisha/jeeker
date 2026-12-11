@@ -273,11 +273,15 @@ access policies. Later migrations add tables as their features need them.
 | 3     | `add_core_access_policies`            | 0      | Runtime grants, core RLS and ledger mutation guards                                        |
 | 4     | `seed_launch_categories`              | 2      | The launch categories                                                                      |
 | 5     | `create_offering_media`                  | 5      | `offering_media`                                                                           |
-| 6     | `create_messages_and_device_tokens`   | 6      | `messages`, `device_tokens`                                                                |
+| 6     | `create_messages`, `create_device_tokens` | 6 | `messages`, `device_tokens`, one migration each (#112, #114) |
 | 7     | `create_reviews_and_disputes`         | 7      | `reviews`, `disputes`                                                                      |
 | 8     | `create_id_verifications`             | 8      | `id_verifications`                                                                         |
 | 9     | `create_certificates`                 | 8      | `category_requirements` when certificates need it, and `certificates`                      |
 | 10    | `create_blocks_reports_and_audit_log` | 8      | `blocks`, `reports`, `audit_log`                                                           |
+
+The #112 migration `create_messages` adds `messages` and its thread index.
+It grants the API role SELECT and INSERT with row-level policies. Device
+tokens remain a separate future change.
 
 The #98 migration `set_auto_release_and_proof_photos` adds the
 `booking_proof_photos` table and the database-owned release deadline.

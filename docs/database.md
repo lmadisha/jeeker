@@ -303,13 +303,18 @@ The daily payment check is pending.
 ## Messaging and safety
 
 A chat thread belongs to one application, so only that applicant and that client can ever be in it.
+`messages` grants the API role SELECT and INSERT. Row policies allow an
+active party to read and to send under their own user ID while the application
+is pending or hired. The API system context can read. A party can still see
+the job ID and title for their own thread when the job closes. The
+security-definer lookups `chat_thread(application_id)` and `chat_threads()` return thread metadata only to the active applicant or job client, and the policies and thread list use them.
 
 ```sql
 create table messages (
   id              uuid primary key default gen_random_uuid(),
   application_id  uuid not null references applications (id) on delete cascade,
   sender_id       uuid not null references users (id),
-  body            text not null,
+  body            text not null check (length(body) between 1 and 2000),
   created_at      timestamptz not null default now()
 );
 
@@ -368,6 +373,8 @@ Indexes cover the queries the app runs constantly. The unique constraints in the
 | `bookings_one_live_per_job`          | One booking per job while its status is neither cancelled nor refunded |
 | `bookings_one_live_per_application`  | One booking per application while its status is neither cancelled nor refunded |
 | `messages_thread`                    | A chat thread in order                                                 |
+| `applications_worker`                | A worker's applications and chat threads                               |
+| `jobs_client`                        | A client's jobs and chat threads                                       |
 | `reviews_subject`                    | A worker's published reviews in one category                           |
 
 ```sql
@@ -380,7 +387,9 @@ create index bookings_worker       on bookings (worker_id, status);
 create index bookings_auto_release on bookings (auto_release_at) where status = 'marked_done';
 create unique index bookings_one_live_per_job on bookings (job_id) where status not in ('cancelled', 'refunded');
 create unique index bookings_one_live_per_application on bookings (application_id) where status not in ('cancelled', 'refunded');
-create index messages_thread       on messages (application_id, created_at);
+create index messages_thread       on messages (application_id, created_at, id);
+create index applications_worker   on applications (worker_id);
+create index jobs_client           on jobs (client_id);
 create index reviews_subject       on reviews (subject_id, category_id) where visible;
 ```
 

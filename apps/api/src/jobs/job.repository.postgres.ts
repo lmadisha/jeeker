@@ -182,10 +182,10 @@ export class PostgresJobRepository implements JobRepository {
 
   findOpen(userId: string, id: string, point: OpenJobPoint) {
     return this.db.asUser(userId, async (tx) => {
-      const { rows: [job] } = await tx.query<OpenJobRow & { applied: boolean }>(
-        `select ${openJobColumns}, exists (
-           select 1 from public.applications a where a.job_id = j.id and a.worker_id = $1
-         ) as applied
+      const { rows: [job] } = await tx.query<OpenJobRow & { application_id: string | null }>(
+        `select ${openJobColumns}, (
+           select a.id from public.applications a where a.job_id = j.id and a.worker_id = $1
+         ) as application_id
          ${openJobSource} and j.id = $6`,
         [...openJobParameters(userId, point), id],
       );
@@ -193,7 +193,11 @@ export class PostgresJobRepository implements JobRepository {
       const { rows: [offering] } = await tx.query<OfferingRow>(
         `select rate_cents, currency, jobs_completed, rating_avg ${activeOffering}`, [userId, job.category_id],
       );
-      return { ...toOpenJob(job), applied: job.applied, my_offering: offering ? toOffering(offering) : null };
+      return {
+        ...toOpenJob(job), applied: job.application_id !== null,
+        ...(job.application_id && { application_id: job.application_id }),
+        my_offering: offering ? toOffering(offering) : null,
+      };
     });
   }
 

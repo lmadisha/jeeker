@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #112 adds job-labelled Messages and Conversation screens on web and mobile (`apps/*/app/chats/`, `Chats.tsx`, `ChatThread.tsx`). The chat API in `apps/api/src/chat/` and the shared API client handle private message reads, polling and retry-safe sends. `20261211071429_create_messages.sql` adds message storage and RLS with `messages_access.test.sql` coverage.
+
 - #113 adds funded counterparty contact details to booking detail in `apps/api/src/bookings/`, the shared API contract in `packages/shared/src/bookings.ts`, and S-11 in `apps/*/src/Bookings.tsx`.
 
 - #69 adds category photos and clips to W-11, S-10 and W-09 through `apps/*/src/OfferingMedia.tsx`. Upload and removal live in `apps/api/src/offerings/`, with signed URLs on both reads. `database/migrations/20261211011837_create_offering_media.sql` adds the table and RLS, covered by `database/tests/offering_media_access.test.sql`.

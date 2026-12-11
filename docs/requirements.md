@@ -85,7 +85,7 @@ A requirement marked Must is one the core loop cannot run without.
 | FR-18 | Trust | A dispute from either side freezes the payout until an admin decides | Must |
 | FR-19 | Trust | Two-way ratings after completion, revealed to both sides together | Must |
 | FR-20 | Trust | Report and block a user | Must |
-| FR-21 | Messaging | In-app chat between client and applicant, with phone numbers hidden until hire | Must |
+| FR-21 | Messaging | In-app chat between client and applicant, with contact details available from funded bookings | Must |
 | FR-22 | Messaging | Push notifications for a new applicant, a hire, a payment and a message | Must |
 | FR-23 | Admin | Console for categories, the verification queue, disputes and suspensions | Must |
 | FR-24 | AI matching | A worker sees recommended jobs across all their categories, each with a short reason | Must |
