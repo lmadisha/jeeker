@@ -11,6 +11,7 @@ import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createDb, createSystemDb } from '../db';
+import { PostgresProfileRepository } from '../profiles/profile.repository.postgres';
 import { PayoutDispatcher } from '../payouts/dispatcher';
 import { createApiServer } from '../server';
 import { PostgresBookingRepository } from './booking.repository.postgres';
@@ -68,11 +69,13 @@ describe.skipIf(!url || !appUrl)(
 
     beforeAll(async () => {
       await owner.connect();
+      // Fail before creating fixtures when the configured database is missing the review migration.
+      await owner.query('select 1 from public.reviews limit 0');
       await owner.query('begin');
       try {
         await owner.query(
-          `insert into users (id, phone, first_name, surname, date_of_birth, is_client)
-           values ($1, $2, 'Cleo', 'Private', '1990-01-01', true)`,
+          `insert into users (id, phone, first_name, surname, date_of_birth, is_client, id_verified)
+           values ($1, $2, 'Cleo', 'Private', '1990-01-01', true, true)`,
           [clientId, `test:${clientId}`],
         );
         await owner.query('insert into categories (id, name) values ($1, $2)', [
@@ -89,8 +92,8 @@ describe.skipIf(!url || !appUrl)(
         );
         for (const { workerId, offeringId, applicationId } of applicants) {
           await owner.query(
-            `insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker)
-             values ($1, $2, 'Wade', 'Private', '1990-01-01', true, true)`,
+            `insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
+             values ($1, $2, 'Wade', 'Private', '1990-01-01', true, true, true)`,
             [workerId, `test:${workerId}`],
           );
           await owner.query(
@@ -140,6 +143,7 @@ describe.skipIf(!url || !appUrl)(
         await owner.query('begin');
         try {
           const jobIds = readFixtureFunded ? [jobId] : [jobId, readJobId];
+          await owner.query('delete from reviews where booking_id in (select id from bookings where job_id = any($1::uuid[]))', [jobIds]);
           await owner.query('delete from bookings where job_id = any($1::uuid[])', [jobIds]);
           await owner.query('delete from applications where job_id = any($1::uuid[])', [jobIds]);
           await owner.query('delete from jobs where id = any($1::uuid[])', [jobIds]);
@@ -324,7 +328,10 @@ describe.skipIf(!url || !appUrl)(
       const { fee_cents, total_cents, ...hiredFields } = hired.body.booking;
       const booking = { ...hiredFields, application_id: readApplicationId };
       const clientAmounts = { fee_cents, total_cents };
-      const emptyCompletion = { marked_done_at: null, auto_release_at: null, proof_photos: [] };
+      const emptyCompletion = {
+        marked_done_at: null, auto_release_at: null, proof_photos: [],
+        review: { mine: null, theirs: null, window_ends_at: null },
+      };
       const workerDetail = { role: 'worker', other_party: { id: clientId, first_name: 'Cleo' } };
       const clientDetail = { role: 'client', other_party: { id: workerId, first_name: 'Wade' } };
       for (const [token, detail] of [
@@ -539,6 +546,21 @@ describe.skipIf(!url || !appUrl)(
             const fresh = await confirm(randomUUID());
             expect(fresh.status).toBe(409);
             expect(await fresh.json()).toMatchObject({ error: { code: 'invalid_state' } });
+
+            const profiles = new PostgresProfileRepository(db);
+            const viewer = applicants[1]!.workerId;
+            const clientReview = await bookings.submitReview(clientId, id, 5, 'Good work');
+            expect(clientReview).toMatchObject({ stars: 5, visible: false });
+            const workerId = applicants[0]!.workerId;
+            expect((await bookings.find(workerId, id))?.booking.review?.theirs).toBeNull();
+            expect((await profiles.findWorker(viewer, workerId))?.offerings[0]).toMatchObject({ rating_avg: null, reviews: [] });
+            expect((await bookings.find(clientId, id))?.booking.review?.mine).toEqual(clientReview);
+            expect(await bookings.submitReview(workerId, id, 4, null)).toMatchObject({ stars: 4, visible: true });
+            expect((await bookings.find(workerId, id))?.booking.review?.theirs).toMatchObject({ stars: 5, visible: true });
+            expect((await profiles.findWorker(viewer, workerId))?.offerings[0]).toMatchObject({
+              rating_avg: 5, reviews: [{ stars: 5, comment: 'Good work' }],
+            });
+
           } else {
             await owner.query('begin');
             try {

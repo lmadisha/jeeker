@@ -2,7 +2,7 @@
 
 import { ApiError, getWorkerProfile } from '@jeeker/api-client';
 import { space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { en, errorText, reviewStars } from '@jeeker/i18n';
 import { formatMoney, type WorkerProfile } from '@jeeker/shared';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -101,7 +101,12 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
             </>
           )}
           <OfferingMediaGrid items={offering.media} />
-          <Body>{t.noReviews}</Body>
+          {offering.reviews.length === 0 ? <Body>{t.noReviews}</Body> : offering.reviews.map((review) => (
+            <div key={review.id}>
+              <Body>{reviewStars(review.stars)}</Body>
+              {review.comment && <Body>{review.comment}</Body>}
+            </div>
+          ))}
         </section>
       ))}
     </>

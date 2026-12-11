@@ -54,6 +54,10 @@ export const OFFERING_PHOTO_JPEG_QUALITY = 0.7;
 export const FEE_RATE_BPS = 1500;
 // Keep in sync with money_config.payment_window_minutes.
 export const PAYMENT_WINDOW_MINUTES = 30;
+export const REVIEW_WINDOW_DAYS = 14;
+export const REVIEW_COMMENT_MAX_CHARS = 500;
+export const PROFILE_RECENT_REVIEW_LIMIT = 5;
+
 export const AUTO_RELEASE_HOURS = 48;
 export const PAYOUT_SWEEP_SECONDS = 60;
 export const PAYOUT_MAX_ATTEMPTS = 8;

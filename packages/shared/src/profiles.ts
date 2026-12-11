@@ -1,3 +1,4 @@
+import type { BookingReview } from './bookings';
 import type { OfferingMedia } from './jobs';
 
 /** One category a worker offers, as any signed-in user sees it (GET /v1/workers/{id}/profile). */
@@ -9,8 +10,8 @@ export interface WorkerProfileOffering {
   currency: string;
   jobs_completed: number;
   rating_avg: number | null;
-  /** Always empty until reviews exist (FR-19). */
-  reviews: never[];
+  /** Recent published reviews of this worker in this category. */
+  reviews: Pick<BookingReview, 'id' | 'stars' | 'comment'>[];
   media: OfferingMedia[];
 }
 
