@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Added
+
+- #68 lets a worker add a category and edit its offering (FR-03). `apps/api/src/offerings/` adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}`, `packages/api-client` adds `listMyOfferings` and `saveOffering`, and `apps/web/src/Offerings.tsx` and `apps/mobile/src/Offerings.tsx` add W-10, W-11 and a My categories list. The limits are in `packages/shared/src/constants.ts`. No migration.
+
 ### Changed
 
 - #95 adds the payment deadline and pg_cron sweep in `database/migrations/20261210141938_expire_unpaid_bookings.sql`. `apps/api/src/bookings/` returns `payment_window_closed` for expired checkout. `apps/*/src/PaymentWaiting.tsx` and `Bookings.tsx` show the deadline and close checkout when time runs out.

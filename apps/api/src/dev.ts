@@ -13,6 +13,8 @@ import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
+import { InMemoryOfferingRepository } from './offerings/offering.repository.fake';
+import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
 import { PayoutDispatcher } from './payouts/dispatcher';
@@ -53,6 +55,11 @@ const api = createApiHandler({
         undefined,
         fakeUsers,
       ),
+  offerings: db
+    ? new PostgresOfferingRepository(db)
+    : new InMemoryOfferingRepository([
+        { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
+      ]),
   bookings: db && new PostgresBookingRepository(db),
   paymentProvider,
   allowedOrigin: webOrigin,

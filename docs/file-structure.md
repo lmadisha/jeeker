@@ -216,6 +216,7 @@ apps/api/
 │   │   ├── ledger.repository.fake.ts
 │   │   ├── ledger.repository.test.ts
 │   │   └── ledger.repository.integration.test.ts
+│   ├── offerings/               Worker offerings per category (FR-03): routes, input, repositories, tests
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
