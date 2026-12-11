@@ -2,8 +2,8 @@ import { ApiError, getRecommendedJobs } from '@jeeker/api-client';
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import type { OpenJob } from '@jeeker/shared';
-import { Link, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Link, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
@@ -38,7 +38,7 @@ function Recommendations({ token }: { token: string | null | undefined }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!token) return;
     let active = true;
     getRecommendedJobs({ baseUrl: apiBaseUrl, getToken: () => token }).then(
@@ -48,7 +48,7 @@ function Recommendations({ token }: { token: string | null | undefined }) {
       },
     );
     return () => { active = false; };
-  }, [token, attempt]);
+  }, [token, attempt]));
 
   return (
     <Screen>

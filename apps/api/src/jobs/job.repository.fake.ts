@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, WEEK_DAYS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
+import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
 import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
@@ -122,6 +123,7 @@ export class InMemoryJobRepository implements JobRepository {
       const offering = this.activeOffering(userId, job.category_id);
       if (!offering) continue;
       const distance = offering.nextDoor ? 0 : distanceMetres(job.location, offering.base_location);
+      const { days } = normalizeAvailability(offering.availability);
       const ratings = this.offerings
         .filter((row) => row.category_id === job.category_id && row.is_active)
         .flatMap((row) => row.rating_avg === null ? [] : [row.rating_avg]);
@@ -129,7 +131,7 @@ export class InMemoryJobRepository implements JobRepository {
       candidates.push({
         job: this.toOpenJob(job, now, distance),
         match: {
-          maxDistanceKm: 25, availableDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+          maxDistanceKm: offering.max_distance_km, availableDays: days.length ? days : [...WEEK_DAYS],
           ratingAvg: offering.rating_avg, categoryAverageRating, jobsCompleted: offering.jobs_completed, cancellations: 0,
           ...offering.facts, sameCategory: true, distanceKm: distance / 1000, jobStartsAt: new Date(job.starts_at),
         },

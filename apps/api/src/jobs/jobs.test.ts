@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { PROFILE_PHOTO_READ_TTL_SECONDS } from '@jeeker/shared';
+import { PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -58,7 +58,7 @@ function setup(storage?: StorageAdapter) {
     storage,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
-  return { jobs, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
+  return { jobs, offerings, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
 }
 
 interface Body {
@@ -768,6 +768,33 @@ test('recommendations rank across active categories and return only eligible pub
     area: null, urgent: false, distance_m: index === 0 ? 0 : 1100,
   })) });
   expect((await call('GET', recommendations, { token: 'unverifiedWorker' }, env)).body).toEqual({ jobs: [] });
+});
+
+test('recommendations use the saved offering distance and available days', async () => {
+  const env = setup();
+  const { jobs, offerings } = env;
+  const save = (max_distance_km: number, days: WeekDay[]) => offerings.save('w1', OPEN, {
+    rate_cents: null, currency: 'ZAR', base_location: valid.location, max_distance_km, availability: { days },
+  });
+  const seed = (lat: number, day: number) => jobs.create('c1', {
+    ...valid, currency: 'ZAR', status: 'open',
+    location: { ...valid.location, lat }, starts_at: `2026-12-${day}T08:00:00Z`,
+  });
+  const nearbyTuesday = await seed(-33.91, 15);
+  await seed(-33.91, 16); // About 1 km away on Wednesday.
+  await seed(-33.83, 15); // About 10 km away on Tuesday.
+  await seed(-33.83, 16); // About 10 km away on Wednesday.
+  const fartherWednesday = await seed(-33.65, 16); // About 30 km away.
+
+  await save(2, ['tue']);
+  const narrow = await call('GET', recommendations, { token: 'worker' }, env);
+  expect(narrow.status).toBe(200);
+  expect(narrow.body.jobs).toEqual([expect.objectContaining({ id: nearbyTuesday.id })]);
+
+  await save(50, []);
+  const wide = await call('GET', recommendations, { token: 'worker' }, env);
+  expect(wide.status).toBe(200);
+  expect(wide.body.jobs).toContainEqual(expect.objectContaining({ id: fartherWednesday.id, distance_m: 30000 }));
 });
 
 test('recommendations cap the list at 20 and break score ties by start time and id', async () => {
