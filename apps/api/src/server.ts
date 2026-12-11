@@ -303,7 +303,8 @@ export function createApiHandler({
       ? undefined
       : path?.match(/^\/v1\/jobs\/([^/]+)(?:\/(cancel|applications|applicants))?$/);
     const jobsPath = path === '/v1/jobs';
-    if (path === '/v1/categories' || jobsPath || openJobsPath || jobMatch) {
+    const recommendationsPath = path === '/v1/recommendations/jobs';
+    if (path === '/v1/categories' || jobsPath || openJobsPath || recommendationsPath || jobMatch) {
       const action = jobMatch?.[2];
       const methods = jobMatch
         ? action === 'applicants'
@@ -337,7 +338,9 @@ export function createApiHandler({
           : action === 'applications'
             ? jobRoutes.apply(request, response, jobMatch[1]!)
             : jobRoutes.byId(request, response, jobMatch[1]!, action === 'cancel')
-        : route(request, response, openJobId);
+        : recommendationsPath
+          ? jobRoutes.recommend(request, response)
+          : route(request, response, openJobId);
       void pending.catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load jobs.');
       });

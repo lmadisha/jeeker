@@ -29,6 +29,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #122 adds rule-based job recommendations to `apps/api/src/jobs/` and `packages/api-client/src/index.ts`. `apps/*/src/ForYou.tsx` shows the results on web and mobile using shared Browse jobs rows.
+
 - #99 adds C-09 to web and mobile `Bookings.tsx`, the confirmed-booking route in `apps/api/src/bookings/`, and the dispatcher in `apps/api/src/payouts/`. The payout migration adds atomic settlement, the outbox and pg_cron scheduling. `database/docker/Dockerfile`, Compose and CI use the same database image.
 
 - #98 adds W-08 and completion details to `apps/*/src/Bookings.tsx`, backed by mark-done and proof photo routes in `apps/api/src/bookings/`. Shared types, API calls and copy support both apps. The `set_auto_release_and_proof_photos` migration sets the 48-hour deadline and protects proof photo rows, with pgTAP and API coverage.

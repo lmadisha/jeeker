@@ -91,6 +91,20 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     sendJson(response, 200, await jobs.browse(me.id, query.input));
   }
 
+  async function recommend(request: IncomingMessage, response: ServerResponse) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'recommendations.view')) return denied(response, 'recommendations.view', 1);
+    if (!jobs.available)
+      return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
+    response.setHeader('Cache-Control', 'no-store');
+    try {
+      sendJson(response, 200, await jobs.recommend(me.id, now()));
+    } catch {
+      if (!response.destroyed) sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
+    }
+  }
+
   async function mutate(
     request: IncomingMessage,
     response: ServerResponse,
@@ -210,5 +224,5 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     );
   }
 
-  return { categories, list, browse, post, byId, apply, applicants };
+  return { categories, list, browse, recommend, post, byId, apply, applicants };
 }

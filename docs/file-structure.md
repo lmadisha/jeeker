@@ -50,11 +50,11 @@ apps/mobile/
 │   │   └── verify-id.tsx        S-06
 │   ├── (worker)/                Bottom tabs for a worker
 │   │   ├── _layout.tsx
-│   │   ├── for-you.tsx          W-01
 │   │   └── profile.tsx          W-09
 │   ├── (client)/                Bottom tabs for a client
 │   │   ├── _layout.tsx
 │   │   └── payments.tsx         C-10
+│   ├── for-you.tsx              W-01 For you
 │   ├── browse.tsx               W-02 Browse jobs
 │   ├── browse/[id].tsx          W-04 Open job detail
 │   ├── browse/[id]/apply.tsx    W-05 Apply for the job
@@ -83,6 +83,8 @@ apps/mobile/
 │   └── help.tsx                 S-17
 ├── src/
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
+│   ├── ForYou.tsx              Worker job recommendations
+│   ├── OpenJobRow.tsx          Row shared by For you and Browse jobs
 │   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
 │   ├── BrowseJobDetail.tsx      Public job detail and application entry
 │   ├── ApplyToJob.tsx           Offering preview and application form
@@ -129,8 +131,9 @@ apps/web/
 │   ├── layout.tsx               Theme, startup splash, sign-in state
 │   ├── page.tsx                 S-01 Welcome
 │   ├── (auth)/                  S-02 to S-06
-│   ├── (worker)/                W-01, W-07, W-09
+│   ├── (worker)/                W-07, W-09
 │   ├── (client)/                C-08, C-10
+│   ├── for-you/page.tsx        W-01 For you
 │   ├── browse/page.tsx          W-02 Browse jobs
 │   ├── browse/[id]/page.tsx     W-04 Open job detail
 │   ├── browse/[id]/apply/page.tsx W-05 Apply for the job
@@ -149,6 +152,9 @@ apps/web/
 │   └── notifications/  settings/  help/
 ├── src/
 │   ├── StartupScreen.tsx        Loading mark in the initial HTML
+│   ├── ForYou.tsx              Worker job recommendations
+│   ├── OpenJobList.tsx         Rows shared by For you and Browse jobs
+│   ├── ForYou.test.tsx         Checks recommendations, loading, error and empty states
 │   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
 │   ├── BrowseJobDetail.tsx      Public job detail and application entry
 │   ├── ApplyToJob.tsx           Offering preview and application form

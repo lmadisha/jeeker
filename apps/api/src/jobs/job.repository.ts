@@ -19,6 +19,8 @@ export type JobApplicantRow = Omit<JobApplicant, 'worker'> & {
   match: MatchInput;
 };
 
+export type JobRecommendationCandidate = { job: OpenJob; match: MatchInput };
+
 export type OpenJobCursor = Pick<OpenJob, 'urgent' | 'distance_m' | 'id'>;
 
 export type OpenJobPoint = JobInput['location'] & { now: number };
@@ -43,6 +45,7 @@ export interface JobRepository {
   create(clientId: string, job: NewJob): Promise<Job>;
   /** Distances are rounded to 100 m, and sorted on that, so the cursor cannot leak the exact place. */
   listOpen(userId: string, query: OpenJobsQuery): Promise<OpenJob[]>;
+  listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]>;
   findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobWithApplication | null>;
   apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult>;
   listOwn(clientId: string): Promise<JobSummary[]>;

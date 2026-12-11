@@ -1,7 +1,7 @@
 import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { DbError, type Db } from '../db';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -31,13 +31,16 @@ function toJob({ starts_at, created_at, lat, lng, price_cents, ...rest }: JobRow
 type OpenJobRow = Omit<OpenJob, 'starts_at' | 'price_cents'> & Pick<JobRow, 'starts_at' | 'price_cents'>;
 
 const callerPoint = 'ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography';
-const openJobColumns = `j.id, j.category_id, c.name as category_name, j.title, j.description,
-  j.starts_at, j.price_cents, j.currency, j.workers_needed, j.area,
-  j.starts_at <= $5::timestamptz as urgent,
+const openJobFields = `j.id, j.category_id, c.name as category_name, j.title, j.description,
+  j.starts_at, j.price_cents, j.currency, j.workers_needed, j.area`;
+const openJobColumns = `${openJobFields}, j.starts_at <= $5::timestamptz as urgent,
   round(ST_Distance(j.location, ${callerPoint}) / 100) * 100 as distance_m`;
-const openJobSource = `from public.jobs j
-  join public.categories c on c.id = j.category_id
-  where j.status = 'open' and j.starts_at > $4::timestamptz and j.client_id <> $1`;
+const openJobTables = `from public.jobs j join public.categories c on c.id = j.category_id`;
+const openJobVisibility = (timeParameter: '$2' | '$4') =>
+  `j.status = 'open' and j.starts_at > ${timeParameter}::timestamptz and j.client_id <> $1`;
+const openJobSource = `${openJobTables} where ${openJobVisibility('$4')}`;
+const categoryAverageRating = `(select avg(r.rating_avg) from public.offerings r
+  where r.category_id = j.category_id and r.is_active and r.rating_avg is not null)`;
 
 function openJobParameters(userId: string, { lat, lng, now }: OpenJobPoint) {
   return [userId, lng, lat, new Date(now).toISOString(), new Date(now + URGENT_WINDOW_MS).toISOString()];
@@ -134,6 +137,46 @@ export class PostgresJobRepository implements JobRepository {
           category_id, max_distance_km, starts_after, starts_before, min_price_cents],
       );
       return rows.map(toOpenJob);
+    });
+  }
+
+  listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]> {
+    return this.db.asUser(userId, async (tx) => {
+      const { rows } = await tx.query<OpenJobRow & {
+        distance_km: number;
+        max_distance_km: number;
+        availability: { days?: string[] };
+        rating_avg: string | null;
+        category_average_rating: string | null;
+        jobs_completed: number;
+        cancellations: number;
+      }>(
+        `select ${openJobFields}, j.starts_at <= $3::timestamptz as urgent,
+                round(d.metres / 100) * 100 as distance_m, d.metres / 1000 as distance_km,
+                o.max_distance_km, o.availability, o.rating_avg, o.jobs_completed, o.cancellations,
+                case when o.rating_avg is null then ${categoryAverageRating} end as category_average_rating
+         ${openJobTables}
+         join public.offerings o on o.category_id = j.category_id and o.worker_id = $1 and o.is_active
+         cross join lateral (select ST_Distance(o.base_location, j.location) as metres) d
+         where ${openJobVisibility('$2')} and j.accepting_applications
+           and not exists (select 1 from public.applications a where a.job_id = j.id and a.worker_id = $1)`,
+        [userId, new Date(now).toISOString(), new Date(now + URGENT_WINDOW_MS).toISOString()],
+      );
+      return rows.map(({ distance_km, max_distance_km, availability, rating_avg, category_average_rating,
+        jobs_completed, cancellations, ...job }) => ({
+        job: toOpenJob(job),
+        match: {
+          sameCategory: true,
+          distanceKm: distance_km,
+          maxDistanceKm: max_distance_km,
+          availableDays: availableDays(availability),
+          jobStartsAt: job.starts_at,
+          ratingAvg: rating_avg === null ? null : Number(rating_avg),
+          categoryAverageRating: category_average_rating === null ? null : Number(category_average_rating),
+          jobsCompleted: jobs_completed,
+          cancellations,
+        },
+      }));
     });
   }
 
@@ -249,8 +292,7 @@ export class PostgresJobRepository implements JobRepository {
                 o.category_id = j.category_id as same_category,
                 ST_Distance(o.base_location, j.location) / 1000 as distance_km,
                 o.max_distance_km, o.availability, o.cancellations, j.starts_at as job_starts_at,
-                (select avg(r.rating_avg) from public.offerings r
-                  where r.category_id = j.category_id and r.is_active and r.rating_avg is not null) as category_average_rating
+                ${categoryAverageRating} as category_average_rating
          from public.applications a
          join public.jobs j on j.id = a.job_id and j.client_id = $1
          join public.users u on u.id = a.worker_id

@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Open For you to see jobs across the categories you offer, with the best matches first (#122).
+
 - Applicants for your job are listed best fit first, by distance, rating, experience and reliability. New workers keep a place in the top five (#125).
 
 - Clients have 30 minutes to pay after hiring. If payment times out, they can return to the applicant list and hire the same worker or choose another applicant (#95).
@@ -39,6 +41,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- `GET /v1/recommendations/jobs` ranks up to 20 eligible jobs using the existing fit score and returns the public Browse jobs fields (#122).
 
 - #125 orders `GET /v1/jobs/{id}/applicants` by a pure score in `apps/api/src/matching/score.ts`, with weights in `packages/shared/src/constants.ts`. The response shape is unchanged.
 

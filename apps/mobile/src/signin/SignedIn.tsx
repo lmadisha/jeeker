@@ -41,6 +41,7 @@ export default function SignedIn({ token }: { token: string }) {
       {error ? <Button label={en.signIn.verify} onPress={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
       {isClient && !error && <Button label={en.signIn.postJob} onPress={() => router.push('/post-job')} />}
       {isClient && !error && <Button label={en.myJobs.title} onPress={() => router.push('/jobs')} />}
+      {isWorker && !error && <Button label={en.forYou.title} onPress={() => router.push('/for-you')} />}
       {isWorker && !error && <Button label={en.browseJobs.title} onPress={() => router.push('/browse')} />}
       {(isClient || isWorker) && !error && <Button label={en.bookings.title} onPress={() => router.push('/bookings')} />}
       <Button quiet label={en.signIn.signOut} onPress={() => void signOut()} />

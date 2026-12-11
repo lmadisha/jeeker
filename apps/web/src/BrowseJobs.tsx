@@ -2,15 +2,15 @@
 
 import { ApiError, browseOpenJobs, listCategories } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
-import { browseDistance, en, errorText } from '@jeeker/i18n';
-import { emptyOpenJobsFilterDraft, formatJobStart, formatMoney, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
+import { en, errorText } from '@jeeker/i18n';
+import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
   OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { OpenJobList } from './OpenJobList';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Field, fieldSurface, Screen, text, Title } from './signin/ui';
 
@@ -124,23 +124,7 @@ export function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMor
       {(state.kind === 'locationError' || state.kind === 'error') && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
       {state.kind === 'ready' && !state.page.jobs.length && <div role="status"><Body>{t.empty}</Body></div>}
       {!!page?.jobs.length && (
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-          {page.jobs.map((job) => (
-            <li key={job.id} style={{ borderBottom: `1px solid ${c('borderStrong')}` }}>
-              <Link href={`/browse/${job.id}`} className="jk-btn jk-btn-secondary" style={{
-                display: 'grid', gap: space[1], minHeight: space[16], paddingBlock: space[3],
-                textDecoration: 'none', color: c('text'), '--jk-secondary-hover': c('surface'),
-              } as CSSProperties}>
-                <h2 style={{ ...text(type.label), margin: 0 }}>{job.title}</h2>
-                <Body>{job.category_name}</Body>
-                <Body>{formatJobStart(job.starts_at)}</Body>
-                <Body>{formatMoney(job.price_cents, job.currency)}</Body>
-                <Body>{browseDistance(job.distance_m)}</Body>
-                {job.urgent && <Body>{t.urgent}</Body>}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <OpenJobList jobs={page.jobs} />
       )}
       {state.kind === 'ready' && state.page.next_cursor !== null && <Button quiet label={t.loadMore} onClick={onMore} />}
       <Button quiet label={en.myJobs.home} onClick={onHome} />
