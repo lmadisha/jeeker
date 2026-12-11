@@ -308,7 +308,7 @@ The response is `200 OK` with the worker's public fields only:
         "currency": "ZAR",
         "jobs_completed": 0,
         "rating_avg": null,
-        "reviews": [],
+        "recent_reviews": [],
         "media": []
       }
     ]
@@ -318,7 +318,7 @@ The response is `200 OK` with the worker's public fields only:
 
 - `offerings` holds active offerings only, ordered by `jobs_completed` descending and then category name. `rate_cents` is whole cents or null until the worker sets a rate. `new_worker` is true when no offering has `jobs_completed` above 0.
 - Each offering includes its [photos and clips](#offering-media).
-- `reviews` contains up to five recent published reviews of the worker in this category, newest first, as `{ id, stars, comment }`.
+- `recent_reviews` contains up to three published reviews of the worker in this category, newest first, as `{ stars, comment, author_first_name, created_at }`. `rating_avg` is the mean of all published reviews in the category. A lone review appears after its booking's review window ends.
 - `photo_url` is a signed read URL valid for 10 minutes, null when there is no photo or signing fails. The response uses `Cache-Control: no-store`.
 - The response omits surname, phone, date of birth, base location, availability, distance, cancellations, admin level and payout data.
 
@@ -657,7 +657,7 @@ Errors are `401 unauthenticated`, `403 permission_denied` (with `permission` and
 
 ## Admin and system
 
-Six endpoints are for admins. The webhook and two task endpoints are called by machines.
+Six endpoints are for admins. The webhook and the reconcile task are called by machines.
 
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
@@ -668,10 +668,9 @@ Six endpoints are for admins. The webhook and two task endpoints are called by m
 | `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
 | `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
-| `POST /v1/tasks/close-review-windows`        | Scheduler, daily           | Publishes one-sided reviews                                                                     | FR-19       |
 | `POST /v1/tasks/reconcile`                   | Scheduler, daily           | Compares the ledger with the provider's records and alerts on any difference                    | NFR-06      |
 
-The two task endpoints accept only the scheduler's service identity. Every admin call is written to the audit log. PostgreSQL runs unpaid expiry every minute through pg_cron. [Deployment requirements](environments.md#scheduled-booking-release)
+The reconcile task endpoint accepts only the scheduler's service identity. Every admin call is written to the audit log. PostgreSQL runs unpaid expiry every minute through pg_cron. There is no close-review-windows endpoint: the pg_cron job `close-review-windows` runs `close_review_windows()` hourly at minute 17 and publishes lone reviews once their review window has ended (FR-19). [Deployment requirements](environments.md#scheduled-booking-release)
 
 ### Payment webhook
 
@@ -868,7 +867,6 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
-| `POST /v1/tasks/close-review-windows`        | Scheduler                                                            | Service identity | None                                                                                                                                  |
 | `POST /v1/tasks/reconcile`                   | Scheduler                                                            | Service identity | None                                                                                                                                  |
 
 A super admin passes every admin check. The payout dispatcher has no HTTP endpoint. Test payouts use a fake destination. Worker payout-account onboarding is tracked in #100.

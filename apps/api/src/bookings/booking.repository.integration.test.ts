@@ -553,12 +553,12 @@ describe.skipIf(!url || !appUrl)(
             expect(clientReview).toMatchObject({ stars: 5, visible: false });
             const workerId = applicants[0]!.workerId;
             expect((await bookings.find(workerId, id))?.booking.review?.theirs).toBeNull();
-            expect((await profiles.findWorker(viewer, workerId))?.offerings[0]).toMatchObject({ rating_avg: null, reviews: [] });
+            expect((await profiles.findWorker(viewer, workerId))?.offerings[0]).toMatchObject({ rating_avg: null, recent_reviews: [] });
             expect((await bookings.find(clientId, id))?.booking.review?.mine).toEqual(clientReview);
             expect(await bookings.submitReview(workerId, id, 4, null)).toMatchObject({ stars: 4, visible: true });
             expect((await bookings.find(workerId, id))?.booking.review?.theirs).toMatchObject({ stars: 5, visible: true });
             expect((await profiles.findWorker(viewer, workerId))?.offerings[0]).toMatchObject({
-              rating_avg: 5, reviews: [{ stars: 5, comment: 'Good work' }],
+              rating_avg: 5, recent_reviews: [{ stars: 5, comment: 'Good work' }],
             });
 
           } else {
@@ -581,6 +581,21 @@ describe.skipIf(!url || !appUrl)(
             expect((await read(`/${id}`, 'applicant')).body.booking).toMatchObject({
               status: 'completed', payout_status: 'pending',
             });
+            if (path === 'scheduled release') {
+              // A lone review stays hidden until the window closes, then the hourly sweep publishes it.
+              const profiles = new PostgresProfileRepository(db);
+              const workerOffering = () => profiles.findWorker(clientId, applicants[0]!.workerId)
+                .then((profile) => profile?.offerings.find((o) => o.category_id === categoryId));
+              await bookings.submitReview(clientId, id, 4, 'Lone review');
+              await owner.query('select public.close_review_windows()');
+              expect((await workerOffering())?.recent_reviews.map((r) => r.comment)).not.toContain('Lone review');
+              await owner.query("update bookings set review_window_ends_at = now() - interval '1 minute' where id = $1", [id]);
+              await owner.query('select public.close_review_windows()');
+              const published = await workerOffering();
+              expect(published?.rating_avg).not.toBeNull();
+              expect(published?.recent_reviews.find((r) => r.comment === 'Lone review')).toMatchObject({ stars: 4, comment: 'Lone review', created_at: expect.any(String) });
+              expect(Object.keys(published!.recent_reviews[0]!).sort()).toEqual(['author_first_name', 'comment', 'created_at', 'stars']);
+            }
             if (path === 'retry then send' || path === 'retry until failed') {
               const backoffSeconds = path === 'retry then send' ? [60] : [60, 120, 240, 480, 960, 1920, 3600];
               for (const [index, delay] of backoffSeconds.entries()) {

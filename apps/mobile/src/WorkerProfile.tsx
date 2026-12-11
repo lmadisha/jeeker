@@ -103,15 +103,16 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
               <Body>
                 {offering.rating_avg === null
                   ? t.newLabel
-                  : t.rating.replace('{rating}', String(offering.rating_avg))}
+                  : t.rating.replace('{rating}', offering.rating_avg.toFixed(1))}
               </Body>
             </>
           )}
           <OfferingMediaGrid items={offering.media} />
-          {offering.reviews.length === 0 ? <Body>{t.noReviews}</Body> : offering.reviews.map((review) => (
-            <View key={review.id}>
+          {offering.recent_reviews.length === 0 ? <Body>{t.noReviews}</Body> : offering.recent_reviews.map((review) => (
+            <View key={review.created_at}>
               <Body>{reviewStars(review.stars)}</Body>
               {review.comment && <Body>{review.comment}</Body>}
+              {review.author_first_name && <Body>{t.reviewBy.replace('{name}', review.author_first_name)}</Body>}
             </View>
           ))}
         </View>

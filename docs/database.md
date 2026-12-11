@@ -423,7 +423,11 @@ Migration `20261212110000_create_reviews.sql` adds `money_config.review_window_d
 (default 14, greater than zero). The booking completion trigger sets the
 deadline. Completed rows without a deadline are backfilled from migration
 time. `published_reviews` exposes only visible reviews to signed-in actors
-and derives the subject's role from the booking.
+and derives the subject's role from the booking. Migration
+`20261212130000_close_review_windows.sql` adds the reviewer's first name to
+the view and `close_review_windows()`, which publishes lone reviews of
+completed bookings whose window has ended. It runs hourly (minute 17) as the
+pg_cron job `close-review-windows`.
 
 ## Access rules
 

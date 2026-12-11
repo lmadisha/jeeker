@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- If only one person reviews a finished job, their review is now shown once the 14-day review period ends. Worker profiles show the rating and the latest three reviews for each category (#108).
+
 - After finishing a job, clients and workers can give each other stars and an optional comment. Reviews appear together after both people submit. Worker ratings are shown by job category (#107).
 
 - Review applicants one at a time or in a list. Swipe or use the buttons to shortlist or reject an applicant. You have five seconds to undo a rejection (#83).
@@ -58,6 +60,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #108 adds migration `20261212130000_close_review_windows.sql`: `close_review_windows()` and the hourly pg_cron job `close-review-windows` publish lone reviews after the window, and `published_reviews` gains `author_first_name`. The worker profile returns `recent_reviews` (three, with author first name and date) instead of `reviews`. There is no task endpoint.
 - #107 adds S-14 on web and mobile, a keyed booking review endpoint, and migration `20261212110000_create_reviews.sql` for review privacy, paired publication, the 14-day deadline and worker category averages. Open job detail computes the client rating from published reviews.
 
 - #83 adds an idempotent, owner-scoped reject endpoint using the existing application policies, a shared five-second undo window.

@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #108 publishes lone reviews when their window closes and shows them on S-10. `20261212130000_close_review_windows.sql` adds `close_review_windows()` and the hourly pg_cron job `close-review-windows`, and adds `author_first_name` to `published_reviews`; `close_review_windows.test.sql` covers it. `GET /v1/workers/{id}/profile` replaces `reviews` with `recent_reviews` (latest three, `{ stars, comment, author_first_name, created_at }`), shown in `apps/*/src/WorkerProfile.tsx`. `POST /v1/tasks/close-review-windows` is not built.
+
 - #107 implements paired booking reviews in `apps/api/src/bookings/` and S-14 in `apps/*/src/BookingReview.tsx`. `20261212110000_create_reviews.sql` sets the 14-day deadline, adds review policies and publishes both submissions together. `reviews_access.test.sql` covers visibility and rating updates. Profiles and open job detail use published reviews.
 
 - #83 adds ranked applicant cards with swipe, keyboard actions on web and five-second rejection undo on web and mobile (`apps/*/src/Applicants.tsx`, `packages/shared/src/undo.ts`). The owner-scoped reject endpoint in `apps/api/src/jobs/` clears the shortlist.
