@@ -24,6 +24,9 @@ import type { SystemDb } from './db';
 import type { JobRepository } from './jobs/job.repository';
 import { JobService } from './jobs/job.service';
 import { createJobRoutes } from './jobs/routes';
+import type { ProfileRepository } from './profiles/profile.repository';
+import { ProfileService } from './profiles/profile.service';
+import { createProfileRoutes } from './profiles/routes';
 import type { OfferingRepository } from './offerings/offering.repository';
 import { createOfferingRoutes } from './offerings/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
@@ -110,6 +113,7 @@ export interface ApiServerOptions {
   storage?: StorageAdapter;
   users?: UserRepository;
   jobs?: JobRepository;
+  profiles?: ProfileRepository;
   offerings?: OfferingRepository;
   bookings?: BookingRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
@@ -135,6 +139,7 @@ export function createApiHandler({
   storage,
   users,
   jobs,
+  profiles,
   offerings,
   bookings,
   allowedOrigin,
@@ -151,6 +156,11 @@ export function createApiHandler({
     jobs: new JobService(jobs),
     storage,
     now,
+  });
+  const profileRoute = createProfileRoutes({
+    accounts: service,
+    profiles: new ProfileService(profiles),
+    storage,
   });
   const offeringRoutes = createOfferingRoutes({ accounts: service, offerings });
   const bookingRoutes = createBookingRoutes({
@@ -320,6 +330,20 @@ export function createApiHandler({
       void read.catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not load bookings.');
+      });
+      return;
+    }
+
+    const workerId = path?.match(/^\/v1\/workers\/([^/]+)\/profile$/)?.[1];
+    if (workerId !== undefined) {
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        sendError(response, 405, 'method_not_allowed', 'Use GET to read a profile.');
+        return;
+      }
+      void profileRoute(request, response, workerId).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not load the profile.');
       });
       return;
     }

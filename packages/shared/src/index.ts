@@ -15,3 +15,4 @@ export * from './calendar';
 export * from './phone';
 export * from './ledger';
 export * from './bookings';
+export * from './profiles';

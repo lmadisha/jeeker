@@ -14,6 +14,8 @@ import { PostgresBookingRepository } from './bookings/booking.repository.postgre
 import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
+import { InMemoryProfileRepository } from './profiles/profile.repository.fake';
+import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { InMemoryOfferingRepository } from './offerings/offering.repository.fake';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { createDb, createSystemDb } from './db';
@@ -58,6 +60,9 @@ const api = createApiHandler({
     ? new PostgresJobRepository(db)
     : new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings),
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
+  profiles: db
+    ? new PostgresProfileRepository(db)
+    : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
   bookings: db && new PostgresBookingRepository(db),
   paymentProvider,
   allowedOrigin: webOrigin,

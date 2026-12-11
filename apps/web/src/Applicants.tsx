@@ -96,7 +96,14 @@ export function ApplicantsView({
                   overflowWrap: 'anywhere',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: space[2] }}>
+                <Link
+                  href={`/workers/${worker.id}`}
+                  aria-label={en.workerProfile.viewProfile.replace(
+                    '{name}',
+                    worker.first_name ?? t.fallbackName,
+                  )}
+                  style={{ display: 'flex', alignItems: 'center', gap: space[2], color: 'inherit' }}
+                >
                   <ApplicantAvatar
                     key={worker.photo_url}
                     photoUrl={worker.photo_url}
@@ -105,7 +112,7 @@ export function ApplicantsView({
                   <h2 style={{ ...text(type.title3), margin: 0 }}>
                     {worker.first_name ?? t.fallbackName}
                   </h2>
-                </div>
+                </Link>
                 {worker.id_verified && <Body>{t.idVerified}</Body>}
                 {offering.rate_cents !== null && (
                   <Body>
