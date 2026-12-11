@@ -1,4 +1,5 @@
 import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
+import type { MatchInput } from '../matching/score';
 
 /** What gets saved: the validated input plus the status the service chose. */
 export type NewJob = Omit<JobInput, 'area'> & { area?: string | null } & { status: 'open' | 'in_review' };
@@ -14,6 +15,8 @@ export type OpenJobWithApplication = Omit<OpenJobDetail, 'client_rating'>;
 
 export type JobApplicantRow = Omit<JobApplicant, 'worker'> & {
   worker: Omit<JobApplicant['worker'], 'photo_url'> & { photo_path: string | null };
+  /** What scoring needs. The route ranks with it and never returns it. */
+  match: MatchInput;
 };
 
 export type OpenJobCursor = Pick<OpenJob, 'urgent' | 'distance_m' | 'id'>;

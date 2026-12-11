@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
+import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
 import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
@@ -13,7 +14,7 @@ function publicJob(row: SavedJob): Job {
 }
 
 type SavedJob = Job & { client_id: string; accepting_applications: boolean };
-type SavedOffering = MyOffering & { id: string; worker_id: string; category_id: string; is_active: boolean };
+type SavedOffering = MyOffering & { id: string; worker_id: string; category_id: string; is_active: boolean; facts: Partial<MatchInput> };
 
 type SavedApplication = Pick<JobApplication, 'job_id' | 'status'> & { worker_id: string }
   & Partial<Pick<JobApplication, 'id' | 'note' | 'created_at'> & { offering_id: string }>;
@@ -51,8 +52,9 @@ export class InMemoryJobRepository implements JobRepository {
     private readonly users?: Pick<UserRepository, 'findById'>,
   ) {}
 
-  seedOffering(workerId: string, categoryId: string, offering: MyOffering, isActive = true) {
-    this.offerings.push({ ...offering, id: randomUUID(), worker_id: workerId, category_id: categoryId, is_active: isActive });
+  /** `facts` overrides the scoring defaults: next door, any day, no cancellations. */
+  seedOffering(workerId: string, categoryId: string, offering: MyOffering, isActive = true, facts: Partial<MatchInput> = {}) {
+    this.offerings.push({ ...offering, id: randomUUID(), worker_id: workerId, category_id: categoryId, is_active: isActive, facts });
   }
 
   private activeOffering(workerId: string, categoryId: string) {
@@ -165,6 +167,7 @@ export class InMemoryJobRepository implements JobRepository {
       if (job_id !== jobId || status === 'withdrawn' || !id || !created_at) continue;
       const offering = this.offerings.find((item) => item.id === offering_id);
       if (!offering) continue;
+      const job = this.jobs.find((item) => item.id === jobId)!;
       const worker = await this.users?.findById(worker_id);
       cards.push({
         application_id: id,
@@ -178,9 +181,15 @@ export class InMemoryJobRepository implements JobRepository {
           photo_path: worker?.photoPath ?? null,
         },
         offering: offeringDetails(offering),
+        match: {
+          sameCategory: offering.category_id === job.category_id, distanceKm: 0, maxDistanceKm: 25,
+          availableDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], jobStartsAt: new Date(job.starts_at),
+          ratingAvg: offering.rating_avg, categoryAverageRating: null,
+          jobsCompleted: offering.jobs_completed, cancellations: 0, ...offering.facts,
+        },
       });
     }
-    return cards.sort((a, b) => a.applied_at.localeCompare(b.applied_at) || a.application_id.localeCompare(b.application_id));
+    return cards; // the route ranks them
   }
 
   async updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation> {
