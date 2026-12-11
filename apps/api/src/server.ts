@@ -161,8 +161,9 @@ export function createApiHandler({
     accounts: service,
     profiles: new ProfileService(profiles),
     storage,
+    offerings,
   });
-  const offeringRoutes = createOfferingRoutes({ accounts: service, offerings });
+  const offeringRoutes = createOfferingRoutes({ accounts: service, offerings, storage });
   const bookingRoutes = createBookingRoutes({
     accounts: service,
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
@@ -234,6 +235,26 @@ export function createApiHandler({
       void uploadPhoto(request, response).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
+      });
+      return;
+    }
+
+    const offeringMediaPath = path?.match(/^\/v1\/me\/offerings\/([^/]+)\/media(?:\/([^/]+))?$/);
+    if (offeringMediaPath) {
+      const categoryId = offeringMediaPath[1]!;
+      const mediaId = offeringMediaPath[2];
+      const method = mediaId === undefined ? 'POST' : 'DELETE';
+      if (request.method !== method) {
+        response.setHeader('Allow', method);
+        sendError(response, 405, 'method_not_allowed', `Use ${method} for this endpoint.`);
+        return;
+      }
+      const pending = mediaId === undefined
+        ? offeringRoutes.upload(request, response, categoryId)
+        : offeringRoutes.remove(request, response, categoryId, mediaId);
+      void pending.catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not change the offering media.');
       });
       return;
     }

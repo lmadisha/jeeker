@@ -1,8 +1,8 @@
-import type { Offering } from '@jeeker/shared';
+import { OFFERING_MEDIA_MAX_ITEMS, type Offering, type OfferingMedia } from '@jeeker/shared';
 
 import type { Db } from '../db';
 import { normalizeAvailability } from './offering.input';
-import type { OfferingRepository, OfferingSave } from './offering.repository';
+import type { OfferingMediaAdd, OfferingMediaRow, OfferingRepository, OfferingSave } from './offering.repository';
 
 interface Row extends Omit<Offering, 'rate_cents' | 'rating_avg' | 'base_location' | 'availability'> {
   rate_cents: string | null;
@@ -36,6 +36,63 @@ export class PostgresOfferingRepository implements OfferingRepository {
         workerId,
       ]);
       return rows.map(toOffering);
+    });
+  }
+
+  findOfferingId(workerId: string, categoryId: string) {
+    return this.db.asUser(workerId, async (tx) => {
+      const { rows: [row] } = await tx.query<{ id: string }>(
+        'select id from public.offerings where worker_id = $1 and category_id = $2',
+        [workerId, categoryId],
+      );
+      return row?.id;
+    });
+  }
+
+  listMedia(viewerId: string, workerId: string, activeOnly: boolean) {
+    return this.db.asUser(viewerId, async (tx) => {
+      const { rows } = await tx.query<OfferingMediaRow>(
+        `select m.id, m.kind, m.file_path, o.category_id
+         from public.offering_media m join public.offerings o on o.id = m.offering_id
+         where o.worker_id = $1 and (not $2::boolean or o.is_active)
+         order by m.created_at, m.id`,
+        [workerId, activeOnly],
+      );
+      return rows;
+    });
+  }
+
+  addMedia(workerId: string, offeringId: string, kind: OfferingMedia['kind'], store: () => Promise<string>) {
+    return this.db.asUser(workerId, async (tx): Promise<OfferingMediaAdd> => {
+      // Serialize uploads to this offering across API instances before counting or storing.
+      const { rows: [offering] } = await tx.query<{ category_id: string }>(
+        'select category_id from public.offerings where id = $1 and worker_id = $2 for no key update',
+        [offeringId, workerId],
+      );
+      if (!offering) return 'not_found';
+      const { rows: [count] } = await tx.query<{ total: number }>(
+        'select count(*)::int as total from public.offering_media where offering_id = $1',
+        [offeringId],
+      );
+      if (count!.total >= OFFERING_MEDIA_MAX_ITEMS) return 'media_limit_reached';
+      const file_path = await store();
+      const { rows: [media] } = await tx.query<{ id: string }>(
+        `insert into public.offering_media (offering_id, kind, file_path, created_at)
+         values ($1, $2, $3, clock_timestamp()) returning id`,
+        [offeringId, kind, file_path],
+      );
+      return { id: media!.id, kind, file_path, category_id: offering.category_id };
+    });
+  }
+
+  removeMedia(workerId: string, categoryId: string, mediaId: string) {
+    return this.db.asUser(workerId, async (tx) => {
+      const result = await tx.query(
+        `delete from public.offering_media m using public.offerings o
+         where m.offering_id = o.id and o.worker_id = $1 and o.category_id = $2 and m.id = $3`,
+        [workerId, categoryId, mediaId],
+      );
+      return result.rowCount === 1;
     });
   }
 

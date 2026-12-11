@@ -19,6 +19,7 @@ import {
   type Category,
   type Offering,
   type OfferingDraft,
+  type OfferingWithMedia,
 } from '@jeeker/shared';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -26,6 +27,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { NumberField } from './components/NumberField';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { OfferingMediaEditor } from './OfferingMedia';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
@@ -86,7 +88,7 @@ export function OfferingForm({
   client: ClientOptions;
   categoryId: string;
   categoryName: string;
-  existing?: Offering;
+  existing?: OfferingWithMedia;
   onSaved(): void;
   onBack(): void;
 }) {
@@ -212,6 +214,7 @@ export function OfferingForm({
           {t.active}
           <span style={{ ...text(type.caption), display: 'block' }}>{t.activeHint}</span>
         </button>
+        {existing && <OfferingMediaEditor client={client} categoryId={categoryId} initial={existing.media} />}
         {problem && !problem.field && <ErrorText>{problem.message}</ErrorText>}
         <Button
           submit
@@ -300,7 +303,7 @@ export function AddCategoryView({
 }
 
 interface Data {
-  offerings: Offering[];
+  offerings: OfferingWithMedia[];
   categories: Category[];
 }
 

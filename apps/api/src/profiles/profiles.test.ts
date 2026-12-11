@@ -110,7 +110,7 @@ test('200 returns only the public fields, in exactly these keys', async () => {
   expect(Object.keys(body.profile).sort()).toEqual(['badges', 'first_name', 'id', 'new_worker', 'offerings', 'photo_url']);
   expect(body.profile.badges).toEqual({ id_verified: true });
   expect(Object.keys(body.profile.offerings[0]!).sort()).toEqual([
-    'category_id', 'category_name', 'currency', 'jobs_completed', 'rate_cents', 'rating_avg', 'reviews',
+    'category_id', 'category_name', 'currency', 'jobs_completed', 'media', 'rate_cents', 'rating_avg', 'reviews',
   ]);
   expect(JSON.stringify(body)).not.toContain('Private');
 });

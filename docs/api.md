@@ -74,6 +74,8 @@ These endpoints cover job discovery, posting and applications.
 | `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
 | `GET /v1/me/offerings`                 | Worker             | Lists the worker's own offerings, active and paused. See [offerings](#offerings)                                                                                                      | FR-03        |
 | `PUT /v1/me/offerings/{categoryId}`    | Worker             | Creates or replaces the worker's offering in a category. See [offerings](#offerings)                                                                                                  | FR-03        |
+| `POST /v1/me/offerings/{categoryId}/media` | Worker | Uploads a photo or short clip to the worker's offering. See [offering media](#offering-media) | FR-03 |
+| `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` | Worker | Removes media from the worker's offering. See [offering media](#offering-media) | FR-03 |
 
 A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
 
@@ -132,7 +134,7 @@ The response is `{ job: { ...openJob, client_rating, applied, my_offering } }`. 
 
 - `client_rating` is null until client reviews exist.
 - `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one.
-- `my_offering` is the worker's active offering in the job category, or null. It contains `rate_cents` (integer cents, or null when the worker has not set a rate), `currency`, `jobs_completed` and `rating_avg` (number or null).
+- `my_offering` is the worker's active offering in the job category, or null. It contains `rate_cents` (integer cents, or null when the worker has not set a rate), `currency`, `jobs_completed`, `rating_avg` (number or null) and `media`.
 
 The exact address, coordinates and client ID remain private.
 
@@ -185,7 +187,7 @@ FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement 
 A worker holds one offering per category, each with its own rate. FR-03.
 
 - `GET /v1/me/offerings` returns `{ offerings: [...] }`, the caller's own offerings, active and paused, ordered by category name. Each row has `id`, `category_id`, `category_name`, `rate_cents` (integer or null), `currency`, `base_location` (`{ lat, lng }`), `max_distance_km`, `availability` (`{ days }`), `is_active`, `jobs_completed` and `rating_avg` (number or null).
-- `PUT /v1/me/offerings/{categoryId}` creates or replaces the offering and returns `201 { offering }` on create and `200 { offering }` on update, in the same row shape. It requires an `Idempotency-Key`. A retry with the same key and body replays the first response. Statistics (`jobs_completed`, `rating_avg`, cancellations) are never written by this endpoint.
+- `PUT /v1/me/offerings/{categoryId}` creates or replaces the offering and returns `201 { offering }` on create and `200 { offering }` on update, in the same row shape without `media`. It requires an `Idempotency-Key`. A retry with the same key and body replays the first response. Statistics (`jobs_completed`, `rating_avg`, cancellations) are never written by this endpoint.
 - Body, with unknown fields rejected:
 
 | Field             | Rule                                                                                                                         |
@@ -205,6 +207,21 @@ A worker holds one offering per category, each with its own rate. FR-03.
 | 409    | `idempotency_conflict`  | The key was used for a different request                                                |
 | 422    | `validation_failed`     | `details.field` names the bad field, an unknown field or `idempotency_key` when missing |
 | 503    | `offerings_unavailable` | The offering store is unavailable                                                       |
+
+### Offering media
+
+- `POST /v1/me/offerings/{categoryId}/media` takes a raw JPEG, PNG, WebP, MP4 or QuickTime file and its matching `Content-Type`. It returns `201 { media: { id, kind, url } }`. Photos have a 4 MiB limit and clips have a 12 MiB limit. The apps check the 30-second clip limit before upload. Each offering holds up to eight items.
+- `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` returns `204` after removing the row. The object stays in storage.
+- Both writes require `offerings.manage` and an `Idempotency-Key`. Successful writes replay within the handling API process. Upload replays sign a fresh URL.
+- The offering list and public profile include `media: [{ id, kind, url }]` per category, oldest first, with read links valid for 10 minutes. A signing failure omits that item.
+
+| Status | Code | When |
+| ------ | ---- | ---- |
+| 404 | `not_found` | The caller has no offering in that category or the item is outside that offering |
+| 409 | `media_limit_reached` | The offering already holds eight items |
+| 413 | `payload_too_large` | The file exceeds its byte limit |
+| 415 | `unsupported_media_type` | The file format is unsupported or differs from its Content-Type |
+| 503 | `storage_unavailable` | Upload storage is unavailable |
 
 ### Listing applicants
 
@@ -278,7 +295,8 @@ The response is `200 OK` with the worker's public fields only:
         "currency": "ZAR",
         "jobs_completed": 0,
         "rating_avg": null,
-        "reviews": []
+        "reviews": [],
+        "media": []
       }
     ]
   }
@@ -286,6 +304,7 @@ The response is `200 OK` with the worker's public fields only:
 ```
 
 - `offerings` holds active offerings only, ordered by `jobs_completed` descending and then category name. `rate_cents` is whole cents or null until the worker sets a rate. `new_worker` is true when no offering has `jobs_completed` above 0.
+- Each offering includes its [photos and clips](#offering-media).
 - `reviews` is always `[]` until reviews exist (FR-19). Clients show "No reviews yet".
 - `photo_url` is a signed read URL valid for 10 minutes, null when there is no photo or signing fails. The response uses `Cache-Control: no-store`.
 - The response omits surname, phone, date of birth, base location, availability, distance, cancellations, admin level and payout data.
@@ -701,6 +720,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
 | `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |
 | `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |
+| `POST /v1/me/offerings/{categoryId}/media` | Worker | 1 Registered | `offerings.manage` on the caller's own offering |
+| `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` | Worker | 1 Registered | `offerings.manage` on the caller's own offering |
 | `POST /v1/jobs`                              | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs`                               | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs/{id}`                          | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |

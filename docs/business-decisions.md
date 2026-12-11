@@ -8,6 +8,16 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-11 — Offering photos and clips (#69)
+
+Workers can show examples of their work on each category of their profile.
+Photos are compressed on the device and iOS exports clips at medium quality.
+Size and duration limits also apply when Android or web uses the selected clip
+as is. Removing an item leaves its object in the private bucket, which keeps
+storage usage until objects can be cleaned up. The product owner will decide
+whether to add a dependency for inline mobile playback. Mobile uses the system
+player in the meantime. See [clip and photo limits](decisions.md).
+
 ## 2026-12-11 — Return from mobile checkout through the app link (#220)
 
 Had: after paying on mobile, the in-app browser loaded the web payment page and

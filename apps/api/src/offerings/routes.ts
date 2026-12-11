@@ -1,21 +1,29 @@
+import { createHash, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can } from '@jeeker/shared';
+import { can, OFFERING_CLIP_MAX_BYTES, OFFERING_PHOTO_MAX_BYTES } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
+import type { StorageAdapter } from '../adapters/storage';
 import { sendError, sendJson } from '../http';
-import { createMutationReplay } from '../mutate';
+import { readClip, readImage, uploadContentType } from '../image-upload';
+import { createMutationReplay, invalid, mutationKey } from '../mutate';
+import { signMediaByCategory, signOfferingMedia } from './media';
 import { isCategoryId, parseOfferingInput } from './offering.input';
-import type { OfferingRepository, OfferingSave } from './offering.repository';
+import type { OfferingMediaAdd, OfferingRepository, OfferingSave } from './offering.repository';
 
 export interface OfferingDeps {
   accounts: AccountService;
   offerings?: OfferingRepository;
+  storage?: StorageAdapter;
 }
 
-export function createOfferingRoutes({ accounts, offerings }: OfferingDeps) {
+export function createOfferingRoutes({ accounts, offerings, storage }: OfferingDeps) {
   const replay = createMutationReplay<OfferingSave>((result) => result !== 'not_found');
+  const mediaReplay = createMutationReplay<OfferingMediaAdd | boolean>(
+    (result) => result === true || typeof result === 'object',
+  );
 
   async function worker(
     request: IncomingMessage,
@@ -24,14 +32,14 @@ export function createOfferingRoutes({ accounts, offerings }: OfferingDeps) {
   ) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!offerings)
-      return void sendError(response, 503, 'offerings_unavailable', 'Offerings are unavailable.');
     if (!can(me, 'offerings.manage', { ownerId: me.id }, access)) {
       return void sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
         permission: 'offerings.manage',
         level_required: 1,
       });
     }
+    if (!offerings)
+      return void sendError(response, 503, 'offerings_unavailable', 'Offerings are unavailable.');
     return me;
   }
 
@@ -39,7 +47,12 @@ export function createOfferingRoutes({ accounts, offerings }: OfferingDeps) {
     const me = await worker(request, response, 'read');
     if (!me) return;
     response.setHeader('Cache-Control', 'no-store');
-    sendJson(response, 200, { offerings: await offerings!.list(me.id) });
+    const rows = await offerings!.list(me.id);
+    const media = await signMediaByCategory(storage, rows.length && storage
+      ? await offerings!.listMedia(me.id, me.id, false) : []);
+    sendJson(response, 200, {
+      offerings: rows.map((row) => ({ ...row, media: media.get(row.category_id) ?? [] })),
+    });
   }
 
   async function save(request: IncomingMessage, response: ServerResponse, rawId: string) {
@@ -66,5 +79,56 @@ export function createOfferingRoutes({ accounts, offerings }: OfferingDeps) {
     );
   }
 
-  return { list, save };
+  async function upload(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await worker(request, response, 'write');
+    if (!me) return;
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    if (!isCategoryId(rawId)) return sendError(response, 404, 'not_found', 'Offering not found.');
+    const categoryId = rawId.toLowerCase();
+    const offeringId = await offerings!.findOfferingId(me.id, categoryId);
+    if (!offeringId) return sendError(response, 404, 'not_found', 'Offering not found.');
+    if (!storage) return sendError(response, 503, 'storage_unavailable', 'Media storage is unavailable.');
+
+    const file = uploadContentType(request)?.startsWith('video/')
+      ? await readClip(request, response, OFFERING_CLIP_MAX_BYTES, 'The clip exceeds the size limit.')
+      : await readImage(request, response, OFFERING_PHOTO_MAX_BYTES, 'The photo exceeds the size limit.');
+    if (!file) return;
+
+    const kind = file.format.type.startsWith('video/') ? 'clip' : 'photo';
+    const fingerprint = createHash('sha256').update(file.bytes).digest('hex');
+    await mediaReplay(request, response, me.id, `${offeringId}:upload`,
+      () => ({ run: () => offerings!.addMedia(me.id, offeringId, kind, async () => {
+        const path = `offering-media/${me.id}/${offeringId}/${randomUUID()}.${file.format.ext}`;
+        await storage.put(path, file.bytes, file.format.type);
+        return path;
+      }) }),
+      async (result) => {
+        if (result === 'media_limit_reached') {
+          return sendError(response, 409, result, 'This offering has reached its media limit.');
+        }
+        if (typeof result !== 'object') return sendError(response, 404, 'not_found', 'Offering not found.');
+        response.setHeader('Cache-Control', 'no-store');
+        sendJson(response, 201, { media: await signOfferingMedia(storage, result) });
+      }, { body: fingerprint, requireKey: true });
+  }
+
+  async function remove(request: IncomingMessage, response: ServerResponse, rawId: string, rawMediaId: string) {
+    const me = await worker(request, response, 'write');
+    if (!me) return;
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    if (!isCategoryId(rawId) || !isCategoryId(rawMediaId)) {
+      return sendError(response, 404, 'not_found', 'Media not found.');
+    }
+    const categoryId = rawId.toLowerCase();
+    const mediaId = rawMediaId.toLowerCase();
+    await mediaReplay(request, response, me.id, `${categoryId}:remove:${mediaId}`,
+      () => ({ run: () => offerings!.removeMedia(me.id, categoryId, mediaId) }),
+      (removed) => {
+        if (!removed) return sendError(response, 404, 'not_found', 'Media not found.');
+        response.statusCode = 204;
+        response.end();
+      }, { body: null, requireKey: true });
+  }
+
+  return { list, save, upload, remove };
 }

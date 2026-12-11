@@ -17,6 +17,7 @@ import {
   type Category,
   type Offering,
   type OfferingDraft,
+  type OfferingWithMedia,
 } from '@jeeker/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -25,6 +26,7 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { NumberField } from './components/NumberField';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { OfferingMediaEditor } from './OfferingMedia';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
@@ -127,7 +129,7 @@ export function OfferingForm({
   client: ClientOptions;
   categoryId: string;
   categoryName: string;
-  existing?: Offering;
+  existing?: OfferingWithMedia;
   onSaved(): void;
   onBack(): void;
 }) {
@@ -241,6 +243,7 @@ export function OfferingForm({
             trackColor={{ true: colours.action, false: colours.borderStrong }}
           />
         </View>
+        {existing && <OfferingMediaEditor client={client} categoryId={categoryId} initial={existing.media} />}
         {problem && !problem.field && <ErrorText>{problem.message}</ErrorText>}
         <Button
           disabled={!input || saving}
@@ -313,7 +316,7 @@ export function AddCategoryView({
 }
 
 interface Data {
-  offerings: Offering[];
+  offerings: OfferingWithMedia[];
   categories: Category[];
 }
 

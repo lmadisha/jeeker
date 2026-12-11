@@ -213,6 +213,16 @@ export interface Offering extends MyOffering {
   is_active: boolean;
 }
 
+export interface OfferingMedia {
+  id: string;
+  kind: 'photo' | 'clip';
+  url: string;
+}
+
+export interface OfferingWithMedia extends Offering {
+  media: OfferingMedia[];
+}
+
 export interface OfferingInput {
   rate_cents: number | null;
   currency: string;

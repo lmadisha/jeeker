@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
+import { OfferingMediaGrid } from './OfferingMedia';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, text, Title } from './signin/ui';
 
@@ -99,6 +100,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
               </Body>
             </>
           )}
+          <OfferingMediaGrid items={offering.media} />
           <Body>{t.noReviews}</Body>
         </section>
       ))}

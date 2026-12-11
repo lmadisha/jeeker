@@ -3,7 +3,7 @@ import type { WorkerProfileOffering } from '@jeeker/shared';
 import type { UserRepository } from '../accounts/user.repository';
 import type { ProfileRepository, WorkerProfileRow } from './profile.repository';
 
-type Offering = Omit<WorkerProfileOffering, 'reviews'>;
+type Offering = Omit<WorkerProfileOffering, 'reviews' | 'media'>;
 type StoredOffering = Offering & { worker_id: string; is_active: boolean };
 
 /** Fake for tests and local development without a database. Never imported by the production entry. */

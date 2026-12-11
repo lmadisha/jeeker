@@ -123,6 +123,29 @@ describe.skipIf(!url)('PostgresOfferingRepository', () => {
       await expect(repo.save(client, a!.id, input)).rejects.toMatchObject({ code: '42501' });
     }));
 
+  test('stores, exposes and removes offering media under the API role', () =>
+    run(async ({ repo, worker, categories }) => {
+      const owner = await worker();
+      const other = await worker();
+      const client = await worker(['client']);
+      const [category] = await categories(owner);
+      const categoryId = category!.id;
+      await repo.save(owner, categoryId, input);
+      await repo.save(other, categoryId, input);
+      const offeringId = (await repo.findOfferingId(owner, categoryId))!;
+      const first = await repo.addMedia(owner, offeringId, 'photo', async () => 'test/photo.jpg');
+      const second = await repo.addMedia(owner, offeringId, 'clip', async () => 'test/clip.mp4');
+      expect(first).toMatchObject({ kind: 'photo', file_path: 'test/photo.jpg' });
+      expect(second).toMatchObject({ kind: 'clip', file_path: 'test/clip.mp4' });
+      if (typeof first === 'string') throw new Error(first);
+      expect(await repo.listMedia(client, owner, true)).toEqual([first, second]);
+      expect(await repo.removeMedia(other, categoryId, first.id)).toBe(false);
+      expect(await repo.removeMedia(owner, categoryId, first.id)).toBe(true);
+      await repo.save(owner, categoryId, { ...input, is_active: false });
+      expect(await repo.listMedia(client, owner, true)).toEqual([]);
+      expect(await repo.listMedia(owner, owner, false)).toEqual([second]);
+    }));
+
   test('an unknown category is not_found', () =>
     run(async ({ repo, worker }) => {
       expect(await repo.save(await worker(), randomUUID(), input)).toBe('not_found');

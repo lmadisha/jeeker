@@ -1,3 +1,5 @@
+import type { OfferingMedia } from './jobs';
+
 /** One category a worker offers, as any signed-in user sees it (GET /v1/workers/{id}/profile). */
 export interface WorkerProfileOffering {
   category_id: string;
@@ -9,6 +11,7 @@ export interface WorkerProfileOffering {
   rating_avg: number | null;
   /** Always empty until reviews exist (FR-19). */
   reviews: never[];
+  media: OfferingMedia[];
 }
 
 /** The public fields of a worker. Nothing else about the person is ever in it. */
