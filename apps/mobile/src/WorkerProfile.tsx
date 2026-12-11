@@ -69,7 +69,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
   }
   const name = result.first_name ?? t.fallbackName;
   return (
-    <ScrollView contentContainerStyle={{ gap: space[3] }}>
+    <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
         <ApplicantAvatar key={result.photo_url} photoUrl={result.photo_url} name={name} />
         <Text accessibilityRole="header" style={{ ...heading, flexShrink: 1 }}>
@@ -109,7 +109,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
           <Body>{t.noReviews}</Body>
         </View>
       ))}
-    </ScrollView>
+    </>
   );
 }
 
@@ -122,7 +122,9 @@ export default function WorkerProfilePage() {
   return (
     <Screen key={`${id}:${token}`}>
       <Title>{t.title}</Title>
-      <ProfileBody result={result} onRetry={token ? retry : undefined} />
+      <ScrollView contentContainerStyle={{ gap: space[3] }}>
+        <ProfileBody result={result} onRetry={token ? retry : undefined} />
+      </ScrollView>
       <Button quiet label={t.back} onPress={() => router.back()} />
     </Screen>
   );

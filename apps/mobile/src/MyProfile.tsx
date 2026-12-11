@@ -1,8 +1,10 @@
 import { getMe } from '@jeeker/api-client';
+import { space } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { WorkerProfile } from '@jeeker/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { ScrollView } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -58,16 +60,18 @@ export default function MyProfilePage() {
     <Screen>
       <Title>{t.title}</Title>
       <Body>{t.note}</Body>
-      <ProfileBody
-        result={token === null ? 'unauthenticated' : typeof me === 'string' ? me : result}
-        onRetry={token ? (typeof me === 'string' ? retryMe : retry) : undefined}
-      />
-      {typeof result === 'object' &&
-        profilePrompts(result).map((prompt) => (
-          <Button key={prompt.href} quiet label={prompt.text} onPress={() => router.push(prompt.href as never)} />
-        ))}
-      <Button label={t.editDetails} onPress={() => router.push('/basic-details')} />
-      <Button label={t.manageCategories} onPress={() => router.push('/offerings')} />
+      <ScrollView contentContainerStyle={{ gap: space[3] }}>
+        <ProfileBody
+          result={token === null ? 'unauthenticated' : typeof me === 'string' ? me : result}
+          onRetry={token ? (typeof me === 'string' ? retryMe : retry) : undefined}
+        />
+        {typeof result === 'object' &&
+          profilePrompts(result).map((prompt) => (
+            <Button key={prompt.href} quiet label={prompt.text} onPress={() => router.push(prompt.href as never)} />
+          ))}
+        <Button label={t.editDetails} onPress={() => router.push('/basic-details')} />
+        <Button label={t.manageCategories} onPress={() => router.push('/offerings')} />
+      </ScrollView>
     </Screen>
   );
 }

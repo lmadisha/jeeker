@@ -60,7 +60,9 @@ const api = createApiHandler({
     ? new PostgresJobRepository(db)
     : new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings),
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
-  profiles: db ? new PostgresProfileRepository(db) : new InMemoryProfileRepository(fakeUsers),
+  profiles: db
+    ? new PostgresProfileRepository(db)
+    : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
   bookings: db && new PostgresBookingRepository(db),
   paymentProvider,
   allowedOrigin: webOrigin,

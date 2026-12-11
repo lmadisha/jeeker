@@ -24,6 +24,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #70 keeps mobile profile prompts and edit actions reachable by scrolling (`apps/mobile/src/MyProfile.tsx`, `WorkerProfile.tsx`) and shares saved offerings with the local profile fake (`apps/api/src/dev.ts`, `profiles/profile.repository.fake.ts`).
 - #70 review fixes account lookup retries in both `MyProfile.tsx` screens and refreshes the mobile profile on focus in `apps/mobile/src/WorkerProfile.tsx`.
 - #95 review lets clients rehire the same pending application after expiry and blocks stale hire replays in `apps/api/src/bookings/`. The expiry migration preserves booking history and the checkout deadline is passed to `packages/payments`.
 - #99 review adds bounded provider retries in `apps/api/src/payouts/dispatcher.ts`, isolates failed bookings in the release migration, and expands booking integration and pgTAP coverage. The CI workflow unschedules release before integration tests, and Compose uses the pinned amd64 database image.

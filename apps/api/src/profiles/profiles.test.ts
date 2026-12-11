@@ -8,6 +8,7 @@ import type { UserAccount } from '../accounts/user.repository';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
+import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryProfileRepository } from './profile.repository.fake';
 
@@ -119,6 +120,25 @@ test('lists only active offerings, most jobs first then by category name, with e
   expect(body.profile.offerings.map((o) => o.category_name)).toEqual(['Cleaning', 'Gardening', 'Painting']);
   expect(body.profile.offerings.every((o) => o.reviews.length === 0)).toBe(true);
   expect(body.profile.new_worker).toBe(false);
+});
+
+test('includes an offering saved through the offerings repository', async () => {
+  const users = new InMemoryUserRepository([user(SAM)]);
+  const offerings = new InMemoryOfferingRepository([
+    { id: GARDEN, name: 'Gardening', needs_review: false },
+  ]);
+  const profiles = new InMemoryProfileRepository(users, offerings.offerings);
+  await offerings.save(SAM, GARDEN, {
+    rate_cents: 15000,
+    currency: 'ZAR',
+    base_location: { lat: -33.92, lng: 18.42 },
+    max_distance_km: 25,
+    availability: { days: ['mon'] },
+  });
+
+  expect((await profiles.findWorker(CLIENT, SAM))?.offerings).toEqual([
+    { category_id: GARDEN, category_name: 'Gardening', rate_cents: 15000, currency: 'ZAR', jobs_completed: 0, rating_avg: null },
+  ]);
 });
 
 test('new_worker is true when no offering has a completed job, also with no offerings', async () => {
