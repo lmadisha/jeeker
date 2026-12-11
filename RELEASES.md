@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Once payment is confirmed, clients and workers can call each other from Booking detail (#113).
+
 - Workers can add photos and short clips to each category. Clients can view them on the worker's profile, and workers can preview them in My profile (#69).
 - Open For you to see jobs across the categories you offer, with the best matches first. On mobile, returning after you apply refreshes the list (#122).
 
@@ -46,6 +48,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #113 shares booking contact and address through one funding check, keeps phone numbers out of booking lists and uses opaque IDs for local fake accounts. The existing database policy supports the detail read.
 
 - #69 adds an RLS-protected `offering_media` table, size and count limits, signed read URLs, and on-device photo compression and iOS clip export. Web plays clips inline and mobile opens the system player.
 - `GET /v1/recommendations/jobs` ranks up to 20 eligible jobs using the existing fit score and returns the public Browse jobs fields. The local fake uses each offering's saved travel range and available days (#122).

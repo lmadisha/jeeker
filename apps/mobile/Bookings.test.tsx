@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, resumeCheckout } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
+import { openURL } from 'expo-linking';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { act, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -36,7 +37,7 @@ vi.mock('expo-router', () => ({
 vi.mock('expo-image-picker', () => ({}));
 vi.mock('./src/compressPhoto', () => ({ compressPhoto: vi.fn() }));
 vi.mock('expo-web-browser', () => ({ openAuthSessionAsync: vi.fn() }));
-vi.mock('expo-linking', () => ({ createURL: (path: string) => `jeeker://${path}` }));
+vi.mock('expo-linking', () => ({ createURL: (path: string) => `jeeker://${path}`, openURL: vi.fn() }));
 vi.mock('react-native', () => ({
   Pressable: ({ children, onPress, accessibilityState }: {
     children: ReactNode; onPress: () => void; accessibilityState?: { selected?: boolean };
@@ -69,6 +70,7 @@ const booking: Booking = {
   currency: 'ZAR',
   expires_at: null,
   funded_at: null,
+  contact: null,
   marked_done_at: null,
   auto_release_at: null,
   proof_photos: [],
@@ -122,6 +124,23 @@ test('S-11 opens checkout once and goes to payment status after the browser clos
     expect(push).toHaveBeenCalledExactlyOnceWith({
       pathname: '/bookings/[id]/payment', params: { id: booking.id },
     });
+  });
+});
+
+test('S-11 opens the dialer for a funded booking and shows a retryable error if it fails', async () => {
+  vi.mocked(getBooking).mockResolvedValue({
+    ...booking, status: 'funded', funded_at: '2026-12-10T09:00:00Z',
+    contact: { first_name: 'Lebo', phone: '+12025550101' },
+  });
+  vi.mocked(openURL).mockRejectedValueOnce(new Error('No dialer')).mockResolvedValueOnce(true);
+  await render(<BookingDetailPage />, async (container) => {
+    expect(container.textContent).toContain('Contact: Lebo');
+    const call = button(container, '+12025550101');
+    await act(async () => call.click());
+    expect(openURL).toHaveBeenCalledExactlyOnceWith('tel:+12025550101');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Could not open the phone app.');
+    await act(async () => call.click());
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });
 

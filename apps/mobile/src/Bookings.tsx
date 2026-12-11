@@ -125,6 +125,8 @@ function BookingDetail({ booking, token, onChange }: {
   booking: Booking; token: string; onChange: (booking: Booking) => void;
 }) {
   const [completing, setCompleting] = useState(false);
+  const [callError, setCallError] = useState(false);
+  const { colours } = useTheme();
   const [completionKey] = useState(newIdempotencyKey);
   const [, updateTime] = useState(0);
   const startsAt = Date.parse(booking.job.starts_at);
@@ -220,7 +222,7 @@ function BookingDetail({ booking, token, onChange }: {
       onDone={(updated) => { setCompleting(false); onChange(updated); }} />;
   }
 
-  const { job, other_party, currency, role, status } = booking;
+  const { job, other_party, contact, currency, role, status } = booking;
   const paid = role === 'worker' && booking.payout_status === 'sent';
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
   if (role === 'client') amounts.push([t.fee, booking.fee_cents], [t.total, booking.total_cents]);
@@ -233,6 +235,20 @@ function BookingDetail({ booking, token, onChange }: {
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
       <Body>{`${t.address}: ${job.address ?? t.addressPending}`}</Body>
+      {contact ? (
+        <View>
+          <Body>{contact.first_name ? t.contactName.replace('{name}', contact.first_name) : t.contact}</Body>
+          <Pressable accessibilityRole="link" onPress={() => {
+            setCallError(false);
+            void Linking.openURL(`tel:${contact.phone}`).catch(() => setCallError(true));
+          }} style={{ minHeight: size.touchMin, alignSelf: 'flex-start', justifyContent: 'center' }}>
+            <Text style={{ ...type.bodyLg, fontFamily: fontFamily.text, color: colours.link, textDecorationLine: 'underline' }}>
+              {contact.phone}
+            </Text>
+          </Pressable>
+          {callError && <ErrorText>{t.contactCallError}</ErrorText>}
+        </View>
+      ) : <Body>{t.contactPending}</Body>}
       {paid ? <Body>{t.paid.replace('{amount}', formatMoney(booking.price_cents, currency))}</Body> : (
         <View style={{ gap: space[2] }}>
           {amounts.map(([label, cents]) => (
