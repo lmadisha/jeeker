@@ -34,6 +34,7 @@ database/
 │   ├── 20261209111028_add_ledger_entry_limits.sql
 │   ├── 20261209134128_let_system_fill_jobs.sql
 │   ├── 20261209160507_require_ledger_for_settlement.sql
+│   ├── 20261211100000_create_device_tokens.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -47,6 +48,7 @@ database/
 │   ├── users_access.test.sql
 │   ├── offerings_access.test.sql
 │   ├── offering_media_access.test.sql
+│   ├── device_tokens_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
 │   ├── booking_expiry.test.sql

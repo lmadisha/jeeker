@@ -28,6 +28,12 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-16 | Settings        | Account, role switch, language, notification choices, policies and account deletion                                                                                                                                                                                                                                                                                    | NFR-07, NFR-10 |
 | S-17 | Help            | Common questions and a way to reach support                                                                                                                                                                                                                                                                                                                            | FR-20          |
 
+For #114, **Account** on the signed-in mobile home opens the test notification
+control at `/account`. It shows device registration and sending states, the
+accepted device count, no accepted notifications, cooldown and connection
+errors. The S-16 notification preferences and the web notification list follow
+in #115.
+
 S-10 and W-09 show media by category. Clips play inline on web and open the system player on mobile.
 
 S-10 is the most important screen in the product, because the profile replaces the CV. It needs a deliberate design for a new worker who has no completed jobs yet.

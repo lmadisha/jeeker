@@ -10,8 +10,14 @@ const config: ExpoConfig = {
   scheme: 'jeeker',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
+  extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } },
+  android: {
+    package: process.env.EXPO_ANDROID_PACKAGE,
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
+  },
   plugins: [
     'expo-router',
+    'expo-notifications',
     ['expo-location', { locationWhenInUsePermission: 'Jeeker uses your location to fill in where a job is.' }],
     ['expo-image-picker', { photosPermission: messages.details.photoPermissionUsage, cameraPermission: messages.bookings.cameraUsage, microphonePermission: false }],
     [

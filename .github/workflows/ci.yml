@@ -114,6 +114,7 @@ jobs:
         run: >-
           pnpm test apps/api/src/accounts/user.repository.integration.test.ts
           apps/api/src/jobs/job.repository.integration.test.ts
+          apps/api/src/devices/device.repository.integration.test.ts
           apps/api/src/bookings/booking.repository.integration.test.ts
           apps/api/src/chat/chat.repository.integration.test.ts
           apps/api/src/ledger/ledger.repository.integration.test.ts

@@ -320,12 +320,20 @@ create table messages (
 
 create table device_tokens (                       -- where push notifications go
   user_id     uuid not null references users (id) on delete cascade,
-  token       text not null,
+  token       text not null check (length(token) between 1 and 200),
   platform    text not null check (platform in ('android', 'ios')),
   updated_at  timestamptz not null default now(),
   primary key (user_id, token)
 );
 ```
+
+A unique index on `token` gives each installation one owner. The registration
+transaction serializes claims for that token, removes another owner's row in
+system context, then upserts as the caller. Active users can insert and update
+their own rows. Signed-in owners can select and delete their own rows, including
+while suspended. The API system context can read and delete for sending and
+pruning. See [database structure](database-structure.md) for the migration and
+policy tests.
 
 ```sql
 create table blocks (

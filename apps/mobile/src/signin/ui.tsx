@@ -1,6 +1,6 @@
 import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StatusBar, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StatusBar, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function useTheme() {
@@ -8,12 +8,14 @@ export function useTheme() {
   return { scheme, colours: themes[scheme] } as const;
 }
 
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, scroll }: { children: ReactNode; scroll?: boolean }) {
   const { scheme, colours } = useTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colours.canvas, padding: size.screenMargin }}>
       <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
-      <View style={{ flex: 1, gap: space[4] }}>{children}</View>
+      {scroll
+        ? <ScrollView contentContainerStyle={{ gap: space[4] }}>{children}</ScrollView>
+        : <View style={{ flex: 1, gap: space[4] }}>{children}</View>}
     </SafeAreaView>
   );
 }
@@ -27,10 +29,10 @@ export function Title({ children }: { children: string }) {
   );
 }
 
-export function Body({ children, secondary = true }: { children: string; secondary?: boolean }) {
+export function Body({ children, secondary = true, live }: { children: string; secondary?: boolean; live?: boolean }) {
   const { colours } = useTheme();
   return (
-    <Text style={{ ...type.bodyLg, fontFamily: fontFamily.text, color: secondary ? colours.textSecondary : colours.text }}>
+    <Text accessibilityLiveRegion={live ? 'polite' : undefined} style={{ ...type.bodyLg, fontFamily: fontFamily.text, color: secondary ? colours.textSecondary : colours.text }}>
       {children}
     </Text>
   );

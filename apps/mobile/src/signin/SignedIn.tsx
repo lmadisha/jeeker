@@ -11,6 +11,8 @@ import { Body, Button, ErrorText, Screen, Title } from './ui';
 export default function SignedIn({ token }: { token: string }) {
   const router = useRouter();
   const { signOut } = useSession();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string>();
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [isClient, setIsClient] = useState(false);
@@ -28,14 +30,27 @@ export default function SignedIn({ token }: { token: string }) {
         else if (!me.details_complete) router.replace('/basic-details');
       },
       (e: unknown) => {
-        if (e instanceof ApiError && e.status === 401) signOut();
+        if (e instanceof ApiError && e.status === 401) void signOut().catch(() => setSignOutError(en.push.signOutFailed));
         else setError(errorText(e instanceof ApiError ? e.code : 'unknown'));
       },
     );
   }, [token, attempt, signOut, router]);
 
+  async function leave() {
+    setSigningOut(true);
+    setSignOutError(undefined);
+    try {
+      await signOut();
+    } catch (error) {
+      setSignOutError(error instanceof ApiError && error.code === 'network_error'
+        ? errorText(error.code) : en.push.signOutFailed);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   return (
-    <Screen>
+    <Screen scroll>
       <Title>{en.signIn.signedInTitle}</Title>
       <ErrorText>{error}</ErrorText>
       {error ? <Button label={en.signIn.verify} onPress={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
@@ -47,7 +62,9 @@ export default function SignedIn({ token }: { token: string }) {
       {isWorker && !error && <Button label={en.offerings.title} onPress={() => router.push('/offerings')} />}
       {(isClient || isWorker) && !error && <Button label={en.bookings.title} onPress={() => router.push('/bookings')} />}
       {(isClient || isWorker) && !error && <Button quiet label={en.chat.messages} onPress={() => router.push('/chats')} />}
-      <Button quiet label={en.signIn.signOut} onPress={() => void signOut()} />
+      {(isClient || isWorker) && !error && <Button quiet label={en.push.account} onPress={() => router.push('/account')} />}
+      <ErrorText>{signOutError}</ErrorText>
+      <Button quiet label={signingOut ? en.push.signingOut : en.signIn.signOut} disabled={signingOut} onPress={() => void leave()} />
     </Screen>
   );
 }

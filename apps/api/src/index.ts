@@ -1,6 +1,8 @@
 import { createDb, createSystemDb } from './db';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
+import { configuredPush } from './adapters/push.expo';
+import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
@@ -22,6 +24,8 @@ createApiServer({
   allowedOrigin: process.env.WEB_ORIGIN,
   appReturnUrl: process.env.APP_RETURN_URL,
   storage: configuredStorage(),
+  push: configuredPush(),
+  devices: db && new PostgresDeviceRepository(db),
   users: db && new PostgresUserRepository(db),
   jobs: db && new PostgresJobRepository(db),
   profiles: db && new PostgresProfileRepository(db),
