@@ -81,6 +81,7 @@ function useNotifications(token: string | null | undefined, enabled = true) {
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
 
   useEffect(() => {
     if (!token || !visible || !enabled) return;
@@ -102,7 +103,8 @@ function useNotifications(token: string | null | undefined, enabled = true) {
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   const cursor = older ? older.cursor : first?.next_cursor ?? null;
   const loadMore = useCallback(async () => {
-    if (!token || !cursor) return;
+    if (!token || !cursor || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
     const version = firstPageVersion.current;
     setLoadingMore(true);
     try {
@@ -113,6 +115,7 @@ function useNotifications(token: string | null | undefined, enabled = true) {
     } catch (e) {
       if (version === firstPageVersion.current) setError(e instanceof ApiError ? e.code : 'unknown');
     } finally {
+      loadingMoreRef.current = false;
       setLoadingMore(false);
     }
   }, [token, cursor]);

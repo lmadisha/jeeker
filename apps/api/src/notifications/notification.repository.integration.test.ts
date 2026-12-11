@@ -76,9 +76,18 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
     expect(messages).toHaveLength(1);
     expect(JSON.stringify(messages)).not.toContain('Hello there');
     expect(sink.mock.calls.filter(([n]) => n.kind === 'message')).toHaveLength(1);
-    await notices.markRead(worker, { ids: [messages[0]!.id] });
+    expect(await chats.listMessages(worker, application.id)).toMatchObject({
+      messages: [{ body: 'Hello there' }, { body: 'Anyone home?' }],
+    });
+    expect((await notices.list(worker, null)).notifications).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: messages[0]!.id, read_at: expect.any(String) }),
+      expect.objectContaining({ kind: 'hire', read_at: null }),
+    ]));
     await chats.sendMessage(client, application.id, 'Third', 'three');
-    expect((await notices.list(worker, null)).notifications.filter((n) => n.kind === 'message')).toHaveLength(2);
+    const updated = (await notices.list(worker, null)).notifications.filter((n) => n.kind === 'message');
+    expect(updated).toMatchObject([{ read_at: null, path: `/chats/${application.id}` }, { id: messages[0]!.id }]);
+    expect(updated[0]!.id).not.toBe(messages[0]!.id);
+    expect(sink.mock.calls.filter(([n]) => n.kind === 'message')).toHaveLength(2);
 
     // Payment: the verified provider message tells both sides, once.
     const event = {

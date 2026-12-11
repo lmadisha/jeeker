@@ -38,6 +38,12 @@ export class InMemoryNotificationRepository implements NotificationRepository {
     };
   }
 
+  markThreadRead(userId: string, path: string) {
+    const row = this.rows.find((row) => row.user_id === userId && row.kind === 'message'
+      && row.path === path && row.read_at === null);
+    if (row) row.read_at = new Date().toISOString();
+  }
+
   async markRead(userId: string, input: { ids: string[] } | { all: true }) {
     for (const row of this.rows) {
       if (row.user_id === userId && row.read_at === null && ('all' in input || input.ids.includes(row.id))) {

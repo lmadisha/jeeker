@@ -58,11 +58,18 @@ export class PostgresChatRepository implements ChatRepository {
         if (!cursor) return 'invalid_cursor' as const;
         afterTime = cursor.created_at;
       }
+      // Use the send lock so a new message cannot land between reading the thread and clearing its notice.
+      await tx.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [applicationId]);
       const { rows: messages } = await tx.query<ChatMessage>(
         `select ${messageColumns} from public.messages where application_id = $1 and (
            $2::timestamptz is null or created_at > $2
            or ($3::uuid is not null and created_at = $2 and id > $3)
          ) order by created_at, id limit $4`, [applicationId, afterTime, cursorId, CHAT_MESSAGES_LIMIT],
+      );
+      await tx.query(
+        `update public.notifications set read_at = now()
+         where user_id = $1 and kind = 'message' and path = $2 and read_at is null`,
+        [userId, `/chats/${applicationId}`],
       );
       return { messages, writable: thread.writable };
     });

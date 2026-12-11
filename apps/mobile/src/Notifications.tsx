@@ -28,6 +28,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const client = { baseUrl: apiBaseUrl, getToken: () => token ?? null };
 
   useEffect(() => {
@@ -51,7 +52,8 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   const items = first && [...first.notifications, ...(older?.items ?? [])];
 
   const loadMore = useCallback(async () => {
-    if (!token || !cursor) return;
+    if (!token || !cursor || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
     const version = firstPageVersion.current;
     setLoadingMore(true);
     try {
@@ -62,6 +64,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
     } catch (e) {
       if (version === firstPageVersion.current) setError(e instanceof ApiError ? e.code : 'unknown');
     } finally {
+      loadingMoreRef.current = false;
       setLoadingMore(false);
     }
   }, [token, cursor]);

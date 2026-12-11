@@ -595,6 +595,7 @@ are available through the funded booking flow.
   start a conversation. For a row without messages, activity is the application date.
 - `GET /v1/threads/{applicationId}/messages?after=...` returns
   `200 { messages: [{ id, sender_id, body, created_at }], writable }`.
+  Reading the thread also marks the caller's unread message notification for that thread as read.
   Pages contain up to 100 messages, oldest first. Omit `after` to start at
   the beginning. Pass the last message ID to continue without skipping
   messages that share a timestamp, or an ISO timestamp for strictly newer messages.

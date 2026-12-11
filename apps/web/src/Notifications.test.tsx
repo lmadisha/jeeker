@@ -61,7 +61,11 @@ test('a poll replaces older pages and Load more uses the refreshed cursor', asyn
   const rows = () => [...container.querySelectorAll('li a')].map((link) => link.getAttribute('href'));
   try {
     await act(async () => root.render(<Notifications />));
-    await act(async () => loadMore()!.click());
+    await act(async () => {
+      loadMore()!.click();
+      loadMore()!.click();
+    });
+    expect(list.mock.calls.filter(([, cursor]) => cursor === 'first-cursor')).toHaveLength(1);
     expect(rows()).toEqual(['/bookings/first', '/bookings/older']);
 
     await act(async () => vi.advanceTimersByTimeAsync(NOTIFICATIONS_POLL_SECONDS * 1000));

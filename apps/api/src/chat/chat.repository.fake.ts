@@ -13,7 +13,7 @@ export class InMemoryChatRepository implements ChatRepository {
   constructor(
     private readonly jobs: Pick<InMemoryJobRepository, 'jobs' | 'applications'>,
     private readonly users: Pick<UserRepository, 'findById'>,
-    private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
+    private readonly notifications?: Pick<InMemoryNotificationRepository, 'add' | 'markThreadRead'>,
   ) {}
 
   private thread(userId: string, applicationId: string) {
@@ -69,6 +69,7 @@ export class InMemoryChatRepository implements ChatRepository {
     } else if (after) {
       messages = messages.filter((message) => Date.parse(message.created_at) > Date.parse(after));
     }
+    this.notifications?.markThreadRead(userId, `/chats/${applicationId}`);
     return { writable: thread.writable, messages: messages.slice(0, CHAT_MESSAGES_LIMIT) };
   }
 
