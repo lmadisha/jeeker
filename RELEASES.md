@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Review applicants one at a time or in a list. Swipe or use the buttons to shortlist or reject an applicant. You have five seconds to undo a rejection (#83).
 - Open Account on your phone to send yourself a test notification. Jeeker removes that phone from your account's notifications when you sign out (#114).
 - Clients and applicants can exchange messages about a job on web and mobile. Open Messages to see your conversations by job (#112).
 
@@ -53,6 +54,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #83 adds an idempotent, owner-scoped reject endpoint using the existing application policies, a shared five-second undo window.
 - #114 adds the push device API, optional Expo delivery, one-minute per-instance test cooldown and `device_tokens` migration with row-level security. See [Android setup and verification](apps/mobile/README.md#verify-push-on-android-fr-22).
 - #112 adds application-scoped chat endpoints, a row-protected `messages` table and foreground polling. Retrying a send with the same key returns the same stored message.
 

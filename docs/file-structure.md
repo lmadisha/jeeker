@@ -95,7 +95,7 @@ apps/mobile/
 │   ├── ApplyToJob.tsx           Offering preview and application form
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
-│   ├── Applicants.tsx           Compact applicant cards and list states
+│   ├── Applicants.tsx           Ranked applicant cards, compact list and rejection undo
 │   ├── Shortlist.tsx            Shared applicant screen in shortlist mode
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
 │   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
@@ -171,7 +171,7 @@ apps/web/
 │   ├── ApplyToJob.tsx           Offering preview and application form
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
-│   ├── Applicants.tsx           Compact applicant cards and list states
+│   ├── Applicants.tsx           Ranked applicant cards, compact list and rejection undo
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
 │   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
 │   ├── useChatVisible.ts        Polling visibility and focus
@@ -323,6 +323,7 @@ apps/admin/
 packages/
 ├── shared/
 │   └── src/
+│       ├── undo.ts              Applicant rejection window and pure expiry rules, covered by undo.test.ts
 │       ├── calendar.ts          Pure calendar and half-hour slot helpers, with calendar.test.ts
 │       ├── chat.ts              Shared chat response types
 │       ├── ledger.ts            Shared ledger types and balance, with ledger.test.ts

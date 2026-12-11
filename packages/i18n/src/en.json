@@ -447,6 +447,18 @@
     "back": "Back to applicants"
   },
   "applicants": {
+    "layout": "Applicant layout",
+    "cards": "Cards",
+    "list": "List",
+    "reject": "Reject",
+    "undo": "Undo",
+    "rejectedApplicant": "Rejected {name}.",
+    "undoCountdown": "{seconds} seconds",
+    "undoLastSecond": "1 second",
+    "undone": "Rejection undone.",
+    "shortlistedApplicant": "Shortlisted {name}.",
+    "emptyDeck": "No more applicants to review",
+    "viewList": "View applicant list",
     "title": "Applicants",
     "count": "Applicants: {count}",
     "loading": "Loading applicants",

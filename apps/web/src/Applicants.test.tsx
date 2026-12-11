@@ -6,7 +6,9 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 
-import { ApplicantsView } from './Applicants';
+import Applicants, { ApplicantsView } from './Applicants';
+import { SessionProvider } from './session';
+import { clearToken, writeToken } from './token-storage';
 import { JobDetailView } from './MyJobs';
 
 const applicant: JobApplicant = {
@@ -156,3 +158,112 @@ test('shortlist count and toggle include only pending applicants', () => {
   expect(html.match(/>On shortlist ✓ Remove<\/button>/g)).toHaveLength(1);
   expect(html.match(/>Shortlist<\/button>/g)).toHaveLength(1);
 });
+
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useParams: () => ({ id: 'job' }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+test.each(['undo', 'expiry', 'layout', 'leave', 'second rejection', '409', 'offline', 'shortlist'] as const)(
+  'reviews ranked cards through C-04: %s',
+  async (action) => {
+    const posts: { path: string; key: string | null; body: unknown }[] = [];
+    vi.useFakeTimers();
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') {
+        return Response.json({ applicants: [
+          applicant,
+          { ...applicant, application_id: 'second', worker: { ...applicant.worker, first_name: 'Sam' } },
+        ] });
+      }
+      const path = new URL(url).pathname;
+      posts.push({ path, key: new Headers(init.headers).get('Idempotency-Key'), body: JSON.parse(String(init.body)) });
+      if (action === '409') return Response.json({ error: { code: 'application_not_pending' } }, { status: 409 });
+      if (action === 'offline') throw new TypeError('Network error');
+      return Response.json({ application: { id: applicant.application_id, shortlisted: true, status: 'rejected' } });
+    });
+    writeToken('fixture-client');
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    let mounted = true;
+    const click = (label: string) => act(async () => {
+      const button = [...container.querySelectorAll('button')].find((item) => item.textContent === label);
+      expect(button).toBeDefined();
+      button!.click();
+    });
+    const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const key = (value: string, options: KeyboardEventInit = {}) => act(async () => {
+      container.querySelector('[aria-keyshortcuts]')!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: value, bubbles: true, ...options }),
+      );
+    });
+    try {
+      await act(async () => root.render(<SessionProvider><Applicants /></SessionProvider>));
+      await click('Cards');
+      expect(container.querySelector('h2')?.textContent).toBe('Lebo');
+      expect(container.textContent).not.toContain('Sam');
+      expect(container.textContent).not.toContain('Hire');
+
+      if (action === 'shortlist') {
+        await key('ArrowRight');
+        expect(posts).toEqual([{
+          path: '/v1/applications/application/shortlist', key: expect.any(String), body: { shortlisted: true },
+        }]);
+        expect(container.querySelector('h2')?.textContent).toBe('Sam');
+        return;
+      }
+
+      await key('ArrowLeft');
+      expect(container.querySelector('h2')?.textContent).toBe('Sam');
+      expect(container.querySelector('[aria-live="polite"]')?.textContent).toContain('Rejected Lebo');
+      expect(container.textContent).toContain('5 seconds');
+      await tick(1000);
+      expect(container.textContent).toContain('4 seconds');
+      expect(posts).toEqual([]);
+
+      if (action === 'undo') await key('z', { ctrlKey: true });
+      if (action === 'layout') {
+        await click('List');
+        expect(posts).toHaveLength(1);
+      }
+      if (action === 'second rejection') {
+        await click('Reject');
+        expect(posts).toHaveLength(1);
+        expect(container.textContent).toContain('No more applicants to review');
+        await click('Undo');
+        expect(container.querySelector('h2')?.textContent).toBe('Sam');
+      }
+      if (action === 'leave') {
+        await act(async () => root.unmount());
+        mounted = false;
+        expect(posts).toHaveLength(1);
+      }
+      if (action === 'expiry') {
+        await tick(3999);
+        expect(posts).toEqual([]);
+        await tick(1);
+        expect(posts).toHaveLength(1);
+      }
+      await tick(6000);
+
+      if (action === 'undo') {
+        expect(posts).toEqual([]);
+        expect(container.querySelector('h2')?.textContent).toBe('Lebo');
+      } else {
+        expect(posts).toEqual([{ path: '/v1/applications/application/reject', key: expect.any(String), body: {} }]);
+      }
+      if (action === '409' || action === 'offline') {
+        expect(container.querySelector('h2')?.textContent).toBe('Lebo');
+        expect(container.textContent).toContain(action === '409' ? 'no longer pending' : 'Check your connection');
+      }
+    } finally {
+      if (mounted) await act(async () => root.unmount());
+      clearToken();
+      localStorage.clear();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  },
+);
