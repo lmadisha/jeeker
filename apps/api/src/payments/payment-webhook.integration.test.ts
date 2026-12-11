@@ -8,6 +8,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { createDb, createSystemDb } from '../db';
+import { PostgresJobRepository } from '../jobs/job.repository.postgres';
 import { createApiServer } from '../server';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -165,6 +166,16 @@ describe.skipIf(!url || !appUrl || !systemUrl)('payment webhook (jeeker_system)'
     expect(await deliver(booking.event)).toEqual({ status: 200, body: '' });
     const funded = await snapshot(booking);
     expectFunded(funded, booking);
+    const history = new PostgresJobRepository(app);
+    expect(await history.listApplications(workers[0]!.id)).toEqual([{
+      id: booking.applicationIds[0], status: 'hired', booking_id: booking.bookingId,
+      created_at: expect.any(String), note: null,
+      job: { id: booking.jobId, title: 'Webhook test job', starts_at: expect.any(String), area: null },
+    }]);
+    expect(await history.withdrawApplication(workers[0]!.id, booking.applicationIds[0]!)).toBe('already_hired');
+    expect(await history.listApplications(workers[1]!.id)).toMatchObject([{
+      id: booking.applicationIds[1], status: 'pending', job: { id: booking.jobId },
+    }]);
 
     expect(await deliver(booking.event)).toEqual({ status: 200, body: '' });
     expect(await snapshot(booking)).toEqual(funded);

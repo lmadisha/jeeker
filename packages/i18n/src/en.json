@@ -380,6 +380,9 @@
     "unauthenticated": "Sign in to continue.",
     "already_applied": "Already applied",
     "applications_closed": "Applications for this job are closed.",
+    "already_hired": "You’ve already been hired for this job.",
+    "not_pending": "This application is no longer pending.",
+    "booking_pending": "The client is paying to hire you, so you can’t withdraw now. Message them if you can’t do the job.",
     "application_not_pending": "This application is no longer pending. Refresh the list to see its current status.",
     "offering_missing": "Add this job type to your profile first.",
     "job_not_open": "This job can no longer be changed.",
@@ -592,6 +595,28 @@
       "completed": "No completed bookings.",
       "disputed": "No disputed bookings."
     }
+  },
+  "myApplications": {
+    "title": "My applications",
+    "loading": "Loading applications…",
+    "back": "Back to home",
+    "retry": "Try again",
+    "empty": "You haven’t applied to any jobs yet.",
+    "loadFailed": "Could not load your applications.",
+    "withdrawFailed": "Could not withdraw the application. Try again.",
+    "groups": {
+      "pending": "Pending",
+      "hired": "Hired",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn"
+    },
+    "withdraw": "Withdraw",
+    "withdrawJob": "Withdraw application for {job}",
+    "confirm": "Withdraw your application for {job}?",
+    "confirmWithdraw": "Confirm withdrawal",
+    "keep": "Keep application",
+    "withdrawing": "Withdrawing…",
+    "withdrawn": "Application withdrawn."
   },
   "myJobs": {
     "title": "My jobs",

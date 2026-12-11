@@ -16,7 +16,7 @@ import {
   parseOpenJobPoint,
   parseOpenJobsQuery,
 } from './job.input';
-import type { ApplicationReviewResult, JobMutation } from './job.repository';
+import type { ApplicationReviewResult, JobMutation, WithdrawResult } from './job.repository';
 import type { JobService } from './job.service';
 
 export interface JobDeps {
@@ -50,6 +50,8 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
   const replay = createMutationReplay<Result>((result) => typeof result !== 'string');
 
   const reviewReplay = createMutationReplay<ApplicationReviewResult>((result) => typeof result !== 'string');
+
+  const withdrawReplay = createMutationReplay<WithdrawResult>((result) => typeof result !== 'string');
 
   async function user(request: IncomingMessage, response: ServerResponse) {
     const found = await signedIn(request, response, { service: accounts });
@@ -272,5 +274,48 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     );
   }
 
-  return { categories, list, browse, recommend, post, byId, apply, applicants, reviewApplication };
+  async function myApplications(request: IncomingMessage, response: ServerResponse) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'applications.view', { ownerId: me.id }, 'read')) return denied(response, 'applications.view', 1);
+    if (!jobs.available) return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
+    sendJson(response, 200, { applications: await jobs.listApplications(me.id) });
+  }
+
+  async function withdraw(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'applications.withdraw', { ownerId: me.id })) return denied(response, 'applications.withdraw', 2);
+    const notFound = () => sendError(response, 404, 'not_found', 'Application not found.');
+    if (!isJobId(rawId)) return notFound();
+    if (!jobs.available) return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
+
+    const id = rawId.toLowerCase();
+    const application = await jobs.findWorkerApplicationOwner(me.id, id);
+    if (!application || !can(me, 'applications.withdraw', { ownerId: application.worker_id })) return notFound();
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+
+    await withdrawReplay(
+      request,
+      response,
+      me.id,
+      `${id}:withdraw`,
+      (body) => {
+        if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).length) {
+          return { field: 'body' };
+        }
+        return { run: () => jobs.withdrawApplication(me.id, id) };
+      },
+      (result) => {
+        if (result === 'not_found') return notFound();
+        if (result === 'already_hired') return sendError(response, 409, result, 'This application has already been hired.');
+        if (result === 'not_pending') return sendError(response, 409, result, 'This application is no longer pending.');
+        if (result === 'booking_pending') return sendError(response, 409, result, 'The client is paying for this booking.');
+        sendJson(response, 200, { application: result });
+      },
+      { body: await readJson(request, undefined, {}), requireKey: true },
+    );
+  }
+
+  return { categories, list, browse, recommend, post, byId, apply, applicants, reviewApplication, myApplications, withdraw };
 }

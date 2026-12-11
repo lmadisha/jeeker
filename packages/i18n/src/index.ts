@@ -7,6 +7,12 @@ export function errorText(code: string): string {
   return (en.errors as Record<string, string>)[code] ?? en.errors.unknown;
 }
 
+export function myApplicationsErrorText(code: string, fallback: string): string {
+  if (['network_error', 'unauthenticated', 'permission_denied', 'already_hired', 'not_pending'].includes(code))
+    return errorText(code);
+  return fallback;
+}
+
 export function bookingCheckoutErrorText(code: string): string {
   if (code === 'not_found') return en.bookings.missing;
   if (code === 'forbidden') return en.bookings.checkoutForbidden;

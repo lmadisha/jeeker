@@ -1,4 +1,4 @@
-import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
+import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MyApplication, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
 import type { MatchInput } from '../matching/score';
 
 /** What gets saved: the validated input plus the status the service chose. */
@@ -10,6 +10,8 @@ export type JobMutation = Job | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
   | 'already_applied' | 'offering_missing';
+
+export type WithdrawResult = JobApplication | 'not_found' | 'already_hired' | 'not_pending' | 'booking_pending';
 
 export type ApplicationReviewError = 'not_found' | 'application_not_pending';
 export type ShortlistResult = { id: string; shortlisted: boolean } | ApplicationReviewError;
@@ -53,6 +55,9 @@ export interface JobRepository {
   listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]>;
   findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobWithApplication | null>;
   apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult>;
+  listApplications(workerId: string): Promise<MyApplication[]>;
+  findWorkerApplicationOwner(workerId: string, id: string): Promise<{ worker_id: string } | null>;
+  withdrawApplication(workerId: string, id: string): Promise<WithdrawResult>;
   listOwn(clientId: string): Promise<JobSummary[]>;
   findOwn(clientId: string, id: string): Promise<{ client_id: string } | null>;
   detail(clientId: string, id: string): Promise<JobDetail | null>;

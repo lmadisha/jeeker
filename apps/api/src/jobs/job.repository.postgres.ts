@@ -1,9 +1,9 @@
-import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
-import type { ApplicationReviewError, ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult } from './job.repository';
+import type { ApplicationReviewError, ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult, WithdrawResult } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -245,6 +245,67 @@ export class PostgresJobRepository implements JobRepository {
       if (error instanceof DbError && error.code === '42501') return 'job_not_open';
       throw error;
     }
+  }
+
+  async listApplications(workerId: string): Promise<MyApplication[]> {
+    const { rows: applications } = await this.db.asUser(workerId, (tx) =>
+      tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date; booking_id: string | null }>(
+        `select a.id, a.job_id, a.status, a.note, a.created_at,
+                case when a.status = 'hired' then (
+                  select b.id from public.bookings b
+                  where b.application_id = a.id and b.worker_id = a.worker_id and b.funded_at is not null
+                  order by b.funded_at desc, b.id desc limit 1
+                ) end as booking_id
+           from public.applications a
+          where a.worker_id = $1
+          order by a.created_at desc, a.id desc limit $2`, [workerId, MY_APPLICATIONS_LIMIT],
+      ),
+    );
+    if (applications.length === 0) return [];
+    // Job RLS hides filled and cancelled jobs. Read only the public summary for job IDs
+    // obtained from the worker's own applications above, using the system role.
+    const { rows: jobs } = await this.db.asSystem((tx) =>
+      tx.query<Omit<MyApplication['job'], 'starts_at'> & { starts_at: Date }>(
+        'select id, title, starts_at, area from public.jobs where id = any($1::uuid[])',
+        [applications.map(({ job_id }) => job_id)],
+      ),
+    );
+    const byId = new Map(jobs.map((job) => [job.id, { ...job, starts_at: job.starts_at.toISOString() }]));
+    return applications.flatMap(({ job_id, created_at, booking_id, ...application }) => {
+      const job = byId.get(job_id);
+      return job ? [{ ...application, job, created_at: created_at.toISOString(), ...(booking_id && { booking_id }) }] : [];
+    });
+  }
+
+  findWorkerApplicationOwner(workerId: string, id: string) {
+    return this.db.asUser(workerId, async (tx) => {
+      const { rows: [application] } = await tx.query<{ worker_id: string }>(
+        'select worker_id from public.applications where id = $1 and worker_id = $2', [id, workerId],
+      );
+      return application ?? null;
+    });
+  }
+
+  withdrawApplication(workerId: string, id: string): Promise<WithdrawResult> {
+    return this.db.asUser(workerId, async (tx) => {
+      // Share the application row lock with funding and review so only one transition wins.
+      const { rows: [application] } = await tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date }>(
+        `select id, job_id, status, note, created_at from public.applications
+          where id = $1 and worker_id = $2 for no key update`, [id, workerId],
+      );
+      if (!application) return 'not_found';
+      if (application.status === 'hired') return 'already_hired';
+      if (application.status !== 'pending') return 'not_pending';
+      // A hire awaiting payment keeps the application pending. Withdrawing then would strand a late payment.
+      const { rows: [unpaid] } = await tx.query(
+        "select 1 from public.bookings where application_id = $1 and status = 'awaiting_payment'", [id],
+      );
+      if (unpaid) return 'booking_pending';
+
+      // The worker's update guard requires the shortlist flag to stay as it was.
+      await tx.query("update public.applications set status = 'withdrawn' where id = $1", [id]);
+      return { ...application, status: 'withdrawn', created_at: application.created_at.toISOString() };
+    });
   }
 
   listOwn(clientId: string) {

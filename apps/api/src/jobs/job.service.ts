@@ -69,6 +69,18 @@ export class JobService {
     return typeof application === 'string' ? application : { application };
   }
 
+  listApplications(userId: string) {
+    return this.jobs!.listApplications(userId);
+  }
+
+  findWorkerApplicationOwner(userId: string, id: string) {
+    return this.jobs!.findWorkerApplicationOwner(userId, id);
+  }
+
+  withdrawApplication(userId: string, id: string) {
+    return this.jobs!.withdrawApplication(userId, id);
+  }
+
   list(userId: string) {
     return this.jobs!.listOwn(userId);
   }
