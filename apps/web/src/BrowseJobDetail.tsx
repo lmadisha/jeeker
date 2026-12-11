@@ -35,6 +35,9 @@ export function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?
         <Body>{formatMoney(job.price_cents, job.currency)}</Body>
         <Body>{t.workersNeeded.replace('{count}', String(job.workers_needed))}</Body>
         <Body>{job.client_rating === null ? t.noReviews : t.clientRating.replace('{rating}', job.client_rating.toFixed(1))}</Body>
+        {job.application_id && <Link href={`/chats/${job.application_id}`} className="jk-btn" style={{
+          ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
+        }}>{en.chat.message}</Link>}
         {job.applied ? <div role="status"><Body>{errorText('already_applied')}</Body></div> : (
           <Link href={`/browse/${job.id}/apply`} className="jk-btn jk-btn-primary" style={{
             ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.controlLg,

@@ -309,6 +309,24 @@
     "loadingSession": "Checking your sign-in",
     "postJob": "Post a job"
   },
+  "chat": {
+    "messages": "Messages",
+    "message": "Message",
+    "conversation": "Conversation",
+    "loading": "Loading messages…",
+    "emptyList": "No conversations yet",
+    "emptyThread": "No messages yet",
+    "noPreview": "Start a conversation",
+    "other": "Jeeker member",
+    "composer": "Write a message",
+    "send": "Send",
+    "sending": "Sending…",
+    "retrySend": "Retry send",
+    "sendFailed": "Message could not be sent.",
+    "tooLong": "Use {max} characters or fewer.",
+    "closed": "This conversation is read-only.",
+    "notFound": "Conversation not found."
+  },
   "push": {
     "testTitle": "Jeeker test notification",
     "account": "Account",
@@ -324,6 +342,8 @@
     "back": "Back"
   },
   "errors": {
+    "chat_unavailable": "Messages are unavailable. Try again shortly.",
+    "thread_closed": "This conversation is read-only.",
     "validation_failed": "Check the details and try again.",
     "too_many_attempts": "Too many wrong PINs. Send a new PIN and try again.",
     "invalid_pin": "That PIN is not right. Check it and try again.",

@@ -18,7 +18,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-06 | ID verification | The user photographs an ID document and sees its status: pending, approved or rejected                                                                                                                                                                                                                                                                                 | FR-02          |
 | S-07 | Notifications   | A list of events such as a new applicant, a hire, a payment or a message. Tapping one opens the right screen                                                                                                                                                                                                                                                           | FR-22          |
 | S-08 | Chats           | Every chat thread, labelled with the job it belongs to                                                                                                                                                                                                                                                                                                                 | FR-21          |
-| S-09 | Chat thread     | Messages with one person about one job. Phone numbers stay hidden until a hire is funded                                                                                                                                                                                                                                                                               | FR-21          |
+| S-09 | Chat thread     | Messages with one person about one application. Funded contact details are on S-11                                                                                                                                                                                                                                                                               | FR-21          |
 | S-10 | Public profile  | A worker as others see them: photo, badges and categories. Each category shows media, rating, jobs done and reviews                                                                                                                                                                                                                                                    | FR-03          |
 | S-11 | Booking detail | Status, job title, start, area, first name and amounts. Shows the address and a call link when the API releases them. An awaiting-payment client sees the countdown and can reopen checkout until the deadline. The assigned worker can open W-08 once the job starts. Both parties see proof after mark-done. The client can confirm and both parties can see completion. | FR-14, FR-15, FR-21 |
 | S-12 | Cancel booking  | Shows what cancelling now would refund and pay, then asks for confirmation                                                                                                                                                                                                                                                                                             | FR-17          |
@@ -37,6 +37,14 @@ in #115.
 S-10 and W-09 show media by category. Clips play inline on web and open the system player on mobile.
 
 S-10 is the most important screen in the product, because the profile replaces the CV. It needs a deliberate design for a new worker who has no completed jobs yet.
+
+S-08 opens at `/chats` from Messages on signed-in home. Each row shows the
+other person's first name and photo or initial, the job title, and the most
+recent message and time. S-09 opens at `/chats/[applicationId]` from a row
+or the Message action in C-04, W-04/W-05 or the worker's S-11. The thread
+shows messages oldest first, with your messages on the right. Failed sends
+stay visible with a retry. Rejected and withdrawn threads show a read-only
+notice. Both screens refresh on focus and poll while visible.
 
 ## Worker screens
 
@@ -94,7 +102,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-02 | Overview       | How many items wait in each queue, plus any alert from the daily payment check                   | FR-23, NFR-06 |
 | A-03 | Verifications  | ID documents and certificates waiting for a decision, with approve and reject                    | FR-02, FR-04  |
 | A-04 | Jobs in review | Posts held back for review, with release and remove                                              | FR-23         |
-| A-05 | Disputes       | Each dispute with its chat, evidence and money trail, and a decision to release, refund or split | FR-18         |
+| A-05 | Disputes       | Each dispute with evidence and its money trail, and a decision to release, refund or split | FR-18         |
 | A-06 | Reports        | Reports about users and jobs, with action and dismiss                                            | FR-20         |
 | A-07 | Users          | Search for a user, see their history, suspend or restore the account                             | FR-23         |
 | A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |

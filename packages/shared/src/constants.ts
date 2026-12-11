@@ -130,3 +130,9 @@ export const MATCH_TIME_ZONE = 'Africa/Johannesburg';
 export const MATCH_NEWCOMER_WINDOW = 5;
 /** Maximum jobs in the worker recommendations feed. */
 export const RECOMMENDATIONS_LIMIT = 20;
+
+export const CHAT_POLL_SECONDS = 3;
+export const CHAT_LIST_POLL_SECONDS = 15;
+export const CHAT_MESSAGE_MAX_CHARS = 2000;
+export const CHAT_THREADS_LIMIT = 50;
+export const CHAT_MESSAGES_LIMIT = 100;

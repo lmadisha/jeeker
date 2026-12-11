@@ -61,6 +61,7 @@ export default function SignedIn({ token }: { token: string }) {
       {isWorker && !error && <Button label={en.myProfile.title} onPress={() => router.push('/profile')} />}
       {isWorker && !error && <Button label={en.offerings.title} onPress={() => router.push('/offerings')} />}
       {(isClient || isWorker) && !error && <Button label={en.bookings.title} onPress={() => router.push('/bookings')} />}
+      {(isClient || isWorker) && !error && <Button quiet label={en.chat.messages} onPress={() => router.push('/chats')} />}
       {(isClient || isWorker) && !error && <Button quiet label={en.push.account} onPress={() => router.push('/account')} />}
       <ErrorText>{signOutError}</ErrorText>
       <Button quiet label={signingOut ? en.push.signingOut : en.signIn.signOut} disabled={signingOut} onPress={() => void leave()} />

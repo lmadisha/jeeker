@@ -281,6 +281,10 @@ access policies. Later migrations add tables as their features need them.
 | 9     | `create_certificates`                 | 8      | `category_requirements` when certificates need it, and `certificates`                      |
 | 10    | `create_blocks_reports_and_audit_log` | 8      | `blocks`, `reports`, `audit_log`                                                           |
 
+The #112 migration `create_messages` adds `messages` and its thread index.
+It grants the API role SELECT and INSERT with row-level policies. Device
+tokens remain a separate future change.
+
 The #98 migration `set_auto_release_and_proof_photos` adds the
 `booking_proof_photos` table and the database-owned release deadline.
 `release_bookings_and_queue_payouts` adds the payout outbox with
