@@ -70,6 +70,8 @@ These endpoints cover job discovery, posting and applications.
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)). Reasons follow in #126 (FR-26)                                                                         | FR-10, FR-26 |
 | `POST /v1/applications/{id}/shortlist` | Client             | Adds an applicant to the shortlist or removes them. A swipe right calls this                                                                                                          | FR-10        |
 | `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
+| `GET /v1/me/offerings`                 | Worker             | Lists the worker's own offerings, active and paused. See [offerings](#offerings)                                                                                                      | FR-03        |
+| `PUT /v1/me/offerings/{categoryId}`    | Worker             | Creates or replaces the worker's offering in a category. See [offerings](#offerings)                                                                                                  | FR-03        |
 
 A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
 
@@ -175,6 +177,32 @@ FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement 
 - `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
 - Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Both require zero booking rows of any status and return `409 job_not_open` if these checks fail. Existing applications keep their status.
 - Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
+
+### Offerings
+
+A worker holds one offering per category, each with its own rate. FR-03.
+
+- `GET /v1/me/offerings` returns `{ offerings: [...] }`, the caller's own offerings, active and paused, ordered by category name. Each row has `id`, `category_id`, `category_name`, `rate_cents` (integer or null), `currency`, `base_location` (`{ lat, lng }`), `max_distance_km`, `availability` (`{ days }`), `is_active`, `jobs_completed` and `rating_avg` (number or null).
+- `PUT /v1/me/offerings/{categoryId}` creates or replaces the offering and returns `201 { offering }` on create and `200 { offering }` on update, in the same row shape. It requires an `Idempotency-Key`. A retry with the same key and body replays the first response. Statistics (`jobs_completed`, `rating_avg`, cancellations) are never written by this endpoint.
+- Body, with unknown fields rejected:
+
+| Field             | Rule                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `rate_cents`      | Integer from 1 to `OFFERING_MAX_RATE_CENTS` (100000000), or `null` for no rate yet                                           |
+| `currency`        | Must equal `JOB_CURRENCY` (`ZAR`)                                                                                            |
+| `base_location`   | `{ lat, lng }`, latitude within 90 and longitude within 180                                                                  |
+| `max_distance_km` | Integer from 1 to `OFFERING_MAX_DISTANCE_KM` (100)                                                                           |
+| `availability`    | `{ "days": [...] }`, at least one of `mon tue wed thu fri sat sun`. Duplicates are dropped and days are stored in week order |
+| `is_active`       | Optional boolean. Defaults to true on create and is unchanged on update when omitted                                         |
+
+| Status | Code                    | When                                                                                    |
+| ------ | ----------------------- | --------------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`       | No valid session                                                                        |
+| 403    | `permission_denied`     | The caller is not a worker (`offerings.manage`)                                         |
+| 404    | `not_found`             | The category ID is malformed, unknown or inactive                                       |
+| 409    | `idempotency_conflict`  | The key was used for a different request                                                |
+| 422    | `validation_failed`     | `details.field` names the bad field, an unknown field or `idempotency_key` when missing |
+| 503    | `offerings_unavailable` | The offering store is unavailable                                                       |
 
 ### Listing applicants
 
@@ -627,6 +655,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | Endpoint                                     | User type                                                            | Minimum level    | Permission                                                                                                                            |
 | -------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
+| `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |
+| `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |
 | `POST /v1/jobs`                              | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs`                               | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs/{id}`                          | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |

@@ -1,5 +1,12 @@
 import { localDateValue } from './calendar';
-import { FEE_RATE_BPS, JOB_CURRENCY, MAX_JOB_PRICE_CENTS, OPEN_JOBS_MAX_MIN_PRICE_CENTS } from './constants';
+import {
+  FEE_RATE_BPS,
+  JOB_CURRENCY,
+  MAX_JOB_PRICE_CENTS,
+  OFFERING_MAX_DISTANCE_KM,
+  OFFERING_MAX_RATE_CENTS,
+  OPEN_JOBS_MAX_MIN_PRICE_CENTS,
+} from './constants';
 
 /** The fee the client pays on top of the price, in whole cents. Integer maths only; halves round up. */
 export function feeCents(priceCents: number): number {
@@ -51,6 +58,12 @@ export function randsToCents(input: string): number | null {
   if (!m) return null;
   const cents = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
   return cents > 0 && cents <= MAX_JOB_PRICE_CENTS ? cents : null;
+}
+
+/** Whole cents back to the text randsToCents reads: 15050 -> '150.50', 20000 -> '200'. */
+export function centsToRands(cents: number): string {
+  const rands = String((cents - (cents % 100)) / 100);
+  return cents % 100 ? `${rands}.${String(cents % 100).padStart(2, '0')}` : rands;
 }
 
 /** An ISO instant from a local date (YYYY-MM-DD) and time (HH:mm) as typed. Null when either is not a real moment. */
@@ -184,4 +197,65 @@ export function jobEditChanges(job: Job, input: JobInput): JobUpdate {
   if (input.price_cents !== job.price_cents) changes.price_cents = input.price_cents;
   if (input.workers_needed !== job.workers_needed) changes.workers_needed = input.workers_needed;
   return changes;
+}
+
+export const WEEK_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type WeekDay = (typeof WEEK_DAYS)[number];
+
+/** One row of GET /v1/me/offerings and the body of PUT /v1/me/offerings/{categoryId}. */
+export interface Offering extends MyOffering {
+  id: string;
+  category_id: string;
+  category_name: string;
+  base_location: { lat: number; lng: number };
+  max_distance_km: number;
+  availability: { days: WeekDay[] };
+  is_active: boolean;
+}
+
+export interface OfferingInput {
+  rate_cents: number | null;
+  currency: string;
+  base_location: { lat: number; lng: number };
+  max_distance_km: number;
+  availability: { days: WeekDay[] };
+  is_active?: boolean;
+}
+
+export interface OfferingDraft {
+  /** Rands as typed. Blank means no rate set yet. */
+  rate: string;
+  lat?: number;
+  lng?: number;
+  /** Whole km as typed. */
+  km: string;
+  days: WeekDay[];
+  active: boolean;
+}
+
+/** Adds the day when absent, removes it when present, keeping week order. */
+export function toggleDay(days: readonly WeekDay[], day: WeekDay): WeekDay[] {
+  return WEEK_DAYS.filter((d) => (d === day ? !days.includes(d) : days.includes(d)));
+}
+
+/** The PUT body from what a worker typed. Rands are parsed as text into cents, never as floats. Null when anything is missing or invalid. */
+export function offeringInputFrom(draft: OfferingDraft): OfferingInput | null {
+  const typed = draft.rate.trim();
+  const rate = typed ? randsToCents(typed) : null;
+  const km = /^\d{1,4}$/.test(draft.km) ? Number(draft.km) : 0;
+  if (
+    (typed && (rate === null || rate > OFFERING_MAX_RATE_CENTS)) ||
+    km < 1 ||
+    km > OFFERING_MAX_DISTANCE_KM
+  )
+    return null;
+  if (draft.lat === undefined || draft.lng === undefined || !draft.days.length) return null;
+  return {
+    rate_cents: rate,
+    currency: JOB_CURRENCY,
+    base_location: { lat: draft.lat, lng: draft.lng },
+    max_distance_km: km,
+    availability: { days: WEEK_DAYS.filter((d) => draft.days.includes(d)) },
+    is_active: draft.active,
+  };
 }

@@ -4,6 +4,7 @@ import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type My
 
 import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
+import type { SavedOffering } from '../offerings/offering.repository.fake';
 import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 function publicJob(row: SavedJob): Job {
@@ -14,7 +15,8 @@ function publicJob(row: SavedJob): Job {
 }
 
 type SavedJob = Job & { client_id: string; accepting_applications: boolean };
-type SavedOffering = MyOffering & { id: string; worker_id: string; category_id: string; is_active: boolean; facts: Partial<MatchInput> };
+/** `facts` overrides the scoring defaults in tests: next door, any day, no cancellations. */
+type ScoredOffering = SavedOffering & { facts?: Partial<MatchInput> };
 
 type SavedApplication = Pick<JobApplication, 'job_id' | 'status'> & { worker_id: string }
   & Partial<Pick<JobApplication, 'id' | 'note' | 'created_at'> & { offering_id: string }>;
@@ -43,18 +45,28 @@ export class InMemoryJobRepository implements JobRepository {
   readonly jobs: SavedJob[] = [];
 
   readonly applications: SavedApplication[] = [];
-  private readonly offerings: SavedOffering[] = [];
   readonly bookings: { job_id: string; status: string }[] = [];
 
   constructor(
     private readonly categories: (Category & { is_active?: boolean })[] = [],
     private readonly now = Date.now,
     private readonly users?: Pick<UserRepository, 'findById'>,
+    private readonly offerings: ScoredOffering[] = [],
   ) {}
 
-  /** `facts` overrides the scoring defaults: next door, any day, no cancellations. */
   seedOffering(workerId: string, categoryId: string, offering: MyOffering, isActive = true, facts: Partial<MatchInput> = {}) {
-    this.offerings.push({ ...offering, id: randomUUID(), worker_id: workerId, category_id: categoryId, is_active: isActive, facts });
+    this.offerings.push({
+      ...offering,
+      id: randomUUID(),
+      worker_id: workerId,
+      category_id: categoryId,
+      category_name: this.categories.find((category) => category.id === categoryId)?.name ?? '',
+      base_location: { lat: 0, lng: 0 },
+      max_distance_km: 25,
+      availability: { days: [] },
+      is_active: isActive,
+      facts,
+    });
   }
 
   private activeOffering(workerId: string, categoryId: string) {

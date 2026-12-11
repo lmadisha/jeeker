@@ -14,6 +14,8 @@ import { PostgresBookingRepository } from './bookings/booking.repository.postgre
 import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
+import { InMemoryOfferingRepository } from './offerings/offering.repository.fake';
+import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
 import { PayoutDispatcher } from './payouts/dispatcher';
@@ -31,6 +33,10 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   : undefined;
 
 const fakeUsers = new InMemoryUserRepository([]);
+const fakeCategories = [
+  { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
+];
+const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const appReturn = appReturnBase(process.env.APP_RETURN_URL);
@@ -50,11 +56,8 @@ const api = createApiHandler({
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db
     ? new PostgresJobRepository(db)
-    : new InMemoryJobRepository(
-        [{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }],
-        undefined,
-        fakeUsers,
-      ),
+    : new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings),
+  offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   bookings: db && new PostgresBookingRepository(db),
   paymentProvider,
   allowedOrigin: webOrigin,

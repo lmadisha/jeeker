@@ -6,6 +6,11 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Added
+
+- #68 lets a worker add a category and edit its offering (FR-03). `apps/api/src/offerings/` adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}`, `packages/api-client` adds `listMyOfferings` and `saveOffering`, and `apps/web/src/Offerings.tsx` and `apps/mobile/src/Offerings.tsx` add W-10, W-11 and a My categories list. The limits are in `packages/shared/src/constants.ts`. No migration.
+  - Review fixes normalize stored availability in the API, reject a zero rate, and share saved offerings with jobs in the local API without PostgreSQL.
+
 ### Changed
 
 - #125 ranks applicants by a plain score (FR-26). `apps/api/src/matching/score.ts` is new and pure. `apps/api/src/jobs/job.repository.postgres.ts` returns distance, availability, cancellations and the category average rating for scoring. `apps/api/src/jobs/routes.ts` orders `GET /v1/jobs/{id}/applicants` pending first by score, then hired, then rejected. Weights and the default rating are in `packages/shared/src/constants.ts`. The response shape is unchanged. Docs: `docs/api.md`, `docs/decisions.md`. Docs: `docs/api.md`, `docs/decisions.md`, `docs/business-decisions.md`, `docs/repo-map.md`, `docs/file-structure.md`, `RELEASES.md`.

@@ -44,6 +44,10 @@ export const PAYMENT_WAIT = { pollMs: 3000, timeoutMs: 300000 } as const;
 
 /** The only currency jobs are posted in for now. */
 export const JOB_CURRENCY = 'ZAR';
+/** Largest hourly-style rate a worker may set on an offering, in cents (R1 000 000). */
+export const OFFERING_MAX_RATE_CENTS = 100_000_000;
+/** Furthest a worker may say they will travel from their base, in km. */
+export const OFFERING_MAX_DISTANCE_KM = 100;
 export const OPEN_JOBS_DEFAULT_LIMIT = 20;
 export const OPEN_JOBS_MAX_LIMIT = 100;
 export const OPEN_JOBS_MAX_QUERY_LENGTH = 100;
