@@ -68,6 +68,9 @@ export const OPEN_JOBS_DISTANCE_CHOICES_KM = [5, 10, 25, 50] as const;
 export const OPEN_JOBS_MAX_MIN_PRICE_CENTS = 2_147_483_647;
 export const URGENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+/** Seconds before an applicant rejection is sent. */
+export const REJECT_UNDO_SECONDS = 5;
+
 /** Longest job title, description and address, after trimming. */
 export const MAX_APPLICATION_NOTE_LENGTH = 500;
 

@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Review applicants one at a time or in a list. Swipe or use the buttons to shortlist or reject an applicant. You have five seconds to undo a rejection (#83).
 - Save promising applicants to a job’s shortlist. When you come back, you can hire or remove people from the saved list on web or mobile. While a change is saving, the shortlist button is temporarily unavailable (#84).
 - Once payment is confirmed, clients and workers can call each other from Booking detail (#113).
 
@@ -50,6 +51,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #83 adds an idempotent, owner-scoped reject endpoint using the existing application policies, a shared five-second undo window.
 - #84 adds `POST /v1/applications/{id}/shortlist` for pending applications and includes `shortlisted` in the applicant list using the existing database column and access policies. C-04 disables navigation to C-05 until the write settles.
 - #113 shares booking contact and address through one funding check, keeps phone numbers out of booking lists and uses opaque IDs for local fake accounts. The existing database policy supports the detail read.
 

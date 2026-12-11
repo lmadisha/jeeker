@@ -16,7 +16,7 @@ import {
   parseOpenJobPoint,
   parseOpenJobsQuery,
 } from './job.input';
-import type { JobMutation, ShortlistResult } from './job.repository';
+import type { ApplicationReviewResult, JobMutation } from './job.repository';
 import type { JobService } from './job.service';
 
 export interface JobDeps {
@@ -49,7 +49,7 @@ const missing = (response: ServerResponse) =>
 export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: JobDeps) {
   const replay = createMutationReplay<Result>((result) => typeof result !== 'string');
 
-  const shortlistReplay = createMutationReplay<ShortlistResult>((result) => typeof result !== 'string');
+  const reviewReplay = createMutationReplay<ApplicationReviewResult>((result) => typeof result !== 'string');
 
   async function user(request: IncomingMessage, response: ServerResponse) {
     const found = await signedIn(request, response, { service: accounts });
@@ -226,7 +226,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     );
   }
 
-  async function shortlist(request: IncomingMessage, response: ServerResponse, rawId: string) {
+  async function reviewApplication(request: IncomingMessage, response: ServerResponse, rawId: string, reject: boolean) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'applicants.review', { ownerId: me.id })) {
@@ -242,12 +242,20 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     if (!job || !can(me, 'applicants.review', { ownerId: job.client_id })) return notFound();
     if (!mutationKey(request)) return invalid(response, 'idempotency_key');
 
-    await shortlistReplay(
+    const operation = reject ? 'reject' : 'shortlist';
+    const body = reject ? { body: await readJson(request, undefined, {}) } : {};
+    await reviewReplay(
       request,
       response,
       me.id,
-      `${id}:shortlist`,
+      `${id}:${operation}`,
       (body) => {
+        if (reject) {
+          if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).length) {
+            return { field: 'body' };
+          }
+          return { run: () => jobs.rejectApplication(me.id, id) };
+        }
         if (typeof body !== 'object' || body === null || Array.isArray(body)) return { field: 'shortlisted' };
         const { shortlisted } = body as Record<string, unknown>;
         if (Object.keys(body).length !== 1 || typeof shortlisted !== 'boolean') return { field: 'shortlisted' };
@@ -260,9 +268,9 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
         }
         sendJson(response, 200, { application: result });
       },
-      { requireKey: true },
+      { requireKey: true, ...body },
     );
   }
 
-  return { categories, list, browse, recommend, post, byId, apply, applicants, shortlist };
+  return { categories, list, browse, recommend, post, byId, apply, applicants, reviewApplication };
 }

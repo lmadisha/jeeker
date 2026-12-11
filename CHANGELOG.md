@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #83 adds ranked applicant cards with swipe, keyboard actions on web and five-second rejection undo on web and mobile (`apps/*/src/Applicants.tsx`, `packages/shared/src/undo.ts`). The owner-scoped reject endpoint in `apps/api/src/jobs/` clears the shortlist.
 - #84 adds the saved applicant shortlist to C-04 and C-05 on web and mobile (`apps/*/src/Applicants.tsx`, `Shortlist.tsx`). `apps/api/src/jobs/` adds the shortlist mutation and returns the stored flag in applicant cards. The shared client exposes `setShortlisted`.
 - #113 adds funded counterparty contact details to booking detail in `apps/api/src/bookings/`, the shared API contract in `packages/shared/src/bookings.ts`, and S-11 in `apps/*/src/Bookings.tsx`.
 

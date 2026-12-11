@@ -71,7 +71,7 @@ These endpoints cover job discovery, posting and applications.
 | `GET /v1/workers/{id}/profile`         | Any signed-in user | Returns a worker's [public profile](#viewing-a-worker-profile) for S-10 and W-09                                                                                                      | FR-03        |
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)). Reasons follow in #126 (FR-26)                                                                         | FR-10, FR-26 |
 | `POST /v1/applications/{id}/shortlist` | Client             | Sets or clears the shortlist flag on a pending application                                                                                                          | FR-10        |
-| `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
+| `POST /v1/applications/{id}/reject`    | Client             | [Rejects an applicant](#rejecting-an-applicant) after the client’s undo window                                                                                                     | FR-10, FR-27 |
 | `GET /v1/me/offerings`                 | Worker             | Lists the worker's own offerings, active and paused. See [offerings](#offerings)                                                                                                      | FR-03        |
 | `PUT /v1/me/offerings/{categoryId}`    | Worker             | Creates or replaces the worker's offering in a category. See [offerings](#offerings)                                                                                                  | FR-03        |
 | `POST /v1/me/offerings/{categoryId}/media` | Worker | Uploads a photo or short clip to the worker's offering. See [offering media](#offering-media) | FR-03 |
@@ -279,6 +279,12 @@ Each card includes the stored `shortlisted` boolean. The response carries no sco
 `POST /v1/applications/{id}/shortlist` requires a verified client with `applicants.review` on the application’s job and an `Idempotency-Key` header. Send exactly `{ "shortlisted": true }` to add or `{ "shortlisted": false }` to remove. The API changes only pending applications and returns `200 { "application": { "id": "<application UUID>", "shortlisted": true } }`, with the saved boolean. Sending the current value also succeeds on a pending application.
 
 Malformed IDs, missing applications and applications on another client’s job return `404 not_found`. A non-pending application returns `409 application_not_pending`. An invalid body or missing or invalid key returns `422 validation_failed`. A successful request replayed with the same key returns the original result. Reusing the key with a different application or body returns `409 idempotency_conflict`. Session and verification errors follow the applicant list.
+
+### Rejecting an applicant
+
+`POST /v1/applications/{id}/reject` uses the same verified-client, ownership and retry-key checks as [shortlist](#updating-the-shortlist). Send an empty body or `{}`. Other bodies return `422 validation_failed` with field `body`. A valid request sets a pending application to `rejected` and clears its shortlist flag. An already rejected application also succeeds. Hired and withdrawn applications return `409 application_not_pending`.
+
+The response is `200 { "application": { "id": "<application UUID>", "status": "rejected" } }`. C-04 sends the request when the client-side undo ends or is flushed. Worker notifications are tracked in #115.
 
 ### Viewing a worker profile
 

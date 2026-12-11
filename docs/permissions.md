@@ -61,7 +61,7 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 | `bookings.mark_done` | Mark a job done or upload proof photos while funded | No | No | No | Own | Own |
 | `payouts.receive` | Receive a payout | No | No | No | No | Own |
 | `jobs.post` | Post, edit and cancel a job | No | Own | No | No | No |
-| `applicants.review` | See applicants on own jobs, including profile photos when available. Set or clear shortlist on pending applicants on own jobs. Reject is planned | No | Own | No | No | No |
+| `applicants.review` | See applicants on own jobs, including profile photos when available. Set or clear the shortlist and reject pending applications on own jobs | No | Own | No | No | No |
 | `bookings.hire` | Hire an applicant and resume checkout for an own booking | No | Own | No | No | No |
 | `bookings.confirm` | Confirm a job is done | No | Own | No | No | No |
 | `bookings.view` | Read own bookings and the other party's first name. Detail includes contact when the booking meets the funding rule in [the booking API](api.md#read-a-booking) | No | Own | No | Own | Own |

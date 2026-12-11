@@ -89,6 +89,10 @@ export class JobService {
     return this.jobs!.findApplicationOwner(userId, id);
   }
 
+  rejectApplication(userId: string, id: string) {
+    return this.jobs!.rejectApplication(userId, id);
+  }
+
   setShortlisted(userId: string, id: string, shortlisted: boolean) {
     return this.jobs!.setShortlisted(userId, id, shortlisted);
   }
