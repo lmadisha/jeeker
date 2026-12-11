@@ -2,8 +2,8 @@ import { ApiError, getWorkerProfile } from '@jeeker/api-client';
 import { fontFamily, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, type WorkerProfile } from '@jeeker/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { ApplicantAvatar } from './Applicants';
@@ -19,7 +19,7 @@ export type ProfileResult = WorkerProfile | string | undefined;
 export function useWorkerProfile(id: string | undefined, token: string | null | undefined) {
   const [result, setResult] = useState<WorkerProfile | string>();
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!token || !id) return;
     let active = true;
     getWorkerProfile({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
@@ -33,7 +33,7 @@ export function useWorkerProfile(id: string | undefined, token: string | null | 
     return () => {
       active = false;
     };
-  }, [id, token, attempt]);
+  }, [id, token, attempt]));
   const retry = () => {
     setResult(undefined);
     setAttempt((previous) => previous + 1);

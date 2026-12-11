@@ -1,8 +1,14 @@
-import type { WorkerProfile } from '@jeeker/shared';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+// @vitest-environment jsdom
 
-import { MyProfileView, profilePrompts } from './MyProfile';
+import type { WorkerProfile } from '@jeeker/shared';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test, vi } from 'vitest';
+
+import MyProfilePage, { MyProfileView, profilePrompts } from './MyProfile';
+import { SessionProvider } from './session';
+import { clearToken, writeToken } from './token-storage';
 import { ProfileBody } from './WorkerProfile';
 
 const offering = {
@@ -66,4 +72,31 @@ test('W-09 shows the note and the edit links', () => {
   expect(html).toContain('href="/basic-details"');
   expect(html).toContain('href="/offerings"');
   expect(html).toContain('Add a photo so clients can see who you are.');
+});
+
+test('W-09 renders the profile after retrying a failed account lookup', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/v1/me')) {
+      return { ok: true, json: async () => ({ id: 'worker', types: ['worker'] }) };
+    }
+    if (url.endsWith('/v1/workers/worker/profile')) return { ok: true, json: async () => ({ profile }) };
+    throw new Error(`Unexpected request: ${url}`);
+  }).mockRejectedValueOnce(new Error('Could not reach the server')));
+  writeToken('test');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  try {
+    await act(async () => root.render(<SessionProvider><MyProfilePage /></SessionProvider>));
+    const retry = container.querySelector('button');
+    expect(retry?.textContent).toBe('Try again');
+    await act(async () => retry!.click());
+    expect(container.textContent).toContain('Sam');
+    expect(container.textContent).toContain('Gardening');
+  } finally {
+    await act(async () => root.unmount());
+    clearToken();
+    vi.unstubAllGlobals();
+  }
 });

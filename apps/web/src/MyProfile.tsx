@@ -77,15 +77,20 @@ export function MyProfileView({ result, onRetry }: { result: ProfileResult; onRe
 export default function MyProfilePage() {
   const { token } = useSession();
   const [me, setMe] = useState<{ id: string; worker: boolean } | string>();
+  const [meAttempt, setMeAttempt] = useState(0);
   useEffect(() => {
     if (!token) return;
     getMe({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       ({ id, types }) => setMe({ id, worker: types.includes('worker') }),
       () => setMe('unknown'),
     );
-  }, [token]);
+  }, [token, meAttempt]);
   const id = typeof me === 'object' && me.worker ? me.id : undefined;
   const { result, retry } = useWorkerProfile(id, token);
+  const retryMe = () => {
+    setMe(undefined);
+    setMeAttempt((previous) => previous + 1);
+  };
   if (typeof me === 'object' && !me.worker) {
     return (
       <Screen>
@@ -97,7 +102,7 @@ export default function MyProfilePage() {
   return (
     <MyProfileView
       result={token === null ? 'unauthenticated' : typeof me === 'string' ? me : result}
-      onRetry={token ? retry : undefined}
+      onRetry={token ? (typeof me === 'string' ? retryMe : retry) : undefined}
     />
   );
 }
