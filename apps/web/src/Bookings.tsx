@@ -211,7 +211,7 @@ function BookingDetail({ booking, token, onChange }: {
       onDone={(updated) => { setCompleting(false); onChange(updated); }} />;
   }
 
-  const { job, other_party, currency, role, status } = booking;
+  const { job, other_party, contact, currency, role, status } = booking;
   const paid = role === 'worker' && booking.payout_status === 'sent';
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
   if (role === 'client') amounts.push([t.fee, booking.fee_cents], [t.total, booking.total_cents]);
@@ -224,6 +224,14 @@ function BookingDetail({ booking, token, onChange }: {
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
       <Body>{`${t.address}: ${job.address ?? t.addressPending}`}</Body>
+      {contact ? (
+        <div>
+          <Body>{contact.first_name ? t.contactName.replace('{name}', contact.first_name) : t.contact}</Body>
+          <a className="jk-btn" href={`tel:${contact.phone}`} style={{
+            ...text(type.bodyLg), color: c('link'), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin,
+          }}>{contact.phone}</a>
+        </div>
+      ) : <Body>{t.contactPending}</Body>}
       {paid ? <Body>{t.paid.replace('{amount}', formatMoney(booking.price_cents, currency))}</Body> : (
         <dl style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gap: space[2] }}>
           {amounts.map(([label, cents]) => (

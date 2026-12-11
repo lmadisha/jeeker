@@ -1,4 +1,4 @@
-import type { Booking, BookingListItem, BookingRole, HireApplicationResponse, Job, JobApplication } from '@jeeker/shared';
+import { BOOKING_PRIVATE_DETAIL_STATUSES, type Booking, type BookingListItem, type BookingRole, type HireApplicationResponse, type Job, type JobApplication } from '@jeeker/shared';
 
 export type HireResult =
   HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state';
@@ -45,6 +45,22 @@ export interface HireApplication {
   job?: Booking['job'];
   clientFirstName?: string | null;
   workerFirstName?: string | null;
+  clientPhone?: string | null;
+  workerPhone?: string | null;
+}
+
+export function bookingPrivateDetails(
+  booking: Pick<Booking, 'status' | 'funded_at'>,
+  job: Booking['job'],
+  first_name: string | null,
+  phone: string | null | undefined,
+): Pick<Booking, 'job' | 'contact'> {
+  const visible = booking.funded_at !== null &&
+    BOOKING_PRIVATE_DETAIL_STATUSES.includes(booking.status);
+  return {
+    job: { ...job, address: visible ? job.address : null },
+    contact: visible && phone ? { first_name, phone } : null,
+  };
 }
 
 export function bookingReadAmounts(role: BookingRole, fee_cents: number, total_cents: number) {

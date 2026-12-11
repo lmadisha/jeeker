@@ -458,11 +458,13 @@ remain visible to the client and are omitted from worker booking reads and lists
 | `role` | `client` or `worker`, the caller's side of this booking |
 | `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
+| `contact` | The other party's `{ first_name, phone }`, with a nullable first name, or null. |
 
-The API returns the address only for `funded`, `marked_done`, `completed` and
-`disputed` bookings when the job is visible under row-level security. In every
-other case, `address` is null. Contact details are tracked in #113. If the job is
-hidden by row-level security, `title` and `area` are null and `starts_at` is the
+The API shares the address and contact details when `funded_at` is set and
+the booking status is `funded`, `marked_done`, `completed` or `disputed`.
+Otherwise both fields are null. Row-level security still applies to each field's
+source row. Profiles, applicants, jobs and booking lists omit phone numbers.
+If the job is hidden by row-level security, `title` and `area` are null and `starts_at` is the
 original start recorded on the booking. `starts_at` is an ISO timestamp.
 `funded_at`, `expires_at`, `marked_done_at` and `auto_release_at` are ISO
 timestamps or null. `proof_photos` contains `{ id, url }` entries for either

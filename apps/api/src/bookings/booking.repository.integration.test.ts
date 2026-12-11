@@ -338,6 +338,7 @@ describe.skipIf(!url || !appUrl)(
             ...(token === 'owner' && clientAmounts),
             ...detail,
             ...emptyCompletion,
+            contact: null,
             job: { ...job, address: null },
           },
         });
@@ -379,8 +380,15 @@ describe.skipIf(!url || !appUrl)(
           status: 'funded',
           funded_at: expect.any(String),
           job: { ...job, address: '1 Fixture Street' },
+          contact: { first_name: 'Cleo', phone: `test:${clientId}` },
         },
       });
+      const fundedForClient = await read(path, 'owner');
+      expect(fundedForClient.status).toBe(200);
+      expect(fundedForClient.body.booking).toMatchObject({
+        contact: { first_name: 'Wade', phone: `test:${workerId}` },
+      });
+      expect((await read(path, 'other')).status).toBe(404);
 
       const expectedListItem = {
         id,

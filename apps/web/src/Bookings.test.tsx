@@ -36,6 +36,7 @@ const booking: Booking = {
   currency: 'ZAR',
   expires_at: null,
   funded_at: null,
+  contact: null,
   marked_done_at: null,
   auto_release_at: null,
   proof_photos: [],
@@ -81,6 +82,8 @@ test('S-11 shows client amounts and opens resumed checkout after one request for
     expect(container.textContent).toContain('Cape Town');
     expect(container.textContent).toContain('Worker: Lebo');
     expect(container.textContent).toContain('Address: Shown once payment is confirmed');
+    expect(container.textContent).toContain('Contact details appear once the booking is paid.');
+    expect(container.querySelector('a[href^="tel:"]')).toBeNull();
     expect(container.textContent).toContain('115.00');
     const button = [...container.querySelectorAll('button')].find((item) => item.textContent === 'Continue to payment')!;
     await act(async () => {
@@ -99,10 +102,13 @@ test('S-11 shows a funded worker the address and job price', async () => {
   vi.mocked(getBooking).mockResolvedValue({
     ...booking, role: 'worker', status: 'funded', fee_cents: undefined, total_cents: undefined,
     job: { ...booking.job, address: '12 Test Street' },
+    contact: { first_name: 'Lebo', phone: '+12025550101' },
   });
   await render(<BookingDetailPage />, (container) => {
     expect(container.textContent).toContain('Address: 12 Test Street');
     expect(container.textContent).toContain('Client: Lebo');
+    expect(container.textContent).toContain('Contact: Lebo');
+    expect(container.querySelector('a[href="tel:+12025550101"]')?.textContent).toBe('+12025550101');
     expect(container.textContent).toContain('100.00');
     expect(container.textContent).not.toMatch(/115\.00|15\.00/);
     expect(container.textContent).not.toContain('Continue to payment');
