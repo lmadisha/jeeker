@@ -1,11 +1,13 @@
 import type { Offering } from '@jeeker/shared';
 
 import type { Db } from '../db';
+import { normalizeAvailability } from './offering.input';
 import type { OfferingRepository, OfferingSave } from './offering.repository';
 
-interface Row extends Omit<Offering, 'rate_cents' | 'rating_avg' | 'base_location'> {
+interface Row extends Omit<Offering, 'rate_cents' | 'rating_avg' | 'base_location' | 'availability'> {
   rate_cents: string | null;
   rating_avg: string | null;
+  availability: unknown;
   lat: number;
   lng: number;
 }
@@ -15,12 +17,13 @@ const select = `select o.id, o.category_id, c.name as category_name, o.rate_cent
     o.max_distance_km, o.availability, o.is_active, o.jobs_completed, o.rating_avg
   from public.offerings o join public.categories c on c.id = o.category_id`;
 
-function toOffering({ rate_cents, rating_avg, lat, lng, ...row }: Row): Offering {
+function toOffering({ rate_cents, rating_avg, lat, lng, availability, ...row }: Row): Offering {
   return {
     ...row,
     rate_cents: rate_cents === null ? null : Number(rate_cents),
     rating_avg: rating_avg === null ? null : Number(rating_avg),
     base_location: { lat, lng },
+    availability: normalizeAvailability(availability),
   };
 }
 

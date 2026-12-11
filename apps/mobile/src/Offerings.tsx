@@ -53,7 +53,7 @@ function draftOf(offering?: Offering): OfferingDraft {
             : centsToRands(offering.rate_cents),
         ...offering.base_location,
         km: String(offering.max_distance_km),
-        days: offering.availability.days,
+        days: offering.availability.days ?? [],
         active: offering.is_active,
       }
     : { rate: '', km: '25', days: [], active: true };

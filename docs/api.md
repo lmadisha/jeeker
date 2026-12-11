@@ -188,7 +188,7 @@ A worker holds one offering per category, each with its own rate. FR-03.
 
 | Field             | Rule                                                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `rate_cents`      | Integer from 0 to `OFFERING_MAX_RATE_CENTS` (100000000), or `null` for no rate yet                                           |
+| `rate_cents`      | Integer from 1 to `OFFERING_MAX_RATE_CENTS` (100000000), or `null` for no rate yet                                           |
 | `currency`        | Must equal `JOB_CURRENCY` (`ZAR`)                                                                                            |
 | `base_location`   | `{ lat, lng }`, latitude within 90 and longitude within 180                                                                  |
 | `max_distance_km` | Integer from 1 to `OFFERING_MAX_DISTANCE_KM` (100)                                                                           |

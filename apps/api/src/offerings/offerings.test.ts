@@ -154,6 +154,19 @@ test('two categories with different rates are listed by category name, only for 
   );
 });
 
+test.each([
+  { stored: {}, days: [] },
+  { stored: { days: 'mon' }, days: [] },
+  { stored: { days: ['wed', 'funday', 'mon', 'wed'] }, days: ['mon', 'wed'] },
+])('normalizes stored availability $stored when listing', async ({ stored, days }) => {
+  const env = setup();
+  expect((await put(env, MOWING, valid)).status).toBe(201);
+  env.offerings.offerings[0]!.availability = stored;
+  const listed = await call(env, 'GET', '/v1/me/offerings', { token: 'worker' });
+  expect(listed.status).toBe(200);
+  expect(listed.body.offerings?.[0]?.availability).toEqual({ days });
+});
+
 test('the same key replays the first answer, a changed body with that key conflicts', async () => {
   const env = setup();
   const first = await put(env, MOWING, valid, 'same');
@@ -176,6 +189,7 @@ test('422 without an Idempotency-Key', async () => {
 
 test.each([
   ['rate_cents', { rate_cents: -1 }],
+  ['rate_cents', { rate_cents: 0 }],
   ['rate_cents', { rate_cents: 10.5 }],
   ['rate_cents', { rate_cents: '100' }],
   ['rate_cents', { rate_cents: 100_000_001 }],

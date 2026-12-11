@@ -2,19 +2,23 @@ import { randomUUID } from 'node:crypto';
 
 import type { Category, Offering, OfferingInput } from '@jeeker/shared';
 
+import { normalizeAvailability } from './offering.input';
 import type { OfferingRepository, OfferingSave } from './offering.repository';
 
-type Saved = Offering & { worker_id: string };
+export type SavedOffering = Omit<Offering, 'availability'> & {
+  worker_id: string;
+  availability: unknown;
+};
 
-const publicRow = (row: Saved): Offering => {
-  const offering: Partial<Saved> = structuredClone(row);
+const publicRow = (row: SavedOffering): Offering => {
+  const offering: Omit<SavedOffering, 'worker_id'> & { worker_id?: string } = structuredClone(row);
   delete offering.worker_id;
-  return offering as Offering;
+  return { ...offering, availability: normalizeAvailability(offering.availability) };
 };
 
 /** Fake for tests and local development without a database. Never imported by the production entry. */
 export class InMemoryOfferingRepository implements OfferingRepository {
-  readonly offerings: Saved[] = [];
+  readonly offerings: SavedOffering[] = [];
 
   constructor(private readonly categories: (Category & { is_active?: boolean })[] = []) {}
 
@@ -32,7 +36,7 @@ export class InMemoryOfferingRepository implements OfferingRepository {
       (o) => o.worker_id === workerId && o.category_id === categoryId,
     );
     const { is_active, ...rest } = structuredClone(input);
-    const saved: Saved = found
+    const saved: SavedOffering = found
       ? Object.assign(found, rest, { is_active: is_active ?? found.is_active })
       : {
           ...rest,

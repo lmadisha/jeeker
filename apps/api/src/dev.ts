@@ -32,6 +32,10 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   : undefined;
 
 const fakeUsers = new InMemoryUserRepository([]);
+const fakeCategories = [
+  { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
+];
+const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const devOrigin = `http://localhost:${port}`;
@@ -50,16 +54,8 @@ const api = createApiHandler({
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db
     ? new PostgresJobRepository(db)
-    : new InMemoryJobRepository(
-        [{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }],
-        undefined,
-        fakeUsers,
-      ),
-  offerings: db
-    ? new PostgresOfferingRepository(db)
-    : new InMemoryOfferingRepository([
-        { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
-      ]),
+    : new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings),
+  offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   bookings: db && new PostgresBookingRepository(db),
   paymentProvider,
   allowedOrigin: webOrigin,

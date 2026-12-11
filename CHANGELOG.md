@@ -9,6 +9,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ### Added
 
 - #68 lets a worker add a category and edit its offering (FR-03). `apps/api/src/offerings/` adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}`, `packages/api-client` adds `listMyOfferings` and `saveOffering`, and `apps/web/src/Offerings.tsx` and `apps/mobile/src/Offerings.tsx` add W-10, W-11 and a My categories list. The limits are in `packages/shared/src/constants.ts`. No migration.
+  - Review fixes normalize stored availability in the API, reject a zero rate, and share saved offerings with jobs in the local API without PostgreSQL.
 
 ### Changed
 

@@ -90,6 +90,20 @@ describe.skipIf(!url)('PostgresOfferingRepository', () => {
       expect(listed[0]?.base_location.lat).toBeCloseTo(-33.92);
     }));
 
+  test('lists offerings created with the database availability default', () =>
+    run(async ({ db, repo, worker, categories }) => {
+      const id = await worker();
+      const [category] = await categories(id);
+      await db.asUser(id, (tx) =>
+        tx.query(
+          `insert into public.offerings (worker_id, category_id, base_location, max_distance_km)
+           values ($1, $2, ST_SetSRID(ST_MakePoint(18.42, -33.92), 4326)::geography, 25)`,
+          [id, category!.id],
+        ),
+      );
+      expect(await repo.list(id)).toMatchObject([{ availability: { days: [] } }]);
+    }));
+
   test('another worker sees none of it and cannot overwrite it', () =>
     run(async ({ repo, worker, categories }) => {
       const owner = await worker();

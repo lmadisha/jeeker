@@ -3,8 +3,8 @@ import {
   OFFERING_MAX_DISTANCE_KM,
   OFFERING_MAX_RATE_CENTS,
   WEEK_DAYS,
+  type Offering,
   type OfferingInput,
-  type WeekDay,
 } from '@jeeker/shared';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -24,6 +24,11 @@ const record = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {};
 
+export function normalizeAvailability(value: unknown): Offering['availability'] {
+  const days = record(value).days;
+  return { days: Array.isArray(days) ? WEEK_DAYS.filter((day) => days.includes(day)) : [] };
+}
+
 const inRange = (value: unknown, limit: number): value is number =>
   typeof value === 'number' && Math.abs(value) <= limit;
 
@@ -38,7 +43,7 @@ export function parseOfferingInput(body: unknown): { input: OfferingInput } | { 
     !(
       typeof rate === 'number' &&
       Number.isSafeInteger(rate) &&
-      rate >= 0 &&
+      rate >= 1 &&
       rate <= OFFERING_MAX_RATE_CENTS
     )
   ) {
@@ -72,7 +77,7 @@ export function parseOfferingInput(body: unknown): { input: OfferingInput } | { 
       currency: JOB_CURRENCY,
       base_location: { lat: loc.lat, lng: loc.lng },
       max_distance_km: km,
-      availability: { days: WEEK_DAYS.filter((d): d is WeekDay => days.includes(d)) },
+      availability: normalizeAvailability(b.availability),
       ...(b.is_active !== undefined && { is_active: b.is_active }),
     },
   };
