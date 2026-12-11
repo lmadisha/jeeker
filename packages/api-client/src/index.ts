@@ -25,6 +25,7 @@ import type {
   OpenJobsPage,
   ProfilePhotoResponse,
   UserType,
+  WorkerProfile,
 } from '@jeeker/shared';
 
 // The browser's File/Blob shape, without making the shared client depend on DOM types.
@@ -532,6 +533,18 @@ export async function getJobApplicants(
     token ? { Authorization: `Bearer ${token}` } : {},
   );
   return result.applicants;
+}
+
+/** A worker's public profile: first name, photo, badge and offerings only. */
+export async function getWorkerProfile(options: ClientOptions, id: string): Promise<WorkerProfile> {
+  const token = await options.getToken();
+  const result = await call<{ profile: WorkerProfile }>(
+    options,
+    'GET',
+    `/v1/workers/${encodeURIComponent(id)}/profile`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return result.profile;
 }
 
 /** Pass the same key when retrying the same edit. */

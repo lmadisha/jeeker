@@ -2,6 +2,7 @@ import { createDb, createSystemDb } from './db';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
+import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { createApiHandler } from './server';
@@ -22,6 +23,7 @@ export default createApiHandler({
   storage: configuredStorage(),
   users: db && new PostgresUserRepository(db),
   jobs: db && new PostgresJobRepository(db),
+  profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),
   bookings: db && new PostgresBookingRepository(db),
 });

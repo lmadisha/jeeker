@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #70 adds `GET /v1/workers/{id}/profile` (`apps/api/src/profiles/`, `packages/shared/src/profiles.ts`, `getWorkerProfile` in `packages/api-client`), S-10 at `/workers/[id]` and W-09 at `/profile` on web and mobile (`src/WorkerProfile.tsx`, `src/MyProfile.tsx`). C-04 applicant cards link to S-10, and the signed-in home links workers to W-09. Reviews stay empty until FR-19.
 - #68 lets a worker add a category and edit its offering (FR-03). `apps/api/src/offerings/` adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}`, `packages/api-client` adds `listMyOfferings` and `saveOffering`, and `apps/web/src/Offerings.tsx` and `apps/mobile/src/Offerings.tsx` add W-10, W-11 and a My categories list. The limits are in `packages/shared/src/constants.ts`. No migration.
   - Review fixes normalize stored availability in the API, reject a zero rate, and share saved offerings with jobs in the local API without PostgreSQL.
 
@@ -23,6 +24,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #70 keeps mobile profile prompts and edit actions reachable by scrolling (`apps/mobile/src/MyProfile.tsx`, `WorkerProfile.tsx`) and shares saved offerings with the local profile fake (`apps/api/src/dev.ts`, `profiles/profile.repository.fake.ts`).
+- #70 review fixes account lookup retries in both `MyProfile.tsx` screens and refreshes the mobile profile on focus in `apps/mobile/src/WorkerProfile.tsx`.
 - #95 review lets clients rehire the same pending application after expiry and blocks stale hire replays in `apps/api/src/bookings/`. The expiry migration preserves booking history and the checkout deadline is passed to `packages/payments`.
 - #99 review adds bounded provider retries in `apps/api/src/payouts/dispatcher.ts`, isolates failed bookings in the release migration, and expands booking integration and pgTAP coverage. The CI workflow unschedules release before integration tests, and Compose uses the pinned amd64 database image.
 - #98 review updates `apps/api/src/bookings/` and `apps/api/src/adapters/storage*` to check proof uploads before reading the image, write storage before the insert transaction, and attempt cleanup on rejection. Mark-done retries read the latest booking. The API tests isolate PostgreSQL transactions and pgTAP verifies the proof photo policies.

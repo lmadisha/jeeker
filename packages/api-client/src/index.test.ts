@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, requestPin } from '.';
+import { ApiError, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, requestPin, getWorkerProfile } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -210,4 +210,14 @@ test('proof photo upload rejects an oversized file before reading or sending it'
     status: 413,
     code: 'payload_too_large',
   });
+});
+
+test('getWorkerProfile reads the profile from the worker route', async () => {
+  let seen: { url: string; auth?: string } | undefined;
+  const fetch: FetchLike = async (url, init) => {
+    seen = { url, auth: init.headers.Authorization };
+    return { ok: true, status: 200, json: async () => ({ profile: { id: 'w 1' } }) };
+  };
+  expect(await getWorkerProfile({ baseUrl: 'http://api', getToken: () => 't', fetch }, 'w 1')).toEqual({ id: 'w 1' });
+  expect(seen).toEqual({ url: 'http://api/v1/workers/w%201/profile', auth: 'Bearer t' });
 });
