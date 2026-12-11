@@ -140,7 +140,7 @@ export class InMemoryBookingRepository implements BookingRepository {
       clientId,
       workerId: application.workerId,
     });
-    this.notifications?.add({
+    await this.notifications?.add({
       userId: application.workerId, kind: 'hire', path: `/bookings/${booking.id}`,
       params: { job_title: application.job?.title ?? undefined },
     });

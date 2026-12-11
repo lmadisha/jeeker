@@ -11,7 +11,7 @@ import { parseNoticeCursor, type NotificationRepository } from './notification.r
 
 /** GET /v1/notifications and POST /v1/notifications/read. A user sees and marks only their own. */
 export function createNotificationRoutes(accounts: AccountService, notifications?: NotificationRepository) {
-  const mutate = createMutationReplay<204>(() => false);
+  const mutate = createMutationReplay<204>(() => true);
 
   return async function notificationRoute(request: IncomingMessage, response: ServerResponse, action?: 'read') {
     response.setHeader('Cache-Control', 'no-store');

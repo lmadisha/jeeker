@@ -9,6 +9,7 @@ import { createDb, createSystemDb } from '../db';
 import { PostgresJobRepository } from '../jobs/job.repository.postgres';
 import { PostgresLedgerRepository } from '../ledger/ledger.repository.postgres';
 import { fundFromPaymentEvent } from '../payments/funding.service';
+import type { Notice, NoticeSink } from './notification.repository';
 import { PostgresNotificationRepository } from './notification.repository.postgres';
 
 const owner = process.env.TEST_DATABASE_URL;
@@ -35,12 +36,19 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
        values ($1, $2, $3, 'Notice test job', 'Fixture', now() + interval '1 day', 'SRID=4326;POINT(18 -33)', 'Private', 10000, 'open')`,
       [job, client, category],
     );
-    const sink = vi.fn();
     const notices = new PostgresNotificationRepository(db);
+    const delivered: Notice['kind'][] = [];
+    const sink = vi.fn(async (notice: Notice) => {
+      const page = await notices.list(notice.userId, null);
+      if (page.notifications.some(({ kind, path }) => kind === notice.kind && path === notice.path)) {
+        delivered.push(notice.kind);
+      }
+    });
     const kinds = async (userId: string) => (await notices.list(userId, null)).notifications.map((n) => n.kind);
 
     // Application: the client is told, in the worker's own transaction.
     const application = await new PostgresJobRepository(db, sink).apply(worker, job, null);
+    expect(delivered).toEqual(['application']);
     if (typeof application === 'string') throw new Error(application);
     expect(await kinds(client)).toEqual(['application']);
     expect((await notices.list(client, null)).notifications[0]).toMatchObject({
@@ -52,6 +60,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
 
     // Hire: the worker is told.
     const booking = await new PostgresBookingRepository(db, sink).hire(client, application.id);
+    expect(delivered.at(-1)).toBe('hire');
     if (typeof booking === 'string') throw new Error(booking);
     expect((await notices.list(worker, null)).notifications).toMatchObject([
       { kind: 'hire', path: `/bookings/${booking.id}`, params: { job_title: 'Notice test job' } },
@@ -60,6 +69,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
     // Messages: one unread notification per thread, a new one after it is read.
     const chats = new PostgresChatRepository(db, sink);
     await chats.sendMessage(client, application.id, 'Hello there', 'one');
+    expect(delivered.at(-1)).toBe('message');
     await chats.sendMessage(client, application.id, 'Anyone home?', 'two');
     await chats.sendMessage(client, application.id, 'Anyone home?', 'two');
     const messages = (await notices.list(worker, null)).notifications.filter((n) => n.kind === 'message');
@@ -77,6 +87,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
     };
     const ledger = new PostgresLedgerRepository(systemDb);
     expect(await fundFromPaymentEvent(systemDb, ledger, event, sink)).toBe('funded');
+    expect(delivered.slice(-2)).toEqual(['payment', 'payment']);
     expect(await fundFromPaymentEvent(systemDb, ledger, event, sink)).toBe('replayed');
     for (const user of [worker, client]) {
       expect((await notices.list(user, null)).notifications.filter((n) => n.kind === 'payment')).toMatchObject([
@@ -119,7 +130,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('a notice that cannot be saved neve
        values ($1, $2, $3, $4, 'Fixture', now() + interval '1 day', 'SRID=4326;POINT(18 -33)', 'Private', 10000, 'open')`,
       [job, client, category, 'T'.repeat(2000)],
     );
-    const sink = vi.fn();
+    const sink = vi.fn<NoticeSink>().mockResolvedValue(undefined);
     const notices = new PostgresNotificationRepository(db);
     const application = await new PostgresJobRepository(db, sink).apply(worker, job, null);
     if (typeof application === 'string') throw new Error(application);

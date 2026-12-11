@@ -103,14 +103,14 @@ export class PostgresChatRepository implements ChatRepository {
         // Same transaction as the message. The unique index keeps one unread notification per thread.
         const notice: Notice = {
           userId: thread.other_id, kind: 'message', path: `/chats/${applicationId}`,
-          params: { job_title: thread.title }, preview: body,
+          params: { job_title: thread.title },
         };
         if (await insertNotice(tx, notice)) notices.push(notice);
       }
       return message ?? await replay() ?? 'idempotency_conflict' as const;
     });
-    return sent.then((result) => {
-      emitNotices(this.onNotice, notices);
+    return sent.then(async (result) => {
+      await emitNotices(this.onNotice, notices);
       return result;
     });
   }

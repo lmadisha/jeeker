@@ -13,6 +13,8 @@ type Response = { notification: { request: { content: { data?: Record<string, un
 export function usePushNavigation(signedIn: boolean) {
   const router = useRouter();
   const launch = useRef<unknown>(undefined);
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
   const open = useRef<(path: unknown) => void>(() => undefined);
   open.current = (path) => {
     if (signedIn && isAppPath(path)) router.push(path as Href);
@@ -38,7 +40,7 @@ export function usePushNavigation(signedIn: boolean) {
       // Cold start: the tap that launched the app arrives before any listener exists.
       const last = await notifications.getLastNotificationResponseAsync();
       if (disposed || !last) return;
-      if (signedIn) open.current(pathOf(last));
+      if (signedInRef.current) open.current(pathOf(last));
       else launch.current = pathOf(last);
     }).catch(() => undefined);
     return () => {

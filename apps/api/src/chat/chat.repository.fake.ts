@@ -88,9 +88,9 @@ export class InMemoryChatRepository implements ChatRepository {
     messages.push(message);
     this.messages.set(applicationId, messages);
     this.sent.set(id, { applicationId, message });
-    this.notifications?.add({
+    await this.notifications?.add({
       userId: thread.otherId, kind: 'message', path: `/chats/${applicationId}`,
-      params: { job_title: thread.job.title }, preview: body,
+      params: { job_title: thread.job.title },
     });
     return message;
   }

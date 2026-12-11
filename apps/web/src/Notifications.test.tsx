@@ -1,9 +1,19 @@
 // @vitest-environment jsdom
 
+import { listNotifications } from '@jeeker/api-client';
+import { NOTIFICATIONS_POLL_SECONDS } from '@jeeker/shared';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { BellLink, NotificationsView } from './Notifications';
+import Notifications, { BellLink, NotificationsView } from './Notifications';
+
+vi.mock('@jeeker/api-client', async (load) => ({
+  ...await load<typeof import('@jeeker/api-client')>(), listNotifications: vi.fn(),
+}));
+vi.mock('./session', () => ({ useSession: () => ({ token: 'session' }) }));
+vi.mock('./useChatVisible', () => ({ useChatVisible: () => true }));
 
 const base = { read_at: null, created_at: '2026-12-11T11:00:00Z' };
 
@@ -34,4 +44,34 @@ test('the bell shows the unread count and links to the list', () => {
   expect(html).toContain('Notifications, 3 unread');
   expect(renderToStaticMarkup(<BellLink unread={0} />)).toContain('aria-label="Notifications"');
   expect(renderToStaticMarkup(<BellLink unread={250} />)).toContain('99+');
+});
+
+test('a poll replaces older pages and Load more uses the refreshed cursor', async () => {
+  const notice = (id: string) => ({ ...base, id, kind: 'hire' as const, path: `/bookings/${id}`, params: { job_title: id } });
+  const list = vi.mocked(listNotifications);
+  list.mockResolvedValueOnce({ notifications: [notice('first')], unread: 2, next_cursor: 'first-cursor' })
+    .mockResolvedValueOnce({ notifications: [notice('older')], unread: 2, next_cursor: null })
+    .mockResolvedValueOnce({ notifications: [notice('fresh')], unread: 3, next_cursor: 'fresh-cursor' })
+    .mockResolvedValueOnce({ notifications: [notice('first'), notice('older')], unread: 3, next_cursor: null });
+  vi.useFakeTimers();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const loadMore = () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Load more');
+  const rows = () => [...container.querySelectorAll('li a')].map((link) => link.getAttribute('href'));
+  try {
+    await act(async () => root.render(<Notifications />));
+    await act(async () => loadMore()!.click());
+    expect(rows()).toEqual(['/bookings/first', '/bookings/older']);
+
+    await act(async () => vi.advanceTimersByTimeAsync(NOTIFICATIONS_POLL_SECONDS * 1000));
+    expect(rows()).toEqual(['/bookings/fresh']);
+    await act(async () => loadMore()!.click());
+    expect(list).toHaveBeenLastCalledWith(expect.anything(), 'fresh-cursor');
+    expect(rows()).toEqual(['/bookings/fresh', '/bookings/first', '/bookings/older']);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });

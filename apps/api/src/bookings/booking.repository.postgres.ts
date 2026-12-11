@@ -227,7 +227,7 @@ export class PostgresBookingRepository implements BookingRepository {
         if (await insertNotice(tx, notice)) notices.push(notice);
         return unpaidBooking(booking!.id, application.jobId, price, fee, application.currency, booking!.expires_at.toISOString());
       });
-      emitNotices(this.onNotice, notices);
+      await emitNotices(this.onNotice, notices);
       return result;
     } catch (error) {
       // asUser rolls back before a failed insert or concurrent write is turned into an API conflict.

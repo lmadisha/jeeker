@@ -34,6 +34,9 @@ accepted device count, no accepted notifications, cooldown and connection
 errors. The S-16 notification preferences and the web notification list follow
 in #115.
 
+On S-07, a successful refresh shows the latest first page. Load more fetches
+older notifications from the refreshed list.
+
 S-10 and W-09 show media by category. Clips play inline on web and open the system player on mobile.
 
 S-10 is the most important screen in the product, because the profile replaces the CV. It needs a deliberate design for a new worker who has no completed jobs yet.

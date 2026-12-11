@@ -167,7 +167,7 @@ export class InMemoryJobRepository implements JobRepository {
     };
     const saved = { ...application, worker_id: userId, offering_id: offering.id };
     this.applications.push(saved);
-    this.notifications?.add({
+    await this.notifications?.add({
       userId: job.client_id, kind: 'application', path: `/jobs/${jobId}/applicants`, params: { job_title: job.title },
     });
     return application;

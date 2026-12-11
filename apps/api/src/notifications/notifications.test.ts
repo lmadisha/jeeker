@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { NOTIFICATIONS_PAGE_SIZE, type NotificationsPage } from '@jeeker/shared';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
@@ -72,7 +72,7 @@ test('a new application tells the job client, with one push that opens the appli
     kind: 'application', path: `/jobs/${job.id}/applicants`, params: { job_title: 'Set out tables' }, read_at: null,
   }] });
   expect((await list('worker')).json).toMatchObject({ unread: 0, notifications: [] });
-  await vi.waitFor(() => expect(push.messages).toHaveLength(1));
+  expect(push.messages).toHaveLength(1);
   expect(push.messages[0]).toMatchObject({
     to: 'ExponentPushToken[client]', title: 'New application', data: { path: `/jobs/${job.id}/applicants` },
   });
@@ -97,25 +97,27 @@ test('a message tells the other party, and a burst is one entry and one push unt
   const { chats, jobs, job, list, call, push } = await setup();
   jobs.applications.push({ id: APPLICATION, job_id: job.id, worker_id: 'worker', status: 'pending', created_at: job.created_at } as never);
   push.messages.length = 0;
-  const long = 'x'.repeat(200);
-  await chats.sendMessage('client', APPLICATION, long, 'a');
+  const message = 'Please meet at 123 Example Street.';
+  await chats.sendMessage('client', APPLICATION, message, 'a');
   await chats.sendMessage('client', APPLICATION, 'second', 'b');
   const { json } = await list('worker');
   expect(json).toMatchObject({ unread: 1, notifications: [{ kind: 'message', path: `/chats/${APPLICATION}` }] });
-  expect(JSON.stringify(json)).not.toContain('xxxx');
-  await vi.waitFor(() => expect(push.messages).toHaveLength(1));
-  expect(push.messages[0]!.body).toHaveLength(80);
-  expect(push.messages[0]).toMatchObject({ to: 'ExponentPushToken[worker]', data: { path: `/chats/${APPLICATION}` } });
+  expect(JSON.stringify(json)).not.toContain(message);
+  expect(push.messages).toHaveLength(1);
+  expect(push.messages[0]).toMatchObject({
+    to: 'ExponentPushToken[worker]', body: 'You have a new message about Set out tables.',
+    data: { path: `/chats/${APPLICATION}` },
+  });
   expect((await list('client')).json.notifications).toEqual([]);
 
   expect((await call('POST', '/v1/notifications/read', 'worker', { ids: [json.notifications[0]!.id] })).status).toBe(204);
   await chats.sendMessage('client', APPLICATION, 'third', 'c');
   expect((await list('worker')).json).toMatchObject({ unread: 1 });
   expect((await list('worker')).json.notifications).toHaveLength(2);
-  await vi.waitFor(() => expect(push.messages).toHaveLength(2));
+  expect(push.messages).toHaveLength(2);
 });
 
-test('push text is the en.json text and previews are short', () => {
+test('push text uses the localized templates', () => {
   expect(pushText({ userId: 'u', kind: 'payment', path: '/bookings/x', params: { job_title: 'Mow lawn' } }))
     .toEqual({ title: 'Payment confirmed', body: 'The payment for Mow lawn is secured.' });
   expect(pushText({ userId: 'u', kind: 'hire', path: '/bookings/x', params: {} }).body).toContain('your job');
@@ -126,9 +128,9 @@ test('push text is the en.json text and previews are short', () => {
 test('lists newest first in pages of 30 and reads only your own', async () => {
   const { list, notifications } = await setup();
   for (let i = 0; i < NOTIFICATIONS_PAGE_SIZE + 5; i++) {
-    notifications.add({ userId: 'worker', kind: 'payment', path: `/bookings/b${i}`, params: {} });
+    await notifications.add({ userId: 'worker', kind: 'payment', path: `/bookings/b${i}`, params: {} });
   }
-  notifications.add({ userId: 'client', kind: 'payment', path: '/bookings/other', params: {} });
+  await notifications.add({ userId: 'client', kind: 'payment', path: '/bookings/other', params: {} });
   const first = (await list('worker')).json;
   expect(first.notifications).toHaveLength(NOTIFICATIONS_PAGE_SIZE);
   expect(first.unread).toBe(NOTIFICATIONS_PAGE_SIZE + 5);
@@ -142,10 +144,10 @@ test('lists newest first in pages of 30 and reads only your own', async () => {
 
 test('marks read by ids or all, needs a key and a session, and never touches other people', async () => {
   const { call, list, notifications } = await setup();
-  const ids = ['worker', 'worker', 'client'].map((userId, i) => {
-    notifications.add({ userId, kind: 'payment', path: `/bookings/b${i}`, params: {} });
-    return notifications.rows.at(-1)!.id;
-  });
+  for (const [i, userId] of ['worker', 'worker', 'client'].entries()) {
+    await notifications.add({ userId, kind: 'payment', path: `/bookings/b${i}`, params: {} });
+  }
+  const ids = notifications.rows.map(({ id }) => id);
   expect((await call('POST', '/v1/notifications/read', undefined, { all: true })).status).toBe(401);
   expect((await call('POST', '/v1/notifications/read', 'worker', { all: true }, '')).status).toBe(422);
   for (const body of [{}, { ids: [] }, { ids: ['nope'] }, { ids: 'x' }, { all: false }, { all: true, ids: ids.slice(0, 1) }]) {
@@ -159,6 +161,20 @@ test('marks read by ids or all, needs a key and a session, and never touches oth
   expect((await list('client')).json.unread).toBe(1);
   expect((await call('GET', '/v1/notifications/read', 'worker')).status).toBe(405);
   expect((await call('POST', '/v1/notifications', 'worker', {})).status).toBe(405);
+});
+
+test('retrying mark all leaves notifications that arrived after the original request unread', async () => {
+  const { call, list, notifications } = await setup();
+  const markAll = () => call('POST', '/v1/notifications/read', 'worker', { all: true }, 'mark-all');
+  await notifications.add({ userId: 'worker', kind: 'payment', path: '/bookings/first', params: {} });
+  expect((await markAll()).status).toBe(204);
+  expect((await list('worker')).json.unread).toBe(0);
+
+  await notifications.add({ userId: 'worker', kind: 'payment', path: '/bookings/new', params: {} });
+  expect((await markAll()).status).toBe(204);
+  expect((await list('worker')).json).toMatchObject({
+    unread: 1, notifications: [{ path: '/bookings/new', read_at: null }, { path: '/bookings/first' }],
+  });
 });
 
 test('a suspended account can read but not mark read, and a missing store is 503', async () => {

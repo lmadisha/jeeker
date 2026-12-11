@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { NOTIFICATIONS_PAGE_SIZE, type AppNotification } from '@jeeker/shared';
 
-import { noticeCursor, type Notice, type NoticeSink, type NotificationRepository } from './notification.repository';
+import { emitNotices, noticeCursor, type Notice, type NoticeSink, type NotificationRepository } from './notification.repository';
 
 /** The in-memory notifications. `add` is what the other fake repositories call when their event happens. */
 export class InMemoryNotificationRepository implements NotificationRepository {
@@ -11,7 +11,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
 
   constructor(private readonly sink?: NoticeSink) {}
 
-  add(notice: Notice): boolean {
+  async add(notice: Notice): Promise<boolean> {
     const { userId, kind, path, params } = notice;
     // Same rule as the unique index in the database: one unread chat notification per thread.
     if (kind === 'message' && this.rows.some((row) => row.user_id === userId && row.path === path
@@ -20,7 +20,7 @@ export class InMemoryNotificationRepository implements NotificationRepository {
       id: randomUUID(), user_id: userId, kind, path, params, read_at: null,
       created_at: new Date(++this.tick).toISOString().replace('Z', '000Z'),
     });
-    this.sink?.(notice);
+    await emitNotices(this.sink, [notice]);
     return true;
   }
 

@@ -236,7 +236,7 @@ export class PostgresJobRepository implements JobRepository {
         if (await insertNotice(tx, notice)) notices.push(notice);
         return { ...application!, created_at: application!.created_at.toISOString() };
       });
-      emitNotices(this.onNotice, notices);
+      await emitNotices(this.onNotice, notices);
       return result;
     } catch (error) {
       // asUser rolls back the failed insert before mapping the concurrent duplicate.

@@ -144,5 +144,3 @@ export const NOTIFICATIONS_POLL_SECONDS = 30;
 export const NOTIFICATIONS_PAGE_SIZE = 30;
 /** Most ids one "mark as read" request may carry. */
 export const NOTIFICATIONS_MARK_MAX_IDS = 100;
-/** A chat message preview in a push is cut to this many characters. */
-export const NOTIFICATION_PREVIEW_MAX_CHARS = 80;

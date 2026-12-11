@@ -121,7 +121,7 @@ export async function fundFromPaymentEvent(
       }
       return 'funded';
     });
-    emitNotices(onNotice, notices);
+    await emitNotices(onNotice, notices);
     return result;
   } catch (error) {
     if (error === unexpectedHold) return 'conflict';

@@ -3,7 +3,7 @@ import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, notificationText } from '@jeeker/i18n';
 import { formatJobStart, isAppPath, NOTIFICATIONS_POLL_SECONDS, type AppNotification } from '@jeeker/shared';
 import { Link, useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
@@ -24,6 +24,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   const visible = useChatVisible();
   const [first, setFirst] = useState<{ notifications: AppNotification[]; unread: number; next_cursor: string | null }>();
   const [older, setOlder] = useState<{ items: AppNotification[]; cursor: string | null }>();
+  const firstPageVersion = useRef(0);
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -35,7 +36,9 @@ function NotificationList({ token }: { token: string | null | undefined }) {
       try {
         const page = await listNotifications({ baseUrl: apiBaseUrl, getToken: () => token });
         if (active()) {
+          firstPageVersion.current++;
           setFirst(page);
+          setOlder(undefined);
           setError(undefined);
         }
       } catch (e) {
@@ -49,13 +52,15 @@ function NotificationList({ token }: { token: string | null | undefined }) {
 
   const loadMore = useCallback(async () => {
     if (!token || !cursor) return;
+    const version = firstPageVersion.current;
     setLoadingMore(true);
     try {
       const page = await listNotifications({ baseUrl: apiBaseUrl, getToken: () => token }, cursor);
+      if (version !== firstPageVersion.current) return;
       setOlder((o) => ({ items: [...(o?.items ?? []), ...page.notifications], cursor: page.next_cursor }));
       setError(undefined);
     } catch (e) {
-      setError(e instanceof ApiError ? e.code : 'unknown');
+      if (version === firstPageVersion.current) setError(e instanceof ApiError ? e.code : 'unknown');
     } finally {
       setLoadingMore(false);
     }
