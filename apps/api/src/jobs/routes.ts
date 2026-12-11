@@ -7,7 +7,7 @@ import { signedIn } from '../accounts/routes';
 import type { StorageAdapter } from '../adapters/storage';
 import { readJson, sendError, sendJson } from '../http';
 import { rankApplicants } from '../matching/score';
-import { createMutationReplay, invalid } from '../mutate';
+import { createMutationReplay, invalid, mutationKey } from '../mutate';
 import {
   isJobId,
   parseApplication,
@@ -16,7 +16,7 @@ import {
   parseOpenJobPoint,
   parseOpenJobsQuery,
 } from './job.input';
-import type { JobMutation } from './job.repository';
+import type { JobMutation, ShortlistResult } from './job.repository';
 import type { JobService } from './job.service';
 
 export interface JobDeps {
@@ -48,6 +48,8 @@ const missing = (response: ServerResponse) =>
 
 export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: JobDeps) {
   const replay = createMutationReplay<Result>((result) => typeof result !== 'string');
+
+  const shortlistReplay = createMutationReplay<ShortlistResult>((result) => typeof result !== 'string');
 
   async function user(request: IncomingMessage, response: ServerResponse) {
     const found = await signedIn(request, response, { service: accounts });
@@ -186,7 +188,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     const cards = await Promise.all(
       rows.map(async (row): Promise<JobApplicant> => {
         const { photo_path, ...worker } = row.worker;
-        const { application_id, status, note, applied_at, offering } = row;
+        const { application_id, status, shortlisted, note, applied_at, offering } = row;
         let photoUrl: string | null = null;
         if (photo_path && storage) {
           try {
@@ -196,7 +198,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
           }
         }
         const card = { ...worker, photo_url: photoUrl };
-        return { application_id, status, note, applied_at, worker: card, offering };
+        return { application_id, status, shortlisted, note, applied_at, worker: card, offering };
       }),
     );
     sendJson(response, 200, { applicants: cards });
@@ -224,5 +226,43 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     );
   }
 
-  return { categories, list, browse, recommend, post, byId, apply, applicants };
+  async function shortlist(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'applicants.review', { ownerId: me.id })) {
+      return denied(response, 'applicants.review', 2);
+    }
+    const notFound = () => sendError(response, 404, 'not_found', 'Application not found.');
+    if (!isJobId(rawId)) return notFound();
+    if (!jobs.available)
+      return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
+
+    const id = rawId.toLowerCase();
+    const job = await jobs.findApplicationOwner(me.id, id);
+    if (!job || !can(me, 'applicants.review', { ownerId: job.client_id })) return notFound();
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+
+    await shortlistReplay(
+      request,
+      response,
+      me.id,
+      `${id}:shortlist`,
+      (body) => {
+        if (typeof body !== 'object' || body === null || Array.isArray(body)) return { field: 'shortlisted' };
+        const { shortlisted } = body as Record<string, unknown>;
+        if (Object.keys(body).length !== 1 || typeof shortlisted !== 'boolean') return { field: 'shortlisted' };
+        return { run: () => jobs.setShortlisted(me.id, id, shortlisted) };
+      },
+      (result) => {
+        if (result === 'not_found') return notFound();
+        if (result === 'application_not_pending') {
+          return sendError(response, 409, result, 'This application is no longer pending.');
+        }
+        sendJson(response, 200, { application: result });
+      },
+      { requireKey: true },
+    );
+  }
+
+  return { categories, list, browse, recommend, post, byId, apply, applicants, shortlist };
 }

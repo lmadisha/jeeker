@@ -1,9 +1,9 @@
-import { ApiError, getJobApplicants } from '@jeeker/api-client';
+import { ApiError, getJobApplicants, setShortlisted } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, type JobApplicant } from '@jeeker/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
@@ -11,6 +11,7 @@ import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.applicants;
+const s = en.shortlist;
 
 export function ApplicantAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
   const { colours } = useTheme();
@@ -47,21 +48,27 @@ export function ApplicantAvatar({ name, photoUrl }: { name: string; photoUrl: st
 }
 
 export default function ApplicantsPage() {
+  return <ApplicantScreen />;
+}
+
+export function ApplicantScreen({ shortlist = false }: { shortlist?: boolean }) {
   const { token } = useSession();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <Applicants
-      key={`${id}:${token}`}
+      key={`${id}:${token}:${shortlist}`}
       id={id}
       token={token}
+      shortlist={shortlist}
       onHire={(applicationId) =>
         router.push({
           pathname: '/jobs/[id]/applicants/[applicationId]/hire',
           params: { id, applicationId },
         })
       }
-      onBack={() => router.navigate({ pathname: '/jobs/[id]', params: { id } })}
+      onBack={() => router.navigate({ pathname: shortlist ? '/jobs/[id]/applicants' : '/jobs/[id]', params: { id } })}
+      onOpenShortlist={() => router.push({ pathname: '/jobs/[id]/shortlist', params: { id } })}
       onProfile={(workerId) => router.push({ pathname: '/workers/[id]', params: { id: workerId } })}
     />
   );
@@ -70,12 +77,16 @@ export default function ApplicantsPage() {
 function Applicants({
   id,
   token,
+  shortlist,
+  onOpenShortlist,
   onBack,
   onHire,
   onProfile,
 }: {
   id: string;
   token: string | null | undefined;
+  shortlist: boolean;
+  onOpenShortlist(): void;
   onBack(): void;
   onHire(applicationId: string): void;
   onProfile(workerId: string): void;
@@ -83,29 +94,65 @@ function Applicants({
   const { colours } = useTheme();
   const [result, setResult] = useState<JobApplicant[] | string>();
   const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState<string>();
+  const [saveError, setSaveError] = useState<{ id: string; code: string }>();
+  const pending = useRef<Promise<void> | undefined>(undefined);
+
+  function updateShortlist(applicationId: string, shortlisted: boolean) {
+    if (!token || pending.current) return;
+    setSaving(applicationId);
+    setSaveError(undefined);
+    pending.current = setShortlisted({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, shortlisted)
+      .then((application) => {
+        setResult((previous) => Array.isArray(previous)
+          ? previous.map((card) => card.application_id === application.id
+            ? { ...card, shortlisted: application.shortlisted }
+            : card)
+          : previous);
+      }, (error: unknown) => {
+        setSaveError({ id: applicationId, code: error instanceof ApiError ? error.code : 'unknown' });
+      }).finally(() => {
+        pending.current = undefined;
+        setSaving(undefined);
+      });
+  }
   const error =
     token === null ? 'unauthenticated' : typeof result === 'string' ? result : undefined;
   const heading = { ...type.title3, fontFamily: fontFamily.display, color: colours.text };
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!token) return;
+    setResult(undefined);
+    setSaveError(undefined);
     let active = true;
-    getJobApplicants({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
-      (applicants) => {
-        if (active) setResult(applicants);
-      },
-      (error: unknown) => {
-        if (active) setResult(error instanceof ApiError ? error.code : 'unknown');
-      },
-    );
+    void (async () => {
+      await pending.current;
+      if (!active) return;
+      return getJobApplicants({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
+        (applicants) => {
+          if (active) setResult(applicants);
+        },
+        (error: unknown) => {
+          if (active) setResult(error instanceof ApiError ? error.code : 'unknown');
+        },
+      );
+    })();
     return () => {
       active = false;
     };
-  }, [id, token, attempt]);
+  }, [id, token, attempt]));
+
+  const selected = Array.isArray(result)
+    ? result.filter((applicant) => applicant.status === 'pending' && applicant.shortlisted)
+    : [];
+  const cards = Array.isArray(result) ? (shortlist ? selected : result) : undefined;
 
   return (
     <Screen>
-      <Title>{t.title}</Title>
+      <Title>{shortlist ? s.title : t.title}</Title>
+      {!shortlist && cards && (
+        <Button quiet label={s.count.replace('{count}', String(selected.length))} disabled={saving !== undefined} onPress={onOpenShortlist} />
+      )}
       {error && (
         <>
           <ErrorText>{error === 'permission_denied' ? t.notAllowed : errorText(error)}</ErrorText>
@@ -123,23 +170,23 @@ function Applicants({
       {!error &&
         (result === undefined ? (
           <View accessibilityLiveRegion="polite">
-            <Body>{t.loading}</Body>
+            <Body>{shortlist ? s.loading : t.loading}</Body>
           </View>
         ) : (
-          Array.isArray(result) &&
-          (result.length === 0 ? (
+          cards &&
+          (cards.length === 0 ? (
             <View accessibilityLiveRegion="polite">
               <Text accessibilityRole="header" style={heading}>
-                {t.empty}
+                {shortlist ? s.empty : t.empty}
               </Text>
-              <Body>{t.emptyHint}</Body>
+              <Body>{shortlist ? s.emptyHint : t.emptyHint}</Body>
             </View>
           ) : (
             <FlatList
-              data={result}
+              data={cards}
               keyExtractor={(item) => item.application_id}
               contentContainerStyle={{ gap: space[2] }}
-              renderItem={({ item: { application_id, worker, offering, note, status } }) => (
+              renderItem={({ item: { application_id, worker, offering, note, status, shortlisted } }) => (
                 <View
                   style={{
                     gap: space[1],
@@ -187,6 +234,17 @@ function Applicants({
                   {status === 'pending' && (
                     <Button
                       quiet
+                      label={saving === application_id ? s.saving : shortlist ? s.remove : shortlisted ? s.onShortlist : s.add}
+                      disabled={saving !== undefined}
+                      onPress={() => updateShortlist(application_id, !shortlisted)}
+                    />
+                  )}
+                  {saveError?.id === application_id && (
+                    <ErrorText>{saveError.code === 'not_found' ? s.missing : errorText(saveError.code)}</ErrorText>
+                  )}
+                  {status === 'pending' && (
+                    <Button
+                      quiet
                       label={en.confirmHire.hire}
                       onPress={() => onHire(application_id)}
                     />
@@ -196,7 +254,7 @@ function Applicants({
             />
           ))
         ))}
-      <Button quiet label={t.back} onPress={onBack} />
+      <Button quiet label={shortlist ? s.back : t.back} onPress={onBack} />
     </Screen>
   );
 }

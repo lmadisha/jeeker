@@ -70,7 +70,7 @@ These endpoints cover job discovery, posting and applications.
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26)                                                                         | FR-10, FR-26 |
 | `GET /v1/workers/{id}/profile`         | Any signed-in user | Returns a worker's [public profile](#viewing-a-worker-profile) for S-10 and W-09                                                                                                      | FR-03        |
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)). Reasons follow in #126 (FR-26)                                                                         | FR-10, FR-26 |
-| `POST /v1/applications/{id}/shortlist` | Client             | Adds an applicant to the shortlist or removes them. A swipe right calls this                                                                                                          | FR-10        |
+| `POST /v1/applications/{id}/shortlist` | Client             | Sets or clears the shortlist flag on a pending application                                                                                                          | FR-10        |
 | `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
 | `GET /v1/me/offerings`                 | Worker             | Lists the worker's own offerings, active and paused. See [offerings](#offerings)                                                                                                      | FR-03        |
 | `PUT /v1/me/offerings/{categoryId}`    | Worker             | Creates or replaces the worker's offering in a category. See [offerings](#offerings)                                                                                                  | FR-03        |
@@ -225,7 +225,7 @@ A worker holds one offering per category, each with its own rate. FR-03.
 
 ### Listing applicants
 
-`GET /v1/jobs/{id}/applicants` serves C-04. The caller needs `applicants.review` and must be a verified client (level 2 or higher) who owns the job. The API validates the UUID, checks the session and permission, then looks up the caller's job.
+`GET /v1/jobs/{id}/applicants` serves C-04 and C-05. The caller needs `applicants.review` and must be a verified client (level 2 or higher) who owns the job. The API validates the UUID, checks the session and permission, then looks up the caller's job.
 
 The response is `200 OK` with `{ "applicants": [] }` when no applications are visible. It includes pending, hired and rejected applications. Withdrawn applications are excluded. The order is fixed for the same data (FR-26, no language model):
 
@@ -233,7 +233,7 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 2. If a pending applicant has no completed jobs and none sits in the first five pending, the best-scored one moves to position five.
 3. Then hired, then rejected, each by creation time ascending and then application ID.
 
-The response carries no score. The offering is the one attached to the application.
+Each card includes the stored `shortlisted` boolean. The response carries no score. The offering is the one attached to the application.
 
 ```json
 {
@@ -241,6 +241,7 @@ The response carries no score. The offering is the one attached to the applicati
     {
       "application_id": "6afd8c8c-d96d-42c0-a77b-de1b19f07e79",
       "status": "pending",
+      "shortlisted": false,
       "note": "I can help.",
       "applied_at": "2026-12-09T08:15:00.000Z",
       "worker": {
@@ -272,6 +273,12 @@ The response carries no score. The offering is the one attached to the applicati
 | 405    | `method_not_allowed`                    | The request method is other than GET. The response includes `Allow: GET`                                     |
 | 500    | `internal_error`                        | The request failed unexpectedly                                                                              |
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                      |
+
+### Updating the shortlist
+
+`POST /v1/applications/{id}/shortlist` requires a verified client with `applicants.review` on the application’s job and an `Idempotency-Key` header. Send exactly `{ "shortlisted": true }` to add or `{ "shortlisted": false }` to remove. The API changes only pending applications and returns `200 { "application": { "id": "<application UUID>", "shortlisted": true } }`, with the saved boolean. Sending the current value also succeeds on a pending application.
+
+Malformed IDs, missing applications and applications on another client’s job return `404 not_found`. A non-pending application returns `409 application_not_pending`. An invalid body or missing or invalid key returns `422 validation_failed`. A successful request replayed with the same key returns the original result. Reusing the key with a different application or body returns `409 idempotency_conflict`. Session and verification errors follow the applicant list.
 
 ### Viewing a worker profile
 
