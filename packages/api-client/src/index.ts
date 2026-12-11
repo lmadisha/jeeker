@@ -7,7 +7,11 @@ import type {
   BookingListResponse,
   BookingProofPhoto,
   Category,
+  ChatMessage,
+  ChatMessages,
+  ChatThreadSummary,
   CheckoutReturnTo,
+  DeviceRegistration,
   HireApplicationResponse,
   HirePreview,
   Job,
@@ -30,6 +34,10 @@ import type {
   UserType,
   WorkerProfile,
 } from '@jeeker/shared';
+
+import { createChatThread, type ChatThreadState } from './chat-session';
+
+export { watchChat, type ChatThreadState } from './chat-session';
 
 // The browser's File/Blob shape, without making the shared client depend on DOM types.
 type PhotoBody = ArrayBuffer | { size?: number; arrayBuffer(): Promise<ArrayBuffer> };
@@ -140,6 +148,34 @@ export function newIdempotencyKey(): string {
     const r = Math.floor(Math.random() * 16);
     return (ch === 'x' ? r : (r % 4) + 8).toString(16);
   });
+}
+
+const devicesPath = '/v1/me/devices';
+
+async function mutateDevice<T>(
+  options: ClientOptions, method: string, path: string, idempotencyKey: string, body?: DeviceRegistration,
+) {
+  const token = await options.getToken();
+  return call<T>(options, method, path, {
+    ...(token && { Authorization: `Bearer ${token}` }),
+    'Idempotency-Key': idempotencyKey,
+  }, body);
+}
+
+export async function registerDevice(
+  options: ClientOptions, device: DeviceRegistration, idempotencyKey = newIdempotencyKey(),
+): Promise<void> {
+  await mutateDevice(options, 'PUT', devicesPath, idempotencyKey, device);
+}
+
+export async function unregisterDevice(
+  options: ClientOptions, token: string, idempotencyKey = newIdempotencyKey(),
+): Promise<void> {
+  await mutateDevice(options, 'DELETE', `${devicesPath}/${encodeURIComponent(token)}`, idempotencyKey);
+}
+
+export function sendTestPush(options: ClientOptions, idempotencyKey = newIdempotencyKey()) {
+  return mutateDevice<{ sent: number }>(options, 'POST', `${devicesPath}/test`, idempotencyKey);
 }
 
 /** POST /v1/auth/pin. Pass the same key when retrying one tap; omit it for a deliberate resend. */
@@ -695,4 +731,41 @@ export async function deleteOfferingMedia(
     `/v1/me/offerings/${encodeURIComponent(categoryId)}/media/${encodeURIComponent(mediaId)}`,
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
   );
+}
+
+export async function listThreads(options: ClientOptions): Promise<ChatThreadSummary[]> {
+  const token = await options.getToken();
+  const { threads } = await call<{ threads: ChatThreadSummary[] }>(
+    options, 'GET', '/v1/threads', token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return threads;
+}
+
+export async function listMessages(options: ClientOptions, applicationId: string, after?: string): Promise<ChatMessages> {
+  const token = await options.getToken();
+  const query = after === undefined ? '' : `?after=${encodeURIComponent(after)}`;
+  return call<ChatMessages>(options, 'GET', `/v1/threads/${encodeURIComponent(applicationId)}/messages${query}`,
+    token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+export async function sendMessage(
+  options: ClientOptions, applicationId: string, body: string, key = newIdempotencyKey(),
+): Promise<ChatMessage> {
+  const token = await options.getToken();
+  const result = await call<{ message: ChatMessage }>(
+    options, 'POST', `/v1/threads/${encodeURIComponent(applicationId)}/messages`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': key }, { body },
+  );
+  return result.message;
+}
+
+export function openChatThread(options: ClientOptions, applicationId: string, update: (state: ChatThreadState) => void) {
+  return createChatThread({
+    identify: async () => (await getMe(options)).id,
+    list: (after) => listMessages(options, applicationId, after),
+    send: (body, key) => sendMessage(options, applicationId, body, key),
+    newKey: newIdempotencyKey,
+    errorCode: (error) => error instanceof ApiError ? error.code : 'unknown',
+    update,
+  });
 }

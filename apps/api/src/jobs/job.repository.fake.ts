@@ -145,9 +145,10 @@ export class InMemoryJobRepository implements JobRepository {
     if (!job) return null;
     const offering = this.activeOffering(userId, job.category_id);
     const my_offering = offering ? offeringDetails(offering) : null;
+    const application = this.applications.find((row) => row.job_id === id && row.worker_id === userId);
     return {
       ...this.toOpenJob(job, point.now, distanceMetres(job.location, point)),
-      applied: this.hasApplication(userId, id), my_offering,
+      applied: !!application, ...(application?.id && { application_id: application.id }), my_offering,
     };
   }
 

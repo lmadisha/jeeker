@@ -133,7 +133,7 @@ Idempotency-Key: 0b9d6c1e-...
 The response is `{ job: { ...openJob, client_rating, applied, my_offering } }`. The job includes the same public fields as the list, with these detail-only additions:
 
 - `client_rating` is null until client reviews exist.
-- `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one.
+- `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one. The detail includes `application_id` when the worker has applied, so they can open the conversation.
 - `my_offering` is the worker's active offering in the job category, or null. It contains `rate_cents` (integer cents, or null when the worker has not set a rate), `currency`, `jobs_completed`, `rating_avg` (number or null) and `media`.
 
 The exact address, coordinates and client ID remain private.
@@ -469,6 +469,7 @@ remain visible to the client and are omitted from worker booking reads and lists
 | Field | Shape |
 | --- | --- |
 | `role` | `client` or `worker`, the caller's side of this booking |
+| `application_id` | Booking application ID, used to open its chat thread |
 | `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
 | `contact` | The other party's `{ first_name, phone }`, with a nullable first name, or null. |
@@ -578,6 +579,35 @@ GET /v1/bookings/e41a.../cancellation-quote
 ```
 
 The three amounts add up to the R1,150 paid: R862.50 back to the client, R250 to the worker and R37.50 to Jeeker.
+
+## Chat (FR-21)
+
+All routes check `chat.use` at level 2 and scope reads and writes to the client
+and applicant on the thread. The application ID identifies the thread.
+Responses are private (`Cache-Control: no-store`). Booking contact details
+are available through the funded booking flow.
+
+- `GET /v1/threads` returns `200 { threads: [...] }`, capped at 50, newest activity first. Each row is
+  `{ application_id, job: { id, title }, other: { id, first_name, photo_url }, last_message, writable }`.
+  The name and signed photo URL can be null. `last_message` is
+  `{ body, sender_id, created_at }` or null. The list includes threads with a
+  message and the client's pending or hired applications, so a client can
+  start a conversation. For a row without messages, activity is the application date.
+- `GET /v1/threads/{applicationId}/messages?after=...` returns
+  `200 { messages: [{ id, sender_id, body, created_at }], writable }`.
+  Pages contain up to 100 messages, oldest first. Omit `after` to start at
+  the beginning. Pass the last message ID to continue without skipping
+  messages that share a timestamp, or an ISO timestamp for strictly newer messages.
+- `POST /v1/threads/{applicationId}/messages` takes `{ "body": "..." }` and
+  requires an `Idempotency-Key`. It returns `201 { message }` with the same
+  message fields as the read. The body is trimmed plain text of 1–2,000 characters.
+  A retry with the same key and message returns the stored message.
+
+Malformed and inaccessible thread IDs return `404 not_found`. Sending to a
+rejected or withdrawn application returns `409 thread_closed`. Reusing a
+key for a different send returns `409 idempotency_conflict`. Invalid body,
+cursor or key returns `422 validation_failed`. An unavailable chat repository
+returns `503 chat_unavailable`.
 
 ## Account, AI matching and reports
 
@@ -734,12 +764,25 @@ local to each instance, as for job writes.
 | 422    | `validation_failed`      | The retry key is missing or empty, with `details.field: "idempotency_key"` |
 | 503    | `storage_unavailable`    | The API has no storage adapter configured                                  |
 
+### Push devices (FR-22)
+
+All three mutations require a bearer session and an `Idempotency-Key`. A retry with the same key and request replays the result in the same API instance. Reusing the key with different input returns `409 idempotency_conflict`.
+
+- `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction.
+- `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
+- `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds in the same API instance returns `429 too_many_requests` with `Retry-After` and `details.retry_after_seconds`.
+
+Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 permission_denied` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
+
 ## Access by endpoint
 
 Every endpoint needs exactly one permission. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller.
 
 | Endpoint                                     | User type                                                            | Minimum level    | Permission                                                                                                                            |
 | -------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
+| `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
+| `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
 | `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |
 | `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |
@@ -768,6 +811,9 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/bookings/{id}/dispute`             | Client or worker                                                     | 2 Verified       | `disputes.raise`                                                                                                                      |
 | `POST /v1/bookings/{id}/review`              | Client or worker                                                     | 2 Verified       | `reviews.create`                                                                                                                      |
 | `POST /v1/me/payout-account`                 | Worker                                                               | 2 Verified       | `payout_account.manage`                                                                                                               |
+| `GET /v1/threads` | Client or worker | 2 Verified | `chat.use` on the caller's threads |
+| `GET /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use` and thread participation |
+| `POST /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use`, thread participation and a pending or hired application |
 | `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
 | `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
 | `POST /v1/reports`                           | Client or worker                                                     | 1 Registered     | `reports.create`                                                                                                                      |

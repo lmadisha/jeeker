@@ -28,6 +28,16 @@ export const MIN_AGE_YEARS = 18;
 /** Longest first name or surname, after trimming. */
 export const MAX_NAME_LENGTH = 60;
 
+export const PUSH_TEST_COOLDOWN_SECONDS = 60;
+export const PUSH_TOKEN_MAX_LENGTH = 200;
+export const EXPO_PUSH_BATCH_SIZE = 100;
+export const EXPO_PUSH_TIMEOUT_MS = 10_000;
+
+export interface DeviceRegistration {
+  token: string;
+  platform: 'android' | 'ios';
+}
+
 export const PROFILE_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 export const PROFILE_PHOTO_READ_TTL_SECONDS = 10 * 60;
 export const PROFILE_PHOTO_MAX_SIDE = 1024;
@@ -123,3 +133,9 @@ export const MATCH_TIME_ZONE = 'Africa/Johannesburg';
 export const MATCH_NEWCOMER_WINDOW = 5;
 /** Maximum jobs in the worker recommendations feed. */
 export const RECOMMENDATIONS_LIMIT = 20;
+
+export const CHAT_POLL_SECONDS = 3;
+export const CHAT_LIST_POLL_SECONDS = 15;
+export const CHAT_MESSAGE_MAX_CHARS = 2000;
+export const CHAT_THREADS_LIMIT = 50;
+export const CHAT_MESSAGES_LIMIT = 100;

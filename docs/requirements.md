@@ -85,7 +85,7 @@ A requirement marked Must is one the core loop cannot run without.
 | FR-18 | Trust | A dispute from either side freezes the payout until an admin decides | Must |
 | FR-19 | Trust | Two-way ratings after completion, revealed to both sides together | Must |
 | FR-20 | Trust | Report and block a user | Must |
-| FR-21 | Messaging | In-app chat between client and applicant, with phone numbers hidden until hire | Must |
+| FR-21 | Messaging | In-app chat between client and applicant, with contact details available from funded bookings | Must |
 | FR-22 | Messaging | Push notifications for a new applicant, a hire, a payment and a message | Must |
 | FR-23 | Admin | Console for categories, the verification queue, disputes and suspensions | Must |
 | FR-24 | AI matching | A worker sees recommended jobs across all their categories, each with a short reason | Must |
@@ -136,7 +136,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 - [ ] The minimum age. Provisionally 18 (owner decision 2026-12-08, `MIN_AGE_YEARS`). Open until issue #57 confirms it.
 - [ ] The automatic release window. The draft policy proposes 48 hours.
 - [ ] Targets for the four success measures.
-- [ ] Exceptions to web and mobile parity (NFR-15). Queued offline actions (NFR-03), push notifications (FR-22) and camera capture for ID and job photos work differently in a browser. For each, decide whether web gets an equivalent or a stated exception.
+- [ ] Exceptions to web and mobile parity (NFR-15). Queued offline actions (NFR-03) and camera capture for ID and job photos still need a web equivalent or exception. FR-22 push is native only for this release, with the web notification list covered by #115.
 - [ ] The browser floor for web. Proposed: the latest two versions of Chrome, Safari, Edge and Firefox.
 - [ ] Which AI model provider to use, and which personal data it is allowed to see.
 - [ ] Legal review of the draft policy, worker classification, holding client money, POPIA and the AI ranking.

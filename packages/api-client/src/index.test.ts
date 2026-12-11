@@ -221,3 +221,21 @@ test('getWorkerProfile reads the profile from the worker route', async () => {
   expect(await getWorkerProfile({ baseUrl: 'http://api', getToken: () => 't', fetch }, 'w 1')).toEqual({ id: 'w 1' });
   expect(seen).toEqual({ url: 'http://api/v1/workers/w%201/profile', auth: 'Bearer t' });
 });
+
+test('device mutations use authenticated requests, replay keys and an encoded device path', async () => {
+  const { registerDevice, unregisterDevice, sendTestPush } = await import('.');
+  const { seen, fetch } = recorder(200, { sent: 1 });
+  const options = { baseUrl: 'http://api', getToken: () => 'session', fetch };
+  const device = { token: 'ExpoPushToken[device]', platform: 'android' as const };
+  await registerDevice(options, device, 'register');
+  await unregisterDevice(options, device.token, 'remove');
+  expect(await sendTestPush(options, 'test')).toEqual({ sent: 1 });
+  expect(seen).toMatchObject([
+    { method: 'PUT', url: 'http://api/v1/me/devices', body: JSON.stringify(device),
+      headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'register' } },
+    { method: 'DELETE', url: 'http://api/v1/me/devices/ExpoPushToken%5Bdevice%5D',
+      headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'remove' } },
+    { method: 'POST', url: 'http://api/v1/me/devices/test',
+      headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'test' } },
+  ]);
+});

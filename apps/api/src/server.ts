@@ -4,6 +4,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { PaymentProvider } from '@jeeker/payments';
 
 import type { AuthAdapter } from './adapters/auth';
+import type { PushAdapter } from './adapters/push';
+import { FakePushAdapter } from './adapters/push.fake';
+import type { DeviceRepository } from './devices/device.repository';
+import { createDeviceRoutes } from './devices/routes';
 import type { StorageAdapter } from './adapters/storage';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
@@ -20,6 +24,8 @@ import { PayoutDispatcher } from './payouts/dispatcher';
 import type { BookingRepository } from './bookings/booking.repository';
 import { BookingService } from './bookings/booking.service';
 import { createBookingRoutes } from './bookings/routes';
+import { createChatRoutes } from './chat/routes';
+import type { ChatRepository } from './chat/chat.repository';
 import type { SystemDb } from './db';
 import type { JobRepository } from './jobs/job.repository';
 import { JobService } from './jobs/job.service';
@@ -111,11 +117,14 @@ export interface ApiServerOptions {
   payoutListenUrl?: string;
   auth?: AuthAdapter;
   storage?: StorageAdapter;
+  devices?: DeviceRepository;
+  push?: PushAdapter;
   users?: UserRepository;
   jobs?: JobRepository;
   profiles?: ProfileRepository;
   offerings?: OfferingRepository;
   bookings?: BookingRepository;
+  chats?: ChatRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
@@ -137,11 +146,14 @@ export function createApiHandler({
   payouts = createLiveDispatcher(systemDb, paymentProvider),
   auth,
   storage,
+  devices,
+  push = new FakePushAdapter(),
   users,
   jobs,
   profiles,
   offerings,
   bookings,
+  chats,
   allowedOrigin,
   appReturnUrl,
   now,
@@ -150,6 +162,7 @@ export function createApiHandler({
   const replays: MeDeps['replays'] = new Map();
   const service = new AccountService(users, auth, now);
   const authRoutes = createAuthRoutes({ service });
+  const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const uploadPhoto = createPhotoRoute({ service, storage });
   const jobRoutes = createJobRoutes({
     accounts: service,
@@ -168,6 +181,7 @@ export function createApiHandler({
     accounts: service,
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
   });
+  const chatRoutes = createChatRoutes(service, chats, storage);
   const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
@@ -176,7 +190,7 @@ export function createApiHandler({
       response.setHeader('Vary', 'Origin');
       if (request.method === 'OPTIONS') {
         response.writeHead(204, {
-          'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
           'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
         });
         response.end();
@@ -222,6 +236,15 @@ export function createApiHandler({
       }).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not load the account.');
+      });
+      return;
+    }
+
+    const devicePath = path?.match(/^\/v1\/me\/devices(?:\/([^/]+))?$/);
+    if (devicePath) {
+      void deviceRoute(request, response, devicePath[1]).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not process the push device request.');
       });
       return;
     }
@@ -333,6 +356,19 @@ export function createApiHandler({
       void handler(request, response, completion[1]!).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not update booking completion.');
+      });
+      return;
+    }
+
+    const threadId = path?.match(/^\/v1\/threads\/([^/]+)\/messages$/)?.[1];
+    if (path === '/v1/threads' || threadId !== undefined) {
+      if (request.method !== 'GET' && !(threadId !== undefined && request.method === 'POST')) {
+        response.setHeader('Allow', threadId === undefined ? 'GET' : 'GET, POST');
+        sendError(response, 405, 'method_not_allowed', 'This method is unavailable for chat.');
+        return;
+      }
+      void chatRoutes(request, response, threadId).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the conversation.');
       });
       return;
     }

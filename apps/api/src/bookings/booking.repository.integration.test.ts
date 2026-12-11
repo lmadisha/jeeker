@@ -321,7 +321,8 @@ describe.skipIf(!url || !appUrl)(
         starts_at: rows[0]!.starts_at.toISOString(),
         area: 'Claremont',
       };
-      const { fee_cents, total_cents, ...booking } = hired.body.booking;
+      const { fee_cents, total_cents, ...hiredFields } = hired.body.booking;
+      const booking = { ...hiredFields, application_id: readApplicationId };
       const clientAmounts = { fee_cents, total_cents };
       const emptyCompletion = { marked_done_at: null, auto_release_at: null, proof_photos: [] };
       const workerDetail = { role: 'worker', other_party: { id: clientId, first_name: 'Cleo' } };

@@ -281,6 +281,9 @@ export function ApplicantsView({
                 </Body>
                 {note && <Body>{note}</Body>}
                 <Body>{t.statuses[status]}</Body>
+                <Link href={`/chats/${application_id}`} className="jk-btn" style={{
+                  ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
+                }}>{en.chat.message}</Link>
                 {!isDeck && status === 'pending' && onShortlist && (
                   <Button
                     quiet

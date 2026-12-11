@@ -10,6 +10,11 @@ import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
 import { FakeStorageAdapter } from './adapters/storage.fake';
 import { configuredStorage } from './adapters/storage.gcs';
+import { InMemoryChatRepository } from './chat/chat.repository.fake';
+import { PostgresChatRepository } from './chat/chat.repository.postgres';
+import { configuredPush } from './adapters/push.expo';
+import { PostgresDeviceRepository } from './devices/device.repository.postgres';
+import { InMemoryDeviceRepository } from './devices/device.repository.fake';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
@@ -39,6 +44,7 @@ const fakeCategories = [
   { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
 ];
 const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
+const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const appReturn = appReturnBase(process.env.APP_RETURN_URL);
@@ -55,15 +61,16 @@ const api = createApiHandler({
   payouts,
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
+  push: configuredPush(),
+  devices: db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository(),
   users: db ? new PostgresUserRepository(db) : fakeUsers,
-  jobs: db
-    ? new PostgresJobRepository(db)
-    : new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings),
+  jobs: db ? new PostgresJobRepository(db) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   profiles: db
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
   bookings: db && new PostgresBookingRepository(db),
+  chats: db ? new PostgresChatRepository(db) : new InMemoryChatRepository(fakeJobs, fakeUsers),
   paymentProvider,
   allowedOrigin: webOrigin,
   appReturnUrl: process.env.APP_RETURN_URL,

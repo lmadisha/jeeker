@@ -110,6 +110,7 @@ export function ApplicantScreen({ shortlist = false }: { shortlist?: boolean }) 
           params: { id, applicationId },
         })
       }
+      onMessage={(applicationId) => router.push({ pathname: '/chats/[applicationId]', params: { applicationId } })}
       onBack={() => router.navigate({ pathname: shortlist ? '/jobs/[id]/applicants' : '/jobs/[id]', params: { id } })}
       onOpenShortlist={() => router.push({ pathname: '/jobs/[id]/shortlist', params: { id } })}
       onProfile={(workerId) => router.push({ pathname: '/workers/[id]', params: { id: workerId } })}
@@ -124,6 +125,7 @@ function Applicants({
   onOpenShortlist,
   onBack,
   onHire,
+  onMessage,
   onProfile,
 }: {
   id: string;
@@ -132,6 +134,7 @@ function Applicants({
   onOpenShortlist(): void;
   onBack(): void;
   onHire(applicationId: string): void;
+  onMessage(applicationId: string): void;
   onProfile(workerId: string): void;
 }) {
   const { colours } = useTheme();
@@ -381,6 +384,7 @@ function Applicants({
                   </Body>
                   {note && <Body secondary={false}>{note}</Body>}
                   <Body>{t.statuses[status]}</Body>
+                  <Button quiet label={en.chat.message} onPress={() => onMessage(application_id)} />
                   {!isDeck && status === 'pending' && (
                     <Button
                       quiet

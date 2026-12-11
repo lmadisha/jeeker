@@ -12,6 +12,7 @@ COPY apps/api/tsconfig.json apps/api/
 COPY apps/api/src/ apps/api/src/
 COPY packages/shared/src/ packages/shared/src/
 COPY packages/payments/src/ packages/payments/src/
+COPY packages/i18n/src/en.json packages/i18n/src/en.json
 RUN pnpm --filter api build
 
 FROM node:22-slim AS runtime

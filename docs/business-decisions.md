@@ -15,6 +15,20 @@ applicant and undo the decision within five seconds. The app keeps the undo in m
 force-closing the mobile app during the countdown can leave the application
 pending. The existing application record carries the outcome. Worker
 notifications are tracked in #115.
+## 2026-12-11 — Mobile push provider (#114)
+
+Jeeker chose the free Expo Push Service for Android and iOS. The API calls it
+over HTTPS through an adapter, and native builds need push credentials for each
+platform. This release uses push on mobile. Web users will see their in-app
+notification list in #115. The product owner will verify delivery on a signed-in
+Android phone using the [mobile setup guide](../apps/mobile/README.md#verify-push-on-android-fr-22).
+## 2026-12-11 — Job conversations (#112)
+
+Clients and applicants can discuss a job from the moment the worker applies.
+Both can read the conversation after a rejection or withdrawal. Contact
+details remain governed by the booking funding rule. Foreground polling
+adds periodic API reads without a new service. The product owner still owns
+the choice of realtime provider and whether any staff access is warranted.
 
 ## 2026-12-11 — Offering photos and clips (#69)
 

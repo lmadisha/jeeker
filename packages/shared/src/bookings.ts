@@ -39,6 +39,7 @@ export interface BookingContact {
 
 export type Booking = BookingListItem & {
   job_id: string;
+  application_id?: string;
   expires_at: string | null;
   funded_at: string | null;
   marked_done_at: string | null;

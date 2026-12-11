@@ -24,3 +24,7 @@ test('configures native splash marks and token canvas colours for both appearanc
     expect(existsSync(new URL(`./assets/${name}`, import.meta.url))).toBe(true);
   }
 });
+
+test('includes the native notification configuration', () => {
+  expect(config.plugins).toContain('expo-notifications');
+});

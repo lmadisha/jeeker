@@ -38,10 +38,12 @@ apps/mobile/
 ├── app.config.ts                Expo configuration and native splash
 ├── app.config.test.ts           Checks native splash assets and theme configuration
 ├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
+├── PushDevices.test.tsx          Checks prompting, foreground refresh and sign-out removal
 ├── package.json
 ├── app/                         Routes. One file is one screen
 │   ├── _layout.tsx              Startup splash, theme, sign-in state, offline banner
 │   ├── index.tsx                S-01 Welcome
+│   ├── account.tsx              S-16 Account test notification
 │   ├── (auth)/
 │   │   ├── phone.tsx            S-02
 │   │   ├── pin.tsx              S-03
@@ -84,6 +86,7 @@ apps/mobile/
 │   ├── settings.tsx             S-16
 │   └── help.tsx                 S-17
 ├── src/
+│   ├── pushDevices.ts          Signed-in push registration and removal
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
 │   ├── ForYou.tsx              Worker job recommendations
 │   ├── OpenJobRow.tsx          Row shared by For you and Browse jobs
@@ -95,6 +98,8 @@ apps/mobile/
 │   ├── Applicants.tsx           Ranked applicant cards, compact list and rejection undo
 │   ├── Shortlist.tsx            Shared applicant screen in shortlist mode
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
+│   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
+│   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
@@ -168,6 +173,9 @@ apps/web/
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Ranked applicant cards, compact list and rejection undo
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
+│   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
+│   ├── useChatVisible.ts        Polling visibility and focus
+│   ├── Chats.test.tsx           Chat list and thread view tests
 │   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
@@ -199,9 +207,14 @@ What web and mobile share, and what they do not:
 | Design tokens                   | Sign-in token storage       |
 | All user-facing text            | Offline queue (mobile only) |
 
+Push storage is added by `database/migrations/20261211100000_create_device_tokens.sql`
+and covered by `database/tests/device_tokens_access.test.sql`.
+
 Offering media uses `apps/web/src/OfferingMedia.tsx` and `apps/mobile/src/OfferingMedia.tsx`. The `20261211011837_create_offering_media.sql` migration is covered by `database/tests/offering_media_access.test.sql`.
 
 Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos.test.sql`.
+
+`apps/web/src/PushDevices.test.tsx` checks the signed-in browser's push exception.
 
 ## apps/api
 
@@ -227,6 +240,11 @@ apps/api/
 │   │   ├── booking.service.ts
 │   │   ├── bookings.test.ts
 │   │   └── routes.ts
+│   ├── chat/
+│   │   ├── routes.ts / routes.test.ts
+│   │   ├── chat.repository.ts
+│   │   ├── chat.repository.postgres.ts / chat.repository.integration.test.ts
+│   │   └── chat.repository.fake.ts
 │   ├── ledger/
 │   │   ├── ledger.repository.ts  Repository contract and append validation
 │   │   ├── ledger.repository.postgres.ts
@@ -239,6 +257,14 @@ apps/api/
 │   ├── matching/
 │   │   ├── score.ts  Plain fit score and applicant ranking (FR-26), no language model
 │   │   └── score.test.ts
+│   ├── devices/                Push registration and test sends
+│   │   ├── routes.ts
+│   │   ├── notify.ts
+│   │   ├── device.repository.ts
+│   │   ├── device.repository.fake.ts
+│   │   ├── device.repository.postgres.ts
+│   │   ├── device.repository.integration.test.ts
+│   │   └── devices.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
@@ -270,7 +296,10 @@ apps/api/
 │   │   ├── storage.gcs.ts       Private Google Cloud Storage adapter
 │   │   ├── storage.fake.ts      In-memory object storage for dev and tests
 │   │   ├── storage.fake.test.ts Verifies that the fake refuses overwrites
-│   │   ├── push/                Notifications
+│   │   ├── push.ts             Push provider interface
+│   │   ├── push.fake.ts        In-memory push delivery for development and tests
+│   │   ├── push.expo.ts        Expo Push Service adapter
+│   │   ├── push.expo.test.ts   Expo ticket and batch behaviour
 │   │   ├── realtime/            Live chat delivery
 │   │   └── llm/                 The AI model
 │   └── lib/                     config.ts, logger.ts
@@ -296,6 +325,7 @@ packages/
 │   └── src/
 │       ├── undo.ts              Applicant rejection window and pure expiry rules, covered by undo.test.ts
 │       ├── calendar.ts          Pure calendar and half-hour slot helpers, with calendar.test.ts
+│       ├── chat.ts              Shared chat response types
 │       ├── ledger.ts            Shared ledger types and balance, with ledger.test.ts
 │       ├── phone.ts             S-02 countries, formatting and E.164 conversion, tested in index.test.ts
 │       ├── permissions/         matrix.ts and can.ts
@@ -305,6 +335,7 @@ packages/
 │       └── errors.ts            Error codes from docs/api.md
 ├── api-client/
 │   └── src/                     One method per endpoint, adds the token and the Idempotency-Key
+│       └── chat-session.ts / chat-session.test.ts  Shared polling, paging and send retry
 ├── design-tokens/
 │   └── src/                     tokens.ts, contrast.check.ts and contrast.test.ts
 ├── i18n/
@@ -329,7 +360,8 @@ database/                        See docs/database-structure.md
 │   ├── 20261209160507_require_ledger_for_settlement.sql  Settlement, outflow and fee checks
 │   ├── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 │   ├── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
-│   └── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
+│   ├── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
+│   └── 20261211071429_create_messages.sql  Chat rows, index and access policies
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
@@ -337,6 +369,7 @@ database/                        See docs/database-structure.md
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
+│   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql

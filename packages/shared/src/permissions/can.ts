@@ -76,8 +76,10 @@ export function can(
   user: PermissionUser,
   permission: Permission,
   record?: PermissionRecord,
-  access: 'read' | 'write' = 'write',
+  access: 'read' | 'write' | 'remove_device' = 'write',
 ): boolean {
+  // Device cleanup stays available during suspension without granting any account reads or writes.
+  if (access === 'remove_device') return permission === 'account.manage' && involves(user, record);
   if (permission === 'account.manage' && access === 'read' && user.adminLevel && involves(user, record)) return true;
   const firstPick = permission === 'roles.switch' || permission === 'account.manage';
   if (firstPick && isFirstPick(user) && involves(user, record)) return true;

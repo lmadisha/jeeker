@@ -223,6 +223,9 @@ function BookingDetail({ booking, token, onChange }: {
       <time dateTime={job.starts_at} style={text(type.bodyLg)}>{formatJobStart(job.starts_at)}</time>
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
+      {role === 'worker' && booking.application_id && <Link href={`/chats/${booking.application_id}`} className="jk-btn" style={{
+        ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
+      }}>{en.chat.message}</Link>}
       <Body>{`${t.address}: ${job.address ?? t.addressPending}`}</Body>
       {contact ? (
         <div>

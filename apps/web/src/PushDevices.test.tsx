@@ -1,0 +1,39 @@
+// @vitest-environment jsdom
+
+import { getMe } from '@jeeker/api-client';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, test, vi } from 'vitest';
+
+import SignedIn from './signin/SignedIn';
+
+vi.mock('@jeeker/api-client', () => ({ ApiError: Error, getMe: vi.fn() }));
+const { router, signOut } = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn() }, signOut: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('./session', () => ({ useSession: () => ({ signOut }) }));
+
+test('the signed-in web account leaves browser notification permissions alone', async () => {
+  const requestPermission = vi.fn();
+  vi.stubGlobal('Notification', { requestPermission });
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.mocked(getMe).mockResolvedValue({
+    id: 'user', types: ['client'], level: 1, admin_level: null, suspended: false,
+    details_complete: true, permissions: {}, first_name: 'Lebo', photo_url: null,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<SignedIn token="session" />));
+    expect(container.textContent).not.toContain('Send a test notification');
+    expect(requestPermission).not.toHaveBeenCalled();
+    const button = [...container.querySelectorAll('button')].find((item) => item.textContent === 'Sign out');
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+    expect(signOut).toHaveBeenCalledOnce();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
