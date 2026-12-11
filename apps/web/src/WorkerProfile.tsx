@@ -1,0 +1,125 @@
+'use client';
+
+import { ApiError, getWorkerProfile } from '@jeeker/api-client';
+import { space, type } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { formatMoney, type WorkerProfile } from '@jeeker/shared';
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+import { ApplicantAvatar } from './Applicants';
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, ErrorText, Screen, text, Title } from './signin/ui';
+
+const t = en.workerProfile;
+
+export type ProfileResult = WorkerProfile | string | undefined;
+
+/** Loads one worker's public profile. Shared by S-10 and W-09. */
+export function useWorkerProfile(id: string | undefined, token: string | null | undefined) {
+  const [result, setResult] = useState<WorkerProfile | string>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!token || !id) return;
+    let active = true;
+    getWorkerProfile({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
+      (profile) => {
+        if (active) setResult(profile);
+      },
+      (error: unknown) => {
+        if (active) setResult(error instanceof ApiError ? error.code : 'unknown');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [id, token, attempt]);
+  const retry = () => {
+    setResult(undefined);
+    setAttempt((previous) => previous + 1);
+  };
+  return { result: token === null ? 'unauthenticated' : result, retry };
+}
+
+export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetry?: () => void }) {
+  if (result === undefined) {
+    return (
+      <div role="status">
+        <Body>{t.loading}</Body>
+      </div>
+    );
+  }
+  if (typeof result === 'string') {
+    return (
+      <>
+        <ErrorText>
+          {result === 'not_found'
+            ? t.notFound
+            : result === 'permission_denied'
+              ? t.notAllowed
+              : errorText(result)}
+        </ErrorText>
+        {onRetry && result !== 'not_found' && result !== 'permission_denied' && (
+          <Button label={t.retry} onClick={onRetry} />
+        )}
+      </>
+    );
+  }
+  const name = result.first_name ?? t.fallbackName;
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: space[2] }}>
+        <ApplicantAvatar key={result.photo_url} photoUrl={result.photo_url} name={name} />
+        <h1 style={{ ...text(type.title2), margin: 0 }}>{name}</h1>
+      </div>
+      {result.badges.id_verified && <Body>{t.idVerified}</Body>}
+      {result.new_worker && (
+        <section>
+          <h2 style={{ ...text(type.title3), margin: 0 }}>{t.newTitle}</h2>
+          <Body>{t.newHint.replace('{name}', name)}</Body>
+        </section>
+      )}
+      {result.offerings.length === 0 && <Body>{t.noCategories}</Body>}
+      {result.offerings.map((offering) => (
+        <section key={offering.category_id} style={{ display: 'grid', gap: space[1] }}>
+          <h2 style={{ ...text(type.title3), margin: 0 }}>{offering.category_name}</h2>
+          <Body>
+            {offering.rate_cents === null
+              ? t.noRate
+              : t.rate.replace('{rate}', formatMoney(offering.rate_cents, offering.currency))}
+          </Body>
+          {!result.new_worker && (
+            <>
+              <Body>{t.jobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
+              <Body>
+                {offering.rating_avg === null
+                  ? t.newLabel
+                  : t.rating.replace('{rating}', String(offering.rating_avg))}
+              </Body>
+            </>
+          )}
+          <Body>{t.noReviews}</Body>
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** S-10: any signed-in user, public fields only. */
+export default function WorkerProfilePage() {
+  const { token } = useSession();
+  const { id } = useParams<{ id: string }>();
+  return <WorkerProfileScreen key={`${id}:${token}`} id={id} token={token} />;
+}
+
+function WorkerProfileScreen({ id, token }: { id: string; token: string | null | undefined }) {
+  const { result, retry } = useWorkerProfile(id, token);
+  return (
+    <Screen>
+      <Title>{t.title}</Title>
+      <ProfileBody result={result} onRetry={token ? retry : undefined} />
+      <Button quiet label={t.back} onClick={() => history.back()} />
+    </Screen>
+  );
+}

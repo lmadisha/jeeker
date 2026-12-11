@@ -24,6 +24,9 @@ import type { SystemDb } from './db';
 import type { JobRepository } from './jobs/job.repository';
 import { JobService } from './jobs/job.service';
 import { createJobRoutes } from './jobs/routes';
+import type { ProfileRepository } from './profiles/profile.repository';
+import { ProfileService } from './profiles/profile.service';
+import { createProfileRoutes } from './profiles/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
 import { fundFromPaymentEvent, isBookingReference } from './payments/funding.service';
 
@@ -108,6 +111,7 @@ export interface ApiServerOptions {
   storage?: StorageAdapter;
   users?: UserRepository;
   jobs?: JobRepository;
+  profiles?: ProfileRepository;
   bookings?: BookingRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
@@ -130,6 +134,7 @@ export function createApiHandler({
   storage,
   users,
   jobs,
+  profiles,
   bookings,
   allowedOrigin,
   now,
@@ -144,6 +149,11 @@ export function createApiHandler({
     jobs: new JobService(jobs),
     storage,
     now,
+  });
+  const profileRoute = createProfileRoutes({
+    accounts: service,
+    profiles: new ProfileService(profiles),
+    storage,
   });
   const bookingRoutes = createBookingRoutes({
     accounts: service,
@@ -292,6 +302,20 @@ export function createApiHandler({
       void read.catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not load bookings.');
+      });
+      return;
+    }
+
+    const workerId = path?.match(/^\/v1\/workers\/([^/]+)\/profile$/)?.[1];
+    if (workerId !== undefined) {
+      if (request.method !== 'GET') {
+        response.setHeader('Allow', 'GET');
+        sendError(response, 405, 'method_not_allowed', 'Use GET to read a profile.');
+        return;
+      }
+      void profileRoute(request, response, workerId).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not load the profile.');
       });
       return;
     }

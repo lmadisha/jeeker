@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Clients can open a worker's profile from the applicant list and see their photo, first name, ID check, categories and rates. Workers can open My profile to see the same page and what is still missing (#70).
+
 - Clients have 30 minutes to pay after hiring. If payment times out, they can return to the applicant list and hire the same worker or choose another applicant (#95).
 
 - Clients can review proof photos and confirm a job is done. If they wait, the job completes automatically after the release deadline. Workers can see the payout status in Booking detail (#99).
@@ -37,6 +39,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #70 adds `GET /v1/workers/{id}/profile` (public fields only, active offerings, signed photo link, 404 for non-workers and suspended users), `getWorkerProfile` in the API client, and S-10 and W-09 on web and mobile.
 
 - #95 sets payment deadlines from `money_config`, sends them to checkout, cancels overdue unpaid bookings through pg_cron, and blocks expired checkout and hire replays. A partial index enforces one live booking per application.
 

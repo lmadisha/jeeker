@@ -4,7 +4,7 @@ import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, type JobApplicant } from '@jeeker/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -62,6 +62,7 @@ export default function ApplicantsPage() {
         })
       }
       onBack={() => router.navigate({ pathname: '/jobs/[id]', params: { id } })}
+      onProfile={(workerId) => router.push({ pathname: '/workers/[id]', params: { id: workerId } })}
     />
   );
 }
@@ -71,11 +72,13 @@ function Applicants({
   token,
   onBack,
   onHire,
+  onProfile,
 }: {
   id: string;
   token: string | null | undefined;
   onBack(): void;
   onHire(applicationId: string): void;
+  onProfile(workerId: string): void;
 }) {
   const { colours } = useTheme();
   const [result, setResult] = useState<JobApplicant[] | string>();
@@ -146,7 +149,15 @@ function Applicants({
                     borderRadius: radius.md,
                   }}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel={en.workerProfile.viewProfile.replace(
+                      '{name}',
+                      worker.first_name ?? t.fallbackName,
+                    )}
+                    onPress={() => onProfile(worker.id)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}
+                  >
                     <ApplicantAvatar
                       key={worker.photo_url}
                       photoUrl={worker.photo_url}
@@ -155,7 +166,7 @@ function Applicants({
                     <Text accessibilityRole="header" style={{ ...heading, flexShrink: 1 }}>
                       {worker.first_name ?? t.fallbackName}
                     </Text>
-                  </View>
+                  </Pressable>
                   {worker.id_verified && <Body>{t.idVerified}</Body>}
                   {offering.rate_cents !== null && (
                     <Body>

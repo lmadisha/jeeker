@@ -57,6 +57,8 @@ apps/mobile/
 │   │   └── payments.tsx         C-10
 │   ├── browse.tsx               W-02 Browse jobs
 │   ├── browse/[id].tsx          W-04 Open job detail
+│   ├── workers/[id].tsx         S-10 Public profile
+│   ├── profile.tsx              W-09 My profile
 │   ├── browse/[id]/apply.tsx    W-05 Apply for the job
 │   ├── post-job.tsx             C-02 Post a job
 │   ├── jobs/
@@ -134,6 +136,8 @@ apps/web/
 │   ├── browse/page.tsx          W-02 Browse jobs
 │   ├── browse/[id]/page.tsx     W-04 Open job detail
 │   ├── browse/[id]/apply/page.tsx W-05 Apply for the job
+│   ├── workers/[id]/page.tsx    S-10 Public profile
+│   ├── profile/page.tsx         W-09 My profile
 │   ├── post-job/page.tsx        C-02 Post a job
 │   ├── jobs/
 │   │   ├── page.tsx             C-01 My jobs

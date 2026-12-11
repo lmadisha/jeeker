@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Added
+
+- #70 adds `GET /v1/workers/{id}/profile` (`apps/api/src/profiles/`, `packages/shared/src/profiles.ts`, `getWorkerProfile` in `packages/api-client`), S-10 at `/workers/[id]` and W-09 at `/profile` on web and mobile (`src/WorkerProfile.tsx`, `src/MyProfile.tsx`). C-04 applicant cards link to S-10, and the signed-in home links workers to W-09. Reviews stay empty until FR-19.
+
 ### Changed
 
 - #95 adds the payment deadline and pg_cron sweep in `database/migrations/20261210141938_expire_unpaid_bookings.sql`. `apps/api/src/bookings/` returns `payment_window_closed` for expired checkout. `apps/*/src/PaymentWaiting.tsx` and `Bookings.tsx` show the deadline and close checkout when time runs out.

@@ -68,6 +68,7 @@ These endpoints cover job discovery, posting and applications.
 | `POST /v1/jobs/{id}/applications`      | Worker             | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note                                                                                      | FR-08        |
 | `POST /v1/applications/{id}/withdraw`  | Worker             | Withdraws an application that has not been hired                                                                                                                                      | FR-08        |
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26)                                                                         | FR-10, FR-26 |
+| `GET /v1/workers/{id}/profile`         | Any signed-in user | Returns a worker's [public profile](#viewing-a-worker-profile) for S-10 and W-09                                                                                                      | FR-03        |
 | `POST /v1/applications/{id}/shortlist` | Client             | Adds an applicant to the shortlist or removes them. A swipe right calls this                                                                                                          | FR-10        |
 | `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
 
@@ -219,6 +220,48 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 | 405    | `method_not_allowed`                    | The request method is other than GET. The response includes `Allow: GET`                                     |
 | 500    | `internal_error`                        | The request failed unexpectedly                                                                              |
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                      |
+
+### Viewing a worker profile
+
+`GET /v1/workers/{id}/profile` serves S-10 (any user opening a worker) and W-09 (a worker opening their own profile with their own ID from `GET /v1/me`). The caller needs `profiles.view`. The API checks the session and permission first, then validates the UUID and looks up the worker.
+
+The response is `200 OK` with the worker's public fields only:
+
+```json
+{
+  "profile": {
+    "id": "8d433913-cc24-4fb7-98df-4ed8d14138c8",
+    "first_name": "Sam",
+    "photo_url": null,
+    "badges": { "id_verified": true },
+    "new_worker": true,
+    "offerings": [
+      {
+        "category_id": "0b6c1c5e-2a41-4d0e-9a0d-6a1f3f6c2c11",
+        "category_name": "Gardening",
+        "rate_cents": 15000,
+        "currency": "ZAR",
+        "jobs_completed": 0,
+        "rating_avg": null,
+        "reviews": []
+      }
+    ]
+  }
+}
+```
+
+- `offerings` holds active offerings only, ordered by `jobs_completed` descending and then category name. `rate_cents` is whole cents or null until the worker sets a rate. `new_worker` is true when no offering has `jobs_completed` above 0.
+- `reviews` is always `[]` until reviews exist (FR-19). Clients show "No reviews yet".
+- `photo_url` is a signed read URL valid for 10 minutes, null when there is no photo or signing fails. The response uses `Cache-Control: no-store`.
+- The response omits surname, phone, date of birth, base location, availability, distance, cancellations, admin level and payout data.
+
+| Status | Code                    | When                                                                                       |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------ |
+| 401    | `unauthenticated`       | The session is missing or invalid                                                          |
+| 403    | `permission_denied`     | The caller cannot view profiles (a suspended user, or a user with no type yet)             |
+| 404    | `not_found`             | The ID is malformed or unknown, the user is not a worker, or the worker is suspended       |
+| 405    | `method_not_allowed`    | The request method is other than GET. The response includes `Allow: GET`                   |
+| 503    | `profiles_unavailable`  | The profile store is unavailable                                                           |
 
 ## Hiring, payment and completion
 
@@ -619,6 +662,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/jobs/{id}/applications`            | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
 | `POST /v1/applications/{id}/withdraw`        | Worker                                                               | 2 Verified       | `applications.withdraw`                                                                                                               |
 | `GET /v1/jobs/{id}/applicants`               | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
+| `GET /v1/workers/{id}/profile`               | Any signed-in user                                                   | 1 Registered     | `profiles.view`                                                                                                                       |
 | `POST /v1/applications/{id}/shortlist`       | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
 | `POST /v1/applications/{id}/reject`          | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
 | `POST /v1/applications/{id}/hire`            | Client                                                               | 2 Verified       | `bookings.hire`                                                                                                                       |
