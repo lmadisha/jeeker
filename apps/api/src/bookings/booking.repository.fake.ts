@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { AUTO_RELEASE_HOURS, feeCents, PAYMENT_WINDOW_MINUTES, paymentWindowClosed, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem, type HireApplicationResponse } from '@jeeker/shared';
 
 import {
+  bookingPrivateDetails,
   bookingReadAmounts,
   unpaidBooking,
   type BookingRecord,
@@ -39,15 +40,15 @@ export class InMemoryBookingRepository implements BookingRepository {
       title: null, starts_at: new Date(application.startsAt).toISOString(), area: null, address: null,
     };
     const first_name = (role === 'client' ? application.workerFirstName : application.clientFirstName) ?? null;
-    return { row, role, job, first_name } as const;
+    return { row, role, job, first_name, application } as const;
   }
 
   async find(userId: string, id: string): Promise<BookingRecord | null> {
     const record = this.forUser(id, userId);
     if (!record) return null;
-    const { row: { booking, clientId, workerId }, role, job, first_name } = record;
+    const { row: { booking, clientId, workerId }, role, job, first_name, application } = record;
     const { fee_cents, total_cents, ...fields } = booking;
-    const showAddress = ['funded', 'marked_done', 'completed', 'disputed'].includes(booking.status);
+    const phone = role === 'client' ? application.workerPhone : application.clientPhone;
     return {
       clientId,
       workerId,
@@ -59,7 +60,7 @@ export class InMemoryBookingRepository implements BookingRepository {
         ...this.completion.get(id),
         proof_photos: [],
         ...bookingReadAmounts(role, fee_cents, total_cents),
-        job: { ...job, address: showAddress ? job.address : null },
+        ...bookingPrivateDetails(booking, job, first_name, phone),
         other_party: { id: role === 'client' ? workerId : clientId, first_name },
       },
     };

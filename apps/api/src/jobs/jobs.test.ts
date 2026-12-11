@@ -10,6 +10,7 @@ import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import type { StorageAdapter } from '../adapters/storage';
 import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
+import { InMemoryProfileRepository } from '../profiles/profile.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryJobRepository } from './job.repository.fake';
 import type { NewJob } from './job.repository';
@@ -32,6 +33,8 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
 
 const samPhotoPath = 'profile-photos/w1/sam.jpg';
 const secondPhotoPath = 'profile-photos/b1/second.jpg';
+const applicantPhone = '+12025550102';
+const clientPhone = '+12025550101';
 
 function setup(storage?: StorageAdapter) {
   const users = new InMemoryUserRepository([
@@ -51,14 +54,15 @@ function setup(storage?: StorageAdapter) {
   const offerings = new InMemoryOfferingRepository(categories);
   const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings);
   const server = createApiServer({
-    auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
+    auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
     users,
     jobs,
     offerings,
+    profiles: new InMemoryProfileRepository(users, offerings.offerings),
     storage,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
-  return { jobs, offerings, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
+  return { jobs, offerings, users, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
 }
 
 interface Body {
@@ -516,6 +520,35 @@ test('FR-10 lists only non-withdrawn applicants: pending, then hired, then rejec
     [samPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
     [secondPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
   ]);
+});
+
+test('FR-21 account, applicant, public profile and job reads omit the other user’s phone', async () => {
+  const env = setup();
+  open.push(env);
+  const client = await env.users.findOrCreateByPhone(clientPhone);
+  Object.assign(client, { types: ['client'], detailsComplete: true, idVerified: true });
+  const worker = await env.users.findOrCreateByPhone(applicantPhone);
+  Object.assign(worker, { types: ['worker'], detailsComplete: true, idVerified: true });
+  const job = await env.jobs.create(client.id, { ...valid, currency: 'ZAR', status: 'open' });
+  env.jobs.seedOffering(worker.id, OPEN, offeringPreview);
+  expect(await env.jobs.apply(worker.id, job.id, null)).toMatchObject({ status: 'pending' });
+
+  const applicants = await call('GET', `/v1/jobs/${job.id}/applicants`, { token: 'phoneClient' }, env);
+  expect(applicants.status).toBe(200);
+  expect(JSON.stringify(applicants.body)).not.toContain(applicantPhone);
+  expect(applicants.body.applicants).toMatchObject([{ worker: { id: worker.id } }]);
+
+  for (const [path, token, privatePhone] of [
+    ['/v1/me', 'phoneClient', applicantPhone],
+    [`/v1/workers/${worker.id}/profile`, 'phoneClient', applicantPhone],
+    [`/v1/jobs/${job.id}`, 'phoneClient', applicantPhone],
+    [`/v1/jobs/open?${point}`, 'phoneApplicant', clientPhone],
+    [`/v1/jobs/open/${job.id}?${point}`, 'phoneApplicant', clientPhone],
+  ] as const) {
+    const result = await call('GET', path, { token }, env);
+    expect(result.status, path).toBe(200);
+    expect(JSON.stringify(result.body)).not.toContain(privatePhone);
+  }
 });
 
 test('FR-26 ranks pending applicants by score, the same way on every call', async () => {

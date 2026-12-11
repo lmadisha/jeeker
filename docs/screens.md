@@ -20,7 +20,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-08 | Chats           | Every chat thread, labelled with the job it belongs to                                                                                                                                                                                                                                                                                                                 | FR-21          |
 | S-09 | Chat thread     | Messages with one person about one job. Phone numbers stay hidden until a hire is funded                                                                                                                                                                                                                                                                               | FR-21          |
 | S-10 | Public profile  | A worker as others see them: photo, badges and categories. Each category shows media, rating, jobs done and reviews                                                                                                                                                                                                                                                    | FR-03          |
-| S-11 | Booking detail | Status, job title, start, area, first name and amounts. Shows the address when the API releases it. An awaiting-payment client sees the countdown and can reopen checkout until the deadline. The assigned worker can open W-08 once the job starts. Both parties see proof after mark-done. The client can confirm and both parties can see completion. | FR-14, FR-15 |
+| S-11 | Booking detail | Status, job title, start, area, first name and amounts. Shows the address and a call link when the API releases them. An awaiting-payment client sees the countdown and can reopen checkout until the deadline. The assigned worker can open W-08 once the job starts. Both parties see proof after mark-done. The client can confirm and both parties can see completion. | FR-14, FR-15, FR-21 |
 | S-12 | Cancel booking  | Shows what cancelling now would refund and pay, then asks for confirmation                                                                                                                                                                                                                                                                                             | FR-17          |
 | S-13 | Raise a dispute | A reason and photos, with a note that the payout is frozen until an admin decides                                                                                                                                                                                                                                                                                      | FR-18          |
 | S-14 | Leave a review  | Stars and a comment, kept hidden until both sides have reviewed                                                                                                                                                                                                                                                                                                        | FR-19          |
@@ -118,7 +118,10 @@ applicant list.** S-11 hides checkout.
 
 S-11 uses `/bookings/[id]` on both platforms. Clients see price, fee and total.
 Workers see the job price. S-11 labels the other person as Client or Worker
-and labels the address, including when it is pending. The web My bookings link
+and labels the address, including when it is pending. When the API shares contact
+details, **Contact** shows the other person's first name and a phone link that opens
+the dialer. Otherwise the screen says contact details appear once the booking is
+paid. The web My bookings link
 opens `/bookings`. Mobile has a back button and keeps the stack gesture.
 For an awaiting-payment client, **Continue to payment** requests the existing
 checkout session. The button is disabled while checkout opens, and any error

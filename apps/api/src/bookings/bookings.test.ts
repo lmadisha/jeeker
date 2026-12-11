@@ -177,6 +177,8 @@ const application = {
   },
   clientFirstName: 'Cleo',
   workerFirstName: 'Wade',
+  clientPhone: '+12025550101',
+  workerPhone: '+12025550102',
 } as const;
 
 function setup(
@@ -460,6 +462,7 @@ test.each(['client', 'worker'])(
         marked_done_at: null,
         auto_release_at: null,
         proof_photos: [],
+        contact: null,
         role: token,
         job: { ...application.job, address: null },
         other_party:
@@ -484,26 +487,38 @@ test.each(['awaiting_payment', 'cancelled'] as const)(
 );
 
 test.each([
-  ['awaiting_payment', null],
-  ['cancelled', null],
-  ['refunded', null],
-  ['funded', application.job.address],
-  ['marked_done', application.job.address],
-  ['completed', application.job.address],
-  ['disputed', application.job.address],
-] as const)('restricts the address for %s bookings for both parties', async (status, address) => {
+  ['awaiting_payment', false, false],
+  ['cancelled', true, false],
+  ['refunded', true, false],
+  ['funded', false, false],
+  ['marked_done', false, false],
+  ['completed', false, false],
+  ['disputed', false, false],
+  ['funded', true, true],
+  ['marked_done', true, true],
+  ['completed', true, true],
+  ['disputed', true, true],
+] as const)('FR-21 booking detail for %s with funded timestamp %s', async (status, funded, showDetails) => {
   const { bookings, getBooking, hire } = setup();
-  const {
-    body: {
-      booking: { id },
-    },
-  } = await hire();
+  const hired = await hire();
+  expect(JSON.stringify(hired.body)).not.toContain(application.workerPhone);
+  const { id } = hired.body.booking;
   const row = bookings.bookings.get(id)!;
-  bookings.bookings.set(id, { ...row, booking: { ...row.booking, status } });
-  for (const token of ['client', 'worker']) {
+  row.booking.status = status;
+  row.booking.funded_at = funded ? '2026-12-09T12:30:00.000Z' : null;
+  for (const [token, first_name, phone, ownPhone] of [
+    ['client', application.workerFirstName, application.workerPhone, application.clientPhone],
+    ['worker', application.clientFirstName, application.clientPhone, application.workerPhone],
+  ]) {
     const result = await getBooking(id, token);
     expect(result.status).toBe(200);
-    expect(result.body.booking).toMatchObject({ status, job: { address } });
+    expect(result.body.booking).toMatchObject({
+      status,
+      job: { address: showDetails ? application.job.address : null },
+      contact: showDetails ? { first_name, phone } : null,
+    });
+    expect(JSON.stringify(result.body)).not.toContain(ownPhone);
+    if (!showDetails) expect(JSON.stringify(result.body)).not.toContain(phone);
   }
 });
 
@@ -524,7 +539,10 @@ test('FR-14 returns the current booking on repeated GETs with the same key', asy
   const updated = await getBooking(id, 'client', 'same-key');
   expect(updated.status).toBe(200);
   expect(updated.body).toEqual({
-    booking: { ...first.body.booking, status: 'funded', funded_at: fundedAt, job: application.job },
+    booking: {
+      ...first.body.booking, status: 'funded', funded_at: fundedAt, job: application.job,
+      contact: { first_name: application.workerFirstName, phone: application.workerPhone },
+    },
   });
 });
 
@@ -626,6 +644,7 @@ test('lists the caller’s bookings by job start with roles and no addresses', a
   const client = await listBookings('client');
   expect(client.status).toBe(200);
   expect(client.headers.get('cache-control')).toBe('no-store');
+  expect(JSON.stringify(client.body)).not.toContain(application.workerPhone);
   expect(client.body).toEqual({
     bookings: [
       {
@@ -650,6 +669,7 @@ test('lists the caller’s bookings by job start with roles and no addresses', a
   });
   const worker = await listWithoutProvider('worker');
   expect(worker.status).toBe(200);
+  expect(JSON.stringify(worker.body)).not.toContain(application.clientPhone);
   expect(worker.body).toEqual({
     bookings: [
       {

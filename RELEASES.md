@@ -9,6 +9,7 @@ The running developer log is `CHANGELOG.md`.
 ### What's new
 
 - Save promising applicants to a job’s shortlist. When you come back, you can hire or remove people from the saved list on web or mobile. While a change is saving, the shortlist button is temporarily unavailable (#84).
+- Once payment is confirmed, clients and workers can call each other from Booking detail (#113).
 
 - Workers can add photos and short clips to each category. Clients can view them on the worker's profile, and workers can preview them in My profile (#69).
 - Open For you to see jobs across the categories you offer, with the best matches first. On mobile, returning after you apply refreshes the list (#122).
@@ -50,6 +51,7 @@ The running developer log is `CHANGELOG.md`.
 ### Technical changes
 
 - #84 adds `POST /v1/applications/{id}/shortlist` for pending applications and includes `shortlisted` in the applicant list using the existing database column and access policies. C-04 disables navigation to C-05 until the write settles.
+- #113 shares booking contact and address through one funding check, keeps phone numbers out of booking lists and uses opaque IDs for local fake accounts. The existing database policy supports the detail read.
 
 - #69 adds an RLS-protected `offering_media` table, size and count limits, signed read URLs, and on-device photo compression and iOS clip export. Web plays clips inline and mobile opens the system player.
 - `GET /v1/recommendations/jobs` ranks up to 20 eligible jobs using the existing fit score and returns the public Browse jobs fields. The local fake uses each offering's saved travel range and available days (#122).

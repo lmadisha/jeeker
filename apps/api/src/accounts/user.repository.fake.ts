@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { UserType } from '@jeeker/shared';
 
 import type { UserAccount, UserDetails, UserRepository } from './user.repository';
@@ -6,6 +8,7 @@ import type { UserAccount, UserDetails, UserRepository } from './user.repository
 export class InMemoryUserRepository implements UserRepository {
   /** Full details are kept here so tests can check what was saved. */
   readonly details = new Map<string, UserDetails>();
+  private readonly usersByPhone = new Map<string, UserAccount>();
 
   constructor(private readonly users: UserAccount[]) {}
 
@@ -37,15 +40,20 @@ export class InMemoryUserRepository implements UserRepository {
     return true;
   }
 
-  /** The fake uses the phone as the account id. The Postgres version looks it up in users.phone. */
-  findByPhone(phone: string) {
-    return this.findById(phone);
+  private userByPhone(phone: string) {
+    // Ready-made fake auth tokens can identify a seeded account by its fixture ID.
+    return this.usersByPhone.get(phone) ?? this.users.find((user) => user.id === phone) ?? null;
+  }
+
+  async findByPhone(phone: string) {
+    return this.userByPhone(phone);
   }
 
   async findOrCreateByPhone(phone: string) {
-    let user = await this.findById(phone);
+    let user = this.userByPhone(phone);
     if (!user) {
-      user = { id: phone, types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
+      user = { id: randomUUID(), types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
+      this.usersByPhone.set(phone, user);
       this.users.push(user);
     }
     return user;

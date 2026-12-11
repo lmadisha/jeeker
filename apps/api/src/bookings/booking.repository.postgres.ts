@@ -2,6 +2,7 @@ import { feeCents, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem } f
 
 import { DbError, type Db, type Tx } from '../db';
 import {
+  bookingPrivateDetails,
   bookingReadAmounts,
   unpaidBooking,
   type BookingRecord,
@@ -28,6 +29,7 @@ type BookingListRow = Pick<Booking, 'id' | 'status' | 'currency'> & {
 type BookingRow = BookingListRow & Pick<Booking, 'job_id'> & {
   area: string | null;
   address: string | null;
+  phone: string | null;
   expires_at: Date | null;
   funded_at: Date | null;
   marked_done_at: Date | null;
@@ -70,9 +72,8 @@ export class PostgresBookingRepository implements BookingRepository {
 
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
     const { rows: [row] } = await tx.query<BookingRow>(
-      `select ${listColumns}, b.job_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area,
-              case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status,
-              case when b.status in ('funded','marked_done','completed','disputed') then j.address end as address
+      `select ${listColumns}, b.job_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area, j.address, u.phone,
+              case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status
          ${bookingSource} and b.id = $2`,
       [userId, id],
     );
@@ -83,6 +84,7 @@ export class PostgresBookingRepository implements BookingRepository {
       [id],
     );
     const item = toListItem(row, userId);
+    const funded_at = row.funded_at?.toISOString() ?? null;
     return {
       clientId: row.client_id,
       workerId: row.worker_id,
@@ -91,12 +93,15 @@ export class PostgresBookingRepository implements BookingRepository {
         ...item,
         job_id: row.job_id,
         expires_at: row.expires_at?.toISOString() ?? null,
-        funded_at: row.funded_at?.toISOString() ?? null,
+        funded_at,
         marked_done_at: row.marked_done_at?.toISOString() ?? null,
         auto_release_at: row.auto_release_at?.toISOString() ?? null,
         proof_photos: [],
         ...(row.payout_status && { payout_status: row.payout_status }),
-        job: { ...item.job, area: row.area, address: row.address },
+        ...bookingPrivateDetails(
+          { status: row.status, funded_at }, { ...item.job, area: row.area, address: row.address },
+          row.first_name, row.phone,
+        ),
         other_party: {
           ...item.other_party,
           id: item.role === 'client' ? row.worker_id : row.client_id,
