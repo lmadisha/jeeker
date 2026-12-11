@@ -101,6 +101,7 @@ apps/mobile/
 │   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Bookings.tsx             Booking detail and role-filtered list
+│   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
@@ -157,7 +158,8 @@ apps/web/
 │   ├── bookings/                S-11 to S-14, C-07, C-09, W-08
 │   │   ├── page.tsx             W-07 and C-08
 │   │   ├── [id]/page.tsx        S-11
-│   │   └── [id]/payment/page.tsx C-07 payment waiting
+│   │   ├── [id]/payment/page.tsx C-07 payment waiting
+│   │   └── [id]/cancel/page.tsx S-12 cancellation quote
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
 │   └── notifications/  settings/  help/
@@ -177,6 +179,7 @@ apps/web/
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Chats.test.tsx           Chat list and thread view tests
 │   ├── Bookings.tsx             Booking detail and role-filtered list
+│   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
@@ -410,7 +413,7 @@ A feature folder always has the same three parts: `components/`, `hooks/` and
 `api.ts`. If you know where one feature keeps something, you know where every
 feature keeps it.
 
-The shared booking contracts and status grouping live in `packages/shared/src/bookings.ts`, with state tests in `bookings.test.ts`.
+The shared booking contracts and status grouping live in `packages/shared/src/bookings.ts`, with state tests in `bookings.test.ts`. The cancellation calculation lives in `packages/shared/src/cancellation.ts`, with policy tests in `cancellation.test.ts`.
 
 The payout dispatcher lives in `apps/api/src/payouts/dispatcher.ts`. The local
 and CI database use `database/docker/Dockerfile`.

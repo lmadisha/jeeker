@@ -513,6 +513,25 @@
     "back": "Back to applicants",
     "missing": "This application is no longer available."
   },
+  "cancellationQuote": {
+    "action": "Cancel booking",
+    "title": "Cancellation quote",
+    "loading": "Loading cancellation quote…",
+    "unavailable": "Could not load the cancellation quote.",
+    "notCancellable": "This booking can no longer be cancelled. If there’s a problem after the job starts, you can raise a dispute.",
+    "yourRefund": "You get back",
+    "clientRefund": "The client gets back",
+    "workerShare": "The worker receives",
+    "yourShare": "You receive",
+    "platformShare": "Jeeker keeps",
+    "bands": {
+      "worker": "The client gets a full refund when the worker cancels.",
+      "grace": "You get a full refund within {graceMinutes} minutes of paying.",
+      "full": "You get a full refund more than {fullRefundHours} hours before the original start.",
+      "partial": "You get {partialRefundPercent}% back when you cancel more than {lateHours} hours and up to {fullRefundHours} hours before the original start.",
+      "late": "You get {lateRefundPercent}% back when you cancel {lateHours} hours or less before the original start."
+    }
+  },
   "bookings": {
     "title": "My bookings",
     "detail": "Booking detail",

@@ -134,6 +134,12 @@ function BookingDetail({ booking, token, onChange }: {
   const [checkoutError, setCheckoutError] = useState<string>();
   const paymentDeadline = booking.role === 'client' && booking.status === 'awaiting_payment' ? booking.expires_at : null;
   const paymentTime = Date.now();
+  const cancellationDeadline = booking.status === 'funded' ? booking.original_starts_at : undefined;
+  const canQuoteCancellation = cancellationDeadline !== undefined && paymentTime < Date.parse(cancellationDeadline);
+  useEffect(() => {
+    if (!canQuoteCancellation) return;
+    return watchPaymentWindow(cancellationDeadline, () => updateTime((tick) => tick + 1));
+  }, [cancellationDeadline, canQuoteCancellation]);
   const paymentClosed = booking.role === 'client' && (paymentWindowClosed(booking, paymentTime)
     || (booking.status === 'awaiting_payment' && checkoutError === 'payment_window_closed'));
   useEffect(() => {
@@ -265,6 +271,12 @@ function BookingDetail({ booking, token, onChange }: {
               onClick={() => { setConfirming(false); setReleaseError(undefined); }} />
           </>
         : <Button label={t.confirmDone} onClick={() => setConfirming(true)} />)}
+      {canQuoteCancellation && (
+        <Link className="jk-btn" href={`/bookings/${booking.id}/cancel`} style={{
+          ...text(type.button), display: 'inline-flex', alignItems: 'center',
+          minHeight: size.touchMin, color: c('link'), alignSelf: 'flex-start',
+        }}>{en.cancellationQuote.action}</Link>
+      )}
       {role === 'worker' && status === 'funded' && (started
         ? <Button label={t.markDone} onClick={() => setCompleting(true)} />
         : <Body>{t.notStarted.replace('{time}', formatJobStart(job.starts_at))}</Body>)}

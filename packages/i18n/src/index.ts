@@ -7,6 +7,13 @@ export function errorText(code: string): string {
   return (en.errors as Record<string, string>)[code] ?? en.errors.unknown;
 }
 
+export function cancellationQuoteErrorText(code: string): string {
+  if (code === 'not_cancellable') return en.cancellationQuote.notCancellable;
+  if (code === 'not_found') return en.bookings.missing;
+  if (['network_error', 'unauthenticated', 'permission_denied'].includes(code)) return errorText(code);
+  return en.cancellationQuote.unavailable;
+}
+
 export function bookingCheckoutErrorText(code: string): string {
   if (code === 'not_found') return en.bookings.missing;
   if (code === 'forbidden') return en.bookings.checkoutForbidden;

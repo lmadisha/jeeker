@@ -23,7 +23,19 @@ export interface BookingRecord {
   photos: StoredProofPhoto[];
 }
 
+export interface CancellationRecord {
+  clientId: string;
+  workerId: string;
+  status: Booking['status'];
+  fundedAt: number | null;
+  startsAt: number;
+  priceCents: number;
+  feeCents: number;
+  currency: Booking['currency'];
+}
+
 export interface BookingRepository {
+  findCancellation(userId: string, id: string): Promise<CancellationRecord | null>;
   find(userId: string, id: string): Promise<BookingRecord | null>;
   list(userId: string): Promise<BookingListItem[]>;
   markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'>;
