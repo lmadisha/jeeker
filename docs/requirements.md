@@ -136,7 +136,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 - [ ] The minimum age. Provisionally 18 (owner decision 2026-12-08, `MIN_AGE_YEARS`). Open until issue #57 confirms it.
 - [ ] The automatic release window. The draft policy proposes 48 hours.
 - [ ] Targets for the four success measures.
-- [ ] Exceptions to web and mobile parity (NFR-15). Queued offline actions (NFR-03), push notifications (FR-22) and camera capture for ID and job photos work differently in a browser. For each, decide whether web gets an equivalent or a stated exception.
+- [ ] Exceptions to web and mobile parity (NFR-15). Queued offline actions (NFR-03) and camera capture for ID and job photos still need a web equivalent or exception. FR-22 push is native only for this release, with the web notification list covered by #115.
 - [ ] The browser floor for web. Proposed: the latest two versions of Chrome, Safari, Edge and Firefox.
 - [ ] Which AI model provider to use, and which personal data it is allowed to see.
 - [ ] Legal review of the draft policy, worker classification, holding client money, POPIA and the AI ranking.

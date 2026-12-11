@@ -4,6 +4,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { PaymentProvider } from '@jeeker/payments';
 
 import type { AuthAdapter } from './adapters/auth';
+import type { PushAdapter } from './adapters/push';
+import { FakePushAdapter } from './adapters/push.fake';
+import type { DeviceRepository } from './devices/device.repository';
+import { createDeviceRoutes } from './devices/routes';
 import type { StorageAdapter } from './adapters/storage';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
@@ -111,6 +115,8 @@ export interface ApiServerOptions {
   payoutListenUrl?: string;
   auth?: AuthAdapter;
   storage?: StorageAdapter;
+  devices?: DeviceRepository;
+  push?: PushAdapter;
   users?: UserRepository;
   jobs?: JobRepository;
   profiles?: ProfileRepository;
@@ -137,6 +143,8 @@ export function createApiHandler({
   payouts = createLiveDispatcher(systemDb, paymentProvider),
   auth,
   storage,
+  devices,
+  push = new FakePushAdapter(),
   users,
   jobs,
   profiles,
@@ -150,6 +158,7 @@ export function createApiHandler({
   const replays: MeDeps['replays'] = new Map();
   const service = new AccountService(users, auth, now);
   const authRoutes = createAuthRoutes({ service });
+  const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const uploadPhoto = createPhotoRoute({ service, storage });
   const jobRoutes = createJobRoutes({
     accounts: service,
@@ -176,7 +185,7 @@ export function createApiHandler({
       response.setHeader('Vary', 'Origin');
       if (request.method === 'OPTIONS') {
         response.writeHead(204, {
-          'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
           'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
         });
         response.end();
@@ -222,6 +231,15 @@ export function createApiHandler({
       }).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not load the account.');
+      });
+      return;
+    }
+
+    const devicePath = path?.match(/^\/v1\/me\/devices(?:\/([^/]+))?$/);
+    if (devicePath) {
+      void deviceRoute(request, response, devicePath[1]).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not process the push device request.');
       });
       return;
     }

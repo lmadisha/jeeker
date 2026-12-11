@@ -44,11 +44,9 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 
 | Permission          | What it allows                               | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
 | ------------------- | -------------------------------------------- | --------- | --------- | --------- | --------- | --------- |
-| `account.manage`    | Edit own profile, profile photo and settings | Own       | Own       | Own       | Own       | Own       |
+| `account.manage`    | Edit own profile, profile photo and settings, and manage own devices | Own       | Own       | Own       | Own       | Own       |
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
-
-A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.
 | `reports.create` | Report or block a user | Yes | Yes | Yes | Yes | Yes |
 | `profiles.view` | View worker profiles | Yes | Yes | Yes | Yes | Yes |
 | `jobs.browse` | Browse open jobs | No | No | Yes | Yes | Yes |
@@ -69,6 +67,13 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 | `disputes.raise` | Raise a dispute | No | Own | No | Own | Own |
 | `reviews.create` | Review the other person | No | Own | No | Own | Own |
 | `chat.use` | Chat about an application | No | Own | No | Own | Own |
+
+A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.
+
+FR-22 uses `account.manage` to register devices and send a test push to the
+caller's devices. Its `remove_device` access lets any signed-in user, including
+a suspended user, remove their own device only. The permissions returned by
+`GET /v1/me` continue to describe ordinary account access.
 
 A worker at level 2 can be hired and can mark a job done. A real payout requires
 level 3. Until payout-account onboarding in #100, test mode uses a fixed fake

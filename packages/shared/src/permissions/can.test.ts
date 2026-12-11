@@ -206,6 +206,8 @@ describe('user with no type yet', () => {
     const s = { ...fresh, suspended: true };
     expect(can(s, 'roles.switch', { ownerId: me })).toBe(false);
     expect(can(s, 'account.manage', { ownerId: me }, 'read')).toBe(false);
+    expect(can(s, 'account.manage', { ownerId: me }, 'remove_device')).toBe(true);
+    expect(can(s, 'account.manage', { ownerId: other }, 'remove_device')).toBe(false);
   });
   test('admin-only staff accounts may not pick app types', () => {
     const staff = user({ types: [], adminLevel: 'moderator' });

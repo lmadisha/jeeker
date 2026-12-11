@@ -309,6 +309,20 @@
     "loadingSession": "Checking your sign-in",
     "postJob": "Post a job"
   },
+  "push": {
+    "testTitle": "Jeeker test notification",
+    "account": "Account",
+    "sendTest": "Send a test notification",
+    "sending": "Sending…",
+    "loading": "Loading account…",
+    "registering": "Checking this device for notifications…",
+    "accepted": "Test notification accepted for {count} device(s). Check your phone.",
+    "noneSent": "No test notification was accepted. Check that notifications are allowed on this phone and try again.",
+    "cooldown": "Wait {seconds} seconds before sending another test notification.",
+    "signingOut": "Signing out…",
+    "signOutFailed": "Could not remove this phone from notifications. Try signing out again.",
+    "back": "Back"
+  },
   "errors": {
     "validation_failed": "Check the details and try again.",
     "too_many_attempts": "Too many wrong PINs. Send a new PIN and try again.",

@@ -876,6 +876,20 @@ CREATE TABLE public.categories (
 
 
 --
+-- Name: device_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.device_tokens (
+    user_id uuid NOT NULL,
+    token text NOT NULL,
+    platform text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT device_tokens_platform_check CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text]))),
+    CONSTRAINT device_tokens_token_check CHECK (((length(token) >= 1) AND (length(token) <= 200)))
+);
+
+
+--
 -- Name: jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1101,6 +1115,14 @@ ALTER TABLE ONLY public.categories
 
 
 --
+-- Name: device_tokens device_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_tokens
+    ADD CONSTRAINT device_tokens_pkey PRIMARY KEY (user_id, token);
+
+
+--
 -- Name: jobs jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1250,6 +1272,13 @@ CREATE INDEX bookings_unpaid_expiry ON public.bookings USING btree (expires_at) 
 --
 
 CREATE INDEX bookings_worker ON public.bookings USING btree (worker_id, status);
+
+
+--
+-- Name: device_tokens_token_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX device_tokens_token_key ON public.device_tokens USING btree (token);
 
 
 --
@@ -1465,6 +1494,14 @@ ALTER TABLE ONLY public.bookings
 
 
 --
+-- Name: device_tokens device_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.device_tokens
+    ADD CONSTRAINT device_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: jobs jobs_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1651,6 +1688,50 @@ CREATE POLICY bookings_system_select ON public.bookings FOR SELECT TO jeeker_sys
 --
 
 CREATE POLICY bookings_system_update ON public.bookings FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
+-- Name: device_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.device_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: device_tokens device_tokens_api_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY device_tokens_api_delete ON public.device_tokens FOR DELETE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.actor_id = device_tokens.user_id)))));
+
+
+--
+-- Name: device_tokens device_tokens_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY device_tokens_api_insert ON public.device_tokens FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = device_tokens.user_id)))));
+
+
+--
+-- Name: device_tokens device_tokens_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY device_tokens_api_select ON public.device_tokens FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_system OR (a.actor_id = device_tokens.user_id)))));
+
+
+--
+-- Name: device_tokens device_tokens_api_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY device_tokens_api_update ON public.device_tokens FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = device_tokens.user_id))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = device_tokens.user_id)))));
 
 
 --
@@ -1896,4 +1977,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261210003224'),
     ('20261210100000'),
     ('20261210141938'),
-    ('20261211011837');
+    ('20261211011837'),
+    ('20261211100000');

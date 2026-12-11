@@ -10,6 +10,9 @@ import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
 import { FakeStorageAdapter } from './adapters/storage.fake';
 import { configuredStorage } from './adapters/storage.gcs';
+import { configuredPush } from './adapters/push.expo';
+import { PostgresDeviceRepository } from './devices/device.repository.postgres';
+import { InMemoryDeviceRepository } from './devices/device.repository.fake';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
@@ -55,6 +58,8 @@ const api = createApiHandler({
   payouts,
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
+  push: configuredPush(),
+  devices: db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository(),
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db
     ? new PostgresJobRepository(db)

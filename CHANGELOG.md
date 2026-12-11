@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #114 adds device registration, token transfer, sign-out removal and a mobile test push. The API routes and sender live in `apps/api/src/devices/`. The Expo and fake providers live in `apps/api/src/adapters/`. Mobile uses `apps/mobile/src/pushDevices.ts` and `apps/mobile/app/account.tsx`. Migration `20261211100000_create_device_tokens.sql` adds the device table and policies.
+
 - #69 adds category photos and clips to W-11, S-10 and W-09 through `apps/*/src/OfferingMedia.tsx`. Upload and removal live in `apps/api/src/offerings/`, with signed URLs on both reads. `database/migrations/20261211011837_create_offering_media.sql` adds the table and RLS, covered by `database/tests/offering_media_access.test.sql`.
 
 - #70 adds `GET /v1/workers/{id}/profile` (`apps/api/src/profiles/`, `packages/shared/src/profiles.ts`, `getWorkerProfile` in `packages/api-client`), S-10 at `/workers/[id]` and W-09 at `/profile` on web and mobile (`src/WorkerProfile.tsx`, `src/MyProfile.tsx`). C-04 applicant cards link to S-10, and the signed-in home links workers to W-09. Reviews stay empty until FR-19.

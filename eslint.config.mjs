@@ -62,8 +62,16 @@ const boundaries = Object.entries(allowedImports).map(([directory, allowed]) => 
           zones: [
             {
               target: directory,
-              from: directory === 'apps/api' ? forbidden : [...forbidden, 'database'],
+              from: directory === 'apps/api'
+                ? forbidden.filter((workspace) => workspace !== 'packages/i18n')
+                : [...forbidden, 'database'],
             },
+            // The API reads localized push copy from the bundled catalog.
+            ...(directory === 'apps/api' ? [{
+              target: directory,
+              from: 'packages/i18n',
+              except: ['./src/en.json'],
+            }] : []),
           ],
         },
       ],

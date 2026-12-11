@@ -719,12 +719,25 @@ local to each instance, as for job writes.
 | 422    | `validation_failed`      | The retry key is missing or empty, with `details.field: "idempotency_key"` |
 | 503    | `storage_unavailable`    | The API has no storage adapter configured                                  |
 
+### Push devices (FR-22)
+
+All three mutations require a bearer session and an `Idempotency-Key`. A retry with the same key and request replays the result in the same API instance. Reusing the key with different input returns `409 idempotency_conflict`.
+
+- `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction.
+- `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
+- `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds in the same API instance returns `429 too_many_requests` with `Retry-After` and `details.retry_after_seconds`.
+
+Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 permission_denied` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
+
 ## Access by endpoint
 
 Every endpoint needs exactly one permission. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller.
 
 | Endpoint                                     | User type                                                            | Minimum level    | Permission                                                                                                                            |
 | -------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
+| `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
+| `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
 | `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |
 | `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |

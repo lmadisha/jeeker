@@ -34,6 +34,7 @@ database/
 │   ├── 20261209111028_add_ledger_entry_limits.sql
 │   ├── 20261209134128_let_system_fill_jobs.sql
 │   ├── 20261209160507_require_ledger_for_settlement.sql
+│   ├── 20261211100000_create_device_tokens.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -47,6 +48,7 @@ database/
 │   ├── users_access.test.sql
 │   ├── offerings_access.test.sql
 │   ├── offering_media_access.test.sql
+│   ├── device_tokens_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
 │   ├── booking_expiry.test.sql
@@ -273,7 +275,7 @@ access policies. Later migrations add tables as their features need them.
 | 3     | `add_core_access_policies`            | 0      | Runtime grants, core RLS and ledger mutation guards                                        |
 | 4     | `seed_launch_categories`              | 2      | The launch categories                                                                      |
 | 5     | `create_offering_media`                  | 5      | `offering_media`                                                                           |
-| 6     | `create_messages_and_device_tokens`   | 6      | `messages`, `device_tokens`                                                                |
+| 6     | `create_messages`, `create_device_tokens` | 6 | `messages`, `device_tokens`, one migration each (#112, #114) |
 | 7     | `create_reviews_and_disputes`         | 7      | `reviews`, `disputes`                                                                      |
 | 8     | `create_id_verifications`             | 8      | `id_verifications`                                                                         |
 | 9     | `create_certificates`                 | 8      | `category_requirements` when certificates need it, and `certificates`                      |

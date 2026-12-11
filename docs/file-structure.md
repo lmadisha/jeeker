@@ -38,10 +38,12 @@ apps/mobile/
 ├── app.config.ts                Expo configuration and native splash
 ├── app.config.test.ts           Checks native splash assets and theme configuration
 ├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
+├── PushDevices.test.tsx          Checks prompting, foreground refresh and sign-out removal
 ├── package.json
 ├── app/                         Routes. One file is one screen
 │   ├── _layout.tsx              Startup splash, theme, sign-in state, offline banner
 │   ├── index.tsx                S-01 Welcome
+│   ├── account.tsx              S-16 Account test notification
 │   ├── (auth)/
 │   │   ├── phone.tsx            S-02
 │   │   ├── pin.tsx              S-03
@@ -84,6 +86,7 @@ apps/mobile/
 │   ├── settings.tsx             S-16
 │   └── help.tsx                 S-17
 ├── src/
+│   ├── pushDevices.ts          Signed-in push registration and removal
 │   ├── StartupScreen.tsx        Animated mark during the native startup handoff
 │   ├── ForYou.tsx              Worker job recommendations
 │   ├── OpenJobRow.tsx          Row shared by For you and Browse jobs
@@ -195,9 +198,14 @@ What web and mobile share, and what they do not:
 | Design tokens                   | Sign-in token storage       |
 | All user-facing text            | Offline queue (mobile only) |
 
+Push storage is added by `database/migrations/20261211100000_create_device_tokens.sql`
+and covered by `database/tests/device_tokens_access.test.sql`.
+
 Offering media uses `apps/web/src/OfferingMedia.tsx` and `apps/mobile/src/OfferingMedia.tsx`. The `20261211011837_create_offering_media.sql` migration is covered by `database/tests/offering_media_access.test.sql`.
 
 Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos.test.sql`.
+
+`apps/web/src/PushDevices.test.tsx` checks the signed-in browser's push exception.
 
 ## apps/api
 
@@ -235,6 +243,14 @@ apps/api/
 │   ├── matching/
 │   │   ├── score.ts  Plain fit score and applicant ranking (FR-26), no language model
 │   │   └── score.test.ts
+│   ├── devices/                Push registration and test sends
+│   │   ├── routes.ts
+│   │   ├── notify.ts
+│   │   ├── device.repository.ts
+│   │   ├── device.repository.fake.ts
+│   │   ├── device.repository.postgres.ts
+│   │   ├── device.repository.integration.test.ts
+│   │   └── devices.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
@@ -266,7 +282,10 @@ apps/api/
 │   │   ├── storage.gcs.ts       Private Google Cloud Storage adapter
 │   │   ├── storage.fake.ts      In-memory object storage for dev and tests
 │   │   ├── storage.fake.test.ts Verifies that the fake refuses overwrites
-│   │   ├── push/                Notifications
+│   │   ├── push.ts             Push provider interface
+│   │   ├── push.fake.ts        In-memory push delivery for development and tests
+│   │   ├── push.expo.ts        Expo Push Service adapter
+│   │   ├── push.expo.test.ts   Expo ticket and batch behaviour
 │   │   ├── realtime/            Live chat delivery
 │   │   └── llm/                 The AI model
 │   └── lib/                     config.ts, logger.ts

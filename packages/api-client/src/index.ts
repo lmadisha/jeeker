@@ -8,6 +8,7 @@ import type {
   BookingProofPhoto,
   Category,
   CheckoutReturnTo,
+  DeviceRegistration,
   HireApplicationResponse,
   HirePreview,
   Job,
@@ -140,6 +141,34 @@ export function newIdempotencyKey(): string {
     const r = Math.floor(Math.random() * 16);
     return (ch === 'x' ? r : (r % 4) + 8).toString(16);
   });
+}
+
+const devicesPath = '/v1/me/devices';
+
+async function mutateDevice<T>(
+  options: ClientOptions, method: string, path: string, idempotencyKey: string, body?: DeviceRegistration,
+) {
+  const token = await options.getToken();
+  return call<T>(options, method, path, {
+    ...(token && { Authorization: `Bearer ${token}` }),
+    'Idempotency-Key': idempotencyKey,
+  }, body);
+}
+
+export async function registerDevice(
+  options: ClientOptions, device: DeviceRegistration, idempotencyKey = newIdempotencyKey(),
+): Promise<void> {
+  await mutateDevice(options, 'PUT', devicesPath, idempotencyKey, device);
+}
+
+export async function unregisterDevice(
+  options: ClientOptions, token: string, idempotencyKey = newIdempotencyKey(),
+): Promise<void> {
+  await mutateDevice(options, 'DELETE', `${devicesPath}/${encodeURIComponent(token)}`, idempotencyKey);
+}
+
+export function sendTestPush(options: ClientOptions, idempotencyKey = newIdempotencyKey()) {
+  return mutateDevice<{ sent: number }>(options, 'POST', `${devicesPath}/test`, idempotencyKey);
 }
 
 /** POST /v1/auth/pin. Pass the same key when retrying one tap; omit it for a deliberate resend. */
