@@ -7,6 +7,7 @@ import type { UserRepository } from '../accounts/user.repository';
 import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
 import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, ShortlistResult } from './job.repository';
+import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 function publicJob(row: SavedJob): Job {
   const job: Job & Partial<Pick<SavedJob, 'client_id' | 'accepting_applications'>> = { ...row };
@@ -53,6 +54,7 @@ export class InMemoryJobRepository implements JobRepository {
     private readonly now = Date.now,
     private readonly users?: Pick<UserRepository, 'findById'>,
     private readonly offerings: ScoredOffering[] = [],
+    private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
   ) {}
 
   /** `facts` overrides the scoring defaults: next door, any day, no cancellations. */
@@ -165,6 +167,9 @@ export class InMemoryJobRepository implements JobRepository {
     };
     const saved = { ...application, worker_id: userId, offering_id: offering.id };
     this.applications.push(saved);
+    this.notifications?.add({
+      userId: job.client_id, kind: 'application', path: `/jobs/${jobId}/applicants`, params: { job_title: job.title },
+    });
     return application;
   }
 

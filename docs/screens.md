@@ -118,7 +118,7 @@ The features are the same. These are the places where the way of doing it change
 | S-06, W-08, W-11, W-12 | Take a photo with the camera       | Upload a file, or use the camera where the browser allows it    |
 | W-02                   | Location from the phone            | Browser location, with a typed area as the fallback             |
 | C-07                   | Provider checkout inside the app   | Provider checkout in the browser                                |
-| S-07                   | Push notifications                 | Open decision: web push, or email and the in-app list           |
+| S-07                   | Push notifications                 | Decided in #115: web uses the in-app list, no web push          |
 
 C-07 uses `/bookings/[id]/payment` on both platforms. Web returns there from
 provider checkout. Mobile opens checkout in an in-app browser that closes itself when the

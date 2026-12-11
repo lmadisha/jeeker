@@ -21,7 +21,9 @@ import type {
   JobInput,
   JobSummary,
   JobUpdate,
+  MarkNotificationsRead,
   MeResponse,
+  NotificationsPage,
   Offering,
   OfferingInput,
   OfferingMedia,
@@ -741,6 +743,20 @@ export async function sendMessage(
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': key }, { body },
   );
   return result.message;
+}
+
+export async function listNotifications(options: ClientOptions, before?: string): Promise<NotificationsPage> {
+  const token = await options.getToken();
+  const query = before === undefined ? '' : `?before=${encodeURIComponent(before)}`;
+  return call<NotificationsPage>(options, 'GET', `/v1/notifications${query}`, token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+export async function markNotificationsRead(
+  options: ClientOptions, input: MarkNotificationsRead, idempotencyKey = newIdempotencyKey(),
+): Promise<void> {
+  const token = await options.getToken();
+  await call(options, 'POST', '/v1/notifications/read',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey }, input);
 }
 
 export function openChatThread(options: ClientOptions, applicationId: string, update: (state: ChatThreadState) => void) {

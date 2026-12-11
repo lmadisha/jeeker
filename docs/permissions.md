@@ -75,6 +75,10 @@ caller's devices. Its `remove_device` access lets any signed-in user, including
 a suspended user, remove their own device only. The permissions returned by
 `GET /v1/me` continue to describe ordinary account access.
 
+S-07 (#115) also uses `account.manage` on the caller's own account: reading the
+notification list is read access, so a suspended user can still read it, and
+marking notifications read is a write. No new permission was added.
+
 A worker at level 2 can be hired and can mark a job done. A real payout requires
 level 3. Until payout-account onboarding in #100, test mode uses a fixed fake
 destination. The booking client must pass `bookings.confirm` and own the

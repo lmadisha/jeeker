@@ -82,7 +82,7 @@ apps/mobile/
 │   ├── offerings/               W-10 to W-12
 │   ├── earnings/                W-13 and W-14
 │   ├── chats/                   S-08 and S-09
-│   ├── notifications.tsx        S-07
+│   ├── notifications/           S-07
 │   ├── settings.tsx             S-16
 │   └── help.tsx                 S-17
 ├── src/
@@ -209,6 +209,13 @@ What web and mobile share, and what they do not:
 
 Push storage is added by `database/migrations/20261211100000_create_device_tokens.sql`
 and covered by `database/tests/device_tokens_access.test.sql`.
+
+Notifications are added by `database/migrations/20261211120000_create_notifications.sql`
+and covered by `database/tests/notifications_access.test.sql`. The API lives in
+`apps/api/src/notifications/` (routes, repositories, tests). S-07 and the bell are
+`apps/web/src/Notifications.tsx` and `apps/mobile/src/Notifications.tsx`, with routes
+at `apps/*/app/notifications/`. Mobile opens a tapped push from
+`apps/mobile/src/usePushNavigation.ts`.
 
 Offering media uses `apps/web/src/OfferingMedia.tsx` and `apps/mobile/src/OfferingMedia.tsx`. The `20261211011837_create_offering_media.sql` migration is covered by `database/tests/offering_media_access.test.sql`.
 

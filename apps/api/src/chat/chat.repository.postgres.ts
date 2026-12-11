@@ -2,6 +2,8 @@ import { CHAT_MESSAGES_LIMIT, CHAT_THREADS_LIMIT, type ChatMessage } from '@jeek
 
 import type { Db } from '../db';
 import { isJobId } from '../jobs/job.input';
+import { insertNotice } from '../notifications/notification.repository.postgres';
+import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
 import { chatMessageId, type ChatRepository, type ThreadRow } from './chat.repository';
 
 // Retain Postgres timestamp precision. UUID cursors also use the ID as a tie-breaker.
@@ -9,7 +11,7 @@ const isoTime = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY
 const messageColumns = `id, sender_id, body, ${isoTime('created_at')} as created_at`;
 
 export class PostgresChatRepository implements ChatRepository {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly db: Db, private readonly onNotice?: NoticeSink) {}
 
   findParty(userId: string, applicationId: string) {
     return this.db.asUser(userId, async (tx) => {
@@ -68,13 +70,14 @@ export class PostgresChatRepository implements ChatRepository {
 
   sendMessage(userId: string, applicationId: string, body: string, key: string) {
     const id = chatMessageId(userId, key);
-    return this.db.asUser(userId, async (tx) => {
+    const notices: Notice[] = [];
+    const sent = this.db.asUser(userId, async (tx) => {
       // Serialize sends per thread so a later cursor cannot overtake an uncommitted message.
       await tx.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [applicationId]);
       // Keep status changes from racing a send between its writable check and INSERT.
       await tx.query('select id from public.applications where id = $1 for share', [applicationId]);
-      const { rows: [thread] } = await tx.query<{ writable: boolean }>(
-        'select writable from public.chat_thread($1)', [applicationId],
+      const { rows: [thread] } = await tx.query<{ writable: boolean; other_id: string; title: string }>(
+        'select writable, other_id, title from public.chat_thread($1)', [applicationId],
       );
       if (!thread) return 'not_found' as const;
       const replay = async () => {
@@ -96,7 +99,19 @@ export class PostgresChatRepository implements ChatRepository {
          ))) on conflict (id) do nothing returning ${messageColumns}`,
         [id, applicationId, userId, body],
       );
+      if (message) {
+        // Same transaction as the message. The unique index keeps one unread notification per thread.
+        const notice: Notice = {
+          userId: thread.other_id, kind: 'message', path: `/chats/${applicationId}`,
+          params: { job_title: thread.title }, preview: body,
+        };
+        if (await insertNotice(tx, notice)) notices.push(notice);
+      }
       return message ?? await replay() ?? 'idempotency_conflict' as const;
+    });
+    return sent.then((result) => {
+      emitNotices(this.onNotice, notices);
+      return result;
     });
   }
 }

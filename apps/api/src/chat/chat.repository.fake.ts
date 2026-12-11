@@ -4,6 +4,7 @@ import type { UserRepository } from '../accounts/user.repository';
 import type { InMemoryJobRepository } from '../jobs/job.repository.fake';
 import { isJobId } from '../jobs/job.input';
 import { chatMessageId, type ChatRepository, type ThreadRow } from './chat.repository';
+import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 export class InMemoryChatRepository implements ChatRepository {
   private readonly messages = new Map<string, ChatMessage[]>();
@@ -12,6 +13,7 @@ export class InMemoryChatRepository implements ChatRepository {
   constructor(
     private readonly jobs: Pick<InMemoryJobRepository, 'jobs' | 'applications'>,
     private readonly users: Pick<UserRepository, 'findById'>,
+    private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
   ) {}
 
   private thread(userId: string, applicationId: string) {
@@ -86,6 +88,10 @@ export class InMemoryChatRepository implements ChatRepository {
     messages.push(message);
     this.messages.set(applicationId, messages);
     this.sent.set(id, { applicationId, message });
+    this.notifications?.add({
+      userId: thread.otherId, kind: 'message', path: `/chats/${applicationId}`,
+      params: { job_title: thread.job.title }, preview: body,
+    });
     return message;
   }
 }

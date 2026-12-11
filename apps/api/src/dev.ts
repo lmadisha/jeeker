@@ -13,6 +13,10 @@ import { configuredStorage } from './adapters/storage.gcs';
 import { InMemoryChatRepository } from './chat/chat.repository.fake';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
 import { configuredPush } from './adapters/push.expo';
+import { FakePushAdapter } from './adapters/push.fake';
+import { createNoticePush } from './notifications/notification.repository';
+import { InMemoryNotificationRepository } from './notifications/notification.repository.fake';
+import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
@@ -44,7 +48,11 @@ const fakeCategories = [
   { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
 ];
 const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
-const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings);
+const push = configuredPush() ?? new FakePushAdapter();
+const devices = db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository();
+const onNotice = createNoticePush(devices, push);
+const fakeNotifications = new InMemoryNotificationRepository(onNotice);
+const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings, fakeNotifications);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const appReturn = appReturnBase(process.env.APP_RETURN_URL);
@@ -61,16 +69,17 @@ const api = createApiHandler({
   payouts,
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
-  push: configuredPush(),
-  devices: db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository(),
+  push,
+  devices,
+  notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
-  jobs: db ? new PostgresJobRepository(db) : fakeJobs,
+  jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   profiles: db
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
-  bookings: db && new PostgresBookingRepository(db),
-  chats: db ? new PostgresChatRepository(db) : new InMemoryChatRepository(fakeJobs, fakeUsers),
+  bookings: db && new PostgresBookingRepository(db, onNotice),
+  chats: db ? new PostgresChatRepository(db, onNotice) : new InMemoryChatRepository(fakeJobs, fakeUsers, fakeNotifications),
   paymentProvider,
   allowedOrigin: webOrigin,
   appReturnUrl: process.env.APP_RETURN_URL,

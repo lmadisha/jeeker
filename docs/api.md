@@ -768,6 +768,15 @@ All three mutations require a bearer session and an `Idempotency-Key`. A retry w
 
 Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 permission_denied` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
 
+### Notifications (FR-22)
+
+Both routes need a bearer session, check `account.manage` on the caller's own account and return private responses (`Cache-Control: no-store`). A user sees and marks only their own notifications.
+
+- `GET /v1/notifications?before=<cursor>` returns `200 { notifications: [{ id, kind, path, params, read_at, created_at }], unread, next_cursor }`, newest first, 30 per page. `kind` is `application`, `hire`, `payment` or `message`. `path` is the app route a tap opens: `/jobs/{id}/applicants`, `/bookings/{id}` or `/chats/{applicationId}`. `params.job_title` fills the text. `unread` counts every unread notification, not just the page. `next_cursor` is null on the last page. Pass it back as `before`. A malformed cursor returns `422 validation_failed`.
+- `POST /v1/notifications/read` takes `{ "ids": [...] }` (1 to 100 IDs) or `{ "all": true }`, requires an `Idempotency-Key` and returns `204`. IDs that are not the caller's are ignored. Marking again is harmless. A suspended caller can read the list but gets `403 permission_denied` on this write.
+
+Events write the notification in their own transaction, then send a push to the user's devices after commit. A failed push never fails the event. The push carries `data.path`. A new application tells the job's client, a hire tells the worker, a payment confirmed from the verified provider message tells both, and a chat message tells the other party. An unread chat notification suppresses another one for the same thread. An unavailable repository returns `503 notifications_unavailable`.
+
 ## Access by endpoint
 
 Every endpoint needs exactly one permission. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller.
@@ -777,6 +786,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
 | `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
+| `GET /v1/notifications` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-account read access |
+| `POST /v1/notifications/read` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
 | `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |
 | `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |

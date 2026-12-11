@@ -61,3 +61,9 @@ export function bookingConfirmErrorText(code: string) {
   if (['network_error', 'unauthenticated', 'permission_denied'].includes(code)) return errorText(code);
   return en.bookings.confirmFailed;
 }
+
+/** Title and body of a notification (S-07). `params.job_title` fills {job}. */
+export function notificationText(kind: 'application' | 'hire' | 'payment' | 'message', params: { job_title?: string } = {}) {
+  const { title, body } = en.notifications[kind];
+  return { title, body: body.replace('{job}', params.job_title || en.notifications.fallbackJob) };
+}

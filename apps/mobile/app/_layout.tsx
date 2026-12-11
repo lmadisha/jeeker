@@ -3,18 +3,25 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { SessionProvider } from '../src/session';
+import { SessionProvider, useSession } from '../src/session';
+import { usePushNavigation } from '../src/usePushNavigation';
 import StartupScreen from '../src/StartupScreen';
 
 void SplashScreen.preventAutoHideAsync();
 
 const fill = { flex: 1 };
 
+function PushNavigation() {
+  usePushNavigation(!!useSession().token);
+  return null;
+}
+
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
 
   return (
     <SessionProvider>
+      <PushNavigation />
       <View style={fill} onLayout={SplashScreen.hide}>
         <Stack
           screenOptions={{ headerShown: false }}

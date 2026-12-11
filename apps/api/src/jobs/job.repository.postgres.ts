@@ -1,6 +1,8 @@
 import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { DbError, type Db } from '../db';
+import { insertNotice } from '../notifications/notification.repository.postgres';
+import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
 import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, ShortlistResult } from './job.repository';
 
 interface JobRow {
@@ -76,7 +78,7 @@ const activeOffering = `from public.offerings where worker_id = $1 and category_
 const categoryColumns = 'id, name, needs_review';
 
 export class PostgresJobRepository implements JobRepository {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly db: Db, private readonly onNotice?: NoticeSink) {}
 
   /** categories has no row-level security, only a select grant. asUser keeps one code path. */
   listCategories(userId: string) {
@@ -202,12 +204,13 @@ export class PostgresJobRepository implements JobRepository {
   }
 
   async apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult> {
+    const notices: Notice[] = [];
     try {
-      return await this.db.asUser(userId, async (tx): Promise<ApplyResult> => {
+      const result = await this.db.asUser(userId, async (tx): Promise<ApplyResult> => {
         const { rows: [job] } = await tx.query<{
-          client_id: string; category_id: string; status: Job['status']; started: boolean; accepting_applications: boolean;
+          client_id: string; category_id: string; title: string; status: Job['status']; started: boolean; accepting_applications: boolean;
         }>(
-          `select client_id, category_id, status, starts_at <= now() as started, accepting_applications
+          `select client_id, category_id, title, status, starts_at <= now() as started, accepting_applications
            from public.jobs where id = $1`, [jobId],
         );
         if (!job || job.client_id === userId) return 'not_found';
@@ -226,8 +229,15 @@ export class PostgresJobRepository implements JobRepository {
            values ($1, $2, $3, $4)
            returning id, job_id, status, note, created_at`, [jobId, userId, offering.id, note],
         );
+        // Same transaction as the application: the client is told only about an application that was saved.
+        const notice: Notice = {
+          userId: job.client_id, kind: 'application', path: `/jobs/${jobId.toLowerCase()}/applicants`, params: { job_title: job.title },
+        };
+        if (await insertNotice(tx, notice)) notices.push(notice);
         return { ...application!, created_at: application!.created_at.toISOString() };
       });
+      emitNotices(this.onNotice, notices);
+      return result;
     } catch (error) {
       // asUser rolls back the failed insert before mapping the concurrent duplicate.
       if (error instanceof DbError && error.code === '23505') return 'already_applied';

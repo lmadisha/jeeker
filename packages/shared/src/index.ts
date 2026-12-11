@@ -17,3 +17,4 @@ export * from './ledger';
 export * from './bookings';
 export * from './profiles';
 export * from './chat';
+export * from './notifications';

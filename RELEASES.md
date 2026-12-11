@@ -9,6 +9,8 @@ The running developer log is `CHANGELOG.md`.
 ### What's new
 
 - Open Account on your phone to send yourself a test notification. Jeeker removes that phone from your account's notifications when you sign out (#114).
+- You are told when someone applies for your job, when you are hired, when a payment is confirmed and when you get a message. Open Notifications from the bell to see them, and tap one to go straight to the right screen. On your phone you also get a push (#115).
+
 - Clients and applicants can exchange messages about a job on web and mobile. Open Messages to see your conversations by job (#112).
 
 - Save promising applicants to a job’s shortlist. When you come back, you can hire or remove people from the saved list on web or mobile. While a change is saving, the shortlist button is temporarily unavailable (#84).
@@ -54,6 +56,8 @@ The running developer log is `CHANGELOG.md`.
 ### Technical changes
 
 - #114 adds the push device API, optional Expo delivery, one-minute per-instance test cooldown and `device_tokens` migration with row-level security. See [Android setup and verification](apps/mobile/README.md#verify-push-on-android-fr-22).
+- #115 adds the `notifications` table with row-level security (own rows only, a counterparty-only insert policy and a system insert for the payment webhook), `GET /v1/notifications`, `POST /v1/notifications/read`, one unread chat notification per thread, and S-07 with a polled bell on web and mobile. Mobile opens `data.path` from a tapped push, including cold start.
+
 - #112 adds application-scoped chat endpoints, a row-protected `messages` table and foreground polling. Retrying a send with the same key returns the same stored message.
 
 - #84 adds `POST /v1/applications/{id}/shortlist` for pending applications and includes `shortlisted` in the applicant list using the existing database column and access policies. C-04 disables navigation to C-05 until the write settles.
