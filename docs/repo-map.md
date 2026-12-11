@@ -75,6 +75,12 @@ The API image recipe is in `apps/api/Dockerfile` and builds from the repository
 root. The runtime stage copies the single esbuild bundle. See the
 [API README](../apps/api/README.md) for the local build and smoke test.
 
+S-08 and S-09 use `apps/{web,mobile}/app/chats/` and each app's
+`src/Chats.tsx`, `src/ChatThread.tsx` and `src/useChatVisible.ts`.
+`apps/api/src/chat/` owns party-scoped reads and sends with Postgres and
+in-memory repositories. `packages/shared/src/chat.ts` defines the contracts.
+`packages/api-client/src/chat-session.ts` shares polling and optimistic sends.
+
 ## Where does it go?
 
 | You are adding                                   | It goes in                                                                                                                                                                                       | Also update                                                                                                                                 |

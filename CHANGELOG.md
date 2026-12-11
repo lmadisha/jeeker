@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #112 adds job-labelled Messages and Conversation screens on web and mobile (`apps/*/app/chats/`, `Chats.tsx`, `ChatThread.tsx`). The chat API in `apps/api/src/chat/` and the shared API client handle private message reads, polling and retry-safe sends. `20261211071429_create_messages.sql` adds message storage and RLS with `messages_access.test.sql` coverage.
+
 - #84 adds the saved applicant shortlist to C-04 and C-05 on web and mobile (`apps/*/src/Applicants.tsx`, `Shortlist.tsx`). `apps/api/src/jobs/` adds the shortlist mutation and returns the stored flag in applicant cards. The shared client exposes `setShortlisted`.
 - #113 adds funded counterparty contact details to booking detail in `apps/api/src/bookings/`, the shared API contract in `packages/shared/src/bookings.ts`, and S-11 in `apps/*/src/Bookings.tsx`.
 

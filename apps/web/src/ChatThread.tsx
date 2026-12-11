@@ -1,0 +1,107 @@
+'use client';
+
+import { openChatThread, watchChat, type ChatThreadState } from '@jeeker/api-client';
+import { radius, size, space, type } from '@jeeker/design-tokens';
+import { en, errorText } from '@jeeker/i18n';
+import { CHAT_MESSAGE_MAX_CHARS, CHAT_POLL_SECONDS, formatJobStart } from '@jeeker/shared';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
+import { useChatVisible } from './useChatVisible';
+
+const t = en.chat;
+
+export function ChatThreadView({ me, messages, writable, pending, error, value, onValue, onSend, onRetrySend, onRetry }: ChatThreadState & {
+  value: string;
+  onValue?: (value: string) => void;
+  onSend?: () => void;
+  onRetrySend?: () => void;
+  onRetry?: () => void;
+}) {
+  const list = useRef<HTMLOListElement>(null);
+  const nearEnd = useRef(true);
+  useEffect(() => {
+    if (nearEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [messages, pending]);
+  const tooLong = [...value.trim()].length > CHAT_MESSAGE_MAX_CHARS;
+  const bubble = (own: boolean) => ({
+    alignSelf: own ? 'flex-end' : 'flex-start',
+    maxWidth: '85%', padding: space[3], borderRadius: radius.md,
+    backgroundColor: c(own ? 'selected' : 'surface'),
+    overflowWrap: 'anywhere' as const, whiteSpace: 'pre-wrap' as const,
+  });
+
+  return (
+    <Screen>
+      <Link href="/chats" className="jk-btn" style={{ ...text(type.button), minHeight: size.touchMin, lineHeight: `${size.touchMin}px`, color: c('link'), alignSelf: 'flex-start' }}>
+        {t.messages}
+      </Link>
+      <Title>{t.conversation}</Title>
+      {!messages && !error && <div role="status"><Body>{t.loading}</Body></div>}
+      {error && <>
+        <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>
+        {onRetry && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
+      </>}
+      {messages?.length === 0 && !pending && <Body>{t.emptyThread}</Body>}
+      {(!!messages?.length || pending) && (
+        <ol ref={list} role="log" aria-label={t.messages} onScroll={({ currentTarget }) => {
+          nearEnd.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight <= size.touchMin;
+        }} style={{ listStyle: 'none', margin: 0, padding: 0, overflowY: 'auto', maxHeight: '50dvh', display: 'flex', flexDirection: 'column', gap: space[2] }}>
+          {messages?.map((message) => (
+            <li key={message.id} style={bubble(message.sender_id === me)}>
+              <Body>{message.body}</Body>
+              <time dateTime={message.created_at} style={{ ...text(type.caption), color: c('textSecondary') }}>
+                {formatJobStart(message.created_at)}
+              </time>
+            </li>
+          ))}
+          {pending && <li style={bubble(true)}>
+            <Body>{pending.body}</Body>
+            {pending.error ? <>
+              <ErrorText>{pending.error === 'network_error' ? errorText(pending.error) : t.sendFailed}</ErrorText>
+              {writable && <Button quiet label={t.retrySend} onClick={onRetrySend} />}
+            </> : <Body>{t.sending}</Body>}
+          </li>}
+        </ol>
+      )}
+      {writable === false && <div role="status"><Body>{t.closed}</Body></div>}
+      {writable && <form onSubmit={(event) => {
+        event.preventDefault();
+        nearEnd.current = true;
+        onSend?.();
+      }} style={{ display: 'grid', gap: space[2] }}>
+        <TextArea label={t.composer} value={value} onChange={(event) => onValue?.(event.target.value)} error={tooLong} />
+        {tooLong && <ErrorText>{t.tooLong.replace('{max}', String(CHAT_MESSAGE_MAX_CHARS))}</ErrorText>}
+        <Button submit label={t.send} disabled={!value.trim() || !!pending || tooLong} />
+      </form>}
+    </Screen>
+  );
+}
+
+export default function ChatThread() {
+  const { token } = useSession();
+  const { applicationId } = useParams<{ applicationId: string }>();
+  return <Thread key={`${applicationId}:${token}`} applicationId={applicationId} token={token} />;
+}
+
+function Thread({ applicationId, token }: { applicationId: string; token: string | null | undefined }) {
+  const visible = useChatVisible();
+  const [state, setState] = useState<ChatThreadState>({});
+  const [value, setValue] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [thread] = useState(() => openChatThread({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, applicationId, setState));
+
+  useEffect(() => {
+    if (visible && token) return watchChat(thread.refresh, CHAT_POLL_SECONDS);
+  }, [visible, token, thread, attempt]);
+
+  return <ChatThreadView {...state} value={value} onValue={setValue}
+    error={token === null ? 'unauthenticated' : state.error}
+    onSend={() => { if (thread.send(value)) setValue(''); }}
+    onRetrySend={thread.retry}
+    onRetry={token ? () => setAttempt((n) => n + 1) : undefined} />;
+}

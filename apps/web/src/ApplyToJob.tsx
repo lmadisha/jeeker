@@ -16,7 +16,8 @@ import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './sig
 const t = en.browseJobs;
 
 type State =
-  | { kind: 'loading' | 'locationError' | 'notFound' | 'sent' | 'alreadyApplied' }
+  | { kind: 'loading' | 'locationError' | 'notFound' | 'alreadyApplied' }
+  | { kind: 'sent'; applicationId: string }
   | { kind: 'error' | 'blocked'; code: string }
   | { kind: 'ready'; job: OpenJobDetail; firstName: string | null; sending?: boolean; failed?: boolean };
 
@@ -38,6 +39,7 @@ export function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
   const ready = state.kind === 'ready' ? state : null;
   const job = ready?.job;
   const offering = job?.my_offering;
+  const applicationId = state.kind === 'sent' ? state.applicationId : job?.application_id;
   const back = state.kind === 'sent' || state.kind === 'notFound';
   return (
     <Screen>
@@ -64,6 +66,9 @@ export function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
       {state.kind === 'sent' && <div role="status"><Body>{t.applicationSent}</Body></div>}
       {state.kind === 'notFound' && <div role="status"><Body>{t.notOpen}</Body></div>}
       {(state.kind === 'alreadyApplied' || job?.applied) && <div role="status"><Body>{errorText('already_applied')}</Body></div>}
+      {applicationId && <Link href={`/chats/${applicationId}`} className="jk-btn" style={{
+        ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
+      }}>{en.chat.message}</Link>}
       {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
       {state.kind === 'blocked' && <ErrorText>{applyErrors[state.code]}</ErrorText>}
       {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
@@ -114,8 +119,8 @@ function Application({ id, token }: { id: string; token: string | null | undefin
     inFlight.current = true;
     setState({ ...state, sending: true });
     try {
-      await applyToJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, { note }, key);
-      setState({ kind: 'sent' });
+      const application = await applyToJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, { note }, key);
+      setState({ kind: 'sent', applicationId: application.id });
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 'unknown';
       if (code === 'not_found') setState({ kind: 'notFound' });

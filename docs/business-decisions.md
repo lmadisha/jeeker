@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-11 — Job conversations (#112)
+
+Clients and applicants can discuss a job from the moment the worker applies.
+Both can read the conversation after a rejection or withdrawal. Contact
+details remain governed by the booking funding rule. Foreground polling
+adds periodic API reads without a new service. The product owner still owns
+the choice of realtime provider and whether any staff access is warranted.
+
 ## 2026-12-11 — Offering photos and clips (#69)
 
 Workers can show examples of their work on each category of their profile.

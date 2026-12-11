@@ -95,6 +95,8 @@ apps/mobile/
 │   ├── Applicants.tsx           Compact applicant cards and list states
 │   ├── Shortlist.tsx            Shared applicant screen in shortlist mode
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
+│   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
+│   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
@@ -168,6 +170,9 @@ apps/web/
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Compact applicant cards and list states
 │   ├── ConfirmHire.tsx          Price preview and checkout handoff
+│   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
+│   ├── useChatVisible.ts        Polling visibility and focus
+│   ├── Chats.test.tsx           Chat list and thread view tests
 │   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
@@ -227,6 +232,11 @@ apps/api/
 │   │   ├── booking.service.ts
 │   │   ├── bookings.test.ts
 │   │   └── routes.ts
+│   ├── chat/
+│   │   ├── routes.ts / routes.test.ts
+│   │   ├── chat.repository.ts
+│   │   ├── chat.repository.postgres.ts / chat.repository.integration.test.ts
+│   │   └── chat.repository.fake.ts
 │   ├── ledger/
 │   │   ├── ledger.repository.ts  Repository contract and append validation
 │   │   ├── ledger.repository.postgres.ts
@@ -295,6 +305,7 @@ packages/
 ├── shared/
 │   └── src/
 │       ├── calendar.ts          Pure calendar and half-hour slot helpers, with calendar.test.ts
+│       ├── chat.ts              Shared chat response types
 │       ├── ledger.ts            Shared ledger types and balance, with ledger.test.ts
 │       ├── phone.ts             S-02 countries, formatting and E.164 conversion, tested in index.test.ts
 │       ├── permissions/         matrix.ts and can.ts
@@ -304,6 +315,7 @@ packages/
 │       └── errors.ts            Error codes from docs/api.md
 ├── api-client/
 │   └── src/                     One method per endpoint, adds the token and the Idempotency-Key
+│       └── chat-session.ts / chat-session.test.ts  Shared polling, paging and send retry
 ├── design-tokens/
 │   └── src/                     tokens.ts, contrast.check.ts and contrast.test.ts
 ├── i18n/
@@ -328,7 +340,8 @@ database/                        See docs/database-structure.md
 │   ├── 20261209160507_require_ledger_for_settlement.sql  Settlement, outflow and fee checks
 │   ├── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 │   ├── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
-│   └── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
+│   ├── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
+│   └── 20261211071429_create_messages.sql  Chat rows, index and access policies
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
@@ -336,6 +349,7 @@ database/                        See docs/database-structure.md
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
+│   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql

@@ -28,9 +28,10 @@ test('disables Send when the worker has no active offering', () => {
   expect(html).toMatch(/<button[^>]* disabled[^>]*>Send application/);
 });
 
-test('shows a confirmation and browse link after sending', () => {
-  const html = render({ kind: 'sent' });
+test('shows a confirmation and chat and browse links after sending', () => {
+  const html = render({ kind: 'sent', applicationId: 'application' });
   expect(html).toContain('Application sent');
+  expect(html).toContain('href="/chats/application"');
   expect(html).toContain('href="/browse"');
   expect(html).not.toContain('Send application');
 });

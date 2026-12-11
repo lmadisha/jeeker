@@ -1,5 +1,6 @@
 import { createDb, createSystemDb } from './db';
 import { configuredStorage } from './adapters/storage.gcs';
+import { PostgresChatRepository } from './chat/chat.repository.postgres';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
@@ -26,4 +27,5 @@ export default createApiHandler({
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),
   bookings: db && new PostgresBookingRepository(db),
+  chats: db && new PostgresChatRepository(db),
 });
