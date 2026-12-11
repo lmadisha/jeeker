@@ -9,6 +9,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ### Added
 
 - #114 adds device registration, token transfer, sign-out removal and a mobile test push. The API routes and sender live in `apps/api/src/devices/`. The Expo and fake providers live in `apps/api/src/adapters/`. Mobile uses `apps/mobile/src/pushDevices.ts` and `apps/mobile/app/account.tsx`. Migration `20261211100000_create_device_tokens.sql` adds the device table and policies.
+- #84 adds the saved applicant shortlist to C-04 and C-05 on web and mobile (`apps/*/src/Applicants.tsx`, `Shortlist.tsx`). `apps/api/src/jobs/` adds the shortlist mutation and returns the stored flag in applicant cards. The shared client exposes `setShortlisted`.
+- #113 adds funded counterparty contact details to booking detail in `apps/api/src/bookings/`, the shared API contract in `packages/shared/src/bookings.ts`, and S-11 in `apps/*/src/Bookings.tsx`.
 
 - #69 adds category photos and clips to W-11, S-10 and W-09 through `apps/*/src/OfferingMedia.tsx`. Upload and removal live in `apps/api/src/offerings/`, with signed URLs on both reads. `database/migrations/20261211011837_create_offering_media.sql` adds the table and RLS, covered by `database/tests/offering_media_access.test.sql`.
 
@@ -27,6 +29,9 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - #102 shows the automatic release countdown to the worker as well as the client on S-11 (`apps/web/src/Bookings.tsx`, `apps/mobile/src/Bookings.tsx`). `database/tests/booking_release.test.sql` proves the sweep leaves overdue disputed and cancelled bookings untouched. FR-16 runs through pg_cron from #99, so `POST /v1/tasks/auto-release` is not built.
 
 ### Fixed
+
+- #84 disables C-04 shortlist navigation in `apps/*/src/Applicants.tsx` while a shortlist write is pending.
+- #113 uses opaque account IDs for local fake sign-in in `apps/api/src/accounts/user.repository.fake.ts` so applicant IDs cannot expose phone numbers.
 
 - #122 refreshes For you when it regains focus in `apps/mobile/src/ForYou.tsx`. The recommendation fake in `apps/api/src/jobs/job.repository.fake.ts` uses saved offering distance and days.
 - #70 keeps mobile profile prompts and edit actions reachable by scrolling (`apps/mobile/src/MyProfile.tsx`, `WorkerProfile.tsx`) and shares saved offerings with the local profile fake (`apps/api/src/dev.ts`, `profiles/profile.repository.fake.ts`).

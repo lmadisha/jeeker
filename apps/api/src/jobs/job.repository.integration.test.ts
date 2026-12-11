@@ -226,7 +226,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     const [card] = await repo.applicants(owner, saved.id);
     const { match, ...rest } = card!;
     expect(rest).toEqual({
-      application_id: result.id, status: 'pending', note: 'I can help.', applied_at: result.created_at,
+      application_id: result.id, status: 'pending', shortlisted: false, note: 'I can help.', applied_at: result.created_at,
       worker: { id: worker, first_name: 'Sam', id_verified: false, photo_path: photoPath }, offering: preview,
     });
     // The offering sits at (-33, 18) and the job at (-33.92, 18.42): about 110 km apart.
@@ -246,6 +246,25 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     ));
     expect(stored.rows).toEqual([{ worker_id: worker, offering_id: offering!.id, status: 'pending' }]);
     expect(await repo.findOpen(worker, saved.id, point)).toMatchObject({ applied: true, my_offering: preview });
+  });
+
+  jobTest('stores the shortlist for the owning client and refuses another client under RLS', async ({
+    fixture: { newClient, categories, repo, apply, db },
+  }) => {
+    const owner = await newClient();
+    const other = await newClient();
+    const { plain } = await categories(owner);
+    const saved = await repo.create(owner, job(plain.id));
+    const { id } = await apply(saved.id, plain.id);
+    expect(await repo.findApplicationOwner(owner, id)).toEqual({ client_id: owner });
+    expect(await repo.findApplicationOwner(other, id)).toBeNull();
+    expect(await repo.setShortlisted(owner, id, true)).toEqual({ id, shortlisted: true });
+    expect(await repo.setShortlisted(other, id, false)).toBe('not_found');
+    expect(await repo.applicants(owner, saved.id)).toMatchObject([{ application_id: id, shortlisted: true }]);
+    expect(await repo.setShortlisted(owner, id, false)).toEqual({ id, shortlisted: false });
+    expect(await repo.applicants(owner, saved.id)).toMatchObject([{ shortlisted: false }]);
+    await db.asUser(owner, (tx) => tx.query("update applications set status = 'rejected' where id = $1", [id]));
+    expect(await repo.setShortlisted(owner, id, true)).toBe('application_not_pending');
   });
 
   jobTest('refuses applications without an offering or when the job is paused, past or closed', async ({

@@ -10,6 +10,7 @@ import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import type { StorageAdapter } from '../adapters/storage';
 import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
+import { InMemoryProfileRepository } from '../profiles/profile.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryJobRepository } from './job.repository.fake';
 import type { NewJob } from './job.repository';
@@ -32,6 +33,8 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
 
 const samPhotoPath = 'profile-photos/w1/sam.jpg';
 const secondPhotoPath = 'profile-photos/b1/second.jpg';
+const applicantPhone = '+12025550102';
+const clientPhone = '+12025550101';
 
 function setup(storage?: StorageAdapter) {
   const users = new InMemoryUserRepository([
@@ -51,14 +54,15 @@ function setup(storage?: StorageAdapter) {
   const offerings = new InMemoryOfferingRepository(categories);
   const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings);
   const server = createApiServer({
-    auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
+    auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
     users,
     jobs,
     offerings,
+    profiles: new InMemoryProfileRepository(users, offerings.offerings),
     storage,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
-  return { jobs, offerings, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
+  return { jobs, offerings, users, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
 }
 
 interface Body {
@@ -505,17 +509,46 @@ test('FR-10 lists only non-withdrawn applicants: pending, then hired, then rejec
   expect(result.status).toBe(200);
   expect(result.headers.get('cache-control')).toBe('no-store');
   expect(result.body).toEqual({ applicants: [
-    { application_id: laterId, status: 'pending', note: 'I can help.', applied_at: newer,
+    { application_id: laterId, shortlisted: false, status: 'pending', note: 'I can help.', applied_at: newer,
       worker: { id: 'w1', first_name: 'Sam', id_verified: true, photo_url: signedUrl }, offering: offeringPreview },
-    { application_id: oldestId, status: 'hired', note: null, applied_at: older,
+    { application_id: oldestId, shortlisted: false, status: 'hired', note: null, applied_at: older,
       worker: { id: 'b1', first_name: null, id_verified: true, photo_url: null }, offering: offeringPreview },
-    { application_id: earlierId, status: 'rejected', note: null, applied_at: newer,
+    { application_id: earlierId, shortlisted: false, status: 'rejected', note: null, applied_at: newer,
       worker: { id: 'w2', first_name: null, id_verified: false, photo_url: null }, offering: noRate },
   ] });
   expect(sign.mock.calls).toEqual([
     [samPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
     [secondPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
   ]);
+});
+
+test('FR-21 account, applicant, public profile and job reads omit the other user’s phone', async () => {
+  const env = setup();
+  open.push(env);
+  const client = await env.users.findOrCreateByPhone(clientPhone);
+  Object.assign(client, { types: ['client'], detailsComplete: true, idVerified: true });
+  const worker = await env.users.findOrCreateByPhone(applicantPhone);
+  Object.assign(worker, { types: ['worker'], detailsComplete: true, idVerified: true });
+  const job = await env.jobs.create(client.id, { ...valid, currency: 'ZAR', status: 'open' });
+  env.jobs.seedOffering(worker.id, OPEN, offeringPreview);
+  expect(await env.jobs.apply(worker.id, job.id, null)).toMatchObject({ status: 'pending' });
+
+  const applicants = await call('GET', `/v1/jobs/${job.id}/applicants`, { token: 'phoneClient' }, env);
+  expect(applicants.status).toBe(200);
+  expect(JSON.stringify(applicants.body)).not.toContain(applicantPhone);
+  expect(applicants.body.applicants).toMatchObject([{ worker: { id: worker.id } }]);
+
+  for (const [path, token, privatePhone] of [
+    ['/v1/me', 'phoneClient', applicantPhone],
+    [`/v1/workers/${worker.id}/profile`, 'phoneClient', applicantPhone],
+    [`/v1/jobs/${job.id}`, 'phoneClient', applicantPhone],
+    [`/v1/jobs/open?${point}`, 'phoneApplicant', clientPhone],
+    [`/v1/jobs/open/${job.id}?${point}`, 'phoneApplicant', clientPhone],
+  ] as const) {
+    const result = await call('GET', path, { token }, env);
+    expect(result.status, path).toBe(200);
+    expect(JSON.stringify(result.body)).not.toContain(privatePhone);
+  }
 });
 
 test('FR-26 ranks pending applicants by score, the same way on every call', async () => {
@@ -816,4 +849,59 @@ test('recommendations return jobs_unavailable when the repository cannot read jo
   const { status, body } = await call('GET', recommendations, { token: 'worker' }, env);
   expect(status).toBe(503);
   expect(body.error.code).toBe('jobs_unavailable');
+});
+
+async function shortlistFixture() {
+  const { env, job, apply, seedOffering } = await applicationFixture();
+  seedOffering();
+  const { body } = await apply();
+  const id = (body.application as { id: string }).id;
+  const write = (body: unknown, key?: string, token = 'client', target = id) =>
+    call('POST', `/v1/applications/${target}/shortlist`, { token, body, key }, env);
+  const read = () => call('GET', `/v1/jobs/${job.id}/applicants`, { token: 'client' }, env);
+  return { env, id, write, read };
+}
+
+test('shortlist sets and clears the persisted flag, with safe retry', async () => {
+  const { id, write, read } = await shortlistFixture();
+  expect((await read()).body.applicants).toMatchObject([{ shortlisted: false }]);
+  const add = { shortlisted: true };
+  const saved = await write(add, 'add');
+  expect(saved.status).toBe(200);
+  expect(saved.body).toEqual({ application: { id, shortlisted: true } });
+  expect((await write(add, 'same-value')).status).toBe(200);
+  expect((await read()).body.applicants).toMatchObject([{ shortlisted: true }]);
+  expect((await write({ shortlisted: false }, 'add')).body.error.code).toBe('idempotency_conflict');
+  const removed = await write({ shortlisted: false }, 'remove');
+  expect(removed.body).toEqual({ application: { id, shortlisted: false } });
+  expect((await write(add, 'add')).headers.get('idempotency-replayed')).toBe('true');
+  expect((await read()).body.applicants).toMatchObject([{ shortlisted: false }]);
+});
+
+test('shortlist hides missing and cross-client applications and checks verification', async () => {
+  const { id, write } = await shortlistFixture();
+  for (const [target, token] of [[id, 'other'], ['bad-id', 'client'], [OPEN, 'client']]) {
+    const result = await write({ shortlisted: true }, 'key', token, target);
+    expect(result.status).toBe(404);
+    expect(result.body.error.code).toBe('not_found');
+  }
+  expect((await write({ shortlisted: true }, 'denied', 'unverified')).status).toBe(403);
+});
+
+test('shortlist requires a key and exactly one boolean field', async () => {
+  const { write } = await shortlistFixture();
+  expect((await write({ shortlisted: true })).body.error.details.field).toBe('idempotency_key');
+  for (const body of [{}, [], { shortlisted: 'true' }, { shortlisted: true, status: 'pending' }]) {
+    const result = await write(body, 'key');
+    expect(result.status).toBe(422);
+    expect(result.body.error.code).toBe('validation_failed');
+  }
+});
+
+test.each(['hired', 'rejected', 'withdrawn'] as const)('shortlist refuses a %s application', async (status) => {
+  const { env, id, write } = await shortlistFixture();
+  env.jobs.applications.find((row) => row.id === id)!.status = status;
+  const result = await write({ shortlisted: true }, 'key');
+  expect(result.status).toBe(409);
+  expect(result.body.error.code).toBe('application_not_pending');
 });

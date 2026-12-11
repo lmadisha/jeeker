@@ -1,5 +1,7 @@
 // Constants that rules and screens share (AGENTS.md rule 8). Change a value here only.
 
+import type { BookingStatus } from './bookings';
+
 /** Digits in a one-time sign-in PIN. */
 export const PIN_LENGTH = 6;
 
@@ -56,6 +58,9 @@ export const AUTO_RELEASE_HOURS = 48;
 export const PAYOUT_SWEEP_SECONDS = 60;
 export const PAYOUT_MAX_ATTEMPTS = 8;
 export const PROOF_PHOTO_MAX_COUNT = 5;
+
+/** Booking statuses that share contact and address when a funding timestamp exists. */
+export const BOOKING_PRIVATE_DETAIL_STATUSES: readonly BookingStatus[] = ['funded', 'marked_done', 'completed', 'disputed'];
 
 export const PAYMENT_WAIT = { pollMs: 3000, timeoutMs: 300000 } as const;
 

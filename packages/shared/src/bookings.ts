@@ -32,6 +32,11 @@ export interface BookingProofPhoto {
   url: string;
 }
 
+export interface BookingContact {
+  first_name: string | null;
+  phone: string;
+}
+
 export type Booking = BookingListItem & {
   job_id: string;
   expires_at: string | null;
@@ -42,6 +47,7 @@ export type Booking = BookingListItem & {
   payout_status?: 'pending' | 'sent' | 'failed';
   job: BookingListItem['job'] & { area: JobDetail['area']; address: string | null };
   other_party: BookingListItem['other_party'] & { id: string };
+  contact: BookingContact | null;
 };
 
 export interface BookingDetailResponse {
@@ -62,7 +68,7 @@ export type CheckoutReturnTo = 'app' | 'web';
 
 /** The 201 body of POST /v1/applications/{id}/hire. */
 export interface HireApplicationResponse extends BookingCheckoutResponse {
-  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos'> & {
+  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos' | 'contact'> & {
     fee_cents: number;
     total_cents: number;
     status: 'awaiting_payment'; expires_at: string; funded_at: null;

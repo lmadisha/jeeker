@@ -340,6 +340,7 @@
     "unauthenticated": "Sign in to continue.",
     "already_applied": "Already applied",
     "applications_closed": "Applications for this job are closed.",
+    "application_not_pending": "This application is no longer pending. Refresh the list to see its current status.",
     "offering_missing": "Add this job type to your profile first.",
     "job_not_open": "This job can no longer be changed.",
     "not_found": "Job not found.",
@@ -447,6 +448,19 @@
     "retry": "Try again",
     "back": "Back to job details"
   },
+  "shortlist": {
+    "title": "Shortlist",
+    "count": "Shortlist ({count})",
+    "add": "Shortlist",
+    "onShortlist": "On shortlist ✓ Remove",
+    "remove": "Remove",
+    "loading": "Loading shortlist",
+    "saving": "Updating shortlist…",
+    "empty": "No shortlisted applicants yet",
+    "emptyHint": "Choose Shortlist on a pending applicant to save them here.",
+    "back": "Back to applicants",
+    "missing": "This application is no longer available."
+  },
   "bookings": {
     "title": "My bookings",
     "detail": "Booking detail",
@@ -457,6 +471,10 @@
     "checkoutUnavailable": "Checkout is temporarily unavailable. Try again later.",
     "address": "Address",
     "addressPending": "Shown once payment is confirmed",
+    "contact": "Contact",
+    "contactName": "Contact: {name}",
+    "contactPending": "Contact details appear once the booking is paid.",
+    "contactCallError": "Could not open the phone app.",
     "jobUnavailable": "Job details unavailable",
     "loading": "Loading bookings…",
     "loadingDetail": "Loading booking…",
