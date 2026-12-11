@@ -331,6 +331,11 @@
     "not_found": "Job not found.",
     "jobs_unavailable": "Jobs are not available right now. Try again later."
   },
+  "forYou": {
+    "title": "For you",
+    "empty": "No jobs match your categories yet",
+    "addCategory": "Add a category"
+  },
   "browseJobs": {
     "title": "Browse jobs",
     "locating": "Getting your location",

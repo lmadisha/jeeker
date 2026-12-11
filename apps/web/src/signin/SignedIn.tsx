@@ -43,6 +43,7 @@ export default function SignedIn({ token }: { token: string }) {
       {error ? <Button label={en.signIn.verify} onClick={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
       {isClient && !error && <Button label={en.signIn.postJob} onClick={() => router.push('/post-job')} />}
       {isClient && !error && <Button label={en.myJobs.title} onClick={() => router.push('/jobs')} />}
+      {isWorker && !error && <Button label={en.forYou.title} onClick={() => router.push('/for-you')} />}
       {isWorker && !error && <Button label={en.browseJobs.title} onClick={() => router.push('/browse')} />}
       {isWorker && !error && <Button label={en.myProfile.title} onClick={() => router.push('/profile')} />}
       {isWorker && !error && <Button label={en.offerings.title} onClick={() => router.push('/offerings')} />}

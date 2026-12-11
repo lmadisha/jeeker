@@ -24,6 +24,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #122 refreshes For you when it regains focus in `apps/mobile/src/ForYou.tsx`. The recommendation fake in `apps/api/src/jobs/job.repository.fake.ts` uses saved offering distance and days.
 - #70 keeps mobile profile prompts and edit actions reachable by scrolling (`apps/mobile/src/MyProfile.tsx`, `WorkerProfile.tsx`) and shares saved offerings with the local profile fake (`apps/api/src/dev.ts`, `profiles/profile.repository.fake.ts`).
 - #70 review fixes account lookup retries in both `MyProfile.tsx` screens and refreshes the mobile profile on focus in `apps/mobile/src/WorkerProfile.tsx`.
 - #95 review lets clients rehire the same pending application after expiry and blocks stale hire replays in `apps/api/src/bookings/`. The expiry migration preserves booking history and the checkout deadline is passed to `packages/payments`.
@@ -39,6 +40,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 - `docs/business-decisions.md`: narrative entry for the walk-through evidence rule (#195).
 
 ### Added
+
+- #122 adds rule-based job recommendations to `apps/api/src/jobs/` and `packages/api-client/src/index.ts`. `apps/*/src/ForYou.tsx` shows the results on web and mobile using shared Browse jobs rows.
 
 - #99 adds C-09 to web and mobile `Bookings.tsx`, the confirmed-booking route in `apps/api/src/bookings/`, and the dispatcher in `apps/api/src/payouts/`. The payout migration adds atomic settlement, the outbox and pg_cron scheduling. `database/docker/Dockerfile`, Compose and CI use the same database image.
 

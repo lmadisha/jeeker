@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { URGENT_WINDOW_MS, WEEK_DAYS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
+import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 function publicJob(row: SavedJob): Job {
   const job: Job & Partial<Pick<SavedJob, 'client_id' | 'accepting_applications'>> = { ...row };
@@ -16,7 +17,7 @@ function publicJob(row: SavedJob): Job {
 
 type SavedJob = Job & { client_id: string; accepting_applications: boolean };
 /** `facts` overrides the scoring defaults in tests: next door, any day, no cancellations. */
-type ScoredOffering = SavedOffering & { facts?: Partial<MatchInput> };
+type ScoredOffering = SavedOffering & { facts?: Partial<MatchInput>; nextDoor?: boolean };
 
 type SavedApplication = Pick<JobApplication, 'job_id' | 'status'> & { worker_id: string }
   & Partial<Pick<JobApplication, 'id' | 'note' | 'created_at'> & { offering_id: string }>;
@@ -54,14 +55,16 @@ export class InMemoryJobRepository implements JobRepository {
     private readonly offerings: ScoredOffering[] = [],
   ) {}
 
-  seedOffering(workerId: string, categoryId: string, offering: MyOffering, isActive = true, facts: Partial<MatchInput> = {}) {
+  /** `facts` overrides the scoring defaults: next door, any day, no cancellations. */
+  seedOffering(workerId: string, categoryId: string, offering: MyOffering, isActive = true, facts: Partial<MatchInput> = {}, baseLocation?: Job['location']) {
     this.offerings.push({
       ...offering,
       id: randomUUID(),
       worker_id: workerId,
       category_id: categoryId,
       category_name: this.categories.find((category) => category.id === categoryId)?.name ?? '',
-      base_location: { lat: 0, lng: 0 },
+      base_location: baseLocation ?? { lat: 0, lng: 0 },
+      nextDoor: !baseLocation,
       max_distance_km: 25,
       availability: { days: [] },
       is_active: isActive,
@@ -111,6 +114,30 @@ export class InMemoryJobRepository implements JobRepository {
       .filter((job) => !cursor || compare(job, cursor) > 0)
       .sort(compare)
       .slice(0, limit);
+  }
+
+  async listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]> {
+    const candidates: JobRecommendationCandidate[] = [];
+    for (const job of this.jobs) {
+      if (!isOpenFor(job, userId, now) || !job.accepting_applications || this.hasApplication(userId, job.id)) continue;
+      const offering = this.activeOffering(userId, job.category_id);
+      if (!offering) continue;
+      const distance = offering.nextDoor ? 0 : distanceMetres(job.location, offering.base_location);
+      const { days } = normalizeAvailability(offering.availability);
+      const ratings = this.offerings
+        .filter((row) => row.category_id === job.category_id && row.is_active)
+        .flatMap((row) => row.rating_avg === null ? [] : [row.rating_avg]);
+      const categoryAverageRating = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null;
+      candidates.push({
+        job: this.toOpenJob(job, now, distance),
+        match: {
+          maxDistanceKm: offering.max_distance_km, availableDays: days.length ? days : [...WEEK_DAYS],
+          ratingAvg: offering.rating_avg, categoryAverageRating, jobsCompleted: offering.jobs_completed, cancellations: 0,
+          ...offering.facts, sameCategory: true, distanceKm: distance / 1000, jobStartsAt: new Date(job.starts_at),
+        },
+      });
+    }
+    return candidates;
   }
 
   async findOpen(userId: string, id: string, point: OpenJobPoint) {

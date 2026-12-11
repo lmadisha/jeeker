@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Open For you to see jobs across the categories you offer, with the best matches first. On mobile, returning after you apply refreshes the list (#122).
+
 - Clients can open a worker's profile from the applicant list and see their photo, first name, ID check, categories and rates. Workers can open My profile to see the same page and what is still missing (#70).
 - Workers can retry when My profile fails to load. On mobile, My profile refreshes when they return from editing (#70).
 - Workers can scroll to every prompt and edit button on My profile on mobile (#70).
@@ -43,6 +45,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- `GET /v1/recommendations/jobs` ranks up to 20 eligible jobs using the existing fit score and returns the public Browse jobs fields. The local fake uses each offering's saved travel range and available days (#122).
 
 - #70 adds `GET /v1/workers/{id}/profile` (public fields only, active offerings, signed photo link, 404 for non-workers and suspended users), `getWorkerProfile` in the API client, and S-10 and W-09 on web and mobile.
 - #70 retries the failed account or profile request on W-09 and fetches the mobile profile on screen focus.

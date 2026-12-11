@@ -102,6 +102,39 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     workers_needed: 2,
     status,
   });
+  jobTest('recommends jobs from each offering base and excludes withdrawn applications under RLS', async ({ fixture: { newClient, users, phone, repo, db } }) => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByPhone(phone());
+    await users.updateTypes(worker, ['worker']);
+    const [first, second] = (await repo.listCategories(worker)).filter((category) => !category.needs_review);
+    const a = first!.id;
+    const b = second!.id;
+    const { rows: [offering] } = await db.asUser(worker, (tx) => tx.query<{ id: string }>(
+      `insert into offerings (worker_id, category_id, base_location, max_distance_km, availability)
+       values ($1, $2, 'SRID=4326;POINT(24 -31)', 2, '{"days":["tue"]}'),
+              ($1, $3, 'SRID=4326;POINT(25 -31)', 2, '{}')
+       returning id`, [worker, a, b],
+    ));
+    const seed = (category: string, lng: number, starts_at = '2030-01-01T08:00:00.000Z') =>
+      repo.create(owner, { ...job(category), location: { lat: -31, lng }, starts_at });
+    const firstJob = await seed(a, 24);
+    const secondJob = await seed(b, 25.005);
+    await seed(a, 25);
+    await seed(a, 24, '2030-01-02T08:00:00.000Z');
+    const applied = await seed(a, 24);
+    await db.asUser(worker, async (tx) => {
+      await tx.query('insert into applications (job_id, offering_id, worker_id) values ($1, $2, $3)', [applied.id, offering!.id, worker]);
+      await tx.query("update applications set status = 'withdrawn' where job_id = $1", [applied.id]);
+    });
+    const service = new JobService(repo);
+    const results = await service.recommend(worker, Date.parse('2030-01-01T00:00:00Z'));
+    expect(results.jobs.map(({ id, distance_m }) => ({ id, distance_m }))).toEqual([
+      { id: firstJob.id, distance_m: 0 }, { id: secondJob.id, distance_m: 500 },
+    ]);
+    expect(results.jobs[0]).not.toHaveProperty('address');
+    expect(results.jobs[0]).not.toHaveProperty('match');
+  });
+
   jobTest('lists active categories and finds one by id', async ({ fixture: { newClient, categories, repo } }) => {
     const me = await newClient();
     const { plain, review } = await categories(me);
