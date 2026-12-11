@@ -90,3 +90,19 @@ export function cancellationSummary(template: string): string {
     key in CANCELLATION ? String(CANCELLATION[key as keyof typeof CANCELLATION]) : match,
   );
 }
+
+/** Applicant and job matching (docs/pseudocode.md "AI matching"). Starting weights, to tune once real hires exist. Change them here only. */
+export const MATCH_WEIGHTS = {
+  closeness: 0.35,
+  rating: 0.3,
+  experience: 0.2,
+  reliability: 0.15,
+} as const;
+/** Rating (out of 5) used for a new worker when the category has no rated offerings. */
+export const MATCH_DEFAULT_RATING = 4;
+/** Completed jobs scale at which experience reaches about 63% of its maximum. */
+export const MATCH_EXPERIENCE_SCALE = 3;
+/** Weekdays are read in this time zone. */
+export const MATCH_TIME_ZONE = 'Africa/Johannesburg';
+/** A newcomer (no completed jobs) is kept inside the first this many pending applicants. */
+export const MATCH_NEWCOMER_WINDOW = 5;

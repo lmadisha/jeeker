@@ -67,7 +67,7 @@ These endpoints cover job discovery, posting and applications.
 | `POST /v1/jobs/{id}/cancel`            | Client             | Cancels an open job with zero bookings                                                                                                                                                | FR-05, FR-17 |
 | `POST /v1/jobs/{id}/applications`      | Worker             | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note                                                                                      | FR-08        |
 | `POST /v1/applications/{id}/withdraw`  | Worker             | Withdraws an application that has not been hired                                                                                                                                      | FR-08        |
-| `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26)                                                                         | FR-10, FR-26 |
+| `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)). Reasons follow in #126 (FR-26)                                                                         | FR-10, FR-26 |
 | `POST /v1/applications/{id}/shortlist` | Client             | Adds an applicant to the shortlist or removes them. A swipe right calls this                                                                                                          | FR-10        |
 | `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
 | `GET /v1/me/offerings`                 | Worker             | Lists the worker's own offerings, active and paused. See [offerings](#offerings)                                                                                                      | FR-03        |
@@ -208,7 +208,13 @@ A worker holds one offering per category, each with its own rate. FR-03.
 
 `GET /v1/jobs/{id}/applicants` serves C-04. The caller needs `applicants.review` and must be a verified client (level 2 or higher) who owns the job. The API validates the UUID, checks the session and permission, then looks up the caller's job.
 
-The response is `200 OK` with `{ "applicants": [] }` when no applications are visible. It includes pending, hired and rejected applications, ordered by creation time ascending and then by application ID. Withdrawn applications are excluded. The offering is the one attached to the application.
+The response is `200 OK` with `{ "applicants": [] }` when no applications are visible. It includes pending, hired and rejected applications. Withdrawn applications are excluded. The order is fixed for the same data (FR-26, no language model):
+
+1. Pending applications first, by fit score high to low. Ties break by creation time ascending, then application ID. The score is plain arithmetic: `0.35*closeness + 0.30*rating + 0.20*experience + 0.15*reliability`, and 0 when the offering is in another category, is farther than its own max distance, or is not available on the job's weekday (Africa/Johannesburg). The weights and the default rating are in `packages/shared/src/constants.ts`. Name, photo, gender and age are never used.
+2. If a pending applicant has no completed jobs and none sits in the first five pending, the best-scored one moves to position five.
+3. Then hired, then rejected, each by creation time ascending and then application ID.
+
+The response carries no score. The offering is the one attached to the application.
 
 ```json
 {

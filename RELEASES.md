@@ -9,6 +9,7 @@ The running developer log is `CHANGELOG.md`.
 ### What's new
 
 - Workers can add job categories to their profile, each with its own rate, travel distance, days available and an on/off switch, from My categories on web and mobile (#68).
+- Applicants for your job are listed best fit first, by distance, rating, experience and reliability. New workers keep a place in the top five (#125).
 
 - Clients have 30 minutes to pay after hiring. If payment times out, they can return to the applicant list and hire the same worker or choose another applicant (#95).
 
@@ -41,6 +42,7 @@ The running developer log is `CHANGELOG.md`.
 ### Technical changes
 
 - #68 adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}` in `apps/api/src/offerings/`, with W-10 and W-11 in each app's `src/Offerings.tsx`. No migration.
+- #125 orders `GET /v1/jobs/{id}/applicants` by a pure score in `apps/api/src/matching/score.ts`, with weights in `packages/shared/src/constants.ts`. The response shape is unchanged.
 
 - #95 sets payment deadlines from `money_config`, sends them to checkout, cancels overdue unpaid bookings through pg_cron, and blocks expired checkout and hire replays. A partial index enforces one live booking per application.
 

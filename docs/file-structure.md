@@ -217,6 +217,9 @@ apps/api/
 │   │   ├── ledger.repository.test.ts
 │   │   └── ledger.repository.integration.test.ts
 │   ├── offerings/               Worker offerings per category (FR-03): routes, input, repositories, tests
+│   ├── matching/
+│   │   ├── score.ts  Plain fit score and applicant ranking (FR-26), no language model
+│   │   └── score.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks

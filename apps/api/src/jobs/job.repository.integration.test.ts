@@ -190,10 +190,22 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(result).toMatchObject({ id: expect.any(String), job_id: saved.id, status: 'pending', note: 'I can help.' });
     if (typeof result === 'string') throw new Error(result);
     await apply(saved.id, plain.id, true);
-    expect(await repo.applicants(owner, saved.id)).toEqual([{
+    const [card] = await repo.applicants(owner, saved.id);
+    const { match, ...rest } = card!;
+    expect(rest).toEqual({
       application_id: result.id, status: 'pending', note: 'I can help.', applied_at: result.created_at,
       worker: { id: worker, first_name: 'Sam', id_verified: false, photo_path: photoPath }, offering: preview,
-    }]);
+    });
+    // The offering sits at (-33, 18) and the job at (-33.92, 18.42): about 110 km apart.
+    expect(match.distanceKm).toBeGreaterThan(105);
+    expect(match.distanceKm).toBeLessThan(115);
+    expect(match).toMatchObject({
+      sameCategory: true, maxDistanceKm: 25, jobsCompleted: 3, ratingAvg: 4.75, cancellations: 0,
+      jobStartsAt: new Date(saved.starts_at), availableDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+    });
+    // Average of the active rated offerings in the category, which includes this one.
+    expect(match.categoryAverageRating).toBeGreaterThanOrEqual(1);
+    expect(match.categoryAverageRating).toBeLessThanOrEqual(5);
     expect(await repo.applicants(other, saved.id)).toEqual([]);
     expect(await repo.apply(worker, saved.id, null)).toBe('already_applied');
     const stored = await db.asUser(worker, (tx) => tx.query(
