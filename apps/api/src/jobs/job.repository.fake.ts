@@ -6,7 +6,7 @@ import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
 import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, ShortlistResult } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult } from './job.repository';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 function publicJob(row: SavedJob): Job {
@@ -252,6 +252,15 @@ export class InMemoryJobRepository implements JobRepository {
     if (application.status !== 'pending') return 'application_not_pending';
     application.shortlisted = shortlisted;
     return { id, shortlisted };
+  }
+
+  async rejectApplication(clientId: string, id: string): Promise<RejectResult> {
+    const application = this.ownApplication(clientId, id);
+    if (!application) return 'not_found';
+    if (application.status !== 'pending' && application.status !== 'rejected') return 'application_not_pending';
+    application.status = 'rejected';
+    application.shortlisted = false;
+    return { id, status: 'rejected' };
   }
 
   async updateOwn(clientId: string, id: string, input: JobChanges): Promise<JobMutation> {

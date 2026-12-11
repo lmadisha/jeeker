@@ -267,6 +267,23 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(await repo.setShortlisted(owner, id, true)).toBe('application_not_pending');
   });
 
+  jobTest('rejects as the owning client and exposes the outcome to the worker under RLS', async ({
+    fixture: { newClient, categories, repo, apply },
+  }) => {
+    const owner = await newClient();
+    const other = await newClient();
+    const { plain } = await categories(owner);
+    const saved = await repo.create(owner, job(plain.id));
+    const { id } = await apply(saved.id, plain.id);
+    await repo.setShortlisted(owner, id, true);
+    expect(await repo.rejectApplication(other, id)).toBe('not_found');
+    expect(await repo.rejectApplication(owner, id)).toEqual({ id, status: 'rejected' });
+    expect(await repo.rejectApplication(owner, id)).toEqual({ id, status: 'rejected' });
+    expect(await repo.applicants(owner, saved.id)).toMatchObject([{ status: 'rejected', shortlisted: false }]);
+    const withdrawn = await apply(saved.id, plain.id, true);
+    expect(await repo.rejectApplication(owner, withdrawn.id)).toBe('application_not_pending');
+  });
+
   jobTest('refuses applications without an offering or when the job is paused, past or closed', async ({
     fixture: { newClient, users, phone, categories, repo, db },
   }) => {

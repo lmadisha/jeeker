@@ -1,9 +1,9 @@
 import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
 
-import { DbError, type Db } from '../db';
+import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, ShortlistResult } from './job.repository';
+import type { ApplicationReviewError, ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -349,18 +349,40 @@ export class PostgresJobRepository implements JobRepository {
   }
 
   setShortlisted(clientId: string, id: string, shortlisted: boolean): Promise<ShortlistResult> {
+    return this.reviewApplication(clientId, id, false, async (tx, application) => {
+      if (application.shortlisted !== shortlisted) {
+        await tx.query('update public.applications set shortlisted = $2 where id = $1', [id, shortlisted]);
+      }
+      return { id, shortlisted };
+    });
+  }
+
+  rejectApplication(clientId: string, id: string): Promise<RejectResult> {
+    return this.reviewApplication(clientId, id, true, async (tx, application) => {
+      if (application.status !== 'rejected' || application.shortlisted) {
+        await tx.query("update public.applications set status = 'rejected', shortlisted = false where id = $1", [id]);
+      }
+      return { id, status: 'rejected' as const };
+    });
+  }
+
+  private reviewApplication<T>(
+    clientId: string,
+    id: string,
+    allowRejected: boolean,
+    update: (tx: Tx, application: Pick<JobApplication, 'status'> & { shortlisted: boolean }) => Promise<T>,
+  ): Promise<T | ApplicationReviewError> {
     return this.db.asUser(clientId, async (tx) => {
-      const { rows: [application] } = await tx.query<{ status: string; shortlisted: boolean }>(
+      const { rows: [application] } = await tx.query<Pick<JobApplication, 'status'> & { shortlisted: boolean }>(
         `select a.status, a.shortlisted from public.applications a
          join public.jobs j on j.id = a.job_id and j.client_id = $1
          where a.id = $2 for no key update of a`, [clientId, id],
       );
       if (!application) return 'not_found';
-      if (application.status !== 'pending') return 'application_not_pending';
-      if (application.shortlisted !== shortlisted) {
-        await tx.query('update public.applications set shortlisted = $2 where id = $1', [id, shortlisted]);
+      if (application.status !== 'pending' && !(allowRejected && application.status === 'rejected')) {
+        return 'application_not_pending';
       }
-      return { id, shortlisted };
+      return update(tx, application);
     });
   }
 

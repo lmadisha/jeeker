@@ -14,6 +14,7 @@ import { clearToken, writeToken } from './token-storage';
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useParams: () => ({ id: 'job' }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 const applicant: JobApplicant = {

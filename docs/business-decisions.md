@@ -8,6 +8,13 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-11 — Rejection undo on applicant cards (#83)
+
+Clients could shortlist applicants. On Cards they can now also reject an
+applicant and undo the decision within five seconds. The app keeps the undo in memory, so
+force-closing the mobile app during the countdown can leave the application
+pending. The existing application record carries the outcome. Worker
+notifications are tracked in #115.
 ## 2026-12-11 — Mobile push provider (#114)
 
 Jeeker chose the free Expo Push Service for Android and iOS. The API calls it

@@ -17,8 +17,8 @@ export function sendJson(response: ServerResponse, status: number, body: unknown
   response.end(JSON.stringify(body));
 }
 
-/** Reads a small JSON body. Returns undefined when it is too large or not JSON. */
-export async function readJson(request: IncomingMessage, maxBytes = 16 * 1024): Promise<unknown> {
+/** Reads a small JSON body. Malformed or oversized input returns undefined. */
+export async function readJson(request: IncomingMessage, maxBytes = 16 * 1024, emptyBody?: unknown): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request as AsyncIterable<Buffer>) {
@@ -26,6 +26,7 @@ export async function readJson(request: IncomingMessage, maxBytes = 16 * 1024): 
     if (size > maxBytes) return undefined;
     chunks.push(chunk);
   }
+  if (size === 0) return emptyBody;
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {

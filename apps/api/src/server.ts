@@ -421,16 +421,17 @@ export function createApiHandler({
       return;
     }
 
-    const shortlistId = path?.match(/^\/v1\/applications\/([^/]+)\/shortlist$/)?.[1];
-    if (shortlistId !== undefined) {
+    const reviewMatch = path?.match(/^\/v1\/applications\/([^/]+)\/(shortlist|reject)$/);
+    if (reviewMatch) {
+      const reject = reviewMatch[2] === 'reject';
       if (request.method !== 'POST') {
         response.setHeader('Allow', 'POST');
-        sendError(response, 405, 'method_not_allowed', 'Use POST to update the shortlist.');
+        sendError(response, 405, 'method_not_allowed', reject ? 'Use POST to reject an application.' : 'Use POST to update the shortlist.');
         return;
       }
-      void jobRoutes.shortlist(request, response, shortlistId).catch(() => {
+      void jobRoutes.reviewApplication(request, response, reviewMatch[1]!, reject).catch(() => {
         if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not update the shortlist.');
+          sendError(response, 500, 'internal_error', reject ? 'Could not reject the application.' : 'Could not update the shortlist.');
       });
       return;
     }

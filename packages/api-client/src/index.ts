@@ -604,6 +604,22 @@ export async function setShortlisted(
   return application;
 }
 
+export async function rejectApplication(
+  options: ClientOptions,
+  applicationId: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<{ id: string; status: 'rejected' }> {
+  const token = await options.getToken();
+  const { application } = await call<{ application: { id: string; status: 'rejected' } }>(
+    options,
+    'POST',
+    `/v1/applications/${encodeURIComponent(applicationId)}/reject`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    {},
+  );
+  return application;
+}
+
 /** A worker's public profile: first name, photo, badge and offerings only. */
 export async function getWorkerProfile(options: ClientOptions, id: string): Promise<WorkerProfile> {
   const token = await options.getToken();

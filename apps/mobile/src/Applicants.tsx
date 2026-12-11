@@ -1,10 +1,11 @@
-import { ApiError, getJobApplicants, setShortlisted } from '@jeeker/api-client';
+import { ApiError, getJobApplicants, rejectApplication, setShortlisted } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import { formatMoney, type JobApplicant } from '@jeeker/shared';
+import { createUndoWindow, formatMoney, type JobApplicant } from '@jeeker/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, Text, View } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, AppState, FlatList, Image, PanResponder, Pressable, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -12,6 +13,48 @@ import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.applicants;
 const s = en.shortlist;
+const layoutKey = 'jeeker-applicants-layout';
+type Layout = 'cards' | 'list';
+type PendingReject = { value: JobApplicant; seconds: number } | null;
+
+function DraggableCard({ children, disabled, onReject, onShortlist }: {
+  children: ReactNode;
+  disabled: boolean;
+  onReject: () => void;
+  onShortlist: () => void;
+}) {
+  const [offset] = useState(() => new Animated.Value(0));
+  const actions = useRef({ disabled, onReject, onShortlist });
+  useLayoutEffect(() => {
+    actions.current = { disabled, onReject, onShortlist };
+  }, [disabled, onReject, onShortlist]);
+
+  const [responder] = useState(() => {
+    function reset() {
+      Animated.spring(offset, { toValue: 0, useNativeDriver: true }).start();
+    }
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+        !actions.current.disabled && Math.abs(dx) > space[2] && Math.abs(dx) > Math.abs(dy),
+      onPanResponderGrant: () => offset.stopAnimation(),
+      onPanResponderMove: (_, { dx }) => offset.setValue(dx),
+      onPanResponderRelease: (_, { dx }) => {
+        reset();
+        const action = actions.current;
+        if (action.disabled) return;
+        if (dx >= size.touchMin) action.onShortlist();
+        if (dx <= -size.touchMin) action.onReject();
+      },
+      onPanResponderTerminate: reset,
+    });
+  });
+
+  return (
+    <Animated.View {...responder.panHandlers} style={{ transform: [{ translateX: offset }] }}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export function ApplicantAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
   const { colours } = useTheme();
@@ -101,7 +144,55 @@ function Applicants({
   const [saveError, setSaveError] = useState<{ id: string; code: string }>();
   const pending = useRef<Promise<void> | undefined>(undefined);
 
-  function updateShortlist(applicationId: string, shortlisted: boolean) {
+  const [layout, setLayout] = useState<Layout>('list');
+  const [reviewed, setReviewed] = useState<string[]>([]);
+  const [undo, setUndo] = useState<PendingReject>(null);
+  const [rejecting, setRejecting] = useState<string[]>([]);
+  const chosenLayout = useRef(false);
+  const rejectionWrites = useRef(new Map<string, Promise<void>>());
+  const [undoWindow] = useState(() => createUndoWindow(setUndo, (card) => {
+    if (!token) return;
+    const applicationId = card.application_id;
+    setRejecting((previous) => [...previous, applicationId]);
+    const write = rejectApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId)
+      .then((application) => {
+        setResult((previous) => Array.isArray(previous)
+          ? previous.map((row) => row.application_id === application.id
+            ? { ...row, status: application.status, shortlisted: false }
+            : row)
+          : previous);
+      }, (error: unknown) => {
+        setSaveError({ id: applicationId, code: error instanceof ApiError ? error.code : 'unknown' });
+      }).finally(() => {
+        rejectionWrites.current.delete(applicationId);
+        setRejecting((previous) => previous.filter((id) => id !== applicationId));
+      });
+    rejectionWrites.current.set(applicationId, write);
+  }, { setTimeout, clearTimeout }));
+
+  useEffect(() => {
+    if (shortlist) return;
+    let active = true;
+    void SecureStore.getItemAsync(layoutKey).then((stored) => {
+      if (active && !chosenLayout.current && stored === 'cards') setLayout('cards');
+    }, () => {});
+    return () => { active = false; };
+  }, [shortlist]);
+
+  function chooseLayout(next: Layout) {
+    chosenLayout.current = true;
+    undoWindow.flush();
+    setLayout(next);
+    void SecureStore.setItemAsync(layoutKey, next).catch(() => {});
+  }
+
+  async function openShortlist() {
+    undoWindow.flush();
+    await Promise.all(rejectionWrites.current.values());
+    onOpenShortlist();
+  }
+
+  function updateShortlist(applicationId: string, shortlisted: boolean, advance = false) {
     if (!token || pending.current) return;
     setSaving(applicationId);
     setSaveError(undefined);
@@ -112,6 +203,7 @@ function Applicants({
             ? { ...card, shortlisted: application.shortlisted }
             : card)
           : previous);
+        if (advance) setReviewed((previous) => [...previous, applicationId]);
       }, (error: unknown) => {
         setSaveError({ id: applicationId, code: error instanceof ApiError ? error.code : 'unknown' });
       }).finally(() => {
@@ -123,13 +215,21 @@ function Applicants({
     token === null ? 'unauthenticated' : typeof result === 'string' ? result : undefined;
   const heading = { ...type.title3, fontFamily: fontFamily.display, color: colours.text };
 
+  // Send a pending rejection when the app leaves the foreground; timers stop in the background.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') undoWindow.flush();
+    });
+    return () => subscription.remove();
+  }, [undoWindow]);
+
   useFocusEffect(useCallback(() => {
     if (!token) return;
     setResult(undefined);
     setSaveError(undefined);
     let active = true;
     void (async () => {
-      await pending.current;
+      await Promise.all([pending.current, ...rejectionWrites.current.values()]);
       if (!active) return;
       return getJobApplicants({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
         (applicants) => {
@@ -142,19 +242,65 @@ function Applicants({
     })();
     return () => {
       active = false;
+      undoWindow.flush();
     };
-  }, [id, token, attempt]));
+  }, [id, token, attempt, undoWindow]));
 
-  const selected = Array.isArray(result)
-    ? result.filter((applicant) => applicant.status === 'pending' && applicant.shortlisted)
+  const isDeck = !shortlist && layout === 'cards';
+  const visible = Array.isArray(result)
+    ? result.filter((card) => card.application_id !== undo?.value.application_id && !rejecting.includes(card.application_id))
+    : undefined;
+  const hasApplicants = Array.isArray(result) && result.length > 0;
+  const card = visible?.find((row) => row.status === 'pending' && !reviewed.includes(row.application_id));
+  const selected = visible
+    ? visible.filter((applicant) => applicant.status === 'pending' && applicant.shortlisted)
     : [];
-  const cards = Array.isArray(result) ? (shortlist ? selected : result) : undefined;
+  const cards = visible ? isDeck ? (card ? [card] : []) : shortlist ? selected : visible : undefined;
+
+  function reject(card: JobApplicant) {
+    if (pending.current) return;
+    setSaveError(undefined);
+    undoWindow.stage(card);
+  }
 
   return (
     <Screen>
       <Title>{shortlist ? s.title : t.title}</Title>
       {!shortlist && cards && (
-        <Button quiet label={s.count.replace('{count}', String(selected.length))} disabled={saving !== undefined} onPress={onOpenShortlist} />
+        <Button quiet label={s.count.replace('{count}', String(selected.length))} disabled={saving !== undefined} onPress={() => { void openShortlist(); }} />
+      )}
+      {!shortlist && (
+        <View accessibilityRole="radiogroup" accessibilityLabel={t.layout} style={{ flexDirection: 'row' }}>
+          {(['cards', 'list'] as const).map((choice) => (
+            <Pressable
+              key={choice}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: layout === choice }}
+              onPress={() => { if (layout !== choice || !chosenLayout.current) chooseLayout(choice); }}
+              style={{
+                flex: 1, minHeight: size.touchMin, alignItems: 'center', justifyContent: 'center',
+                borderWidth: 1, borderColor: colours.borderStrong, borderRadius: radius.md,
+                backgroundColor: layout === choice ? colours.selected : colours.surface,
+              }}
+            >
+              <Text style={{ ...type.button, fontFamily: fontFamily.text, color: colours.text }}>
+                {t[choice]}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {isDeck && undo && (
+        <View style={{ backgroundColor: colours.surface, padding: space[2], borderRadius: radius.md }}>
+          <View accessibilityLiveRegion="polite">
+            <Body>{t.rejectedApplicant.replace('{name}', undo.value.worker.first_name ?? t.fallbackName)}</Body>
+          </View>
+          <Body>{undo.seconds === 1 ? t.undoLastSecond : t.undoCountdown.replace('{seconds}', String(undo.seconds))}</Body>
+          <Button quiet label={t.undo} onPress={() => { undoWindow.undo(); }} />
+        </View>
+      )}
+      {isDeck && saveError && (
+        <ErrorText>{saveError.code === 'not_found' ? s.missing : errorText(saveError.code)}</ErrorText>
       )}
       {error && (
         <>
@@ -180,16 +326,20 @@ function Applicants({
           (cards.length === 0 ? (
             <View accessibilityLiveRegion="polite">
               <Text accessibilityRole="header" style={heading}>
-                {shortlist ? s.empty : t.empty}
+                {isDeck && hasApplicants ? t.emptyDeck : shortlist ? s.empty : t.empty}
               </Text>
-              <Body>{shortlist ? s.emptyHint : t.emptyHint}</Body>
+              {isDeck && hasApplicants
+                ? <Button quiet label={t.viewList} onPress={() => chooseLayout('list')} />
+                : <Body>{shortlist ? s.emptyHint : t.emptyHint}</Body>}
             </View>
           ) : (
             <FlatList
               data={cards}
               keyExtractor={(item) => item.application_id}
               contentContainerStyle={{ gap: space[2] }}
-              renderItem={({ item: { application_id, worker, offering, note, status, shortlisted } }) => (
+              renderItem={({ item }) => {
+                const { application_id, worker, offering, note, status, shortlisted } = item;
+                const details = (
                 <View
                   style={{
                     gap: space[1],
@@ -235,7 +385,7 @@ function Applicants({
                   {note && <Body secondary={false}>{note}</Body>}
                   <Body>{t.statuses[status]}</Body>
                   <Button quiet label={en.chat.message} onPress={() => onMessage(application_id)} />
-                  {status === 'pending' && (
+                  {!isDeck && status === 'pending' && (
                     <Button
                       quiet
                       label={saving === application_id ? s.saving : shortlist ? s.remove : shortlisted ? s.onShortlist : s.add}
@@ -243,10 +393,10 @@ function Applicants({
                       onPress={() => updateShortlist(application_id, !shortlisted)}
                     />
                   )}
-                  {saveError?.id === application_id && (
+                  {!isDeck && saveError?.id === application_id && (
                     <ErrorText>{saveError.code === 'not_found' ? s.missing : errorText(saveError.code)}</ErrorText>
                   )}
-                  {status === 'pending' && (
+                  {!isDeck && status === 'pending' && (
                     <Button
                       quiet
                       label={en.confirmHire.hire}
@@ -254,10 +404,31 @@ function Applicants({
                     />
                   )}
                 </View>
-              )}
+                );
+                return isDeck ? (
+                  <DraggableCard
+                    key={application_id}
+                    disabled={saving !== undefined}
+                    onReject={() => reject(item)}
+                    onShortlist={() => updateShortlist(application_id, true, true)}
+                  >
+                    {details}
+                  </DraggableCard>
+                ) : details;
+              }}
             />
           ))
         ))}
+      {isDeck && card && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          <Button quiet label={t.reject} disabled={saving !== undefined} onPress={() => reject(card)} />
+          <Button
+            label={saving === undefined ? s.add : s.saving}
+            disabled={saving !== undefined}
+            onPress={() => updateShortlist(card.application_id, true, true)}
+          />
+        </View>
+      )}
       <Button quiet label={shortlist ? s.back : t.back} onPress={onBack} />
     </Screen>
   );
