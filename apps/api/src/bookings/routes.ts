@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo } from '@jeeker/shared';
+import { APP_MATRIX, can, DISPUTE_PHOTO_MAX_COUNT, DISPUTE_REASON_MAX_CHARS, DISPUTE_REASON_MIN_CHARS, isBookingDisputable, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo, type RaiseDisputeResponse } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
@@ -78,6 +78,70 @@ export function createBookingRoutes({
   const upload = createMutationReplay<Awaited<ReturnType<BookingService['uploadProofPhoto']>>>(
     (result) => typeof result !== 'string',
   );
+
+  const disputeReplay = createMutationReplay<Awaited<ReturnType<BookingService['raiseDispute']>>>(
+    (result) => typeof result !== 'string',
+  );
+  const disputeUpload = createMutationReplay<Awaited<ReturnType<BookingService['uploadDisputePhoto']>>>(() => true);
+
+  async function disputeActor(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    const permitted = can(me, 'disputes.raise', { partyIds: [me.id], ownerId: me.id });
+    if (!isJobId(rawId)) return missingBooking(response);
+    if (!bookings.readable) return unavailable(response);
+    const id = rawId.toLowerCase();
+    const record = await bookings.find(me.id, id);
+    if (!record || ![record.clientId, record.workerId].includes(me.id)) return missingBooking(response);
+    if (!permitted || !can(me, 'disputes.raise', { partyIds: [record.clientId, record.workerId], ownerId: record.clientId })) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', { permission: 'disputes.raise' });
+    }
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    return { me, id, booking: record.booking };
+  }
+
+  async function dispute(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const context = await disputeActor(request, response, rawId);
+    if (!context) return;
+    const { me, id } = context;
+    return disputeReplay(request, response, me.id, `bookings.dispute:${id}`, (body) => {
+      const input = body as { reason?: unknown; photos?: unknown } | null | undefined;
+      const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
+      const length = [...reason].length;
+      if (length < DISPUTE_REASON_MIN_CHARS || length > DISPUTE_REASON_MAX_CHARS || reason.includes('\0'))
+        return { field: 'reason' };
+      const photos = input?.photos === undefined ? [] : input.photos;
+      if (!Array.isArray(photos) || photos.length > DISPUTE_PHOTO_MAX_COUNT ||
+        photos.some((key) => typeof key !== 'string') || new Set(photos).size !== photos.length)
+        return { field: 'photos' };
+      return { run: () => bookings.raiseDispute(me.id, id, reason, photos) };
+    }, (result) => {
+      if (result === 'not_found') return missingBooking(response);
+      if (result === 'not_disputable') return sendError(response, 409, result, 'This booking can no longer be disputed.');
+      if (result === 'already_disputed') return sendError(response, 409, result, 'This booking already has a dispute.');
+      if (result === 'invalid_photos') return invalid(response, 'photos');
+      if (result === 'storage_unavailable') return sendError(response, 503, result, 'Photo storage is unavailable.');
+      sendJson(response, 201, { dispute: result } satisfies RaiseDisputeResponse);
+    }, { requireKey: true });
+  }
+
+  async function disputePhoto(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const context = await disputeActor(request, response, rawId);
+    if (!context) return;
+    const { me, id, booking } = context;
+    if (!bookings.storage) return sendError(response, 503, 'storage_unavailable', 'Photo storage is unavailable.');
+    const operation = `bookings.dispute_photos:${id}`;
+    if (!disputeUpload.has(request, me.id, operation) && !isBookingDisputable(booking.status)) {
+      const code = booking.dispute ? 'already_disputed' : 'not_disputable';
+      return sendError(response, 409, code, 'This booking cannot accept dispute photos.');
+    }
+    const image = await readImage(request, response, PROFILE_PHOTO_MAX_BYTES, 'The dispute photo exceeds the size limit.');
+    if (!image) return;
+    return disputeUpload(request, response, me.id, operation,
+      () => ({ run: () => bookings.uploadDisputePhoto(me.id, id, image.bytes, image.format) }),
+      (result) => sendJson(response, 201, result),
+      { body: createHash('sha256').update(image.bytes).digest('hex'), requireKey: true });
+  }
 
   async function completionActor(request: IncomingMessage, response: ServerResponse) {
     const me = await signedIn(request, response, { service: accounts });
@@ -270,5 +334,5 @@ export function createBookingRoutes({
     );
   }
 
-  return { checkout, confirm, find, hire, list, markDone, proofPhoto };
+  return { checkout, confirm, dispute, disputePhoto, find, hire, list, markDone, proofPhoto };
 }

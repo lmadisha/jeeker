@@ -1,4 +1,4 @@
-import { feeCents, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem } from '@jeeker/shared';
+import { feeCents, isBookingDisputable, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem } from '@jeeker/shared';
 
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
@@ -10,6 +10,7 @@ import {
   type BookingRecord,
   type BookingRepository,
   type CompletionError,
+  type DisputeError,
   type HireApplication,
   type HireResult,
   type ProofUpload,
@@ -38,6 +39,7 @@ type BookingRow = BookingListRow & Pick<Booking, 'job_id'> & {
   marked_done_at: Date | null;
   auto_release_at: Date | null;
   payout_status: Booking['payout_status'] | null;
+  dispute: Booking['dispute'];
 };
 
 const listColumns = `b.id, b.client_id, b.worker_id, b.status, b.price_cents, b.fee_cents, b.currency,
@@ -76,7 +78,10 @@ export class PostgresBookingRepository implements BookingRepository {
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
     const { rows: [row] } = await tx.query<BookingRow>(
       `select ${listColumns}, b.job_id, b.application_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area, j.address, u.phone,
-              case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status
+              case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status,
+              (select jsonb_build_object('reason', d.reason, 'raised_by', d.raised_by,
+                        'created_at', d.created_at, 'status', d.status)
+                 from public.disputes d where d.booking_id = b.id) as dispute
          ${bookingSource} and b.id = $2`,
       [userId, id],
     );
@@ -101,6 +106,7 @@ export class PostgresBookingRepository implements BookingRepository {
         marked_done_at: row.marked_done_at?.toISOString() ?? null,
         auto_release_at: row.auto_release_at?.toISOString() ?? null,
         proof_photos: [],
+        dispute: row.dispute && { ...row.dispute, created_at: new Date(row.dispute.created_at).toISOString() },
         ...(row.payout_status && { payout_status: row.payout_status }),
         ...bookingPrivateDetails(
           { status: row.status, funded_at }, { ...item.job, area: row.area, address: row.address },
@@ -112,6 +118,26 @@ export class PostgresBookingRepository implements BookingRepository {
         },
       },
     };
+  }
+
+  async raiseDispute(userId: string, id: string, reason: string, photos: string[]): Promise<BookingDispute | DisputeError> {
+    return this.db.asUser(userId, async (tx) => {
+      const { rows: [booking] } = await tx.query<Pick<Booking, 'status'>>(
+        `select status from public.bookings
+         where id = $1 and $2 in (client_id, worker_id) for update`,
+        [id, userId],
+      );
+      if (!booking) return 'not_found';
+      const { rowCount } = await tx.query('select 1 from public.disputes where booking_id = $1', [id]);
+      if (rowCount) return 'already_disputed';
+      if (!isBookingDisputable(booking.status)) return 'not_disputable';
+      const { rows: [dispute] } = await tx.query<Omit<BookingDispute, 'created_at'> & { created_at: Date }>(
+        `insert into public.disputes (booking_id, raised_by, reason, evidence)
+         values ($1, $2, $3, $4) returning id, booking_id, raised_by, reason, evidence as photos, status, created_at`,
+        [id, userId, reason, JSON.stringify(photos)],
+      );
+      return { ...dispute!, created_at: dispute!.created_at.toISOString() };
+    });
   }
 
   async markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'> {

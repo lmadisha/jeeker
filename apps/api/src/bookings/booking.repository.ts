@@ -1,7 +1,9 @@
-import { BOOKING_PRIVATE_DETAIL_STATUSES, type Booking, type BookingListItem, type BookingRole, type HireApplicationResponse, type Job, type JobApplication } from '@jeeker/shared';
+import { BOOKING_PRIVATE_DETAIL_STATUSES, type Booking, type BookingDispute, type BookingListItem, type BookingRole, type HireApplicationResponse, type Job, type JobApplication } from '@jeeker/shared';
 
 export type HireResult =
   HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state';
+
+export type DisputeError = 'not_found' | 'not_disputable' | 'already_disputed';
 
 export type CompletionError = 'not_found' | 'forbidden' | 'invalid_state' | 'not_started' | 'photo_limit';
 
@@ -29,6 +31,7 @@ export interface BookingRepository {
   markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'>;
   checkProofUpload(userId: string, id: string): Promise<CompletionError | null>;
   addProofPhoto(userId: string, id: string, photo: ProofUpload): Promise<StoredProofPhoto | 'photo_limit' | 'invalid_state'>;
+  raiseDispute(userId: string, id: string, reason: string, photos: string[]): Promise<BookingDispute | DisputeError>;
   hire(clientId: string, applicationId: string): Promise<HireResult>;
 }
 

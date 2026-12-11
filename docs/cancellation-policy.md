@@ -52,7 +52,7 @@ Once a job has started, money moves only by agreement or by an admin's decision.
 
 | Situation | Rule |
 | --- | --- |
-| Who can raise a dispute | The client or the worker, from the hire until the automatic release |
+| Who can raise a dispute | The client or the worker while the booking is funded or marked done, until payment is released |
 | Automatic release | 48 hours after the worker marks the job done, if the client has neither confirmed nor disputed |
 | Effect of a dispute | The payout is frozen until an admin decides |
 | Evidence | In-app chat, photos from either side and the worker's completion photos |

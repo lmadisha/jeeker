@@ -33,6 +33,7 @@ import type {
   OpenJobsFilters,
   OpenJobsPage,
   ProfilePhotoResponse,
+  RaiseDisputeResponse,
   UserType,
   WorkerProfile,
 } from '@jeeker/shared';
@@ -354,14 +355,29 @@ export async function uploadProofPhoto(
   options: ClientOptions, id: string, photo: PhotoBody, contentType: string,
   idempotencyKey = newIdempotencyKey(),
 ): Promise<BookingProofPhoto> {
-  const tooLarge = () => new ApiError(413, 'payload_too_large', 'The proof photo exceeds the size limit.');
+  return uploadBookingPhoto<BookingProofPhoto>(options, id, 'proof-photos', photo, contentType, idempotencyKey);
+}
+
+export function uploadDisputePhoto(
+  options: ClientOptions, id: string, photo: PhotoBody, contentType: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<{ key: string }> {
+  return uploadBookingPhoto(options, id, 'dispute-photos', photo, contentType, idempotencyKey);
+}
+
+async function uploadBookingPhoto<Result>(
+  options: ClientOptions, id: string, path: 'proof-photos' | 'dispute-photos',
+  photo: PhotoBody, contentType: string, idempotencyKey: string,
+): Promise<Result> {
+  const tooLarge = () => new ApiError(413, 'payload_too_large', path === 'proof-photos'
+    ? 'The proof photo exceeds the size limit.' : 'The dispute photo exceeds the size limit.');
   if ('size' in photo && photo.size !== undefined && photo.size > PROFILE_PHOTO_MAX_BYTES)
     throw tooLarge();
   const bytes = 'arrayBuffer' in photo ? await photo.arrayBuffer() : photo;
   if (bytes.byteLength > PROFILE_PHOTO_MAX_BYTES) throw tooLarge();
   const token = await options.getToken();
-  return call<BookingProofPhoto>(
-    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/proof-photos`,
+  return call<Result>(
+    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/${path}`,
     {
       ...(token && { Authorization: `Bearer ${token}` }),
       'Content-Type': contentType,
@@ -369,6 +385,18 @@ export async function uploadProofPhoto(
     },
     undefined, bytes,
   );
+}
+
+export async function raiseDispute(
+  options: ClientOptions, id: string, input: { reason: string; photos?: string[] },
+  idempotencyKey = newIdempotencyKey(),
+): Promise<RaiseDisputeResponse['dispute']> {
+  const token = await options.getToken();
+  const { dispute } = await call<RaiseDisputeResponse>(
+    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/dispute`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey }, input,
+  );
+  return dispute;
 }
 
 export async function getBooking(options: ClientOptions, id: string): Promise<Booking> {

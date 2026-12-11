@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- If there is a problem with a paid booking, either person can raise a dispute and add photos. Jeeker pauses the worker's payout until a decision is made (#105).
+
 - Review applicants one at a time or in a list. Swipe or use the buttons to shortlist or reject an applicant. You have five seconds to undo a rejection (#83).
 - Open Account on your phone to send yourself a test notification. Jeeker removes that phone from your account's notifications when you sign out (#114).
 - You are told when someone applies for your job, when you are hired, when a payment is confirmed and when you get a message. Open Notifications from the bell to see them, and tap one to go straight to the right screen. On your phone you also get a push. Chat pushes keep the conversation text off your lock screen (#115).
@@ -55,6 +57,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #105 adds S-13, party-only dispute and photo writes, and a dispute summary on booking detail. The dispute insert freezes the booking in the same transaction so automatic release skips it. Migration `20261212100000_create_disputes.sql` adds the table, policies and trigger.
 
 - #83 adds an idempotent, owner-scoped reject endpoint using the existing application policies, a shared five-second undo window.
 - #114 adds the push device API, optional Expo delivery, one-minute per-instance test cooldown and `device_tokens` migration with row-level security. See [Android setup and verification](apps/mobile/README.md#verify-push-on-android-fr-22).

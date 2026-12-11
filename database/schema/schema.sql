@@ -138,6 +138,27 @@ CREATE TYPE public.booking_status AS ENUM (
 
 
 --
+-- Name: dispute_decision; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.dispute_decision AS ENUM (
+    'release',
+    'refund',
+    'split'
+);
+
+
+--
+-- Name: dispute_status; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.dispute_status AS ENUM (
+    'open',
+    'resolved'
+);
+
+
+--
 -- Name: job_status; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -371,6 +392,25 @@ $$;
 
 
 --
+-- Name: freeze_disputed_booking(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.freeze_disputed_booking() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  update public.bookings set status = 'disputed'
+  where id = new.booking_id and status in ('funded', 'marked_done');
+  if not found then
+    raise exception 'booking cannot be disputed' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: guard_application_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -510,7 +550,8 @@ begin
   if new.marked_done_at is not distinct from old.marked_done_at and (
     new.status = old.status
     or (actor.actor_id in (old.client_id, old.worker_id)
-      and old.status in ('funded', 'marked_done') and new.status = 'disputed')
+      and old.status in ('funded', 'marked_done') and new.status = 'disputed'
+      and exists (select 1 from public.disputes d where d.booking_id = old.id))
   ) then
     return new;
   end if;
@@ -972,6 +1013,32 @@ CREATE TABLE public.device_tokens (
 
 
 --
+-- Name: disputes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.disputes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    booking_id uuid NOT NULL,
+    raised_by uuid NOT NULL,
+    reason text NOT NULL,
+    evidence jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status public.dispute_status DEFAULT 'open'::public.dispute_status NOT NULL,
+    decision public.dispute_decision,
+    client_refund_cents bigint,
+    worker_payout_cents bigint,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT disputes_evidence_check CHECK (
+CASE
+    WHEN (jsonb_typeof(evidence) = 'array'::text) THEN ((jsonb_array_length(evidence) <= 5) AND (NOT jsonb_path_exists(evidence, '$[*]?(@.type() != "string" || !(@ like_regex "^.{0,150}.{0,150}$" flag "s"))'::jsonpath)))
+    ELSE false
+END),
+    CONSTRAINT disputes_reason_check CHECK (((length(btrim(reason)) >= 10) AND (length(btrim(reason)) <= 1000)))
+);
+
+
+--
 -- Name: jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1235,6 +1302,22 @@ ALTER TABLE ONLY public.categories
 
 ALTER TABLE ONLY public.device_tokens
     ADD CONSTRAINT device_tokens_pkey PRIMARY KEY (user_id, token);
+
+
+--
+-- Name: disputes disputes_booking_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT disputes_booking_id_key UNIQUE (booking_id);
+
+
+--
+-- Name: disputes disputes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT disputes_pkey PRIMARY KEY (id);
 
 
 --
@@ -1546,6 +1629,13 @@ CREATE TRIGGER bookings_require_verified_hold BEFORE INSERT OR UPDATE OF status 
 
 
 --
+-- Name: disputes disputes_freeze_booking; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER disputes_freeze_booking AFTER INSERT ON public.disputes FOR EACH ROW EXECUTE FUNCTION public.freeze_disputed_booking();
+
+
+--
 -- Name: jobs jobs_guard_price; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1672,6 +1762,30 @@ ALTER TABLE ONLY public.bookings
 
 ALTER TABLE ONLY public.device_tokens
     ADD CONSTRAINT device_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: disputes disputes_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT disputes_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: disputes disputes_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT disputes_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id);
+
+
+--
+-- Name: disputes disputes_raised_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.disputes
+    ADD CONSTRAINT disputes_raised_by_fkey FOREIGN KEY (raised_by) REFERENCES public.users(id);
 
 
 --
@@ -1929,6 +2043,40 @@ CREATE POLICY device_tokens_api_update ON public.device_tokens FOR UPDATE TO jee
   WHERE (a.is_active AND (a.actor_id = device_tokens.user_id))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
   WHERE (a.is_active AND (a.actor_id = device_tokens.user_id)))));
+
+
+--
+-- Name: disputes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.disputes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: disputes disputes_party_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY disputes_party_insert ON public.disputes FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM (public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+     JOIN public.bookings b ON ((b.id = disputes.booking_id)))
+  WHERE (a.is_active AND (a.actor_id = disputes.raised_by) AND ((a.actor_id = b.client_id) OR (a.actor_id = b.worker_id)) AND (b.status = ANY (ARRAY['funded'::public.booking_status, 'marked_done'::public.booking_status]))))));
+
+
+--
+-- Name: disputes disputes_party_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY disputes_party_select ON public.disputes FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE ((a.is_active AND (a.admin_level IS NOT NULL)) OR (EXISTS ( SELECT 1
+           FROM public.bookings b
+          WHERE ((b.id = disputes.booking_id) AND ((a.actor_id = b.client_id) OR (a.actor_id = b.worker_id)))))))));
+
+
+--
+-- Name: disputes disputes_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY disputes_system_select ON public.disputes FOR SELECT TO jeeker_system USING (true);
 
 
 --
@@ -2241,4 +2389,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261211011837'),
     ('20261211071429'),
     ('20261211100000'),
-    ('20261211120000');
+    ('20261211120000'),
+    ('20261212100000');

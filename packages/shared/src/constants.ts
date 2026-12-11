@@ -58,6 +58,9 @@ export const AUTO_RELEASE_HOURS = 48;
 export const PAYOUT_SWEEP_SECONDS = 60;
 export const PAYOUT_MAX_ATTEMPTS = 8;
 export const PROOF_PHOTO_MAX_COUNT = 5;
+export const DISPUTE_REASON_MIN_CHARS = 10;
+export const DISPUTE_REASON_MAX_CHARS = 1000;
+export const DISPUTE_PHOTO_MAX_COUNT = 5;
 
 /** Booking statuses that share contact and address when a funding timestamp exists. */
 export const BOOKING_PRIVATE_DETAIL_STATUSES: readonly BookingStatus[] = ['funded', 'marked_done', 'completed', 'disputed'];

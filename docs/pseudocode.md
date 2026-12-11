@@ -212,12 +212,13 @@ their follow-up workflows.
 
 ```
 function raiseDispute(userId, bookingId, reason, evidence):
-    booking = bookings.get(bookingId)
-    require userId in [booking.clientId, booking.workerId]
-    require booking.status in [FUNDED, MARKED_DONE]
-    booking.status = DISPUTED                          // this stops the automatic release
-    disputes.create({ bookingId, raisedBy: userId, reason, evidence, status: OPEN })
-    notifyAdmins(booking)
+    require can(user, "disputes.raise", booking) and userId in [booking.clientId, booking.workerId]
+    validate reason and the caller's optional photo keys
+    in one database transaction, with the booking locked:
+        return already_disputed if a dispute exists
+        return not_disputable if booking.status not in [FUNDED, MARKED_DONE]
+        disputes.create({ bookingId, raisedBy: userId, reason, evidence, status: OPEN })
+        after insert: booking.status = DISPUTED
 
 function resolveDispute(adminId, disputeId, decision): // RELEASE, REFUND or SPLIT
     require can(users.get(adminId), "admin.disputes.resolve", dispute)

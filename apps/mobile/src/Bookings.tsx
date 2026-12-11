@@ -2,7 +2,7 @@ import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, ne
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingPaymentTime, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
-  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney, paymentWindowClosed,
+  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney, isBookingDisputable, paymentWindowClosed,
   PAYOUT_SWEEP_SECONDS, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
@@ -231,6 +231,9 @@ function BookingDetail({ booking, token, onChange }: {
     <>
       <Title>{job.title ?? t.jobUnavailable}</Title>
       <Body>{t.statuses[paymentClosed ? 'cancelled' : status]}</Body>
+      {status === 'disputed' && <Body live>{en.dispute.open}</Body>}
+      {isBookingDisputable(status) && <Button quiet label={en.dispute.title}
+        onPress={() => router.push({ pathname: '/bookings/[id]/dispute', params: { id: booking.id } })} />}
       <Body>{formatJobStart(job.starts_at)}</Body>
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
@@ -389,8 +392,8 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
   }, [id, token, attempt, focused]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
-  const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending'
-    || displayed?.status === 'awaiting_payment';
+  const refreshPayout = displayed && (isBookingDisputable(displayed.status) || displayed.payout_status === 'pending'
+    || displayed.status === 'awaiting_payment');
   useEffect(() => {
     if (!id || !token || !refreshPayout || !focused) return;
     let active = true;
@@ -398,7 +401,7 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
       void getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id).then((booking) => {
         if (!active) return;
         setResult((current) => current && 'booking' in current && (
-          current.booking.status === 'marked_done' || current.booking.payout_status === 'pending'
+          isBookingDisputable(current.booking.status) || current.booking.payout_status === 'pending'
           || current.booking.status === 'awaiting_payment'
         ) ? { booking } : current);
       }).catch(() => {});

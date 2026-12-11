@@ -65,6 +65,7 @@ describe.skipIf(!url || !appUrl)(
     const server = createApiServer({ auth, users, bookings, paymentProvider, storage, systemDb, payouts });
     let fixtureCommitted = false;
     let readFixtureFunded = false;
+    let disputeFixtureFunded = false;
 
     beforeAll(async () => {
       await owner.connect();
@@ -143,8 +144,8 @@ describe.skipIf(!url || !appUrl)(
           await owner.query('delete from bookings where job_id = any($1::uuid[])', [jobIds]);
           await owner.query('delete from applications where job_id = any($1::uuid[])', [jobIds]);
           await owner.query('delete from jobs where id = any($1::uuid[])', [jobIds]);
-          // Keep the funded fixture and its dependencies with its append-only ledger entry.
-          if (!readFixtureFunded) {
+          // Keep shared dependencies while funded fixtures have append-only ledger entries.
+          if (!readFixtureFunded && !disputeFixtureFunded) {
             await owner.query('delete from offerings where category_id = $1', [categoryId]);
             await owner.query('delete from categories where id = $1', [categoryId]);
             await owner.query('delete from users where id = any($1::uuid[])', [
@@ -324,7 +325,12 @@ describe.skipIf(!url || !appUrl)(
       const { fee_cents, total_cents, ...hiredFields } = hired.body.booking;
       const booking = { ...hiredFields, application_id: readApplicationId };
       const clientAmounts = { fee_cents, total_cents };
-      const emptyCompletion = { marked_done_at: null, auto_release_at: null, proof_photos: [] };
+      const emptyCompletion = {
+        marked_done_at: null,
+        auto_release_at: null,
+        proof_photos: [],
+        dispute: null,
+      };
       const workerDetail = { role: 'worker', other_party: { id: clientId, first_name: 'Cleo' } };
       const clientDetail = { role: 'client', other_party: { id: workerId, first_name: 'Wade' } };
       for (const [token, detail] of [
@@ -489,6 +495,81 @@ describe.skipIf(!url || !appUrl)(
         content_type: 'image/png',
         size_bytes: png.length,
       })));
+    });
+
+    test('the scheduled sweep skips a disputed booking even after its release deadline', async () => {
+      const disputeJobId = randomUUID();
+      const applicationId = randomUUID();
+      const workerId = applicants[0]!.workerId;
+      await owner.query(
+        `insert into jobs (id, client_id, category_id, title, description, starts_at,
+                           location, address, price_cents, currency, status)
+         select $1, client_id, category_id, 'Dispute test job', description, now() - interval '1 day',
+                location, address, price_cents, currency, 'open' from jobs where id = $2`,
+        [disputeJobId, jobId],
+      );
+      await owner.query(
+        'insert into applications (id, job_id, worker_id, offering_id) values ($1, $2, $3, $4)',
+        [applicationId, disputeJobId, workerId, applicants[0]!.offeringId],
+      );
+      const hired = await hire(applicationId);
+      expect(hired.status).toBe(201);
+      const id = hired.body.booking.id;
+      await owner.query(
+        `insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+         values ($1, 'hold', 115000, 'ZAR', $2)`,
+        [id, randomUUID()],
+      );
+      disputeFixtureFunded = true;
+      await owner.query("update bookings set status = 'funded', funded_at = now() where id = $1", [
+        id,
+      ]);
+      expect((await complete(id, 'mark-done')).body.booking.status).toBe('marked_done');
+
+      const { port } = server.address() as AddressInfo;
+      const reason = 'The delivered work differs from what we agreed.';
+      const response = await fetch(`http://127.0.0.1:${port}/v1/bookings/${id}/dispute`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer owner',
+          'Content-Type': 'application/json',
+          'Idempotency-Key': randomUUID(),
+        },
+        body: JSON.stringify({ reason }),
+      });
+      expect(response.status).toBe(201);
+      expect(await response.json()).toMatchObject({
+        dispute: { reason, raised_by: clientId, photos: [], status: 'open' },
+      });
+      expect((await read(`/${id}`, 'applicant')).body.booking).toMatchObject({
+        status: 'disputed',
+        dispute: { reason, raised_by: clientId, status: 'open' },
+      });
+
+      await owner.query('begin');
+      try {
+        await owner.query(
+          "update bookings set auto_release_at = now() - interval '1 minute' where id = $1",
+          [id],
+        );
+        await owner.query('select public.release_due_bookings()');
+        expect((await owner.query('select status from bookings where id = $1', [id])).rows).toEqual(
+          [{ status: 'disputed' }],
+        );
+        expect(
+          (
+            await owner.query(
+              "select type from ledger_entries where booking_id = $1 and type in ('release', 'fee')",
+              [id],
+            )
+          ).rows,
+        ).toEqual([]);
+        expect(
+          (await owner.query('select booking_id from payouts where booking_id = $1', [id])).rows,
+        ).toEqual([]);
+      } finally {
+        await owner.query('rollback');
+      }
     });
 
     test.skipIf(!systemUrl).each(['confirm', 'scheduled release', 'retry then send', 'retry until failed'] as const)(

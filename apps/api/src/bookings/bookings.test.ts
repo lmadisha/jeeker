@@ -145,6 +145,22 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
         body: bytes,
       });
     },
+    dispute(id: string, reason: string, token: string, key: string | null = 'dispute', photos?: string[]) {
+      return request(`/v1/bookings/${id}/dispute`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
+          ...(key !== null && { 'Idempotency-Key': key }) },
+        body: JSON.stringify({ reason, photos }),
+      });
+    },
+    disputePhoto(id: string, token: string, key: string | null = 'dispute-photo') {
+      return request(`/v1/bookings/${id}/dispute-photos`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png',
+          ...(key !== null && { 'Idempotency-Key': key }) },
+        body: PNG_BYTES,
+      });
+    },
     getBooking(id: string, token?: string, key?: string) {
       return request(`/v1/bookings/${id}`, {
         headers: {
@@ -463,6 +479,7 @@ test.each(['client', 'worker'])(
         marked_done_at: null,
         auto_release_at: null,
         proof_photos: [],
+        dispute: null,
         contact: null,
         role: token,
         job: { ...application.job, address: null },
@@ -1137,4 +1154,56 @@ test('booking detail stays readable when photo signing is unavailable', async ()
   } finally {
     warning.mockRestore();
   }
+});
+
+test.each(['client', 'worker'])('a funded booking party (%s) can dispute once and retry safely', async (token) => {
+  const { bookings, hire } = setup();
+  const { body: { booking: { id } } } = await hire();
+  const saved = bookings.bookings.get(id)!;
+  saved.booking.status = 'funded';
+  saved.booking.funded_at = new Date().toISOString();
+  const storage = new FakeStorageAdapter();
+  const { dispute, disputePhoto, getBooking } = start({ bookings, storage });
+  const reason = 'The agreed work was not completed.';
+  expect((await dispute(id, reason, 'other')).status).toBe(404);
+  expect((await dispute('bad-id', reason, token)).status).toBe(404);
+  expect((await dispute(id, reason, token, null)).status).toBe(422);
+  expect((await dispute(id, ' short ', token)).status).toBe(422);
+  expect((await dispute(id, reason, token, 'too-many', Array(6).fill('key'))).status).toBe(422);
+  expect((await dispute(id, reason, token, 'foreign', ['private/unrelated.jpg'])).status).toBe(422);
+
+  expect((await disputePhoto(id, 'other')).status).toBe(404);
+  expect((await disputePhoto(id, token, null)).status).toBe(422);
+  const photo = await disputePhoto(id, token);
+  expect(photo.status).toBe(201);
+  const key = (photo.body as unknown as { key: string }).key;
+  const other = token === 'client' ? 'worker' : 'client';
+  expect((await dispute(id, reason, other, 'foreign-photo', [key])).status).toBe(422);
+
+  const results = await Promise.all([
+    dispute(id, `  ${reason}  `, token, 'submit', [key]),
+    dispute(id, `  ${reason}  `, token, 'submit', [key]),
+  ]);
+  expect(results.map((result) => result.status)).toEqual([201, 201]);
+  expect(results[1]!.body).toEqual(results[0]!.body);
+  const raised_by = token === 'client' ? 'c1' : 'w1';
+  expect(results[0]!.body).toMatchObject({
+    dispute: { id: expect.any(String), booking_id: id, raised_by, reason, photos: [key], status: 'open', created_at: expect.any(String) },
+  });
+  expect((await dispute(id, reason, other, 'second')).body.error.code).toBe('already_disputed');
+  for (const party of [token, other]) {
+    const result = await getBooking(id, party);
+    expect(result.body.booking.status).toBe('disputed');
+    expect(result.body.booking).toHaveProperty('dispute', {
+      raised_by, reason, status: 'open', created_at: expect.any(String),
+    });
+  }
+});
+
+test('an awaiting-payment booking cannot be disputed', async () => {
+  const { bookings, hire } = setup();
+  const { body: { booking: { id } } } = await hire();
+  const result = await start({ bookings }).dispute(id, 'The work was not completed.', 'client');
+  expect(result.status).toBe(409);
+  expect(result.body.error.code).toBe('not_disputable');
 });

@@ -32,6 +32,27 @@ export interface BookingProofPhoto {
   url: string;
 }
 
+export interface BookingDisputeSummary {
+  reason: string;
+  raised_by: string;
+  created_at: string;
+  status: 'open' | 'resolved';
+}
+
+export interface BookingDispute extends BookingDisputeSummary {
+  id: string;
+  booking_id: string;
+  photos: string[];
+}
+
+export interface RaiseDisputeResponse {
+  dispute: BookingDispute;
+}
+
+export function isBookingDisputable(status: BookingStatus) {
+  return status === 'funded' || status === 'marked_done';
+}
+
 export interface BookingContact {
   first_name: string | null;
   phone: string;
@@ -45,6 +66,7 @@ export type Booking = BookingListItem & {
   marked_done_at: string | null;
   auto_release_at: string | null;
   proof_photos: BookingProofPhoto[];
+  dispute: BookingDisputeSummary | null;
   payout_status?: 'pending' | 'sent' | 'failed';
   job: BookingListItem['job'] & { area: JobDetail['area']; address: string | null };
   other_party: BookingListItem['other_party'] & { id: string };
@@ -69,7 +91,7 @@ export type CheckoutReturnTo = 'app' | 'web';
 
 /** The 201 body of POST /v1/applications/{id}/hire. */
 export interface HireApplicationResponse extends BookingCheckoutResponse {
-  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos' | 'contact'> & {
+  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos' | 'dispute' | 'contact'> & {
     fee_cents: number;
     total_cents: number;
     status: 'awaiting_payment'; expires_at: string; funded_at: null;
