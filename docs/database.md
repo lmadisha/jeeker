@@ -327,6 +327,20 @@ create table device_tokens (                       -- where push notifications g
 );
 ```
 
+`notifications` (#115) holds one row per notice: `user_id`, `kind` (`application`,
+`hire`, `payment`, `message`), `path` (one of `/jobs/<id>/applicants`,
+`/bookings/<id>`, `/chats/<id>`, checked against `kind`), `params` (a small JSON
+object such as the job title) and `read_at`. The API role has SELECT, INSERT and
+UPDATE of `read_at` only. A user reads and marks read only their own rows (an
+init-plan lookup of the actor, not a per-row call). Insert goes through
+`public.can_notify(user, kind, path)`: the actor must be an active party to an
+open thread (application pending or hired), and may write only the notice its own
+event makes (message either way, application worker to client, hire client to
+worker with a booking for that application). `payment` is written only by
+`jeeker_system` (insert only) in the funding transaction. A unique partial index
+keeps one unread `message` row per user and thread. Event code writes a notice
+inside a savepoint, so a failed notice never fails the event.
+
 A unique index on `token` gives each installation one owner. The registration
 transaction serializes claims for that token, removes another owner's row in
 system context, then upserts as the caller. Active users can insert and update
@@ -381,6 +395,9 @@ Indexes cover the queries the app runs constantly. The unique constraints in the
 | `bookings_one_live_per_job`          | One booking per job while its status is neither cancelled nor refunded |
 | `bookings_one_live_per_application`  | One booking per application while its status is neither cancelled nor refunded |
 | `messages_thread`                    | A chat thread in order                                                 |
+| `notifications_user_created`         | A user's notifications, newest first                                   |
+| `notifications_unread`               | A user's unread count                                                  |
+| `notifications_unread_message`       | One unread chat notification per user and thread                       |
 | `applications_worker`                | A worker's applications and chat threads                               |
 | `jobs_client`                        | A client's jobs and chat threads                                       |
 | `reviews_subject`                    | A worker's published reviews in one category                           |

@@ -204,6 +204,45 @@ $_$;
 
 
 --
+-- Name: can_notify(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.can_notify(p_user uuid, p_kind text, p_path text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $_$
+  select
+    (p_kind = 'message' and exists (
+      select 1
+      from public.current_api_actor() actor
+      join public.applications a
+        on a.id = (regexp_match(p_path, '^/chats/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$'))[1]::uuid
+      join public.jobs j on j.id = a.job_id
+      where actor.is_active and a.status in ('pending', 'hired')
+        and ((actor.actor_id = a.worker_id and p_user = j.client_id)
+          or (actor.actor_id = j.client_id and p_user = a.worker_id))
+    ))
+    or (p_kind = 'application' and exists (
+      select 1
+      from public.current_api_actor() actor
+      join public.jobs j
+        on j.id = (regexp_match(p_path, '^/jobs/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/applicants$'))[1]::uuid
+      join public.applications a on a.job_id = j.id and a.worker_id = actor.actor_id
+      where actor.is_active and a.status in ('pending', 'hired') and p_user = j.client_id
+    ))
+    or (p_kind = 'hire' and exists (
+      select 1
+      from public.current_api_actor() actor
+      join public.bookings b
+        on b.id = (regexp_match(p_path, '^/bookings/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$'))[1]::uuid
+      join public.applications a on a.id = b.application_id
+      where actor.is_active and a.status in ('pending', 'hired')
+        and actor.actor_id = b.client_id and p_user = b.worker_id
+    ))
+$_$;
+
+
+--
 -- Name: chat_thread(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1015,6 +1054,25 @@ CREATE TABLE public.money_config (
 
 
 --
+-- Name: notifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notifications (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    kind text NOT NULL,
+    path text NOT NULL,
+    params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    read_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT notifications_check CHECK ((((kind = 'application'::text) AND (path ~~ '/jobs/%'::text)) OR ((kind = ANY (ARRAY['hire'::text, 'payment'::text])) AND (path ~~ '/bookings/%'::text)) OR ((kind = 'message'::text) AND (path ~~ '/chats/%'::text)))),
+    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text]))),
+    CONSTRAINT notifications_params_check CHECK (((jsonb_typeof(params) = 'object'::text) AND (pg_column_size(params) < 1024))),
+    CONSTRAINT notifications_path_check CHECK ((path ~ '^/(jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/applicants|bookings/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|chats/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'::text))
+);
+
+
+--
 -- Name: offering_media; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1220,6 +1278,14 @@ ALTER TABLE ONLY public.money_config
 
 
 --
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: offering_media offering_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1393,6 +1459,27 @@ CREATE UNIQUE INDEX ledger_entries_booking_type_unique ON public.ledger_entries 
 --
 
 CREATE INDEX messages_thread ON public.messages USING btree (application_id, created_at, id);
+
+
+--
+-- Name: notifications_unread; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notifications_unread ON public.notifications USING btree (user_id) WHERE (read_at IS NULL);
+
+
+--
+-- Name: notifications_unread_message; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notifications_unread_message ON public.notifications USING btree (user_id, path) WHERE ((kind = 'message'::text) AND (read_at IS NULL));
+
+
+--
+-- Name: notifications_user_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notifications_user_created ON public.notifications USING btree (user_id, created_at DESC, id DESC);
 
 
 --
@@ -1625,6 +1712,14 @@ ALTER TABLE ONLY public.messages
 
 ALTER TABLE ONLY public.messages
     ADD CONSTRAINT messages_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES public.users(id);
+
+
+--
+-- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -1952,6 +2047,45 @@ CREATE POLICY messages_api_select ON public.messages FOR SELECT TO jeeker_app US
 ALTER TABLE public.money_config ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: notifications; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notifications notifications_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notifications_api_insert ON public.notifications FOR INSERT TO jeeker_app WITH CHECK (public.can_notify(user_id, kind, path));
+
+
+--
+-- Name: notifications notifications_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notifications_api_select ON public.notifications FOR SELECT TO jeeker_app USING ((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
+
+
+--
+-- Name: notifications notifications_api_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notifications_api_update ON public.notifications FOR UPDATE TO jeeker_app USING (((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))) AND ( SELECT current_api_actor.is_active
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)))) WITH CHECK (((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))) AND ( SELECT current_api_actor.is_active
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
+
+
+--
+-- Name: notifications notifications_system_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notifications_system_insert ON public.notifications FOR INSERT TO jeeker_system WITH CHECK (true);
+
+
+--
 -- Name: offering_media; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2106,4 +2240,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261210141938'),
     ('20261211011837'),
     ('20261211071429'),
-    ('20261211100000');
+    ('20261211100000'),
+    ('20261211120000');

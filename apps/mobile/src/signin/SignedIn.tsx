@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { apiBaseUrl } from '../config';
+import { NotificationBell } from '../Notifications';
 import { useSession } from '../session';
 import { Body, Button, ErrorText, Screen, Title } from './ui';
 
@@ -52,6 +53,7 @@ export default function SignedIn({ token }: { token: string }) {
   return (
     <Screen scroll>
       <Title>{en.signIn.signedInTitle}</Title>
+      {(isClient || isWorker) && !error && <NotificationBell token={token} />}
       <ErrorText>{error}</ErrorText>
       {error ? <Button label={en.signIn.verify} onPress={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
       {isClient && !error && <Button label={en.signIn.postJob} onPress={() => router.push('/post-job')} />}

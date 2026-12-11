@@ -1,6 +1,8 @@
 import { feeCents, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem } from '@jeeker/shared';
 
 import { DbError, type Db, type Tx } from '../db';
+import { insertNotice } from '../notifications/notification.repository.postgres';
+import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
 import {
   bookingPrivateDetails,
   bookingReadAmounts,
@@ -14,7 +16,7 @@ import {
   type StoredProofPhoto,
 } from './booking.repository';
 
-type ApplicationRow = Omit<HireApplication, 'priceCents'> & { priceCents: string };
+type ApplicationRow = Omit<HireApplication, 'priceCents'> & { priceCents: string; title: string };
 
 type BookingListRow = Pick<Booking, 'id' | 'status' | 'currency'> & {
   client_id: string;
@@ -65,7 +67,7 @@ function toListItem(row: BookingListRow, userId: string): BookingListItem {
 }
 
 export class PostgresBookingRepository implements BookingRepository {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly db: Db, private readonly onNotice?: NoticeSink) {}
 
   find(userId: string, id: string): Promise<BookingRecord | null> {
     return this.db.asUser(userId, (tx) => this.read(tx, userId, id));
@@ -179,14 +181,15 @@ export class PostgresBookingRepository implements BookingRepository {
   }
 
   async hire(clientId: string, applicationId: string): Promise<HireResult> {
+    const notices: Notice[] = [];
     try {
-      return await this.db.asUser(clientId, async (tx): Promise<HireResult> => {
+      const result = await this.db.asUser(clientId, async (tx): Promise<HireResult> => {
         const {
           rows: [application],
         } = await tx.query<ApplicationRow>(
           `select a.id as "applicationId", j.id as "jobId", j.client_id as "clientId", a.worker_id as "workerId",
                   j.status as "jobStatus", a.status as "applicationStatus", j.price_cents as "priceCents",
-                  j.currency, j.starts_at::text as "startsAt"
+                  j.currency, j.starts_at::text as "startsAt", j.title as "title"
              from public.applications a join public.jobs j on j.id = a.job_id
             where a.id = $1`,
           [applicationId],
@@ -217,8 +220,15 @@ export class PostgresBookingRepository implements BookingRepository {
             application.startsAt,
           ],
         );
+        // Same transaction as the booking: the worker is told only about a hire that was saved.
+        const notice: Notice = {
+          userId: application.workerId, kind: 'hire', path: `/bookings/${booking!.id}`, params: { job_title: application.title },
+        };
+        if (await insertNotice(tx, notice)) notices.push(notice);
         return unpaidBooking(booking!.id, application.jobId, price, fee, application.currency, booking!.expires_at.toISOString());
       });
+      await emitNotices(this.onNotice, notices);
+      return result;
     } catch (error) {
       // asUser rolls back before a failed insert or concurrent write is turned into an API conflict.
       if (

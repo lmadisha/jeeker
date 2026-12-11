@@ -14,6 +14,7 @@ import {
   type ProofUpload,
   type StoredProofPhoto,
 } from './booking.repository';
+import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 interface StoredBooking {
   booking: Omit<HireApplicationResponse['booking'], 'status' | 'expires_at' | 'funded_at'> &
@@ -28,7 +29,10 @@ export class InMemoryBookingRepository implements BookingRepository {
   private readonly completion = new Map<string, Pick<Booking, 'marked_done_at' | 'auto_release_at'>>();
   readonly bookings = new Map<string, StoredBooking>();
 
-  constructor(private readonly applications: HireApplication[]) {}
+  constructor(
+    private readonly applications: HireApplication[],
+    private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
+  ) {}
 
   private forUser(id: string, userId: string) {
     const row = this.bookings.get(id);
@@ -135,6 +139,10 @@ export class InMemoryBookingRepository implements BookingRepository {
       applicationId,
       clientId,
       workerId: application.workerId,
+    });
+    await this.notifications?.add({
+      userId: application.workerId, kind: 'hire', path: `/bookings/${booking.id}`,
+      params: { job_title: application.job?.title ?? undefined },
     });
     return booking;
   }

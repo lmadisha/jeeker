@@ -327,6 +327,26 @@
     "closed": "This conversation is read-only.",
     "notFound": "Conversation not found."
   },
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count} unread",
+    "loading": "Loading notifications\u2026",
+    "empty": "No notifications yet",
+    "emptyHint": "New applicants, hires, payments and messages show up here.",
+    "error": "Could not load notifications.",
+    "offline": "You are offline. Check your connection and try again.",
+    "retry": "Try again",
+    "markAll": "Mark all as read",
+    "markFailed": "Could not mark notifications as read. Try again.",
+    "loadMore": "Load more",
+    "unread": "Unread",
+    "fallbackJob": "your job",
+    "application": { "title": "New application", "body": "Someone applied for {job}." },
+    "hire": { "title": "You were hired", "body": "You were hired for {job}. Open the booking." },
+    "payment": { "title": "Payment confirmed", "body": "The payment for {job} is secured." },
+    "message": { "title": "New message", "body": "You have a new message about {job}." }
+  },
   "push": {
     "testTitle": "Jeeker test notification",
     "account": "Account",

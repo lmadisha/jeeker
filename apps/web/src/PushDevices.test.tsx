@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest';
 
 import SignedIn from './signin/SignedIn';
 
-vi.mock('@jeeker/api-client', () => ({ ApiError: Error, getMe: vi.fn() }));
+vi.mock('@jeeker/api-client', () => ({ ApiError: Error, getMe: vi.fn(), listNotifications: vi.fn(), watchChat: vi.fn(() => () => {}) }));
 const { router, signOut } = vi.hoisted(() => ({
   router: { push: vi.fn(), replace: vi.fn() }, signOut: vi.fn(),
 }));

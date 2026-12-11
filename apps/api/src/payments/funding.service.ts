@@ -2,6 +2,8 @@ import type { ProviderEvent } from '@jeeker/payments';
 
 import type { SystemDb } from '../db';
 import type { LedgerRepository } from '../ledger/ledger.repository';
+import { insertNotice, safely } from '../notifications/notification.repository.postgres';
+import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
 
 type FundingResult =
   | 'funded'
@@ -20,6 +22,8 @@ interface BookingRow {
   currency: string;
   application_id: string;
   job_id: string;
+  client_id: string;
+  worker_id: string;
 }
 
 const unexpectedHold = new Error('Funded booking was missing its hold');
@@ -32,16 +36,18 @@ export async function fundFromPaymentEvent(
   systemDb: SystemDb,
   ledger: LedgerRepository,
   event: ProviderEvent,
+  onNotice?: NoticeSink,
 ): Promise<FundingResult> {
   if (event.type !== 'CHARGE_SUCCEEDED') return 'ignored_charge_failed';
   if (!isBookingReference(event.reference)) return 'ignored_unknown_booking';
 
+  const notices: Notice[] = [];
   try {
-    return await systemDb.transaction(async (tx): Promise<FundingResult> => {
+    const result = await systemDb.transaction(async (tx): Promise<FundingResult> => {
       const {
         rows: [booking],
       } = await tx.query<BookingRow>(
-        `select id, status, price_cents, fee_cents, currency, application_id, job_id
+        `select id, status, price_cents, fee_cents, currency, application_id, job_id, client_id, worker_id
          from public.bookings where id = $1 for update`,
         [event.reference],
       );
@@ -103,8 +109,20 @@ export async function fundFromPaymentEvent(
       // Checked under lock above, so a miss here is a broken invariant: roll back and let the provider retry.
       if (hired.rowCount !== 1 || filled.rowCount !== 1)
         throw new Error('Funding transition failed');
+      // Same transaction as the funding: a rolled-back payment leaves no notification. Both sides open the booking.
+      const job = await safely(tx, async () => (await tx.query<{ title: string }>(
+        'select title from public.jobs where id = $1', [booking.job_id],
+      )).rows[0], undefined);
+      for (const userId of [booking.worker_id, booking.client_id]) {
+        const notice: Notice = {
+          userId, kind: 'payment', path: `/bookings/${booking.id}`, params: { job_title: job?.title },
+        };
+        if (await insertNotice(tx, notice)) notices.push(notice);
+      }
       return 'funded';
     });
+    await emitNotices(onNotice, notices);
+    return result;
   } catch (error) {
     if (error === unexpectedHold) return 'conflict';
     throw error;

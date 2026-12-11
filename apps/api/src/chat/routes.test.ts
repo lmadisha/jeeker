@@ -7,6 +7,7 @@ import { expect, test } from 'vitest';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { InMemoryJobRepository } from '../jobs/job.repository.fake';
+import { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryChatRepository } from './chat.repository.fake';
 
@@ -25,9 +26,10 @@ test('only chat parties exchange and page messages, with private, idempotent wri
     price_cents: 1000, currency: 'ZAR', workers_needed: 1, status: 'open',
   });
   jobs.applications.push({ id: applicationId, job_id: job.id, worker_id: 'worker', status: 'pending', created_at: job.created_at });
-  const chats = new InMemoryChatRepository(jobs, users);
+  const notifications = new InMemoryNotificationRepository();
+  const chats = new InMemoryChatRepository(jobs, users, notifications);
   const server = createApiServer({
-    users, jobs, chats,
+    users, jobs, chats, notifications,
     auth: new FakeAuthAdapter({ client: 'client', worker: 'worker', stranger: 'stranger', staff: 'staff' }),
   }).listen(0, '127.0.0.1');
   try {
@@ -67,6 +69,11 @@ test('only chat parties exchange and page messages, with private, idempotent wri
     expect(await call(thread, 'client', '  Hello  ', 'first')).toEqual(first);
     expect((await call(thread, 'client', 'Different', 'first')).status).toBe(409);
     expect((await call(thread, 'worker', 'Hi there', 'reply')).status).toBe(201);
+    const path = `/chats/${applicationId}`;
+    const notice = { kind: 'message', path, read_at: null };
+    expect(await call('/v1/notifications', 'worker')).toMatchObject({
+      status: 200, json: { notifications: [notice], unread: 1 },
+    });
     for (const after of [first.json.message.id, first.json.message.created_at]) {
       expect((await call(thread + '?after=' + encodeURIComponent(after), 'client')).json).toMatchObject({
         messages: [{ body: 'Hi there', sender_id: 'worker' }], writable: true,
@@ -77,8 +84,19 @@ test('only chat parties exchange and page messages, with private, idempotent wri
       other: { id: 'client', first_name: 'client', photo_url: null },
       last_message: { body: 'Hi there', sender_id: 'worker', created_at: expect.any(String) }, writable: true,
     });
+    expect(await call('/v1/notifications', 'worker')).toMatchObject({ json: { unread: 1 } });
+    expect((await call(thread, 'worker')).status).toBe(200);
+    expect(await call('/v1/notifications', 'worker')).toMatchObject({
+      json: { notifications: [{ ...notice, read_at: expect.any(String) }], unread: 0 },
+    });
+    expect((await call(thread, 'client', 'One more', 'next')).status).toBe(201);
+    expect(await call('/v1/notifications', 'worker')).toMatchObject({
+      json: { notifications: [notice, { ...notice, read_at: expect.any(String) }], unread: 1 },
+    });
     jobs.applications[0]!.status = 'rejected';
-    expect((await call(thread, 'worker')).json).toMatchObject({ writable: false, messages: [{ body: 'Hello' }, { body: 'Hi there' }] });
+    expect((await call(thread, 'worker')).json).toMatchObject({
+      writable: false, messages: [{ body: 'Hello' }, { body: 'Hi there' }, { body: 'One more' }],
+    });
     expect(await call(thread, 'client', 'Again', 'closed')).toMatchObject({ status: 409, json: { error: { code: 'thread_closed' } } });
     (await users.findById('worker'))!.suspended = true;
     expect((await call(thread, 'worker')).status).toBe(404);

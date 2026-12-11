@@ -25,6 +25,8 @@ import type { BookingRepository } from './bookings/booking.repository';
 import { BookingService } from './bookings/booking.service';
 import { createBookingRoutes } from './bookings/routes';
 import { createChatRoutes } from './chat/routes';
+import { createNoticePush, type NoticeSink, type NotificationRepository } from './notifications/notification.repository';
+import { createNotificationRoutes } from './notifications/routes';
 import type { ChatRepository } from './chat/chat.repository';
 import type { SystemDb } from './db';
 import type { JobRepository } from './jobs/job.repository';
@@ -43,6 +45,7 @@ const MAX_WEBHOOK_BYTES = 1024 * 1024;
 function createPaymentWebhook(
   paymentProvider: PaymentProvider | undefined,
   systemDb: SystemDb | undefined,
+  onNotice?: NoticeSink,
 ) {
   const funding = systemDb && { systemDb, ledger: new PostgresLedgerRepository(systemDb) };
   return async function handlePaymentWebhook(request: IncomingMessage, response: ServerResponse) {
@@ -97,7 +100,7 @@ function createPaymentWebhook(
     }
 
     const { event } = result;
-    const outcome = await fundFromPaymentEvent(funding.systemDb, funding.ledger, event);
+    const outcome = await fundFromPaymentEvent(funding.systemDb, funding.ledger, event, onNotice);
     if (outcome !== 'funded' && outcome !== 'replayed' && outcome !== 'ignored_charge_failed') {
       // Provider fields can contain arbitrary text, including URLs. Log only identifier-shaped values.
       console.error('Payment webhook alarm', outcome, {
@@ -125,6 +128,7 @@ export interface ApiServerOptions {
   offerings?: OfferingRepository;
   bookings?: BookingRepository;
   chats?: ChatRepository;
+  notifications?: NotificationRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
@@ -154,6 +158,7 @@ export function createApiHandler({
   offerings,
   bookings,
   chats,
+  notifications,
   allowedOrigin,
   appReturnUrl,
   now,
@@ -182,7 +187,10 @@ export function createApiHandler({
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
   });
   const chatRoutes = createChatRoutes(service, chats, storage);
-  const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
+  const notificationRoute = createNotificationRoutes(service, notifications);
+  const handlePaymentWebhook = createPaymentWebhook(
+    paymentProvider, systemDb, devices && createNoticePush(devices, push),
+  );
   return (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
@@ -369,6 +377,14 @@ export function createApiHandler({
       }
       void chatRoutes(request, response, threadId).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the conversation.');
+      });
+      return;
+    }
+
+    const notificationsPath = path?.match(/^\/v1\/notifications(\/read)?$/);
+    if (notificationsPath) {
+      void notificationRoute(request, response, notificationsPath[1] ? 'read' : undefined).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load notifications.');
       });
       return;
     }

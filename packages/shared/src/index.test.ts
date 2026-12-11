@@ -39,3 +39,9 @@ test('leaves a digit at the end of a partial number so backspace can remove it',
   expect(shared.formatNational('US', '212')).toBe('(212');
   expect(shared.formatNational('US', '(21')).toBe('21');
 });
+
+test('isAppPath accepts only in-app routes', () => {
+  const { isAppPath } = shared;
+  for (const ok of ['/bookings/abc', '/jobs/1/applicants', '/']) expect(isAppPath(ok)).toBe(true);
+  for (const bad of ['//evil.com', 'https://evil.com', 'jeeker://x', '/a?b=1', '/a b', '', undefined, 5]) expect(isAppPath(bad)).toBe(false);
+});

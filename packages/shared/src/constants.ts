@@ -139,3 +139,8 @@ export const CHAT_LIST_POLL_SECONDS = 15;
 export const CHAT_MESSAGE_MAX_CHARS = 2000;
 export const CHAT_THREADS_LIMIT = 50;
 export const CHAT_MESSAGES_LIMIT = 100;
+
+export const NOTIFICATIONS_POLL_SECONDS = 30;
+export const NOTIFICATIONS_PAGE_SIZE = 30;
+/** Most ids one "mark as read" request may carry. */
+export const NOTIFICATIONS_MARK_MAX_IDS = 100;

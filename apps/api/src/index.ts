@@ -1,7 +1,10 @@
 import { createDb, createSystemDb } from './db';
+import { createNoticePush } from './notifications/notification.repository';
+import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
 import { configuredPush } from './adapters/push.expo';
+import { FakePushAdapter } from './adapters/push.fake';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
@@ -18,18 +21,22 @@ const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
   : undefined;
+const push = configuredPush() ?? new FakePushAdapter();
+const devices = db && new PostgresDeviceRepository(db);
+const onNotice = devices && createNoticePush(devices, push);
 createApiServer({
   systemDb,
   payoutListenUrl: process.env.SYSTEM_DATABASE_URL,
   allowedOrigin: process.env.WEB_ORIGIN,
   appReturnUrl: process.env.APP_RETURN_URL,
   storage: configuredStorage(),
-  push: configuredPush(),
-  devices: db && new PostgresDeviceRepository(db),
+  push,
+  devices,
+  notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
-  jobs: db && new PostgresJobRepository(db),
+  jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),
-  bookings: db && new PostgresBookingRepository(db),
-  chats: db && new PostgresChatRepository(db),
+  bookings: db && new PostgresBookingRepository(db, onNotice),
+  chats: db && new PostgresChatRepository(db, onNotice),
 }).listen(port);
