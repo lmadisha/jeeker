@@ -47,6 +47,13 @@ function toOpenJob({ starts_at, price_cents, ...job }: OpenJobRow): OpenJob {
   return { ...job, starts_at: starts_at.toISOString(), price_cents: Number(price_cents) };
 }
 
+const ALL_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/** availability is `{ "days": ["mon", ...] }`. Nothing set (the default `{}`) means every day. */
+export function availableDays(availability: { days?: string[] } | null): string[] {
+  return Array.isArray(availability?.days) ? availability.days : ALL_DAYS;
+}
+
 type OfferingRow = Omit<MyOffering, 'rate_cents' | 'rating_avg'> & {
   rate_cents: string | null;
   rating_avg: string | null;
@@ -226,12 +233,24 @@ export class PostgresJobRepository implements JobRepository {
         first_name: string | null;
         id_verified: boolean;
         photo_path: string | null;
+        same_category: boolean;
+        distance_km: number | null;
+        max_distance_km: number;
+        availability: { days?: string[] };
+        cancellations: number;
+        job_starts_at: Date;
+        category_average_rating: string | null;
       }>(
         // Inner joins: applications.worker_id and offering_id are not-null foreign keys, so the
         // list matches applicant_count in detail().
         `select a.id as application_id, a.status, a.note, a.created_at as applied_at,
                 a.worker_id, u.first_name, u.id_verified, u.photo_path,
-                o.rate_cents, o.currency, o.jobs_completed, o.rating_avg
+                o.rate_cents, o.currency, o.jobs_completed, o.rating_avg,
+                o.category_id = j.category_id as same_category,
+                ST_Distance(o.base_location, j.location) / 1000 as distance_km,
+                o.max_distance_km, o.availability, o.cancellations, j.starts_at as job_starts_at,
+                (select avg(r.rating_avg) from public.offerings r
+                  where r.category_id = j.category_id and r.is_active and r.rating_avg is not null) as category_average_rating
          from public.applications a
          join public.jobs j on j.id = a.job_id and j.client_id = $1
          join public.users u on u.id = a.worker_id
@@ -246,6 +265,17 @@ export class PostgresJobRepository implements JobRepository {
         applied_at: row.applied_at.toISOString(),
         worker: { id: row.worker_id, first_name: row.first_name, id_verified: row.id_verified, photo_path: row.photo_path },
         offering: toOffering(row),
+        match: {
+          sameCategory: row.same_category,
+          distanceKm: row.distance_km,
+          maxDistanceKm: row.max_distance_km,
+          availableDays: availableDays(row.availability),
+          jobStartsAt: row.job_starts_at,
+          ratingAvg: row.rating_avg === null ? null : Number(row.rating_avg),
+          categoryAverageRating: row.category_average_rating === null ? null : Number(row.category_average_rating),
+          jobsCompleted: row.jobs_completed,
+          cancellations: row.cancellations,
+        },
       }));
     });
   }

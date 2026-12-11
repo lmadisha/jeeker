@@ -8,6 +8,16 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-11 — Rank applicants by plain scoring (#125)
+
+Applicants were listed oldest first. They are now ordered by a plain score of
+distance, rating, experience and cancellations, with the weights from
+`docs/pseudocode.md`. No language model decides anything, and no name, photo,
+gender or age is used (NFR-12). A worker with no completed jobs is kept in the
+top five so newcomers still get seen. The weights are starting values in
+`packages/shared/src/constants.ts`, to tune once real hires exist. No cost.
+Open: category requirements count as met until #119 models them.
+
 ## 2026-12-10 — Release unpaid bookings after 30 minutes (#95)
 
 An unpaid hire reserved its job indefinitely. The owner approved a 30-minute

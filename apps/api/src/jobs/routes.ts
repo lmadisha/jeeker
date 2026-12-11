@@ -6,6 +6,7 @@ import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import type { StorageAdapter } from '../adapters/storage';
 import { readJson, sendError, sendJson } from '../http';
+import { rankApplicants } from '../matching/score';
 import { createMutationReplay, invalid } from '../mutate';
 import {
   isJobId,
@@ -167,9 +168,11 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     const job = await jobs.findOwn(me.id, id);
     if (!job || job.client_id !== me.id) return missing(response);
     response.setHeader('Cache-Control', 'no-store');
-    const rows = await jobs.applicants(me.id, id);
+    const rows = rankApplicants(await jobs.applicants(me.id, id));
     const cards = await Promise.all(
-      rows.map(async ({ worker: { photo_path, ...worker }, ...row }): Promise<JobApplicant> => {
+      rows.map(async (row): Promise<JobApplicant> => {
+        const { photo_path, ...worker } = row.worker;
+        const { application_id, status, note, applied_at, offering } = row;
         let photoUrl: string | null = null;
         if (photo_path && storage) {
           try {
@@ -178,7 +181,8 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
             // The rest of the card remains available when its photo cannot be signed.
           }
         }
-        return { ...row, worker: { ...worker, photo_url: photoUrl } };
+        const card = { ...worker, photo_url: photoUrl };
+        return { application_id, status, note, applied_at, worker: card, offering };
       }),
     );
     sendJson(response, 200, { applicants: cards });

@@ -216,6 +216,9 @@ apps/api/
 │   │   ├── ledger.repository.fake.ts
 │   │   ├── ledger.repository.test.ts
 │   │   └── ledger.repository.integration.test.ts
+│   ├── matching/
+│   │   ├── score.ts  Plain fit score and applicant ranking (FR-26), no language model
+│   │   └── score.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks

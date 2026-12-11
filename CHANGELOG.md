@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Changed
 
+- #125 ranks applicants by a plain score (FR-26). `apps/api/src/matching/score.ts` is new and pure. `apps/api/src/jobs/job.repository.postgres.ts` returns distance, availability, cancellations and the category average rating for scoring. `apps/api/src/jobs/routes.ts` orders `GET /v1/jobs/{id}/applicants` pending first by score, then hired, then rejected. Weights and the default rating are in `packages/shared/src/constants.ts`. The response shape is unchanged. Docs: `docs/api.md`, `docs/decisions.md`. Docs: `docs/api.md`, `docs/decisions.md`, `docs/business-decisions.md`, `docs/repo-map.md`, `docs/file-structure.md`, `RELEASES.md`.
 - #95 adds the payment deadline and pg_cron sweep in `database/migrations/20261210141938_expire_unpaid_bookings.sql`. `apps/api/src/bookings/` returns `payment_window_closed` for expired checkout. `apps/*/src/PaymentWaiting.tsx` and `Bookings.tsx` show the deadline and close checkout when time runs out.
 
 - #102 shows the automatic release countdown to the worker as well as the client on S-11 (`apps/web/src/Bookings.tsx`, `apps/mobile/src/Bookings.tsx`). `database/tests/booking_release.test.sql` proves the sweep leaves overdue disputed and cancelled bookings untouched. FR-16 runs through pg_cron from #99, so `POST /v1/tasks/auto-release` is not built.

@@ -470,10 +470,13 @@ test('post and patch store trimmed area, clear it on blank, and reject overlong 
 
 const offeringPreview = { rate_cents: 12000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.75 };
 
-test('FR-10 lists only non-withdrawn applicants in chronological order, breaking ties by application ID', async () => {
+test('FR-10 lists only non-withdrawn applicants: pending, then hired, then rejected', async () => {
   const storage = new FakeStorageAdapter();
   const signedUrl = await storage.signedReadUrl(samPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS);
-  const sign = vi.spyOn(storage, 'signedReadUrl').mockRejectedValueOnce(new Error('signing failed'));
+  const sign = vi.spyOn(storage, 'signedReadUrl').mockImplementation(async (path) => {
+    if (path === secondPhotoPath) throw new Error('signing failed');
+    return signedUrl;
+  });
   const { env, body } = await post(valid, 'client', setup(storage));
   const noRate = { ...offeringPreview, rate_cents: null, rating_avg: null, jobs_completed: 0 };
   const older = '2026-12-08T08:00:00.000Z';
@@ -497,17 +500,37 @@ test('FR-10 lists only non-withdrawn applicants in chronological order, breaking
   expect(result.status).toBe(200);
   expect(result.headers.get('cache-control')).toBe('no-store');
   expect(result.body).toEqual({ applicants: [
+    { application_id: laterId, status: 'pending', note: 'I can help.', applied_at: newer,
+      worker: { id: 'w1', first_name: 'Sam', id_verified: true, photo_url: signedUrl }, offering: offeringPreview },
     { application_id: oldestId, status: 'hired', note: null, applied_at: older,
       worker: { id: 'b1', first_name: null, id_verified: true, photo_url: null }, offering: offeringPreview },
     { application_id: earlierId, status: 'rejected', note: null, applied_at: newer,
       worker: { id: 'w2', first_name: null, id_verified: false, photo_url: null }, offering: noRate },
-    { application_id: laterId, status: 'pending', note: 'I can help.', applied_at: newer,
-      worker: { id: 'w1', first_name: 'Sam', id_verified: true, photo_url: signedUrl }, offering: offeringPreview },
   ] });
   expect(sign.mock.calls).toEqual([
-    [secondPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
     [samPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
+    [secondPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
   ]);
+});
+
+test('FR-26 ranks pending applicants by score, the same way on every call', async () => {
+  const { env, body } = await post(valid);
+  const seeds = [
+    ['w1', { distanceKm: 20 }], ['w2', { distanceKm: 1 }], ['b1', { distanceKm: 10 }], ['w3', { distanceKm: 24 }],
+  ] as const;
+  for (const [worker, facts] of seeds) {
+    env.jobs.seedOffering(worker, OPEN, offeringPreview, true, facts);
+    await env.jobs.apply(worker, body.id!, null);
+  }
+  env.jobs.seedOffering('w4', OPEN, offeringPreview, true, { distanceKm: 5, availableDays: [] }); // unavailable: scores zero
+  await env.jobs.apply('w4', body.id!, null);
+
+  const order = async () => {
+    const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token: 'client' }, env);
+    return (result.body.applicants as { worker: { id: string } }[]).map((card) => card.worker.id);
+  };
+  expect(await order()).toEqual(['w2', 'b1', 'w1', 'w3', 'w4']);
+  expect(await order()).toEqual(await order());
 });
 
 test('FR-10 returns a null applicant photo when storage is unavailable', async () => {
