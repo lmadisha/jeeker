@@ -509,11 +509,11 @@ test('FR-10 lists only non-withdrawn applicants: pending, then hired, then rejec
   expect(result.status).toBe(200);
   expect(result.headers.get('cache-control')).toBe('no-store');
   expect(result.body).toEqual({ applicants: [
-    { application_id: laterId, status: 'pending', note: 'I can help.', applied_at: newer,
+    { application_id: laterId, shortlisted: false, status: 'pending', note: 'I can help.', applied_at: newer,
       worker: { id: 'w1', first_name: 'Sam', id_verified: true, photo_url: signedUrl }, offering: offeringPreview },
-    { application_id: oldestId, status: 'hired', note: null, applied_at: older,
+    { application_id: oldestId, shortlisted: false, status: 'hired', note: null, applied_at: older,
       worker: { id: 'b1', first_name: null, id_verified: true, photo_url: null }, offering: offeringPreview },
-    { application_id: earlierId, status: 'rejected', note: null, applied_at: newer,
+    { application_id: earlierId, shortlisted: false, status: 'rejected', note: null, applied_at: newer,
       worker: { id: 'w2', first_name: null, id_verified: false, photo_url: null }, offering: noRate },
   ] });
   expect(sign.mock.calls).toEqual([
@@ -849,4 +849,59 @@ test('recommendations return jobs_unavailable when the repository cannot read jo
   const { status, body } = await call('GET', recommendations, { token: 'worker' }, env);
   expect(status).toBe(503);
   expect(body.error.code).toBe('jobs_unavailable');
+});
+
+async function shortlistFixture() {
+  const { env, job, apply, seedOffering } = await applicationFixture();
+  seedOffering();
+  const { body } = await apply();
+  const id = (body.application as { id: string }).id;
+  const write = (body: unknown, key?: string, token = 'client', target = id) =>
+    call('POST', `/v1/applications/${target}/shortlist`, { token, body, key }, env);
+  const read = () => call('GET', `/v1/jobs/${job.id}/applicants`, { token: 'client' }, env);
+  return { env, id, write, read };
+}
+
+test('shortlist sets and clears the persisted flag, with safe retry', async () => {
+  const { id, write, read } = await shortlistFixture();
+  expect((await read()).body.applicants).toMatchObject([{ shortlisted: false }]);
+  const add = { shortlisted: true };
+  const saved = await write(add, 'add');
+  expect(saved.status).toBe(200);
+  expect(saved.body).toEqual({ application: { id, shortlisted: true } });
+  expect((await write(add, 'same-value')).status).toBe(200);
+  expect((await read()).body.applicants).toMatchObject([{ shortlisted: true }]);
+  expect((await write({ shortlisted: false }, 'add')).body.error.code).toBe('idempotency_conflict');
+  const removed = await write({ shortlisted: false }, 'remove');
+  expect(removed.body).toEqual({ application: { id, shortlisted: false } });
+  expect((await write(add, 'add')).headers.get('idempotency-replayed')).toBe('true');
+  expect((await read()).body.applicants).toMatchObject([{ shortlisted: false }]);
+});
+
+test('shortlist hides missing and cross-client applications and checks verification', async () => {
+  const { id, write } = await shortlistFixture();
+  for (const [target, token] of [[id, 'other'], ['bad-id', 'client'], [OPEN, 'client']]) {
+    const result = await write({ shortlisted: true }, 'key', token, target);
+    expect(result.status).toBe(404);
+    expect(result.body.error.code).toBe('not_found');
+  }
+  expect((await write({ shortlisted: true }, 'denied', 'unverified')).status).toBe(403);
+});
+
+test('shortlist requires a key and exactly one boolean field', async () => {
+  const { write } = await shortlistFixture();
+  expect((await write({ shortlisted: true })).body.error.details.field).toBe('idempotency_key');
+  for (const body of [{}, [], { shortlisted: 'true' }, { shortlisted: true, status: 'pending' }]) {
+    const result = await write(body, 'key');
+    expect(result.status).toBe(422);
+    expect(result.body.error.code).toBe('validation_failed');
+  }
+});
+
+test.each(['hired', 'rejected', 'withdrawn'] as const)('shortlist refuses a %s application', async (status) => {
+  const { env, id, write } = await shortlistFixture();
+  env.jobs.applications.find((row) => row.id === id)!.status = status;
+  const result = await write({ shortlisted: true }, 'key');
+  expect(result.status).toBe(409);
+  expect(result.body.error.code).toBe('application_not_pending');
 });

@@ -204,6 +204,49 @@ $_$;
 
 
 --
+-- Name: chat_thread(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.chat_thread(p_application_id uuid) RETURNS TABLE(application_id uuid, applied_at timestamp with time zone, job_id uuid, title text, other_id uuid, is_client boolean, writable boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select a.id, a.created_at, j.id, j.title,
+         case when actor.actor_id = j.client_id then a.worker_id else j.client_id end,
+         actor.actor_id = j.client_id, a.status in ('pending', 'hired')
+  from public.applications a
+  join public.jobs j on j.id = a.job_id
+  cross join public.current_api_actor() actor
+  where a.id = p_application_id
+    and actor.is_active and actor.actor_id in (a.worker_id, j.client_id)
+$$;
+
+
+--
+-- Name: chat_threads(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.chat_threads() RETURNS TABLE(application_id uuid, applied_at timestamp with time zone, job_id uuid, title text, other_id uuid, is_client boolean, writable boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select a.id, a.created_at, j.id, j.title,
+         case when actor.actor_id = j.client_id then a.worker_id else j.client_id end,
+         actor.actor_id = j.client_id, a.status in ('pending', 'hired')
+  from public.current_api_actor() actor
+  join public.applications a on a.worker_id = actor.actor_id
+  join public.jobs j on j.id = a.job_id
+  where actor.is_active
+  union all
+  select a.id, a.created_at, j.id, j.title, a.worker_id, true, a.status in ('pending', 'hired')
+  from public.current_api_actor() actor
+  join public.jobs j on j.client_id = actor.actor_id
+  join public.applications a on a.job_id = j.id
+  where actor.is_active
+$$;
+
+
+--
 -- Name: check_ledger_currency(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -928,6 +971,20 @@ CREATE TABLE public.ledger_entries (
 
 
 --
+-- Name: messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.messages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    application_id uuid NOT NULL,
+    sender_id uuid NOT NULL,
+    body text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT messages_body_check CHECK (((length(body) >= 1) AND (length(body) <= 2000)))
+);
+
+
+--
 -- Name: money_config; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1125,6 +1182,14 @@ ALTER TABLE ONLY public.ledger_entries
 
 
 --
+-- Name: messages messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: money_config money_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1204,6 +1269,13 @@ CREATE INDEX applications_job ON public.applications USING btree (job_id, status
 
 
 --
+-- Name: applications_worker; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX applications_worker ON public.applications USING btree (worker_id);
+
+
+--
 -- Name: booking_proof_photos_booking_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1253,6 +1325,13 @@ CREATE INDEX bookings_worker ON public.bookings USING btree (worker_id, status);
 
 
 --
+-- Name: jobs_client; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX jobs_client ON public.jobs USING btree (client_id);
+
+
+--
 -- Name: jobs_open_category; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1278,6 +1357,13 @@ CREATE INDEX ledger_entries_booking_id_idx ON public.ledger_entries USING btree 
 --
 
 CREATE UNIQUE INDEX ledger_entries_booking_type_unique ON public.ledger_entries USING btree (booking_id, type) WHERE (type = ANY (ARRAY['hold'::public.ledger_type, 'release'::public.ledger_type, 'fee'::public.ledger_type]));
+
+
+--
+-- Name: messages_thread; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX messages_thread ON public.messages USING btree (application_id, created_at, id);
 
 
 --
@@ -1486,6 +1572,22 @@ ALTER TABLE ONLY public.jobs
 
 ALTER TABLE ONLY public.ledger_entries
     ADD CONSTRAINT ledger_entries_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: messages messages_application_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_application_id_fkey FOREIGN KEY (application_id) REFERENCES public.applications(id) ON DELETE CASCADE;
+
+
+--
+-- Name: messages messages_sender_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.messages
+    ADD CONSTRAINT messages_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES public.users(id);
 
 
 --
@@ -1738,6 +1840,31 @@ CREATE POLICY ledger_entries_system_select ON public.ledger_entries FOR SELECT T
 
 
 --
+-- Name: messages; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: messages messages_api_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY messages_api_insert ON public.messages FOR INSERT TO jeeker_app WITH CHECK (((sender_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))) AND (EXISTS ( SELECT 1
+   FROM public.chat_thread(messages.application_id) thread(application_id, applied_at, job_id, title, other_id, is_client, writable)
+  WHERE thread.writable))));
+
+
+--
+-- Name: messages messages_api_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY messages_api_select ON public.messages FOR SELECT TO jeeker_app USING ((( SELECT current_api_actor.is_system
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)) OR (EXISTS ( SELECT 1
+   FROM public.chat_thread(messages.application_id) chat_thread(application_id, applied_at, job_id, title, other_id, is_client, writable)))));
+
+
+--
 -- Name: money_config; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -1896,4 +2023,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261210003224'),
     ('20261210100000'),
     ('20261210141938'),
-    ('20261211011837');
+    ('20261211011837'),
+    ('20261211071429');

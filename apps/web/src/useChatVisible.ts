@@ -5,16 +5,11 @@ import { useEffect, useState } from 'react';
 export function useChatVisible() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
-    const update = () => setVisible(document.visibilityState === 'visible' && document.hasFocus());
+    // Visible is enough: a window beside another one has no focus but its chat is still on screen.
+    const update = () => setVisible(document.visibilityState === 'visible');
     update();
     document.addEventListener('visibilitychange', update);
-    window.addEventListener('focus', update);
-    window.addEventListener('blur', update);
-    return () => {
-      document.removeEventListener('visibilitychange', update);
-      window.removeEventListener('focus', update);
-      window.removeEventListener('blur', update);
-    };
+    return () => document.removeEventListener('visibilitychange', update);
   }, []);
   return visible;
 }

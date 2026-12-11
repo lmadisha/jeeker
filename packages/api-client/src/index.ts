@@ -556,6 +556,23 @@ export async function getJobApplicants(
   return result.applicants;
 }
 
+export async function setShortlisted(
+  options: ClientOptions,
+  applicationId: string,
+  shortlisted: boolean,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<{ id: string; shortlisted: boolean }> {
+  const token = await options.getToken();
+  const { application } = await call<{ application: { id: string; shortlisted: boolean } }>(
+    options,
+    'POST',
+    `/v1/applications/${encodeURIComponent(applicationId)}/shortlist`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    { shortlisted },
+  );
+  return application;
+}
+
 /** A worker's public profile: first name, photo, badge and offerings only. */
 export async function getWorkerProfile(options: ClientOptions, id: string): Promise<WorkerProfile> {
   const token = await options.getToken();

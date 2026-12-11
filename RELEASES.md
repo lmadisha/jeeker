@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 
 - Clients and applicants can exchange messages about a job on web and mobile. Open Messages to see your conversations by job (#112).
 
+- Save promising applicants to a job’s shortlist. When you come back, you can hire or remove people from the saved list on web or mobile. While a change is saving, the shortlist button is temporarily unavailable (#84).
 - Once payment is confirmed, clients and workers can call each other from Booking detail (#113).
 
 - Workers can add photos and short clips to each category. Clients can view them on the worker's profile, and workers can preview them in My profile (#69).
@@ -53,6 +54,7 @@ The running developer log is `CHANGELOG.md`.
 
 - #112 adds application-scoped chat endpoints, a row-protected `messages` table and foreground polling. Retrying a send with the same key returns the same stored message.
 
+- #84 adds `POST /v1/applications/{id}/shortlist` for pending applications and includes `shortlisted` in the applicant list using the existing database column and access policies. C-04 disables navigation to C-05 until the write settles.
 - #113 shares booking contact and address through one funding check, keeps phone numbers out of booking lists and uses opaque IDs for local fake accounts. The existing database policy supports the detail read.
 
 - #69 adds an RLS-protected `offering_media` table, size and count limits, signed read URLs, and on-device photo compression and iOS clip export. Web plays clips inline and mobile opens the system player.

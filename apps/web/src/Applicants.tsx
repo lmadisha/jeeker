@@ -1,18 +1,19 @@
 'use client';
 
-import { ApiError, getJobApplicants } from '@jeeker/api-client';
+import { ApiError, getJobApplicants, setShortlisted } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, type JobApplicant } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
 const t = en.applicants;
+const s = en.shortlist;
 
 export function ApplicantAvatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
   const [failed, setFailed] = useState(false);
@@ -54,17 +55,44 @@ export function ApplicantsView({
   id,
   result,
   onRetry,
+  shortlist = false,
+  onShortlist,
+  saving,
+  saveError,
 }: {
   id: string;
   result: JobApplicant[] | string | undefined;
   onRetry?: () => void;
+  shortlist?: boolean;
+  onShortlist?: (id: string, shortlisted: boolean) => void;
+  saving?: string;
+  saveError?: { id: string; code: string };
 }) {
+  const selected = Array.isArray(result)
+    ? result.filter((applicant) => applicant.status === 'pending' && applicant.shortlisted)
+    : [];
+  const cards = Array.isArray(result) ? (shortlist ? selected : result) : undefined;
+  const shortlistLabel = s.count.replace('{count}', String(selected.length));
+  const shortlistStyle = { ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.touchMin };
   return (
     <Screen>
-      <Title>{t.title}</Title>
+      <Title>{shortlist ? s.title : t.title}</Title>
+      {!shortlist && cards && (saving !== undefined ? (
+        <span role="link" aria-disabled="true" className="jk-btn" style={{ ...shortlistStyle, color: c('textTertiary') }}>
+          {shortlistLabel}
+        </span>
+      ) : (
+        <Link
+          href={`/jobs/${id}/shortlist`}
+          className="jk-btn"
+          style={{ ...shortlistStyle, color: c('link') }}
+        >
+          {shortlistLabel}
+        </Link>
+      ))}
       {result === undefined && (
         <div role="status">
-          <Body>{t.loading}</Body>
+          <Body>{shortlist ? s.loading : t.loading}</Body>
         </div>
       )}
       {typeof result === 'string' && (
@@ -75,15 +103,15 @@ export function ApplicantsView({
           )}
         </>
       )}
-      {Array.isArray(result) &&
-        (result.length === 0 ? (
+      {cards &&
+        (cards.length === 0 ? (
           <section role="status">
-            <h2 style={{ ...text(type.title3), margin: 0 }}>{t.empty}</h2>
-            <Body>{t.emptyHint}</Body>
+            <h2 style={{ ...text(type.title3), margin: 0 }}>{shortlist ? s.empty : t.empty}</h2>
+            <Body>{shortlist ? s.emptyHint : t.emptyHint}</Body>
           </section>
         ) : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: space[2] }}>
-            {result.map(({ application_id, worker, offering, note, status }) => (
+            {cards.map(({ application_id, worker, offering, note, status, shortlisted }) => (
               <li
                 key={application_id}
                 style={{
@@ -130,6 +158,17 @@ export function ApplicantsView({
                 <Link href={`/chats/${application_id}`} className="jk-btn" style={{
                   ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
                 }}>{en.chat.message}</Link>
+                {status === 'pending' && onShortlist && (
+                  <Button
+                    quiet
+                    label={saving === application_id ? s.saving : shortlist ? s.remove : shortlisted ? s.onShortlist : s.add}
+                    disabled={saving !== undefined}
+                    onClick={() => onShortlist(application_id, !shortlisted)}
+                  />
+                )}
+                {saveError?.id === application_id && (
+                  <ErrorText>{saveError.code === 'not_found' ? s.missing : errorText(saveError.code)}</ErrorText>
+                )}
                 {status === 'pending' && (
                   <Link
                     href={`/jobs/${id}/applicants/${application_id}/hire`}
@@ -153,7 +192,7 @@ export function ApplicantsView({
           </ul>
         ))}
       <Link
-        href={`/jobs/${id}`}
+        href={shortlist ? `/jobs/${id}/applicants` : `/jobs/${id}`}
         className="jk-btn"
         style={{
           ...text(type.button),
@@ -163,21 +202,47 @@ export function ApplicantsView({
           color: c('link'),
         }}
       >
-        {t.back}
+        {shortlist ? s.back : t.back}
       </Link>
     </Screen>
   );
 }
 
 export default function ApplicantsPage() {
-  const { token } = useSession();
-  const { id } = useParams<{ id: string }>();
-  return <Applicants key={`${id}:${token}`} id={id} token={token} />;
+  return <ApplicantScreen />;
 }
 
-function Applicants({ id, token }: { id: string; token: string | null | undefined }) {
+export function ApplicantScreen({ shortlist = false }: { shortlist?: boolean }) {
+  const { token } = useSession();
+  const { id } = useParams<{ id: string }>();
+  return <Applicants key={`${id}:${token}:${shortlist}`} id={id} token={token} shortlist={shortlist} />;
+}
+
+function Applicants({ id, token, shortlist }: { id: string; token: string | null | undefined; shortlist: boolean }) {
   const [result, setResult] = useState<JobApplicant[] | string>();
   const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState<string>();
+  const [saveError, setSaveError] = useState<{ id: string; code: string }>();
+  const pending = useRef<Promise<void> | undefined>(undefined);
+
+  function updateShortlist(applicationId: string, shortlisted: boolean) {
+    if (!token || pending.current) return;
+    setSaving(applicationId);
+    setSaveError(undefined);
+    pending.current = setShortlisted({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, shortlisted)
+      .then((application) => {
+        setResult((previous) => Array.isArray(previous)
+          ? previous.map((card) => card.application_id === application.id
+            ? { ...card, shortlisted: application.shortlisted }
+            : card)
+          : previous);
+      }, (error: unknown) => {
+        setSaveError({ id: applicationId, code: error instanceof ApiError ? error.code : 'unknown' });
+      }).finally(() => {
+        pending.current = undefined;
+        setSaving(undefined);
+      });
+  }
 
   useEffect(() => {
     if (!token) return;
@@ -198,6 +263,10 @@ function Applicants({ id, token }: { id: string; token: string | null | undefine
   return (
     <ApplicantsView
       id={id}
+      shortlist={shortlist}
+      onShortlist={updateShortlist}
+      saving={saving}
+      saveError={saveError}
       result={token === null ? 'unauthenticated' : result}
       onRetry={
         token

@@ -12,6 +12,7 @@ import { JobDetailView } from './MyJobs';
 const applicant: JobApplicant = {
   application_id: 'application',
   status: 'pending',
+  shortlisted: false,
   note: 'I can help.',
   applied_at: '2026-12-09T09:00:00.000Z',
   worker: { id: 'worker', first_name: 'Lebo', id_verified: true, photo_url: null },
@@ -137,4 +138,21 @@ test('links to confirm hire for pending applicants only', () => {
     'href="/jobs/job/applicants/application/hire"',
   ]);
   expect(html).toMatch(/>Hire<\/a>/);
+});
+
+test('shortlist count and toggle include only pending applicants', () => {
+  const html = renderToStaticMarkup(
+    <ApplicantsView
+      id="job"
+      result={[
+        { ...applicant, shortlisted: true },
+        { ...applicant, application_id: 'new', shortlisted: false },
+        { ...applicant, application_id: 'hired', status: 'hired', shortlisted: true },
+      ]}
+      onShortlist={() => {}}
+    />,
+  );
+  expect(html).toMatch(/href="\/jobs\/job\/shortlist"[^>]*>Shortlist \(1\)<\/a>/);
+  expect(html.match(/>On shortlist ✓ Remove<\/button>/g)).toHaveLength(1);
+  expect(html.match(/>Shortlist<\/button>/g)).toHaveLength(1);
 });

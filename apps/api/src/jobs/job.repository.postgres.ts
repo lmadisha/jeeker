@@ -1,7 +1,7 @@
 import { URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { DbError, type Db } from '../db';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, ShortlistResult } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -274,7 +274,7 @@ export class PostgresJobRepository implements JobRepository {
 
   applicants(clientId: string, jobId: string) {
     return this.db.asUser(clientId, async (tx): Promise<JobApplicantRow[]> => {
-      const { rows } = await tx.query<OfferingRow & Pick<JobApplicantRow, 'application_id' | 'status' | 'note'> & {
+      const { rows } = await tx.query<OfferingRow & Pick<JobApplicantRow, 'application_id' | 'status' | 'note' | 'shortlisted'> & {
         applied_at: Date;
         worker_id: string;
         first_name: string | null;
@@ -290,7 +290,7 @@ export class PostgresJobRepository implements JobRepository {
       }>(
         // Inner joins: applications.worker_id and offering_id are not-null foreign keys, so the
         // list matches applicant_count in detail().
-        `select a.id as application_id, a.status, a.note, a.created_at as applied_at,
+        `select a.id as application_id, a.status, a.shortlisted, a.note, a.created_at as applied_at,
                 a.worker_id, u.first_name, u.id_verified, u.photo_path,
                 o.rate_cents, o.currency, o.jobs_completed, o.rating_avg,
                 o.category_id = j.category_id as same_category,
@@ -307,6 +307,7 @@ export class PostgresJobRepository implements JobRepository {
       return rows.map((row) => ({
         application_id: row.application_id,
         status: row.status,
+        shortlisted: row.shortlisted,
         note: row.note,
         applied_at: row.applied_at.toISOString(),
         worker: { id: row.worker_id, first_name: row.first_name, id_verified: row.id_verified, photo_path: row.photo_path },
@@ -323,6 +324,33 @@ export class PostgresJobRepository implements JobRepository {
           cancellations: row.cancellations,
         },
       }));
+    });
+  }
+
+  findApplicationOwner(clientId: string, id: string) {
+    return this.db.asUser(clientId, async (tx) => {
+      const { rows } = await tx.query<{ client_id: string }>(
+        `select j.client_id from public.applications a
+         join public.jobs j on j.id = a.job_id and j.client_id = $1
+         where a.id = $2`, [clientId, id],
+      );
+      return rows[0] ?? null;
+    });
+  }
+
+  setShortlisted(clientId: string, id: string, shortlisted: boolean): Promise<ShortlistResult> {
+    return this.db.asUser(clientId, async (tx) => {
+      const { rows: [application] } = await tx.query<{ status: string; shortlisted: boolean }>(
+        `select a.status, a.shortlisted from public.applications a
+         join public.jobs j on j.id = a.job_id and j.client_id = $1
+         where a.id = $2 for no key update of a`, [clientId, id],
+      );
+      if (!application) return 'not_found';
+      if (application.status !== 'pending') return 'application_not_pending';
+      if (application.shortlisted !== shortlisted) {
+        await tx.query('update public.applications set shortlisted = $2 where id = $1', [id, shortlisted]);
+      }
+      return { id, shortlisted };
     });
   }
 
