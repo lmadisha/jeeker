@@ -105,8 +105,8 @@ The features are the same. These are the places where the way of doing it change
 | S-07                   | Push notifications                 | Open decision: web push, or email and the in-app list           |
 
 C-07 uses `/bookings/[id]/payment` on both platforms. Web returns there from
-provider checkout. Mobile opens checkout in an in-app browser and checks the
-booking while checkout is open. Checks run every 3 seconds, with a **Check
+provider checkout. Mobile opens checkout in an in-app browser that closes itself when the
+provider returns to the app (#220), and checks the booking while checkout is open. Checks run every 3 seconds, with a **Check
 again** action after 5 minutes. The last status stays visible if the connection
 drops. A confirmed payment or a closed window gives the client a way back to
 the job. After confirmation the client can also open S-11. C-07 and S-11 show
@@ -121,7 +121,7 @@ opens `/bookings`. Mobile has a back button and keeps the stack gesture.
 For an awaiting-payment client, **Continue to payment** requests the existing
 checkout session. The button is disabled while checkout opens, and any error
 appears beside it. Web opens the provider page, which returns to C-07. Mobile
-opens the provider in an in-app browser and opens C-07 when the user returns.
+opens the provider in an in-app browser, which closes itself on return, then opens C-07.
 
 For a funded booking, the worker sees the job start time and can open W-08
 once that time arrives. W-08 is a separate view within the booking route on

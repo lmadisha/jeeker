@@ -1,12 +1,22 @@
 import { randomUUID } from 'node:crypto';
 
 import type { PaymentProvider } from '@jeeker/payments';
-import { paymentWindowClosed, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingCheckoutResponse, type HireApplicationResponse } from '@jeeker/shared';
+import { paymentWindowClosed, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingCheckoutResponse, type CheckoutReturnTo, type HireApplicationResponse } from '@jeeker/shared';
 
 import type { StorageAdapter } from '../adapters/storage';
 import type { SystemDb } from '../db';
 import type { PayoutDispatcher } from '../payouts/dispatcher';
 import type { BookingRecord, BookingRepository, CompletionError, StoredProofPhoto } from './booking.repository';
+
+/** Parse the app return base at startup: a `scheme://` app link, or http(s) on localhost for local dev only. */
+export function appReturnBase(value = 'jeeker://') {
+  const url = new URL(value);
+  const web = /^https?:$/.test(url.protocol);
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value) || ['javascript:', 'data:', 'file:', 'blob:'].includes(url.protocol) ||
+    (web && !['localhost', '127.0.0.1'].includes(url.hostname)))
+    throw new Error('APP_RETURN_URL must be an app link such as jeeker://');
+  return value.endsWith('/') ? value : `${value}/`;
+}
 
 export class BookingService {
   constructor(
@@ -17,12 +27,15 @@ export class BookingService {
     private readonly now = Date.now,
     private readonly systemDb?: SystemDb,
     private readonly payouts?: PayoutDispatcher,
+    appReturnUrl?: string,
   ) {
+    this.appReturn = appReturnBase(appReturnUrl);
     // Parse at startup: a bad WEB_ORIGIN must fail here, not after a hire has committed a booking.
     this.webOrigin = webOrigin === undefined ? undefined : new URL(webOrigin).origin;
   }
 
   private readonly webOrigin?: string;
+  private readonly appReturn: string;
 
   // Without a provider a hire would commit a booking that can never be paid and blocks the job.
   get available() {
@@ -142,11 +155,11 @@ export class BookingService {
     }
   }
 
-  async hire(clientId: string, applicationId: string) {
+  async hire(clientId: string, applicationId: string, returnTo: CheckoutReturnTo = 'web') {
     const booking = await this.bookings!.hire(clientId, applicationId);
     if (typeof booking === 'string') return booking;
 
-    const checkout = await this.createCheckout(booking);
+    const checkout = await this.createCheckout(booking, returnTo);
     return typeof checkout === 'string'
       ? checkout
       : { booking, ...checkout } satisfies HireApplicationResponse;
@@ -164,6 +177,7 @@ export class BookingService {
 
   async createCheckout(
     booking: Pick<Booking, 'id' | 'currency' | 'expires_at'> & { total_cents: number },
+    returnTo: CheckoutReturnTo = 'web',
   ): Promise<BookingCheckoutResponse | 'payment_provider_unavailable'> {
     try {
       const checkout = await this.paymentProvider!.createCheckout({
@@ -171,9 +185,9 @@ export class BookingService {
         amount: { cents: booking.total_cents, currency: booking.currency },
         idempotencyKey: `checkout:${booking.id}`,
         expiresAt: booking.expires_at ?? undefined,
-        ...(this.webOrigin && {
-          returnUrl: `${this.webOrigin}/bookings/${booking.id}/payment`,
-        }),
+        ...(returnTo === 'app'
+          ? { returnUrl: `${this.appReturn}bookings/${booking.id}/payment` }
+          : this.webOrigin && { returnUrl: `${this.webOrigin}/bookings/${booking.id}/payment` }),
       });
       return { checkout_url: checkout.url };
     } catch {

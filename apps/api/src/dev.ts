@@ -11,8 +11,11 @@ import { FakeAuthAdapter } from './adapters/auth.fake';
 import { FakeStorageAdapter } from './adapters/storage.fake';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
+import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
+import { InMemoryOfferingRepository } from './offerings/offering.repository.fake';
+import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
 import { PayoutDispatcher } from './payouts/dispatcher';
@@ -30,8 +33,13 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   : undefined;
 
 const fakeUsers = new InMemoryUserRepository([]);
+const fakeCategories = [
+  { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
+];
+const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+const appReturn = appReturnBase(process.env.APP_RETURN_URL);
 const devOrigin = `http://localhost:${port}`;
 const paymentProvider = new FakePaymentProvider(
   process.env.DEV_PAYMENT_WEBHOOK_SECRET ?? randomUUID(),
@@ -48,14 +56,12 @@ const api = createApiHandler({
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db
     ? new PostgresJobRepository(db)
-    : new InMemoryJobRepository(
-        [{ id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false }],
-        undefined,
-        fakeUsers,
-      ),
+    : new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings),
+  offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   bookings: db && new PostgresBookingRepository(db),
   paymentProvider,
   allowedOrigin: webOrigin,
+  appReturnUrl: process.env.APP_RETURN_URL,
 });
 
 const entities: Record<string, string> = {
@@ -72,6 +78,8 @@ const sendText = (response: ServerResponse, status: number, body: string) =>
 
 function safeReturn(value: string) {
   const url = URL.parse(value);
+  // The app deep link for a booking payment screen, under the configured base only.
+  if (url && value.startsWith(`${appReturn}bookings/`) && !url.username && !url.password) return url.href;
   return url &&
     value.startsWith(webOrigin) &&
     url.origin === URL.parse(webOrigin)?.origin &&

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { feeCents, formatMoney, localToIso, randsToCents } from '.';
+import { centsToRands, feeCents, formatMoney, localToIso, offeringInputFrom, randsToCents, toggleDay } from '.';
 
 test('feeCents is 15% in whole cents, halves round up', () => {
   expect(feeCents(1)).toBe(0); // 0.15
@@ -35,4 +35,46 @@ test('localToIso builds an instant from a local date and time', () => {
   for (const [d, t] of [['2030-02-30', '08:00'], ['2030-01-02', '25:00'], ['2030-01-02', '8:30'], ['01-02-2030', '08:00']]) {
     expect(localToIso(d!, t!)).toBeNull();
   }
+});
+
+test('offeringInputFrom turns typed rands into integer cents and keeps week order', () => {
+  const draft = {
+    rate: '250.5',
+    lat: -33.9,
+    lng: 18.4,
+    km: '25',
+    days: ['wed' as const, 'mon' as const],
+    active: true,
+  };
+  expect(offeringInputFrom(draft)).toEqual({
+    rate_cents: 25050,
+    currency: 'ZAR',
+    base_location: { lat: -33.9, lng: 18.4 },
+    max_distance_km: 25,
+    availability: { days: ['mon', 'wed'] },
+    is_active: true,
+  });
+  expect(offeringInputFrom({ ...draft, rate: ' ' })?.rate_cents).toBeNull();
+  for (const bad of [
+    { rate: '1.234' },
+    { rate: '0' },
+    { rate: 'abc' },
+    { km: '0' },
+    { km: '101' },
+    { km: '2.5' },
+    { days: [] },
+    { lat: undefined },
+  ]) {
+    expect(offeringInputFrom({ ...draft, ...bad })).toBeNull();
+  }
+});
+
+test('toggleDay adds and removes, in week order', () => {
+  expect(toggleDay(['fri'], 'mon')).toEqual(['mon', 'fri']);
+  expect(toggleDay(['mon', 'fri'], 'mon')).toEqual(['fri']);
+});
+
+test('centsToRands round-trips with randsToCents', () => {
+  for (const cents of [1, 99, 100, 15050, 20000]) expect(randsToCents(centsToRands(cents))).toBe(cents);
+  expect(centsToRands(15005)).toBe('150.05');
 });

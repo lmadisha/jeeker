@@ -6,9 +6,17 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+### Added
+
+- #68 lets a worker add a category and edit its offering (FR-03). `apps/api/src/offerings/` adds `GET /v1/me/offerings` and `PUT /v1/me/offerings/{categoryId}`, `packages/api-client` adds `listMyOfferings` and `saveOffering`, and `apps/web/src/Offerings.tsx` and `apps/mobile/src/Offerings.tsx` add W-10, W-11 and a My categories list. The limits are in `packages/shared/src/constants.ts`. No migration.
+  - Review fixes normalize stored availability in the API, reject a zero rate, and share saved offerings with jobs in the local API without PostgreSQL.
+
 ### Changed
 
 - #125 ranks applicants by a plain score (FR-26). `apps/api/src/matching/score.ts` is new and pure. `apps/api/src/jobs/job.repository.postgres.ts` returns distance, availability, cancellations and the category average rating for scoring. `apps/api/src/jobs/routes.ts` orders `GET /v1/jobs/{id}/applicants` pending first by score, then hired, then rejected. Weights and the default rating are in `packages/shared/src/constants.ts`. The response shape is unchanged. Docs: `docs/api.md`, `docs/decisions.md`. Docs: `docs/api.md`, `docs/decisions.md`, `docs/business-decisions.md`, `docs/repo-map.md`, `docs/file-structure.md`, `RELEASES.md`.
+
+- #220 returns mobile users to the app after checkout. `POST /v1/applications/{id}/hire` and `POST /v1/bookings/{id}/checkout` accept `return_to: "app" | "web"` (`apps/api/src/bookings/`), the API builds the app URL from `APP_RETURN_URL` (default `jeeker://`), `packages/api-client` passes it, and `apps/mobile/src/ConfirmHire.tsx` and `Bookings.tsx` open checkout with `openAuthSessionAsync`, which replaces the Android `AppState` workaround. The dev checkout (`apps/api/src/dev.ts`) redirects to the app URL.
+
 - #95 adds the payment deadline and pg_cron sweep in `database/migrations/20261210141938_expire_unpaid_bookings.sql`. `apps/api/src/bookings/` returns `payment_window_closed` for expired checkout. `apps/*/src/PaymentWaiting.tsx` and `Bookings.tsx` show the deadline and close checkout when time runs out.
 
 - #102 shows the automatic release countdown to the worker as well as the client on S-11 (`apps/web/src/Bookings.tsx`, `apps/mobile/src/Bookings.tsx`). `database/tests/booking_release.test.sql` proves the sweep leaves overdue disputed and cancelled bookings untouched. FR-16 runs through pg_cron from #99, so `POST /v1/tasks/auto-release` is not built.

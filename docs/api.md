@@ -70,6 +70,8 @@ These endpoints cover job discovery, posting and applications.
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)). Reasons follow in #126 (FR-26)                                                                         | FR-10, FR-26 |
 | `POST /v1/applications/{id}/shortlist` | Client             | Adds an applicant to the shortlist or removes them. A swipe right calls this                                                                                                          | FR-10        |
 | `POST /v1/applications/{id}/reject`    | Client             | Rejects an applicant, who is told the job went elsewhere. A swipe left calls this                                                                                                     | FR-10, FR-27 |
+| `GET /v1/me/offerings`                 | Worker             | Lists the worker's own offerings, active and paused. See [offerings](#offerings)                                                                                                      | FR-03        |
+| `PUT /v1/me/offerings/{categoryId}`    | Worker             | Creates or replaces the worker's offering in a category. See [offerings](#offerings)                                                                                                  | FR-03        |
 
 A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
 
@@ -175,6 +177,32 @@ FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement 
 - `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
 - Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Both require zero booking rows of any status and return `409 job_not_open` if these checks fail. Existing applications keep their status.
 - Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
+
+### Offerings
+
+A worker holds one offering per category, each with its own rate. FR-03.
+
+- `GET /v1/me/offerings` returns `{ offerings: [...] }`, the caller's own offerings, active and paused, ordered by category name. Each row has `id`, `category_id`, `category_name`, `rate_cents` (integer or null), `currency`, `base_location` (`{ lat, lng }`), `max_distance_km`, `availability` (`{ days }`), `is_active`, `jobs_completed` and `rating_avg` (number or null).
+- `PUT /v1/me/offerings/{categoryId}` creates or replaces the offering and returns `201 { offering }` on create and `200 { offering }` on update, in the same row shape. It requires an `Idempotency-Key`. A retry with the same key and body replays the first response. Statistics (`jobs_completed`, `rating_avg`, cancellations) are never written by this endpoint.
+- Body, with unknown fields rejected:
+
+| Field             | Rule                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `rate_cents`      | Integer from 1 to `OFFERING_MAX_RATE_CENTS` (100000000), or `null` for no rate yet                                           |
+| `currency`        | Must equal `JOB_CURRENCY` (`ZAR`)                                                                                            |
+| `base_location`   | `{ lat, lng }`, latitude within 90 and longitude within 180                                                                  |
+| `max_distance_km` | Integer from 1 to `OFFERING_MAX_DISTANCE_KM` (100)                                                                           |
+| `availability`    | `{ "days": [...] }`, at least one of `mon tue wed thu fri sat sun`. Duplicates are dropped and days are stored in week order |
+| `is_active`       | Optional boolean. Defaults to true on create and is unchanged on update when omitted                                         |
+
+| Status | Code                    | When                                                                                    |
+| ------ | ----------------------- | --------------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`       | No valid session                                                                        |
+| 403    | `permission_denied`     | The caller is not a worker (`offerings.manage`)                                         |
+| 404    | `not_found`             | The category ID is malformed, unknown or inactive                                       |
+| 409    | `idempotency_conflict`  | The key was used for a different request                                                |
+| 422    | `validation_failed`     | `details.field` names the bad field, an unknown field or `idempotency_key` when missing |
+| 503    | `offerings_unavailable` | The offering store is unavailable                                                       |
 
 ### Listing applicants
 
@@ -295,11 +323,10 @@ Idempotency-Key: 0b9d6c1e-...
 }
 ```
 
-The request has no body and requires an `Idempotency-Key`. The application stays
+The request requires an `Idempotency-Key`. The optional JSON body `{ "return_to": "app" | "web" }` picks where checkout returns (default `web`); see [Checkout return URL](#checkout-return-url). The application stays
 pending. The booking is committed as `awaiting_payment` and PostgreSQL sets
 `expires_at` from the configured 30-minute window. The API creates checkout with
-`checkout:<booking id>` and the booking deadline, then returns the URL. When `WEB_ORIGIN` is configured,
-the provider receives `{WEB_ORIGIN}/bookings/{booking id}/payment` as the return URL.
+`checkout:<booking id>` and the booking deadline, then returns the URL.
 On the same API process, the same request and key replay a `201` only while the
 original booking remains payable. Otherwise the API returns `409 payment_window_closed`
 without a checkout URL. A cached `502` still replays. After expiry cancels the
@@ -314,24 +341,35 @@ booking, a fresh key can hire the same pending application.
 | 409    | `invalid_state`                | The job is closed, the application is no longer pending or a booking conflicts with the hire |
 | 409    | `idempotency_conflict`         | The key was already used for a different hire request                                        |
 | 409    | `payment_window_closed`       | The key refers to a successful hire whose booking is no longer payable                        |
-| 422    | `validation_failed`            | The key is missing or empty. `details.field` is `idempotency_key`                            |
+| 422    | `validation_failed`            | The key is missing or empty (`idempotency_key`), or `return_to` is invalid (`return_to`)                  |
 | 502    | `payment_provider_unavailable` | Checkout creation failed. The booking stays awaiting payment                                 |
 | 503    | `bookings_unavailable`         | The booking store or payment provider is unavailable                                         |
+
+#### Checkout return URL
+
+`return_to` is a fixed choice, never a URL. The API builds the return URL itself:
+
+- `web` (default, also when the body or field is missing): `{WEB_ORIGIN}/bookings/{booking id}/payment`. With no `WEB_ORIGIN` the provider receives no return URL.
+- `app`: `{APP_RETURN_URL}bookings/{booking id}/payment`. `APP_RETURN_URL` defaults to `jeeker://` (the `scheme` in `apps/mobile/app.config.ts`). It must be a `scheme://` link, not `javascript:`, `data:`, `file:`, `blob:` or a non-local `http(s):` URL, or the API fails at startup. It must match what the app build opens (`Linking.createURL`), or the in-app browser will not close itself. A missing trailing `/` is added. In local Expo Go use `exp://127.0.0.1:8081/--/`. It works without `WEB_ORIGIN`. The dev checkout also redirects to URLs under this base.
+
+Any other value or type returns `422 validation_failed` with `details.field` `return_to`. The body is part of the idempotency fingerprint, so one key with a different `return_to` returns `409 idempotency_conflict`.
+
+Known limit: the provider key stays `checkout:<booking id>` and the provider remembers the return URL it first saw. Resuming a booking from the other platform than the one that hired it (for example hired on web, resumed in the app) returns `502 payment_provider_unavailable` with the fake provider. Per-target keys would create two provider sessions for one booking, so they are not used.
 
 ### Resume checkout
 
 `POST /v1/bookings/{id}/checkout` requires a signed-in verified client and
-an `Idempotency-Key` header. Send the request with an empty body. On success
+an `Idempotency-Key` header. The optional body `{ "return_to": "app" | "web" }` works as for hire. On success
 the API returns `200 { "checkout_url": "https://..." }` with
 `Cache-Control: no-store`. It reads the booking under the caller's row-level
-security context and uses the stored amount, currency and deadline, the hire return URL,
+security context and uses the stored amount, currency and deadline, the chosen return URL,
 and the same provider key (`checkout:<booking id>`). The booking status and
 ledger stay unchanged. While the booking is payable, the same key replays a
 success on the same API process. Provider failures stay retryable.
 
 | Status | Code | When |
 | --- | --- | --- |
-| 422 | `validation_failed` | The key is missing or empty. `details.field` is `idempotency_key`. |
+| 422 | `validation_failed` | The key is missing or empty (`details.field` is `idempotency_key`), or `return_to` is not `app` or `web` (`details.field` is `return_to`). |
 | 401 | `unauthenticated` | The session is missing or invalid. |
 | 403 | `permission_denied` | The caller lacks `bookings.hire` at level 2. |
 | 403 | `forbidden` | The caller has `bookings.hire` and is the worker on this booking. |
@@ -625,6 +663,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | Endpoint                                     | User type                                                            | Minimum level    | Permission                                                                                                                            |
 | -------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
+| `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |
+| `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |
 | `POST /v1/jobs`                              | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs`                               | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs/{id}`                          | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |

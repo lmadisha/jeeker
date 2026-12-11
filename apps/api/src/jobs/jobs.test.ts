@@ -9,6 +9,7 @@ import type { UserAccount } from '../accounts/user.repository';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import type { StorageAdapter } from '../adapters/storage';
+import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryJobRepository } from './job.repository.fake';
 import type { NewJob } from './job.repository';
@@ -42,15 +43,18 @@ function setup(storage?: StorageAdapter) {
     user('b1', { types: ['client', 'worker'], photoPath: secondPhotoPath }),
     user('s1', { suspended: true }),
   ]);
-  const jobs = new InMemoryJobRepository([
+  const categories = [
     { id: OPEN, name: 'Event setup', needs_review: false },
     { id: REVIEW, name: 'Other', needs_review: true },
     { id: INACTIVE, name: 'Retired', needs_review: false, is_active: false },
-  ], () => NOW, users);
+  ];
+  const offerings = new InMemoryOfferingRepository(categories);
+  const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings);
   const server = createApiServer({
     auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
     users,
     jobs,
+    offerings,
     storage,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
@@ -598,6 +602,27 @@ async function applicationFixture() {
   const seedOffering = (categoryId = OPEN, active = true) => env.jobs.seedOffering('w1', categoryId, offeringPreview, active);
   return { env, job, apply, detail, seedOffering };
 }
+
+test('a saved worker offering appears on job detail and allows applying', async () => {
+  const { env, apply, detail } = await applicationFixture();
+  expect((await detail()).body.job).toMatchObject({ my_offering: null });
+  const saved = await call('PUT', `/v1/me/offerings/${OPEN}`, {
+    token: 'worker',
+    key: 'save-offering',
+    body: {
+      rate_cents: 12000,
+      currency: 'ZAR',
+      base_location: valid.location,
+      max_distance_km: 25,
+      availability: { days: ['mon'] },
+    },
+  }, env);
+  expect(saved.status).toBe(201);
+  expect((await detail()).body.job).toMatchObject({
+    my_offering: { rate_cents: 12000, currency: 'ZAR', jobs_completed: 0, rating_avg: null },
+  });
+  expect((await apply()).status).toBe(201);
+});
 
 test('refuses an apply request with no readable JSON body, so a bad note is never dropped silently', async () => {
   const { env, job, seedOffering } = await applicationFixture();
