@@ -111,6 +111,8 @@ export interface ApiServerOptions {
   bookings?: BookingRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
+  /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
+  appReturnUrl?: string;
   /** Clock for the PIN resend wait. Tests only. */
   now?: () => number;
 }
@@ -132,6 +134,7 @@ export function createApiHandler({
   jobs,
   bookings,
   allowedOrigin,
+  appReturnUrl,
   now,
 }: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
@@ -147,7 +150,7 @@ export function createApiHandler({
   });
   const bookingRoutes = createBookingRoutes({
     accounts: service,
-    bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts),
+    bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
   });
   const handlePaymentWebhook = createPaymentWebhook(paymentProvider, systemDb);
   return (request: IncomingMessage, response: ServerResponse) => {

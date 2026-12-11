@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, resumeCheckout } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
-import { openBrowserAsync } from 'expo-web-browser';
+import { openAuthSessionAsync } from 'expo-web-browser';
 import { act, type ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 
@@ -15,11 +15,7 @@ import { BookingDetailPage, MyBookingsPage } from './src/Bookings';
 // Use the existing web test renderer without adding a mobile runtime dependency.
 const { createRoot } = createRequire(resolve('apps/web/package.json'))('react-dom/client');
 
-const { appState, platform, push } = vi.hoisted(() => ({
-  appState: { addEventListener: vi.fn() },
-  platform: { OS: 'ios' },
-  push: vi.fn(),
-}));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('@jeeker/api-client', async (load) => {
   const actual = await load<typeof import('@jeeker/api-client')>();
   return {
@@ -35,17 +31,13 @@ vi.mock('@jeeker/api-client', async (load) => {
 vi.mock('expo-router', () => ({
   useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: 'booking-id' }),
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, navigate: push }),
 }));
 vi.mock('expo-image-picker', () => ({}));
 vi.mock('./src/compressPhoto', () => ({ compressPhoto: vi.fn() }));
-vi.mock('expo-web-browser', () => ({
-  openBrowserAsync: vi.fn(),
-  WebBrowserResultType: { OPENED: 'opened' },
-}));
+vi.mock('expo-web-browser', () => ({ openAuthSessionAsync: vi.fn() }));
+vi.mock('expo-linking', () => ({ createURL: (path: string) => `jeeker://${path}` }));
 vi.mock('react-native', () => ({
-  AppState: appState,
-  Platform: platform,
   Pressable: ({ children, onPress, accessibilityState }: {
     children: ReactNode; onPress: () => void; accessibilityState?: { selected?: boolean };
   }) => <button onClick={onPress} aria-pressed={accessibilityState?.selected}>{children}</button>,
@@ -85,7 +77,6 @@ const booking: Booking = {
 };
 
 afterEach(() => {
-  platform.OS = 'ios';
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
@@ -113,8 +104,8 @@ function button(container: HTMLElement, label: string) {
 test('S-11 opens checkout once and goes to payment status after the browser closes', async () => {
   vi.mocked(getBooking).mockResolvedValue(booking);
   vi.mocked(resumeCheckout).mockResolvedValue({ checkout_url: 'https://payments.example.test/session' });
-  const browser = Promise.withResolvers<Awaited<ReturnType<typeof openBrowserAsync>>>();
-  vi.mocked(openBrowserAsync).mockReturnValue(browser.promise);
+  const browser = Promise.withResolvers<Awaited<ReturnType<typeof openAuthSessionAsync>>>();
+  vi.mocked(openAuthSessionAsync).mockReturnValue(browser.promise);
   await render(<BookingDetailPage />, async (container) => {
     const primary = button(container, 'Continue to payment');
     await act(async () => {
@@ -122,10 +113,12 @@ test('S-11 opens checkout once and goes to payment status after the browser clos
       primary.click();
     });
     expect(primary.disabled).toBe(true);
-    expect(resumeCheckout).toHaveBeenCalledExactlyOnceWith(expect.anything(), booking.id);
-    expect(openBrowserAsync).toHaveBeenCalledExactlyOnceWith('https://payments.example.test/session');
+    expect(resumeCheckout).toHaveBeenCalledExactlyOnceWith(expect.anything(), booking.id, undefined, 'app');
+    expect(openAuthSessionAsync).toHaveBeenCalledExactlyOnceWith(
+      'https://payments.example.test/session', `jeeker://bookings/${booking.id}/payment`,
+    );
     expect(push).not.toHaveBeenCalled();
-    await act(async () => browser.resolve({ type: 'dismiss' } as Awaited<ReturnType<typeof openBrowserAsync>>));
+    await act(async () => browser.resolve({ type: 'dismiss' } as Awaited<ReturnType<typeof openAuthSessionAsync>>));
     expect(push).toHaveBeenCalledExactlyOnceWith({
       pathname: '/bookings/[id]/payment', params: { id: booking.id },
     });
@@ -139,7 +132,7 @@ test('S-11 shows a localized checkout error without opening the browser', async 
     await act(async () => button(container, 'Continue to payment').click());
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(en.errors.payment_provider_unavailable);
     expect(button(container, 'Continue to payment').disabled).toBe(false);
-    expect(openBrowserAsync).not.toHaveBeenCalled();
+    expect(openAuthSessionAsync).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
 });
@@ -153,32 +146,6 @@ test('My bookings lets a client-only account open historical worker bookings', a
     expect(button(container, 'Client').getAttribute('aria-pressed')).toBe('true');
     await act(async () => button(container, 'Worker').click());
     expect(container.textContent).toContain('Set up chairs');
-  });
-});
-
-test('Android S-11 waits for the app to regain focus after opening checkout', async () => {
-  platform.OS = 'android';
-  vi.mocked(getBooking).mockResolvedValue(booking);
-  vi.mocked(resumeCheckout).mockResolvedValue({ checkout_url: 'https://payments.example.test/session' });
-  vi.mocked(openBrowserAsync).mockResolvedValue({ type: 'opened' } as Awaited<ReturnType<typeof openBrowserAsync>>);
-  let appStateChange!: (state: string) => void;
-  const remove = vi.fn();
-  appState.addEventListener.mockImplementation((_type, listener) => {
-    appStateChange = listener;
-    return { remove };
-  });
-  await render(<BookingDetailPage />, async (container) => {
-    const primary = button(container, 'Continue to payment');
-    await act(async () => primary.click());
-    expect(primary.disabled).toBe(true);
-    expect(push).not.toHaveBeenCalled();
-    await act(async () => appStateChange('background'));
-    expect(push).not.toHaveBeenCalled();
-    await act(async () => appStateChange('active'));
-    expect(push).toHaveBeenCalledExactlyOnceWith({
-      pathname: '/bookings/[id]/payment', params: { id: booking.id },
-    });
-    expect(remove).toHaveBeenCalledTimes(1);
   });
 });
 

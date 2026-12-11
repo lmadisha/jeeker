@@ -8,6 +8,19 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-11 — Return from mobile checkout through the app link (#220)
+
+Had: after paying on mobile, the in-app browser loaded the web payment page and
+asked the client to sign in. Have: mobile asks for an `app` return, the API sends
+the provider a fixed `jeeker://bookings/{id}/payment` link (`APP_RETURN_URL`), and
+the in-app browser closes itself. Why: it is the last gap in the hire-and-pay loop.
+Rejected: universal/app links on the web domain, which need domain association
+files and a fixed production domain we do not have yet. Cost: none. Open: a
+booking whose checkout started on one platform cannot be resumed on the other
+within its 30-minute window (the provider key is per booking, so one session per
+booking is kept). Owner: product owner; default in force is to let the window
+expire and hire again.
+
 ## 2026-12-11 — Rank applicants by plain scoring (#125)
 
 Applicants were listed oldest first. They are now ordered by a plain score of
