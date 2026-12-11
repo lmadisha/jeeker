@@ -72,18 +72,24 @@ export function ApplicantsView({
     ? result.filter((applicant) => applicant.status === 'pending' && applicant.shortlisted)
     : [];
   const cards = Array.isArray(result) ? (shortlist ? selected : result) : undefined;
+  const shortlistLabel = s.count.replace('{count}', String(selected.length));
+  const shortlistStyle = { ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.touchMin };
   return (
     <Screen>
       <Title>{shortlist ? s.title : t.title}</Title>
-      {!shortlist && cards && (
+      {!shortlist && cards && (saving !== undefined ? (
+        <span role="link" aria-disabled="true" className="jk-btn" style={{ ...shortlistStyle, color: c('textTertiary') }}>
+          {shortlistLabel}
+        </span>
+      ) : (
         <Link
           href={`/jobs/${id}/shortlist`}
           className="jk-btn"
-          style={{ ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.touchMin, color: c('link') }}
+          style={{ ...shortlistStyle, color: c('link') }}
         >
-          {s.count.replace('{count}', String(selected.length))}
+          {shortlistLabel}
         </Link>
-      )}
+      ))}
       {result === undefined && (
         <div role="status">
           <Body>{shortlist ? s.loading : t.loading}</Body>

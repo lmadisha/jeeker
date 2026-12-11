@@ -71,6 +71,41 @@ test('shortlist shows loading, offline, and an empty state with a link back', ()
   expect(render([])).toContain('href="/jobs/job/applicants"');
 });
 
+test.each([true, false])('shortlist navigation waits for the pending write (success: %s)', async (success) => {
+  let finishWrite!: (response: Response) => void;
+  const write = new Promise<Response>((resolve) => { finishWrite = resolve; });
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return write;
+    return Response.json({ applicants: [{ ...applicant, shortlisted: false }] });
+  }));
+  writeToken('fixture-client');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const href = '/jobs/job/shortlist';
+  try {
+    await act(async () => root.render(<SessionProvider><Applicants /></SessionProvider>));
+    expect(container.querySelector(`a[href="${href}"]`)?.textContent).toBe('Shortlist (0)');
+    const button = [...container.querySelectorAll('button')].find((item) => item.textContent === 'Shortlist');
+    await act(async () => button!.click());
+
+    const disabled = container.querySelector('[role="link"][aria-disabled="true"]');
+    expect(disabled?.textContent).toBe('Shortlist (0)');
+    expect(disabled?.hasAttribute('href')).toBe(false);
+    expect(container.querySelector(`a[href="${href}"]`)).toBeNull();
+
+    await act(async () => finishWrite(success
+      ? Response.json({ application: { id: applicant.application_id, shortlisted: true } })
+      : Response.json({ error: 'not_found' }, { status: 404 }),
+    ));
+    expect(container.querySelector(`a[href="${href}"]:not([aria-disabled="true"])`)?.textContent)
+      .toBe(success ? 'Shortlist (1)' : 'Shortlist (0)');
+  } finally {
+    await act(async () => root.unmount());
+    clearToken();
+    vi.unstubAllGlobals();
+  }
+});
 
 test('the screens save through the API client and load the shortlist on reopen', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

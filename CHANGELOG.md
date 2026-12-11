@@ -28,6 +28,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #84 disables C-04 shortlist navigation in `apps/*/src/Applicants.tsx` while a shortlist write is pending.
 - #122 refreshes For you when it regains focus in `apps/mobile/src/ForYou.tsx`. The recommendation fake in `apps/api/src/jobs/job.repository.fake.ts` uses saved offering distance and days.
 - #70 keeps mobile profile prompts and edit actions reachable by scrolling (`apps/mobile/src/MyProfile.tsx`, `WorkerProfile.tsx`) and shares saved offerings with the local profile fake (`apps/api/src/dev.ts`, `profiles/profile.repository.fake.ts`).
 - #70 review fixes account lookup retries in both `MyProfile.tsx` screens and refreshes the mobile profile on focus in `apps/mobile/src/WorkerProfile.tsx`.

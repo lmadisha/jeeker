@@ -151,7 +151,7 @@ function Applicants({
     <Screen>
       <Title>{shortlist ? s.title : t.title}</Title>
       {!shortlist && cards && (
-        <Button quiet label={s.count.replace('{count}', String(selected.length))} onPress={onOpenShortlist} />
+        <Button quiet label={s.count.replace('{count}', String(selected.length))} disabled={saving !== undefined} onPress={onOpenShortlist} />
       )}
       {error && (
         <>
