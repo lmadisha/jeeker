@@ -17,6 +17,7 @@ import { BookingReview } from './BookingReview';
 import { apiBaseUrl } from './config';
 import { compressPhoto } from './compressPhoto';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.bookings;
@@ -440,7 +441,7 @@ function BookingRead({ token, id, reviewing = false }: {
   }, [id, token, refreshPayout, refreshReview, focused]);
 
   const error = token === null ? 'unauthenticated' : result && 'error' in result ? result.error : undefined;
-  const retry = error && !['unauthenticated', 'permission_denied', 'not_found'].includes(error);
+  const retry = error && !['unauthenticated', 'permission_denied', 'id_not_verified', 'not_found'].includes(error);
 
   return (
     <Screen>
@@ -456,7 +457,7 @@ function BookingRead({ token, id, reviewing = false }: {
           <>
             <Title>{reviewing ? en.bookingReview.title : id === undefined ? t.title : t.detail}</Title>
             {error
-              ? <ErrorText>{error === 'not_found' ? t.missing : errorText(error)}</ErrorText>
+              ? error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'not_found' ? t.missing : errorText(error)}</ErrorText>
               : <View accessibilityLiveRegion="polite"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></View>}
             {retry && <Button label={t.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
           </>

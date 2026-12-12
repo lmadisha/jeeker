@@ -15,6 +15,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { BookingReview } from './BookingReview';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
 const t = en.bookings;
@@ -437,7 +438,7 @@ function BookingRead({ token, id, reviewing = false }: {
   }, [id, token, refreshPayout, refreshReview]);
 
   const error = token === null ? 'unauthenticated' : result && 'error' in result ? result.error : undefined;
-  const retry = error && !['unauthenticated', 'permission_denied', 'not_found'].includes(error);
+  const retry = error && !['unauthenticated', 'permission_denied', 'id_not_verified', 'not_found'].includes(error);
 
   return (
     <Screen>
@@ -451,7 +452,7 @@ function BookingRead({ token, id, reviewing = false }: {
         <>
           <Title>{reviewing ? en.bookingReview.title : id === undefined ? t.title : t.detail}</Title>
           {error
-            ? <ErrorText>{error === 'not_found' ? t.missing : errorText(error)}</ErrorText>
+            ? error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'not_found' ? t.missing : errorText(error)}</ErrorText>
             : <div role="status"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></div>}
           {retry && <Button label={t.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
         </>

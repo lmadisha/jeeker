@@ -104,3 +104,27 @@ test('only chat parties exchange and page messages, with private, idempotent wri
     server.close();
   }
 });
+
+test('FR-02 an unverified user is refused chat with id_not_verified', async () => {
+  const users = new InMemoryUserRepository([{
+    id: 'newbie', firstName: 'newbie', types: ['client'], idVerified: false, suspended: false,
+    detailsComplete: true, hasPayoutAccount: false, adminLevel: null,
+  }]);
+  const server = createApiServer({
+    users, jobs: new InMemoryJobRepository(), notifications: new InMemoryNotificationRepository(),
+    chats: new InMemoryChatRepository(new InMemoryJobRepository(), users, new InMemoryNotificationRepository()),
+    auth: new FakeAuthAdapter({ newbie: 'newbie' }),
+  }).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+    const headers = { Authorization: 'Bearer newbie', 'Content-Type': 'application/json', 'Idempotency-Key': 'k1' };
+    for (const [path, method] of [['/v1/threads', 'GET'], ['/v1/threads/' + applicationId + '/messages', 'POST']] as const) {
+      const response = await fetch(base + path, { method, headers, body: method === 'POST' ? '{"body":"hi"}' : undefined });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ error: { code: 'id_not_verified', details: { permission: 'chat.use' } } });
+    }
+  } finally {
+    server.close();
+  }
+});

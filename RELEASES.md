@@ -9,6 +9,7 @@ The running developer log is `CHANGELOG.md`.
 ### What's new
 
 - Moderators can review ID documents that people submit, see the photo, and approve or reject it with a reason. Approved people move up to level 2 and are told the result (#66).
+- Until your ID is verified you cannot post jobs, apply, hire, chat or manage bookings. You see "Not allowed yet" with a button that takes you to Verify your ID (#67).
 - Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
 - Turn on **Block this person** from Report on a person's profile or conversation. While either of you has the other blocked, you cannot message each other or start a new application or hire together (#110).
 
@@ -74,6 +75,7 @@ The running developer log is `CHANGELOG.md`.
 ### Technical changes
 
 - #66 adds `GET /v1/admin/verifications`, `GET /v1/admin/verifications/{id}/image` and `POST /v1/admin/verifications/{id}/decision` under `admin.verifications.decide`, the append-only `audit_log` (migration `20261212160000_create_audit_log.sql`), `pendingVerifications` on the admin overview and the A-03 screen in `apps/admin`.
+- #67 adds `denialReason` (`packages/shared`) and `sendDenied` (`apps/api/src/http.ts`) so refused permission checks return `403 id_not_verified` for users who would pass at level 2. Both apps get `NotVerified.tsx`, used on the transacting screens. No migration.
 - #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.
 - #110 adds `users.block`, `GET`, `PUT` and `DELETE /v1/blocks/{userId}`, and migration `20261212142000_create_blocks.sql`. Apply, chat send, shortlist and hire return `409 blocked` when either person has a block in place.
 

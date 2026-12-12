@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { APP_MATRIX, can, DISPUTE_PHOTO_MAX_COUNT, DISPUTE_REASON_MAX_CHARS, DISPUTE_REASON_MIN_CHARS, isBookingDisputable, PROFILE_PHOTO_MAX_BYTES, REVIEW_COMMENT_MAX_CHARS, type BookingCancelResponse, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo, type RaiseDisputeResponse } from '@jeeker/shared';
+import { APP_MATRIX, can, DISPUTE_PHOTO_MAX_COUNT, DISPUTE_REASON_MAX_CHARS, DISPUTE_REASON_MIN_CHARS, isBookingDisputable, PROFILE_PHOTO_MAX_BYTES, REVIEW_COMMENT_MAX_CHARS, type BookingCancelResponse, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo, type PermissionUser, type RaiseDisputeResponse } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
-import { sendError, sendJson } from '../http';
+import { sendDenied, sendError, sendJson } from '../http';
 import { readImage } from '../image-upload';
 import { isJobId } from '../jobs/job.input';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
@@ -22,14 +22,14 @@ const missing = (response: ServerResponse) =>
 const unavailable = (response: ServerResponse) =>
   sendError(response, 503, 'bookings_unavailable', 'Bookings are unavailable.');
 
-const hireDenied = (response: ServerResponse) =>
-  sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+const hireDenied = (response: ServerResponse, me: PermissionUser) =>
+  sendDenied(response, me, 'Your account may not do this.', {
     permission: 'bookings.hire',
     level_required: 2,
   });
 
-const viewDenied = (response: ServerResponse) =>
-  sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+const viewDenied = (response: ServerResponse, me: PermissionUser) =>
+  sendDenied(response, me, 'Your account may not do this.', {
     permission: 'bookings.view',
     level_required: 2,
   });
@@ -102,7 +102,7 @@ export function createBookingRoutes({
     const record = await bookings.find(me.id, id);
     if (!record || ![record.clientId, record.workerId].includes(me.id)) return missingBooking(response);
     if (!permitted || !can(me, 'disputes.raise', { partyIds: [record.clientId, record.workerId], ownerId: record.clientId })) {
-      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', { permission: 'disputes.raise' });
+      return sendDenied(response, me, 'Your account may not do this.', { permission: 'disputes.raise' });
     }
     if (!mutationKey(request)) return invalid(response, 'idempotency_key');
     return { me, id, booking: record.booking };
@@ -155,7 +155,7 @@ export function createBookingRoutes({
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'bookings.mark_done', { partyIds: [me.id] })) {
-      sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+      sendDenied(response, me, 'Your account may not do this.', {
         permission: 'bookings.mark_done', level_required: 2,
       });
       return;
@@ -188,7 +188,7 @@ export function createBookingRoutes({
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'bookings.confirm', { ownerId: me.id })) {
-      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+      return sendDenied(response, me, 'Your account may not do this.', {
         permission: 'bookings.confirm',
         level_required: APP_MATRIX['bookings.confirm'].client.findIndex((scope) => scope !== 'no') + 1,
       });
@@ -246,7 +246,7 @@ export function createBookingRoutes({
   async function submitReview(request: IncomingMessage, response: ServerResponse, rawId: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    const denied = () => sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+    const denied = () => sendDenied(response, me, 'Your account may not do this.', {
       permission: 'reviews.create', level_required: 2,
     });
     const allowed = can(me, 'reviews.create', { partyIds: [me.id] });
@@ -290,7 +290,7 @@ export function createBookingRoutes({
     // RLS can allow staff to read bookings. This route only serves the parties.
     if (!partyIds.includes(me.id)) return missingBooking(response);
     if (!allowed)
-      return viewDenied(response);
+      return viewDenied(response, me);
     sendJson(response, 200, { booking: await bookings.withProofPhotos(record) } satisfies BookingDetailResponse);
   }
 
@@ -305,7 +305,7 @@ export function createBookingRoutes({
     const partyIds = [record.clientId, record.workerId];
     if (!partyIds.includes(me.id)) return missingBooking(response);
     if (!can(me, 'bookings.cancel', { ownerId: record.clientId, partyIds }, 'read')) {
-      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+      return sendDenied(response, me, 'Your account may not do this.', {
         permission: 'bookings.cancel', level_required: 2,
       });
     }
@@ -320,7 +320,7 @@ export function createBookingRoutes({
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'bookings.cancel', { partyIds: [me.id] })) {
-      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+      return sendDenied(response, me, 'Your account may not do this.', {
         permission: 'bookings.cancel', level_required: 2,
       });
     }
@@ -334,7 +334,7 @@ export function createBookingRoutes({
     if (!record || ![record.clientId, record.workerId].includes(me.id)) return missingBooking(response);
     const partyIds = [record.clientId, record.workerId];
     if (!can(me, 'bookings.cancel', { ownerId: record.clientId, partyIds })) {
-      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+      return sendDenied(response, me, 'Your account may not do this.', {
         permission: 'bookings.cancel', level_required: 2,
       });
     }
@@ -364,7 +364,7 @@ export function createBookingRoutes({
   async function list(request: IncomingMessage, response: ServerResponse) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'bookings.view', { partyIds: [me.id] }, 'read')) return viewDenied(response);
+    if (!can(me, 'bookings.view', { partyIds: [me.id] }, 'read')) return viewDenied(response, me);
     const pending = bookings.list(me.id);
     if (!pending) return unavailable(response);
     sendJson(response, 200, { bookings: await pending } satisfies BookingListResponse);
@@ -373,7 +373,7 @@ export function createBookingRoutes({
   async function hire(request: IncomingMessage, response: ServerResponse, rawId: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'bookings.hire', { ownerId: me.id })) return hireDenied(response);
+    if (!can(me, 'bookings.hire', { ownerId: me.id })) return hireDenied(response, me);
     if (!isJobId(rawId)) return missing(response);
     if (!bookings.available) return unavailable(response);
     const id = rawId.toLowerCase();
@@ -407,7 +407,7 @@ export function createBookingRoutes({
     response.setHeader('Cache-Control', 'no-store');
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'bookings.hire', { ownerId: me.id })) return hireDenied(response);
+    if (!can(me, 'bookings.hire', { ownerId: me.id })) return hireDenied(response, me);
     if (!isJobId(rawId)) return sendError(response, 404, 'not_found', 'Booking not found.');
     if (!bookings.available) return unavailable(response);
 

@@ -105,7 +105,7 @@ test('FR-17 checks sign-in, permission, key and body before touching the booking
   const spy = vi.spyOn(cancellations, 'cancel');
   for (const [options, status, code] of [
     [{ token: '' }, 401, 'unauthenticated'],
-    [{ token: 'unverified', body: { refund_cents: TOTAL } }, 403, 'permission_denied'],
+    [{ token: 'unverified', body: { refund_cents: TOTAL } }, 403, 'id_not_verified'],
     [{ key: null, body: { refund_cents: TOTAL } }, 422, 'validation_failed'],
     [{ body: {} }, 422, 'validation_failed'],
     [{ body: { refund_cents: 1.5 } }, 422, 'validation_failed'],

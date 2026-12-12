@@ -182,7 +182,7 @@ The two matrices live in one file in the API code. Changing who may do what is t
 
 ## Open decisions
 
-- [ ] When ID verification is required. This matrix requires it before posting a job or applying. FR-02 says before a first hire or first payout, which means less friction but lets unverified people reach each other.
+- [x] When ID verification is required. Decided 2026-12-12 (#67): level 2 is required for everything the matrix marks no at level 1 and yes or own at level 2, so before posting a job, applying, reviewing applicants, hiring, chat, bookings, disputes, reviews, cancellations and marking done. Refusals carry `id_not_verified`.
 - [ ] Whether web shows public job or profile pages to visitors. This matrix says no: browsing starts at level 1. Public pages would help search engines but expose job details to anyone.
 - [ ] Whether all four admin levels are needed at launch.
 - [ ] Whether support may read chats, or only moderators and above.
