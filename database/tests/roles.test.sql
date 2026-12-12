@@ -81,8 +81,8 @@ select set_eq(
   $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications',
                                          'bookings', 'ledger_entries', 'categories']) relation
      where has_any_column_privilege('jeeker_system', relation, 'SELECT') $$,
-  $$ values ('jobs'), ('applications'), ('bookings'), ('ledger_entries') $$,
-  'system reads only the four workflow tables'
+  $$ values ('jobs'), ('applications'), ('bookings'), ('ledger_entries'), ('offerings') $$,
+  'system reads only the workflow tables and the offering cancellation count'
 );
 select set_eq(
   $$ select table_name::text, column_name::text from information_schema.columns
@@ -91,8 +91,8 @@ select set_eq(
        and has_column_privilege('jeeker_system', format('public.%I', table_name), column_name, 'UPDATE') $$,
   $$ values ('applications', 'status'), ('bookings', 'status'), ('bookings', 'funded_at'),
             ('bookings', 'expires_at'), ('bookings', 'auto_release_at'),
-            ('bookings', 'review_window_ends_at'), ('jobs', 'status') $$,
-  'system can update only booking state and deadlines, application status and job status'
+            ('bookings', 'review_window_ends_at'), ('jobs', 'status'), ('offerings', 'cancellations') $$,
+  'system can update only booking state and deadlines, application and job status and the offering cancellation count'
 );
 select set_eq(
   $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications',

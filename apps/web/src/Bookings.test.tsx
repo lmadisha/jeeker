@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { ApiError, confirmBooking, getBooking, getCancellationQuote, getMe, listBookings, markDone, resumeCheckout, submitBookingReview, uploadProofPhoto } from '@jeeker/api-client';
+import { ApiError, cancelBooking, confirmBooking, getBooking, getCancellationQuote, getMe, listBookings, markDone, resumeCheckout, submitBookingReview, uploadProofPhoto } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { act, type ReactNode } from 'react';
@@ -14,6 +14,7 @@ vi.mock('@jeeker/api-client', async (load) => {
   const actual = await load<typeof import('@jeeker/api-client')>();
   return {
     ...actual,
+    cancelBooking: vi.fn(),
     confirmBooking: vi.fn(),
     getBooking: vi.fn(),
     getCancellationQuote: vi.fn(),
@@ -325,7 +326,7 @@ const quote = {
   currency: 'ZAR' as const, quoted_at: '2026-12-12T10:00:00Z',
 };
 
-test('S-12 loads a quote and shows the policy and all three amounts without a confirm button', async () => {
+test('S-12 loads a quote and shows the policy and all three amounts above one cancel button', async () => {
   let finish!: (value: typeof quote) => void;
   vi.mocked(getCancellationQuote).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   await render(<CancellationQuotePage />, async (container) => {
@@ -338,7 +339,7 @@ test('S-12 loads a quote and shows the policy and all three amounts without a co
       expect.stringMatching(/The worker receives.*250\.00/),
       expect.stringMatching(/Jeeker keeps.*37\.50/),
     ]);
-    expect(container.querySelector('button')).toBeNull();
+    expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Cancel booking']);
     expect(container.querySelector('a[href="/bookings/booking-id"]')).not.toBeNull();
   });
 });
@@ -368,6 +369,97 @@ test.each([
     } else {
       expect(container.querySelector('button')).toBeNull();
     }
+  });
+});
+
+const done = { refund_cents: 86250, worker_cents: 25000, platform_cents: 3750, currency: 'ZAR' as const, cancelled_by: 'client' as const };
+
+test('S-12 asks first, sends the shown refund once while disabled, then confirms', async () => {
+  vi.mocked(getCancellationQuote).mockResolvedValue(quote);
+  let finish!: (value: { booking: Booking; cancellation: typeof done }) => void;
+  vi.mocked(cancelBooking).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  await render(<CancellationQuotePage />, async (container) => {
+    await choose(container, 'Cancel booking');
+    expect(cancelBooking).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Cancel this booking?');
+    expect(container.textContent).toMatch(/You get back .*862\.50/);
+    await choose(container, 'Yes, cancel booking');
+    const buttons = [...container.querySelectorAll('button')];
+    expect(buttons.map((button) => [button.textContent, button.disabled])).toEqual([['Cancelling…', true], ['Keep booking', true]]);
+    await act(async () => buttons[0]!.click());
+    expect(cancelBooking).toHaveBeenCalledTimes(1);
+    expect(cancelBooking).toHaveBeenCalledWith(expect.anything(), 'booking-id', 86250, expect.any(String));
+    await act(async () => finish({ booking: { ...booking, status: 'refunded' }, cancellation: done }));
+    expect(container.textContent).toMatch(/Booking cancelled\. Your refund of .*862\.50.* is on its way\./);
+    expect(container.querySelector('button')).toBeNull();
+  });
+});
+
+test('S-12 tells the worker the client is refunded and the job is open again', async () => {
+  vi.mocked(getCancellationQuote).mockResolvedValue({
+    ...quote, band: 'worker', refund_cents: 115000, worker_cents: 0, platform_cents: 0,
+  });
+  vi.mocked(cancelBooking).mockResolvedValue({
+    booking, cancellation: { ...done, refund_cents: 115000, worker_cents: 0, platform_cents: 0, cancelled_by: 'worker' },
+  });
+  await render(<CancellationQuotePage />, async (container) => {
+    await choose(container, 'Cancel booking');
+    expect(container.textContent).toMatch(/The client gets back .*1[ \u00a0,]?150\.00.* the job opens again/);
+    await choose(container, 'Yes, cancel booking');
+    expect(container.textContent).toMatch(/The client’s refund of .*1[ \u00a0,]?150\.00.* the job is open again/);
+  });
+});
+
+test('S-12 shows the new amounts when the quote changed and asks again with a new key', async () => {
+  vi.mocked(getCancellationQuote).mockResolvedValue(quote);
+  const fresh = { ...quote, band: 'late' as const, refund_cents: 57500, worker_cents: 50000, platform_cents: 7500 };
+  vi.mocked(cancelBooking)
+    .mockRejectedValueOnce(new ApiError(409, 'quote_changed', 'Changed', { quote: fresh }))
+    .mockResolvedValueOnce({ booking, cancellation: { ...done, refund_cents: 57500, worker_cents: 50000, platform_cents: 7500 } });
+  await render(<CancellationQuotePage />, async (container) => {
+    await choose(container, 'Cancel booking');
+    await choose(container, 'Yes, cancel booking');
+    expect(container.textContent).toContain('The amounts changed');
+    expect(container.textContent).toContain('575.00');
+    expect(container.textContent).not.toContain('Cancel this booking?');
+    await choose(container, 'Cancel booking');
+    expect(container.textContent).toMatch(/You get back .*575\.00/);
+    await choose(container, 'Yes, cancel booking');
+    expect(vi.mocked(cancelBooking).mock.calls.map((call) => call[2])).toEqual([86250, 57500]);
+    expect(vi.mocked(cancelBooking).mock.calls[0]![3]).not.toBe(vi.mocked(cancelBooking).mock.calls[1]![3]);
+    expect(container.textContent).toContain('Your refund of');
+  });
+});
+
+test('S-12 keeps the key when a send fails offline and the user tries again', async () => {
+  vi.mocked(getCancellationQuote).mockResolvedValue(quote);
+  vi.mocked(cancelBooking)
+    .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
+    .mockResolvedValueOnce({ booking, cancellation: done });
+  await render(<CancellationQuotePage />, async (container) => {
+    await choose(container, 'Cancel booking');
+    await choose(container, 'Yes, cancel booking');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('offline');
+    expect(container.textContent).toContain('Cancel this booking?');
+    await choose(container, 'Yes, cancel booking');
+    const [first, second] = vi.mocked(cancelBooking).mock.calls;
+    expect(second![3]).toBe(first![3]);
+    expect(container.textContent).toContain('Booking cancelled.');
+  });
+});
+
+test.each([
+  [409, 'not_cancellable', 'This booking can no longer be cancelled'],
+  [500, 'internal_error', 'Could not cancel the booking'],
+] as const)('S-12 shows %s %s when cancelling', async (status, code, message) => {
+  vi.mocked(getCancellationQuote).mockResolvedValue(quote);
+  vi.mocked(cancelBooking).mockRejectedValue(new ApiError(status, code, 'Server message'));
+  await render(<CancellationQuotePage />, async (container) => {
+    await choose(container, 'Cancel booking');
+    await choose(container, 'Yes, cancel booking');
+    expect(container.textContent).toContain(message);
+    // A finished booking offers no second try. A server error keeps the confirm step open.
+    expect(!!container.querySelector('button')).toBe(code === 'internal_error');
   });
 });
 

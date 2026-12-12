@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, REVIEW_COMMENT_MAX_CHARS, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo } from '@jeeker/shared';
+import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, REVIEW_COMMENT_MAX_CHARS, type BookingCancelResponse, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
@@ -9,6 +9,7 @@ import { sendError, sendJson } from '../http';
 import { readImage } from '../image-upload';
 import { isJobId } from '../jobs/job.input';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
+import type { CancellationService } from '../cancellations/cancellation.service';
 import type { CompletionError, ReviewResult } from './booking.repository';
 import type { BookingService } from './booking.service';
 
@@ -58,9 +59,11 @@ function returnTo(body: unknown): CheckoutReturnTo | undefined {
 export function createBookingRoutes({
   accounts,
   bookings,
+  cancellations,
 }: {
   accounts: AccountService;
   bookings: BookingService;
+  cancellations: CancellationService;
 }) {
   // A hire can commit before checkout fails, so replay provider failures as well as successes.
   const mutate = createMutationReplay<HireResult>(
@@ -74,6 +77,10 @@ export function createBookingRoutes({
   );
   const confirmReplay = createMutationReplay<Awaited<ReturnType<BookingService['confirm']>>>(
     (result) => typeof result !== 'string',
+  );
+  // Only a committed cancellation replays. A stale quote or a refusal stays retryable.
+  const cancelReplay = createMutationReplay<Awaited<ReturnType<CancellationService['cancel']>>>(
+    (result) => typeof result !== 'string' && 'cancellation' in result,
   );
   const reviewReplay = createMutationReplay<ReviewResult>((result) => typeof result !== 'string');
   const upload = createMutationReplay<Awaited<ReturnType<BookingService['uploadProofPhoto']>>>(
@@ -244,6 +251,52 @@ export function createBookingRoutes({
     sendJson(response, 200, result);
   }
 
+  async function cancel(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    response.setHeader('Cache-Control', 'no-store');
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'bookings.cancel', { partyIds: [me.id] })) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+        permission: 'bookings.cancel', level_required: 2,
+      });
+    }
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    if (!isJobId(rawId)) return missingBooking(response);
+    if (!cancellations.available) return unavailable(response);
+    const pending = bookings.findCancellation(me.id, rawId.toLowerCase());
+    if (!pending) return unavailable(response);
+    const record = await pending;
+    // A booking the caller is not a party to looks the same as one that does not exist.
+    if (!record || ![record.clientId, record.workerId].includes(me.id)) return missingBooking(response);
+    const partyIds = [record.clientId, record.workerId];
+    if (!can(me, 'bookings.cancel', { ownerId: record.clientId, partyIds })) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+        permission: 'bookings.cancel', level_required: 2,
+      });
+    }
+
+    const id = rawId.toLowerCase();
+    return cancelReplay(request, response, me.id, `bookings.cancel:${id}`,
+      (body) => {
+        const refund = body && typeof body === 'object' && !Array.isArray(body)
+          ? (body as { refund_cents?: unknown }).refund_cents : undefined;
+        return typeof refund === 'number' && Number.isSafeInteger(refund) && refund > 0
+          ? { run: () => cancellations.cancel(me.id, id, refund) }
+          : { field: 'refund_cents' };
+      },
+      async (result) => {
+        if (result === 'not_cancellable')
+          return sendError(response, 409, result, 'This booking can no longer be cancelled.');
+        if ('quote' in result)
+          return sendError(response, 409, 'quote_changed', 'The cancellation amounts have changed.', { quote: result.quote });
+        const fresh = await bookings.find(me.id, id);
+        if (!fresh) return missingBooking(response);
+        sendJson(response, 200, {
+          booking: await bookings.withProofPhotos(fresh), cancellation: result.cancellation,
+        } satisfies BookingCancelResponse);
+      }, { requireKey: true });
+  }
+
   async function list(request: IncomingMessage, response: ServerResponse) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
@@ -324,5 +377,5 @@ export function createBookingRoutes({
     );
   }
 
-  return { cancellationQuote, checkout, confirm, find, hire, list, markDone, proofPhoto, submitReview };
+  return { cancel, cancellationQuote, checkout, confirm, find, hire, list, markDone, proofPhoto, submitReview };
 }

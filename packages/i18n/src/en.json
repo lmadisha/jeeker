@@ -345,7 +345,8 @@
     "application": { "title": "New application", "body": "Someone applied for {job}." },
     "hire": { "title": "You were hired", "body": "You were hired for {job}. Open the booking." },
     "payment": { "title": "Payment confirmed", "body": "The payment for {job} is secured." },
-    "message": { "title": "New message", "body": "You have a new message about {job}." }
+    "message": { "title": "New message", "body": "You have a new message about {job}." },
+    "cancellation": { "title": "Booking cancelled", "body": "The booking for {job} was cancelled. Open the booking." }
   },
   "push": {
     "testTitle": "Jeeker test notification",
@@ -526,6 +527,16 @@
     "workerShare": "The worker receives",
     "yourShare": "You receive",
     "platformShare": "Jeeker keeps",
+    "confirmTitle": "Cancel this booking?",
+    "confirmClient": "You get back {amount}. This can’t be undone.",
+    "confirmWorker": "The client gets back {amount} and the job opens again for other workers. This can’t be undone.",
+    "confirmYes": "Yes, cancel booking",
+    "keep": "Keep booking",
+    "sending": "Cancelling…",
+    "quoteChanged": "The amounts changed. Check them and confirm again.",
+    "doneClient": "Booking cancelled. Your refund of {amount} is on its way.",
+    "doneWorker": "Booking cancelled. The client’s refund of {amount} is on its way and the job is open again.",
+    "failed": "Could not cancel the booking. Try again.",
     "bands": {
       "worker": "The client gets a full refund when the worker cancels.",
       "grace": "You get a full refund within {graceMinutes} minutes of paying.",

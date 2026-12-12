@@ -258,6 +258,12 @@ apps/api/
 │   │   ├── booking.service.ts
 │   │   ├── bookings.test.ts
 │   │   └── routes.ts
+│   ├── cancellations/           Cancelling a funded booking (FR-17)
+│   │   ├── cancellation.repository.ts  Contract and the one cancellation rule
+│   │   ├── cancellation.repository.postgres.ts / .fake.ts / .integration.test.ts
+│   │   ├── cancellation.service.ts  Settles, then sends the refund and payout
+│   │   ├── refund-dispatcher.ts / refund-dispatcher.test.ts  Sends queued refunds
+│   │   └── cancellations.test.ts
 │   ├── chat/
 │   │   ├── routes.ts / routes.test.ts
 │   │   ├── chat.repository.ts
@@ -379,13 +385,15 @@ database/                        See docs/database-structure.md
 │   ├── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 │   ├── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
 │   ├── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
-│   └── 20261211071429_create_messages.sql  Chat rows, index and access policies
+│   ├── 20261211071429_create_messages.sql  Chat rows, index and access policies
+│   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
 │   ├── system_role.test.sql     Funding, currency and role access
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
+│   ├── booking_refunds.test.sql  Refund queue, cancellation grants and job guard
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits

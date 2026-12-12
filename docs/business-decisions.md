@@ -8,6 +8,20 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-12 — Cancelling a funded booking (#104)
+
+Had: a cancellation quote with no way to act on it. Have: either party
+confirms the quote, the API recomputes it, writes the refund, release and fee
+to the ledger in one transaction, and queues the client's refund and the
+worker's share. A worker who cancels refunds the client in full and reopens
+the job; under 24 hours it counts against their offering.
+
+Why: FR-17. A client must get their money back without staff stepping in.
+Cost: none in test mode. Risk control: live refunds stay pending until
+`REFUNDS_LIVE=true`, as live payouts wait for `PAYOUTS_LIVE`, so the first
+real refund goes out only after the provider adapter (#225) is proven. Open:
+refunds that fail eight times sit as `failed` until the admin queue in #250.
+
 ## 2026-12-12 — Cancellation quote before confirming (#103)
 
 Had: a cancellation policy in `docs/cancellation-policy.md` that no screen
