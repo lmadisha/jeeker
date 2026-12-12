@@ -41,7 +41,8 @@ function setup(storage = new FakeStorageAdapter()) {
   ]);
   const profiles = new InMemoryProfileRepository(users);
   const rate = { rate_cents: 15000, currency: 'ZAR', rating_avg: null };
-  profiles.seedOffering(SAM, { category_id: GARDEN, category_name: 'Gardening', jobs_completed: 2, ...rate });
+  const review = { stars: 5, comment: 'Tidy work', author_first_name: 'Lebo', created_at: '2026-12-12T08:00:00.000Z' };
+  profiles.seedOffering(SAM, { category_id: GARDEN, category_name: 'Gardening', jobs_completed: 2, ...rate, rating_avg: 5, recent_reviews: [review] });
   profiles.seedOffering(SAM, { category_id: PAINT, category_name: 'Painting', jobs_completed: 2, ...rate });
   profiles.seedOffering(SAM, { category_id: CLEANING, category_name: 'Cleaning', jobs_completed: 5, ...rate });
   profiles.seedOffering(SAM, { category_id: id(0), category_name: 'Retired', jobs_completed: 9, ...rate }, false);
@@ -59,7 +60,7 @@ interface Body {
   error: { code: string };
   profile: {
     photo_url: string | null;
-    offerings: { category_name: string; reviews: unknown[] }[];
+    offerings: { category_name: string; recent_reviews: unknown[] }[];
     [key: string]: unknown;
   };
   [key: string]: unknown;
@@ -110,16 +111,24 @@ test('200 returns only the public fields, in exactly these keys', async () => {
   expect(Object.keys(body.profile).sort()).toEqual(['badges', 'first_name', 'id', 'new_worker', 'offerings', 'photo_url']);
   expect(body.profile.badges).toEqual({ id_verified: true });
   expect(Object.keys(body.profile.offerings[0]!).sort()).toEqual([
-    'category_id', 'category_name', 'currency', 'jobs_completed', 'media', 'rate_cents', 'rating_avg', 'reviews',
+    'category_id', 'category_name', 'currency', 'jobs_completed', 'media', 'rate_cents', 'rating_avg', 'recent_reviews',
   ]);
   expect(JSON.stringify(body)).not.toContain('Private');
 });
 
-test('lists only active offerings, most jobs first then by category name, with empty reviews', async () => {
+test('lists only active offerings, most jobs first then by category name, with reviews only where seeded', async () => {
   const { body } = await profile(SAM);
   expect(body.profile.offerings.map((o) => o.category_name)).toEqual(['Cleaning', 'Gardening', 'Painting']);
-  expect(body.profile.offerings.every((o) => o.reviews.length === 0)).toBe(true);
+  expect(body.profile.offerings.map((o) => o.recent_reviews.length)).toEqual([0, 1, 0]);
   expect(body.profile.new_worker).toBe(false);
+});
+
+test('each offering carries its recent reviews, with the author first name and date only', async () => {
+  const { body } = await profile(SAM);
+  const gardening = body.profile.offerings.find((o) => o.category_name === 'Gardening');
+  expect(gardening?.recent_reviews).toEqual([
+    { stars: 5, comment: 'Tidy work', author_first_name: 'Lebo', created_at: '2026-12-12T08:00:00.000Z' },
+  ]);
 });
 
 test('includes an offering saved through the offerings repository', async () => {
@@ -137,7 +146,7 @@ test('includes an offering saved through the offerings repository', async () => 
   });
 
   expect((await profiles.findWorker(CLIENT, SAM))?.offerings).toEqual([
-    { category_id: GARDEN, category_name: 'Gardening', rate_cents: 15000, currency: 'ZAR', jobs_completed: 0, rating_avg: null, reviews: [] },
+    { category_id: GARDEN, category_name: 'Gardening', rate_cents: 15000, currency: 'ZAR', jobs_completed: 0, rating_avg: null, recent_reviews: [] },
   ]);
 });
 

@@ -319,6 +319,13 @@ test('S-11 links to S-14 only while an unsubmitted review can be sent', async ()
     expect(container.querySelector('a[href$="/review"]')).toBeNull();
     expect(container.textContent).toContain('The review window has closed.');
   });
+  const received = { id: 'theirs', stars: 4, comment: 'Clear instructions', visible: true, created_at: '2000-01-01T00:00:00Z' };
+  vi.mocked(getBooking).mockResolvedValue({
+    ...reviewable, review: { mine: null, theirs: received, window_ends_at: '2000-01-01T00:00:00Z' },
+  });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.querySelector('a[href="/bookings/booking-id/review"]')?.textContent).toBe('View reviews');
+  });
 });
 
 test('S-14 picks a rating and retries offline without losing the selection or key', async () => {

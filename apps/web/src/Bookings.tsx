@@ -254,7 +254,7 @@ function BookingDetail({ booking, token, onChange }: {
         </>
       )}
       <ProofPhotos photos={booking.proof_photos} />
-      {(reviewState === 'open' || booking.review?.mine) && (
+      {(reviewState === 'open' || booking.review?.mine || booking.review?.theirs?.visible) && (
         <Link className="jk-btn" href={`/bookings/${booking.id}/review`} style={{
           ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
         }}>{reviewState === 'open' ? en.bookingReview.title : en.bookingReview.view}</Link>
@@ -397,8 +397,9 @@ function BookingRead({ token, id, reviewing = false }: {
     return watchPaymentWindow(reviewDeadline, () => updateReviewTime((tick) => tick + 1));
   }, [reviewDeadline]);
 
-  const refreshReview = reviewing && !!displayed?.review?.mine && !displayed.review.theirs
-    && (displayed.review.mine.visible || bookingReviewState(displayed, Date.now()) === 'pending');
+  // Poll until my review is published, including after the deadline while the hourly sweep catches up.
+  const refreshReview = reviewing && !!displayed?.review?.mine && !displayed.review.mine.visible
+    && !displayed.review.theirs;
   const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending'
     || displayed?.status === 'awaiting_payment';
   useEffect(() => {

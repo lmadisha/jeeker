@@ -306,6 +306,34 @@ $$;
 
 
 --
+-- Name: close_review_windows(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.close_review_windows() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  due_id uuid;
+begin
+  for due_id in
+    select b.id from public.bookings b
+    where b.status = 'completed' and b.review_window_ends_at <= now()
+      and exists (select 1 from public.reviews r where r.booking_id = b.id and not r.visible)
+    order by b.review_window_ends_at, b.id
+    for update of b skip locked
+  loop
+    begin
+      perform public.publish_reviews(due_id);
+    exception when others then
+      raise warning 'closing review window failed for booking %: %', due_id, sqlerrm;
+    end;
+  end loop;
+end
+$$;
+
+
+--
 -- Name: current_api_actor(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1263,37 +1291,6 @@ END),
 
 
 --
--- Name: published_reviews; Type: VIEW; Schema: public; Owner: -
---
-
-CREATE VIEW public.published_reviews WITH (security_barrier='true') AS
- SELECT r.id,
-    r.subject_id,
-    r.category_id,
-    r.stars,
-    r.comment,
-    r.created_at,
-        CASE
-            WHEN (r.subject_id = b.worker_id) THEN 'worker'::text
-            ELSE 'client'::text
-        END AS subject_role
-   FROM (public.reviews r
-     JOIN public.bookings b ON ((b.id = r.booking_id)))
-  WHERE (r.visible AND (EXISTS ( SELECT 1
-           FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-          WHERE (a.actor_id IS NOT NULL))));
-
-
---
--- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.schema_migrations (
-    version character varying NOT NULL
-);
-
-
---
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1314,6 +1311,39 @@ CREATE TABLE public.users (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT users_check CHECK (((admin_level IS NULL) OR (NOT (is_client OR is_worker)))),
     CONSTRAINT users_details_all_or_none CHECK ((((first_name IS NULL) AND (surname IS NULL) AND (date_of_birth IS NULL)) OR ((first_name IS NOT NULL) AND (surname IS NOT NULL) AND (date_of_birth IS NOT NULL))))
+);
+
+
+--
+-- Name: published_reviews; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.published_reviews WITH (security_barrier='true') AS
+ SELECT r.id,
+    r.subject_id,
+    r.category_id,
+    r.stars,
+    r.comment,
+    r.created_at,
+        CASE
+            WHEN (r.subject_id = b.worker_id) THEN 'worker'::text
+            ELSE 'client'::text
+        END AS subject_role,
+    u.first_name AS author_first_name
+   FROM ((public.reviews r
+     JOIN public.bookings b ON ((b.id = r.booking_id)))
+     JOIN public.users u ON ((u.id = r.author_id)))
+  WHERE (r.visible AND (EXISTS ( SELECT 1
+           FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+          WHERE (a.actor_id IS NOT NULL))));
+
+
+--
+-- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.schema_migrations (
+    version character varying NOT NULL
 );
 
 
@@ -1668,6 +1698,13 @@ CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, cre
 --
 
 CREATE INDEX reviews_author ON public.reviews USING btree (author_id);
+
+
+--
+-- Name: reviews_hidden; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reviews_hidden ON public.reviews USING btree (booking_id) WHERE (NOT visible);
 
 
 --
@@ -2470,4 +2507,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261211071429'),
     ('20261211100000'),
     ('20261211120000'),
-    ('20261212110000');
+    ('20261212110000'),
+    ('20261212130000');

@@ -744,6 +744,7 @@
     "rating": "Rating: {rating}",
     "newLabel": "New",
     "noReviews": "No reviews yet",
+    "reviewBy": "by {name}",
     "noCategories": "No categories yet",
     "viewProfile": "View profile of {name}"
   },

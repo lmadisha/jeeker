@@ -215,6 +215,8 @@ and covered by `database/tests/device_tokens_access.test.sql`.
 S-14 lives in `apps/web/src/BookingReview.tsx` and `apps/mobile/src/BookingReview.tsx`.
 `database/migrations/20261212110000_create_reviews.sql` defines review storage and publication.
 `database/tests/reviews_access.test.sql` covers visibility and database permissions.
+`database/migrations/20261212130000_close_review_windows.sql` adds the hourly sweep that publishes lone reviews.
+`database/tests/close_review_windows.test.sql` covers it.
 
 Notifications are added by `database/migrations/20261211120000_create_notifications.sql`
 and covered by `database/tests/notifications_access.test.sql`. The API lives in
@@ -290,7 +292,7 @@ apps/api/
 │   │   ├── reports.ts
 │   │   ├── admin/               verifications, certificates, jobs, disputes, users, categories, audit-log
 │   │   ├── webhooks/payments.ts
-│   │   └── tasks/               close-review-windows, reconcile
+│   │   └── tasks/               reconcile
 │   ├── services/                The business rules from docs/pseudocode.md
 │   │   ├── hiring.ts
 │   │   ├── payouts.ts
