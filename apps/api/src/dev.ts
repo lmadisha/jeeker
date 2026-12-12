@@ -47,6 +47,8 @@ import { InMemoryOfferingRepository } from './offerings/offering.repository.fake
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { InMemoryBlockRepository } from './blocks/block.repository.fake';
 import { PostgresBlockRepository } from './blocks/block.repository.postgres';
+import { InMemoryAdminReportRepository } from './admin-reports/report-review.repository.fake';
+import { PostgresAdminReportRepository } from './admin-reports/report-review.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { InMemoryReportRepository } from './reports/report.repository.fake';
 import { createDb, createSystemDb } from './db';
@@ -105,6 +107,8 @@ const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mo
 const fakeIdDocuments = new InMemoryIdDocumentRepository();
 const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications, fakeCertificates);
 const fakeAdminJobs = new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications);
+const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
+const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUsers, fakeJobs);
 const api = createApiHandler({
   systemDb,
   payouts,
@@ -115,12 +119,13 @@ const api = createApiHandler({
   devices,
   payoutAccounts: db ? new PostgresPayoutAccountRepository(db) : new InMemoryPayoutAccountRepository(),
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(
-    fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length,
+    fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length, () => fakeAdminReports.countOpen(),
   ),
   adminVerifications: db ? new PostgresAdminVerificationRepository(db, onNotice) : fakeVerifications,
   adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : fakeAdminJobs,
+  adminReports: db ? new PostgresAdminReportRepository(db) : fakeAdminReports,
   adminAudit: db ? new PostgresAdminAuditRepository(db) : new InMemoryAdminAuditRepository(fakeUsers, {
-    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit],
+    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminReports.audit],
   }),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
@@ -129,7 +134,7 @@ const api = createApiHandler({
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   blocks: db ? new PostgresBlockRepository(db) : fakeBlocks,
-  reports: db ? new PostgresReportRepository(db) : new InMemoryReportRepository(fakeUsers, fakeJobs),
+  reports: db ? new PostgresReportRepository(db) : fakeReports,
   profiles: db
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
