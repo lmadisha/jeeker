@@ -24,6 +24,16 @@ export interface ProfilePhotoResponse {
   photo_url: string;
 }
 
+export interface IdDocument {
+  status: 'pending' | 'approved' | 'rejected';
+  submittedAt: string;
+  rejectionReason: string | null;
+}
+
+export interface IdDocumentResponse {
+  idDocument: IdDocument | null;
+}
+
 /** For hiding UI. A convenience only: the API checks again on every request. */
 export function isPermitted(me: Pick<MeResponse, 'permissions'> | null | undefined, permission: Permission): boolean {
   const scope = me?.permissions[permission];

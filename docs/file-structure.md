@@ -224,6 +224,13 @@ What web and mobile share, and what they do not:
 | Design tokens                   | Sign-in token storage       |
 | All user-facing text            | Offline queue (mobile only) |
 
+S-06 lives in each app's `src/VerifyId.tsx`, with routes at `apps/web/app/verify-id/page.tsx`
+and `apps/mobile/app/verify-id.tsx`. Web behavior is covered by `apps/web/src/VerifyId.test.tsx`.
+The server's `apps/api/src/id-documents/` contains `routes.ts`, `routes.test.ts`,
+`id-document.repository.ts`, `id-document.repository.fake.ts`, `id-document.repository.postgres.ts`
+and `id-document.repository.integration.test.ts`. The migration is
+`database/migrations/20261212140000_create_id_documents.sql`, covered by `database/tests/id_documents_access.test.sql`.
+
 Push storage is added by `database/migrations/20261211100000_create_device_tokens.sql`
 and covered by `database/tests/device_tokens_access.test.sql`.
 

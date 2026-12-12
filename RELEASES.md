@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 
 - Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
 - Tap Report on a worker profile, job or conversation to tell Jeeker about a concern (#109).
+- Open Verify your ID to take or choose a photo of your ID document and check its review status. If it’s rejected, you can see the reason and upload another photo (#65).
 
 - If there is a problem with a paid booking, either person can raise a dispute and add photos. Jeeker pauses the worker's payout until a decision is made (#105).
 - Open My applications on web or mobile to see where your applications stand. You can withdraw a pending application, and it will disappear from the client’s applicant list (#80).
@@ -69,6 +70,7 @@ The running developer log is `CHANGELOG.md`.
 
 - #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.
 - #109 adds `POST /v1/reports`, the shared `createReport` client and migration `20261212141000_create_reports.sql` for open reports and row-level access. Chat thread reads now include the other participant ID.
+- #65 adds S-06, keyed ID document uploads, status reads and the `id_documents` migration with row-level security. ID images use the private storage adapter and a dedicated object prefix.
 
 - #105 adds S-13, party-only dispute and photo writes, and a dispute summary on booking detail. The dispute insert freezes the booking in the same transaction so automatic release skips it. Migration `20261212100000_create_disputes.sql` adds the table, policies and trigger.
 - #80 adds `GET /v1/applications/mine` and retry-safe `POST /v1/applications/{id}/withdraw`. The existing PostgreSQL policies allow workers to withdraw their own pending applications.

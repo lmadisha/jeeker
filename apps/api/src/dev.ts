@@ -6,6 +6,8 @@ import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
 
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
+import { InMemoryIdDocumentRepository } from './id-documents/id-document.repository.fake';
+import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
 import { FakeStorageAdapter } from './adapters/storage.fake';
@@ -91,6 +93,7 @@ const api = createApiHandler({
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(fakeJobs.jobs),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
+  idDocuments: db ? new PostgresIdDocumentRepository(db) : new InMemoryIdDocumentRepository(),
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   reports: db ? new PostgresReportRepository(db) : new InMemoryReportRepository(fakeUsers, fakeJobs),

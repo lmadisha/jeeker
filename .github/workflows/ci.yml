@@ -113,6 +113,7 @@ jobs:
           TEST_SYSTEM_DATABASE_URL: postgres://jeeker_system:dev_only_change_me@127.0.0.1:5432/jeeker_dev
         run: >-
           pnpm test apps/api/src/accounts/user.repository.integration.test.ts
+          apps/api/src/id-documents/id-document.repository.integration.test.ts
           apps/api/src/admin-overview/overview.repository.integration.test.ts
           apps/api/src/jobs/job.repository.integration.test.ts
           apps/api/src/devices/device.repository.integration.test.ts

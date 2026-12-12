@@ -13,6 +13,7 @@ import { PostgresProfileRepository } from './profiles/profile.repository.postgre
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
+import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 import { createApiHandler } from './server';
 
 const { DATABASE_URL } = process.env;
@@ -37,6 +38,7 @@ export default createApiHandler({
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
+  idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),

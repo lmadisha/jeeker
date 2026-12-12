@@ -26,8 +26,8 @@ function problemFor(error: unknown): Problem {
 
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
-async function compressPhoto(image: ImageBitmap) {
-  const scale = Math.min(1, PROFILE_PHOTO_MAX_SIDE / Math.max(image.width, image.height));
+export async function compressPhoto(image: ImageBitmap, maxSide = PROFILE_PHOTO_MAX_SIDE) {
+  const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(image.width * scale));
   canvas.height = Math.max(1, Math.round(image.height * scale));
