@@ -1,3 +1,5 @@
+import type { AdminLevel } from './permissions';
+
 export interface Money {
   /** Whole cents, represented as a safe integer. */
   readonly cents: number;
@@ -44,6 +46,23 @@ export interface JobReviewItem {
 export interface JobReviewQueueResponse { jobs: JobReviewItem[] }
 export type JobDecisionRequest = { decision: 'release' } | { decision: 'remove'; reason: string };
 export interface JobDecisionResponse { job: { id: string; status: 'open' | 'cancelled' } }
+
+/** One row of the audit log (A-09): a staff action or a ledger movement. */
+export type AuditLogItem =
+  | {
+      kind: 'admin'; id: string; action: string; actorFirstName: string | null;
+      targetType: string; targetId: string; details: Record<string, unknown>; createdAt: string;
+    }
+  | {
+      kind: 'money'; id: string; type: 'hold' | 'release' | 'fee' | 'refund';
+      amountCents: number; currency: string; bookingId: string; createdAt: string;
+    };
+export interface AuditLogResponse { entries: AuditLogItem[]; nextCursor: string | null }
+export interface StaffMember { id: string; firstName: string | null; level: AdminLevel }
+export interface StaffResponse { staff: StaffMember[] }
+/** A null level removes the user's staff access. */
+export interface AdminLevelRequest { level: AdminLevel | null }
+export interface AdminLevelResponse { user: { id: string; level: AdminLevel | null } }
 
 export type { Database } from './types/database.types';
 

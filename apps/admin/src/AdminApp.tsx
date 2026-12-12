@@ -7,6 +7,7 @@ import {
   DEFAULT_PHONE_COUNTRY, detectCountry, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
   type AdminOverviewResponse, type MeResponse,
 } from '../../../packages/shared/src';
+import { Audit } from './Audit';
 import { Jobs } from './Jobs';
 import { Verifications } from './Verifications';
 
@@ -211,6 +212,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [retry, setRetry] = useState(0);
   const [reviewing, setReviewing] = useState(false);
   const [reviewingJobs, setReviewingJobs] = useState(false);
+  const [auditing, setAuditing] = useState(false);
   const options = useMemo(() => authenticated(session.token), [session.token]);
 
   useEffect(() => {
@@ -232,6 +234,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const identity = firstName ? t.staffIdentity.replace('{level}', level).replace('{name}', () => firstName) : level;
   if (reviewing) return <Verifications options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
   if (reviewingJobs) return <Jobs options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
+  if (auditing) return <Audit options={options} selfId={session.admin.id} onBack={() => setAuditing(false)} onExit={onExit} />;
   const canDecide = adminLevel === 'moderator' || adminLevel === 'super_admin';
   return (
     <section className="console-overview" aria-labelledby="overview-title">
@@ -251,6 +254,9 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
           </dl>
           {(adminLevel === 'moderator' || adminLevel === 'super_admin') && (
             <button className="console-primary" type="button" onClick={() => setReviewing(true)}>{t.reviewIds}</button>
+          )}
+          {adminLevel === 'super_admin' && (
+            <button className="console-primary" type="button" onClick={() => setAuditing(true)}>{t.audit.open}</button>
           )}
           {Object.values(queues).every((count) => count === 0) && <p role="status">{t.empty}</p>}
         </>

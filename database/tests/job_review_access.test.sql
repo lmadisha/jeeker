@@ -37,13 +37,13 @@ select throws_ok(
 );
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
-     values (md5('moderator')::uuid, 'job.delete', 'job', md5('closed-job')::uuid) $$,
-  '23514', null, 'only listed actions can be audited'
+     values (md5('moderator')::uuid, 'job-delete', 'job', md5('closed-job')::uuid) $$,
+  '42501', null, 'only listed actions can be audited'
 );
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
-     values (md5('moderator')::uuid, 'job.release', 'id_document', md5('closed-job')::uuid) $$,
-  '23514', null, 'a job action needs the job target type'
+     values (md5('moderator')::uuid, 'job.release', 'Bad Type', md5('closed-job')::uuid) $$,
+  '42501', null, 'a malformed target type is refused'
 );
 select lives_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)

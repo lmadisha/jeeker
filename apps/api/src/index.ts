@@ -3,6 +3,7 @@ import { createNoticePush } from './notifications/notification.repository';
 import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
+import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
@@ -42,6 +43,7 @@ createApiServer({
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   adminVerifications: db && new PostgresAdminVerificationRepository(db, onNotice),
   adminJobs: db && new PostgresAdminJobRepository(db, onNotice),
+  adminAudit: db && new PostgresAdminAuditRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
   certificates: db && new PostgresCertificateRepository(db),

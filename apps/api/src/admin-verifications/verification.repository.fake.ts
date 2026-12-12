@@ -1,13 +1,16 @@
+import { randomUUID } from 'node:crypto';
+
 import type { VerificationDecisionRequest, VerificationItem } from '@jeeker/shared';
 
 import type { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import type { InMemoryCertificateRepository } from '../certificates/certificate.repository.fake';
 import type { InMemoryIdDocumentRepository } from '../id-documents/id-document.repository.fake';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
+import type { FakeAuditRow } from '../admin-audit/audit.repository.fake';
 import type { AdminVerificationRepository, VerificationKind, VerificationOutcome } from './verification.repository';
 
 export class InMemoryAdminVerificationRepository implements AdminVerificationRepository {
-  readonly audit: { actorId: string; action: string; targetType: string; targetId: string; details: object }[] = [];
+  readonly audit: FakeAuditRow[] = [];
 
   constructor(
     private readonly documents: InMemoryIdDocumentRepository,
@@ -72,6 +75,7 @@ export class InMemoryAdminVerificationRepository implements AdminVerificationRep
     const user = await this.users.findById(userId);
     if (approved && user && !certificate) user.idVerified = true;
     this.audit.push({
+      id: randomUUID(), createdAt: new Date().toISOString(),
       actorId, action: `${kind}.${input.decision}`, targetType: kind, targetId: id,
       details: input.decision === 'reject' ? { reason: input.reason } : {},
     });

@@ -15,6 +15,8 @@ import type { AdminVerificationRepository } from './admin-verifications/verifica
 import { createAdminVerificationRoute } from './admin-verifications/routes';
 import type { AdminJobRepository } from './admin-jobs/job-review.repository';
 import { createAdminJobRoute } from './admin-jobs/routes';
+import type { AdminAuditRepository } from './admin-audit/audit.repository';
+import { createAdminAuditRoute } from './admin-audit/routes';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
@@ -157,6 +159,7 @@ export interface ApiServerOptions {
   adminOverview?: AdminOverviewRepository;
   adminVerifications?: AdminVerificationRepository;
   adminJobs?: AdminJobRepository;
+  adminAudit?: AdminAuditRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
@@ -205,6 +208,7 @@ export function createApiHandler({
   adminOverview,
   adminVerifications,
   adminJobs,
+  adminAudit,
   allowedOrigin,
   appReturnUrl,
   now,
@@ -241,6 +245,7 @@ export function createApiHandler({
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
   const adminJobRoute = createAdminJobRoute(service, adminJobs);
+  const adminAuditRoute = createAdminAuditRoute(service, adminAudit);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
     paymentProvider, systemDb, devices && createNoticePush(devices, push),
@@ -301,6 +306,13 @@ export function createApiHandler({
     if (path && /^\/v1\/admin\/jobs(\/|$)/.test(path)) {
       void adminJobRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the job review request.');
+      });
+      return;
+    }
+
+    if (path && /^\/v1\/admin\/(audit-log|staff|users\/[^/]+\/admin-level)$/.test(path)) {
+      void adminAuditRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the audit request.');
       });
       return;
     }

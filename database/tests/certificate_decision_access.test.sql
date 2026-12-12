@@ -25,8 +25,8 @@ values (md5('ex-moderator')::uuid, 'certificate.approve', 'certificate', md5('ce
 select set_config('test.pending_count', (select count(*) from certificates where status = 'pending')::text, true);
 
 select ok(
-  (select pg_get_constraintdef(oid) from pg_constraint where conname = 'audit_log_check') ~ 'job\.remove',
-  'the audit list includes the certificate and job actions'
+  (select pg_get_constraintdef(oid) from pg_constraint where conname = 'audit_log_check') ~ 'a-z',
+  'the audit check is a format check that accepts any lowercase action'
 );
 
 set local role jeeker_app;
@@ -44,8 +44,8 @@ select lives_ok(
 );
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
-     values (md5('moderator')::uuid, 'certificate.approve', 'id_document', md5('early-1')::uuid) $$,
-  '23514', null, 'a certificate action needs the certificate target type'
+     values (md5('moderator')::uuid, 'certificate.approve', 'Bad Type', md5('early-1')::uuid) $$,
+  '42501', null, 'a malformed target type is refused'
 );
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)

@@ -1,7 +1,11 @@
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
+  AdminLevelRequest,
+  AdminLevelResponse,
   AdminOverviewResponse,
+  AuditLogResponse,
+  StaffResponse,
   JobDecisionRequest,
   JobDecisionResponse,
   JobReviewQueueResponse,
@@ -191,6 +195,31 @@ export async function decideJob(
 ): Promise<JobDecisionResponse> {
   return call(
     options, 'POST', `/v1/admin/jobs/${encodeURIComponent(id)}/decision`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+export async function listAuditLog(
+  options: ClientOptions, query: { cursor?: string; targetType?: string } = {},
+): Promise<AuditLogResponse> {
+  const params = [
+    query.cursor && `cursor=${encodeURIComponent(query.cursor)}`,
+    query.targetType && `targetType=${encodeURIComponent(query.targetType)}`,
+  ].filter(Boolean);
+  const suffix = params.length ? `?${params.join('&')}` : '';
+  return call(options, 'GET', `/v1/admin/audit-log${suffix}`, await staffHeaders(options));
+}
+
+export async function listStaff(options: ClientOptions): Promise<StaffResponse> {
+  return call(options, 'GET', '/v1/admin/staff', await staffHeaders(options));
+}
+
+/** A null level removes staff access. Retry the same change with the same key. */
+export async function setAdminLevel(
+  options: ClientOptions, userId: string, input: AdminLevelRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<AdminLevelResponse> {
+  return call(
+    options, 'PUT', `/v1/admin/users/${encodeURIComponent(userId)}/admin-level`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }

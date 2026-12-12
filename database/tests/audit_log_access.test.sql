@@ -136,8 +136,8 @@ select throws_ok(
 );
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
-     values (md5('moderator')::uuid, 'other.action', 'id_document', md5('verification-document')::uuid) $$,
-  '23514', null, 'only listed actions can be audited'
+     values (md5('moderator')::uuid, 'other-action', 'id_document', md5('verification-document')::uuid) $$,
+  '42501', null, 'only listed actions can be audited'
 );
 
 select set_config('app.user_id', md5('ex-moderator')::uuid::text, true);

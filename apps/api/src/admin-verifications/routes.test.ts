@@ -129,7 +129,7 @@ test('approves once, raises the account to level 2 and removes the item from the
   expect((await decide({ decision: 'approve' }, 'fourth', superAdmin)).status).toBe(409);
   await expect((await get('/v1/me', owner)).json()).resolves.toMatchObject({ level: 2 });
   await expect((await get(queue)).json()).resolves.toMatchObject({ verifications: [{ userId: other }] });
-  expect(verifications.audit).toEqual([{ actorId: reviewer, action: 'id_document.approve', targetType: 'id_document', targetId: id, details: {} }]);
+  expect(verifications.audit).toMatchObject([{ actorId: reviewer, action: 'id_document.approve', targetType: 'id_document', targetId: id, details: {} }]);
   expect(notifications.rows).toMatchObject([{ user_id: owner, kind: 'id_document_approved', path: '/verify-id', params: {} }]);
 });
 
@@ -151,7 +151,7 @@ test('requires a valid key and reason, then stores the rejection without verifyi
     idDocument: { status: 'rejected', rejectionReason: 'Unreadable' },
   });
   await expect((await get('/v1/me', owner)).json()).resolves.toMatchObject({ level: 1 });
-  expect(verifications.audit).toEqual([{ actorId: reviewer, action: 'id_document.reject', targetType: 'id_document', targetId: id, details: { reason: 'Unreadable' } }]);
+  expect(verifications.audit).toMatchObject([{ actorId: reviewer, action: 'id_document.reject', targetType: 'id_document', targetId: id, details: { reason: 'Unreadable' } }]);
   expect(notifications.rows).toMatchObject([{ user_id: owner, kind: 'id_document_rejected', path: '/verify-id', params: {} }]);
 });
 
