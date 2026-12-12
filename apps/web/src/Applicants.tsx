@@ -2,7 +2,7 @@
 
 import { ApiError, getJobApplicants, rejectApplication, setShortlisted } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { applicantReasonText, en, errorText } from '@jeeker/i18n';
 import { createUndoWindow, formatMoney, type JobApplicant } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -228,7 +228,7 @@ export function ApplicantsView({
           </section>
         ) : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: space[2] }}>
-            {cards.map(({ application_id, worker, offering, note, status, shortlisted }) => (
+            {cards.map(({ application_id, worker, offering, note, status, shortlisted, reason }) => (
               <li
                 key={application_id}
                 onPointerDown={isDeck ? startDrag : undefined}
@@ -268,6 +268,7 @@ export function ApplicantsView({
                     {worker.first_name ?? t.fallbackName}
                   </h2>
                 </Link>
+                <Body>{applicantReasonText(reason)}</Body>
                 {worker.id_verified && <Body>{t.idVerified}</Body>}
                 {offering.rate_cents !== null && (
                   <Body>

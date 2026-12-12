@@ -276,6 +276,7 @@ export class InMemoryJobRepository implements JobRepository {
           photo_path: worker?.photoPath ?? null,
         },
         offering: offeringDetails(offering),
+        category_name: this.categories.find((category) => category.id === job.category_id)!.name,
         match: {
           sameCategory: offering.category_id === job.category_id, distanceKm: 0, maxDistanceKm: 25,
           availableDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], jobStartsAt: new Date(job.starts_at),

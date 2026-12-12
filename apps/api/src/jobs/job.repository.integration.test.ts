@@ -252,6 +252,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(rest).toEqual({
       application_id: result.id, status: 'pending', shortlisted: false, note: 'I can help.', applied_at: result.created_at,
       worker: { id: worker, first_name: 'Sam', id_verified: false, photo_path: photoPath }, offering: preview,
+      category_name: plain.name,
     });
     // The offering sits at (-33, 18) and the job at (-33.92, 18.42): about 110 km apart.
     expect(match.distanceKm).toBeGreaterThan(105);

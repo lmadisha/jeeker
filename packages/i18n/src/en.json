@@ -931,6 +931,10 @@
     "back": "Back to applicants"
   },
   "applicants": {
+    "reasonCloseBy": "Lives close, {distance} away",
+    "reasonWellRated": "Rated {rating} out of 5",
+    "reasonExperienced": "Has finished {count} jobs",
+    "reasonNewWorker": "New to Jeeker, no jobs yet",
     "layout": "Applicant layout",
     "cards": "Cards",
     "list": "List",

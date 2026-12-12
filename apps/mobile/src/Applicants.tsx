@@ -1,6 +1,6 @@
 import { ApiError, getJobApplicants, rejectApplication, setShortlisted } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { applicantReasonText, en, errorText } from '@jeeker/i18n';
 import { createUndoWindow, formatMoney, type JobApplicant } from '@jeeker/shared';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -339,7 +339,7 @@ function Applicants({
               keyExtractor={(item) => item.application_id}
               contentContainerStyle={{ gap: space[2] }}
               renderItem={({ item }) => {
-                const { application_id, worker, offering, note, status, shortlisted } = item;
+                const { application_id, worker, offering, note, status, shortlisted, reason } = item;
                 const details = (
                 <View
                   style={{
@@ -368,6 +368,7 @@ function Applicants({
                       {worker.first_name ?? t.fallbackName}
                     </Text>
                   </Pressable>
+                  <Body>{applicantReasonText(reason)}</Body>
                   {worker.id_verified && <Body>{t.idVerified}</Body>}
                   {offering.rate_cents !== null && (
                     <Body>

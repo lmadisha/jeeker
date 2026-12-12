@@ -99,6 +99,14 @@ export type JobReason =
   | { source: 'rules'; code: 'near_you'; params: { distance_m: number } }
   | { source: 'rules'; code: 'matches_category'; params: { category: string } };
 
+/** Why an applicant is ranked where they are. The AI only explains: the order is rule-based. */
+export type ApplicantReason =
+  | { source: 'ai'; text: string }
+  | { source: 'rules'; code: 'close_by'; params: { distance_m: number } }
+  | { source: 'rules'; code: 'well_rated'; params: { rating: number } }
+  | { source: 'rules'; code: 'experienced'; params: { count: number } }
+  | { source: 'rules'; code: 'new_worker'; params: Record<string, never> };
+
 export type RecommendedJob = OpenJob & { reason: JobReason };
 
 export interface JobApplication {
@@ -138,6 +146,7 @@ export interface JobApplicant {
   applied_at: string;
   worker: { id: string; first_name: string | null; id_verified: boolean; photo_url: string | null };
   offering: MyOffering;
+  reason: ApplicantReason;
 }
 
 /** What the signed-in worker holds for one active requirement of the job's category. */

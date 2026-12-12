@@ -388,6 +388,7 @@ export class PostgresJobRepository implements JobRepository {
         cancellations: number;
         job_starts_at: Date;
         category_average_rating: string | null;
+        category_name: string;
       }>(
         // Inner joins: applications.worker_id and offering_id are not-null foreign keys, so the
         // list matches applicant_count in detail().
@@ -397,7 +398,8 @@ export class PostgresJobRepository implements JobRepository {
                 o.category_id = j.category_id as same_category,
                 ST_Distance(o.base_location, j.location) / 1000 as distance_km,
                 o.max_distance_km, o.availability, o.cancellations, j.starts_at as job_starts_at,
-                ${categoryAverageRating} as category_average_rating
+                ${categoryAverageRating} as category_average_rating,
+                (select name from public.categories c where c.id = j.category_id) as category_name
          from public.applications a
          join public.jobs j on j.id = a.job_id and j.client_id = $1
          join public.users u on u.id = a.worker_id
@@ -413,6 +415,7 @@ export class PostgresJobRepository implements JobRepository {
         applied_at: row.applied_at.toISOString(),
         worker: { id: row.worker_id, first_name: row.first_name, id_verified: row.id_verified, photo_path: row.photo_path },
         offering: toOffering(row),
+        category_name: row.category_name,
         match: {
           sameCategory: row.same_category,
           distanceKm: row.distance_km,

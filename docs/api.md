@@ -68,9 +68,8 @@ These endpoints cover job discovery, posting and applications.
 | `POST /v1/jobs/{id}/applications`      | Worker             | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note                                                                                      | FR-08        |
 | `GET /v1/applications/mine` | Worker | [Lists](#my-applications) the worker’s own application history | FR-08 |
 | `POST /v1/applications/{id}/withdraw` | Worker | [Withdraws](#my-applications) the worker’s pending application | FR-08 |
-| `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26)                                                                         | FR-10, FR-26 |
 | `GET /v1/workers/{id}/profile`         | Any signed-in user | Returns a worker's [public profile](#viewing-a-worker-profile) for S-10 and W-09                                                                                                      | FR-03        |
-| `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)). Reasons follow in #126 (FR-26)                                                                         | FR-10, FR-26 |
+| `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)), each with a one-line `reason` (FR-26)                                                                     | FR-10, FR-26 |
 | `POST /v1/applications/{id}/shortlist` | Client             | Sets or clears the shortlist flag on a pending application                                                                                                          | FR-10        |
 | `POST /v1/applications/{id}/reject`    | Client             | [Rejects an applicant](#rejecting-an-applicant) after the client’s undo window                                                                                                     | FR-10, FR-27 |
 | `GET /v1/me/offerings`                 | Worker             | Lists the worker's own offerings, active and paused. See [offerings](#offerings)                                                                                                      | FR-03        |
@@ -266,7 +265,12 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 2. If a pending applicant has no completed jobs and none sits in the first five pending, the best-scored one moves to position five.
 3. Then hired, then rejected, each by creation time ascending and then application ID.
 
-Each card includes the stored `shortlisted` boolean. The response carries no score. The offering is the one attached to the application.
+Each card includes the stored `shortlisted` boolean and a `reason`, one line saying why the applicant is where they are. The response carries no score. The reason never changes the order.
+
+- `{ "source": "ai", "text": "..." }`: written by the AI adapter for the first `AI_REASON_APPLICANTS` (10) pending applicants. The text is untrusted: it must be one trimmed line of at most `AI_REASON_MAX_CHARS` (120) characters, or it is dropped. The call is abandoned after `AI_REASON_TIMEOUT_MS` (2 s).
+- `{ "source": "rules", "code", "params" }`: used for everyone else, and for every card when the AI is off, slow, failing or returns junk. The code comes from the strongest weighted score component: `new_worker` (no completed jobs, `{}`), `close_by` (`distance_m`), `well_rated` (`rating`, only from `REASON_WELL_RATED` up) or `experienced` (`count`). The client turns it into text from `packages/i18n`.
+
+The AI sees only an opaque application ID, the job's category name, distance rounded to 100 m, rating (or null), completed jobs and cancellations. Never a name, photo, gender, age, phone, note or ID data (NFR-12). The offering is the one attached to the application.
 
 ```json
 {

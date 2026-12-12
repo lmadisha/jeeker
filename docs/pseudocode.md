@@ -397,7 +397,9 @@ function rankApplicants(clientId, jobId):                // FR-26
     require job.clientId == clientId
     ranked = sort PENDING applications by scoreMatch(applicant's offering, job), highest first
     if a newcomer applied: keep at least one newcomer in the first five
-    for each applicant: applicant.reason = explain(offering, job)
+    for each of the first 10 pending applicants: applicant.reason = languageModel line, if it passes the checks (one line, 120 characters at most, within 2 s)
+    every other applicant, or when the model fails: applicant.reason = rulesReason(strongest score component)   // new_worker, close_by, well_rated, experienced (NFR-13)
+    the model sees only application id, category, distance to 100 m, rating, jobsCompleted, cancellations; it never changes the order
     return ranked                                        // shown as swipe cards or a compact list
 ```
 

@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- On the applicants screen, each applicant now shows one short line saying why they are listed where they are, such as how close they are or that they are new to Jeeker. The order never depends on the AI, and the line still appears when the AI is unavailable (#126).
 - On For you, each recommended job now shows one short line saying why it suits you, such as how close it is. Jobs still load and keep their order when the AI is unavailable (#123).
 - Moderators can see reports about users and jobs, oldest first, and mark each one as actioned or dismissed with an optional note. Every decision is recorded in the audit log. Moderators cannot decide reports they filed or that are about them or their own jobs, and deciding a report does not suspend anyone by itself (#111).
 - Super admins can open Categories to add a job category, rename it, hide it, and say what each one requires, such as a certificate. A new category shows up in Post a job and Add a category straight away, and a hidden one disappears from both. Nothing is ever deleted (#119).
@@ -87,6 +88,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #126: `GET /v1/jobs/{id}/applicants` cards gain `reason` (`ai` text or `rules` code `new_worker`, `close_by`, `well_rated`, `experienced`); `AiAdapter.applicantReasons`; shared `guardedReasons`; C-04 shows the line on web and mobile. No migration.
 - #123: `GET /v1/recommendations/jobs` jobs gain `reason` (`ai` text or `rules` code); new `AiAdapter` in `apps/api/src/adapters/ai.ts`, `AI_PROVIDER=fake` in dev only. No migration.
 - #111 adds `GET /v1/admin/reports` and `POST /v1/admin/reports/{id}/decision` under `admin.reports.decide`, `openReports` on `GET /v1/admin/overview`, migration `20261212200000_report_decision.sql` (`actioned` and `dismissed` on `report_status`, decision columns, `public.decide_report()` and `public.admin_open_reports()`, both security definer and limited to moderators and super admins) and the A-06 screen in `apps/admin`. No audit policy or notification kind changes.
 - #119 adds `apps/api/src/admin-categories/` (`GET`/`POST /v1/admin/categories`, `PUT /v1/admin/categories/{id}`, requirement `POST`/`PUT`, under `admin.categories.manage`, all retry-safe), the A-08 screen `apps/admin/src/Categories.tsx`, and migration `20261212202000_category_admin.sql` with `public.save_category()` and `public.save_category_requirement()` (security definer, super admin only, audit row in the same transaction) plus a unique index on `lower(categories.name)`. `GET /v1/categories` now sends `Cache-Control: no-store`. No notification kinds and no `audit_log` policy changes.
