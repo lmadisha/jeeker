@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- On the Apply screen, workers can tap Draft a note to get a short suggested note for the job. It is only a suggestion: you can edit or clear it, and nothing is sent until you tap Send. If the AI is unavailable you get a simple note instead (#124).
 - On the applicants screen, each applicant now shows one short line saying why they are listed where they are, such as how close they are or that they are new to Jeeker. The order never depends on the AI, and the line still appears when the AI is unavailable (#126).
 - On For you, each recommended job now shows one short line saying why it suits you, such as how close it is. Jobs still load and keep their order when the AI is unavailable (#123).
 - Moderators can see reports about users and jobs, oldest first, and mark each one as actioned or dismissed with an optional note. Every decision is recorded in the audit log. Moderators cannot decide reports they filed or that are about them or their own jobs, and deciding a report does not suspend anyone by itself (#111).
@@ -88,6 +89,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #124: `POST /v1/jobs/{id}/draft-note` (reads only), `AiAdapter.draftNote`, `guardedNote`, `JobRepository.draftFacts`, `draftApplicationNote` in the API client and a Draft a note button on W-05 (web and mobile). No migration.
 - #126: `GET /v1/jobs/{id}/applicants` cards gain `reason` (`ai` text or `rules` code `new_worker`, `close_by`, `well_rated`, `experienced`); `AiAdapter.applicantReasons`; shared `guardedReasons`; C-04 shows the line on web and mobile. No migration.
 - #123: `GET /v1/recommendations/jobs` jobs gain `reason` (`ai` text or `rules` code); new `AiAdapter` in `apps/api/src/adapters/ai.ts`, `AI_PROVIDER=fake` in dev only. No migration.
 - #111 adds `GET /v1/admin/reports` and `POST /v1/admin/reports/{id}/decision` under `admin.reports.decide`, `openReports` on `GET /v1/admin/overview`, migration `20261212200000_report_decision.sql` (`actioned` and `dismissed` on `report_status`, decision columns, `public.decide_report()` and `public.admin_open_reports()`, both security definer and limited to moderators and super admins) and the A-06 screen in `apps/admin`. No audit policy or notification kind changes.

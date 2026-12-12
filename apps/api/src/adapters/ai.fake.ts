@@ -1,4 +1,4 @@
-import type { AiAdapter } from './ai';
+import type { AiAdapter, AiDraftFacts } from './ai';
 
 type Input = Parameters<AiAdapter['jobReasons']>[0];
 type ApplicantInput = Parameters<AiAdapter['applicantReasons']>[0];
@@ -7,6 +7,7 @@ type ApplicantInput = Parameters<AiAdapter['applicantReasons']>[0];
 export class FakeAiAdapter implements AiAdapter {
   readonly calls: Input[] = [];
   readonly applicantCalls: ApplicantInput[] = [];
+  readonly draftCalls: AiDraftFacts[] = [];
 
   async jobReasons(input: Input): Promise<Record<string, string>> {
     this.calls.push(input);
@@ -16,5 +17,10 @@ export class FakeAiAdapter implements AiAdapter {
   async applicantReasons(input: ApplicantInput): Promise<Record<string, string>> {
     this.applicantCalls.push(input);
     return Object.fromEntries(input.applicants.map((a) => [a.id, `Steady ${a.category} worker`]));
+  }
+
+  async draftNote(input: AiDraftFacts): Promise<string> {
+    this.draftCalls.push(input);
+    return `I would be glad to help with ${input.title}.`;
   }
 }

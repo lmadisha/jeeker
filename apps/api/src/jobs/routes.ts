@@ -239,6 +239,23 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     );
   }
 
+  /** Reads only: nothing is saved or sent, so no Idempotency-Key. The worker applies as before. */
+  async function draftNote(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!can(me, 'applications.create')) return denied(response, me, 'applications.create', 2);
+    if (!isJobId(rawId)) return missing(response);
+    if (!jobs.available)
+      return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
+    const result = await jobs.draftNote(me.id, rawId.toLowerCase());
+    response.setHeader('Cache-Control', 'no-store');
+    if (typeof result === 'object' && 'kind' in result)
+      return sendError(response, 409, 'requirement_missing', conflictMessages.requirement_missing, { requirements: result.names });
+    if (typeof result !== 'string') return sendJson(response, 200, result);
+    if (result === 'not_found') return missing(response);
+    sendError(response, 409, result, conflictMessages[result]);
+  }
+
   async function reviewApplication(request: IncomingMessage, response: ServerResponse, rawId: string, reject: boolean) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
@@ -329,5 +346,5 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     );
   }
 
-  return { categories, list, browse, recommend, post, byId, apply, applicants, reviewApplication, myApplications, withdraw };
+  return { categories, list, browse, recommend, post, byId, apply, draftNote, applicants, reviewApplication, myApplications, withdraw };
 }

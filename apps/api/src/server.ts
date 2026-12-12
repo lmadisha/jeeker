@@ -738,7 +738,7 @@ export function createApiHandler({
       path === '/v1/jobs/open' || (openJobId !== undefined && openJobId !== 'applicants');
     const jobMatch = openJobsPath
       ? undefined
-      : path?.match(/^\/v1\/jobs\/([^/]+)(?:\/(cancel|applications|applicants))?$/);
+      : path?.match(/^\/v1\/jobs\/([^/]+)(?:\/(cancel|applications|applicants|draft-note))?$/);
     const jobsPath = path === '/v1/jobs';
     const recommendationsPath = path === '/v1/recommendations/jobs';
     if (path === '/v1/categories' || jobsPath || openJobsPath || recommendationsPath || jobMatch) {
@@ -772,7 +772,9 @@ export function createApiHandler({
       const pending = jobMatch
         ? action === 'applicants'
           ? jobRoutes.applicants(request, response, jobMatch[1]!)
-          : action === 'applications'
+          : action === 'draft-note'
+            ? jobRoutes.draftNote(request, response, jobMatch[1]!)
+            : action === 'applications'
             ? jobRoutes.apply(request, response, jobMatch[1]!)
             : jobRoutes.byId(request, response, jobMatch[1]!, action === 'cancel')
         : recommendationsPath

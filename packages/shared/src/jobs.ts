@@ -117,6 +117,12 @@ export interface JobApplication {
   created_at: string;
 }
 
+/** POST /v1/jobs/{id}/draft-note (FR-25). A suggestion only: nothing is sent until the worker applies. */
+export interface ApplicationDraft {
+  note: string;
+  source: 'ai' | 'template';
+}
+
 /** One entry in the signed-in worker's application history. */
 export interface MyApplication extends Omit<JobApplication, 'job_id'> {
   job: Pick<Job, 'id' | 'title' | 'starts_at' | 'area'>;

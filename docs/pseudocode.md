@@ -409,9 +409,15 @@ function explain(offering, job):
     try:   return languageModel.write("One sentence on why this is a fit", facts)
     catch: return "{jobsCompleted} jobs done, rated {rating}, {distanceKm} km away"   // NFR-13
 
-function draftNote(workerId, jobId):                     // FR-25
-    draft = languageModel.write("A short, honest note for this job", offering facts, job.description)
-    return draft                                         // the worker edits and sends it (FR-27)
+function draftNote(workerId, jobId):                     // FR-25, reads only
+    require can(users.get(workerId), "applications.create")
+    facts = applyChecks(workerId, jobId)                 // same checks as applyToJob, up to the offering
+    facts = { category, jobTitle, jobsCompleted, rating } // no name, address, photo or client info
+    try:   note = languageModel.write("A short, honest note for this job", facts)
+           require note.trim() is not empty and at most 500 characters, within 2 s
+           return { note, source: "ai" }
+    catch: return { template(facts), source: "template" }  // never an error because of the AI
+                                                         // the worker edits and sends it (FR-27)
 ```
 
 The four weights are starting points to tune once real hires exist. Nothing here applies, hires or rejects without a person tapping.

@@ -31,6 +31,7 @@ import type {
   VerificationDecisionResponse,
   VerificationImageResponse,
   VerificationQueueResponse,
+  ApplicationDraft,
   Booking,
   BookingCancelResponse,
   BookingCancellationQuoteResponse,
@@ -549,6 +550,17 @@ export async function applyToJob(
     input,
   );
   return result.application;
+}
+
+/** POST /v1/jobs/{id}/draft-note (W-05). Reads only: a suggested note the worker edits before applying. */
+export async function draftApplicationNote(options: ClientOptions, jobId: string): Promise<ApplicationDraft> {
+  const token = await options.getToken();
+  return call<ApplicationDraft>(
+    options,
+    'POST',
+    `/v1/jobs/${encodeURIComponent(jobId)}/draft-note`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
 }
 
 export async function listMyApplications(options: ClientOptions): Promise<MyApplication[]> {

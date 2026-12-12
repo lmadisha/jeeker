@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { AI_REASON_MAX_CHARS, MY_APPLICATIONS_LIMIT, PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
+import { AI_REASON_MAX_CHARS, MAX_APPLICATION_NOTE_LENGTH, MY_APPLICATIONS_LIMIT, PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -854,7 +854,7 @@ test('recommendations cap the list at 20 and break score ties by start time and 
 });
 
 const rulesApplicantReason = { source: 'rules', code: 'close_by', params: { distance_m: 0 } };
-const noApplicants = { applicantReasons: async () => ({}) };
+const noApplicants = { applicantReasons: async () => ({}), draftNote: async () => '' };
 
 async function reasonFixture(ai?: AiAdapter) {
   const env = setup(undefined, ai);
@@ -1222,3 +1222,97 @@ test('FR-26 applicant reasons fall back to rules when the AI fails, is slow or r
   const mixed = await (await applicantFixture(junkFor(['  Close by  ']))).read();
   expect(mixed.map(({ reason }) => reason)).toEqual([{ source: 'ai', text: 'Close by' }, rules[1]]);
 }, 15_000);
+
+async function draftFixture(ai?: AiAdapter) {
+  const env = setup(undefined, ai);
+  const { body } = await post(valid, 'client', env);
+  env.jobs.seedOffering('w1', OPEN, offeringPreview);
+  const draft = (token = 'worker', id = body.id!) => call('POST', `/v1/jobs/${id}/draft-note`, { token }, env);
+  const untouched = () => ({
+    applications: env.jobs.applications.length, bookings: env.jobs.bookings.length,
+  });
+  return { env, id: body.id!, draft, untouched };
+}
+
+test('FR-25 drafts a template note when no AI adapter is configured, and writes nothing', async () => {
+  const { env, draft, untouched } = await draftFixture();
+  const result = await draft();
+  expect(result.status).toBe(200);
+  expect(result.body).toEqual({
+    note: "I'd like to help with Set out tables. I have completed 3 Event setup jobs on Jeeker.", source: 'template',
+  });
+  expect(untouched()).toEqual({ applications: 0, bookings: 0 });
+  expect((await call('GET', '/v1/applications/mine', { token: 'worker' }, env)).body).toEqual({ applications: [] });
+});
+
+test('FR-25 the template has a variant for a worker with no finished jobs', async () => {
+  const { env, draft } = await draftFixture();
+  env.offerings.offerings[0]!.jobs_completed = 0;
+  expect((await draft()).body.note).toBe("I'd like to help with Set out tables. I am new to Event setup jobs on Jeeker and will do my best.");
+  env.offerings.offerings[0]!.jobs_completed = 1;
+  expect((await draft()).body.note).toBe("I'd like to help with Set out tables. I have completed 1 Event setup job on Jeeker.");
+});
+
+test('FR-25 an AI note is trimmed, marked ai and built from facts that hold no personal data', async () => {
+  const fake = new FakeAiAdapter();
+  const { env, draft, untouched } = await draftFixture(fake);
+  const result = await draft();
+  expect(result.body).toEqual({ note: 'I would be glad to help with Set out tables.', source: 'ai' });
+  expect(fake.draftCalls).toEqual([{ category: 'Event setup', title: 'Set out tables', jobs_completed: 3, rating: 4.75 }]);
+  const sent = JSON.stringify(fake.draftCalls);
+  for (const secret of ['Sam', 'w1', 'c1', 'photo', 'phone', 'Fictional Road', 'Twenty tables']) expect(sent).not.toContain(secret);
+  expect(untouched()).toEqual({ applications: 0, bookings: 0 });
+  expect(env.jobs.applications).toHaveLength(0);
+});
+
+test('FR-25 falls back to the template when the AI fails, is slow or returns junk', async () => {
+  const template = (await (await draftFixture()).draft()).body;
+  expect(template.source).toBe('template');
+  const withNote = (draftNote: () => Promise<string>): AiAdapter => ({ ...noApplicants, jobReasons: async () => ({}), draftNote });
+  for (const draftNote of [
+    async () => { throw new Error('provider down'); },
+    () => new Promise<string>(() => {}),
+    async () => '   ',
+    async () => 42 as unknown as string,
+    async () => 'x'.repeat(MAX_APPLICATION_NOTE_LENGTH + 1),
+  ]) expect((await (await draftFixture(withNote(draftNote))).draft()).body).toEqual(template);
+  const edge = await (await draftFixture(withNote(async () => `  ${'x'.repeat(MAX_APPLICATION_NOTE_LENGTH)}  `))).draft();
+  expect(edge.body).toEqual({ note: 'x'.repeat(MAX_APPLICATION_NOTE_LENGTH), source: 'ai' });
+}, 15_000);
+
+test('FR-25 denies signed-out callers, clients and unverified workers before looking up a job', async () => {
+  const { env, draft, id } = await draftFixture();
+  const lookup = vi.spyOn(env.jobs.jobs, 'find');
+  expect((await call('POST', `/v1/jobs/${id}/draft-note`, {}, env)).status).toBe(401);
+  for (const token of ['client', 'unverifiedWorker']) {
+    const result = await draft(token, 'bad-id');
+    expect(result.status).toBe(403);
+    expect(result.body.error).toMatchObject({
+      code: token === 'client' ? 'permission_denied' : 'id_not_verified',
+      details: { permission: 'applications.create', level_required: 2 },
+    });
+  }
+  expect(lookup).not.toHaveBeenCalled();
+  expect((await call('GET', `/v1/jobs/${id}/draft-note`, { token: 'worker' }, env)).status).toBe(405);
+});
+
+test.each([
+  ['an unknown job', 'unknown', 404, 'not_found'],
+  ['a malformed id', 'bad-id', 404, 'not_found'],
+])('FR-25 returns 404 for %s', async (_, id, status, code) => {
+  const { draft } = await draftFixture();
+  const result = await draft('worker', id === 'unknown' ? randomUUID() : id);
+  expect([result.status, result.body.error.code]).toEqual([status, code]);
+});
+
+test('FR-25 refuses the same cases as applying: closed, own job, no offering, already applied', async () => {
+  const { env, id, draft } = await draftFixture();
+  expect((await draft('both')).body.error.code).toBe('offering_missing');
+  expect((await call('POST', `/v1/jobs/${id}/draft-note`, { token: 'client' }, env)).status).toBe(403);
+  env.jobs.applications.push({ job_id: id, worker_id: 'w1', status: 'pending' });
+  expect((await draft()).body.error.code).toBe('already_applied');
+  env.jobs.applications.length = 0;
+  env.jobs.jobs[0]!.status = 'cancelled';
+  const closed = await draft();
+  expect([closed.status, closed.body.error.code]).toEqual([409, 'job_not_open']);
+});

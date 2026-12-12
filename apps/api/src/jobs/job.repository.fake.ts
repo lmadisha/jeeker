@@ -7,7 +7,7 @@ import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
 import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, RejectResult, RequirementSource, ShortlistResult, WithdrawResult } from './job.repository';
+import type { ApplyResult, DraftFactsResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, RejectResult, RequirementSource, ShortlistResult, WithdrawResult } from './job.repository';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 function publicJob(row: SavedJob): Job {
@@ -180,6 +180,21 @@ export class InMemoryJobRepository implements JobRepository {
       userId: job.client_id, kind: 'application', path: `/jobs/${jobId}/applicants`, params: { job_title: job.title },
     });
     return application;
+  }
+
+  async draftFacts(userId: string, jobId: string): Promise<DraftFactsResult> {
+    const job = this.jobs.find((row) => row.id === jobId);
+    if (!job || job.client_id === userId) return 'not_found';
+    if (this.blocks?.isBlockedBetween(userId, job.client_id)) return 'blocked';
+    if (!isOpenFor(job, userId, this.now())) return 'job_not_open';
+    if (!job.accepting_applications) return 'applications_closed';
+    if (this.hasApplication(userId, jobId)) return 'already_applied';
+    const offering = this.activeOffering(userId, job.category_id);
+    if (!offering) return 'offering_missing';
+    const names = await this.missingRequirements(userId, job.category_id);
+    if (names.length) return { kind: 'requirement_missing', names };
+    const { jobs_completed, rating_avg } = offering;
+    return { title: job.title, category_name: offering.category_name, jobs_completed, rating_avg };
   }
 
   private async missingRequirements(userId: string, categoryId: string) {

@@ -13,6 +13,16 @@ export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'appli
   /** The names of the active requirements the worker has no approved certificate for, read in the same transaction. */
   | { kind: 'requirement_missing'; names: string[] };
 
+/** What drafting a note may read: the job's title and category and the worker's own numbers there. */
+export interface DraftFacts {
+  title: string;
+  category_name: string;
+  jobs_completed: number;
+  rating_avg: number | null;
+}
+
+export type DraftFactsResult = DraftFacts | Exclude<ApplyResult, JobApplication>;
+
 /** What the in-memory job repository asks of the certificates fake. Postgres reads the tables directly. */
 export interface RequirementSource {
   requirementsFor(workerId: string, categoryId: string): Promise<JobRequirement[]>;
@@ -62,6 +72,8 @@ export interface JobRepository {
   listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]>;
   findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null>;
   apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult>;
+  /** The same eligibility checks as `apply`, up to the worker's offering, and writes nothing. */
+  draftFacts(userId: string, jobId: string): Promise<DraftFactsResult>;
   listApplications(workerId: string): Promise<MyApplication[]>;
   findWorkerApplicationOwner(workerId: string, id: string): Promise<{ worker_id: string } | null>;
   withdrawApplication(workerId: string, id: string): Promise<WithdrawResult>;

@@ -4,6 +4,7 @@ import {
   REASON_NEAR_M,
   RECOMMENDATIONS_LIMIT,
   type ApplicantReason,
+  type ApplicationDraft,
   type Job,
   type JobReason,
   type OpenJob,
@@ -12,10 +13,11 @@ import {
   type RecommendedJob,
 } from '@jeeker/shared';
 
-import { guardedReasons, type AiAdapter } from '../adapters/ai';
+import messages from '../../../../packages/i18n/src/en.json';
+import { guardedNote, guardedReasons, type AiAdapter } from '../adapters/ai';
 import { applicantRulesReason, scoreMatch } from '../matching/score';
 
-import type { JobApplicantRow, JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { DraftFacts, DraftFactsResult, JobApplicantRow, JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 function rulesReason(job: OpenJob): JobReason {
   return job.distance_m <= REASON_NEAR_M
@@ -127,6 +129,20 @@ export class JobService {
     const application = await this.jobs!.apply(userId, id, note);
     if (typeof application === 'string' || 'kind' in application) return application;
     return { application };
+  }
+
+  /** Reads only. The AI sees the job's category and title and the worker's own numbers, never a person. */
+  async draftNote(userId: string, id: string): Promise<ApplicationDraft | Exclude<DraftFactsResult, DraftFacts>> {
+    const facts = await this.jobs!.draftFacts(userId, id);
+    if (typeof facts === 'string' || 'kind' in facts) return facts;
+    const { title, category_name: category, jobs_completed, rating_avg: rating } = facts;
+    const ai = this.ai;
+    const note = ai && await guardedNote(() => ai.draftNote({ category, title, jobs_completed, rating }));
+    if (note) return { note, source: 'ai' };
+    const t = messages.browseJobs;
+    const template = jobs_completed === 0 ? t.draftTemplateNew : jobs_completed === 1 ? t.draftTemplateOne : t.draftTemplateMany;
+    const values: Record<string, string> = { title, category, count: String(jobs_completed) };
+    return { note: template.replace(/\{(title|category|count)\}/g, (_, key: string) => values[key]!), source: 'template' };
   }
 
   listApplications(userId: string) {
