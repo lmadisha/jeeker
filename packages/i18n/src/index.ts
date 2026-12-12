@@ -126,3 +126,12 @@ export function reportErrorText(code: string) {
     return errorText(code);
   return en.reports.failed;
 }
+
+export function certificateErrorText(code: string, uploading: boolean) {
+  const t = en.certificates;
+  if (code === 'network_error') return en.verifyId.offline;
+  if (code === 'payload_too_large') return t.tooLarge;
+  if (code === 'unsupported_media_type') return en.verifyId.badImage;
+  if (code === 'unauthenticated' || code === 'permission_denied') return errorText(code);
+  return uploading ? t.uploadFailed : t.loadFailed;
+}

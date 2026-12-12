@@ -14,6 +14,7 @@ import { PostgresOfferingRepository } from './offerings/offering.repository.post
 import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { createApiServer } from './server';
+import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 
 const port = Number(process.env.PORT ?? 3001);
@@ -38,6 +39,7 @@ createApiServer({
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
+  certificates: db && new PostgresCertificateRepository(db),
   idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),

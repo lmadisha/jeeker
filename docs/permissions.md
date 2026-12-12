@@ -52,7 +52,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 | `jobs.browse` | Browse open jobs | No | No | Yes | Yes | Yes |
 | `recommendations.view` | See AI job recommendations | No | No | Yes | Yes | Yes |
 | `offerings.manage` | Create and edit a profile per category | No | No | Own | Own | Own |
-| `certificates.submit` | Upload certificates | No | No | Own | Own | Own |
+| `certificates.submit` | Upload certificates for own offerings and read their review status | No | No | Own | Own | Own |
 | `applications.create` | Apply for a job with an optional note. AI drafting is deferred to FR-25 | No | No | No | Yes | Yes |
 | `applications.view` | Read own application history | No | No | Own | Own | Own |
 | `applications.withdraw` | Withdraw an application | No | No | No | Own | Own |

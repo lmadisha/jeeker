@@ -6,7 +6,9 @@ import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
 
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
+import { InMemoryCertificateRepository } from './certificates/certificate.repository.fake';
 import { InMemoryIdDocumentRepository } from './id-documents/id-document.repository.fake';
+import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
@@ -93,6 +95,9 @@ const api = createApiHandler({
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(fakeJobs.jobs),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
+  certificates: db ? new PostgresCertificateRepository(db) : new InMemoryCertificateRepository(fakeOfferings, [
+    { id: '50000000-0000-4000-8000-000000000070', categoryId: fakeCategories[0]!.id, name: 'Event safety certificate', isActive: true },
+  ]),
   idDocuments: db ? new PostgresIdDocumentRepository(db) : new InMemoryIdDocumentRepository(),
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,

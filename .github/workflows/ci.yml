@@ -115,6 +115,7 @@ jobs:
           pnpm test apps/api/src/accounts/user.repository.integration.test.ts
           apps/api/src/id-documents/id-document.repository.integration.test.ts
           apps/api/src/admin-overview/overview.repository.integration.test.ts
+          apps/api/src/certificates/certificate.repository.integration.test.ts
           apps/api/src/jobs/job.repository.integration.test.ts
           apps/api/src/devices/device.repository.integration.test.ts
           apps/api/src/bookings/booking.repository.integration.test.ts

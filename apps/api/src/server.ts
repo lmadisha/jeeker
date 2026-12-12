@@ -16,6 +16,8 @@ import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
 import type { IdDocumentRepository } from './id-documents/id-document.repository';
 import { createIdDocumentRoute } from './id-documents/routes';
+import type { CertificateRepository } from './certificates/certificate.repository';
+import { createCertificateRoutes } from './certificates/routes';
 import {
   createAuthRoutes,
   handleGetMe,
@@ -137,6 +139,7 @@ export interface ApiServerOptions {
   push?: PushAdapter;
   users?: UserRepository;
   idDocuments?: IdDocumentRepository;
+  certificates?: CertificateRepository;
   jobs?: JobRepository;
   profiles?: ProfileRepository;
   offerings?: OfferingRepository;
@@ -181,6 +184,7 @@ export function createApiHandler({
   ),
   users,
   idDocuments,
+  certificates,
   jobs,
   profiles,
   offerings,
@@ -199,6 +203,7 @@ export function createApiHandler({
   const authRoutes = createAuthRoutes({ service });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const uploadPhoto = createPhotoRoute({ service, storage });
+  const certificateRoutes = createCertificateRoutes({ service, storage }, certificates);
   const idDocumentRoute = createIdDocumentRoute({ service, storage }, idDocuments);
   const jobRoutes = createJobRoutes({
     accounts: service,
@@ -294,6 +299,15 @@ export function createApiHandler({
       void deviceRoute(request, response, devicePath[1]).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not process the push device request.');
+      });
+      return;
+    }
+
+    const certificatePath = path?.match(/^\/v1\/me\/certificates(?:\/([^/]+))?$/);
+    if (certificatePath) {
+      // Storage and database errors can contain private certificate data.
+      void certificateRoutes(request, response, certificatePath[1]).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the certificate.');
       });
       return;
     }
