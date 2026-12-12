@@ -36,6 +36,8 @@ import { BookingService } from './bookings/booking.service';
 import type { BlockRepository } from './blocks/block.repository';
 import { createBlockRoutes } from './blocks/routes';
 import { createBookingRoutes } from './bookings/routes';
+import { createEarningsRoute } from './earnings/routes';
+import type { EarningsRepository } from './earnings/earnings.repository';
 import { createPaymentRoutes } from './payments/routes';
 import type { PaymentRepository } from './payments/payment.repository';
 import type { CancellationRepository } from './cancellations/cancellation.repository';
@@ -154,6 +156,7 @@ export interface ApiServerOptions {
   reports?: ReportRepository;
   blocks?: BlockRepository;
   bookings?: BookingRepository;
+  earnings?: EarningsRepository;
   payments?: PaymentRepository;
   chats?: ChatRepository;
   notifications?: NotificationRepository;
@@ -203,6 +206,7 @@ export function createApiHandler({
   reports,
   blocks,
   bookings,
+  earnings,
   payments,
   chats,
   notifications,
@@ -241,6 +245,7 @@ export function createApiHandler({
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
     cancellations: new CancellationService(cancellations, { refunds, payouts }, now),
   });
+  const earningsRoute = createEarningsRoute(service, earnings);
   const paymentRoute = createPaymentRoutes(service, payments);
   const chatRoutes = createChatRoutes(service, chats, storage);
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
@@ -541,6 +546,13 @@ export function createApiHandler({
     if (notificationsPath) {
       void notificationRoute(request, response, notificationsPath[1] ? 'read' : undefined).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load notifications.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/earnings') {
+      void earningsRoute(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load earnings.');
       });
       return;
     }

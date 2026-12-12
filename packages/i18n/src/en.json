@@ -1142,5 +1142,27 @@
     "failed": "We could not save this. Try again.",
     "loadFailed": "We could not load your categories. Try again.",
     "notFound": "This category is no longer available."
+  },
+  "earnings": {
+    "title": "Earnings",
+    "loading": "Loading your earnings\u2026",
+    "paidTotal": "Released to you",
+    "heldTotal": "Held for you",
+    "empty": "No earnings yet",
+    "emptyHint": "When a client pays for a job you won, the money shows here as held. It moves to paid when the job is done.",
+    "error": "Could not load your earnings.",
+    "offline": "You are offline. Check your connection and try again.",
+    "retry": "Try again",
+    "home": "Back to home",
+    "fallbackJob": "Job",
+    "paid": "Released",
+    "held": "Held",
+    "client": "Client: {name}",
+    "status": {
+      "held": "Held until the job is done",
+      "paid": "Released",
+      "refunded": "Refunded",
+      "disputed": "In dispute"
+    }
   }
 }

@@ -16,6 +16,7 @@ import type {
   BookingCheckoutResponse,
   BookingDetailResponse,
   BookingListResponse,
+  EarningsResponse,
   BookingProofPhoto,
   BookingReview,
   BookingReviewInput,
@@ -624,6 +625,11 @@ export async function listBookings(options: ClientOptions): Promise<BookingListR
     options, 'GET', '/v1/bookings', token ? { Authorization: `Bearer ${token}` } : {},
   );
   return result.bookings;
+}
+
+export async function getEarnings(options: ClientOptions): Promise<EarningsResponse> {
+  const token = await options.getToken();
+  return call<EarningsResponse>(options, 'GET', '/v1/me/earnings', token ? { Authorization: `Bearer ${token}` } : {});
 }
 
 /** GET /v1/me/payments (C-10). */
