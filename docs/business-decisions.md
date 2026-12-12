@@ -8,6 +8,15 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-12 — Paired booking reviews (#107)
+
+Clients and workers can now review each other for 14 days after a job is
+completed. Publishing the two reviews together reduces the chance of one
+person reacting to the other's rating. Workers build a separate rating for
+each job category. Existing completed bookings with no deadline receive a
+14-day window at migration. A lone review stays private at the deadline in
+this release. Automatic publication of lone reviews is tracked in #108.
+
 ## 2026-12-11 — Rejection undo on applicant cards (#83)
 
 Clients could shortlist applicants. On Cards they can now also reject an

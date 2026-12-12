@@ -30,7 +30,7 @@ export class InMemoryProfileRepository implements ProfileRepository {
       offerings: [...this.offerings, ...this.seededOfferings]
         .filter((o) => o.worker_id === workerId && o.is_active)
         .map(({ category_id, category_name, rate_cents, currency, jobs_completed, rating_avg }) => ({
-          category_id, category_name, rate_cents, currency, jobs_completed, rating_avg,
+          category_id, category_name, rate_cents, currency, jobs_completed, rating_avg, reviews: [],
         })),
     };
   }

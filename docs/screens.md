@@ -23,7 +23,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-11 | Booking detail | Status, job title, start, area, first name and amounts. Shows the address and a call link when the API releases them. An awaiting-payment client sees the countdown and can reopen checkout until the deadline. The assigned worker can open W-08 once the job starts. Both parties see proof after mark-done. The client can confirm and both parties can see completion. | FR-14, FR-15, FR-21 |
 | S-12 | Cancel booking  | Shows what cancelling now would refund and pay, then asks for confirmation                                                                                                                                                                                                                                                                                             | FR-17          |
 | S-13 | Raise a dispute | A reason and photos, with a note that the payout is frozen until an admin decides                                                                                                                                                                                                                                                                                      | FR-18          |
-| S-14 | Leave a review  | Stars and a comment, kept hidden until both sides have reviewed                                                                                                                                                                                                                                                                                                        | FR-19          |
+| S-14 | Leave a review  | Stars and an optional comment, kept hidden until both sides have reviewed                                                                                                                                                                                                                                                                                                        | FR-19          |
 | S-15 | Report or block | A reason for the report and a switch to block the user                                                                                                                                                                                                                                                                                                                 | FR-20          |
 | S-16 | Settings        | Account, role switch, language, notification choices, policies and account deletion                                                                                                                                                                                                                                                                                    | NFR-07, NFR-10 |
 | S-17 | Help            | Common questions and a way to reach support                                                                                                                                                                                                                                                                                                                            | FR-20          |
@@ -159,6 +159,13 @@ in {time left}**. **Confirm** opens the question **Release {amount} to
 retry reuses the same request key. There is no dispute action until #105.
 
 S-11 shows **Completed** for both parties after manual or automatic settlement.
+S-11 and the completed C-09 flow link to **Leave a review** during the
+14-day review window if the viewer has yet to submit. S-14 at
+`/bookings/[id]/review` has a labelled 1–5 star picker, an optional comment
+with a 500-character counter, and a retryable submit action. The author can
+see a pending review. Both reviews appear after the other party submits.
+If the deadline passes first, S-14 shows the closed state and the author's
+review remains private. One-sided publication is tracked in #108.
 The client keeps the price, fee and total. The worker sees **Paid {amount}**
 when the API reports a sent payout. Pending and failed payouts have their own
 status text.

@@ -137,7 +137,7 @@ test('includes an offering saved through the offerings repository', async () => 
   });
 
   expect((await profiles.findWorker(CLIENT, SAM))?.offerings).toEqual([
-    { category_id: GARDEN, category_name: 'Gardening', rate_cents: 15000, currency: 'ZAR', jobs_completed: 0, rating_avg: null },
+    { category_id: GARDEN, category_name: 'Gardening', rate_cents: 15000, currency: 'ZAR', jobs_completed: 0, rating_avg: null, reviews: [] },
   ]);
 });
 

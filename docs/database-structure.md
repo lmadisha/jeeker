@@ -35,6 +35,7 @@ database/
 │   ├── 20261209134128_let_system_fill_jobs.sql
 │   ├── 20261209160507_require_ledger_for_settlement.sql
 │   ├── 20261211100000_create_device_tokens.sql
+│   ├── 20261212110000_create_reviews.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -55,6 +56,7 @@ database/
 │   ├── booking_release.test.sql
 │   ├── booking_proof_photos.test.sql
 │   ├── bookings_access.test.sql
+│   ├── reviews_access.test.sql
 │   ├── ledger_entries_access.test.sql
 │   ├── ledger_append_only.test.sql
 │   ├── ledger_balance.test.sql
