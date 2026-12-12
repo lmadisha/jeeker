@@ -1,7 +1,7 @@
-import { ApiError, getCancellationQuote } from '@jeeker/api-client';
+import { ApiError, cancelBooking, getCancellationQuote, newIdempotencyKey } from '@jeeker/api-client';
 import { space } from '@jeeker/design-tokens';
-import { cancellationQuoteErrorText, en } from '@jeeker/i18n';
-import { cancellationSummary, formatMoney, type BookingCancellationQuoteResponse } from '@jeeker/shared';
+import { cancelBookingErrorText, cancellationQuoteErrorText, en } from '@jeeker/i18n';
+import { cancellationSummary, formatMoney, type BookingCancelResponse, type BookingCancellationQuoteResponse } from '@jeeker/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -17,6 +17,13 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
   const router = useRouter();
   const [result, setResult] = useState<Result>();
   const [attempt, setAttempt] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState<BookingCancelResponse['cancellation']>();
+  const [failure, setFailure] = useState<string>();
+  const [changed, setChanged] = useState(false);
+  // One key per quote shown: a retry of the same quote cannot cancel twice, a new quote gets a new key.
+  const [key, setKey] = useState(newIdempotencyKey);
 
   useEffect(() => {
     if (!token) return;
@@ -34,6 +41,31 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
   const retry = error && !['unauthenticated', 'permission_denied', 'not_found', 'not_cancellable'].includes(error);
   const quote = result && 'quote' in result ? result.quote : undefined;
   const worker = quote?.band === 'worker';
+
+  function confirm() {
+    if (!quote || sending) return;
+    setSending(true);
+    setFailure(undefined);
+    cancelBooking({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, id, quote.refund_cents, key).then(
+      ({ cancellation }) => { setSending(false); setDone(cancellation); },
+      (caught: unknown) => {
+        setSending(false);
+        const code = caught instanceof ApiError ? caught.code : 'unknown';
+        const fresh = caught instanceof ApiError && code === 'quote_changed'
+          ? (caught.details?.quote as BookingCancellationQuoteResponse['quote'] | undefined) : undefined;
+        if (fresh) {
+          setResult({ quote: fresh });
+          setKey(newIdempotencyKey());
+          setChanged(true);
+          setConfirming(false);
+        } else if (['unauthenticated', 'permission_denied', 'not_found', 'not_cancellable'].includes(code)) {
+          setResult({ error: code });
+        } else {
+          setFailure(code);
+        }
+      },
+    );
+  }
 
   return (
     <Screen scroll>
@@ -57,6 +89,26 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
               </View>
             ))}
           </View>
+          {done ? (
+            <View accessibilityLiveRegion="polite">
+              <Body>{(worker ? t.doneWorker : t.doneClient).replace('{amount}', formatMoney(done.refund_cents, done.currency))}</Body>
+            </View>
+          ) : (
+            <>
+              {changed && <View accessibilityLiveRegion="polite"><Body>{t.quoteChanged}</Body></View>}
+              {confirming ? (
+                <View style={{ gap: space[3] }}>
+                  <Body>{t.confirmTitle}</Body>
+                  <Body>{(worker ? t.confirmWorker : t.confirmClient).replace('{amount}', formatMoney(quote.refund_cents, quote.currency))}</Body>
+                  <ErrorText>{failure && cancelBookingErrorText(failure)}</ErrorText>
+                  <Button label={sending ? t.sending : t.confirmYes} disabled={sending} onPress={confirm} />
+                  <Button quiet label={t.keep} disabled={sending} onPress={() => setConfirming(false)} />
+                </View>
+              ) : (
+                <Button label={t.action} onPress={() => { setChanged(false); setConfirming(true); }} />
+              )}
+            </>
+          )}
         </>
       ) : <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
       {retry && <Button label={en.bookings.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}

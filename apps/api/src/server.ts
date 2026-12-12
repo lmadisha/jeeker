@@ -24,6 +24,10 @@ import { PayoutDispatcher } from './payouts/dispatcher';
 import type { BookingRepository } from './bookings/booking.repository';
 import { BookingService } from './bookings/booking.service';
 import { createBookingRoutes } from './bookings/routes';
+import type { CancellationRepository } from './cancellations/cancellation.repository';
+import { PostgresCancellationRepository } from './cancellations/cancellation.repository.postgres';
+import { CancellationService } from './cancellations/cancellation.service';
+import { RefundDispatcher } from './cancellations/refund-dispatcher';
 import { createChatRoutes } from './chat/routes';
 import { createNoticePush, type NoticeSink, type NotificationRepository } from './notifications/notification.repository';
 import { createNotificationRoutes } from './notifications/routes';
@@ -116,6 +120,9 @@ export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
   systemDb?: SystemDb;
   payouts?: PayoutDispatcher;
+  refunds?: RefundDispatcher;
+  /** Applies a cancellation. Defaults to the Postgres repository when systemDb is set. */
+  cancellations?: CancellationRepository;
   /** Direct or session-pooled URL for LISTEN in a long-lived API process. */
   payoutListenUrl?: string;
   auth?: AuthAdapter;
@@ -144,14 +151,25 @@ function createLiveDispatcher(systemDb?: SystemDb, provider?: PaymentProvider) {
   });
 }
 
+function createRefundDispatcher(systemDb?: SystemDb, provider?: PaymentProvider) {
+  return systemDb && provider && new RefundDispatcher(systemDb, provider, {
+    mode: 'live',
+    liveEnabled: process.env.REFUNDS_LIVE === 'true',
+  });
+}
+
 export function createApiHandler({
   paymentProvider,
   systemDb,
   payouts = createLiveDispatcher(systemDb, paymentProvider),
+  refunds = createRefundDispatcher(systemDb, paymentProvider),
   auth,
   storage,
   devices,
   push = new FakePushAdapter(),
+  cancellations = systemDb && new PostgresCancellationRepository(
+    systemDb, new PostgresLedgerRepository(systemDb), devices && createNoticePush(devices, push),
+  ),
   users,
   jobs,
   profiles,
@@ -185,6 +203,7 @@ export function createApiHandler({
   const bookingRoutes = createBookingRoutes({
     accounts: service,
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
+    cancellations: new CancellationService(cancellations, { refunds, payouts }, now),
   });
   const chatRoutes = createChatRoutes(service, chats, storage);
   const notificationRoute = createNotificationRoutes(service, notifications);
@@ -365,7 +384,7 @@ export function createApiHandler({
       return;
     }
 
-    const completion = path?.match(/^\/v1\/bookings\/([^/]+)\/(mark-done|proof-photos|confirm)$/);
+    const completion = path?.match(/^\/v1\/bookings\/([^/]+)\/(mark-done|proof-photos|confirm|cancel)$/);
     if (completion) {
       response.setHeader('Cache-Control', 'no-store');
       if (request.method !== 'POST') {
@@ -374,6 +393,7 @@ export function createApiHandler({
         return;
       }
       const handler = completion[2] === 'confirm' ? bookingRoutes.confirm
+        : completion[2] === 'cancel' ? bookingRoutes.cancel
         : completion[2] === 'mark-done' ? bookingRoutes.markDone : bookingRoutes.proofPhoto;
       void handler(request, response, completion[1]!).catch(() => {
         if (!response.destroyed)
@@ -528,10 +548,15 @@ export function createApiHandler({
 
 export function createApiServer(options: ApiServerOptions = {}) {
   const payouts = options.payouts ?? createLiveDispatcher(options.systemDb, options.paymentProvider);
-  const server = createServer(createApiHandler({ ...options, payouts }));
+  const refunds = options.refunds ?? createRefundDispatcher(options.systemDb, options.paymentProvider);
+  const server = createServer(createApiHandler({ ...options, payouts, refunds }));
   const { payoutListenUrl } = options;
   if (payouts && payoutListenUrl) {
     server.once('listening', () => server.once('close', payouts.start(payoutListenUrl)));
+  }
+  // The same long-lived process that listens for payouts sweeps pending refunds.
+  if (refunds && payoutListenUrl) {
+    server.once('listening', () => server.once('close', refunds.start()));
   }
   return server;
 }

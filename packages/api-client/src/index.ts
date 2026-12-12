@@ -2,6 +2,7 @@ import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker
 import type {
   AccountResponse,
   Booking,
+  BookingCancelResponse,
   BookingCancellationQuoteResponse,
   BookingCheckoutResponse,
   BookingDetailResponse,
@@ -431,6 +432,21 @@ export async function getCancellationQuote(options: ClientOptions, id: string): 
     token ? { Authorization: `Bearer ${token}` } : {},
   );
   return quote;
+}
+
+/**
+ * Confirm a cancellation with the refund the user was shown. Reuse the key to retry the same quote.
+ * A 409 `quote_changed` error carries the current quote in `details.quote`.
+ */
+export async function cancelBooking(
+  options: ClientOptions, id: string, refundCents: number, idempotencyKey = newIdempotencyKey(),
+): Promise<BookingCancelResponse> {
+  const token = await options.getToken();
+  return call<BookingCancelResponse>(
+    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/cancel`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    { refund_cents: refundCents },
+  );
 }
 
 export async function listBookings(options: ClientOptions): Promise<BookingListResponse['bookings']> {

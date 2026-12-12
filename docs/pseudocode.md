@@ -244,20 +244,30 @@ function cancelBooking(userId, bookingId):
     amountBack = quote.refund_cents
 
     in one system database transaction, with the booking locked:
-        refund(booking, amountBack)
-        record any worker release and applicable fee from the remainder
-        booking.status = REFUNDED
+        ledger.record(REFUND, amountBack)                      // key "refund:" + booking.id
+        ledger.record(RELEASE, quote.worker_cents)             // key "release:", only if above zero
+        ledger.record(FEE, quote.platform_cents)               // key "fee:", only if above zero
+        booking.status = REFUNDED                              // the database needs the outflows to equal the hold
+        queueRefund(booking, amountBack)
+        payouts.queue(booking.id, quote.worker_cents)          // only if above zero
     if userId == booking.workerId:
         job.status = OPEN                              // the client can hire someone else
-        offerings.addCancellation(userId, job.categoryId)   // shown on the profile
+        if now > originalStartsAt - CANCELLATION.fullRefundHours:
+            offerings.addCancellation(userId, job.categoryId)   // shown on the profile
+        application.status = WITHDRAWN
+    else:
+        job.status = CANCELLED
 
-function refund(booking, amount):
-    refundId = newId()
-    ledger.record(refundId, REFUND, booking.id, amount, booking.currency)
+function queueRefund(booking, amount):
+    // One refund per booking, so the key comes from the booking and a retry is the same refund.
+    refunds.queue(booking.id, amount, booking.currency, key = "refund:" + booking.id)   // pending row, same transaction
+
+// After commit, and again on a sweep while the row is pending:
+function sendRefund(row):
     await paymentProvider.refund({
-        amount: { cents: amount, currency: booking.currency },
-        reference: booking.id,
-        idempotencyKey: "refund-" + refundId })         // reuse this key when retrying this refund
+        amount: { cents: row.amount, currency: row.currency },
+        reference: row.bookingId,
+        idempotencyKey: row.key })         // the stored key, reused on every retry
 ```
 
 ```
