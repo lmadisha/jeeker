@@ -19,7 +19,6 @@ export class ProfileService {
     const row = await this.profiles!.findWorker(viewerId, workerId);
     if (!row) return null;
     const offerings = row.offerings
-      .map((offering): FoundProfile['offerings'][number] => ({ ...offering, reviews: [] }))
       .sort((a, b) => b.jobs_completed - a.jobs_completed || a.category_name.localeCompare(b.category_name));
     return { ...row, new_worker: !offerings.some((offering) => offering.jobs_completed > 0), offerings };
   }

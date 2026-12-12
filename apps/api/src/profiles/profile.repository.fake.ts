@@ -3,7 +3,7 @@ import type { WorkerProfileOffering } from '@jeeker/shared';
 import type { UserRepository } from '../accounts/user.repository';
 import type { ProfileRepository, WorkerProfileRow } from './profile.repository';
 
-type Offering = Omit<WorkerProfileOffering, 'reviews' | 'media'>;
+type Offering = Omit<WorkerProfileOffering, 'recent_reviews' | 'media'> & Partial<Pick<WorkerProfileOffering, 'recent_reviews'>>;
 type StoredOffering = Offering & { worker_id: string; is_active: boolean };
 
 /** Fake for tests and local development without a database. Never imported by the production entry. */
@@ -29,8 +29,8 @@ export class InMemoryProfileRepository implements ProfileRepository {
       id_verified: user.idVerified,
       offerings: [...this.offerings, ...this.seededOfferings]
         .filter((o) => o.worker_id === workerId && o.is_active)
-        .map(({ category_id, category_name, rate_cents, currency, jobs_completed, rating_avg }) => ({
-          category_id, category_name, rate_cents, currency, jobs_completed, rating_avg,
+        .map(({ category_id, category_name, rate_cents, currency, jobs_completed, rating_avg, recent_reviews }) => ({
+          category_id, category_name, rate_cents, currency, jobs_completed, rating_avg, recent_reviews: recent_reviews ?? [],
         })),
     };
   }

@@ -217,7 +217,7 @@ create table reviews (
   subject_id   uuid not null references users (id),
   category_id  uuid not null references categories (id),   -- ratings stay per category
   stars        smallint not null check (stars between 1 and 5),
-  comment      text,
+  comment      text check (comment is null or length(comment) <= 500),
   visible      boolean not null default false,     -- both reviews are revealed together
   created_at   timestamptz not null default now(),
   unique (booking_id, author_id)                   -- at most two per booking
@@ -417,9 +417,25 @@ create index messages_thread       on messages (application_id, created_at, id);
 create index applications_worker   on applications (worker_id);
 create index jobs_client           on jobs (client_id);
 create index reviews_subject       on reviews (subject_id, category_id) where visible;
+create index reviews_booking       on reviews (booking_id);
 ```
 
+Migration `20261212110000_create_reviews.sql` adds `money_config.review_window_days`
+(default 14, greater than zero). The booking completion trigger sets the
+deadline. Completed rows without a deadline are backfilled from migration
+time. `published_reviews` exposes only visible reviews to signed-in actors
+and derives the subject's role from the booking. Migration
+`20261212130000_close_review_windows.sql` adds the reviewer's first name to
+the view and `close_review_windows()`, which publishes lone reviews of
+completed bookings whose window has ended. It runs hourly (minute 17) as the
+pg_cron job `close-review-windows`.
+
 ## Access rules
+
+Signed-in actors can read visible reviews, and authors can read their own
+hidden review. `jeeker_app` writes reviews through `submit_review`. The function
+locks the booking, checks the party and deadline, and publishes both rows
+together when the second review arrives.
 
 The API connects as `jeeker_app` for user requests, checks the permission
 matrix before each endpoint, and sets the request context with

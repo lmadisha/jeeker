@@ -132,7 +132,7 @@ Idempotency-Key: 0b9d6c1e-...
 
 The response is `{ job: { ...openJob, client_rating, applied, my_offering } }`. The job includes the same public fields as the list, with these detail-only additions:
 
-- `client_rating` is null until client reviews exist.
+- `client_rating` is the mean star rating from published reviews of the client in their client role, or null if there are none.
 - `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one. The detail includes `application_id` when the worker has applied, so they can open the conversation.
 - `my_offering` is the worker's active offering in the job category, or null. It contains `rate_cents` (integer cents, or null when the worker has not set a rate), `currency`, `jobs_completed`, `rating_avg` (number or null) and `media`.
 
@@ -308,7 +308,7 @@ The response is `200 OK` with the worker's public fields only:
         "currency": "ZAR",
         "jobs_completed": 0,
         "rating_avg": null,
-        "reviews": [],
+        "recent_reviews": [],
         "media": []
       }
     ]
@@ -318,7 +318,7 @@ The response is `200 OK` with the worker's public fields only:
 
 - `offerings` holds active offerings only, ordered by `jobs_completed` descending and then category name. `rate_cents` is whole cents or null until the worker sets a rate. `new_worker` is true when no offering has `jobs_completed` above 0.
 - Each offering includes its [photos and clips](#offering-media).
-- `reviews` is always `[]` until reviews exist (FR-19). Clients show "No reviews yet".
+- `recent_reviews` contains up to three published reviews of the worker in this category, newest first, as `{ stars, comment, author_first_name, created_at }`. `rating_avg` is the mean of all published reviews in the category. A lone review appears after its booking's review window ends.
 - `photo_url` is a signed read URL valid for 10 minutes, null when there is no photo or signing fails. The response uses `Cache-Control: no-store`.
 - The response omits surname, phone, date of birth, base location, availability, distance, cancellations, admin level and payout data.
 
@@ -471,6 +471,7 @@ remain visible to the client and are omitted from worker booking reads and lists
 | `role` | `client` or `worker`, the caller's side of this booking |
 | `application_id` | Booking application ID, used to open its chat thread |
 | `original_starts_at` | Original start in ISO 8601, used for cancellation eligibility. |
+| `review` | `{ mine, theirs, window_ends_at }`. Either review can be null. `theirs` contains only a published review. `window_ends_at` is an ISO timestamp or null. |
 | `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
 | `contact` | The other party's `{ first_name, phone }`, with a nullable first name, or null. |
@@ -485,6 +486,29 @@ original start recorded on the booking. `starts_at` is an ISO timestamp.
 timestamps or null. `proof_photos` contains `{ id, url }` entries for either
 booking party. URLs are freshly signed for ten minutes. The list is empty
 when there are no photos or storage is unavailable.
+
+### Leave a review
+
+`POST /v1/bookings/{id}/review` requires `Idempotency-Key` and
+`{ stars, comment? }`. Stars is an integer from 1 to 5. The optional plain-text
+comment accepts up to 500 characters. Blank comments are stored as null.
+Returns `201 { review: { id, stars, comment, visible, created_at } }`. The booking
+detail uses the same review shape. A same-key, same-body replay on the same API
+process returns the original response.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The session is missing or invalid |
+| 403 | `permission_denied` | A party lacks `reviews.create` |
+| 404 | `not_found` | The booking is missing, malformed or belongs to someone else |
+| 409 | `not_reviewable` | The booking is incomplete or the review deadline has passed |
+| 409 | `already_reviewed` | The caller already submitted a review |
+| 409 | `idempotency_conflict` | The key was used for a different review request |
+| 422 | `validation_failed` | The key, stars or comment are invalid |
+
+The first review is private to its author until the second party submits.
+Both become public in the same transaction. Publishing a one-sided review
+when the window closes is tracked in #108.
 
 ### Mark a booking done
 
@@ -696,7 +720,7 @@ Errors are `401 unauthenticated`, `403 permission_denied` (with `permission` and
 
 ## Admin and system
 
-Six endpoints are for admins. The webhook and two task endpoints are called by machines.
+Six endpoints are for admins. The webhook and the reconcile task are called by machines.
 
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
@@ -707,10 +731,9 @@ Six endpoints are for admins. The webhook and two task endpoints are called by m
 | `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
 | `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
-| `POST /v1/tasks/close-review-windows`        | Scheduler, daily           | Publishes one-sided reviews                                                                     | FR-19       |
 | `POST /v1/tasks/reconcile`                   | Scheduler, daily           | Compares the ledger with the provider's records and alerts on any difference                    | NFR-06      |
 
-The two task endpoints accept only the scheduler's service identity. Every admin call is written to the audit log. PostgreSQL runs unpaid expiry every minute through pg_cron. [Deployment requirements](environments.md#scheduled-booking-release)
+The reconcile task endpoint accepts only the scheduler's service identity. Every admin call is written to the audit log. PostgreSQL runs unpaid expiry every minute through pg_cron. There is no close-review-windows endpoint: the pg_cron job `close-review-windows` runs `close_review_windows()` hourly at minute 17 and publishes lone reviews once their review window has ended (FR-19). [Deployment requirements](environments.md#scheduled-booking-release)
 
 ### Payment webhook
 
@@ -908,7 +931,6 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
-| `POST /v1/tasks/close-review-windows`        | Scheduler                                                            | Service identity | None                                                                                                                                  |
 | `POST /v1/tasks/reconcile`                   | Scheduler                                                            | Service identity | None                                                                                                                                  |
 
 A super admin passes every admin check. The payout dispatcher has no HTTP endpoint. Test payouts use a fake destination. Worker payout-account onboarding is tracked in #100.

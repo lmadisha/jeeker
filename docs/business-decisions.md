@@ -21,6 +21,25 @@ Cost: none in test mode. Risk control: live refunds stay pending until
 `REFUNDS_LIVE=true`, as live payouts wait for `PAYOUTS_LIVE`, so the first
 real refund goes out only after the provider adapter (#225) is proven. Open:
 refunds that fail eight times sit as `failed` until the admin queue in #250.
+## 2026-12-12 — Lone reviews published when the window closes (#108)
+
+Had: a review given by only one person stayed private for ever. Have: when
+the 14-day window ends, any lone review is published and counts toward the
+worker's rating in that job category. S-10 shows each category's rating and
+latest three reviews with the reviewer's first name. Why: workers should
+earn a rating from a completed job even when the other person does not
+respond. Cost: none beyond the hourly database job, so a lone review can
+appear up to an hour after its window closes. Open: rating changes after a
+dispute are not covered.
+
+## 2026-12-12 — Paired booking reviews (#107)
+
+Clients and workers can now review each other for 14 days after a job is
+completed. Publishing the two reviews together reduces the chance of one
+person reacting to the other's rating. Workers build a separate rating for
+each job category. Existing completed bookings with no deadline receive a
+14-day window at migration. A lone review stays private at the deadline in
+this release. #108 publishes it (see above).
 
 ## 2026-12-11 — Rejection undo on applicant cards (#83)
 
