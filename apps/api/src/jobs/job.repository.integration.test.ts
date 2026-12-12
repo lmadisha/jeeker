@@ -135,6 +135,30 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(results.jobs[0]).not.toHaveProperty('match');
   });
 
+  jobTest('FR-08 withdraws as the worker and keeps only their application history under RLS', async ({ fixture: { newClient, categories, repo, apply, db } }) => {
+    const owner = await newClient();
+    const { plain } = await categories(owner);
+    const saved = await repo.create(owner, { ...job(plain.id), area: 'Cape Town' });
+    const pending = await apply(saved.id, plain.id);
+    const other = await apply(saved.id, plain.id);
+    expect((await repo.applicants(owner, saved.id)).map((row) => row.application_id)).toEqual(
+      expect.arrayContaining([pending.id, other.id]),
+    );
+    expect(await repo.setShortlisted(owner, pending.id, true)).toMatchObject({ shortlisted: true });
+    expect(await repo.withdrawApplication(other.worker, pending.id)).toBe('not_found');
+    expect(await repo.withdrawApplication(pending.worker, pending.id)).toMatchObject({ id: pending.id, status: 'withdrawn' });
+    expect(await repo.withdrawApplication(pending.worker, pending.id)).toBe('not_pending');
+    expect((await repo.applicants(owner, saved.id)).map((row) => row.application_id)).toEqual([other.id]);
+    expect(await repo.detail(owner, saved.id)).toMatchObject({ applicant_count: 1 });
+    expect(await repo.cancelOwn(owner, saved.id)).toMatchObject({ status: 'cancelled' });
+    expect(await db.asUser(pending.worker, (tx) => tx.query('select id from jobs where id = $1', [saved.id])))
+      .toMatchObject({ rowCount: 0 });
+    expect(await repo.listApplications(pending.worker)).toEqual([{
+      id: pending.id, status: 'withdrawn', created_at: expect.any(String), note: null,
+      job: { id: saved.id, title: saved.title, starts_at: saved.starts_at, area: saved.area },
+    }]);
+  });
+
   jobTest('lists active categories and finds one by id', async ({ fixture: { newClient, categories, repo } }) => {
     const me = await newClient();
     const { plain, review } = await categories(me);

@@ -47,6 +47,7 @@ export default function SignedIn({ token }: { token: string }) {
       {isClient && !error && <Button label={en.myJobs.title} onClick={() => router.push('/jobs')} />}
       {isWorker && !error && <Button label={en.forYou.title} onClick={() => router.push('/for-you')} />}
       {isWorker && !error && <Button label={en.browseJobs.title} onClick={() => router.push('/browse')} />}
+      {isWorker && !error && <Button label={en.myApplications.title} onClick={() => router.push('/applications')} />}
       {isWorker && !error && <Button label={en.myProfile.title} onClick={() => router.push('/profile')} />}
       {isWorker && !error && <Button label={en.offerings.title} onClick={() => router.push('/offerings')} />}
       {(isClient || isWorker) && !error && <Button label={en.bookings.title} onClick={() => router.push('/bookings')} />}

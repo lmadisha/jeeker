@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
+import { MY_APPLICATIONS_LIMIT, PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -9,6 +10,7 @@ import type { UserAccount } from '../accounts/user.repository';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import type { StorageAdapter } from '../adapters/storage';
+import { InMemoryChatRepository } from '../chat/chat.repository.fake';
 import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
 import { InMemoryProfileRepository } from '../profiles/profile.repository.fake';
 import { createApiServer } from '../server';
@@ -57,6 +59,7 @@ function setup(storage?: StorageAdapter) {
     auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
     users,
     jobs,
+    chats: new InMemoryChatRepository(jobs, users),
     offerings,
     profiles: new InMemoryProfileRepository(users, offerings.offerings),
     storage,
@@ -86,7 +89,7 @@ const valid = {
   location: { lat: -33.92, lng: 18.42 },
   address: '1 Fictional Road, Cape Town',
   price_cents: 25000,
-  currency: 'ZAR',
+  currency: 'ZAR' as const,
   workers_needed: 2,
 };
 
@@ -937,4 +940,162 @@ test('reject checks ownership, verification, keys, input and pending status', as
     expect(result.status).toBe(409);
     expect(result.body.error.code).toBe('application_not_pending');
   }
+});
+
+test('FR-08 lists a worker’s own applications newest first and removes a withdrawn row from the client view', async () => {
+  const { env, job, apply, seedOffering } = await applicationFixture();
+  seedOffering();
+  const pending = await apply({ note: 'I can help' });
+  const { id, created_at } = pending.body.application as { id: string; created_at: string };
+  const older = '44444444-4444-4444-8444-444444444444';
+  const earlierJob = await env.jobs.create('c2', {
+    ...valid,
+    status: 'open',
+    title: 'Stack chairs',
+  });
+  env.jobs.applications.push(
+    {
+      id: older,
+      worker_id: 'w1',
+      job_id: earlierJob.id,
+      status: 'rejected',
+      created_at: '2026-01-01T00:00:00.000Z',
+    },
+    { id: REVIEW, worker_id: 'b1', job_id: job.id, status: 'withdrawn', created_at },
+  );
+  const mine = () => call('GET', '/v1/applications/mine', { token: 'worker' }, env);
+  const applicants = () => call('GET', `/v1/jobs/${job.id}/applicants`, { token: 'client' }, env);
+  const summary = ({ id, title, starts_at, area }: typeof earlierJob) => ({
+    id,
+    title,
+    starts_at,
+    area,
+  });
+
+  const list = await mine();
+  expect(list.status).toBe(200);
+  expect(list.body).toEqual({
+    applications: [
+      { id, status: 'pending', created_at, note: 'I can help', job: summary(job) },
+      {
+        id: older,
+        status: 'rejected',
+        created_at: '2026-01-01T00:00:00.000Z',
+        note: null,
+        job: summary(earlierJob),
+      },
+    ],
+  });
+  expect((await applicants()).body.applicants).toMatchObject([{ application_id: id }]);
+  expect((await call('GET', '/v1/applications/mine', { token: 'client' }, env)).status).toBe(403);
+  expect((await call('GET', '/v1/applications/mine', {}, env)).status).toBe(401);
+
+  const thread = `/v1/threads/${id}/messages`;
+  const send = (key: string) =>
+    call('POST', thread, { token: 'worker', body: { body: 'See you there' }, key }, env);
+  expect((await send('before-withdrawal')).status).toBe(201);
+
+  const withdraw = (key: string) =>
+    call('POST', `/v1/applications/${id}/withdraw`, { token: 'worker', key }, env);
+  const saved = await withdraw('withdraw');
+  expect(saved.status).toBe(200);
+  expect(saved.body).toEqual({
+    application: { id, job_id: job.id, created_at, note: 'I can help', status: 'withdrawn' },
+  });
+  const replay = await withdraw('withdraw');
+  expect(replay.status).toBe(200);
+  expect(replay.body).toEqual(saved.body);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  expect((await withdraw('new-key')).body.error.code).toBe('not_pending');
+  expect((await mine()).body.applications).toMatchObject([
+    { id, status: 'withdrawn' },
+    { id: older },
+  ]);
+  expect((await applicants()).body.applicants).toEqual([]);
+  expect((await apply({}, 'apply-again')).body.error.code).toBe('already_applied');
+  expect((await call('GET', thread, { token: 'worker' }, env)).body).toMatchObject({
+    writable: false,
+    messages: [{ body: 'See you there' }],
+  });
+  expect(await send('after-withdrawal')).toMatchObject({
+    status: 409,
+    body: { error: { code: 'thread_closed' } },
+  });
+});
+
+test('FR-08 requires a withdrawal key and protects malformed, foreign and non-pending applications', async () => {
+  const { env, id } = await shortlistFixture();
+  const withdraw = (target: string, token: string, key?: string) =>
+    call('POST', `/v1/applications/${target}/withdraw`, { token, key }, env);
+  expect(await withdraw(id, 'worker')).toMatchObject({
+    status: 422,
+    body: { error: { code: 'validation_failed', details: { field: 'idempotency_key' } } },
+  });
+  for (const result of [
+    await withdraw('bad-id', 'worker', 'bad'),
+    await withdraw(id, 'both', 'foreign'),
+  ]) {
+    expect(result).toMatchObject({ status: 404, body: { error: { code: 'not_found' } } });
+  }
+  expect((await withdraw(id, 'unverifiedWorker', 'unverified')).status).toBe(403);
+  const application = env.jobs.applications.find((row) => row.id === id)!;
+  env.jobs.bookings.push({
+    job_id: application.job_id,
+    application_id: id,
+    status: 'awaiting_payment',
+  });
+  expect(await withdraw(id, 'worker', 'unpaid')).toMatchObject({
+    status: 409,
+    body: { error: { code: 'booking_pending' } },
+  });
+  expect(application.status).toBe('pending');
+  env.jobs.bookings.pop();
+  for (const [status, code] of [
+    ['hired', 'already_hired'],
+    ['rejected', 'not_pending'],
+  ] as const) {
+    application.status = status;
+    expect(await withdraw(id, 'worker', status)).toMatchObject({
+      status: 409,
+      body: { error: { code } },
+    });
+    expect(application.status).toBe(status);
+  }
+});
+
+test('FR-08 caps the worker history at the newest 100 applications', async () => {
+  const env = setup();
+  const ids = [];
+  for (let index = 0; index <= MY_APPLICATIONS_LIMIT; index++) {
+    const job = await env.jobs.create('c1', { ...valid, status: 'open' });
+    const id = randomUUID();
+    ids.push(id);
+    env.jobs.applications.push({
+      id,
+      job_id: job.id,
+      worker_id: 'w1',
+      status: 'pending',
+      created_at: new Date(NOW + index).toISOString(),
+    });
+  }
+  const { body } = await call('GET', '/v1/applications/mine', { token: 'worker' }, env);
+  expect((body.applications as { id: string }[]).map(({ id }) => id)).toEqual(
+    ids.slice(1).reverse(),
+  );
+});
+
+test('FR-08 includes the funded booking ID on a hired row', async () => {
+  const { env, id } = await shortlistFixture();
+  const application = env.jobs.applications.find((row) => row.id === id)!;
+  application.status = 'hired';
+  const bookingId = randomUUID();
+  env.jobs.bookings.push({
+    id: bookingId,
+    job_id: application.job_id,
+    application_id: id,
+    status: 'funded',
+    funded_at: new Date(NOW).toISOString(),
+  });
+  const { body } = await call('GET', '/v1/applications/mine', { token: 'worker' }, env);
+  expect(body.applications).toMatchObject([{ id, status: 'hired', booking_id: bookingId }]);
 });

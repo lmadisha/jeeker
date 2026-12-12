@@ -66,7 +66,8 @@ These endpoints cover job discovery, posting and applications.
 | `PATCH /v1/jobs/{id}`                  | Client             | Edits an open job or a job in review with zero bookings                                                                                                                               | FR-05        |
 | `POST /v1/jobs/{id}/cancel`            | Client             | Cancels an open job with zero bookings                                                                                                                                                | FR-05, FR-17 |
 | `POST /v1/jobs/{id}/applications`      | Worker             | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note                                                                                      | FR-08        |
-| `POST /v1/applications/{id}/withdraw`  | Worker             | Withdraws an application that has not been hired                                                                                                                                      | FR-08        |
+| `GET /v1/applications/mine` | Worker | [Lists](#my-applications) the worker’s own application history | FR-08 |
+| `POST /v1/applications/{id}/withdraw` | Worker | [Withdraws](#my-applications) the worker’s pending application | FR-08 |
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Fit ranking and reasons follow in #125 (FR-26)                                                                         | FR-10, FR-26 |
 | `GET /v1/workers/{id}/profile`         | Any signed-in user | Returns a worker's [public profile](#viewing-a-worker-profile) for S-10 and W-09                                                                                                      | FR-03        |
 | `GET /v1/jobs/{id}/applicants`         | Client             | [Lists applicants](#listing-applicants) in the compact layout. Ordered by fit ([ranking](#listing-applicants)). Reasons follow in #126 (FR-26)                                                                         | FR-10, FR-26 |
@@ -172,6 +173,27 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                                                              |
 
 FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement are deferred.
+
+### My applications
+
+`GET /v1/applications/mine` uses `applications.view` in read mode and
+returns `200 { applications: [{ id, status, created_at, note, job: { id, title, starts_at, area } }] }`.
+It returns up to 100 of the worker’s applications, newest first, with ID
+descending for ties. The job summary remains available after the job closes.
+Hired rows include `booking_id` when there is a funded booking for that
+application. Job addresses and other workers’ applications are private.
+
+`POST /v1/applications/{id}/withdraw` requires the verified worker to own the
+application. Send an empty body or `{}` and an `Idempotency-Key`. A pending
+application becomes withdrawn and returns `200 { application }`, with the same
+application fields as Apply. The client’s applicant list and count omit it.
+The conversation remains readable, and a repeat application to the same job
+returns `409 already_applied`.
+
+- Malformed, missing and other workers’ IDs return `404 not_found`.
+- Hired applications return `409 already_hired`. Rejected or withdrawn applications return `409 not_pending`. An application with a booking awaiting payment returns `409 booking_pending`, so a late payment never lands on a withdrawn application.
+- Missing or invalid keys return `422 validation_failed` with field `idempotency_key`. Other bodies return that error with field `body`.
+- A successful retry with the same key in the same API instance replays the saved response. Using a key from a successful withdrawal for a different application returns `409 idempotency_conflict`.
 
 ### Managing your jobs
 
@@ -924,6 +946,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PATCH /v1/jobs/{id}`                        | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `POST /v1/jobs/{id}/cancel`                  | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `POST /v1/jobs/{id}/applications`            | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
+| `GET /v1/applications/mine` | Worker | 1 Registered | `applications.view` (read, own only) |
 | `POST /v1/applications/{id}/withdraw`        | Worker                                                               | 2 Verified       | `applications.withdraw`                                                                                                               |
 | `GET /v1/jobs/{id}/applicants`               | Client                                                               | 2 Verified       | `applicants.review`                                                                                                                   |
 | `GET /v1/workers/{id}/profile`               | Any signed-in user                                                   | 1 Registered     | `profiles.view`                                                                                                                       |
@@ -982,6 +1005,9 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
 | `validation_failed`            | 422      | A field is missing or invalid. `details` names the field                                                                           |
 | `requirement_missing`          | 422      | The category needs a certificate the worker has not had approved                                                                   |
+| `already_hired` | 409 | The application has already been hired |
+| `not_pending` | 409 | The application was rejected or withdrawn |
+| `booking_pending` | 409 | The client has hired this application and payment is awaited |
 | `already_applied`              | 409      | The worker has already applied to this job                                                                                         |
 | `applications_closed`          | 409      | Applications are paused. FR-09 will also use this when the applicant cap is reached                                                |
 | `offering_missing`             | 409      | The worker has no active offering in the job category                                                                              |

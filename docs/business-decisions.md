@@ -16,6 +16,21 @@ the payout and shows both parties the five-working-day decision window.
 Evidence photos use the existing private storage provider. Admin resolution
 is scheduled for Sprint 8, and #105 adds no dispute notifications.
 
+## 2026-12-12 — Workers see their applications and can withdraw (#80)
+
+Had: a worker could apply but had no list of their applications and no way
+to take one back. Have: W-06 lists every application by status, and a pending
+one can be withdrawn after a confirm step. Rows for closed or past jobs show
+the title without a link, since those jobs no longer have a public page.
+
+Why: FR-08. Workers need to manage their own pipeline. One limit protects the
+money: once a client has hired and is paying, the worker cannot withdraw. A
+withdrawal then would leave a late payment attached to a withdrawn
+application. The worker is told the client is paying and can message them if
+they can no longer do the job.
+
+Cost: none. Open: cancelling after payment is the cancellation flow (#104).
+
 ## 2026-12-12 — Cancelling a funded booking (#104)
 
 Had: a cancellation quote with no way to act on it. Have: either party

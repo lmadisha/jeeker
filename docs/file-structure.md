@@ -70,6 +70,7 @@ apps/mobile/
 │   │   ├── [id]/applicants.tsx  C-04 compact applicant list
 │   │   ├── [id]/applicants/[applicationId]/hire.tsx  C-06 confirm hire
 │   │   └── [id]/shortlist.tsx     C-05 saved applicant shortlist
+│   ├── applications.tsx       W-06 My applications
 │   ├── bookings/
 │   │   ├── index.tsx            W-07 and C-08
 │   │   ├── [id]/index.tsx       S-11
@@ -93,6 +94,7 @@ apps/mobile/
 │   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
 │   ├── BrowseJobDetail.tsx      Public job detail and application entry
 │   ├── ApplyToJob.tsx           Offering preview and application form
+│   ├── MyApplications.tsx       Application history and withdrawal confirmation
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Ranked applicant cards, compact list and rejection undo
@@ -156,6 +158,7 @@ apps/web/
 │   │   ├── [id]/applicants/page.tsx C-04 compact applicant list
 │   │   ├── [id]/applicants/[applicationId]/hire/page.tsx C-06 confirm hire
 │   │   └── [id]/shortlist/page.tsx C-05 saved applicant shortlist
+│   ├── applications/page.tsx  W-06 My applications
 │   ├── bookings/                S-11 to S-14, C-07, C-09, W-08
 │   │   ├── page.tsx             W-07 and C-08
 │   │   ├── [id]/page.tsx        S-11
@@ -174,6 +177,7 @@ apps/web/
 │   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
 │   ├── BrowseJobDetail.tsx      Public job detail and application entry
 │   ├── ApplyToJob.tsx           Offering preview and application form
+│   ├── MyApplications.tsx       Application history and withdrawal confirmation
 │   ├── location.ts              Device location used by browse and post
 │   ├── MyJobs.tsx               Client list, detail and edit/cancel flow
 │   ├── Applicants.tsx           Ranked applicant cards, compact list and rejection undo
@@ -187,6 +191,7 @@ apps/web/
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
+│   ├── MyApplications.test.tsx Checks withdrawal, retry, states and row destinations
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
 │   ├── Shortlist.tsx            Shared applicant screen in shortlist mode
 │   ├── Shortlist.test.tsx       Checks pending shortlist cards, removal, states and hire links

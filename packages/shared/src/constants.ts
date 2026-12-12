@@ -141,6 +141,9 @@ export const MATCH_NEWCOMER_WINDOW = 5;
 /** Maximum jobs in the worker recommendations feed. */
 export const RECOMMENDATIONS_LIMIT = 20;
 
+export const MY_APPLICATIONS_LIMIT = 100;
+export const APPLICATION_STATUSES = ['pending', 'hired', 'rejected', 'withdrawn'] as const;
+
 export const CHAT_POLL_SECONDS = 3;
 export const CHAT_LIST_POLL_SECONDS = 15;
 export const CHAT_MESSAGE_MAX_CHARS = 2000;
