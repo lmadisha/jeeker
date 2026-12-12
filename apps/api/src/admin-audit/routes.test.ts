@@ -10,6 +10,7 @@ import type { UserAccount } from '../accounts/user.repository';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { InMemoryAdminCategoryRepository } from '../admin-categories/category.repository.fake';
 import { InMemoryAdminJobRepository } from '../admin-jobs/job-review.repository.fake';
+import { InMemoryAdminReportRepository } from '../admin-reports/report-review.repository.fake';
 import { InMemoryAdminVerificationRepository } from '../admin-verifications/verification.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { InMemoryCertificateRepository } from '../certificates/certificate.repository.fake';
@@ -17,6 +18,7 @@ import { InMemoryIdDocumentRepository } from '../id-documents/id-document.reposi
 import { InMemoryJobRepository } from '../jobs/job.repository.fake';
 import { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
+import { InMemoryReportRepository } from '../reports/report.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryAdminAuditRepository, type FakeMoneyRow } from './audit.repository.fake';
 
@@ -108,9 +110,17 @@ async function fixture() {
   );
   const adminJobs = new InMemoryAdminJobRepository(jobs, users, notifications);
   const adminCategories = new InMemoryAdminCategoryRepository(users, [{ ...category }], [{ ...requirement }]);
+  const reports = new InMemoryReportRepository(users, jobs);
+  const filed = await reports.create(ids.client, {
+    targetType: 'user',
+    targetId: ids.worker,
+    reason: 'harassment',
+  });
+  const reportId = typeof filed === 'string' ? filed : filed.report.id;
+  const adminReports = new InMemoryAdminReportRepository(reports, users, jobs);
   const money: FakeMoneyRow[] = [];
   const audit = new InMemoryAdminAuditRepository(users, {
-    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminCategories.audit],
+    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminReports.audit, ...adminCategories.audit],
     money: () => money,
   });
   const server = createApiServer({
@@ -124,6 +134,8 @@ async function fixture() {
     adminVerifications: verifications,
     adminJobs,
     adminCategories,
+    reports,
+    adminReports,
     adminAudit: audit,
   }).listen(0, '127.0.0.1');
   servers.push(server);
@@ -163,6 +175,7 @@ async function fixture() {
     documentId,
     certificateId,
     job,
+    reportId,
     adminJobs,
     verifications,
   };
@@ -243,8 +256,8 @@ test('retrying a level change replays it and writes one audit row', async () => 
 });
 
 test('every admin write route leaves exactly one audit row, and only a super admin reads them', async () => {
-  const { send, get, documentId, certificateId, job } = await fixture();
-  // Entries sort by timestamp, so keep each step in its own millisecond.
+  const { send, get, documentId, certificateId, job, reportId } = await fixture();
+  // Entries are ordered by time, then id: keep each step in its own millisecond.
   const step = async (response: Promise<Response>) => {
     expect((await response).status).toBe(200);
     await new Promise((resolve) => setTimeout(resolve, 2));
@@ -277,6 +290,16 @@ test('every admin write route leaves exactly one audit row, and only a super adm
   expect(await rows()).toHaveLength(3);
   await step(
     send(
+      'POST',
+      `/v1/admin/reports/${reportId}/decision`,
+      ids.moderator,
+      { decision: 'dismiss' },
+      'r',
+    ),
+  );
+  expect(await rows()).toHaveLength(4);
+  await step(
+    send(
       'PUT',
       `/v1/admin/users/${ids.newStaff}/admin-level`,
       ids.super,
@@ -305,6 +328,7 @@ test('every admin write route leaves exactly one audit row, and only a super adm
     'category.update',
     'category.create',
     'admin_level.set',
+    'report.dismiss',
     'job.release',
     'certificate.reject',
     'id_document.approve',
@@ -355,6 +379,7 @@ test('the walk covers every admin write route', () => {
     'admin-categories': 1,
     'admin-jobs': 1,
     'admin-overview': 0,
+    'admin-reports': 1,
     'admin-verifications': 1,
   });
 });

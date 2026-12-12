@@ -6,8 +6,16 @@ import type { UserRepository } from '../accounts/user.repository';
 import type { InMemoryJobRepository } from '../jobs/job.repository.fake';
 import type { CreateReportResult, ReportRepository } from './report.repository';
 
+export type FakeReport = CreateReportInput & {
+  id: string;
+  status: 'open' | 'actioned' | 'dismissed';
+  reporterId: string;
+  createdAt: string;
+  decidedBy?: string;
+};
+
 export class InMemoryReportRepository implements ReportRepository {
-  private readonly reports = new Map<string, OpenReport & CreateReportInput>();
+  readonly reports: FakeReport[] = [];
 
   constructor(
     private readonly users: Pick<UserRepository, 'findById'>,
@@ -21,11 +29,11 @@ export class InMemoryReportRepository implements ReportRepository {
       : this.jobs.jobs.find((job) => job.id === targetId)?.client_id;
     if (!owner) return 'not_found';
     if (owner === reporterId) return 'cannot_report_self';
-    const key = JSON.stringify([reporterId, targetType, targetId]);
-    const existing = this.reports.get(key);
-    if (existing) return { created: false, report: { id: existing.id, status: existing.status } };
-    const report = { id: randomUUID(), status: 'open' } as const;
-    this.reports.set(key, { ...input, ...report });
+    const existing = this.reports.find((report) => report.status === 'open'
+      && report.reporterId === reporterId && report.targetType === targetType && report.targetId === targetId);
+    if (existing) return { created: false, report: { id: existing.id, status: 'open' } };
+    const report = { id: randomUUID(), status: 'open' } as const satisfies OpenReport;
+    this.reports.push({ ...input, ...report, reporterId, createdAt: new Date().toISOString() });
     return { created: true, report };
   }
 }

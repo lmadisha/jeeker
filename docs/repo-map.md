@@ -58,6 +58,7 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 
 - A-03 (ID documents) lives in `apps/admin/src/Verifications.tsx`, served by `apps/api/src/admin-verifications/`.
 - A-04 (jobs in review) lives in `apps/admin/src/Jobs.tsx`, served by `apps/api/src/admin-jobs/`.
+- A-06 (open reports) lives in `apps/admin/src/Reports.tsx`, served by `apps/api/src/admin-reports/`.
 - A-08 (categories and their requirements) lives in `apps/admin/src/Categories.tsx`, served by `apps/api/src/admin-categories/`.
 - A-09 (audit log and staff levels) lives in `apps/admin/src/Audit.tsx`, served by `apps/api/src/admin-audit/`.
 - A-01 and A-02 live in `apps/admin/src/AdminApp.tsx`, with styles and browser component tests beside it. The typed client reads the queue counts from `apps/api/src/admin-overview/`, which holds the route, repository implementations and tests.

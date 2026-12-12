@@ -399,7 +399,8 @@ changes and protected writes.
 
 `reports` stores a reporter, exactly one user or job target, a typed reason,
 optional details of up to 500 characters, status and creation time. New
-rows default to `open`. A partial unique index counts nulls as equal to
+rows default to `open`; a decision moves them to `actioned` or `dismissed`
+(`closed` is a legacy value nothing writes). A partial unique index counts nulls as equal to
 allow one open report per reporter and target. The RLS actor may insert
 only their own report while active, and may read their own reports. Any
 active admin can read all reports. The app database role has select and
@@ -407,6 +408,14 @@ column-level insert grants. A job ownership lookup lets the API accept
 reports even after the job leaves Browse without returning its private
 fields. See [database structure](database-structure.md) for the migration
 and policy tests.
+
+A moderator or super admin decides a report only through
+`public.decide_report(report, decision, note)`. It moves an open report to
+`actioned` or `dismissed`, stores `decided_by`, `decided_at` and a note of up to
+500 characters, and writes the `report.action` or `report.dismiss` audit row in
+the same transaction. It refuses the actor's own records. The app role has no
+update grant on `reports`. `public.admin_open_reports()` returns the
+moderation queue to the same two levels (an empty set for anyone else).
 
 ## Indexes
 
