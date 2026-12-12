@@ -1,6 +1,9 @@
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
+  AdminCategoriesResponse,
+  AdminCategoryRequest,
+  AdminCategoryResponse,
   AdminLevelRequest,
   AdminLevelResponse,
   AdminOverviewResponse,
@@ -8,11 +11,16 @@ import type {
   AdminSuspendResponse,
   AdminUserResponse,
   AdminUserSearchResponse,
+  AdminRequirementRequest,
+  AdminRequirementResponse,
   AuditLogResponse,
   StaffResponse,
   JobDecisionRequest,
   JobDecisionResponse,
   JobReviewQueueResponse,
+  ReportDecisionRequest,
+  ReportDecisionResponse,
+  ReportQueueResponse,
   VerificationDecisionRequest,
   VerificationItem,
   VerificationDecisionResponse,
@@ -211,6 +219,20 @@ export async function decideJob(
   );
 }
 
+export async function listOpenReports(options: ClientOptions): Promise<ReportQueueResponse> {
+  return call(options, 'GET', '/v1/admin/reports', await staffHeaders(options));
+}
+
+/** Retry the same decision with the same key. */
+export async function decideReport(
+  options: ClientOptions, id: string, input: ReportDecisionRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<ReportDecisionResponse> {
+  return call(
+    options, 'POST', `/v1/admin/reports/${encodeURIComponent(id)}/decision`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
 export async function listAuditLog(
   options: ClientOptions, query: { cursor?: string; targetType?: string } = {},
 ): Promise<AuditLogResponse> {
@@ -251,6 +273,33 @@ export async function setUserSuspended(
 ): Promise<AdminSuspendResponse> {
   return call(
     options, 'POST', `/v1/admin/users/${encodeURIComponent(userId)}/suspend`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+/** A-08: every category, active or not, with its requirements. */
+export async function listAdminCategories(options: ClientOptions): Promise<AdminCategoriesResponse> {
+  return call(options, 'GET', '/v1/admin/categories', await staffHeaders(options));
+}
+
+/** Creates when `id` is null, else updates. Retry the same save with the same key. */
+export async function saveAdminCategory(
+  options: ClientOptions, id: string | null, input: AdminCategoryRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<AdminCategoryResponse> {
+  return call(
+    options, id ? 'PUT' : 'POST', `/v1/admin/categories${id ? `/${encodeURIComponent(id)}` : ''}`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+/** Creates when `id` is null, else updates. Deactivate a requirement with isActive false. */
+export async function saveAdminRequirement(
+  options: ClientOptions, categoryId: string, id: string | null, input: AdminRequirementRequest,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<AdminRequirementResponse> {
+  return call(
+    options, id ? 'PUT' : 'POST',
+    `/v1/admin/categories/${encodeURIComponent(categoryId)}/requirements${id ? `/${encodeURIComponent(id)}` : ''}`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }

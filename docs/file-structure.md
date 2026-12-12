@@ -344,6 +344,8 @@ apps/api/
 │   │   ├── overview.repository.postgres.ts
 │   │   └── overview.repository.integration.test.ts
 │   ├── admin-jobs/              Staff jobs-in-review queue and decision (routes, job-review.repository*.ts, tests)
+│   ├── admin-reports/           Staff open-reports queue and decision (routes, report-review.repository*.ts, tests)
+│   ├── admin-categories/        Super admin categories and requirements (routes, category.repository*.ts, tests)
 │   ├── admin-audit/             Super admin audit log, staff list and admin levels (routes, audit.repository*.ts, tests)
 │   ├── admin-users/             Staff user search, detail and suspend (routes, user-admin.repository*.ts, tests)
 │   ├── payments/
@@ -451,6 +453,7 @@ database/                        See docs/database-structure.md
 │   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
 │   ├── 20261212141000_create_reports.sql  Report targets, open uniqueness and access
 │   ├── 20261212142000_create_blocks.sql  Block pairs, ownership and interaction lookup
+│   ├── 20261212200000_report_decision.sql  Actioned and dismissed statuses, decide_report() and the staff queue
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 │   └── dev/03_category_requirements.sql  Event setup certificate requirement
@@ -465,6 +468,7 @@ database/                        See docs/database-structure.md
 │   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── reports_access.test.sql   Reporter and admin visibility, insert rules and grants
 │   ├── blocks_access.test.sql   Block ownership, grants and pair lookup
+│   ├── report_decision.test.sql  Report queue, decide_report() rules and audit entries
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql

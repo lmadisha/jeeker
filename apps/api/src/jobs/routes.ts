@@ -67,6 +67,8 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     if (!me) return;
     if (!can(me, 'account.manage', { ownerId: me.id }, 'read'))
       return denied(response, me, 'account.manage', 1);
+    // A category staff just added or deactivated must show at once, so no cache keeps the old list.
+    response.setHeader('Cache-Control', 'no-store');
     sendJson(response, 200, { categories: await jobs.categories(me.id) });
   }
 

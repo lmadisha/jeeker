@@ -48,7 +48,11 @@ export const ID_DOCUMENT_MAX_SIDE = 2048;
 export const VERIFICATION_IMAGE_LINK_SECONDS = 300;
 export const VERIFICATION_REASON_MAX_LENGTH = 500;
 export const JOB_REVIEW_REASON_MAX_LENGTH = 500;
+export const REPORT_NOTE_MAX_LENGTH = 500;
 export const AUDIT_LOG_PAGE_SIZE = 50;
+export const CATEGORY_NAME_MIN_LENGTH = 2;
+export const CATEGORY_NAME_MAX_LENGTH = 60;
+export const REQUIREMENT_NAME_MAX_LENGTH = 80;
 
 /** A-07 user search: shortest name prefix, most rows, longest suspension reason. */
 export const USER_SEARCH_MIN_CHARS = 2;
