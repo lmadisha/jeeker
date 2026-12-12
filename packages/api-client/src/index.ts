@@ -44,6 +44,10 @@ import type {
   MeResponse,
   MyApplication,
   NotificationsPage,
+  PaymentItem,
+  PaymentReceipt,
+  PaymentReceiptResponse,
+  PaymentsResponse,
   Offering,
   OfferingInput,
   OfferingMedia,
@@ -626,6 +630,24 @@ export async function listBookings(options: ClientOptions): Promise<BookingListR
 export async function getEarnings(options: ClientOptions): Promise<EarningsResponse> {
   const token = await options.getToken();
   return call<EarningsResponse>(options, 'GET', '/v1/me/earnings', token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** GET /v1/me/payments (C-10). */
+export async function listPayments(options: ClientOptions): Promise<PaymentItem[]> {
+  const token = await options.getToken();
+  const result = await call<PaymentsResponse>(
+    options, 'GET', '/v1/me/payments', token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return result.payments;
+}
+
+/** GET /v1/me/payments/{id}/receipt (C-10). */
+export async function getPaymentReceipt(options: ClientOptions, id: string): Promise<PaymentReceipt> {
+  const token = await options.getToken();
+  const result = await call<PaymentReceiptResponse>(
+    options, 'GET', `/v1/me/payments/${encodeURIComponent(id)}/receipt`, token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return result.receipt;
 }
 
 export interface PaymentWaitSnapshot {

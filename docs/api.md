@@ -662,6 +662,23 @@ until the unpaid-expiry sweep cancels it.
 
 Errors: `401 unauthenticated`, `403 permission_denied`, `405 method_not_allowed`, `500 internal_error`, `503 earnings_unavailable` when the store is unconfigured.
 
+### Payments and receipts (FR-14, C-10)
+
+`GET /v1/me/payments` returns `200 { payments: [...] }`, newest first, for the bookings where
+the caller is the client. A `hold` ledger row is a `charge` and a `refund` row is a `refund`. Each
+row has `id` (the ledger entry id), `kind`, `bookingId`, `jobTitle`, `workerFirstName`,
+`amountCents`, `currency` and `createdAt`. The list is unpaginated and can be empty.
+
+`GET /v1/me/payments/{id}/receipt` returns `200 { receipt }` with `receiptNumber` (`JK-` and the
+first eight hex characters of the ledger id, upper case), `kind`, `date`, `jobTitle`,
+`workerFirstName`, `bookingId`, `amountCents`, `currency` and, for a charge only, `serviceFeeCents`.
+It never carries a provider id or card detail. A malformed id, an unknown id, a worker's entry and
+another client's entry all return `404 not_found`.
+
+Both check `bookings.view` (level 2, own record), read the ledger under `jeeker_app` as the caller
+and send `Cache-Control: no-store`. Statuses: 401 `unauthenticated`, 403 `permission_denied`,
+404 `not_found`, 405 `method_not_allowed`, 503 `payments_unavailable` when the store is unconfigured.
+
 ### Cancellation quote
 
 `GET /v1/bookings/{id}/cancellation-quote` requires sign-in and
