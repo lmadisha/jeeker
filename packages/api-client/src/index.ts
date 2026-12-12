@@ -6,6 +6,8 @@ import type {
   BookingDetailResponse,
   BookingListResponse,
   BookingProofPhoto,
+  BookingReview,
+  BookingReviewInput,
   Category,
   ChatMessage,
   ChatMessages,
@@ -397,6 +399,18 @@ export async function raiseDispute(
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey }, input,
   );
   return dispute;
+}
+
+export async function submitBookingReview(
+  options: ClientOptions, id: string, input: BookingReviewInput, idempotencyKey = newIdempotencyKey(),
+): Promise<BookingReview> {
+  const token = await options.getToken();
+  const { review } = await call<{ review: BookingReview }>(
+    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/review`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    input,
+  );
+  return review;
 }
 
 export async function getBooking(options: ClientOptions, id: string): Promise<Booking> {

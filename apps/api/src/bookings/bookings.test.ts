@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { FakePaymentProvider } from '@jeeker/payments/testing';
-import { PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_READ_TTL_SECONDS, type BookingStatus, type HireApplicationResponse } from '@jeeker/shared';
+import { PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingReview, type BookingStatus, type HireApplicationResponse } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -35,8 +35,10 @@ interface Body {
   booking: HireApplicationResponse['booking'] & {
     marked_done_at?: string;
     auto_release_at?: string;
+    review?: Booking['review'];
     proof_photos?: { id: string; url: string }[];
   };
+  review?: BookingReview;
   id?: string;
   url?: string;
   checkout_url?: string;
@@ -65,9 +67,10 @@ const accounts = {
     user('w2', { types: ['worker'] }),
     user('unverified-worker', { types: ['worker'], idVerified: false }),
     user('c3', { idVerified: false }),
+    user('suspended', { suspended: true }),
   ]),
   auth: new FakeAuthAdapter({
-    client: 'c1', other: 'c2', worker: 'w1', dual: 'dual', stranger: 'w2', unverified: 'c3', trainee: 'unverified-worker',
+    client: 'c1', suspended: 'suspended', other: 'c2', worker: 'w1', dual: 'dual', stranger: 'w2', unverified: 'c3', trainee: 'unverified-worker',
   }),
 };
 
@@ -159,6 +162,17 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png',
           ...(key !== null && { 'Idempotency-Key': key }) },
         body: PNG_BYTES,
+      });
+    },
+    review(id: string, token: string, key: string | null, body: unknown = { stars: 5 }) {
+      return request(`/v1/bookings/${id}/review`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          ...(key !== null && { 'Idempotency-Key': key }),
+        },
+        body: JSON.stringify(body),
       });
     },
     getBooking(id: string, token?: string, key?: string) {
@@ -475,6 +489,7 @@ test.each(['client', 'worker'])(
       booking: {
         ...booking,
         application_id: application.applicationId,
+        review: { mine: null, theirs: null, window_ends_at: null },
         ...(token === 'client' && { fee_cents, total_cents }),
         marked_done_at: null,
         auto_release_at: null,
@@ -1206,4 +1221,63 @@ test('an awaiting-payment booking cannot be disputed', async () => {
   const result = await start({ bookings }).dispute(id, 'The work was not completed.', 'client');
   expect(result.status).toBe(409);
   expect(result.body.error.code).toBe('not_disputable');
+});
+
+test('both parties can review once and only the author sees a hidden review', async () => {
+  const { bookings, hire, review, getBooking } = setup();
+  const { body: { booking: { id } } } = await hire();
+  const row = bookings.bookings.get(id)!;
+  row.booking.status = 'completed';
+  row.reviewWindowEndsAt = new Date(Date.now() + 86_400_000).toISOString();
+
+  expect((await review(id, 'client', null)).status).toBe(422);
+  expect((await review(id, 'other', 'stranger')).status).toBe(404);
+  expect((await review(id, 'client', 'invalid', { stars: 1.5 })).status).toBe(422);
+  expect((await review(id, 'client', 'too-long', { stars: 5, comment: 'x'.repeat(501) })).status).toBe(422);
+
+  const input = { stars: 5, comment: 'Good work' };
+  const first = await review(id, 'client', 'client-review', input);
+  expect(first.status).toBe(201);
+  expect(first.body.review).toMatchObject({ ...input, visible: false });
+  const replay = await review(id, 'client', 'client-review', input);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  expect(replay.body).toEqual(first.body);
+  expect((await review(id, 'client', 'client-review', { stars: 1 })).body.error.code).toBe('idempotency_conflict');
+  expect((await review(id, 'client', 'client-duplicate')).body.error.code).toBe('already_reviewed');
+
+  expect((await getBooking(id, 'worker')).body.booking.review).toEqual({
+    mine: null, theirs: null, window_ends_at: row.reviewWindowEndsAt,
+  });
+  expect((await getBooking(id, 'client')).body.booking.review?.mine).toEqual(first.body.review);
+
+  const second = await review(id, 'worker', 'worker-review', { stars: 4 });
+  expect(second.status).toBe(201);
+  expect(second.body.review).toMatchObject({ stars: 4, comment: null, visible: true });
+  expect((await getBooking(id, 'worker')).body.booking.review?.theirs).toEqual({ ...first.body.review, visible: true });
+  expect((await getBooking(id, 'client')).body.booking.review?.theirs).toEqual(second.body.review);
+});
+
+test('review submissions refuse an unverified party', async () => {
+  const { bookings, hire, review } = setup({ workerId: 'unverified-worker' });
+  const { body: { booking: { id } } } = await hire();
+  const row = bookings.bookings.get(id)!;
+  row.booking.status = 'completed';
+  row.reviewWindowEndsAt = new Date(Date.now() + 86_400_000).toISOString();
+  const refused = await review(id, 'trainee', 'unverified');
+  expect(refused.status).toBe(403);
+  expect(refused.body.error.details).toEqual({ permission: 'reviews.create', level_required: 2 });
+});
+
+test('review submissions reject incomplete bookings, closed windows and suspended parties', async () => {
+  const { bookings, hire, review } = setup({ workerId: 'suspended' });
+  const { body: { booking: { id } } } = await hire();
+  expect((await review(id, 'client', 'early')).body.error.code).toBe('not_reviewable');
+  const row = bookings.bookings.get(id)!;
+  row.booking.status = 'completed';
+  row.reviewWindowEndsAt = new Date(Date.now() + 86_400_000).toISOString();
+  expect((await review(id, 'suspended', 'suspended')).status).toBe(403);
+  row.reviewWindowEndsAt = new Date(Date.now() - 1).toISOString();
+  const closed = await review(id, 'client', 'late');
+  expect(closed.status).toBe(409);
+  expect(closed.body.error.code).toBe('not_reviewable');
 });

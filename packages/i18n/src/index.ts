@@ -2,6 +2,16 @@ import en from './en.json';
 
 export { en };
 
+export function reviewStars(stars: number) {
+  return stars === 1 ? en.bookingReview.oneStar : en.bookingReview.stars.replace('{count}', String(stars));
+}
+
+export function reviewPending(name: string | null, date: string) {
+  return en.bookingReview.pending
+    .replace('{date}', date)
+    .replace('{name}', () => name ?? en.bookingReview.otherPerson);
+}
+
 /** The user-facing text for an API error `code` (docs/api.md). Unknown codes get a generic message. */
 export function errorText(code: string): string {
   return (en.errors as Record<string, string>)[code] ?? en.errors.unknown;

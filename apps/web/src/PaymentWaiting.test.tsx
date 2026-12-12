@@ -30,6 +30,7 @@ const booking: Booking = {
   auto_release_at: null,
   proof_photos: [],
   dispute: null,
+  review: { mine: null, theirs: null, window_ends_at: null },
 };
 
 const load = vi.mocked(getBooking);

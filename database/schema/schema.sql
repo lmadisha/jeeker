@@ -327,6 +327,34 @@ $$;
 
 
 --
+-- Name: close_review_windows(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.close_review_windows() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  due_id uuid;
+begin
+  for due_id in
+    select b.id from public.bookings b
+    where b.status = 'completed' and b.review_window_ends_at <= now()
+      and exists (select 1 from public.reviews r where r.booking_id = b.id and not r.visible)
+    order by b.review_window_ends_at, b.id
+    for update of b skip locked
+  loop
+    begin
+      perform public.publish_reviews(due_id);
+    exception when others then
+      raise warning 'closing review window failed for booking %: %', due_id, sqlerrm;
+    end;
+  end loop;
+end
+$$;
+
+
+--
 -- Name: current_api_actor(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -736,6 +764,36 @@ $$;
 
 
 --
+-- Name: publish_reviews(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.publish_reviews(booking_id uuid) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $_$
+declare
+  worker uuid;
+  category uuid;
+begin
+  select b.worker_id, j.category_id into strict worker, category
+  from public.bookings b join public.jobs j on j.id = b.job_id
+  where b.id = $1;
+
+  -- Serialise publications for the same offering, including across different bookings.
+  perform 1 from public.offerings o where o.worker_id = worker and o.category_id = category for update;
+
+  update public.reviews r set visible = true where r.booking_id = $1;
+
+  update public.offerings o set rating_avg = (
+    select avg(r.stars) from public.reviews r join public.bookings b on b.id = r.booking_id
+    where r.visible and r.subject_id = worker and r.category_id = category and r.subject_id = b.worker_id
+  )
+  where o.worker_id = worker and o.category_id = category;
+end
+$_$;
+
+
+--
 -- Name: reject_ledger_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -909,6 +967,100 @@ $$;
 
 
 --
+-- Name: set_booking_review_window(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_booking_review_window() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if new.status = 'completed' and old.status <> 'completed' then
+    new.review_window_ends_at := now() + make_interval(days => (
+      select review_window_days from public.money_config
+    ));
+  end if;
+  return new;
+end
+$$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: reviews; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reviews (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    booking_id uuid NOT NULL,
+    author_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    category_id uuid NOT NULL,
+    stars smallint NOT NULL,
+    comment text,
+    visible boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT reviews_comment_check CHECK (((comment IS NULL) OR (length(comment) <= 500))),
+    CONSTRAINT reviews_stars_check CHECK (((stars >= 1) AND (stars <= 5)))
+);
+
+
+--
+-- Name: submit_review(uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.submit_review(booking_id uuid, stars integer, comment text) RETURNS public.reviews
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $_$
+declare
+  booking public.bookings;
+  actor record;
+  result public.reviews;
+begin
+  select a.*, u.id_verified into actor from public.current_api_actor() a
+  join public.users u on u.id = a.actor_id;
+  if actor.actor_id is null or not actor.is_active or not actor.id_verified
+     or not (actor.is_client or actor.is_worker) then
+    raise exception 'permission_denied' using errcode = '42501';
+  end if;
+
+  if $2 is null or $2 not between 1 and 5 then
+    raise exception 'invalid_stars' using errcode = '23514';
+  end if;
+
+  select * into booking from public.bookings b where b.id = $1 for update;
+  if not found or actor.actor_id not in (booking.client_id, booking.worker_id) then
+    raise exception 'not_found' using errcode = 'P1901';
+  end if;
+  if booking.status <> 'completed' or booking.review_window_ends_at is null
+     or clock_timestamp() >= booking.review_window_ends_at then
+    raise exception 'not_reviewable' using errcode = 'P1902';
+  end if;
+  if exists (select 1 from public.reviews r where r.booking_id = $1 and r.author_id = actor.actor_id) then
+    raise exception 'already_reviewed' using errcode = 'P1903';
+  end if;
+
+  insert into public.reviews (booking_id, author_id, subject_id, category_id, stars, comment)
+  select booking.id, actor.actor_id,
+         case when actor.actor_id = booking.client_id then booking.worker_id else booking.client_id end,
+         j.category_id, $2, $3
+  from public.jobs j where j.id = booking.job_id
+  returning * into result;
+
+  if (select count(*) from public.reviews r where r.booking_id = $1) = 2 then
+    perform public.publish_reviews($1);
+    result.visible := true;
+  end if;
+  return result;
+end
+$_$;
+
+
+--
 -- Name: user_private_fields(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -922,10 +1074,6 @@ CREATE FUNCTION public.user_private_fields(p_user_id uuid) RETURNS TABLE(date_of
     and exists (select 1 from public.current_api_actor() a where a.is_system)
 $$;
 
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
 
 --
 -- Name: applications; Type: TABLE; Schema: public; Owner: -
@@ -1113,10 +1261,12 @@ CREATE TABLE public.money_config (
     fee_rate_bps integer NOT NULL,
     auto_release_hours integer DEFAULT 48 NOT NULL,
     payment_window_minutes integer DEFAULT 30 NOT NULL,
+    review_window_days integer DEFAULT 14 NOT NULL,
     CONSTRAINT money_config_auto_release_hours_check CHECK ((auto_release_hours > 0)),
     CONSTRAINT money_config_fee_rate_bps_check CHECK (((fee_rate_bps >= 0) AND (fee_rate_bps <= 10000))),
     CONSTRAINT money_config_id_check CHECK (id),
-    CONSTRAINT money_config_payment_window_minutes_check CHECK ((payment_window_minutes > 0))
+    CONSTRAINT money_config_payment_window_minutes_check CHECK ((payment_window_minutes > 0)),
+    CONSTRAINT money_config_review_window_days_check CHECK ((review_window_days > 0))
 );
 
 
@@ -1208,15 +1358,6 @@ END),
 
 
 --
--- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.schema_migrations (
-    version character varying NOT NULL
-);
-
-
---
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1237,6 +1378,39 @@ CREATE TABLE public.users (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT users_check CHECK (((admin_level IS NULL) OR (NOT (is_client OR is_worker)))),
     CONSTRAINT users_details_all_or_none CHECK ((((first_name IS NULL) AND (surname IS NULL) AND (date_of_birth IS NULL)) OR ((first_name IS NOT NULL) AND (surname IS NOT NULL) AND (date_of_birth IS NOT NULL))))
+);
+
+
+--
+-- Name: published_reviews; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.published_reviews WITH (security_barrier='true') AS
+ SELECT r.id,
+    r.subject_id,
+    r.category_id,
+    r.stars,
+    r.comment,
+    r.created_at,
+        CASE
+            WHEN (r.subject_id = b.worker_id) THEN 'worker'::text
+            ELSE 'client'::text
+        END AS subject_role,
+    u.first_name AS author_first_name
+   FROM ((public.reviews r
+     JOIN public.bookings b ON ((b.id = r.booking_id)))
+     JOIN public.users u ON ((u.id = r.author_id)))
+  WHERE (r.visible AND (EXISTS ( SELECT 1
+           FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+          WHERE (a.actor_id IS NOT NULL))));
+
+
+--
+-- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.schema_migrations (
+    version character varying NOT NULL
 );
 
 
@@ -1406,6 +1580,22 @@ ALTER TABLE ONLY public.payouts
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_pkey PRIMARY KEY (booking_id);
+
+
+--
+-- Name: reviews reviews_booking_id_author_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reviews
+    ADD CONSTRAINT reviews_booking_id_author_id_key UNIQUE (booking_id, author_id);
+
+
+--
+-- Name: reviews reviews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reviews
+    ADD CONSTRAINT reviews_pkey PRIMARY KEY (id);
 
 
 --
@@ -1587,6 +1777,27 @@ CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, cre
 
 
 --
+-- Name: reviews_author; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reviews_author ON public.reviews USING btree (author_id);
+
+
+--
+-- Name: reviews_hidden; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reviews_hidden ON public.reviews USING btree (booking_id) WHERE (NOT visible);
+
+
+--
+-- Name: reviews_subject; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reviews_subject ON public.reviews USING btree (subject_id, category_id, created_at DESC) WHERE visible;
+
+
+--
 -- Name: applications applications_guard_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1626,6 +1837,13 @@ CREATE TRIGGER bookings_require_settlement BEFORE UPDATE OF status ON public.boo
 --
 
 CREATE TRIGGER bookings_require_verified_hold BEFORE INSERT OR UPDATE OF status ON public.bookings FOR EACH ROW EXECUTE FUNCTION public.require_verified_booking_hold();
+
+
+--
+-- Name: bookings bookings_set_review_window; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER bookings_set_review_window BEFORE UPDATE OF status ON public.bookings FOR EACH ROW EXECUTE FUNCTION public.set_booking_review_window();
 
 
 --
@@ -1866,6 +2084,38 @@ ALTER TABLE ONLY public.offerings
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: reviews reviews_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reviews
+    ADD CONSTRAINT reviews_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.users(id);
+
+
+--
+-- Name: reviews reviews_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reviews
+    ADD CONSTRAINT reviews_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: reviews reviews_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reviews
+    ADD CONSTRAINT reviews_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id);
+
+
+--
+-- Name: reviews reviews_subject_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reviews
+    ADD CONSTRAINT reviews_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.users(id);
 
 
 --
@@ -2328,6 +2578,21 @@ CREATE POLICY payouts_system_update ON public.payouts FOR UPDATE TO jeeker_syste
 
 
 --
+-- Name: reviews; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reviews reviews_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY reviews_select ON public.reviews FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE ((a.actor_id IS NOT NULL) AND (reviews.visible OR (reviews.author_id = a.actor_id))))));
+
+
+--
 -- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2390,4 +2655,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261211071429'),
     ('20261211100000'),
     ('20261211120000'),
-    ('20261212100000');
+    ('20261212100000'),
+    ('20261212110000'),
+    ('20261212130000');

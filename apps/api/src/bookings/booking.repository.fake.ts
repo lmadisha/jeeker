@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { AUTO_RELEASE_HOURS, feeCents, isBookingDisputable, PAYMENT_WINDOW_MINUTES, paymentWindowClosed, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type HireApplicationResponse } from '@jeeker/shared';
+import { AUTO_RELEASE_HOURS, feeCents, isBookingDisputable, PAYMENT_WINDOW_MINUTES, paymentWindowClosed, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type HireApplicationResponse, type BookingReview } from '@jeeker/shared';
 
 import {
   bookingPrivateDetails,
@@ -14,12 +14,14 @@ import {
   type HireResult,
   type ProofUpload,
   type StoredProofPhoto,
+  type ReviewResult,
 } from './booking.repository';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 interface StoredBooking {
   booking: Omit<HireApplicationResponse['booking'], 'status' | 'expires_at' | 'funded_at'> &
     Pick<Booking, 'status' | 'expires_at' | 'funded_at'>;
+  reviewWindowEndsAt?: string;
   applicationId: string;
   clientId: string;
   workerId: string;
@@ -27,6 +29,7 @@ interface StoredBooking {
 
 export class InMemoryBookingRepository implements BookingRepository {
   private readonly disputes = new Map<string, BookingDispute>();
+  private readonly reviews = new Map<string, Map<string, BookingReview>>();
   private readonly photos = new Map<string, StoredProofPhoto[]>();
   private readonly completion = new Map<string, Pick<Booking, 'marked_done_at' | 'auto_release_at'>>();
   readonly bookings = new Map<string, StoredBooking>();
@@ -55,6 +58,9 @@ export class InMemoryBookingRepository implements BookingRepository {
     const { row: { booking, clientId, workerId }, role, job, first_name, application } = record;
     const { fee_cents, total_cents, ...fields } = booking;
     const dispute = this.disputes.get(id);
+    const reviews = this.reviews.get(id);
+    const mine = reviews?.get(userId);
+    const theirs = reviews?.get(role === 'client' ? workerId : clientId);
     const phone = role === 'client' ? application.workerPhone : application.clientPhone;
     return {
       clientId,
@@ -70,6 +76,11 @@ export class InMemoryBookingRepository implements BookingRepository {
         dispute: dispute ? {
           reason: dispute.reason, raised_by: dispute.raised_by, created_at: dispute.created_at, status: dispute.status,
         } : null,
+        review: {
+          mine: mine ? { ...mine } : null,
+          theirs: theirs?.visible ? { ...theirs } : null,
+          window_ends_at: record.row.reviewWindowEndsAt ?? null,
+        },
         ...bookingReadAmounts(role, fee_cents, total_cents),
         ...bookingPrivateDetails(booking, job, first_name, phone),
         other_party: { id: role === 'client' ? workerId : clientId, first_name },
@@ -89,6 +100,24 @@ export class InMemoryBookingRepository implements BookingRepository {
     record.row.booking.status = 'disputed';
     this.disputes.set(id, dispute);
     return dispute;
+  }
+
+  async submitReview(userId: string, id: string, stars: number, comment: string | null): Promise<ReviewResult> {
+    const record = this.forUser(id, userId);
+    if (!record) return 'not_found';
+    const { booking, reviewWindowEndsAt } = record.row;
+    const now = Date.now();
+    if (booking.status !== 'completed' || !reviewWindowEndsAt || now >= Date.parse(reviewWindowEndsAt))
+      return 'not_reviewable';
+    const reviews = this.reviews.get(id) ?? new Map<string, BookingReview>();
+    if (reviews.has(userId)) return 'already_reviewed';
+    const review = { id: randomUUID(), stars, comment, visible: false, created_at: new Date(now).toISOString() };
+    reviews.set(userId, review);
+    this.reviews.set(id, reviews);
+    if (reviews.size === 2) {
+      for (const entry of reviews.values()) entry.visible = true;
+    }
+    return { ...review };
   }
 
   async markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'> {

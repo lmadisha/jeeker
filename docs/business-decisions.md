@@ -15,6 +15,25 @@ now raise a dispute while the booking is funded or marked done. Jeeker freezes
 the payout and shows both parties the five-working-day decision window.
 Evidence photos use the existing private storage provider. Admin resolution
 is scheduled for Sprint 8, and #105 adds no dispute notifications.
+## 2026-12-12 — Lone reviews published when the window closes (#108)
+
+Had: a review given by only one person stayed private for ever. Have: when
+the 14-day window ends, any lone review is published and counts toward the
+worker's rating in that job category. S-10 shows each category's rating and
+latest three reviews with the reviewer's first name. Why: workers should
+earn a rating from a completed job even when the other person does not
+respond. Cost: none beyond the hourly database job, so a lone review can
+appear up to an hour after its window closes. Open: rating changes after a
+dispute are not covered.
+
+## 2026-12-12 — Paired booking reviews (#107)
+
+Clients and workers can now review each other for 14 days after a job is
+completed. Publishing the two reviews together reduces the chance of one
+person reacting to the other's rating. Workers build a separate rating for
+each job category. Existing completed bookings with no deadline receive a
+14-day window at migration. A lone review stays private at the deadline in
+this release. #108 publishes it (see above).
 
 ## 2026-12-11 — Rejection undo on applicant cards (#83)
 

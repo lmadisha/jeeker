@@ -1,4 +1,4 @@
-import { feeCents, isBookingDisputable, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem } from '@jeeker/shared';
+import { feeCents, isBookingDisputable, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type BookingReview } from '@jeeker/shared';
 
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
@@ -15,6 +15,7 @@ import {
   type HireResult,
   type ProofUpload,
   type StoredProofPhoto,
+  type ReviewResult,
 } from './booking.repository';
 
 type ApplicationRow = Omit<HireApplication, 'priceCents'> & { priceCents: string; title: string };
@@ -38,9 +39,16 @@ type BookingRow = BookingListRow & Pick<Booking, 'job_id'> & {
   funded_at: Date | null;
   marked_done_at: Date | null;
   auto_release_at: Date | null;
+  review_window_ends_at: Date | null;
   payout_status: Booking['payout_status'] | null;
   dispute: Booking['dispute'];
 };
+
+type ReviewRow = Omit<BookingReview, 'created_at'> & { created_at: Date };
+
+function toReview({ created_at, ...review }: ReviewRow): BookingReview {
+  return { ...review, created_at: created_at.toISOString() };
+}
 
 const listColumns = `b.id, b.client_id, b.worker_id, b.status, b.price_cents, b.fee_cents, b.currency,
   j.title, coalesce(j.starts_at, b.original_starts_at) as starts_at, u.first_name`;
@@ -77,7 +85,7 @@ export class PostgresBookingRepository implements BookingRepository {
 
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
     const { rows: [row] } = await tx.query<BookingRow>(
-      `select ${listColumns}, b.job_id, b.application_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, j.area, j.address, u.phone,
+      `select ${listColumns}, b.job_id, b.application_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, b.review_window_ends_at, j.area, j.address, u.phone,
               case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status,
               (select jsonb_build_object('reason', d.reason, 'raised_by', d.raised_by,
                         'created_at', d.created_at, 'status', d.status)
@@ -91,6 +99,17 @@ export class PostgresBookingRepository implements BookingRepository {
        where booking_id = $1 order by created_at, id`,
       [id],
     );
+    const mineAndTheirs = row.status === 'completed' ? await tx.query<ReviewRow & { mine: boolean }>(
+      `select id, stars, comment, visible, created_at, author_id = $1 as mine
+       from public.reviews where booking_id = $2 and (author_id = $1 or visible)`,
+      [userId, id],
+    ) : { rows: [] };
+    const review: Booking['review'] = {
+      mine: null, theirs: null, window_ends_at: row.review_window_ends_at?.toISOString() ?? null,
+    };
+    for (const { mine, ...entry } of mineAndTheirs.rows) {
+      review[mine ? 'mine' : 'theirs'] = toReview(entry);
+    }
     const item = toListItem(row, userId);
     const funded_at = row.funded_at?.toISOString() ?? null;
     return {
@@ -107,6 +126,7 @@ export class PostgresBookingRepository implements BookingRepository {
         auto_release_at: row.auto_release_at?.toISOString() ?? null,
         proof_photos: [],
         dispute: row.dispute && { ...row.dispute, created_at: new Date(row.dispute.created_at).toISOString() },
+        review,
         ...(row.payout_status && { payout_status: row.payout_status }),
         ...bookingPrivateDetails(
           { status: row.status, funded_at }, { ...item.job, area: row.area, address: row.address },
@@ -138,6 +158,26 @@ export class PostgresBookingRepository implements BookingRepository {
       );
       return { ...dispute!, created_at: dispute!.created_at.toISOString() };
     });
+  }
+
+  async submitReview(userId: string, id: string, stars: number, comment: string | null): Promise<ReviewResult> {
+    try {
+      return await this.db.asUser(userId, async (tx) => {
+        const { rows: [review] } = await tx.query<ReviewRow>(
+          'select id, stars, comment, visible, created_at from public.submit_review($1, $2, $3)',
+          [id, stars, comment],
+        );
+        return toReview(review!);
+      });
+    } catch (error) {
+      if (error instanceof DbError) {
+        if (error.code === 'P1901') return 'not_found';
+        if (error.code === 'P1902') return 'not_reviewable';
+        if (error.code === 'P1903') return 'already_reviewed';
+        if (error.code === '42501') return 'permission_denied';
+      }
+      throw error;
+    }
   }
 
   async markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'> {

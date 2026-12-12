@@ -46,6 +46,10 @@ export class BookingService {
     return this.bookings?.find(userId, id);
   }
 
+  submitReview(userId: string, id: string, stars: number, comment: string | null) {
+    return this.bookings!.submitReview(userId, id, stars, comment);
+  }
+
   list(userId: string) {
     return this.bookings?.list(userId);
   }

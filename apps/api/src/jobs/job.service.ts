@@ -59,9 +59,7 @@ export class JobService {
   }
 
   async openDetail(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null> {
-    const job = await this.jobs!.findOpen(userId, id, point);
-    // ponytail: always null until reviews exist. Fill from the reviews aggregate then.
-    return job ? { ...job, client_rating: null } : null;
+    return this.jobs!.findOpen(userId, id, point);
   }
 
   async apply(userId: string, id: string, note: string | null) {
