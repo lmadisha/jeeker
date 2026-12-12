@@ -5,9 +5,14 @@ import { can, type AdminOverviewResponse } from '@jeeker/shared';
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import { sendError, sendJson } from '../http';
+import type { ReconciliationRepository } from '../reconciliation/reconciliation.repository';
 import type { AdminOverviewRepository } from './overview.repository';
 
-export function createAdminOverviewRoute(accounts: AccountService, overview?: AdminOverviewRepository) {
+export function createAdminOverviewRoute(
+  accounts: AccountService,
+  overview?: AdminOverviewRepository,
+  reconciliation?: ReconciliationRepository,
+) {
   return async function adminOverview(request: IncomingMessage, response: ServerResponse) {
     response.setHeader('Cache-Control', 'no-store');
     const me = await signedIn(request, response, { service: accounts });
@@ -22,6 +27,9 @@ export function createAdminOverviewRoute(accounts: AccountService, overview?: Ad
     if (!overview) return sendError(response, 503, 'admin_overview_unavailable', 'The admin overview is unavailable.');
 
     const body: AdminOverviewResponse = { queues: await overview.countQueues(me.id) };
+    if (reconciliation && can(me, 'admin.ledger.view', {})) {
+      body.paymentAlerts = await reconciliation.latestAlert(me.id);
+    }
     sendJson(response, 200, body);
   };
 }

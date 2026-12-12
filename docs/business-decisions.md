@@ -11,6 +11,13 @@ Format per entry: had → have → why → cost or saving → open.
 ## 2026-12-12 — Staff dispute resolution (#106)
 
 Disputes previously froze the payout for review. Finance staff and super admins can now open the booking chat, dispute attachments and worker completion photos, then confirm who receives each amount. A staff member who was a party to the booking cannot review or decide it. Existing payment dispatchers handle the refund and payout, so this adds no new payment service. Provider operation and settlement timing follow the existing queues. Appeals are outside this issue.
+## 2026-12-12 — Daily payment checks (#121)
+
+Finance staff and super admins can investigate payment differences from the
+staff overview. The check records discrepancies for staff review and leaves
+corrections to a separate process. The scheduled call uses the existing CI
+platform. Hosted operation depends on a payment adapter that can list
+transactions.
 
 ## 2026-12-12 — Staff console access (#116)
 

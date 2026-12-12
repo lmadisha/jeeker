@@ -196,3 +196,28 @@ test('FR-15 registering a payout account returns an opaque token and replays an 
     provider.registerPayoutAccount({ ...request, details: { ...details, accountNumber: '62099999999' } }),
   ).rejects.toThrow('different request');
 });
+
+test('lists only successful charges, refunds and payouts, once per operation', async () => {
+  const provider = new FakePaymentProvider(testSecret);
+  const from = new Date().toISOString();
+  const reference = 'booking-reconciliation';
+  const charge = { cents: 1000, currency: 'ZAR' };
+  await provider.createCheckout({ reference, amount: charge, idempotencyKey: 'checkout' });
+  const range = { from, to: new Date(Date.now() + 60_000).toISOString() };
+  await expect(provider.listTransactions(range)).resolves.toEqual([]);
+
+  for (const type of ['CHARGE_FAILED', 'CHARGE_SUCCEEDED', 'CHARGE_SUCCEEDED']) {
+    const body = Buffer.from(JSON.stringify({ id: type, type, reference, amount: charge }));
+    expect((await provider.verifyMessage(body, provider.signMessage(body))).ok).toBe(true);
+  }
+  const refund = { reference, amount: { cents: 300, currency: 'ZAR' }, idempotencyKey: 'refund' };
+  const payout = { reference, amount: { cents: 600, currency: 'ZAR' }, idempotencyKey: 'payout', destination: 'test-token' };
+  await provider.refund(refund);
+  await provider.refund(refund);
+  await provider.releasePayout(payout);
+  await provider.releasePayout(payout);
+  const entries = await provider.listTransactions(range);
+  expect(entries.map(({ type, amount, reference: booking }) => [type, amount.cents, booking])).toEqual([
+    ['charge', 1000, reference], ['refund', 300, reference], ['payout', 600, reference],
+  ]);
+});

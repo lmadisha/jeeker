@@ -38,6 +38,20 @@ export interface PaymentOperation {
   readonly id: string;
 }
 
+/** Half-open UTC interval, including from and excluding to. */
+export interface TransactionRange {
+  from: string;
+  to: string;
+}
+
+export interface ProviderTransaction {
+  readonly id: string;
+  readonly reference: string;
+  readonly type: 'charge' | 'refund' | 'payout';
+  readonly amount: Money;
+  readonly at: string;
+}
+
 export type ProviderHeaders = Readonly<Record<string, string | readonly string[] | undefined>>;
 
 export interface ProviderEvent {
@@ -60,6 +74,7 @@ export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<Checkout>;
   releasePayout(request: PayoutRequest): Promise<PaymentOperation>;
   refund(request: PaymentRequest): Promise<PaymentOperation>;
+  listTransactions(range: TransactionRange): Promise<ProviderTransaction[]>;
   /**
    * Register a worker's bank account with the provider. Adapters must never log or keep the
    * details. An adapter that cannot do this yet throws a clear not-supported error.

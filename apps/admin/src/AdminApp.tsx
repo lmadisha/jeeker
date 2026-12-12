@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 // Use the workspace entry points without adding dependencies to the frozen lockfile.
 import { ApiError, createSession, getAdminOverview, getMe, requestPin } from '../../../packages/api-client/src';
 import {
-  DEFAULT_PHONE_COUNTRY, detectCountry, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
+  ADMIN_MATRIX, DEFAULT_PHONE_COUNTRY, detectCountry, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
   type AdminOverviewResponse, type MeResponse,
 } from '../../../packages/shared/src';
 import { Audit } from './Audit';
 import { Disputes } from './Disputes';
 import { Categories } from './Categories';
 import { Jobs } from './Jobs';
+import { Reconciliation } from './Reconciliation';
 import { Users } from './Users';
 import { Reports } from './Reports';
 import { Verifications } from './Verifications';
@@ -211,7 +212,7 @@ function CheckSession({ token, onAdmit, onExit }: {
 }
 
 function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
-  const [queues, setQueues] = useState<AdminOverviewResponse['queues']>();
+  const [overview, setOverview] = useState<AdminOverviewResponse>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
   const [reviewing, setReviewing] = useState(false);
@@ -219,6 +220,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [reviewingDisputes, setReviewingDisputes] = useState(false);
   const [reviewingReports, setReviewingReports] = useState(false);
   const [auditing, setAuditing] = useState(false);
+  const [checkingPayments, setCheckingPayments] = useState(false);
   const [findingUsers, setFindingUsers] = useState(false);
   const [categorising, setCategorising] = useState(false);
   const options = useMemo(() => authenticated(session.token), [session.token]);
@@ -226,7 +228,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   useEffect(() => {
     let active = true;
     void getAdminOverview(authenticated(session.token)).then((result) => {
-      if (active) setQueues(result.queues);
+      if (active) setOverview(result);
     }).catch((failure: unknown) => {
       if (!active) return;
       const status = statusOf(failure);
@@ -240,15 +242,18 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const { first_name: firstName, admin_level: adminLevel } = session.admin;
   const level = t.levels[adminLevel];
   const identity = firstName ? t.staffIdentity.replace('{level}', level).replace('{name}', () => firstName) : level;
-  if (reviewing) return <Verifications options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
-  if (reviewingJobs) return <Jobs options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
-  if (reviewingDisputes) return <Disputes options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingDisputes(false); }} onExit={onExit} />;
-  if (reviewingReports) return <Reports options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingReports(false); }} onExit={onExit} />;
+  if (reviewing) return <Verifications options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
+  if (reviewingJobs) return <Jobs options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
+  if (reviewingDisputes) return <Disputes options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingDisputes(false); }} onExit={onExit} />;
+  if (reviewingReports) return <Reports options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingReports(false); }} onExit={onExit} />;
   if (auditing) return <Audit options={options} selfId={session.admin.id} onBack={() => setAuditing(false)} onExit={onExit} />;
   if (findingUsers) return <Users options={options} selfId={session.admin.id} adminLevel={adminLevel} onBack={() => setFindingUsers(false)} onExit={onExit} />;
   if (categorising) return <Categories options={options} onBack={() => setCategorising(false)} onExit={onExit} />;
+  if (checkingPayments) return <Reconciliation options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setCheckingPayments(false); }} onExit={onExit} />;
   const canResolveDisputes = adminLevel === 'finance' || adminLevel === 'super_admin';
   const canDecide = adminLevel === 'moderator' || adminLevel === 'super_admin';
+  const canReadPayments = ADMIN_MATRIX['admin.ledger.view'][adminLevel] === 'yes';
+  const { queues, paymentAlerts } = overview ?? {};
   return (
     <section className="console-overview" aria-labelledby="overview-title">
       <h1 id="overview-title">{t.overviewTitle}</h1>
@@ -268,6 +273,21 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
                 <dd>{queues[key]}</dd>
               </div>
             ))}
+            {canReadPayments && (
+              <div className="console-panel console-queue">
+                <dt><button className="console-link" type="button" onClick={() => setCheckingPayments(true)}>{t.reconciliation.title}</button></dt>
+                {paymentAlerts ? (
+                  <>
+                    <dd role={paymentAlerts.differenceCount > 0 ? 'alert' : undefined}>
+                      {paymentAlerts.status === 'failed' ? t.reconciliation.failed : paymentAlerts.differenceCount}
+                    </dd>
+                    <dd className="console-queue-note">
+                      <time dateTime={paymentAlerts.date}>{paymentAlerts.date}</time>
+                    </dd>
+                  </>
+                ) : <dd className="console-queue-note">{t.reconciliation.noRun}</dd>}
+              </div>
+            )}
           </dl>
           {(adminLevel === 'moderator' || adminLevel === 'super_admin') && (
             <button className="console-primary" type="button" onClick={() => setReviewing(true)}>{t.reviewIds}</button>

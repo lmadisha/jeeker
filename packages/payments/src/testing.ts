@@ -14,6 +14,8 @@ import type {
   PayoutRequest,
   ProviderEvent,
   ProviderHeaders,
+  ProviderTransaction,
+  TransactionRange,
   VerificationResult,
 } from './index';
 
@@ -77,6 +79,7 @@ function runOnce<T extends object>(
 
 /** In-memory test adapter. Each checkout creates a simulated balance for settlement tests. */
 export class FakePaymentProvider implements PaymentProvider {
+  private readonly transactions = new Map<string, ProviderTransaction>();
   private readonly holds = new Map<string, Money & { expiresAt?: string }>();
   private readonly checkouts = new Map<string, Retry<Checkout>>();
   private readonly payouts = new Map<string, Retry<PaymentOperation>>();
@@ -138,7 +141,9 @@ export class FakePaymentProvider implements PaymentProvider {
       [reference, amount.cents, amount.currency, destination],
       () => {
         this.debitHold(reference, amount);
-        return { id: `payout-${this.payouts.size + 1}` };
+        const id = `payout-${this.payouts.size + 1}`;
+        this.recordTransaction(id, 'payout', reference, amount);
+        return { id };
       },
     );
   }
@@ -149,8 +154,23 @@ export class FakePaymentProvider implements PaymentProvider {
 
     return runOnce(this.refunds, idempotencyKey, [reference, amount.cents, amount.currency], () => {
       this.debitHold(reference, amount);
-      return { id: `refund-${this.refunds.size + 1}` };
+      const id = `refund-${this.refunds.size + 1}`;
+      this.recordTransaction(id, 'refund', reference, amount);
+      return { id };
     });
+  }
+
+  async listTransactions({ from, to }: TransactionRange): Promise<ProviderTransaction[]> {
+    const start = Date.parse(from);
+    const end = Date.parse(to);
+    return [...this.transactions.values()]
+      .filter(({ at }) => Date.parse(at) >= start && Date.parse(at) < end)
+      .map((entry) => ({ ...entry, amount: { ...entry.amount } }));
+  }
+
+  /** Simulates a provider record that disagrees with the ledger. */
+  injectTransaction(entry: ProviderTransaction): void {
+    this.transactions.set(JSON.stringify([entry.type, entry.id]), { ...entry, amount: { ...entry.amount } });
   }
 
   /** Returns an opaque token. Only a keyed hash of the details is kept, to replay an identical retry. */
@@ -192,11 +212,22 @@ export class FakePaymentProvider implements PaymentProvider {
 
     try {
       const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(rawBody));
-      if (isProviderEvent(parsed)) return { ok: true, event: parsed };
+      if (isProviderEvent(parsed)) {
+        if (parsed.type === 'CHARGE_SUCCEEDED') {
+          this.recordTransaction(parsed.id, 'charge', parsed.reference, parsed.amount);
+        }
+        return { ok: true, event: parsed };
+      }
     } catch {
       return { ok: false, reason: 'invalid_event' };
     }
     return { ok: false, reason: 'invalid_event' };
+  }
+
+  private recordTransaction(id: string, type: ProviderTransaction['type'], reference: string, amount: Money) {
+    if (!this.transactions.has(JSON.stringify([type, id]))) {
+      this.injectTransaction({ id, type, reference, amount, at: new Date().toISOString() });
+    }
   }
 
   private debitHold(reference: string, amount: Money): void {

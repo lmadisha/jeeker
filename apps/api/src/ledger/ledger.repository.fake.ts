@@ -12,6 +12,8 @@ import {
 export class InMemoryLedgerRepository implements LedgerRepository {
   private readonly rows: { entry: LedgerEntry; providerEventId: string }[] = [];
 
+  constructor(private readonly now: () => Date = () => new Date()) {}
+
   async append(input: NewLedgerEntry, tx?: Tx) {
     // The in-memory fake does not run SQL or simulate rollback.
     void tx;
@@ -42,11 +44,17 @@ export class InMemoryLedgerRepository implements LedgerRepository {
         type,
         amount_cents: amountCents,
         currency,
-        created_at: new Date().toISOString(),
+        created_at: this.now().toISOString(),
       },
       providerEventId,
     });
     return 'written';
+  }
+
+  entriesInPeriod(from: string, to: string): LedgerEntry[] {
+    return this.rows.flatMap(({ entry }) =>
+      entry.created_at >= from && entry.created_at < to ? [{ ...entry }] : [],
+    );
   }
 
   async entries(bookingId: string): Promise<LedgerEntry[]> {

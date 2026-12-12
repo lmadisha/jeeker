@@ -21,6 +21,9 @@ import { FakePushAdapter } from './adapters/push.fake';
 import { createNoticePush } from './notifications/notification.repository';
 import { InMemoryNotificationRepository } from './notifications/notification.repository.fake';
 import { InMemoryAdminOverviewRepository } from './admin-overview/overview.repository.fake';
+import { InMemoryLedgerRepository } from './ledger/ledger.repository.fake';
+import { InMemoryReconciliationRepository } from './reconciliation/reconciliation.repository.fake';
+import { PostgresReconciliationRepository } from './reconciliation/reconciliation.repository.postgres';
 import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { InMemoryAdminVerificationRepository } from './admin-verifications/verification.repository.fake';
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
@@ -121,6 +124,10 @@ const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
 const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUsers, fakeJobs);
 const api = createApiHandler({
   systemDb,
+  tasksSecret: process.env.TASKS_SECRET,
+  reconciliation: db
+    ? systemDb && new PostgresReconciliationRepository(db, systemDb)
+    : new InMemoryReconciliationRepository(new InMemoryLedgerRepository()),
   payouts,
   refunds,
   auth: new FakeAuthAdapter({}, { pin }),

@@ -2420,6 +2420,52 @@ CREATE VIEW public.published_reviews WITH (security_barrier='true') AS
 
 
 --
+-- Name: reconciliation_differences; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reconciliation_differences (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    run_id uuid NOT NULL,
+    kind text NOT NULL,
+    reference text NOT NULL,
+    ledger_cents bigint,
+    provider_cents bigint,
+    currency character(3) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT reconciliation_differences_check CHECK (((ledger_cents IS NULL) = (kind = 'missing_in_ledger'::text))),
+    CONSTRAINT reconciliation_differences_check1 CHECK (((provider_cents IS NULL) = (kind = 'missing_at_provider'::text))),
+    CONSTRAINT reconciliation_differences_check2 CHECK (((kind <> 'amount_mismatch'::text) OR (ledger_cents <> provider_cents))),
+    CONSTRAINT reconciliation_differences_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT reconciliation_differences_kind_check CHECK ((kind = ANY (ARRAY['missing_in_ledger'::text, 'missing_at_provider'::text, 'amount_mismatch'::text]))),
+    CONSTRAINT reconciliation_differences_ledger_cents_check CHECK (((ledger_cents >= 1) AND (ledger_cents <= '9007199254740991'::bigint))),
+    CONSTRAINT reconciliation_differences_provider_cents_check CHECK (((provider_cents >= 1) AND (provider_cents <= '9007199254740991'::bigint))),
+    CONSTRAINT reconciliation_differences_reference_check CHECK ((reference <> ''::text))
+);
+
+
+--
+-- Name: reconciliation_runs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reconciliation_runs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    period_from timestamp with time zone NOT NULL,
+    period_to timestamp with time zone NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    finished_at timestamp with time zone NOT NULL,
+    status text NOT NULL,
+    checked_count integer NOT NULL,
+    difference_count integer NOT NULL,
+    CONSTRAINT reconciliation_runs_check CHECK (((difference_count >= 0) AND (difference_count <= checked_count))),
+    CONSTRAINT reconciliation_runs_check1 CHECK (((period_from < period_to) AND (finished_at >= started_at))),
+    CONSTRAINT reconciliation_runs_check2 CHECK (((status = 'differences'::text) = (difference_count > 0))),
+    CONSTRAINT reconciliation_runs_check3 CHECK (((status <> 'failed'::text) OR (checked_count = 0))),
+    CONSTRAINT reconciliation_runs_checked_count_check CHECK ((checked_count >= 0)),
+    CONSTRAINT reconciliation_runs_status_check CHECK ((status = ANY (ARRAY['ok'::text, 'differences'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: reports; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2682,6 +2728,38 @@ ALTER TABLE ONLY public.payouts
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_pkey PRIMARY KEY (booking_id);
+
+
+--
+-- Name: reconciliation_differences reconciliation_differences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconciliation_differences
+    ADD CONSTRAINT reconciliation_differences_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: reconciliation_differences reconciliation_differences_run_id_kind_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconciliation_differences
+    ADD CONSTRAINT reconciliation_differences_run_id_kind_reference_key UNIQUE (run_id, kind, reference);
+
+
+--
+-- Name: reconciliation_runs reconciliation_runs_period_from_period_to_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconciliation_runs
+    ADD CONSTRAINT reconciliation_runs_period_from_period_to_key UNIQUE (period_from, period_to);
+
+
+--
+-- Name: reconciliation_runs reconciliation_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconciliation_runs
+    ADD CONSTRAINT reconciliation_runs_pkey PRIMARY KEY (id);
 
 
 --
@@ -2961,6 +3039,13 @@ CREATE INDEX offerings_location ON public.offerings USING gist (base_location) W
 --
 
 CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, created_at, booking_id) WHERE (status = 'pending'::text);
+
+
+--
+-- Name: reconciliation_runs_latest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reconciliation_runs_latest_idx ON public.reconciliation_runs USING btree (period_to DESC, finished_at DESC, id DESC);
 
 
 --
@@ -3437,6 +3522,14 @@ ALTER TABLE ONLY public.payout_accounts
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: reconciliation_differences reconciliation_differences_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reconciliation_differences
+    ADD CONSTRAINT reconciliation_differences_run_id_fkey FOREIGN KEY (run_id) REFERENCES public.reconciliation_runs(id) ON DELETE CASCADE;
 
 
 --
@@ -4237,6 +4330,50 @@ CREATE POLICY payouts_system_update ON public.payouts FOR UPDATE TO jeeker_syste
 
 
 --
+-- Name: reconciliation_differences; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reconciliation_differences ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reconciliation_differences reconciliation_differences_staff_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY reconciliation_differences_staff_select ON public.reconciliation_differences FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (actor.is_active AND (actor.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))))));
+
+
+--
+-- Name: reconciliation_differences reconciliation_differences_system; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY reconciliation_differences_system ON public.reconciliation_differences TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
+-- Name: reconciliation_runs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reconciliation_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reconciliation_runs reconciliation_runs_staff_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY reconciliation_runs_staff_select ON public.reconciliation_runs FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (actor.is_active AND (actor.admin_level = ANY (ARRAY['finance'::public.admin_level, 'super_admin'::public.admin_level]))))));
+
+
+--
+-- Name: reconciliation_runs reconciliation_runs_system; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY reconciliation_runs_system ON public.reconciliation_runs TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
 -- Name: reports; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4354,4 +4491,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212200000'),
     ('20261212201000'),
     ('20261212202000'),
-    ('20261212203000');
+    ('20261212203000'),
+    ('20261212204000');

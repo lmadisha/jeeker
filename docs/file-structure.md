@@ -351,6 +351,12 @@ apps/api/
 │   ├── admin-disputes/          A-05 dispute review, settlement and evidence (routes.ts, routes.test.ts, dispute.repository.ts, dispute.repository.fake.ts, dispute.repository.postgres.ts, dispute.repository.integration.test.ts)
 │   ├── admin-audit/             Super admin audit log, staff list and admin levels (routes, audit.repository*.ts, tests)
 │   ├── admin-users/             Staff user search, detail and suspend (routes, user-admin.repository*.ts, tests)
+│   ├── reconciliation/          Daily scheduler task and latest-result read
+│   │   ├── routes.ts / routes.test.ts
+│   │   ├── compare.ts / compare.test.ts
+│   │   ├── reconciliation.repository.ts
+│   │   ├── reconciliation.repository.fake.ts
+│   │   └── reconciliation.repository.postgres.ts / reconciliation.integration.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
@@ -392,6 +398,10 @@ apps/api/
 └── tests/                       Mirrors src/: routes/, services/
 ```
 
+`apps/web/src/AdminReconciliation.test.tsx` exercises the staff console's
+payment alert in a browser component test. `.github/workflows/payment-reconciliation.yml`
+invokes the daily task once configured.
+
 ## apps/admin
 
 ```
@@ -403,6 +413,7 @@ apps/admin/
     ├── AdminApp.test.tsx        Staff access, session and queue states
     ├── Users.tsx                A-07 user search, detail and suspend or restore
     ├── Users.test.tsx           Search, history, suspend, restore and who sees the buttons
+    ├── Reconciliation.tsx       A-02 payment alert details
     └── admin.css                Shared console layout and controls
 ```
 
@@ -458,6 +469,7 @@ database/                        See docs/database-structure.md
 │   ├── 20261212142000_create_blocks.sql  Block pairs, ownership and interaction lookup
 │   ├── 20261212200000_report_decision.sql  Actioned and dismissed statuses, decide_report() and the staff queue
 │   ├── 20261212203000_resolve_dispute.sql  Staff dispute reads and atomic settlement
+│   ├── 20261212204000_create_reconciliation.sql  Daily check results and finance policies
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 │   └── dev/03_category_requirements.sql  Event setup certificate requirement
@@ -475,6 +487,7 @@ database/                        See docs/database-structure.md
 │   ├── blocks_access.test.sql   Block ownership, grants and pair lookup
 │   ├── report_decision.test.sql  Report queue, decide_report() rules and audit entries
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
+│   ├── reconciliation_access.test.sql  Reconciliation read and system write policies
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql
 

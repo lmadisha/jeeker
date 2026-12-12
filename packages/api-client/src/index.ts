@@ -7,6 +7,7 @@ import type {
   AdminLevelRequest,
   AdminLevelResponse,
   AdminOverviewResponse,
+  LatestReconciliationResponse,
   AdminSuspendRequest,
   AdminSuspendResponse,
   AdminUserResponse,
@@ -182,6 +183,10 @@ const staffHeaders = async (options: ClientOptions): Promise<Record<string, stri
   const token = await options.getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
+
+export async function getLatestReconciliation(options: ClientOptions): Promise<LatestReconciliationResponse> {
+  return call(options, 'GET', '/v1/admin/reconciliation/latest', await staffHeaders(options));
+}
 
 /** ID documents and certificates share the queue but have separate ids and endpoints. */
 const verificationPath = (kind: VerificationItem['kind'], id: string) =>

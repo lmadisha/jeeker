@@ -1,5 +1,6 @@
 import { createDb, createSystemDb } from './db';
 import { createNoticePush } from './notifications/notification.repository';
+import { PostgresReconciliationRepository } from './reconciliation/reconciliation.repository.postgres';
 import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
@@ -40,6 +41,8 @@ const devices = db && new PostgresDeviceRepository(db);
 const onNotice = devices && createNoticePush(devices, push);
 createApiServer({
   systemDb,
+  tasksSecret: process.env.TASKS_SECRET,
+  reconciliation: db && systemDb && new PostgresReconciliationRepository(db, systemDb),
   payoutListenUrl: process.env.SYSTEM_DATABASE_URL,
   allowedOrigin: process.env.WEB_ORIGIN,
   appReturnUrl: process.env.APP_RETURN_URL,

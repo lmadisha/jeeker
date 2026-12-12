@@ -126,8 +126,11 @@ accounts see “This console is for Jeeker staff only” on A-01.
 
 A-02 shows the admin’s first name and level, and a tile each for Jobs in review
 and Open disputes. It shows zero counts for empty queues, and Retry after a
-connection or server error. The daily payment check alert and other queue
-screens follow in separate issues.
+connection or server error. Finance and super admins can open **Payment alerts**
+to see the latest checked date and difference count. The details show the UTC
+period and each affected booking reference with its ledger and provider amounts.
+The screen also shows when the check is loading, has never run, found no
+differences, or failed. Connection and server errors offer Retry (#121).
 
 ## Where web and mobile differ
 
