@@ -10,6 +10,10 @@ export class FakeStorageAdapter implements StorageAdapter {
     this.objects.set(path, { bytes: Uint8Array.from(bytes), contentType });
   }
 
+  async exists(path: string) {
+    return this.objects.has(path);
+  }
+
   async delete(path: string) {
     this.objects.delete(path);
   }

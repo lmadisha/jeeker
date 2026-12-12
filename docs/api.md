@@ -368,6 +368,7 @@ These endpoints read bookings and move them through their states. Only a verifie
 | `POST /v1/bookings/{id}/mark-done`         | Worker           | Marks the job done and records the release deadline                               | FR-15        |
 | `POST /v1/bookings/{id}/confirm`           | Client           | Confirms the job and queues the payout                                                             | FR-15        |
 | `POST /v1/bookings/{id}/dispute`           | Client or worker | Raises a dispute with a reason and evidence, which freezes the payout                                | FR-18        |
+| `POST /v1/bookings/{id}/dispute-photos` | Client or worker | Uploads one optional evidence photo and returns its private storage key | FR-18 |
 | `POST /v1/bookings/{id}/review`            | Client or worker | Submits stars and a comment, hidden until both sides have reviewed                                   | FR-19        |
 
 **Confirming completion**
@@ -509,6 +510,9 @@ timestamps or null. `proof_photos` contains `{ id, url }` entries for either
 booking party. URLs are freshly signed for ten minutes. The list is empty
 when there are no photos or storage is unavailable.
 
+`dispute` is null or `{ reason, raised_by, created_at, status }` for either
+booking party. `created_at` is an ISO timestamp and `status` is `open` or
+`resolved`. The read omits evidence keys.
 ### Leave a review
 
 `POST /v1/bookings/{id}/review` requires `Idempotency-Key` and
@@ -580,6 +584,34 @@ again on insert. Both completion endpoints send `Cache-Control: no-store`.
 | 422 | `validation_failed` | The key is missing or invalid (`details.field: "idempotency_key"`) |
 | 500 | `internal_error` | An unexpected error occurred |
 | 503 | `storage_unavailable`, `bookings_unavailable`, `users_unavailable` | The storage adapter or the booking or account store is unavailable |
+
+### Raise a booking dispute
+
+`POST /v1/bookings/{id}/dispute` takes `{ reason, photos?: string[] }` and a
+required `Idempotency-Key`. Either verified party can raise a dispute while the
+booking is funded or marked done. The trimmed reason is 10 to 1,000 characters.
+`photos` holds up to five distinct storage keys uploaded by the caller for this
+booking. Returns `201 { dispute: { id, booking_id, raised_by, reason, photos,
+status, created_at } }`. The booking changes to `disputed` in the same
+transaction as the insert.
+
+`POST /v1/bookings/{id}/dispute-photos` takes one raw JPEG, PNG or WebP
+up to 4 MiB with its matching `Content-Type` and a separate `Idempotency-Key`.
+It returns `201 { key }` from private storage. Uploads do not change the
+booking status. A photo uploaded before an abandoned or failed submission
+remains in private storage. Both endpoints send `Cache-Control: no-store`. Retry an
+identical request with its original key.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 403 | `permission_denied` | A party lacks `disputes.raise` |
+| 404 | `not_found` | The booking ID is malformed, missing or belongs to other parties |
+| 409 | `not_disputable` | The booking has no dispute and is outside the eligible statuses |
+| 409 | `already_disputed` | The booking has a dispute and this is a new request |
+| 409 | `idempotency_conflict` | A replay key was reused for different input |
+| 413 / 415 | `payload_too_large` / `unsupported_media_type` | The photo exceeds the limit or has an unsupported or mismatched format |
+| 422 | `validation_failed` | The key, reason or photos are invalid |
+| 503 | `storage_unavailable` | Storage is unavailable for a photo upload or attachment |
 
 ### List bookings
 
@@ -931,6 +963,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/bookings/{id}/mark-done`           | Worker                                                               | 2 Verified       | `bookings.mark_done`                                                                                                                  |
 | `POST /v1/bookings/{id}/confirm`             | Client                                                               | 2 Verified       | `bookings.confirm`                                                                                                                    |
 | `POST /v1/bookings/{id}/dispute`             | Client or worker                                                     | 2 Verified       | `disputes.raise`                                                                                                                      |
+| `POST /v1/bookings/{id}/dispute-photos` | Client or worker | 2 Verified | `disputes.raise` |
 | `POST /v1/bookings/{id}/review`              | Client or worker                                                     | 2 Verified       | `reviews.create`                                                                                                                      |
 | `POST /v1/me/payout-account`                 | Worker                                                               | 2 Verified       | `payout_account.manage`                                                                                                               |
 | `GET /v1/threads` | Client or worker | 2 Verified | `chat.use` on the caller's threads |

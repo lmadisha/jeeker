@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { AUTO_RELEASE_HOURS, feeCents, PAYMENT_WINDOW_MINUTES, paymentWindowClosed, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem, type BookingReview, type HireApplicationResponse } from '@jeeker/shared';
+import { AUTO_RELEASE_HOURS, feeCents, isBookingDisputable, PAYMENT_WINDOW_MINUTES, paymentWindowClosed, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type HireApplicationResponse, type BookingReview } from '@jeeker/shared';
 
 import {
   bookingPrivateDetails,
@@ -10,6 +10,7 @@ import {
   type BookingRepository,
   type CancellationRecord,
   type CompletionError,
+  type DisputeError,
   type HireApplication,
   type HireResult,
   type ProofUpload,
@@ -29,6 +30,7 @@ interface StoredBooking {
 }
 
 export class InMemoryBookingRepository implements BookingRepository {
+  private readonly disputes = new Map<string, BookingDispute>();
   private readonly reviews = new Map<string, Map<string, BookingReview>>();
   private readonly photos = new Map<string, StoredProofPhoto[]>();
   private readonly completion = new Map<string, Pick<Booking, 'marked_done_at' | 'auto_release_at'>>();
@@ -57,6 +59,7 @@ export class InMemoryBookingRepository implements BookingRepository {
     if (!record) return null;
     const { row: { booking, clientId, workerId }, role, job, first_name, application } = record;
     const { fee_cents, total_cents, ...fields } = booking;
+    const dispute = this.disputes.get(id);
     const reviews = this.reviews.get(id);
     const mine = reviews?.get(userId);
     const theirs = reviews?.get(role === 'client' ? workerId : clientId);
@@ -73,6 +76,9 @@ export class InMemoryBookingRepository implements BookingRepository {
         auto_release_at: null,
         ...this.completion.get(id),
         proof_photos: [],
+        dispute: dispute ? {
+          reason: dispute.reason, raised_by: dispute.raised_by, created_at: dispute.created_at, status: dispute.status,
+        } : null,
         review: {
           mine: mine ? { ...mine } : null,
           theirs: theirs?.visible ? { ...theirs } : null,
@@ -83,6 +89,20 @@ export class InMemoryBookingRepository implements BookingRepository {
         other_party: { id: role === 'client' ? workerId : clientId, first_name },
       },
     };
+  }
+
+  async raiseDispute(userId: string, id: string, reason: string, photos: string[]): Promise<BookingDispute | DisputeError> {
+    const record = this.forUser(id, userId);
+    if (!record) return 'not_found';
+    if (this.disputes.has(id)) return 'already_disputed';
+    if (!isBookingDisputable(record.row.booking.status)) return 'not_disputable';
+    const dispute: BookingDispute = {
+      id: randomUUID(), booking_id: id, raised_by: userId, reason, photos,
+      status: 'open', created_at: new Date().toISOString(),
+    };
+    record.row.booking.status = 'disputed';
+    this.disputes.set(id, dispute);
+    return dispute;
   }
 
   async findCancellation(userId: string, id: string): Promise<CancellationRecord | null> {

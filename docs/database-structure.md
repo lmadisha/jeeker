@@ -304,6 +304,8 @@ PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every
 migration then runs as `jeeker_migrator`.
 
+`20261212100000_create_disputes.sql` adds the dispute table, row-level policies, and an insert trigger that freezes the linked booking. `disputes_access.test.sql` checks access and verifies the release sweep skips an overdue disputed booking.
+
 ## Moving provider
 
 Because of the choices above, moving from one cloud to another is four steps:

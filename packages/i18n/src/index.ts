@@ -97,3 +97,15 @@ export function notificationText(kind: 'application' | 'hire' | 'payment' | 'mes
   const { title, body } = en.notifications[kind];
   return { title, body: body.replace('{job}', params.job_title || en.notifications.fallbackJob) };
 }
+
+export function disputeErrorText(code: string, field?: unknown) {
+  const t = en.dispute;
+  if (code === 'not_disputable') return t.unavailable;
+  if (code === 'already_disputed') return t.open;
+  if (code === 'validation_failed' && field === 'photos') return t.invalidPhotos;
+  if (code === 'storage_unavailable') return t.storageUnavailable;
+  if (code === 'unsupported_media_type' || code === 'payload_too_large') return t.photoFailed;
+  if (code === 'not_found') return en.bookings.missing;
+  if (['network_error', 'permission_denied', 'unauthenticated'].includes(code)) return errorText(code);
+  return t.error;
+}

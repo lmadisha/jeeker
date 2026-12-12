@@ -1,5 +1,5 @@
 begin;
-select plan(54);
+select plan(55);
 \ir core_access_fixture.sql
 
 select has_index('public', 'bookings', 'bookings_one_live_per_job', 'one-live-booking index exists');
@@ -232,9 +232,14 @@ select isnt_empty(
   'a party can leave the booking status and deadlines unchanged'
 );
 select set_config('app.user_id', md5('worker')::uuid::text, true);
-select isnt_empty(
-  $$ update bookings set status = 'disputed' where id = md5('funded-job-booking')::uuid returning id $$,
-  'the worker can dispute a marked-done booking'
+select throws_ok(
+  $$ update bookings set status = 'disputed' where id = md5('funded-job-booking')::uuid $$,
+  '42501', null, 'a party cannot dispute without a dispute row (funded-job-booking)'
+);
+select lives_ok(
+  $$ insert into disputes (booking_id, raised_by, reason)
+    values (md5('funded-job-booking')::uuid, md5('worker')::uuid, 'A valid reason') $$,
+  'the worker can dispute through a dispute row'
 );
 select throws_ok(
   $$ update bookings set status = 'marked_done', marked_done_at = now()
@@ -264,9 +269,9 @@ select throws_ok(
   $$ update bookings set status = 'completed' where id = md5('disputed-job-booking')::uuid $$,
   '42501', null, 'a party cannot resolve a dispute'
 );
-select isnt_empty(
-  $$ update bookings set status = 'disputed' where id = md5('suspended-booking')::uuid returning id $$,
-  'a party can raise a dispute on a funded booking'
+select throws_ok(
+  $$ update bookings set status = 'disputed' where id = md5('suspended-booking')::uuid $$,
+  '42501', null, 'a party cannot dispute without a dispute row (suspended-booking)'
 );
 set local app.system = 'off';
 select set_config('app.user_id', md5('finance')::uuid::text, true);
@@ -315,9 +320,9 @@ select throws_ok(
   $$ update bookings set status = 'cancelled' where id = md5('cancel-job-booking')::uuid $$,
   '42501', null, 'a worker cannot cancel a funded booking directly'
 );
-select isnt_empty(
-  $$ update bookings set status = 'disputed' where id = md5('cancel-job-booking')::uuid returning id $$,
-  'the worker can dispute a funded booking'
+select throws_ok(
+  $$ update bookings set status = 'disputed' where id = md5('cancel-job-booking')::uuid $$,
+  '42501', null, 'a party cannot dispute without a dispute row (cancel-job-booking)'
 );
 
 set local role jeeker_system;

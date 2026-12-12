@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import type { PaymentProvider } from '@jeeker/payments';
 import { cancellationQuote, paymentWindowClosed, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingCancellationQuoteResponse, type BookingCheckoutResponse, type CheckoutReturnTo, type HireApplicationResponse } from '@jeeker/shared';
@@ -166,6 +166,29 @@ export class BookingService {
         }
       }
     }
+  }
+
+  private disputePhotoPrefix(userId: string, id: string) {
+    const actor = createHash('sha256').update(userId).digest('hex');
+    return `bookings/${id}/disputes/${actor}/`;
+  }
+
+  async uploadDisputePhoto(userId: string, id: string, bytes: Uint8Array, format: { ext: string; type: string }) {
+    const key = `${this.disputePhotoPrefix(userId, id)}${randomUUID()}.${format.ext}`;
+    await this.storage!.put(key, bytes, format.type);
+    return { key };
+  }
+
+  async raiseDispute(userId: string, id: string, reason: string, photos: string[]) {
+    if (photos.length > 0) {
+      if (!this.storage) return 'storage_unavailable';
+      const prefix = this.disputePhotoPrefix(userId, id);
+      if (photos.some((key) => !key.startsWith(prefix) ||
+        !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(key.slice(prefix.length)))) return 'invalid_photos';
+      const present = await Promise.all(photos.map((key) => this.storage!.exists(key)));
+      if (present.includes(false)) return 'invalid_photos';
+    }
+    return this.bookings!.raiseDispute(userId, id, reason, photos);
   }
 
   async hire(clientId: string, applicationId: string, returnTo: CheckoutReturnTo = 'web') {

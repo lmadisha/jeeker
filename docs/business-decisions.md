@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-12 — Booking disputes (#105)
+
+The booking showed a release timer without a dispute action. Either party can
+now raise a dispute while the booking is funded or marked done. Jeeker freezes
+the payout and shows both parties the five-working-day decision window.
+Evidence photos use the existing private storage provider. Admin resolution
+is scheduled for Sprint 8, and #105 adds no dispute notifications.
+
 ## 2026-12-12 — Workers see their applications and can withdraw (#80)
 
 Had: a worker could apply but had no list of their applications and no way

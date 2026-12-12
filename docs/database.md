@@ -227,8 +227,8 @@ create table disputes (
   id                    uuid primary key default gen_random_uuid(),
   booking_id            uuid not null unique references bookings (id),
   raised_by             uuid not null references users (id),
-  reason                text not null,
-  evidence              jsonb not null default '[]',
+  reason                text not null check (length(btrim(reason)) between 10 and 1000),
+  evidence              jsonb not null default '[]', -- up to 5 private storage keys
   status                dispute_status not null default 'open',
   decision              dispute_decision,
   client_refund_cents   bigint,                    -- used when the decision is a split
@@ -459,13 +459,17 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                                 |
 | `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price, currency and fee. The API calculates the fee using the shared rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                                       |
 | `booking_proof_photos` | Active booking parties can read through `jeeker_app`. Only the booking worker can insert, while funded and with their own uploader ID. There are no runtime update or delete grants. |
+| `disputes` | Booking parties, active admins and system can read. Active parties can insert under their own user ID on a funded or marked-done booking. App writes are limited to the booking, raiser, reason and evidence columns. |
 | `payouts` | `jeeker_system` can read payouts and update dispatch fields on pending rows. The new state can be pending, sent or failed. Sent and failed rows are terminal. An active worker can read the payout status for their booking through `booking_payout_status()`. |
 | `booking_refunds` | One refund owed to the client of a cancelled funded booking (#104), with the `refund:<id>` key and who cancelled. `jeeker_system` can read it, insert only the refund the ledger already records for a refunded booking, and update dispatch fields on pending rows. Either booking party can read the amount and status through `jeeker_app`, never the provider's operation or error. |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
 
 On a booking, the worker can mark it done after the job has started and must
 set `marked_done_at` to `now()`, the transaction timestamp. Either party can
-dispute a funded or marked-done booking. The `jeeker_app` role can also make
+dispute a funded or marked-done booking. The API locks the booking before
+inserting the dispute. An insert trigger changes the booking to `disputed`
+in the same transaction, using the existing party transition guard. Evidence
+is a JSON array of up to five strings. The `jeeker_app` role can also make
 updates that leave status, timestamps and deadlines unchanged. The API
 authorizes client confirmations, cancellations and admin dispute decisions,
 then uses `jeeker_system` to record the ledger entries and settlement status.

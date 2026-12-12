@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { ApiError, cancelBooking, confirmBooking, getBooking, getCancellationQuote, getMe, listBookings, markDone, resumeCheckout, submitBookingReview, uploadProofPhoto } from '@jeeker/api-client';
+import { ApiError, cancelBooking, confirmBooking, getBooking, getCancellationQuote, getMe, listBookings, markDone, raiseDispute, resumeCheckout, submitBookingReview, uploadDisputePhoto, uploadProofPhoto } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { act, type ReactNode } from 'react';
@@ -22,6 +22,8 @@ vi.mock('@jeeker/api-client', async (load) => {
     listBookings: vi.fn(),
     resumeCheckout: vi.fn(),
     markDone: vi.fn(),
+    raiseDispute: vi.fn(),
+    uploadDisputePhoto: vi.fn(),
     uploadProofPhoto: vi.fn(),
     submitBookingReview: vi.fn(),
   };
@@ -44,6 +46,7 @@ const booking: Booking = {
   marked_done_at: null,
   auto_release_at: null,
   proof_photos: [],
+  dispute: null,
   review: { mine: null, theirs: null, window_ends_at: null },
   job: { title: 'Set up chairs', starts_at: '2026-12-10T10:00:00Z', area: 'Cape Town', address: null },
   other_party: { id: 'worker-id', first_name: 'Lebo' },
@@ -305,6 +308,67 @@ test('S-11 refreshes at the local deadline instead of showing a paid booking as 
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('S-11 and C-09 offer a dispute to either party before release', async () => {
+  for (const candidate of [
+    { ...booking, status: 'marked_done' } as const,
+    { ...booking, role: 'worker', fee_cents: undefined, total_cents: undefined, status: 'funded' } as const,
+  ]) {
+    vi.mocked(getBooking).mockResolvedValue(candidate);
+    await render(<BookingDetailPage />, (container) => {
+      const action = [...container.querySelectorAll('a')].find((link) => link.textContent === 'Raise a dispute');
+      expect(action?.getAttribute('href')).toBe('/bookings/booking-id/dispute');
+    });
+  }
+});
+
+test('a disputed booking shows the decision window instead of the action', async () => {
+  vi.mocked(getBooking).mockResolvedValue({ ...booking, status: 'disputed' });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.textContent).toContain('Dispute open. Jeeker will decide within 5 working days.');
+    expect(container.textContent).not.toContain('Raise a dispute');
+  });
+});
+
+test('S-13 confirms the freeze and keeps the same dispute and photo on offline retry', async () => {
+  vi.mocked(getBooking).mockResolvedValue({ ...booking, status: 'funded' });
+  vi.mocked(uploadDisputePhoto).mockResolvedValue({ key: 'private-key' });
+  const reason = 'The delivered work differs from what we agreed.';
+  vi.mocked(raiseDispute)
+    .mockRejectedValueOnce(new ApiError(0, 'network_error', 'offline'))
+    .mockResolvedValueOnce({
+      id: 'dispute-id', booking_id: booking.id, created_at: '2026-12-12T10:00:00Z',
+      raised_by: 'client-id', reason, photos: ['private-key'], status: 'open',
+    });
+  const { default: RaiseDisputePage } = await import('./RaiseDispute');
+  await render(<RaiseDisputePage />, async (container) => {
+    const input = container.querySelector('textarea')!;
+    expect(input).toBeTruthy();
+    expect(container.textContent).toContain('0 / 1000');
+    const file = new File(['fixture'], 'evidence.png', { type: 'image/png' });
+    const photos = container.querySelector<HTMLInputElement>('input[type=file]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, reason);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      Object.defineProperty(photos, 'files', { value: [file], configurable: true });
+      photos.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(container.textContent).toContain(`${reason.length} / 1000`);
+    await choose(container, 'Review dispute');
+    expect(container.textContent).toContain('The payout will be frozen until Jeeker decides.');
+    expect(raiseDispute).not.toHaveBeenCalled();
+    await choose(container, 'Submit dispute');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain(en.errors.network_error);
+    await choose(container, 'Submit dispute');
+    expect(uploadDisputePhoto).toHaveBeenCalledTimes(1);
+    expect(raiseDispute).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(raiseDispute).mock.calls[0]?.slice(1)).toEqual([
+      booking.id, { reason, photos: ['private-key'] }, expect.any(String),
+    ]);
+    expect(vi.mocked(raiseDispute).mock.calls[1]?.[3]).toBe(vi.mocked(raiseDispute).mock.calls[0]?.[3]);
+    expect(container.textContent).toContain('Dispute open. Jeeker will decide within 5 working days.');
+  });
 });
 
 test.each([

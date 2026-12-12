@@ -75,7 +75,6 @@ apps/mobile/
 │   │   ├── index.tsx            W-07 and C-08
 │   │   ├── [id]/index.tsx       S-11
 │   │   ├── [id]/payment.tsx     C-07 payment waiting
-│   │   ├── [id]/review.tsx      S-14 leave and read reviews
 │   │   ├── [id]/done.tsx        W-08 and C-09
 │   │   ├── [id]/cancel.tsx      S-12
 │   │   ├── [id]/dispute.tsx     S-13
@@ -104,6 +103,7 @@ apps/mobile/
 │   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Bookings.tsx             Booking detail and role-filtered list
+│   ├── RaiseDispute.tsx         S-13 form, photo attachments and confirmation
 │   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
@@ -162,6 +162,7 @@ apps/web/
 │   ├── bookings/                S-11 to S-14, C-07, C-09, W-08
 │   │   ├── page.tsx             W-07 and C-08
 │   │   ├── [id]/page.tsx        S-11
+│   │   ├── [id]/dispute/page.tsx S-13
 │   │   ├── [id]/payment/page.tsx C-07 payment waiting
 │   │   └── [id]/cancel/page.tsx S-12 cancellation quote
 │   │   └── [id]/review/page.tsx  S-14 leave and read reviews
@@ -185,6 +186,7 @@ apps/web/
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Chats.test.tsx           Chat list and thread view tests
 │   ├── Bookings.tsx             Booking detail and role-filtered list
+│   ├── RaiseDispute.tsx         S-13 form, photo attachments and confirmation
 │   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
@@ -391,6 +393,7 @@ database/                        See docs/database-structure.md
 │   ├── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
 │   ├── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
 │   ├── 20261211071429_create_messages.sql  Chat rows, index and access policies
+│   └── 20261212100000_create_disputes.sql  Dispute rows, access and booking freeze
 │   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
@@ -398,6 +401,7 @@ database/                        See docs/database-structure.md
 │   ├── system_role.test.sql     Funding, currency and role access
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
+│   ├── disputes_access.test.sql  Party, system and insert policies, plus overdue release skip
 │   ├── booking_refunds.test.sql  Refund queue, cancellation grants and job guard
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── messages_access.test.sql  Chat participant, status and grant checks

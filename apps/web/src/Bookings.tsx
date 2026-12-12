@@ -4,7 +4,7 @@ import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, ne
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingPaymentTime, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
-  AUTO_RELEASE_HOURS, bookingGroup, bookingReviewState, formatJobStart, formatMoney, paymentWindowClosed,
+  AUTO_RELEASE_HOURS, bookingGroup, bookingReviewState, formatJobStart, formatMoney, isBookingDisputable, paymentWindowClosed,
   PAYOUT_SWEEP_SECONDS, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
@@ -228,6 +228,12 @@ function BookingDetail({ booking, token, onChange }: {
     <>
       <Title>{job.title ?? t.jobUnavailable}</Title>
       <Body>{t.statuses[paymentClosed ? 'cancelled' : status]}</Body>
+      {status === 'disputed' && <div role="status"><Body>{en.dispute.open}</Body></div>}
+      {isBookingDisputable(status) && (
+        <Link href={`/bookings/${booking.id}/dispute`} className="jk-btn" style={{
+          ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
+        }}>{en.dispute.title}</Link>
+      )}
       <time dateTime={job.starts_at} style={text(type.bodyLg)}>{formatJobStart(job.starts_at)}</time>
       {job.area && <Body>{job.area}</Body>}
       {other_party.first_name && <Body>{`${t[role === 'client' ? 'worker' : 'client']}: ${other_party.first_name}`}</Body>}
@@ -412,8 +418,8 @@ function BookingRead({ token, id, reviewing = false }: {
   // Poll until my review is published, including after the deadline while the hourly sweep catches up.
   const refreshReview = reviewing && !!displayed?.review?.mine && !displayed.review.mine.visible
     && !displayed.review.theirs;
-  const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending'
-    || displayed?.status === 'awaiting_payment';
+  const refreshPayout = displayed && (isBookingDisputable(displayed.status) || displayed.payout_status === 'pending'
+    || displayed.status === 'awaiting_payment');
   useEffect(() => {
     if (!id || !token || (!refreshPayout && !refreshReview)) return;
     let active = true;
@@ -421,7 +427,7 @@ function BookingRead({ token, id, reviewing = false }: {
       void getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id).then((booking) => {
         if (!active) return;
         setResult((current) => current && 'booking' in current && (
-          current.booking.status === 'marked_done' || current.booking.payout_status === 'pending'
+          isBookingDisputable(current.booking.status) || current.booking.payout_status === 'pending'
           || current.booking.status === 'awaiting_payment'
           || (refreshReview && booking.review?.mine && !current.booking.review?.theirs)
         ) ? { booking } : current);
