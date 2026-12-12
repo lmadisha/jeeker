@@ -10,6 +10,7 @@ import type { UserAccount } from '../accounts/user.repository';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { InMemoryAdminCategoryRepository } from '../admin-categories/category.repository.fake';
 import { InMemoryAdminJobRepository } from '../admin-jobs/job-review.repository.fake';
+import { InMemoryAdminUserRepository } from '../admin-users/user-admin.repository.fake';
 import { InMemoryAdminReportRepository } from '../admin-reports/report-review.repository.fake';
 import { InMemoryAdminVerificationRepository } from '../admin-verifications/verification.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
@@ -109,6 +110,7 @@ async function fixture() {
     certificates,
   );
   const adminJobs = new InMemoryAdminJobRepository(jobs, users, notifications);
+  const adminUsers = new InMemoryAdminUserRepository(users);
   const adminCategories = new InMemoryAdminCategoryRepository(users, [{ ...category }], [{ ...requirement }]);
   const reports = new InMemoryReportRepository(users, jobs);
   const filed = await reports.create(ids.client, {
@@ -120,7 +122,7 @@ async function fixture() {
   const adminReports = new InMemoryAdminReportRepository(reports, users, jobs);
   const money: FakeMoneyRow[] = [];
   const audit = new InMemoryAdminAuditRepository(users, {
-    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminReports.audit, ...adminCategories.audit],
+    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminReports.audit, ...adminCategories.audit, ...adminUsers.audit],
     money: () => money,
   });
   const server = createApiServer({
@@ -137,6 +139,7 @@ async function fixture() {
     reports,
     adminReports,
     adminAudit: audit,
+    adminUsers,
   }).listen(0, '127.0.0.1');
   servers.push(server);
   await once(server, 'listening');
@@ -307,6 +310,8 @@ test('every admin write route leaves exactly one audit row, and only a super adm
       'd',
     ),
   );
+  expect(await rows()).toHaveLength(5);
+  await step(send('POST', `/v1/admin/users/${ids.client}/suspend`, ids.moderator, { suspend: true, reason: 'Spam' }, 'i'));
   const body = { name: 'Painting', needsReview: false, isActive: true };
   await step(send('POST', '/v1/admin/categories', ids.super, body, 'e').then((r) => (r.status === 201 ? new Response() : r)));
   const { id: paintingId } = (await json(await get('/v1/admin/categories'))).categories.find(
@@ -327,6 +332,7 @@ test('every admin write route leaves exactly one audit row, and only a super adm
     'category_requirement.create',
     'category.update',
     'category.create',
+    'user.suspend',
     'admin_level.set',
     'report.dismiss',
     'job.release',
@@ -379,6 +385,7 @@ test('the walk covers every admin write route', () => {
     'admin-categories': 1,
     'admin-jobs': 1,
     'admin-overview': 0,
+    'admin-users': 1,
     'admin-reports': 1,
     'admin-verifications': 1,
   });

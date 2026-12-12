@@ -28,6 +28,8 @@ import { InMemoryAdminJobRepository } from './admin-jobs/job-review.repository.f
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
 import { InMemoryAdminAuditRepository } from './admin-audit/audit.repository.fake';
 import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
+import { InMemoryAdminUserRepository } from './admin-users/user-admin.repository.fake';
+import { PostgresAdminUserRepository } from './admin-users/user-admin.repository.postgres';
 import { InMemoryAdminCategoryRepository } from './admin-categories/category.repository.fake';
 import { PostgresAdminCategoryRepository } from './admin-categories/category.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
@@ -110,6 +112,7 @@ const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mo
 const fakeIdDocuments = new InMemoryIdDocumentRepository();
 const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications, fakeCertificates);
 const fakeAdminJobs = new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications);
+const fakeAdminUsers = new InMemoryAdminUserRepository(fakeUsers, { '+27000000003': { phone: '+27000000003', surname: 'Admin' } });
 const fakeAdminCategories = new InMemoryAdminCategoryRepository(fakeUsers, fakeCategories, fakeCertificateRequirements);
 const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
 const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUsers, fakeJobs);
@@ -129,9 +132,10 @@ const api = createApiHandler({
   adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : fakeAdminJobs,
   adminReports: db ? new PostgresAdminReportRepository(db) : fakeAdminReports,
   adminAudit: db ? new PostgresAdminAuditRepository(db) : new InMemoryAdminAuditRepository(fakeUsers, {
-    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminReports.audit, ...fakeAdminCategories.audit],
+    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminReports.audit, ...fakeAdminCategories.audit, ...fakeAdminUsers.audit],
   }),
   adminCategories: db ? new PostgresAdminCategoryRepository(db) : fakeAdminCategories,
+  adminUsers: db ? new PostgresAdminUserRepository(db) : fakeAdminUsers,
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   certificates: db ? new PostgresCertificateRepository(db) : fakeCertificates,

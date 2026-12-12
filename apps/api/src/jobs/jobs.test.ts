@@ -597,7 +597,9 @@ test('FR-10 denies workers, unverified clients and suspended clients before look
   for (const token of ['worker', 'unverified', 'suspended']) {
     const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token }, env);
     expect(result.status).toBe(403);
-    expect(result.body.error).toMatchObject({ code: token === 'unverified' ? 'id_not_verified' : 'permission_denied', details: { permission: 'applicants.review', level_required: 2 } });
+    expect(result.body.error).toMatchObject(token === 'suspended'
+      ? { code: 'account_suspended' }
+      : { code: token === 'unverified' ? 'id_not_verified' : 'permission_denied', details: { permission: 'applicants.review', level_required: 2 } });
   }
   expect(findOwn).not.toHaveBeenCalled();
 });

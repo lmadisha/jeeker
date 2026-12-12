@@ -47,7 +47,7 @@ test.each(['support', 'moderator', 'finance', 'super_admin'])('returns counts fo
 test.each([
   [undefined, 401, 'unauthenticated'],
   ['client', 403, 'forbidden'],
-  ['suspended', 403, 'forbidden'],
+  ['suspended', 403, 'account_suspended'],
 ] as const)('denies %s before loading any counts', async (token, status, code) => {
   const { response, countQueues } = await overview(token);
   expect(response.status).toBe(status);

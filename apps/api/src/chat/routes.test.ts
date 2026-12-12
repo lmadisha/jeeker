@@ -99,7 +99,7 @@ test('only chat parties exchange and page messages, with private, idempotent wri
     });
     expect(await call(thread, 'client', 'Again', 'closed')).toMatchObject({ status: 409, json: { error: { code: 'thread_closed' } } });
     (await users.findById('worker'))!.suspended = true;
-    expect((await call(thread, 'worker')).status).toBe(404);
+    expect((await call(thread, 'worker')).status).toBe(403);
   } finally {
     server.close();
   }

@@ -286,6 +286,30 @@ $$;
 
 
 --
+-- Name: admin_user_history(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_user_history(p_target uuid) RETURNS TABLE(jobs_posted bigint, bookings_as_client bigint, bookings_as_worker bigint, completed_bookings bigint, open_disputes bigint, reports_against bigint, has_payout_account boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select
+    (select count(*) from public.jobs where client_id = p_target),
+    (select count(*) from public.bookings where client_id = p_target),
+    (select count(*) from public.bookings where worker_id = p_target),
+    (select count(*) from public.bookings
+      where status = 'completed' and p_target in (client_id, worker_id)),
+    (select count(*) from public.disputes d join public.bookings b on b.id = d.booking_id
+      where d.status = 'open' and p_target in (b.client_id, b.worker_id)),
+    (select count(*) from public.reports where target_user_id = p_target),
+    coalesce((select payout_recipient is not null from public.users where id = p_target), false)
+  where exists (
+    select 1 from public.current_api_actor() a where a.is_active and a.admin_level is not null
+  )
+$$;
+
+
+--
 -- Name: booking_auto_release_hours(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1108,9 +1132,9 @@ begin
       raise exception 'account edits cannot change protected fields' using errcode = '42501';
     end if;
   else
-    -- Moderators can verify and suspend. Super admins can also assign admin levels.
-    if (to_jsonb(new) - array['id_verified', 'suspended_at', 'admin_level'])
-         is distinct from (to_jsonb(old) - array['id_verified', 'suspended_at', 'admin_level'])
+    -- Moderators can verify. Suspension only goes through public.set_user_suspended(). Super admins can also assign admin levels.
+    if (to_jsonb(new) - array['id_verified', 'admin_level'])
+         is distinct from (to_jsonb(old) - array['id_verified', 'admin_level'])
       or (actor.admin_level <> 'super_admin' and new.admin_level is distinct from old.admin_level) then
       raise exception 'admin account updates are limited to assigned actions' using errcode = '42501';
     end if;
@@ -1606,6 +1630,58 @@ begin
     ));
   end if;
   return new;
+end
+$$;
+
+
+--
+-- Name: set_user_suspended(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_user_suspended(p_target uuid, p_suspend boolean, p_reason text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+  person record;
+  current_actor record;
+  note text := nullif(btrim(p_reason), '');
+begin
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('moderator', 'super_admin'), false) then
+    raise exception 'Only a moderator or super admin can suspend accounts' using errcode = '42501';
+  end if;
+  if actor.actor_id = p_target then
+    raise exception 'You cannot suspend or restore your own account' using errcode = 'JK001';
+  end if;
+  if p_suspend is null or char_length(note) > 500 then
+    raise exception 'Invalid suspension request' using errcode = '22023';
+  end if;
+  -- Lock both rows in id order, then re-read the actor: it may have been demoted or suspended
+  -- while this call waited.
+  perform 1 from public.users where id in (actor.actor_id, p_target) order by id for update;
+  select admin_level, suspended_at into current_actor from public.users where id = actor.actor_id;
+  if not coalesce(current_actor.admin_level in ('moderator', 'super_admin'), false)
+     or current_actor.suspended_at is not null then
+    raise exception 'Only a moderator or super admin can suspend accounts' using errcode = '42501';
+  end if;
+  select id, admin_level, suspended_at into person from public.users where id = p_target;
+  if not found then
+    raise exception 'No such user' using errcode = 'P0002';
+  end if;
+  if person.admin_level is not null and current_actor.admin_level <> 'super_admin' then
+    raise exception 'Only a super admin can suspend or restore a staff account' using errcode = 'JK003';
+  end if;
+  if (person.suspended_at is not null) = p_suspend then
+    return;
+  end if;
+  update public.users
+     set suspended_at = case when p_suspend then statement_timestamp() end
+   where id = p_target;
+  insert into public.audit_log (actor_id, action, target_type, target_id, details)
+  values (actor.actor_id, case when p_suspend then 'user.suspend' else 'user.restore' end, 'user', p_target,
+          case when note is null then '{}'::jsonb else jsonb_build_object('reason', note) end);
 end
 $$;
 
@@ -4099,4 +4175,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212190000'),
     ('20261212191000'),
     ('20261212200000'),
+    ('20261212201000'),
     ('20261212202000');

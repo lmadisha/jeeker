@@ -54,6 +54,11 @@ export const CATEGORY_NAME_MIN_LENGTH = 2;
 export const CATEGORY_NAME_MAX_LENGTH = 60;
 export const REQUIREMENT_NAME_MAX_LENGTH = 80;
 
+/** A-07 user search: shortest name prefix, most rows, longest suspension reason. */
+export const USER_SEARCH_MIN_CHARS = 2;
+export const USER_SEARCH_LIMIT = 20;
+export const SUSPEND_REASON_MAX_LENGTH = 500;
+
 export const OFFERING_PHOTO_MAX_BYTES = PROFILE_PHOTO_MAX_BYTES;
 export const OFFERING_CLIP_MAX_BYTES = 12 * 1024 * 1024;
 export const OFFERING_MEDIA_MAX_ITEMS = 8;

@@ -21,6 +21,8 @@ import type { AdminReportRepository } from './admin-reports/report-review.reposi
 import { createAdminReportRoute } from './admin-reports/routes';
 import type { AdminAuditRepository } from './admin-audit/audit.repository';
 import { createAdminAuditRoute } from './admin-audit/routes';
+import type { AdminUserRepository } from './admin-users/user-admin.repository';
+import { createAdminUserRoute } from './admin-users/routes';
 import type { AdminCategoryRepository } from './admin-categories/category.repository';
 import { createAdminCategoryRoute } from './admin-categories/routes';
 import { sendError } from './http';
@@ -174,6 +176,7 @@ export interface ApiServerOptions {
   adminJobs?: AdminJobRepository;
   adminReports?: AdminReportRepository;
   adminAudit?: AdminAuditRepository;
+  adminUsers?: AdminUserRepository;
   adminCategories?: AdminCategoryRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
@@ -228,6 +231,7 @@ export function createApiHandler({
   adminJobs,
   adminReports,
   adminAudit,
+  adminUsers,
   adminCategories,
   allowedOrigin,
   appReturnUrl,
@@ -270,6 +274,7 @@ export function createApiHandler({
   const adminJobRoute = createAdminJobRoute(service, adminJobs);
   const adminReportRoute = createAdminReportRoute(service, adminReports);
   const adminAuditRoute = createAdminAuditRoute(service, adminAudit);
+  const adminUserRoute = createAdminUserRoute(service, adminUsers);
   const adminCategoryRoute = createAdminCategoryRoute(service, adminCategories);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
@@ -345,6 +350,13 @@ export function createApiHandler({
     if (path && /^\/v1\/admin\/(audit-log|staff|users\/[^/]+\/admin-level)$/.test(path)) {
       void adminAuditRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the audit request.');
+      });
+      return;
+    }
+
+    if (path && /^\/v1\/admin\/users(\/[^/]+(\/suspend)?)?$/.test(path)) {
+      void adminUserRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the user request.');
       });
       return;
     }

@@ -347,6 +347,7 @@ apps/api/
 │   ├── admin-reports/           Staff open-reports queue and decision (routes, report-review.repository*.ts, tests)
 │   ├── admin-categories/        Super admin categories and requirements (routes, category.repository*.ts, tests)
 │   ├── admin-audit/             Super admin audit log, staff list and admin levels (routes, audit.repository*.ts, tests)
+│   ├── admin-users/             Staff user search, detail and suspend (routes, user-admin.repository*.ts, tests)
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
@@ -397,6 +398,8 @@ apps/admin/
     ├── main.tsx                 Mounts the console and sets the theme tokens
     ├── AdminApp.tsx             A-01 staff sign-in and A-02 overview
     ├── AdminApp.test.tsx        Staff access, session and queue states
+    ├── Users.tsx                A-07 user search, detail and suspend or restore
+    ├── Users.test.tsx           Search, history, suspend, restore and who sees the buttons
     └── admin.css                Shared console layout and controls
 ```
 
