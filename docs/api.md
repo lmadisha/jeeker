@@ -915,6 +915,16 @@ All three routes return `Cache-Control: no-store`, call `can()` first and answer
 - `GET /v1/admin/staff` (`admin.levels.assign`) returns `{ "staff": [{ "id", "firstName", "level" }] }` for every user with an admin level.
 - `PUT /v1/admin/users/{id}/admin-level` (`admin.levels.assign`) takes `{ "level": "support" | "moderator" | "finance" | "super_admin" | null }` (`null` removes access) and requires an `Idempotency-Key`. It returns `{ "user": { "id", "level" } }`. `404 not_found` for an unknown id, `409 not_staff_account` for a client or worker, `403 forbidden` for the caller's own row. The level change and its `admin_level.set` audit row (`details` `{ "from", "to" }`) happen in one transaction in `public.set_admin_level()`; setting the level a user already has changes and records nothing.
 
+### Admin categories (FR-23, #119)
+
+All five routes return `Cache-Control: no-store`, call `can(me, 'admin.categories.manage', {})` first (super admin only, `403 forbidden` for everyone else) and require an `Idempotency-Key` on writes (`422 validation_failed` with `field: "idempotency_key"` without one). Categories and requirements are never deleted: set `isActive` to false and the category leaves Post a job and Add a category (`GET /v1/categories`, now also `Cache-Control: no-store`), and a requirement stops being asked for. Per-area categories are out of scope.
+
+- `GET /v1/admin/categories` returns `{ "categories": [{ "id", "name", "needsReview", "isActive", "requirements": [{ "id", "name", "isActive" }] }] }`: every category, active or not, by name, with every requirement, by name.
+- `POST /v1/admin/categories` and `PUT /v1/admin/categories/{id}` take `{ "name", "needsReview", "isActive" }` (all required, no other keys; the name is trimmed to 2 to 60 characters) and return `201` or `200` with `{ "category": { "id", "name", "needsReview", "isActive" } }`. `409 name_taken` when another category has the name, ignoring capitals. `404 not_found` for an unknown id.
+- `POST /v1/admin/categories/{id}/requirements` and `PUT /v1/admin/categories/{id}/requirements/{requirementId}` take `{ "name", "isActive" }` (name 2 to 80 characters) and return `201` or `200` with `{ "requirement": { "id", "name", "isActive" } }`. `404 not_found` for an unknown category, or a requirement that belongs to another category.
+
+Each write runs in one `security definer` function (`public.save_category`, `public.save_category_requirement`) that checks the caller is an active super admin, locks the row, and writes the audit row in the same transaction. The actions are `category.create`, `category.update`, `category_requirement.create` and `category_requirement.update`, with `details` `{ "to": {...} }` on create and `{ "from": {...}, "to": {...} }` of only the changed fields on update. A save that changes nothing records nothing.
+
 ### Payment webhook
 
 `POST /v1/webhooks/payments` authenticates the provider by verifying the signature
@@ -962,6 +972,10 @@ These endpoints let users see and update their own account and let admins manage
 | `POST /v1/admin/reports/{id}/decision` | Moderator                                                  | Acts on a report or dismisses it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | FR-20         |
 | `GET /v1/admin/audit-log`              | Super admin                                                | Returns admin actions and money movements in order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | NFR-08        |
 | `GET /v1/admin/staff` | Super admin | Lists the users who have an admin level | FR-23 |
+| `GET /v1/admin/categories` | Super admin | Lists every category with its requirements | FR-23 |
+| `POST /v1/admin/categories` | Super admin | Creates a category | FR-23 |
+| `POST /v1/admin/categories/{id}/requirements` | Super admin | Adds a requirement to a category | FR-23 |
+| `PUT /v1/admin/categories/{id}/requirements/{requirementId}` | Super admin | Edits or deactivates a requirement | FR-23 |
 
 **What a verified user who is both client and worker gets back.** The permission list is shortened here.
 
@@ -1126,6 +1140,10 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/reports/{id}/decision`       | Admin                                                                | Moderator        | `admin.reports.decide`                                                                                                                |
 | `GET /v1/admin/audit-log`                    | Admin                                                                | Super admin      | `admin.audit.view`                                                                                                                    |
 | `GET /v1/admin/staff` | Admin | Super admin | `admin.levels.assign` |
+| `GET /v1/admin/categories` | Admin | Super admin | `admin.categories.manage` |
+| `POST /v1/admin/categories` | Admin | Super admin | `admin.categories.manage` |
+| `POST /v1/admin/categories/{id}/requirements` | Admin | Super admin | `admin.categories.manage` |
+| `PUT /v1/admin/categories/{id}/requirements/{requirementId}` | Admin | Super admin | `admin.categories.manage` |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                                                                | Moderator        | `admin.verifications.decide`                                                                                                          |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
 | `GET /v1/admin/jobs/in-review` | Admin | Moderator | `admin.jobs.decide` |

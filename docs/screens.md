@@ -111,7 +111,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-05 | Disputes       | Each dispute with evidence and its money trail, and a decision to release, refund or split | FR-18         |
 | A-06 | Reports        | Reports about users and jobs, with action and dismiss                                            | FR-20         |
 | A-07 | Users          | Search for a user, see their history, suspend or restore the account                             | FR-23         |
-| A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |
+| A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23 Built (#119): super admin only, from the overview. A list of every category, active or not, with Add a category, an edit form (name, checked by staff, shown in Post a job and Add a category) and, per category, its requirements to add, rename, stop requiring or require again. Nothing is deleted. Per-area categories are out of scope | FR-23         |
 | A-09 | Audit log      | Every admin action and money movement, in order. Built (#120): super admin only, from the overview. The log loads 50 at a time with a type filter, above a Staff list to grant, change or remove an admin level or add staff by user ID | NFR-08        |
 
 A-01 uses the same phone and one-time PIN endpoints as S-02 and S-03.

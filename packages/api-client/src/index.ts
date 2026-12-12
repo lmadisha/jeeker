@@ -1,9 +1,14 @@
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
+  AdminCategoriesResponse,
+  AdminCategoryRequest,
+  AdminCategoryResponse,
   AdminLevelRequest,
   AdminLevelResponse,
   AdminOverviewResponse,
+  AdminRequirementRequest,
+  AdminRequirementResponse,
   AuditLogResponse,
   StaffResponse,
   JobDecisionRequest,
@@ -228,6 +233,33 @@ export async function setAdminLevel(
 ): Promise<AdminLevelResponse> {
   return call(
     options, 'PUT', `/v1/admin/users/${encodeURIComponent(userId)}/admin-level`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+/** A-08: every category, active or not, with its requirements. */
+export async function listAdminCategories(options: ClientOptions): Promise<AdminCategoriesResponse> {
+  return call(options, 'GET', '/v1/admin/categories', await staffHeaders(options));
+}
+
+/** Creates when `id` is null, else updates. Retry the same save with the same key. */
+export async function saveAdminCategory(
+  options: ClientOptions, id: string | null, input: AdminCategoryRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<AdminCategoryResponse> {
+  return call(
+    options, id ? 'PUT' : 'POST', `/v1/admin/categories${id ? `/${encodeURIComponent(id)}` : ''}`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+/** Creates when `id` is null, else updates. Deactivate a requirement with isActive false. */
+export async function saveAdminRequirement(
+  options: ClientOptions, categoryId: string, id: string | null, input: AdminRequirementRequest,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<AdminRequirementResponse> {
+  return call(
+    options, id ? 'PUT' : 'POST',
+    `/v1/admin/categories/${encodeURIComponent(categoryId)}/requirements${id ? `/${encodeURIComponent(id)}` : ''}`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }
