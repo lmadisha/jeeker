@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
 const t = en.applicants;
@@ -162,8 +163,8 @@ export function ApplicantsView({
       )}
       {typeof result === 'string' && (
         <>
-          <ErrorText>{result === 'permission_denied' ? t.notAllowed : errorText(result)}</ErrorText>
-          {onRetry && result !== 'permission_denied' && (
+          {result === 'id_not_verified' ? <NotVerified /> : <ErrorText>{result === 'permission_denied' ? t.notAllowed : errorText(result)}</ErrorText>}
+          {onRetry && result !== 'permission_denied' && result !== 'id_not_verified' && (
             <Button label={t.retry} onClick={onRetry} />
           )}
         </>

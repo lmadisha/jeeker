@@ -227,7 +227,7 @@ What web and mobile share, and what they do not:
 | All user-facing text            | Offline queue (mobile only) |
 
 S-06 lives in each app's `src/VerifyId.tsx`, with routes at `apps/web/app/verify-id/page.tsx`
-and `apps/mobile/app/verify-id.tsx`. Web behavior is covered by `apps/web/src/VerifyId.test.tsx`.
+and `apps/mobile/app/verify-id.tsx`. Web behavior is covered by `apps/web/src/VerifyId.test.tsx`. `src/NotVerified.tsx` in each app is the "Not allowed yet" state shown for `id_not_verified`.
 Each app's `src/PrivateImageUpload.tsx` shares photo selection, resizing and retries between S-06 and the W-12 `src/Certificates.tsx`.
 Web W-12 behavior is covered by `apps/web/src/Certificates.test.tsx`. The ID and certificate route tests share `apps/api/src/id-documents/private-upload.test-helper.ts`.
 The server's `apps/api/src/id-documents/` contains `routes.ts`, `routes.test.ts`,

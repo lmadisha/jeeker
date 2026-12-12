@@ -1092,7 +1092,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `unauthenticated`              | 401      | The token is missing or expired                                                                                                    |
 | `forbidden`                    | 403      | The job, application or booking belongs to someone else                                                                            |
-| `id_not_verified`              | 403      | The user has not passed the ID check that the action needs                                                                         |
+| `id_not_verified`              | 403      | The caller is at level 1 and would be allowed once ID verified. `details` carry `permission` and `level_required`. The app shows "Not allowed yet" and links to S-06 |
 | `blocked`                      | 409      | One of the two users has blocked the other                                                                                         |
 | `account_suspended`            | 403      | The account is suspended                                                                                                           |
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
@@ -1118,6 +1118,8 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or the webhook is missing its provider or system database (503)                                    |
 | `rate_limited`                 | 429      | Too many requests. The response says when to try again                                                                             |
 | permission_denied              | 403      | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
+
+Every refused `can()` goes through `sendDenied` in `apps/api/src/http.ts`. It answers `id_not_verified` when `denialReason` in `packages/shared` finds the user would pass at level 2, and `permission_denied` otherwise. A level-1 user opening a chat thread gets `id_not_verified` too, not `not_found`.
 
 A failed card payment is not an API error. The provider's page shows it, and the booking lapses when its payment window ends.
 

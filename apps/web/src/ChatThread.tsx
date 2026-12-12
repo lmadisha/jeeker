@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiBaseUrl } from './config';
 import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
@@ -45,8 +46,8 @@ export function ChatThreadView({ me, otherId, messages, writable, pending, error
       {otherId && <ReportLink targetType="user" targetId={otherId} />}
       {!messages && !error && <div role="status"><Body>{t.loading}</Body></div>}
       {error && <>
-        <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>
-        {onRetry && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
+        {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>}
+        {onRetry && error !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
       </>}
       {messages?.length === 0 && !pending && <Body>{t.emptyThread}</Body>}
       {(!!messages?.length || pending) && (

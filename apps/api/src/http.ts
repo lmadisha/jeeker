@@ -1,6 +1,8 @@
 import { Buffer } from 'node:buffer';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+import { denialReason, type Permission, type PermissionUser } from '@jeeker/shared';
+
 export function sendError(
   response: ServerResponse,
   status: number,
@@ -10,6 +12,17 @@ export function sendError(
 ) {
   response.writeHead(status, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify({ error: { code, message, ...(details && { details }) } }));
+}
+
+/** The one place a refused can() becomes a 403: `id_not_verified` when ID verification is what is missing. */
+export function sendDenied(
+  response: ServerResponse,
+  user: PermissionUser,
+  message: string,
+  details: { permission: Permission; level_required?: number },
+) {
+  const record = { ownerId: user.id, partyIds: [user.id] };
+  sendError(response, 403, denialReason(user, details.permission, record), message, details);
 }
 
 export function sendJson(response: ServerResponse, status: number, body: unknown) {

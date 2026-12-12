@@ -7,6 +7,7 @@ import {
   ADMIN_PERMISSIONS,
   ADMIN_LEVELS,
   can,
+  denialReason,
   getLevel,
   isPermitted,
   permissionsFor,
@@ -228,5 +229,35 @@ describe('user with no type yet', () => {
   });
   test('the permissions list offers roles.switch to match can()', () => {
     expect(permissionsFor(fresh)['roles.switch']).toBe('own');
+  });
+});
+
+describe('denialReason', () => {
+  const rec = { ownerId: me, partyIds: [me] };
+  const appPermissions = Object.keys(APP_MATRIX) as AppPermission[];
+
+  test('is id_not_verified exactly when level 2 of the same type would be allowed', () => {
+    for (const type of ['client', 'worker'] as const) {
+      for (const permission of appPermissions) {
+        const l1 = user({ types: [type] });
+        const l2 = user({ types: [type], idVerified: true });
+        const expected = !can(l1, permission, rec) && can(l2, permission, rec) ? 'id_not_verified' : 'permission_denied';
+        expect(denialReason(l1, permission, rec), `${type} ${permission}`).toBe(expected);
+      }
+    }
+  });
+
+  test('covers the transacting permissions', () => {
+    const client = user();
+    expect(denialReason(client, 'jobs.post', rec)).toBe('id_not_verified');
+    expect(denialReason(client, 'bookings.hire', rec)).toBe('id_not_verified');
+    expect(denialReason(user({ types: ['worker'] }), 'applications.create', rec)).toBe('id_not_verified');
+    expect(denialReason(client, 'chat.use', rec)).toBe('id_not_verified');
+  });
+
+  test('verified, suspended and admin refusals stay permission_denied', () => {
+    expect(denialReason(user({ idVerified: true }), 'admin.cases.view', rec)).toBe('permission_denied');
+    expect(denialReason(user({ suspended: true }), 'jobs.post', rec)).toBe('permission_denied');
+    expect(denialReason(user({ types: ['worker'] }), 'jobs.post', rec)).toBe('permission_denied');
   });
 });

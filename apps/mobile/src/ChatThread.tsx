@@ -9,6 +9,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { apiBaseUrl } from './config';
 import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
@@ -55,8 +56,8 @@ function Thread({ applicationId, token }: { applicationId: string; token: string
         {otherId && <ReportLink targetType="user" targetId={otherId} />}
         {!messages && !error && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
         {error && <>
-          <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>
-          {token && <Button quiet label={en.postJob.retry} onPress={() => setAttempt((n) => n + 1)} />}
+          {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>}
+          {token && error !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onPress={() => setAttempt((n) => n + 1)} />}
         </>}
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[2] }}
           onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
