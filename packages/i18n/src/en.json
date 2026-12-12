@@ -423,6 +423,11 @@
     "signOutFailed": "Could not remove this phone from notifications. Try signing out again.",
     "back": "Back"
   },
+  "notVerified": {
+    "title": "Not allowed yet",
+    "body": "Verify your ID to do this",
+    "action": "Verify your ID"
+  },
   "errors": {
     "already_reviewed": "You already reviewed this booking.",
     "not_reviewable": "This booking is no longer open for reviews.",
@@ -439,6 +444,7 @@
     "network_error": "You look offline. Check your connection and try again.",
     "unknown": "Something went wrong. Try again.",
     "permission_denied": "Your account may not do this yet.",
+    "id_not_verified": "Verify your ID to do this.",
     "forbidden": "You do not have access to this application.",
     "bookings_unavailable": "Hiring is temporarily unavailable. Try again later.",
     "unauthenticated": "Sign in to continue.",
@@ -491,7 +497,7 @@
     "offeringRate": "Rate: {rate}",
     "offeringJobsCompleted": "Jobs completed: {count}",
     "offeringRating": "Rating: {rating}",
-    "applyNotAllowed": "Verify your ID to apply for jobs.",
+    "applyNotAllowed": "Only workers can apply for jobs.",
     "backToJob": "Back to job details",
     "notOpen": "This job is no longer open",
     "workersNeeded": "Workers needed: {count}",
@@ -563,7 +569,7 @@
       "hired": "Hired",
       "rejected": "Rejected"
     },
-    "notAllowed": "Only verified clients can review applicants. Verify your ID to continue.",
+    "notAllowed": "Only clients can review applicants.",
     "retry": "Try again",
     "back": "Back to job details"
   },
@@ -795,7 +801,7 @@
     "offeringRate": "Rate: {rate}",
     "offeringJobsCompleted": "Jobs completed: {count}",
     "offeringRating": "Rating: {rating}",
-    "applyNotAllowed": "Verify your ID to apply for jobs.",
+    "applyNotAllowed": "Only workers can apply for jobs.",
     "backToJob": "Back to job details",
     "empty": "No jobs yet.",
     "home": "Back to home",
@@ -888,7 +894,7 @@
       "price_cents": "Enter a price above zero, such as 250 or 250.50.",
       "workers_needed": "Enter how many workers you need, at least 1."
     },
-    "notAllowed": "Only verified clients can post jobs. Verify your ID to continue.",
+    "notAllowed": "Only clients can post jobs.",
     "offline": "You are offline. Check your connection and try again.",
     "failed": "We could not post your job. Try again.",
     "loadFailed": "We could not load the categories. Try again."

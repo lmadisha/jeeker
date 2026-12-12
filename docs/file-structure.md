@@ -225,7 +225,7 @@ What web and mobile share, and what they do not:
 | All user-facing text            | Offline queue (mobile only) |
 
 S-06 lives in each app's `src/VerifyId.tsx`, with routes at `apps/web/app/verify-id/page.tsx`
-and `apps/mobile/app/verify-id.tsx`. Web behavior is covered by `apps/web/src/VerifyId.test.tsx`.
+and `apps/mobile/app/verify-id.tsx`. Web behavior is covered by `apps/web/src/VerifyId.test.tsx`. `src/NotVerified.tsx` in each app is the "Not allowed yet" state shown for `id_not_verified`.
 The server's `apps/api/src/id-documents/` contains `routes.ts`, `routes.test.ts`,
 `id-document.repository.ts`, `id-document.repository.fake.ts`, `id-document.repository.postgres.ts`
 and `id-document.repository.integration.test.ts`. The migration is

@@ -97,6 +97,24 @@ export function can(
   return scope === 'yes' || involves(user, record);
 }
 
+export type DenialReason = 'id_not_verified' | 'permission_denied';
+
+/**
+ * Why a refused `can()` was refused. `id_not_verified` when the same user would pass once ID verified
+ * (level 2), so the app can send them to S-06. Everything else is `permission_denied`.
+ */
+export function denialReason(
+  user: PermissionUser,
+  permission: Permission,
+  record?: PermissionRecord,
+  access: 'read' | 'write' | 'remove_device' = 'write',
+): DenialReason {
+  if (user.idVerified || user.suspended || can(user, permission, record, access)) return 'permission_denied';
+  return can({ ...user, idVerified: true, hasPayoutAccount: false }, permission, record, access)
+    ? 'id_not_verified'
+    : 'permission_denied';
+}
+
 /** Every permission with the scope the caller holds, as returned by GET /v1/me. */
 export function permissionsFor(user: PermissionUser): Record<Permission, Scope> {
   const out = {} as Record<Permission, Scope>;

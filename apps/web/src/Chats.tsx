@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
@@ -25,8 +26,8 @@ export function ChatsView({ threads, error, onRetry }: {
       <Title>{t.messages}</Title>
       {!threads && !error && <div role="status"><Body>{t.loading}</Body></div>}
       {error && <>
-        <ErrorText>{errorText(error)}</ErrorText>
-        {onRetry && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
+        {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{errorText(error)}</ErrorText>}
+        {onRetry && error !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
       </>}
       {threads?.length === 0 && <Body>{t.emptyList}</Body>}
       {!!threads?.length && <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
@@ -81,7 +82,7 @@ function ChatList({ token }: { token: string | null | undefined }) {
       } catch (error) {
         if (!active()) return;
         const code = error instanceof ApiError ? error.code : 'unknown';
-        if (['unauthenticated', 'permission_denied'].includes(code)) setThreads(undefined);
+        if (['unauthenticated', 'permission_denied', 'id_not_verified'].includes(code)) setThreads(undefined);
         setError(code);
       }
     }, CHAT_LIST_POLL_SECONDS);

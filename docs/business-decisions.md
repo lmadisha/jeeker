@@ -566,3 +566,11 @@ need no font downloads. Issue #51.
 **Why:** FR-02 requires an age check at sign-up, and the founder chose 18 as the working answer.
 **Cost:** until a storage provider is chosen nobody can add a photo, and the real database must later allow details to arrive after the account exists. **Saved:** no one under 18 is registered, and the age can be changed without rebuilding screens.
 **Open:** 18 is provisional until issue #57 confirms it (legal review). Whether the age needs a guardian route for workers under 18 is not decided.
+
+## 2026-12-12 — ID verification before any transaction
+
+**Had:** the ID gate was an open question, with S-06 built but nothing forcing anyone through it.
+**Have:** until a new user's ID is verified they can browse but cannot post a job, apply, review applicants, hire, chat, hold bookings, dispute, review or cancel. Wherever they try, they see "Not allowed yet" and a button to Verify your ID.
+**Why:** the permission matrix already treats verification as the line between browsing and transacting, and FR-02 wants it before money moves.
+**Cost:** every new user waits for an ID review before their first job or application, which may slow sign-up. **Saved:** unverified people cannot reach or pay each other.
+**Open:** how quickly ID reviews are done, since they now block all activity.

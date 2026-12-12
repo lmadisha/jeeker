@@ -30,3 +30,11 @@ test('thread renders plain text, an empty disabled composer and a read-only bann
   expect(render(false)).toContain('This conversation is read-only');
   expect(render(false)).not.toContain('<textarea');
 });
+
+test('FR-02 shows Not allowed yet with a link to S-06 for id_not_verified', () => {
+  const html = renderToStaticMarkup(<ChatsView error="id_not_verified" onRetry={() => {}} />);
+  expect(html).toContain('Not allowed yet');
+  expect(html).toContain('Verify your ID to do this');
+  expect(html).toContain('href="/verify-id"');
+  expect(html).not.toContain('Try again');
+});

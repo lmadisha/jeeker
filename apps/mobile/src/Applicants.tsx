@@ -9,6 +9,7 @@ import { Animated, AppState, FlatList, Image, PanResponder, Pressable, Text, Vie
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.applicants;
@@ -304,8 +305,8 @@ function Applicants({
       )}
       {error && (
         <>
-          <ErrorText>{error === 'permission_denied' ? t.notAllowed : errorText(error)}</ErrorText>
-          {token && error !== 'permission_denied' && (
+          {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'permission_denied' ? t.notAllowed : errorText(error)}</ErrorText>}
+          {token && error !== 'permission_denied' && error !== 'id_not_verified' && (
             <Button
               label={t.retry}
               onPress={() => {

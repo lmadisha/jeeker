@@ -17,10 +17,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
 const t = en.confirmHire;
-const blocked = ['not_found', 'permission_denied', 'forbidden', 'invalid_state'];
+const blocked = ['not_found', 'permission_denied', 'id_not_verified', 'forbidden', 'invalid_state'];
 
 function hireError(code: string) {
   if (code === 'invalid_state') return t.conflict;
@@ -86,7 +87,7 @@ export function ConfirmHire({
         <dd style={{ margin: 0 }}>{formatMoney(price_cents + fee, currency)}</dd>
       </dl>
       <Body>{cancellationSummary(t.cancellation)}</Body>
-      {error && <ErrorText>{hireError(error)}</ErrorText>}
+      {error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
         <Button
           label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay}
@@ -146,7 +147,7 @@ function HirePage({
       <Title>{t.title}</Title>
       {error ? (
         <>
-          <ErrorText>{hireError(error)}</ErrorText>
+          {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>}
           {token && !blocked.includes(error) && (
             <Button
               label={en.applicants.retry}

@@ -99,9 +99,17 @@ test.each([
   expect(html).toContain('Try again');
 });
 
-test('tells the client to verify their ID when access is denied', () => {
+test('tells a non-client that applicants are for clients only', () => {
   const html = render('permission_denied');
-  expect(html).toContain('Verify your ID to continue');
+  expect(html).toContain('Only clients can review applicants');
+  expect(html).not.toContain('Try again');
+});
+
+test('FR-02 shows Not allowed yet with a link to S-06 when the ID is not verified', () => {
+  const html = render('id_not_verified');
+  expect(html).toContain('Not allowed yet');
+  expect(html).toContain('Verify your ID to do this');
+  expect(html).toContain('href="/verify-id"');
   expect(html).not.toContain('Try again');
 });
 

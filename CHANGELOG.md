@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #67 blocks transactions until the ID is verified (FR-02). `denialReason` in `packages/shared/src/permissions/can.ts` and `sendDenied` in `apps/api/src/http.ts` make `apps/api/src/jobs`, `bookings` and `chat` routes return `403 id_not_verified` for a level-1 user. `apps/*/src/NotVerified.tsx` shows "Not allowed yet" with a link to S-06 on Post job, Apply, Applicants, Confirm hire, Chats and Bookings. `applicants.notAllowed`, `postJob.notAllowed` and `applyNotAllowed` in `packages/i18n/src/en.json` now say wrong role.
+
 - #116 adds staff-only phone and PIN sign-in and queue counts in `apps/admin/src/AdminApp.tsx`. `apps/api/src/admin-overview/` serves the permission-checked overview through PostgreSQL or the development fake, and `database/seeds/dev/01_users.sql` adds a demo super admin.
 - #109 adds S-15 reporting from profiles, Browse and chat on web and mobile (`apps/*/src/ReportOrBlock.tsx`). `apps/api/src/reports/` and `packages/api-client/src/index.ts` handle creation and retry, and `20261212141000_create_reports.sql` stores one open report per reporter and target with reporter and admin access.
 - #65 adds S-06 on web and mobile (`apps/*/src/VerifyId.tsx`), shared upload and status calls in `packages/api-client`, and private ID storage and status in `apps/api/src/id-documents/`, wired in `apps/api/src/vercel.ts`. The `20261212140000_create_id_documents.sql` migration adds submission history, one pending row per owner, decision validation and restricted storage-path access covered by `id_documents_access.test.sql`.

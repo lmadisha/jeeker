@@ -46,3 +46,9 @@ test('replaces the form with Already applied for both a loaded application and a
     expect(html).not.toContain('Send application');
   }
 });
+
+test('FR-02 shows Not allowed yet with a link to S-06 when the ID is not verified', () => {
+  const html = render({ kind: 'blocked', code: 'id_not_verified' });
+  expect(html).toContain('Not allowed yet');
+  expect(html).toContain('href="/verify-id"');
+});

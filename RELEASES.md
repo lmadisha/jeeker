@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Until your ID is verified you cannot post jobs, apply, hire, chat or manage bookings. You see "Not allowed yet" with a button that takes you to Verify your ID (#67).
 - Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
 - Tap Report on a worker profile, job or conversation to tell Jeeker about a concern (#109).
 - Open Verify your ID to take or choose a photo of your ID document and check its review status. If it’s rejected, you can see the reason and upload another photo (#65).
@@ -68,6 +69,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #67 adds `denialReason` (`packages/shared`) and `sendDenied` (`apps/api/src/http.ts`) so refused permission checks return `403 id_not_verified` for users who would pass at level 2. Both apps get `NotVerified.tsx`, used on the transacting screens. No migration.
 - #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.
 - #109 adds `POST /v1/reports`, the shared `createReport` client and migration `20261212141000_create_reports.sql` for open reports and row-level access. Chat thread reads now include the other participant ID.
 - #65 adds S-06, keyed ID document uploads, status reads and the `id_documents` migration with row-level security. ID images use the private storage adapter and a dedicated object prefix.

@@ -20,6 +20,7 @@ import { Stepper } from './components/Stepper';
 import { TimeField } from './components/TimeField';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { NotVerified } from './NotVerified';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Field, Screen, text, TextArea, Title } from './signin/ui';
 
@@ -121,12 +122,13 @@ function Skeleton() {
   );
 }
 
-function problemFor(error: unknown): { message: string; field?: string } {
+function problemFor(error: unknown): { message: string; field?: string; notVerified?: boolean } {
   if (!(error instanceof ApiError) || error.code === 'network_error') return { message: t.offline };
   if (error.status === 422) {
     const field = String(error.details?.field ?? '');
     return { message: (t.invalidFields as Record<string, string>)[field] ?? t.invalid, field };
   }
+  if (error.code === 'id_not_verified') return { message: en.notVerified.body, notVerified: true };
   if (error.status === 403) return { message: t.notAllowed };
   return { message: t.failed };
 }
@@ -150,7 +152,7 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
   const [attempt, setAttempt] = useState(0);
   const [locating, setLocating] = useState<'idle' | 'busy' | 'denied'>('idle');
   const [posting, setPosting] = useState(false);
-  const [problem, setProblem] = useState<{ message: string; field?: string }>();
+  const [problem, setProblem] = useState<{ message: string; field?: string; notVerified?: boolean }>();
   const [posted, setPosted] = useState<Job>();
   const key = useRef(newIdempotencyKey());
 
@@ -350,7 +352,8 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
           </>
         )}
 
-        {problem && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
+        {problem?.notVerified && <NotVerified />}
+        {problem && !problem.notVerified && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
           <ErrorText>{problem.message}</ErrorText>
         )}
         <Button
