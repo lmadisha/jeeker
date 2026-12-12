@@ -15,6 +15,38 @@ now raise a dispute while the booking is funded or marked done. Jeeker freezes
 the payout and shows both parties the five-working-day decision window.
 Evidence photos use the existing private storage provider. Admin resolution
 is scheduled for Sprint 8, and #105 adds no dispute notifications.
+
+## 2026-12-12 — Cancelling a funded booking (#104)
+
+Had: a cancellation quote with no way to act on it. Have: either party
+confirms the quote, the API recomputes it, writes the refund, release and fee
+to the ledger in one transaction, and queues the client's refund and the
+worker's share. A worker who cancels refunds the client in full and reopens
+the job; under 24 hours it counts against their offering.
+
+Why: FR-17. A client must get their money back without staff stepping in.
+Cost: none in test mode. Risk control: live refunds stay pending until
+`REFUNDS_LIVE=true`, as live payouts wait for `PAYOUTS_LIVE`, so the first
+real refund goes out only after the provider adapter (#225) is proven. Open:
+refunds that fail eight times sit as `failed` until the admin queue in #250.
+
+## 2026-12-12 — Cancellation quote before confirming (#103)
+
+Had: a cancellation policy in `docs/cancellation-policy.md` that no screen
+showed. Have: either party sees, before cancelling, what the client gets back,
+what the worker receives and what Jeeker keeps (S-12). The figures come from
+the API at the moment of asking; the app never works them out itself.
+
+Why: FR-17. People should know the cost of cancelling before they commit, and
+the terms shown must match what the money code will do. Notice counts from the
+booking's original start, so moving a job later cannot turn a late cancellation
+into a free one. After the original start, a problem goes through a dispute
+instead of a cancellation. Each share is rounded half up to the cent and the
+client's refund is the remainder, so every cent paid is accounted for.
+
+Cost: none; a preview only, with no money moved. Open: confirming the
+cancellation and moving the money is #104.
+
 ## 2026-12-12 — Lone reviews published when the window closes (#108)
 
 Had: a review given by only one person stayed private for ever. Have: when
@@ -42,6 +74,7 @@ applicant and undo the decision within five seconds. The app keeps the undo in m
 force-closing the mobile app during the countdown can leave the application
 pending. The existing application record carries the outcome. Worker
 notifications are tracked in #115.
+
 ## 2026-12-11 — Mobile push provider (#114)
 
 Jeeker chose the free Expo Push Service for Android and iOS. The API calls it
@@ -49,6 +82,7 @@ over HTTPS through an adapter, and native builds need push credentials for each
 platform. This release uses push on mobile. Web users will see their in-app
 notification list in #115. The product owner will verify delivery on a signed-in
 Android phone using the [mobile setup guide](../apps/mobile/README.md#verify-push-on-android-fr-22).
+
 ## 2026-12-11 — Job conversations (#112)
 
 Clients and applicants can discuss a job from the moment the worker applies.

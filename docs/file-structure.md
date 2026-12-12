@@ -102,6 +102,7 @@ apps/mobile/
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── RaiseDispute.tsx         S-13 form, photo attachments and confirmation
+│   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── components/              Shared fields: Select, DateField, TimeField, NumberField, Stepper, and their Picker sheet
 │   ├── features/                One folder per feature, each with the same shape
@@ -160,6 +161,7 @@ apps/web/
 │   │   ├── [id]/page.tsx        S-11
 │   │   ├── [id]/dispute/page.tsx S-13
 │   │   ├── [id]/payment/page.tsx C-07 payment waiting
+│   │   └── [id]/cancel/page.tsx S-12 cancellation quote
 │   │   └── [id]/review/page.tsx  S-14 leave and read reviews
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
@@ -181,6 +183,7 @@ apps/web/
 │   ├── Chats.test.tsx           Chat list and thread view tests
 │   ├── Bookings.tsx             Booking detail and role-filtered list
 │   ├── RaiseDispute.tsx         S-13 form, photo attachments and confirmation
+│   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
@@ -257,6 +260,12 @@ apps/api/
 │   │   ├── booking.service.ts
 │   │   ├── bookings.test.ts
 │   │   └── routes.ts
+│   ├── cancellations/           Cancelling a funded booking (FR-17)
+│   │   ├── cancellation.repository.ts  Contract and the one cancellation rule
+│   │   ├── cancellation.repository.postgres.ts / .fake.ts / .integration.test.ts
+│   │   ├── cancellation.service.ts  Settles, then sends the refund and payout
+│   │   ├── refund-dispatcher.ts / refund-dispatcher.test.ts  Sends queued refunds
+│   │   └── cancellations.test.ts
 │   ├── chat/
 │   │   ├── routes.ts / routes.test.ts
 │   │   ├── chat.repository.ts
@@ -380,6 +389,7 @@ database/                        See docs/database-structure.md
 │   ├── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
 │   ├── 20261211071429_create_messages.sql  Chat rows, index and access policies
 │   └── 20261212100000_create_disputes.sql  Dispute rows, access and booking freeze
+│   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
@@ -387,6 +397,7 @@ database/                        See docs/database-structure.md
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
 │   ├── disputes_access.test.sql  Party, system and insert policies, plus overdue release skip
+│   ├── booking_refunds.test.sql  Refund queue, cancellation grants and job guard
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
@@ -422,7 +433,7 @@ A feature folder always has the same three parts: `components/`, `hooks/` and
 `api.ts`. If you know where one feature keeps something, you know where every
 feature keeps it.
 
-The shared booking contracts and status grouping live in `packages/shared/src/bookings.ts`, with state tests in `bookings.test.ts`.
+The shared booking contracts and status grouping live in `packages/shared/src/bookings.ts`, with state tests in `bookings.test.ts`. The cancellation calculation lives in `packages/shared/src/cancellation.ts`, with policy tests in `cancellation.test.ts`.
 
 The payout dispatcher lives in `apps/api/src/payouts/dispatcher.ts`. The local
 and CI database use `database/docker/Dockerfile`.

@@ -471,6 +471,7 @@ remain visible to the client and are omitted from worker booking reads and lists
 | --- | --- |
 | `role` | `client` or `worker`, the caller's side of this booking |
 | `application_id` | Booking application ID, used to open its chat thread |
+| `original_starts_at` | Original start in ISO 8601, used for cancellation eligibility. |
 | `review` | `{ mine, theirs, window_ends_at }`. Either review can be null. `theirs` contains only a published review. `window_ends_at` is an ISO timestamp or null. |
 | `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
@@ -617,24 +618,86 @@ signed event to the webhook. **Pay** is refused at and after the checkout deadli
 **Decline** leaves the booking awaiting payment
 until the unpaid-expiry sweep cancels it.
 
-**Cancellation quote for the same booking, 20 hours before the start.** The client gets back 75% of what they paid.
+### Cancellation quote
+
+`GET /v1/bookings/{id}/cancellation-quote` requires sign-in and
+`bookings.cancel` at level 2. The server derives the cancelling side from the
+stored parties and returns a read-only quote with `Cache-Control: no-store`.
+The quote is available while the booking is funded and the server time is
+strictly before `original_starts_at`. See the [cancellation policy](cancellation-policy.md).
+
+For a client cancelling outside the grace period and 20 hours before the
+original start, with a R1,000 job and a R150 fee, the response is `200 OK`:
 
 ```json
-GET /v1/bookings/e41a.../cancellation-quote
-
-200 OK
 {
-  "cancelled_by": "client",
-  "hours_left": 20,
-  "rule": "between_24h_and_2h",
-  "refund_cents": 86250,
-  "worker_receives_cents": 25000,
-  "platform_keeps_cents": 3750,
-  "currency": "ZAR"
+  "quote": {
+    "band": "partial",
+    "refund_cents": 86250,
+    "worker_cents": 25000,
+    "platform_cents": 3750,
+    "currency": "ZAR",
+    "quoted_at": "2026-12-12T10:00:00.000Z"
+  }
 }
 ```
 
-The three amounts add up to the R1,150 paid: R862.50 back to the client, R250 to the worker and R37.50 to Jeeker.
+`band` is `worker`, `grace`, `full`, `partial` or `late`. The three amounts
+sum to the amount paid. `quoted_at` is the UTC server timestamp used in the
+calculation.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | A valid session is required |
+| 403 | `permission_denied` | The booking party lacks `bookings.cancel` |
+| 404 | `not_found` | The ID is malformed, the booking is missing, or the caller is not a party |
+| 409 | `not_cancellable` | The booking is unfunded, is no longer funded, or has reached its original start |
+| 503 | `bookings_unavailable`, `users_unavailable` | Booking or account storage is unconfigured |
+
+### Cancel a booking
+
+`POST /v1/bookings/{id}/cancel` confirms a cancellation (FR-17). It requires
+sign-in, `bookings.cancel` at level 2 and an `Idempotency-Key`. The body is
+`{ "refund_cents": 86250 }`, the refund the user was shown. Only a party to the
+booking may cancel. The response has `Cache-Control: no-store`.
+
+The server recomputes the quote at its own clock with the booking locked. If
+`refund_cents` differs it changes nothing and returns `409 quote_changed`, with
+the current quote in `error.details.quote`. A funded booking before its
+original start is settled in one transaction: the ledger records the refund,
+the worker's share and Jeeker's share (the three add up to what was paid), the
+booking becomes `refunded`, and a refund and, if the worker's share is above
+zero, a payout are queued. The API then sends them to the provider with the
+stored keys. A worker cancelling reopens the job and withdraws their
+application. A client cancelling ends the job. The other party gets a
+`cancellation` notification.
+
+```json
+200 OK
+{
+  "booking": { "id": "e41a...", "status": "refunded" },
+  "cancellation": {
+    "refund_cents": 86250, "worker_cents": 25000, "platform_cents": 3750,
+    "currency": "ZAR", "cancelled_by": "client"
+  }
+}
+```
+
+`booking` is the full booking detail, as from `GET /v1/bookings/{id}`. Within
+the same API process, repeating the same key and body replays the `200` with
+`Idempotency-Replayed: true` and refunds nothing again. A new key after success
+returns `409 not_cancellable`, and the same key with another body returns
+`409 idempotency_conflict`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | A valid session is required |
+| 403 | `permission_denied` | The caller lacks `bookings.cancel` |
+| 404 | `not_found` | The ID is malformed, the booking is missing, or the caller is not a party |
+| 409 | `not_cancellable` | The booking is not funded or has reached its original start |
+| 409 | `quote_changed` | `refund_cents` is no longer the refund. `error.details.quote` holds the new quote |
+| 422 | `validation_failed` | `Idempotency-Key` is missing, or `refund_cents` is not a positive integer |
+| 503 | `bookings_unavailable` | Booking storage or the system database is unconfigured |
 
 ## Chat (FR-21)
 
@@ -834,7 +897,7 @@ Missing keys, invalid tokens and unsupported platforms return `422 validation_fa
 
 Both routes need a bearer session, check `account.manage` on the caller's own account and return private responses (`Cache-Control: no-store`). A user sees and marks only their own notifications.
 
-- `GET /v1/notifications?before=<cursor>` returns `200 { notifications: [{ id, kind, path, params, read_at, created_at }], unread, next_cursor }`, newest first, 30 per page. `kind` is `application`, `hire`, `payment` or `message`. `path` is the app route a tap opens: `/jobs/{id}/applicants`, `/bookings/{id}` or `/chats/{applicationId}`. `params.job_title` fills the text. `unread` counts every unread notification, not just the page. `next_cursor` is null on the last page. Pass it back as `before`. A malformed cursor returns `422 validation_failed`.
+- `GET /v1/notifications?before=<cursor>` returns `200 { notifications: [{ id, kind, path, params, read_at, created_at }], unread, next_cursor }`, newest first, 30 per page. `kind` is `application`, `hire`, `payment`, `message` or `cancellation`. `path` is the app route a tap opens: `/jobs/{id}/applicants`, `/bookings/{id}` or `/chats/{applicationId}`. `params.job_title` fills the text. `unread` counts every unread notification, not just the page. `next_cursor` is null on the last page. Pass it back as `before`. A malformed cursor returns `422 validation_failed`.
 - `POST /v1/notifications/read` takes `{ "ids": [...] }` (1 to 100 IDs) or `{ "all": true }`, requires an `Idempotency-Key` and returns `204`. IDs that are not the caller's are ignored. Within the same API process, retrying a successful request with the same key and body replays the `204` response. A replay of `{ "all": true }` leaves new notifications unread. A suspended caller can read the list but gets `403 permission_denied` on this write.
 
 Events write the notification in their own transaction. After commit, the API awaits the push attempt before responding. A failed push never fails the event. The push carries `data.path` and uses localized text that omits chat message content. A new application tells the job's client, a hire tells the worker, a payment confirmed from the verified provider message tells both, and a chat message tells the other party. An unread chat notification suppresses another one for the same thread. An unavailable repository returns `503 notifications_unavailable`.
@@ -871,6 +934,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/bookings`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}/cancellation-quote`   | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
+| `POST /v1/bookings/{id}/cancel` | Client or worker | 2 Verified | `bookings.cancel` on the caller's own booking |
 | `POST /v1/bookings/{id}/cancel`              | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
 | `POST /v1/bookings/{id}/proof-photos`        | Worker | 2 Verified | `bookings.mark_done` and booking worker assignment |
 | `POST /v1/bookings/{id}/mark-done`           | Worker                                                               | 2 Verified       | `bookings.mark_done`                                                                                                                  |

@@ -709,11 +709,34 @@ CREATE FUNCTION public.guard_offering_update() RETURNS trigger
     SET search_path TO 'pg_catalog'
     AS $$
 begin
-  if current_user = 'jeeker_app'
-    and (new.jobs_completed, new.rating_avg, new.cancellations)
+  if current_user <> 'jeeker_app' then
+    return new;
+  end if;
+  if (new.jobs_completed, new.rating_avg, new.cancellations)
       is distinct from (old.jobs_completed, old.rating_avg, old.cancellations)
     and (select is_system from public.current_api_actor()) is not true then
     raise exception 'offering statistics require system context' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
+-- Name: guard_system_job_transition(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_system_job_transition() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if current_user = 'jeeker_system' and new.status is distinct from old.status
+    and not (
+      (old.status = 'open' and new.status = 'filled')
+      or (old.status = 'filled' and new.status in ('open', 'cancelled'))
+    ) then
+    raise exception 'job transition is not allowed for the system role' using errcode = '42501';
   end if;
   return new;
 end
@@ -1109,6 +1132,38 @@ CREATE TABLE public.booking_proof_photos (
 
 
 --
+-- Name: booking_refunds; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.booking_refunds (
+    booking_id uuid NOT NULL,
+    amount_cents bigint NOT NULL,
+    currency text NOT NULL,
+    idempotency_key text NOT NULL,
+    requested_by uuid NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    provider_operation_id text,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT booking_refunds_amount_cents_check CHECK ((amount_cents > 0)),
+    CONSTRAINT booking_refunds_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT booking_refunds_check CHECK ((idempotency_key = ('refund:'::text || booking_id))),
+    CONSTRAINT booking_refunds_check1 CHECK (((status = 'sent'::text) = (provider_operation_id IS NOT NULL))),
+    CONSTRAINT booking_refunds_check2 CHECK (
+CASE status
+    WHEN 'sent'::text THEN (last_error IS NULL)
+    WHEN 'failed'::text THEN (last_error IS NOT NULL)
+    ELSE true
+END),
+    CONSTRAINT booking_refunds_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
+    CONSTRAINT booking_refunds_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: bookings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1282,8 +1337,8 @@ CREATE TABLE public.notifications (
     params jsonb DEFAULT '{}'::jsonb NOT NULL,
     read_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notifications_check CHECK ((((kind = 'application'::text) AND (path ~~ '/jobs/%'::text)) OR ((kind = ANY (ARRAY['hire'::text, 'payment'::text])) AND (path ~~ '/bookings/%'::text)) OR ((kind = 'message'::text) AND (path ~~ '/chats/%'::text)))),
-    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text]))),
+    CONSTRAINT notifications_check CHECK ((((kind = 'application'::text) AND (path ~~ '/jobs/%'::text)) OR ((kind = ANY (ARRAY['hire'::text, 'payment'::text, 'cancellation'::text])) AND (path ~~ '/bookings/%'::text)) OR ((kind = 'message'::text) AND (path ~~ '/chats/%'::text)))),
+    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text, 'cancellation'::text]))),
     CONSTRAINT notifications_params_check CHECK (((jsonb_typeof(params) = 'object'::text) AND (pg_column_size(params) < 1024))),
     CONSTRAINT notifications_path_check CHECK ((path ~ '^/(jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/applicants|bookings/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|chats/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'::text))
 );
@@ -1444,6 +1499,22 @@ ALTER TABLE ONLY public.booking_proof_photos
 
 ALTER TABLE ONLY public.booking_proof_photos
     ADD CONSTRAINT booking_proof_photos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: booking_refunds booking_refunds_idempotency_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_refunds
+    ADD CONSTRAINT booking_refunds_idempotency_key_key UNIQUE (idempotency_key);
+
+
+--
+-- Name: booking_refunds booking_refunds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_refunds
+    ADD CONSTRAINT booking_refunds_pkey PRIMARY KEY (booking_id);
 
 
 --
@@ -1641,6 +1712,13 @@ CREATE INDEX applications_worker ON public.applications USING btree (worker_id);
 --
 
 CREATE INDEX booking_proof_photos_booking_id ON public.booking_proof_photos USING btree (booking_id);
+
+
+--
+-- Name: booking_refunds_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX booking_refunds_pending ON public.booking_refunds USING btree (next_attempt_at, created_at, booking_id) WHERE (status = 'pending'::text);
 
 
 --
@@ -1861,6 +1939,13 @@ CREATE TRIGGER jobs_guard_price BEFORE UPDATE ON public.jobs FOR EACH ROW WHEN (
 
 
 --
+-- Name: jobs jobs_guard_system_transition; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jobs_guard_system_transition BEFORE UPDATE OF status ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.guard_system_job_transition();
+
+
+--
 -- Name: jobs jobs_guard_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1940,6 +2025,22 @@ ALTER TABLE ONLY public.booking_proof_photos
 
 ALTER TABLE ONLY public.booking_proof_photos
     ADD CONSTRAINT booking_proof_photos_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id);
+
+
+--
+-- Name: booking_refunds booking_refunds_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_refunds
+    ADD CONSTRAINT booking_refunds_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: booking_refunds booking_refunds_requested_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.booking_refunds
+    ADD CONSTRAINT booking_refunds_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES public.users(id) ON DELETE RESTRICT;
 
 
 --
@@ -2203,6 +2304,47 @@ CREATE POLICY booking_proof_photos_select ON public.booking_proof_photos FOR SEL
 
 
 --
+-- Name: booking_refunds; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.booking_refunds ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: booking_refunds booking_refunds_party_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY booking_refunds_party_select ON public.booking_refunds FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM (public.bookings b
+     JOIN public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system) ON (((a.actor_id = b.client_id) OR (a.actor_id = b.worker_id))))
+  WHERE ((b.id = booking_refunds.booking_id) AND a.is_active))));
+
+
+--
+-- Name: booking_refunds booking_refunds_system_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY booking_refunds_system_insert ON public.booking_refunds FOR INSERT TO jeeker_system WITH CHECK (((EXISTS ( SELECT 1
+   FROM public.bookings b
+  WHERE ((b.id = booking_refunds.booking_id) AND (b.status = 'refunded'::public.booking_status) AND ((booking_refunds.requested_by = b.client_id) OR (booking_refunds.requested_by = b.worker_id)) AND (b.currency = b.currency)))) AND ((amount_cents)::numeric = ( SELECT sum(l.amount_cents) AS sum
+   FROM public.ledger_entries l
+  WHERE ((l.booking_id = booking_refunds.booking_id) AND (l.type = 'refund'::public.ledger_type))))));
+
+
+--
+-- Name: booking_refunds booking_refunds_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY booking_refunds_system_select ON public.booking_refunds FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: booking_refunds booking_refunds_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY booking_refunds_system_update ON public.booking_refunds FOR UPDATE TO jeeker_system USING ((status = 'pending'::text)) WITH CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text])));
+
+
+--
 -- Name: bookings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2366,6 +2508,15 @@ CREATE POLICY jobs_api_update ON public.jobs FOR UPDATE TO jeeker_app USING ((EX
   WHERE (a.is_system OR (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
   WHERE (a.is_system OR (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level]))))))));
+
+
+--
+-- Name: jobs jobs_system_release; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY jobs_system_release ON public.jobs FOR UPDATE TO jeeker_system USING (((status = 'filled'::public.job_status) AND (NOT (EXISTS ( SELECT 1
+   FROM public.bookings b
+  WHERE ((b.job_id = jobs.id) AND (b.status <> ALL (ARRAY['cancelled'::public.booking_status, 'refunded'::public.booking_status])))))))) WITH CHECK ((status = ANY (ARRAY['open'::public.job_status, 'cancelled'::public.job_status])));
 
 
 --
@@ -2558,10 +2709,35 @@ CREATE POLICY offerings_api_update ON public.offerings FOR UPDATE TO jeeker_app 
 
 
 --
+-- Name: offerings offerings_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offerings_system_select ON public.offerings FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: offerings offerings_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY offerings_system_update ON public.offerings FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
 -- Name: payouts; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.payouts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: payouts payouts_system_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY payouts_system_insert ON public.payouts FOR INSERT TO jeeker_system WITH CHECK (((EXISTS ( SELECT 1
+   FROM public.bookings b
+  WHERE ((b.id = payouts.booking_id) AND (b.status = 'refunded'::public.booking_status)))) AND (amount_cents = ( SELECT l.amount_cents
+   FROM public.ledger_entries l
+  WHERE ((l.booking_id = payouts.booking_id) AND (l.type = 'release'::public.ledger_type))))));
+
 
 --
 -- Name: payouts payouts_system_select; Type: POLICY; Schema: public; Owner: -
@@ -2657,4 +2833,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261211120000'),
     ('20261212100000'),
     ('20261212110000'),
+    ('20261212120000'),
     ('20261212130000');

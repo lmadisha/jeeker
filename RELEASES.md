@@ -9,6 +9,8 @@ The running developer log is `CHANGELOG.md`.
 ### What's new
 
 - If there is a problem with a paid booking, either person can raise a dispute and add photos. Jeeker pauses the worker's payout until a decision is made (#105).
+- Clients and workers can now cancel a paid booking from Cancel booking. You see exactly what you get back and confirm it first. The client's refund is sent to the payment provider and the worker's share, if any, is paid out. If the amounts changed while you were looking, you are shown the new ones and asked again. When a worker cancels, the client is refunded in full and the job opens again (#104).
+- Before a paid booking reaches its original start, open Cancel booking to see how much the client would get back, how much the worker would receive and how much Jeeker would keep (#103).
 - If only one person reviews a finished job, their review is now shown once the 14-day review period ends. Worker profiles show the rating and the latest three reviews for each category (#108).
 
 - After finishing a job, clients and workers can give each other stars and an optional comment. Reviews appear together after both people submit. Worker ratings are shown by job category (#107).
@@ -62,6 +64,8 @@ The running developer log is `CHANGELOG.md`.
 ### Technical changes
 
 - #105 adds S-13, party-only dispute and photo writes, and a dispute summary on booking detail. The dispute insert freezes the booking in the same transaction so automatic release skips it. Migration `20261212100000_create_disputes.sql` adds the table, policies and trigger.
+- #104 adds `POST /v1/bookings/{id}/cancel` (idempotent, `quote_changed` on a stale amount), `apps/api/src/cancellations/` (one system transaction for the ledger, booking, queues and job, plus `RefundDispatcher`), the `create_booking_refunds` migration (refund outbox, narrow system grants, job transition guard, `cancellation` notice kind, role-first `guard_offering_update`) and `cancelBooking` in the shared client. S-12 confirms on web and mobile.
+- #103 adds `GET /v1/bookings/{id}/cancellation-quote` and an S-12 preview on web and mobile. It reads the existing booking under party-scoped access and uses shared integer rounding. No migration.
 - #108 adds migration `20261212130000_close_review_windows.sql`: `close_review_windows()` and the hourly pg_cron job `close-review-windows` publish lone reviews after the window, and `published_reviews` gains `author_first_name`. The worker profile returns `recent_reviews` (three, with author first name and date) instead of `reviews`. There is no task endpoint.
 - #107 adds S-14 on web and mobile, a keyed booking review endpoint, and migration `20261212110000_create_reviews.sql` for review privacy, paired publication, the 14-day deadline and worker category averages. Open job detail computes the client rating from published reviews.
 

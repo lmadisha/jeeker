@@ -1,4 +1,4 @@
-export const NOTIFICATION_KINDS = ['application', 'hire', 'payment', 'message'] as const;
+export const NOTIFICATION_KINDS = ['application', 'hire', 'payment', 'message', 'cancellation'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export interface AppNotification {

@@ -183,6 +183,11 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
         },
       });
     },
+    cancellationQuote(id: string, token?: string, method = 'GET') {
+      return request(`/v1/bookings/${id}/cancellation-quote`, {
+        method, headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    },
     listBookings(token?: string) {
       return request('/v1/bookings', { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     },
@@ -489,6 +494,7 @@ test.each(['client', 'worker'])(
       booking: {
         ...booking,
         application_id: application.applicationId,
+        original_starts_at: application.startsAt,
         review: { mine: null, theirs: null, window_ends_at: null },
         ...(token === 'client' && { fee_cents, total_cents }),
         marked_done_at: null,
@@ -1221,6 +1227,66 @@ test('an awaiting-payment booking cannot be disputed', async () => {
   const result = await start({ bookings }).dispute(id, 'The work was not completed.', 'client');
   expect(result.status).toBe(409);
   expect(result.body.error.code).toBe('not_disputable');
+});
+
+test('FR-17 quotes the authenticated party without touching payment or booking state', async () => {
+  let now = Date.parse('2029-12-31T12:00:00Z');
+  const bookings = new InMemoryBookingRepository([{
+    ...application, job: { ...application.job, starts_at: '2030-01-02T08:00:00Z' },
+  }]);
+  const hired = await bookings.hire('c1', FIRST);
+  if (typeof hired === 'string') throw new Error(hired);
+  const stored = bookings.bookings.get(hired.id)!.booking;
+  const { cancellationQuote } = start({ bookings, now: () => now });
+  const expectedError = { error: { code: 'not_cancellable' } };
+  const unpaid = await cancellationQuote(hired.id, 'client');
+  expect(unpaid.status).toBe(409);
+  expect(unpaid.body).toMatchObject(expectedError);
+
+  stored.status = 'funded';
+  stored.funded_at = '2029-12-31T10:00:00Z';
+  const before = { ...stored };
+  const client = await cancellationQuote(hired.id.toUpperCase(), 'client');
+  expect(client.status).toBe(200);
+  expect(client.headers.get('cache-control')).toBe('no-store');
+  expect(client.body).toEqual({
+    quote: {
+      band: 'partial', refund_cents: 86250, worker_cents: 25000, platform_cents: 3750,
+      currency: 'ZAR', quoted_at: new Date(now).toISOString(),
+    },
+  });
+  expect((await cancellationQuote(hired.id, 'worker')).body).toEqual({
+    quote: {
+      band: 'worker', refund_cents: 115000, worker_cents: 0, platform_cents: 0,
+      currency: 'ZAR', quoted_at: new Date(now).toISOString(),
+    },
+  });
+  expect(stored).toEqual(before);
+
+  for (const [id, token] of [[hired.id, 'other'], [hired.id, 'stranger'], [UNKNOWN, 'client'], ['bad-id', 'client']] as const) {
+    const response = await cancellationQuote(id, token);
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('not_found');
+  }
+  expect((await cancellationQuote(hired.id)).status).toBe(401);
+  expect((await cancellationQuote(hired.id, 'client', 'POST')).status).toBe(405);
+
+  now = Date.parse(application.startsAt);
+  for (const at of [now, now + 1]) {
+    now = at;
+    const response = await cancellationQuote(hired.id, 'client');
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject(expectedError);
+  }
+});
+
+test('FR-17 requires bookings.cancel before quoting an assigned party', async () => {
+  const bookings = new InMemoryBookingRepository([{ ...application, clientId: 'c3' }]);
+  const hired = await bookings.hire('c3', FIRST);
+  if (typeof hired === 'string') throw new Error(hired);
+  const result = await start({ bookings }).cancellationQuote(hired.id, 'unverified');
+  expect(result.status).toBe(403);
+  expect(result.body.error.code).toBe('permission_denied');
 });
 
 test('both parties can review once and only the author sees a hidden review', async () => {

@@ -63,7 +63,8 @@ describe.skipIf(!url || !appUrl)(
     const storage = new FakeStorageAdapter();
     const systemDb = systemUrl ? createSystemDb(systemUrl) : undefined;
     const payouts = systemDb ? new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' }) : undefined;
-    const server = createApiServer({ auth, users, bookings, paymentProvider, storage, systemDb, payouts });
+    const now = vi.fn(Date.now);
+    const server = createApiServer({ auth, users, bookings, paymentProvider, storage, systemDb, payouts, now });
     let fixtureCommitted = false;
     let readFixtureFunded = false;
     let disputeFixtureFunded = false;
@@ -327,7 +328,7 @@ describe.skipIf(!url || !appUrl)(
         area: 'Claremont',
       };
       const { fee_cents, total_cents, ...hiredFields } = hired.body.booking;
-      const booking = { ...hiredFields, application_id: readApplicationId };
+      const booking = { ...hiredFields, application_id: readApplicationId, original_starts_at: job.starts_at };
       const clientAmounts = { fee_cents, total_cents };
       const emptyCompletion = {
         marked_done_at: null,
@@ -372,7 +373,7 @@ describe.skipIf(!url || !appUrl)(
            values ($1, 'hold', 115000, 'ZAR', $2)`,
           [id, randomUUID()],
         );
-        await owner.query("update bookings set status = 'funded', funded_at = now() where id = $1", [
+        await owner.query("update bookings set status = 'funded', funded_at = original_starts_at - interval '21 hours' where id = $1", [
           id,
         ]);
         await owner.query('commit');
@@ -381,6 +382,40 @@ describe.skipIf(!url || !appUrl)(
         await owner.query('rollback');
         throw error;
       }
+
+      // Query as of 20 hours before the original start through both party identities.
+      const quotedAt = new Date(Date.parse(job.starts_at) - 20 * 3_600_000);
+      now.mockReturnValue(quotedAt.getTime());
+      try {
+        const clientQuote = await read(`${path}/cancellation-quote`, 'owner');
+        expect(clientQuote.status).toBe(200);
+        expect(clientQuote.body).toEqual({
+          quote: {
+            band: 'partial', refund_cents: 86250, worker_cents: 25000, platform_cents: 3750,
+            currency: 'ZAR', quoted_at: quotedAt.toISOString(),
+          },
+        });
+        const workerQuote = await read(`${path}/cancellation-quote`, 'applicant');
+        expect(workerQuote.status).toBe(200);
+        expect(workerQuote.body).toEqual({
+          quote: {
+            band: 'worker', refund_cents: 115000, worker_cents: 0, platform_cents: 0,
+            currency: 'ZAR', quoted_at: quotedAt.toISOString(),
+          },
+        });
+      } finally {
+        now.mockImplementation(Date.now);
+      }
+
+      // This funded fixture started yesterday. Its parties get a conflict; outsiders get no record.
+      for (const token of ['owner', 'applicant']) {
+        const quote = await read(`${path}/cancellation-quote`, token);
+        expect(quote.status).toBe(409);
+        expect(quote.body.error.code).toBe('not_cancellable');
+      }
+      const outsiderQuote = await read(`${path}/cancellation-quote`, 'other');
+      expect(outsiderQuote.status).toBe(404);
+      expect(outsiderQuote.body.error.code).toBe('not_found');
 
       const funded = await read(path, 'applicant');
       expect(funded.status).toBe(200);

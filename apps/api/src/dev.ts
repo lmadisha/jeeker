@@ -29,6 +29,7 @@ import { InMemoryOfferingRepository } from './offerings/offering.repository.fake
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
+import { RefundDispatcher } from './cancellations/refund-dispatcher';
 import { PayoutDispatcher } from './payouts/dispatcher';
 import { createApiHandler } from './server';
 
@@ -64,9 +65,11 @@ const paymentProvider = new FakePaymentProvider(
   },
 );
 const payouts = systemDb && new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' });
+const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mode: 'test' });
 const api = createApiHandler({
   systemDb,
   payouts,
+  refunds,
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   push,
@@ -208,5 +211,8 @@ const server = createServer((request, response) => {
 }).listen(port, '127.0.0.1');
 if (payouts && process.env.SYSTEM_DATABASE_URL) {
   server.once('close', payouts.start(process.env.SYSTEM_DATABASE_URL));
+}
+if (refunds && process.env.SYSTEM_DATABASE_URL) {
+  server.once('close', refunds.start());
 }
 console.log(`Dev API on :${port} with fake sign-in and checkout. PIN: ${pin}`);
