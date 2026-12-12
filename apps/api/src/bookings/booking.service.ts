@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 import type { PaymentProvider } from '@jeeker/payments';
 import { cancellationQuote, paymentWindowClosed, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingCancellationQuoteResponse, type BookingCheckoutResponse, type CheckoutReturnTo, type HireApplicationResponse } from '@jeeker/shared';
@@ -7,6 +7,7 @@ import type { StorageAdapter } from '../adapters/storage';
 import type { SystemDb } from '../db';
 import type { PayoutDispatcher } from '../payouts/dispatcher';
 import type { BookingRecord, BookingRepository, CancellationRecord, CompletionError, StoredProofPhoto } from './booking.repository';
+import { disputePhotoPrefix, isBookingPhotoKey } from './dispute-evidence';
 
 /** Parse the app return base at startup: a `scheme://` app link, or http(s) on localhost for local dev only. */
 export function appReturnBase(value = 'jeeker://') {
@@ -168,13 +169,8 @@ export class BookingService {
     }
   }
 
-  private disputePhotoPrefix(userId: string, id: string) {
-    const actor = createHash('sha256').update(userId).digest('hex');
-    return `bookings/${id}/disputes/${actor}/`;
-  }
-
   async uploadDisputePhoto(userId: string, id: string, bytes: Uint8Array, format: { ext: string; type: string }) {
-    const key = `${this.disputePhotoPrefix(userId, id)}${randomUUID()}.${format.ext}`;
+    const key = `${disputePhotoPrefix(userId, id)}${randomUUID()}.${format.ext}`;
     await this.storage!.put(key, bytes, format.type);
     return { key };
   }
@@ -182,9 +178,8 @@ export class BookingService {
   async raiseDispute(userId: string, id: string, reason: string, photos: string[]) {
     if (photos.length > 0) {
       if (!this.storage) return 'storage_unavailable';
-      const prefix = this.disputePhotoPrefix(userId, id);
-      if (photos.some((key) => !key.startsWith(prefix) ||
-        !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(key.slice(prefix.length)))) return 'invalid_photos';
+      const prefix = disputePhotoPrefix(userId, id);
+      if (photos.some((key) => !isBookingPhotoKey(key, prefix))) return 'invalid_photos';
       const present = await Promise.all(photos.map((key) => this.storage!.exists(key)));
       if (present.includes(false)) return 'invalid_photos';
     }

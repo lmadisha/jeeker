@@ -868,7 +868,9 @@ The admin routes require a signed-in account with the relevant admin permission.
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
 | `GET /v1/admin/jobs/in-review` | Moderator, super admin | Lists jobs held for review, oldest first | FR-23 |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
-| `POST /v1/admin/disputes/{id}/resolve`       | Admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
+| `GET /v1/admin/disputes` | Finance, super admin | Lists open disputes, oldest first | FR-18 |
+| `GET /v1/admin/disputes/{id}` | Finance, super admin | Reads the booking, evidence, chat and money trail | FR-18 |
+| `POST /v1/admin/disputes/{id}/resolve`       | Finance, super admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
 | `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
 | `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
@@ -906,6 +908,14 @@ Both routes call `can(me, 'admin.jobs.decide', {})` first and, for one job, agai
 
 - `GET /v1/admin/jobs/in-review` returns `{ "jobs": [{ "id", "title", "description", "categoryName", "startsAt", "priceCents", "currency", "area", "clientFirstName", "createdAt" }] }`, jobs in `in_review` only, oldest first, without the caller's own posts. The full address is never returned.
 - `POST /v1/admin/jobs/{id}/decision` takes `{ "decision": "release" | "remove", "reason"? }` and requires an `Idempotency-Key`. Removal needs a reason of 1 to 500 characters; release takes none. One transaction sets the status (`release` makes the job `open` and so visible to workers, `remove` makes it `cancelled`), writes an `audit_log` row (`job.release` or `job.remove`, the reason only in `details`) and notifies the client (`job_released` or `job_removed`, path `/jobs/{id}`). It returns `{ "job": { "id", "status" } }`. Releasing a held job whose start time has passed is `409 job_expired` (removing it is still allowed). A job that is not held is `409 already_decided`, except that the same decider repeating the same outcome gets the same `200`, so a retry on another instance succeeds.
+
+### Admin disputes (FR-18, #106)
+
+All three routes call `can(me, 'admin.disputes.resolve', {})` before accessing the case and return `Cache-Control: no-store`. Only active finance staff and super admins have access. The list omits the caller's own bookings. Detail and resolution refuse either booking party with `403 forbidden`. Missing or malformed IDs return `404 not_found`.
+
+- `GET /v1/admin/disputes` returns `{ "disputes": [{ "id", "title", "createdAt" }] }`, open only, oldest first with ID as the tie-breaker.
+- `GET /v1/admin/disputes/{id}` returns `{ "dispute": { "id", "createdAt", "reason", "booking", "evidence", "messages", "ledger", "resolution" } }`. The booking includes its status, money, dates, job title and both parties' first names. Evidence links expire after `PROFILE_PHOTO_READ_TTL_SECONDS`. Chat is read-only and scoped to the booked application. Account contact fields and storage keys are excluded, and phone-like text in the reason, title and chat is masked. Resolution is null while open.
+- `POST /v1/admin/disputes/{id}/resolve` requires `Idempotency-Key` and takes `{ "decision": "release" | "refund" | "split", "workerCents"? }`. Only split accepts `workerCents`, a whole number from 1 through price minus 1. Success is `200` with `{ "resolution": { "id", "status", "decision", "bookingStatus", "clientRefundCents", "workerPayoutCents", "platformFeeCents", "currency" } }`. The result records the settlement decision and any queued money movement. The same decider repeating the same outcome and worker amount receives the saved result. A changed request under the same key is `409 idempotency_conflict`. Another decision after settlement is `409 already_resolved`. A booking outside `disputed` is `409 invalid_state`. Invalid input is `422 validation_failed`.
 
 ### Admin audit log and admin levels (FR-23, NFR-08, #120)
 
@@ -1130,7 +1140,9 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
 | `GET /v1/admin/jobs/in-review` | Admin | Moderator | `admin.jobs.decide` |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                                                                | Moderator        | `admin.jobs.decide`                                                                                                                   |
-| `POST /v1/admin/disputes/{id}/resolve`       | Admin                                                                | Finance          | `admin.disputes.resolve`                                                                                                              |
+| `GET /v1/admin/disputes` | Admin | Finance, super admin | `admin.disputes.resolve` |
+| `GET /v1/admin/disputes/{id}` | Admin | Finance, super admin | `admin.disputes.resolve` |
+| `POST /v1/admin/disputes/{id}/resolve` | Admin | Finance, super admin | `admin.disputes.resolve` |
 | `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |

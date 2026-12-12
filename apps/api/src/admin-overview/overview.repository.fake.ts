@@ -7,12 +7,13 @@ export class InMemoryAdminOverviewRepository implements AdminOverviewRepository 
     private readonly jobs: readonly { status: JobStatus }[] = [],
     private readonly disputes: readonly { status: 'open' | 'resolved' }[] = [],
     private readonly countPendingVerifications: () => Promise<number> = async () => 0,
+    private readonly countOpenDisputes = () => this.disputes.filter(({ status }) => status === 'open').length,
   ) {}
 
   async countQueues() {
     return {
       jobsInReview: this.jobs.filter(({ status }) => status === 'in_review').length,
-      openDisputes: this.disputes.filter(({ status }) => status === 'open').length,
+      openDisputes: this.countOpenDisputes(),
       pendingVerifications: await this.countPendingVerifications(),
     };
   }

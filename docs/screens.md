@@ -108,7 +108,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 
 | A-03 | Verifications  | ID documents and certificates waiting for a decision, with approve and reject. The ID part is built (#66): queue, image, approve, reject with a reason. Certificates follow in #72 | FR-02, FR-04  |
 | A-04 | Jobs in review | Posts held back for review, with release and remove. Built (#117): reached from the Jobs in review tile, a list, then a detail with Release and Remove with a reason | FR-23         |
-| A-05 | Disputes       | Each dispute with evidence and its money trail, and a decision to release, refund or split | FR-18         |
+| A-05 | Disputes | Finance and super admins open the oldest-first queue from Open disputes. Detail shows the booking, evidence, chat and money trail. Release, Refund and Split show each recipient’s amount before confirmation. | FR-18 |
 | A-06 | Reports        | Reports about users and jobs, with action and dismiss                                            | FR-20         |
 | A-07 | Users          | Search for a user, see their history, suspend or restore the account                             | FR-23         |
 | A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |

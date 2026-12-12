@@ -26,7 +26,9 @@ import { InMemoryAdminVerificationRepository } from './admin-verifications/verif
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { InMemoryAdminJobRepository } from './admin-jobs/job-review.repository.fake';
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
+import { InMemoryAdminDisputeRepository } from './admin-disputes/dispute.repository.fake';
 import { InMemoryAdminAuditRepository } from './admin-audit/audit.repository.fake';
+import { PostgresAdminDisputeRepository } from './admin-disputes/dispute.repository.postgres';
 import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
@@ -105,6 +107,7 @@ const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mo
 const fakeIdDocuments = new InMemoryIdDocumentRepository();
 const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications, fakeCertificates);
 const fakeAdminJobs = new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications);
+const fakeAdminDisputes = new InMemoryAdminDisputeRepository(fakeUsers);
 const api = createApiHandler({
   systemDb,
   payouts,
@@ -115,12 +118,14 @@ const api = createApiHandler({
   devices,
   payoutAccounts: db ? new PostgresPayoutAccountRepository(db) : new InMemoryPayoutAccountRepository(),
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(
-    fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length,
+    fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length, () => fakeAdminDisputes.countOpen(),
   ),
   adminVerifications: db ? new PostgresAdminVerificationRepository(db, onNotice) : fakeVerifications,
   adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : fakeAdminJobs,
+  adminDisputes: db ? new PostgresAdminDisputeRepository(db) : fakeAdminDisputes,
   adminAudit: db ? new PostgresAdminAuditRepository(db) : new InMemoryAdminAuditRepository(fakeUsers, {
-    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit],
+    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminDisputes.audit],
+    money: () => fakeAdminDisputes.money(),
   }),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,

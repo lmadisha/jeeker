@@ -8,6 +8,7 @@ import { afterEach, expect, test } from 'vitest';
 
 import type { UserAccount } from '../accounts/user.repository';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
+import { InMemoryAdminDisputeRepository } from '../admin-disputes/dispute.repository.fake';
 import { InMemoryAdminJobRepository } from '../admin-jobs/job-review.repository.fake';
 import { InMemoryAdminVerificationRepository } from '../admin-verifications/verification.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
@@ -30,6 +31,7 @@ const requirement = {
   categoryId: category.id,
   isActive: true,
 };
+const disputeId = '40000000-0000-4000-8000-000000000002';
 const ids = {
   client: '10000000-0000-4000-8000-000000000001',
   worker: '10000000-0000-4000-8000-000000000002',
@@ -106,9 +108,23 @@ async function fixture() {
     certificates,
   );
   const adminJobs = new InMemoryAdminJobRepository(jobs, users, notifications);
+  const createdAt = new Date().toISOString();
+  const adminDisputes = new InMemoryAdminDisputeRepository(users, [{
+    partyIds: [ids.client, ids.worker],
+    detail: {
+      id: disputeId, createdAt, reason: 'The work is incomplete.', raisedBy: ids.client,
+      evidenceKeys: [], proofKeys: [], messages: [], resolution: null,
+      booking: {
+        id: disputeId, title: 'Mow', status: 'disputed', priceCents: 10000, feeCents: 1500,
+        currency: 'ZAR', startsAt: createdAt, fundedAt: createdAt, markedDoneAt: null,
+        clientFirstName: null, workerFirstName: null,
+      },
+      ledger: [{ id: disputeId, type: 'hold', amountCents: 11500, currency: 'ZAR', createdAt }],
+    },
+  }]);
   const money: FakeMoneyRow[] = [];
   const audit = new InMemoryAdminAuditRepository(users, {
-    audit: () => [...verifications.audit, ...adminJobs.audit],
+    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminDisputes.audit],
     money: () => money,
   });
   const server = createApiServer({
@@ -122,6 +138,7 @@ async function fixture() {
     adminVerifications: verifications,
     adminJobs,
     adminAudit: audit,
+    adminDisputes,
   }).listen(0, '127.0.0.1');
   servers.push(server);
   await once(server, 'listening');
@@ -290,6 +307,13 @@ test('every admin write route leaves exactly one audit row, and only a super adm
     targetType: 'user',
     targetId: ids.newStaff,
   });
+  await step(send('POST', `/v1/admin/disputes/${disputeId}/resolve`, ids.finance, { decision: 'release' }, 'e'));
+  const withDispute = await rows();
+  expect(withDispute).toHaveLength(5);
+  expect(withDispute.find((entry: { action: string }) => entry.action === 'dispute.resolve')).toMatchObject({
+    targetType: 'dispute', targetId: disputeId,
+  });
+  expect((await get('/v1/admin/audit-log', ids.finance)).status).toBe(403);
   expect((await get('/v1/admin/audit-log', ids.moderator)).status).toBe(403);
 });
 
@@ -326,6 +350,7 @@ test('the walk covers every admin write route', () => {
   // admin-verifications serves both the ID document and the certificate decision from one handler.
   expect(counts).toEqual({
     'admin-audit': 1,
+    'admin-disputes': 1,
     'admin-jobs': 1,
     'admin-overview': 0,
     'admin-verifications': 1,

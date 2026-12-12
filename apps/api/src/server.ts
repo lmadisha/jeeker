@@ -17,6 +17,8 @@ import type { AdminVerificationRepository } from './admin-verifications/verifica
 import { createAdminVerificationRoute } from './admin-verifications/routes';
 import type { AdminJobRepository } from './admin-jobs/job-review.repository';
 import { createAdminJobRoute } from './admin-jobs/routes';
+import type { AdminDisputeRepository } from './admin-disputes/dispute.repository';
+import { createAdminDisputeRoute } from './admin-disputes/routes';
 import type { AdminAuditRepository } from './admin-audit/audit.repository';
 import { createAdminAuditRoute } from './admin-audit/routes';
 import { sendError } from './http';
@@ -168,6 +170,7 @@ export interface ApiServerOptions {
   adminOverview?: AdminOverviewRepository;
   adminVerifications?: AdminVerificationRepository;
   adminJobs?: AdminJobRepository;
+  adminDisputes?: AdminDisputeRepository;
   adminAudit?: AdminAuditRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
@@ -220,6 +223,7 @@ export function createApiHandler({
   adminOverview,
   adminVerifications,
   adminJobs,
+  adminDisputes,
   adminAudit,
   allowedOrigin,
   appReturnUrl,
@@ -260,6 +264,7 @@ export function createApiHandler({
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
   const adminJobRoute = createAdminJobRoute(service, adminJobs);
+  const adminDisputeRoute = createAdminDisputeRoute(service, adminDisputes, storage, { refunds, payouts });
   const adminAuditRoute = createAdminAuditRoute(service, adminAudit);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
@@ -321,6 +326,13 @@ export function createApiHandler({
     if (path && /^\/v1\/admin\/jobs(\/|$)/.test(path)) {
       void adminJobRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the job review request.');
+      });
+      return;
+    }
+
+    if (path && /^\/v1\/admin\/disputes(\/|$)/.test(path)) {
+      void adminDisputeRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the dispute request.');
       });
       return;
     }

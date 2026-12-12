@@ -64,6 +64,8 @@ Once a job has started, money moves only by agreement or by an admin's decision.
 | How a refund is paid | Back to the payment method the client used. Jeeker does not convert refunds into app credit |
 | After the payout is released | No refund through the app. The client contacts support |
 
+Dispute settlements follow the [booking dispute workflow](pseudocode.md#completion-payout-and-disputes). Release pays the full worker price and keeps the fee. A full refund returns the price and fee. A split pays the worker the confirmed amount in whole cents, keeps the fee and refunds the rest of the price.
+
 Refund timing depends on the payment provider and the client's bank, so the policy should promise when Jeeker starts the refund, not when it arrives.
 
 ## Questions for the lawyer

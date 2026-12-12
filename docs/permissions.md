@@ -106,7 +106,7 @@ No admin level below super admin can both judge people and move money. Moderator
 | `admin.jobs.decide`          | Release or remove a job held for review               | No      | Yes       | No      | Yes         |
 | `admin.reports.decide`       | Act on or dismiss a report                            | No      | Yes       | No      | Yes         |
 | `admin.users.suspend`        | Suspend or restore an account                         | No      | Yes       | No      | Yes         |
-| `admin.disputes.resolve`     | Release a payout, refund a client or split the amount | No      | No        | Yes     | Yes         |
+| `admin.disputes.resolve`     | Read the queue and case evidence, and settle a dispute on another party’s booking | No      | No        | Yes     | Yes         |
 | `admin.ledger.view`          | See the money trail and the daily payment check       | No      | No        | Yes     | Yes         |
 | `admin.categories.manage`    | Create and edit categories and their requirements     | No      | No        | No      | Yes         |
 | `admin.levels.assign`        | Grant, change or remove an admin level                | No      | No        | No      | Yes         |
