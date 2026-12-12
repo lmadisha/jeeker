@@ -1,5 +1,6 @@
 import { ApiError, getMe } from '@jeeker/api-client';
 import { errorText, en } from '@jeeker/i18n';
+import { isPermitted } from '@jeeker/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
@@ -18,6 +19,7 @@ export default function SignedIn({ token }: { token: string }) {
   const [attempt, setAttempt] = useState(0);
   const [isClient, setIsClient] = useState(false);
   const [isWorker, setIsWorker] = useState(false);
+  const [canVerifyId, setCanVerifyId] = useState(false);
 
   useEffect(() => {
     setError(undefined);
@@ -25,6 +27,7 @@ export default function SignedIn({ token }: { token: string }) {
       (me) => {
         setIsClient(me.types.includes('client'));
         setIsWorker(me.types.includes('worker'));
+        setCanVerifyId(me.level === 1 && isPermitted(me, 'account.verify_id'));
         // No type yet: pick a role first (S-04).
         if (me.types.length === 0) router.replace('/choose-role');
         // Then basic details (S-05).
@@ -56,6 +59,7 @@ export default function SignedIn({ token }: { token: string }) {
       {(isClient || isWorker) && !error && <NotificationBell token={token} />}
       <ErrorText>{error}</ErrorText>
       {error ? <Button label={en.signIn.verify} onPress={() => setAttempt(attempt + 1)} /> : <Body>{en.appName}</Body>}
+      {canVerifyId && !error && <Button quiet label={en.verifyId.title} onPress={() => router.push('/verify-id')} />}
       {isClient && !error && <Button label={en.signIn.postJob} onPress={() => router.push('/post-job')} />}
       {isClient && !error && <Button label={en.myJobs.title} onPress={() => router.push('/jobs')} />}
       {isWorker && !error && <Button label={en.forYou.title} onPress={() => router.push('/for-you')} />}

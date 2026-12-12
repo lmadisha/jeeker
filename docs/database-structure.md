@@ -37,6 +37,7 @@ database/
 │   ├── 20261211100000_create_device_tokens.sql
 │   ├── 20261212110000_create_reviews.sql
 │   ├── 20261212130000_close_review_windows.sql
+│   ├── 20261212140000_create_id_documents.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -51,6 +52,7 @@ database/
 │   ├── offerings_access.test.sql
 │   ├── offering_media_access.test.sql
 │   ├── device_tokens_access.test.sql
+│   ├── id_documents_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
 │   ├── booking_expiry.test.sql
@@ -281,7 +283,7 @@ access policies. Later migrations add tables as their features need them.
 | 5     | `create_offering_media`                  | 5      | `offering_media`                                                                           |
 | 6     | `create_messages`, `create_device_tokens` | 6 | `messages`, `device_tokens`, one migration each (#112, #114) |
 | 7     | `create_reviews_and_disputes`         | 7      | `reviews`, `disputes`                                                                      |
-| 8     | `create_id_verifications`             | 8      | `id_verifications`                                                                         |
+| 8     | `create_id_documents`             | 8      | `id_documents`                                                                         |
 | 9     | `create_certificates`                 | 8      | `category_requirements` when certificates need it, and `certificates`                      |
 | 10    | `create_blocks_reports_and_audit_log` | 8      | `blocks`, `reports`, `audit_log`                                                           |
 

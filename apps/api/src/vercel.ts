@@ -11,6 +11,7 @@ import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
+import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 import { createApiHandler } from './server';
 
 const { DATABASE_URL } = process.env;
@@ -34,6 +35,7 @@ export default createApiHandler({
   devices,
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
+  idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),

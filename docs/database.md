@@ -6,7 +6,7 @@ The database is plain PostgreSQL 15 or newer with PostGIS, with 19 tables, and r
 
 ## ERD
 
-An ERD of the 12 core tables is in the Claude Doc. One user has many offerings and many jobs, one job has many applications, and an application can have booking history with at most one live booking. To keep the picture readable, the links from most tables back to `users`, and from `applications` to `offerings`, are shown as FK columns and not as lines. Six support tables are left out of the drawing: `id_verifications`, `offering_media`, `device_tokens`, `blocks`, `reports` and `audit_log`.
+An ERD of the 12 core tables is in the Claude Doc. One user has many offerings and many jobs, one job has many applications, and an application can have booking history with at most one live booking. To keep the picture readable, the links from most tables back to `users`, and from `applications` to `offerings`, are shown as FK columns and not as lines. Six support tables are left out of the drawing: `id_documents`, `offering_media`, `device_tokens`, `blocks`, `reports` and `audit_log`.
 
 ## Conventions
 
@@ -31,7 +31,8 @@ create type application_status as enum ('pending', 'hired', 'rejected', 'withdra
 create type booking_status     as enum ('awaiting_payment', 'funded', 'marked_done', 'completed',
                                         'disputed', 'refunded', 'cancelled');
 create type ledger_type        as enum ('hold', 'release', 'fee', 'refund');
-create type review_status      as enum ('pending', 'approved', 'rejected');   -- certificates and ID checks
+create type review_status      as enum ('pending', 'approved', 'rejected');   -- certificates
+create type id_document_status as enum ('pending', 'approved', 'rejected');
 create type dispute_status     as enum ('open', 'resolved');
 create type dispute_decision   as enum ('release', 'refund', 'split');
 create type admin_level        as enum ('support', 'moderator', 'finance', 'super_admin');
@@ -60,15 +61,22 @@ create table users (
   check (admin_level is null or not (is_client or is_worker))
 );
 
-create table id_verifications (
-  id           uuid primary key default gen_random_uuid(),
-  user_id      uuid not null references users (id) on delete cascade,
-  file_path    text not null,                      -- private storage, never public
-  status       review_status not null default 'pending',
-  reviewed_by  uuid references users (id),
-  reviewed_at  timestamptz
+create table id_documents (
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null references users (id),
+  storage_path     text not null,
+  status           id_document_status not null default 'pending',
+  rejection_reason text,
+  created_at       timestamptz not null default statement_timestamp(),
+  decided_at       timestamptz,
+  decided_by       uuid references users (id),
+  check ((decided_by is not null) = (status <> 'pending')
+     and (decided_at is not null) = (status <> 'pending')),
+  check (storage_path like 'id-documents/' || user_id::text || '/%')
 );
 ```
+
+A partial unique index limits each user to one pending row. The API reserves the row before writing the image to private storage and rolls back the reservation if the write fails. The object key is kept in `storage_path` for authorized review.
 
 ```sql
 create table categories (
@@ -452,6 +460,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | Core table       | Row access through the API                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `users`          | Active actors can look up profiles. Suspended actors can read their own account. Column grants exclude `date_of_birth` and `payout_recipient` for all API contexts. The owner reads those two fields via `current_user_private_fields()`. System code reads those fields for a specified account via `user_private_fields(p_user_id)`. Only system code can provision accounts or update birth dates, countries and payout tokens. Moderators and super admins can verify or suspend other accounts. Super admins can assign other accounts' admin levels.           |
+| `id_documents` | Owners can read their status metadata, and active owners can submit a pending row. Active moderators and super admins can read all submission metadata and decide pending submissions. The trigger requires their actor ID and a timestamp, plus a reason for rejection. Only active moderators and super admins can retrieve the object path through `id_document_storage_path(uuid)`. The app role has no direct read grant on `storage_path` and no delete grant. |
 | `categories`     | The API and readonly roles can read the reference catalogue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `offering_media` | Active actors and offering owners can read media. Active owning workers and the system context can insert or delete rows. `jeeker_app` has select, insert and delete grants. |
 | `offerings`      | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics.                                                                                                                                                                                                                                                                                                                                |

@@ -12,6 +12,8 @@ import type { StorageAdapter } from './adapters/storage';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
+import type { IdDocumentRepository } from './id-documents/id-document.repository';
+import { createIdDocumentRoute } from './id-documents/routes';
 import {
   createAuthRoutes,
   handleGetMe,
@@ -130,6 +132,7 @@ export interface ApiServerOptions {
   devices?: DeviceRepository;
   push?: PushAdapter;
   users?: UserRepository;
+  idDocuments?: IdDocumentRepository;
   jobs?: JobRepository;
   profiles?: ProfileRepository;
   offerings?: OfferingRepository;
@@ -171,6 +174,7 @@ export function createApiHandler({
     systemDb, new PostgresLedgerRepository(systemDb), devices && createNoticePush(devices, push),
   ),
   users,
+  idDocuments,
   jobs,
   profiles,
   offerings,
@@ -187,6 +191,7 @@ export function createApiHandler({
   const authRoutes = createAuthRoutes({ service });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const uploadPhoto = createPhotoRoute({ service, storage });
+  const idDocumentRoute = createIdDocumentRoute({ service, storage }, idDocuments);
   const jobRoutes = createJobRoutes({
     accounts: service,
     jobs: new JobService(jobs),
@@ -272,6 +277,19 @@ export function createApiHandler({
       void deviceRoute(request, response, devicePath[1]).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not process the push device request.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/id-document') {
+      if (request.method !== 'GET' && request.method !== 'PUT') {
+        response.setHeader('Allow', 'GET, PUT');
+        sendError(response, 405, 'method_not_allowed', 'Use GET or PUT for /v1/me/id-document.');
+        return;
+      }
+      // Discard provider and database errors here: they may contain the document path.
+      void idDocumentRoute(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the ID document.');
       });
       return;
     }

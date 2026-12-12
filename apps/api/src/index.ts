@@ -12,6 +12,7 @@ import { PostgresProfileRepository } from './profiles/profile.repository.postgre
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { createApiServer } from './server';
+import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 
 const port = Number(process.env.PORT ?? 3001);
 const { DATABASE_URL } = process.env;
@@ -34,6 +35,7 @@ createApiServer({
   devices,
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
+  idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),

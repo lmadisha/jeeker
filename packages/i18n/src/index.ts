@@ -109,3 +109,12 @@ export function disputeErrorText(code: string, field?: unknown) {
   if (['network_error', 'permission_denied', 'unauthenticated'].includes(code)) return errorText(code);
   return t.error;
 }
+
+export function idDocumentErrorText(code: string, uploading: boolean) {
+  const t = en.verifyId;
+  if (code === 'network_error') return t.offline;
+  if (code === 'payload_too_large') return t.tooLarge;
+  if (code === 'unsupported_media_type') return t.badImage;
+  if (code === 'unauthenticated' || code === 'permission_denied') return errorText(code);
+  return uploading ? t.uploadFailed : t.loadFailed;
+}

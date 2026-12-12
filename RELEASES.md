@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Open Verify your ID to take or choose a photo of your ID document and check its review status. If it’s rejected, you can see the reason and upload another photo (#65).
+
 - If there is a problem with a paid booking, either person can raise a dispute and add photos. Jeeker pauses the worker's payout until a decision is made (#105).
 - Open My applications on web or mobile to see where your applications stand. You can withdraw a pending application, and it will disappear from the client’s applicant list (#80).
 - Clients and workers can now cancel a paid booking from Cancel booking. You see exactly what you get back and confirm it first. The client's refund is sent to the payment provider and the worker's share, if any, is paid out. If the amounts changed while you were looking, you are shown the new ones and asked again. When a worker cancels, the client is refunded in full and the job opens again (#104).
@@ -63,6 +65,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #65 adds S-06, keyed ID document uploads, status reads and the `id_documents` migration with row-level security. ID images use the private storage adapter and a dedicated object prefix.
 
 - #105 adds S-13, party-only dispute and photo writes, and a dispute summary on booking detail. The dispute insert freezes the booking in the same transaction so automatic release skips it. Migration `20261212100000_create_disputes.sql` adds the table, policies and trigger.
 - #80 adds `GET /v1/applications/mine` and retry-safe `POST /v1/applications/{id}/withdraw`. The existing PostgreSQL policies allow workers to withdraw their own pending applications.

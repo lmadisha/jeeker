@@ -159,6 +159,17 @@ CREATE TYPE public.dispute_status AS ENUM (
 
 
 --
+-- Name: id_document_status; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.id_document_status AS ENUM (
+    'pending',
+    'approved',
+    'rejected'
+);
+
+
+--
 -- Name: job_status; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -590,6 +601,35 @@ $$;
 
 
 --
+-- Name: guard_id_document_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_id_document_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if (new.id, new.user_id, new.storage_path, new.created_at)
+    is distinct from (old.id, old.user_id, old.storage_path, old.created_at) then
+    raise exception 'ID document submission fields are immutable' using errcode = '42501';
+  end if;
+  if old.status <> 'pending' or new.status = 'pending' then
+    raise exception 'Only a pending ID document can be decided' using errcode = '42501';
+  end if;
+  if new.decided_by is null
+    or new.decided_by is distinct from (select actor_id from public.current_api_actor())
+    or new.decided_at is null then
+    raise exception 'An ID document decision requires the current actor and a timestamp' using errcode = '42501';
+  end if;
+  if new.status = 'rejected' and new.rejection_reason is null then
+    raise exception 'An ID document rejection requires a reason' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: guard_job_price(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -783,6 +823,21 @@ begin
 
   return new;
 end
+$$;
+
+
+--
+-- Name: id_document_storage_path(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.id_document_storage_path(document_id uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select d.storage_path
+  from public.id_documents d
+  where d.id = document_id
+    and (select is_active and admin_level in ('moderator', 'super_admin') from public.current_api_actor())
 $$;
 
 
@@ -1242,6 +1297,24 @@ END),
 
 
 --
+-- Name: id_documents; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.id_documents (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    storage_path text NOT NULL,
+    status public.id_document_status DEFAULT 'pending'::public.id_document_status NOT NULL,
+    rejection_reason text,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    decided_at timestamp with time zone,
+    decided_by uuid,
+    CONSTRAINT id_documents_check CHECK ((((decided_by IS NOT NULL) = (status <> 'pending'::public.id_document_status)) AND ((decided_at IS NOT NULL) = (status <> 'pending'::public.id_document_status)))),
+    CONSTRAINT id_documents_check1 CHECK ((storage_path ~~ (('id-documents/'::text || (user_id)::text) || '/%'::text)))
+);
+
+
+--
 -- Name: jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1566,6 +1639,14 @@ ALTER TABLE ONLY public.disputes
 
 
 --
+-- Name: id_documents id_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.id_documents
+    ADD CONSTRAINT id_documents_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: jobs jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1771,6 +1852,20 @@ CREATE UNIQUE INDEX device_tokens_token_key ON public.device_tokens USING btree 
 
 
 --
+-- Name: id_documents_latest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX id_documents_latest ON public.id_documents USING btree (user_id, created_at DESC, id DESC);
+
+
+--
+-- Name: id_documents_one_pending; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX id_documents_one_pending ON public.id_documents USING btree (user_id) WHERE (status = 'pending'::public.id_document_status);
+
+
+--
 -- Name: jobs_client; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1929,6 +2024,13 @@ CREATE TRIGGER bookings_set_review_window BEFORE UPDATE OF status ON public.book
 --
 
 CREATE TRIGGER disputes_freeze_booking AFTER INSERT ON public.disputes FOR EACH ROW EXECUTE FUNCTION public.freeze_disputed_booking();
+
+
+--
+-- Name: id_documents id_documents_guard_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER id_documents_guard_update BEFORE UPDATE ON public.id_documents FOR EACH ROW EXECUTE FUNCTION public.guard_id_document_update();
 
 
 --
@@ -2105,6 +2207,22 @@ ALTER TABLE ONLY public.disputes
 
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_raised_by_fkey FOREIGN KEY (raised_by) REFERENCES public.users(id);
+
+
+--
+-- Name: id_documents id_documents_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.id_documents
+    ADD CONSTRAINT id_documents_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id);
+
+
+--
+-- Name: id_documents id_documents_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.id_documents
+    ADD CONSTRAINT id_documents_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
@@ -2472,6 +2590,45 @@ CREATE POLICY disputes_system_select ON public.disputes FOR SELECT TO jeeker_sys
 
 
 --
+-- Name: id_documents; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.id_documents ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: id_documents id_documents_moderator_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY id_documents_moderator_select ON public.id_documents FOR SELECT TO jeeker_app USING (( SELECT (current_api_actor.is_active AND (current_api_actor.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
+
+
+--
+-- Name: id_documents id_documents_moderator_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY id_documents_moderator_update ON public.id_documents FOR UPDATE TO jeeker_app USING (( SELECT (current_api_actor.is_active AND (current_api_actor.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
+
+
+--
+-- Name: id_documents id_documents_owner_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY id_documents_owner_insert ON public.id_documents FOR INSERT TO jeeker_app WITH CHECK (((status = 'pending'::public.id_document_status) AND (EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = id_documents.user_id))))));
+
+
+--
+-- Name: id_documents id_documents_owner_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY id_documents_owner_select ON public.id_documents FOR SELECT TO jeeker_app USING ((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
+
+
+--
 -- Name: jobs; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2834,4 +2991,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212100000'),
     ('20261212110000'),
     ('20261212120000'),
-    ('20261212130000');
+    ('20261212130000'),
+    ('20261212140000');

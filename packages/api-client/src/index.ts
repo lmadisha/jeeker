@@ -18,6 +18,8 @@ import type {
   DeviceRegistration,
   HireApplicationResponse,
   HirePreview,
+  IdDocument,
+  IdDocumentResponse,
   Job,
   JobApplicant,
   JobApplication,
@@ -146,6 +148,24 @@ export async function uploadProfilePhoto(
     undefined,
     bytes,
   );
+}
+
+export async function getIdDocument(options: ClientOptions): Promise<IdDocumentResponse> {
+  const token = await options.getToken();
+  return call(options, 'GET', '/v1/me/id-document', token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** Keep the key stable when retrying the same selected image. */
+export async function uploadIdDocument(
+  options: ClientOptions, photo: PhotoBody, contentType: string, idempotencyKey: string,
+): Promise<{ idDocument: IdDocument }> {
+  const token = await options.getToken();
+  const bytes = 'arrayBuffer' in photo ? await photo.arrayBuffer() : photo;
+  return call(options, 'PUT', '/v1/me/id-document', {
+    ...(token && { Authorization: `Bearer ${token}` }),
+    'Content-Type': contentType,
+    'Idempotency-Key': idempotencyKey,
+  }, undefined, bytes);
 }
 
 /** A v4 UUID for `Idempotency-Key`. Not for secrets, so the Math.random fallback is fine. */
