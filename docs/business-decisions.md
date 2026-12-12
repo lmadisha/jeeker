@@ -21,6 +21,7 @@ Cost: none in test mode. Risk control: live refunds stay pending until
 `REFUNDS_LIVE=true`, as live payouts wait for `PAYOUTS_LIVE`, so the first
 real refund goes out only after the provider adapter (#225) is proven. Open:
 refunds that fail eight times sit as `failed` until the admin queue in #250.
+
 ## 2026-12-12 — Cancellation quote before confirming (#103)
 
 Had: a cancellation policy in `docs/cancellation-policy.md` that no screen
