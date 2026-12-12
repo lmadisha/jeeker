@@ -597,3 +597,11 @@ need no font downloads. Issue #51.
 **Why:** the permission matrix already treats verification as the line between browsing and transacting, and FR-02 wants it before money moves.
 **Cost:** every new user waits for an ID review before their first job or application, which may slow sign-up. **Saved:** unverified people cannot reach or pay each other.
 **Open:** how quickly ID reviews are done, since they now block all activity.
+
+## 2026-12-12 — Suspended accounts are locked out completely
+
+**Had:** `suspended_at` existed and the permission matrix limited a suspended user to reading their own data, but no screen could suspend anyone.
+**Have:** moderators and super admins suspend or restore an account from the staff console, with a reason that goes into the audit log. A suspended person is refused by every part of the API except the one call that tells the app to show "Your account is suspended". Only a super admin can suspend a staff account, and nobody can suspend their own.
+**Why:** a suspension that still lets the person browse, read chats or see bookings is not a suspension, and FR-23 asks for one that works.
+**Cost:** a suspended person cannot read their own bookings or messages, and is not told by push or in-app notice. **Saved:** staff can stop a harmful account the moment they act, and there is a record of who did it and why.
+**Open:** whether to send a notice, and how a suspended person appeals.

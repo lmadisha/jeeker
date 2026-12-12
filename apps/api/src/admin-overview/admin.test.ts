@@ -22,7 +22,7 @@ const servers: ReturnType<typeof createApiServer>[] = [];
 afterEach(() => servers.splice(0).forEach((server) => server.close()));
 
 async function overview(token?: string) {
-  const countQueues = vi.fn(async () => ({ jobsInReview: 2, openDisputes: 1, pendingVerifications: 3 }));
+  const countQueues = vi.fn(async () => ({ jobsInReview: 2, openDisputes: 1, pendingVerifications: 3, openReports: 4 }));
   const server = createApiServer({
     auth: new FakeAuthAdapter(Object.fromEntries(users.map(({ id }) => [id, id]))),
     users: new InMemoryUserRepository(users),
@@ -40,14 +40,14 @@ test.each(['support', 'moderator', 'finance', 'super_admin'])('returns counts fo
   const { response, countQueues } = await overview(role);
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toBe('no-store');
-  await expect(response.json()).resolves.toEqual({ queues: { jobsInReview: 2, openDisputes: 1, pendingVerifications: 3 } });
+  await expect(response.json()).resolves.toEqual({ queues: { jobsInReview: 2, openDisputes: 1, pendingVerifications: 3, openReports: 4 } });
   expect(countQueues).toHaveBeenCalledExactlyOnceWith(role);
 });
 
 test.each([
   [undefined, 401, 'unauthenticated'],
   ['client', 403, 'forbidden'],
-  ['suspended', 403, 'forbidden'],
+  ['suspended', 403, 'account_suspended'],
 ] as const)('denies %s before loading any counts', async (token, status, code) => {
   const { response, countQueues } = await overview(token);
   expect(response.status).toBe(status);
@@ -58,5 +58,5 @@ test.each([
 test('the development overview counts pending verifications', async () => {
   const { InMemoryAdminOverviewRepository } = await import('./overview.repository.fake');
   const repo = new InMemoryAdminOverviewRepository([], [], async () => 2);
-  await expect(repo.countQueues()).resolves.toEqual({ jobsInReview: 0, openDisputes: 0, pendingVerifications: 2 });
+  await expect(repo.countQueues()).resolves.toEqual({ jobsInReview: 0, openDisputes: 0, pendingVerifications: 2, openReports: 0 });
 });

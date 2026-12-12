@@ -45,7 +45,8 @@ export function createDeviceRoutes(
   ) {
     const isTest = segment === 'test';
     const method = isTest ? 'POST' : segment === undefined ? 'PUT' : 'DELETE';
-    const user = await signedIn(request, response, { service });
+    // Signing out must still remove this phone's push token after a suspension.
+    const user = await signedIn(request, response, { service }, method === 'DELETE');
     if (!user) return;
     if (!can(user, 'account.manage', { ownerId: user.id }, method === 'DELETE' ? 'remove_device' : 'write')) {
       return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {

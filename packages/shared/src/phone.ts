@@ -46,3 +46,9 @@ export function detectCountry(input: string): { country: CountryCode; nationalNu
   if (!country) return null;
   return { country, nationalNumber: formatNational(country, formatter.getNumber()?.formatNational() ?? '') };
 }
+
+/** `+27 ••• ••• 1234`: the calling code and the last four digits, nothing else. Staff views use this. */
+export function maskPhone(phone: string): string {
+  const code = E164_PATTERN.test(phone) ? parsePhoneNumberFromString(phone)?.countryCallingCode : undefined;
+  return `${code ? `+${code} ` : ''}••• ••• ${phone.slice(-4)}`;
+}

@@ -92,7 +92,7 @@ test('403 for a suspended user and for a user with no type yet', async () => {
   for (const token of ['suspended', 'blank']) {
     const { status, body } = await profile(SAM, token);
     expect(status).toBe(403);
-    expect(body.error.code).toBe('permission_denied');
+    expect(body.error.code).toBe(token === 'suspended' ? 'account_suspended' : 'permission_denied');
   }
 });
 

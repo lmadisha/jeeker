@@ -124,17 +124,25 @@ function meBody(user: UserAccount): AccountResponse {
   };
 }
 
-/** The signed-in account, or null after sending 401 or 503. */
-export async function signedIn(request: IncomingMessage, response: ServerResponse, { service }: MeDeps) {
+/**
+ * The signed-in account, or null after sending 401, 503 or 403 `account_suspended`. A suspended
+ * account is refused here for every route; only GET /v1/me and removing a push device pass `allowSuspended`.
+ */
+export async function signedIn(
+  request: IncomingMessage, response: ServerResponse, { service }: MeDeps, allowSuspended = false,
+) {
   // No adapter configured (production before #61): every authenticated route is a 401.
   const user = await service.authenticate(bearerToken(request.headers.authorization));
   if (user === 'unavailable') return void sendError(response, 503, 'users_unavailable', 'Accounts are unavailable.');
   if (!user) return void sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
+  if (user.suspended && !allowSuspended) {
+    return void sendError(response, 403, 'account_suspended', 'Your account is suspended.');
+  }
   return user;
 }
 
 export async function handleGetMe(request: IncomingMessage, response: ServerResponse, deps: MeDeps) {
-  const user = await signedIn(request, response, deps);
+  const user = await signedIn(request, response, deps, true);
   if (!user) return;
 
   // docs/api.md: any signed-in user. account.manage (read) covers app users, admin-only accounts and users with no type yet.

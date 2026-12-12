@@ -76,7 +76,7 @@ A signed-in user with no type yet may use `roles.switch` on their own account to
 
 FR-22 uses `account.manage` to register devices and send a test push to the
 caller's devices. Its `remove_device` access lets any signed-in user, including
-a suspended user, remove their own device only. The permissions returned by
+a suspended user, remove their own device only. A suspended user is otherwise refused by the API with `403 account_suspended` on every route except `GET /v1/me` (#118). The permissions returned by
 `GET /v1/me` continue to describe ordinary account access.
 
 S-07 (#115) also uses `account.manage` on the caller's own account: reading the
@@ -189,3 +189,5 @@ The two matrices live in one file in the API code. Changing who may do what is t
 - [ ] Whether web shows public job or profile pages to visitors. This matrix says no: browsing starts at level 1. Public pages would help search engines but expose job details to anyone.
 - [ ] Whether all four admin levels are needed at launch.
 - [ ] Whether support may read chats, or only moderators and above.
+
+Suspension and restoring go only through `public.set_user_suspended()`, which checks the actor, refuses their own row and writes the audit entry. `guard_user_update` refuses a direct update of `users.suspended_at` by any API role outside system mode (#118).

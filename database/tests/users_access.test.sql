@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(28);
 \ir core_access_fixture.sql
 update users set payout_recipient = 'other-fixture-token' where id = md5('worker')::uuid;
 update users set payout_recipient = 'own-fixture-token' where id = md5('client')::uuid;
@@ -94,8 +94,12 @@ select throws_ok(
 set local app.system = 'off';
 select set_config('app.user_id', md5('moderator')::uuid::text, true);
 select isnt_empty(
-  $$ update users set id_verified = true, suspended_at = now() where id = md5('worker')::uuid returning id $$,
-  'a moderator can verify and suspend accounts'
+  $$ update users set id_verified = true where id = md5('worker')::uuid returning id $$,
+  'a moderator can verify accounts'
+);
+select throws_ok(
+  $$ update users set suspended_at = now() where id = md5('worker')::uuid returning id $$,
+  '42501', null, 'a moderator cannot suspend with a direct update'
 );
 select throws_ok(
   $$ update users set admin_level = 'finance' where id = md5('moderator')::uuid returning id $$,

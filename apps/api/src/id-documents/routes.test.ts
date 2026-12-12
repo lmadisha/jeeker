@@ -82,7 +82,7 @@ test('checks permission, verification, idempotency and image rules before storin
   expect((await call('')).status).toBe(401);
   const read = await call('suspended');
   expect(read.status).toBe(403);
-  expect(read.body.error?.code).toBe('permission_denied');
+  expect(read.body.error?.code).toBe('account_suspended');
   expect((await call('suspended', 'PUT', 'submit')).status).toBe(403);
   expect((await call('verified', 'PUT', 'submit')).body.error?.code).toBe('already_verified');
   expect((await call('owner', 'PUT')).status).toBe(422);

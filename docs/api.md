@@ -942,6 +942,13 @@ Both routes call `can(me, 'admin.jobs.decide', {})` first and, for one job, agai
 - `GET /v1/admin/jobs/in-review` returns `{ "jobs": [{ "id", "title", "description", "categoryName", "startsAt", "priceCents", "currency", "area", "clientFirstName", "createdAt" }] }`, jobs in `in_review` only, oldest first, without the caller's own posts. The full address is never returned.
 - `POST /v1/admin/jobs/{id}/decision` takes `{ "decision": "release" | "remove", "reason"? }` and requires an `Idempotency-Key`. Removal needs a reason of 1 to 500 characters; release takes none. One transaction sets the status (`release` makes the job `open` and so visible to workers, `remove` makes it `cancelled`), writes an `audit_log` row (`job.release` or `job.remove`, the reason only in `details`) and notifies the client (`job_released` or `job_removed`, path `/jobs/{id}`). It returns `{ "job": { "id", "status" } }`. Releasing a held job whose start time has passed is `409 job_expired` (removing it is still allowed). A job that is not held is `409 already_decided`, except that the same decider repeating the same outcome gets the same `200`, so a retry on another instance succeeds.
 
+### Admin reports queue (FR-20, #111)
+
+Both routes call `can(me, 'admin.reports.decide', {})` first (moderator and super admin) and return `Cache-Control: no-store`. Unknown or malformed ids are `404 not_found`.
+
+- `GET /v1/admin/reports` returns `{ "reports": [{ "id", "reason", "details", "reporterFirstName", "target", "openForTarget", "createdAt" }] }`: open reports, oldest first, at most 100 at a time, without those the caller filed or that are about the caller or the caller's own job. `target` is `{ "type": "user", "id", "firstName" }` or `{ "type": "job", "id", "title" }`. `openForTarget` counts every open report about the same user or job. Nothing else about the people leaves the database.
+- `POST /v1/admin/reports/{id}/decision` takes `{ "decision": "action" | "dismiss", "note"? }` and requires an `Idempotency-Key`. The note is optional, trimmed, 1 to 500 characters, and is kept on the report and in the audit entry. One call to `public.decide_report()` sets the status (`actioned` or `dismissed`), `decided_by` and `decided_at`, and writes the `audit_log` row (`report.action` or `report.dismiss`, target type `report`). It returns `{ "report": { "id", "status" } }`. A report the caller filed, or about the caller or the caller's job, is `403 forbidden`. A report that is not open is `409 already_decided`, except that the same decider repeating the same outcome gets the same `200`, so a retry on another instance succeeds. Deciding a report never suspends anyone, removes a job or sends a notice.
+
 ### Admin audit log and admin levels (FR-23, NFR-08, #120)
 
 All three routes return `Cache-Control: no-store`, call `can()` first and answer `403 forbidden` to anyone but a super admin.
@@ -949,6 +956,26 @@ All three routes return `Cache-Control: no-store`, call `can()` first and answer
 - `GET /v1/admin/audit-log` (`admin.audit.view`) returns `{ "entries": [...], "nextCursor": string | null }`, newest first, 50 per page, ordered by time then id. Pass `cursor` (the previous `nextCursor`, otherwise `422`) for the next page and `targetType` (lowercase letters and underscores) to filter; `booking` selects the money movements. An entry is either `{ "kind": "admin", "id", "action", "actorFirstName", "targetType", "targetId", "details", "createdAt" }` or `{ "kind": "money", "id", "type", "amountCents", "currency", "bookingId", "createdAt" }`. Money entries are read from the ledger through the caller's own row-level security. Exporting the log is out of scope.
 - `GET /v1/admin/staff` (`admin.levels.assign`) returns `{ "staff": [{ "id", "firstName", "level" }] }` for every user with an admin level.
 - `PUT /v1/admin/users/{id}/admin-level` (`admin.levels.assign`) takes `{ "level": "support" | "moderator" | "finance" | "super_admin" | null }` (`null` removes access) and requires an `Idempotency-Key`. It returns `{ "user": { "id", "level" } }`. `404 not_found` for an unknown id, `409 not_staff_account` for a client or worker, `403 forbidden` for the caller's own row. The level change and its `admin_level.set` audit row (`details` `{ "from", "to" }`) happen in one transaction in `public.set_admin_level()`; setting the level a user already has changes and records nothing.
+
+### Admin categories (FR-23, #119)
+
+All five routes return `Cache-Control: no-store`, call `can(me, 'admin.categories.manage', {})` first (super admin only, `403 forbidden` for everyone else) and require an `Idempotency-Key` on writes (`422 validation_failed` with `field: "idempotency_key"` without one). Categories and requirements are never deleted: set `isActive` to false and the category leaves Post a job and Add a category (`GET /v1/categories`, now also `Cache-Control: no-store`), and a requirement stops being asked for. Per-area categories are out of scope.
+
+- `GET /v1/admin/categories` returns `{ "categories": [{ "id", "name", "needsReview", "isActive", "requirements": [{ "id", "name", "isActive" }] }] }`: every category, active or not, by name, with every requirement, by name.
+- `POST /v1/admin/categories` and `PUT /v1/admin/categories/{id}` take `{ "name", "needsReview", "isActive" }` (all required, no other keys; the name is trimmed to 2 to 60 characters) and return `201` or `200` with `{ "category": { "id", "name", "needsReview", "isActive" } }`. `409 name_taken` when another category has the name, ignoring capitals. `404 not_found` for an unknown id.
+- `POST /v1/admin/categories/{id}/requirements` and `PUT /v1/admin/categories/{id}/requirements/{requirementId}` take `{ "name", "isActive" }` (name 2 to 80 characters) and return `201` or `200` with `{ "requirement": { "id", "name", "isActive" } }`. `404 not_found` for an unknown category, or a requirement that belongs to another category.
+
+Each write runs in one `security definer` function (`public.save_category`, `public.save_category_requirement`) that checks the caller is an active super admin, locks the row, and writes the audit row in the same transaction. The actions are `category.create`, `category.update`, `category_requirement.create` and `category_requirement.update`, with `details` `{ "to": {...} }` on create and `{ "from": {...}, "to": {...} }` of only the changed fields on update. A save that changes nothing records nothing.
+
+### Admin users: search, history, suspend (FR-23, #118)
+
+All three routes return `Cache-Control: no-store` and call `can()` first (`403 forbidden` otherwise).
+
+- `GET /v1/admin/users?q=` (`admin.users.view`, every admin level) returns `{ "users": [{ "id", "firstName", "lastInitial", "maskedPhone", "roles", "adminLevel", "suspended" }] }`, at most 20. `q` is an exact E.164 phone number, or a name prefix of at least two characters matched against first name and surname. Anything shorter is `422 validation_failed` with `field: "q"`. The phone is always masked (`+27 ••• ••• 1234`) and the surname is one letter.
+- `GET /v1/admin/users/{id}` (`admin.users.view`) returns `{ "user": { ...summary, "userLevel", "idVerified", "suspendedAt", "createdAt", "history": { "jobsPosted", "bookingsAsClient", "bookingsAsWorker", "completedBookings", "openDisputes", "reportsAgainst" } } }`. The counts come from `public.admin_user_history()`. Never returned: date of birth, ID documents, storage paths, bank or payout details. Unknown or malformed ids are `404 not_found`.
+- `POST /v1/admin/users/{id}/suspend` (`admin.users.suspend`: moderator and super admin) takes `{ "suspend": boolean, "reason"? }` (reason 1 to 500 characters when sent) and requires an `Idempotency-Key`. It returns `{ "user": { "id", "suspended" } }`. `403 forbidden` for the caller's own row, and for a staff target unless the caller is a super admin. `404 not_found` for an unknown id. The change and its `user.suspend` or `user.restore` audit row (`details` `{ "reason" }`) happen in one transaction in `public.set_user_suspended()`. Suspending a suspended account, or restoring an active one, changes and records nothing.
+
+**Suspended accounts.** `signedIn` in `apps/api/src/accounts/routes.ts` refuses a suspended user on every authenticated route with `403 account_suspended`. Only `GET /v1/me` (so the app can say why) and `DELETE /v1/me/devices/{token}` (so signing out still removes the phone) are exempt. The user is refused until a moderator or super admin restores the account. No notice is sent to the user: the notifications table has a shared kind list and none was added.
 
 ### Payment webhook
 
@@ -994,9 +1021,14 @@ These endpoints let users see and update their own account and let admins manage
 | `PUT /v1/me/id-document` | Client or worker with permission to submit | Submits an ID photo for review (S-06) | FR-02 |
 | `GET /v1/admin/users/{id}`             | Support and above                                          | Returns a user's account, level and history                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | FR-23         |
 | `PUT /v1/admin/users/{id}/admin-level` | Super admin                                                | Grants, changes or removes an admin level                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | FR-23         |
+| `GET /v1/admin/reports`                | Moderator                                                  | Lists open reports, oldest first, with their targets and counts (A-06)
 | `POST /v1/admin/reports/{id}/decision` | Moderator                                                  | Acts on a report or dismisses it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | FR-20         |
 | `GET /v1/admin/audit-log`              | Super admin                                                | Returns admin actions and money movements in order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | NFR-08        |
 | `GET /v1/admin/staff` | Super admin | Lists the users who have an admin level | FR-23 |
+| `GET /v1/admin/categories` | Super admin | Lists every category with its requirements | FR-23 |
+| `POST /v1/admin/categories` | Super admin | Creates a category | FR-23 |
+| `POST /v1/admin/categories/{id}/requirements` | Super admin | Adds a requirement to a category | FR-23 |
+| `PUT /v1/admin/categories/{id}/requirements/{requirementId}` | Super admin | Edits or deactivates a requirement | FR-23 |
 
 **What a verified user who is both client and worker gets back.** The permission list is shortened here.
 
@@ -1039,11 +1071,11 @@ The app hides what this list refuses, but the API checks again on every request.
 | Status | Code                   | When                                                                                                                                                                   |
 | ------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 401    | `unauthenticated`      | As for `GET /v1/me`                                                                                                                                                    |
-| 403    | `permission_denied`    | A suspended account, or an admin-only account. `details` names `account.manage`                                                                                        |
+| 403    | `permission_denied`    | An admin-only account. `details` names `account.manage`                                                                                                                |
 | 409    | `idempotency_conflict` | The key was used with different details                                                                                                                                |
 | 422    | `validation_failed`    | `details.field` is `first_name`, `surname` or `date_of_birth`. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
 
-A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
+A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user still gets `200` from `GET /v1/me` with `suspended: true`, so the app can show "Your account is suspended". Every other signed-in route refuses a suspended user with `403 account_suspended` (see Admin users above), except removing their own push device.
 
 ### Profile photo
 
@@ -1086,7 +1118,7 @@ All three mutations require a bearer session and an `Idempotency-Key`. A retry w
 - `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
 - `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds in the same API instance returns `429 too_many_requests` with `Retry-After` and `details.retry_after_seconds`.
 
-Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 permission_denied` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
+Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 account_suspended` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
 
 ### Notifications (FR-22)
 
@@ -1106,7 +1138,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
 | `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
-| `GET /v1/notifications` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-account read access |
+| `GET /v1/notifications` | Signed-in user, not a suspended one | 1 Registered | `account.manage` with own-account read access |
 | `POST /v1/notifications/read` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
 | `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |
@@ -1158,9 +1190,14 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/me/photo`                           | Client or worker. A user with no type yet may upload their photo     | 1 Registered     | `account.manage` on the caller's own account                                                                                          |
 | `GET /v1/admin/users/{id}`                   | Admin                                                                | Support          | `admin.users.view`                                                                                                                    |
 | `PUT /v1/admin/users/{id}/admin-level`       | Admin                                                                | Super admin      | `admin.levels.assign`                                                                                                                 |
+| `GET /v1/admin/reports` | Admin | Moderator | `admin.reports.decide` |
 | `POST /v1/admin/reports/{id}/decision`       | Admin                                                                | Moderator        | `admin.reports.decide`                                                                                                                |
 | `GET /v1/admin/audit-log`                    | Admin                                                                | Super admin      | `admin.audit.view`                                                                                                                    |
 | `GET /v1/admin/staff` | Admin | Super admin | `admin.levels.assign` |
+| `GET /v1/admin/categories` | Admin | Super admin | `admin.categories.manage` |
+| `POST /v1/admin/categories` | Admin | Super admin | `admin.categories.manage` |
+| `POST /v1/admin/categories/{id}/requirements` | Admin | Super admin | `admin.categories.manage` |
+| `PUT /v1/admin/categories/{id}/requirements/{requirementId}` | Admin | Super admin | `admin.categories.manage` |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                                                                | Moderator        | `admin.verifications.decide`                                                                                                          |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
 | `GET /v1/admin/jobs/in-review` | Admin | Moderator | `admin.jobs.decide` |
