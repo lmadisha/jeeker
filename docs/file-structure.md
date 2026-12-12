@@ -251,6 +251,8 @@ and covered by `database/tests/notifications_access.test.sql`. The API lives in
 at `apps/*/app/notifications/`. Mobile opens a tapped push from
 `apps/mobile/src/usePushNavigation.ts`.
 
+Earnings (W-13, no migration) are `apps/api/src/earnings/` (route, `toEarnings`, Postgres and in-memory repositories, tests, a gated integration test), `apps/web/src/Earnings.tsx` and `apps/mobile/src/Earnings.tsx`, with routes at `apps/web/app/earnings/` and `apps/mobile/app/earnings.tsx`.
+
 Offering media uses `apps/web/src/OfferingMedia.tsx` and `apps/mobile/src/OfferingMedia.tsx`. The `20261211011837_create_offering_media.sql` migration is covered by `database/tests/offering_media_access.test.sql`.
 
 Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos.test.sql`.

@@ -36,6 +36,8 @@ import { BookingService } from './bookings/booking.service';
 import type { BlockRepository } from './blocks/block.repository';
 import { createBlockRoutes } from './blocks/routes';
 import { createBookingRoutes } from './bookings/routes';
+import { createEarningsRoute } from './earnings/routes';
+import type { EarningsRepository } from './earnings/earnings.repository';
 import type { CancellationRepository } from './cancellations/cancellation.repository';
 import { PostgresCancellationRepository } from './cancellations/cancellation.repository.postgres';
 import { CancellationService } from './cancellations/cancellation.service';
@@ -152,6 +154,7 @@ export interface ApiServerOptions {
   reports?: ReportRepository;
   blocks?: BlockRepository;
   bookings?: BookingRepository;
+  earnings?: EarningsRepository;
   chats?: ChatRepository;
   notifications?: NotificationRepository;
   adminOverview?: AdminOverviewRepository;
@@ -200,6 +203,7 @@ export function createApiHandler({
   reports,
   blocks,
   bookings,
+  earnings,
   chats,
   notifications,
   adminOverview,
@@ -237,6 +241,7 @@ export function createApiHandler({
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
     cancellations: new CancellationService(cancellations, { refunds, payouts }, now),
   });
+  const earningsRoute = createEarningsRoute(service, earnings);
   const chatRoutes = createChatRoutes(service, chats, storage);
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
@@ -536,6 +541,13 @@ export function createApiHandler({
     if (notificationsPath) {
       void notificationRoute(request, response, notificationsPath[1] ? 'read' : undefined).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load notifications.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/earnings') {
+      void earningsRoute(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load earnings.');
       });
       return;
     }
