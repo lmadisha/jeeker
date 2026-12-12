@@ -61,6 +61,7 @@ export function createAdminJobRoute(accounts: AccountService, review?: AdminJobR
     }, (result) => {
       if (result === 'not_found') return missing();
       if (result === 'already_decided') return sendError(response, 409, result, 'This job was already decided.');
+      if (result === 'job_expired') return sendError(response, 409, result, 'This job has already started and cannot be released.');
       if (result === 'forbidden') return forbidden();
       const body: JobDecisionResponse = { job: { id, status: result } };
       return sendJson(response, 200, body);

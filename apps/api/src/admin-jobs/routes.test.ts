@@ -144,3 +144,20 @@ test('only the documented methods are served', async () => {
   expect((await get(`/v1/admin/jobs/${held.id}/decision`)).status).toBe(405);
   expect((await get('/v1/admin/jobs/other')).status).toBe(404);
 });
+
+test('releasing a job whose start time has passed is refused, but it can still be removed', async () => {
+  const { held, jobs, decide, review } = await fixture();
+  jobs.jobs.find(({ id }) => id === held.id)!.starts_at = '2020-01-01T08:00:00.000Z';
+  const response = await decide({ decision: 'release' });
+  expect(response.status).toBe(409);
+  await expect(response.json()).resolves.toMatchObject({ error: { code: 'job_expired' } });
+  expect(jobs.jobs.find(({ id }) => id === held.id)!.status).toBe('in_review');
+  expect(review.audit).toEqual([]);
+  expect((await decide({ decision: 'remove', reason: 'Too late' }, 'remove')).status).toBe(200);
+});
+
+test('a second staff member retrying with the same key after the first decided gets a conflict', async () => {
+  const { decide } = await fixture();
+  expect((await decide({ decision: 'release' }, 'shared-key')).status).toBe(200);
+  expect((await decide({ decision: 'release' }, 'shared-key', superAdmin)).status).toBe(409);
+});

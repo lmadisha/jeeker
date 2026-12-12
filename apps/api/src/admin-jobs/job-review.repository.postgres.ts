@@ -36,8 +36,8 @@ export class PostgresAdminJobRepository implements AdminJobRepository {
   async decide(actorId: string, id: string, input: JobDecisionRequest) {
     const notices: Notice[] = [];
     const outcome = await this.db.asUser(actorId, async (tx): Promise<JobDecisionOutcome> => {
-      const current = await tx.query<{ client_id: string; status: string; title: string }>(
-        'select client_id, status, title from public.jobs where id = $1 for update', [id],
+      const current = await tx.query<{ client_id: string; status: string; title: string; expired: boolean }>(
+        'select client_id, status, title, starts_at <= now() as expired from public.jobs where id = $1 for update', [id],
       );
       const job = current.rows[0];
       if (!job) return 'not_found';
@@ -50,6 +50,7 @@ export class PostgresAdminJobRepository implements AdminJobRepository {
         const { rows: [mine] } = await tx.query<{ decided: boolean }>('select public.job_decided_by_actor($1, $2) as decided', [id, action]);
         return mine?.decided ? status : 'already_decided';
       }
+      if (release && job.expired) return 'job_expired';
       await tx.query('update public.jobs set status = $2 where id = $1', [id, status]);
       await tx.query(
         `insert into public.audit_log (actor_id, action, target_type, target_id, details)

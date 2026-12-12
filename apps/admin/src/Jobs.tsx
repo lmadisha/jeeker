@@ -15,7 +15,7 @@ function failureText(failure: unknown, onExit: (message?: string) => void, fallb
   if (failure.status === 401) onExit(t.expired);
   // The staff permission was checked first, so a 403 on one item is the conflict-of-interest rule.
   if (failure.status === 403) return j.ownRecord;
-  if (failure.status === 409) return j.alreadyDecided;
+  if (failure.status === 409) return failure.code === 'job_expired' ? j.expired : j.alreadyDecided;
   return failure.status === 0 ? t.offline : fallback;
 }
 
@@ -89,6 +89,8 @@ function Detail({ options, item, onBack, onDone, onExit }: {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // After a 403 or 409 the decision cannot succeed: hide the form. A 409 also means the row is gone.
+  const [closed, setClosed] = useState<'forbidden' | 'gone'>();
   // The same key retries the same decision. Any change to the decision is a different request.
   const key = useRef(newIdempotencyKey());
   const changed = () => { key.current = newIdempotencyKey(); };
@@ -106,15 +108,19 @@ function Detail({ options, item, onBack, onDone, onExit }: {
       onDone();
     } catch (failure) {
       setError(failureText(failure, onExit, j.decisionError));
+      if (failure instanceof ApiError && (failure.status === 403 || failure.status === 409)) {
+        setClosed(failure.status === 409 ? 'gone' : 'forbidden');
+      }
     } finally {
       setBusy(false);
     }
   }
 
+  const leave = () => (closed === 'gone' ? onDone() : onBack());
   return (
     <section className="console-overview" aria-labelledby="job-title">
       <h1 id="job-title">{item.title}</h1>
-      <button type="button" onClick={onBack}>{j.backToList}</button>
+      <button type="button" onClick={leave}>{j.backToList}</button>
       <div className="console-panel">
         <p>{item.description}</p>
         <ul className="console-list">
@@ -125,7 +131,12 @@ function Detail({ options, item, onBack, onDone, onExit }: {
           {item.area && <li>{j.area.replace('{area}', () => item.area!)}</li>}
         </ul>
       </div>
-      {mode === undefined ? (
+      {closed ? (
+        <div className="console-panel">
+          <p role="alert">{error}</p>
+          <button className="console-primary" type="button" onClick={leave}>{j.backToList}</button>
+        </div>
+      ) : mode === undefined ? (
         <div className="console-actions">
           <button className="console-primary" type="button" onClick={() => setMode('release')}>{j.release}</button>
           <button type="button" onClick={() => setMode('remove')}>{j.remove}</button>

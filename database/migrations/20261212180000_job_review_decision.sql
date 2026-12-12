@@ -1,6 +1,10 @@
 -- migrate:up
 set local lock_timeout = '5s';
 
+-- Locking: dbmate runs this in one transaction, so each constraint swap below holds ACCESS EXCLUSIVE on
+-- audit_log or notifications until commit. Accepted before launch because both tables are small. On
+-- live tables, use a transaction:false migration with NOT VALID, then VALIDATE.
+
 -- The full list of audited actions, so this change and the certificate decision change land in either order.
 -- The insert policy already needs an active moderator or super admin acting as themselves for any action.
 alter table public.audit_log drop constraint audit_log_check;
@@ -70,20 +74,23 @@ as $$
         and j.client_id = p_user and j.client_id <> actor.actor_id
         and j.status::text = case p_kind when 'job_released' then 'open' else 'cancelled' end
         and (p_params = '{}'::jsonb or p_params = jsonb_build_object('job_title', j.title))
+        -- The actor's own audit row for this outcome, written in this decision (within 5 minutes).
         and exists (
           select 1 from public.audit_log l
           where l.actor_id = actor.actor_id and l.target_type = 'job' and l.target_id = j.id
             and l.action = case p_kind when 'job_released' then 'job.release' else 'job.remove' end
+            and l.created_at > statement_timestamp() - interval '5 minutes'
         )
-        -- One notice per decision: no replay or spam.
-        and not exists (
-          select 1 from public.notifications n
-          where n.user_id = p_user and n.kind = p_kind and n.path = p_path
-        )
+        -- Once per decision is enforced by notifications_one_job_review.
     )
 $$;
 revoke execute on function public.can_notify_job_review(uuid, text, text, jsonb) from public;
 grant execute on function public.can_notify_job_review(uuid, text, text, jsonb) to jeeker_app;
+
+-- One notice per decision, race-proof. The API's insert is "on conflict do nothing", so a duplicate is
+-- treated as already notified.
+create unique index notifications_one_job_review on public.notifications (user_id, kind, path)
+  where kind in ('job_released', 'job_removed');
 
 -- A further permissive policy, so the existing insert policies stay as they are.
 create policy notifications_api_insert_job_review on public.notifications for insert to jeeker_app
@@ -93,6 +100,7 @@ create policy notifications_api_insert_job_review on public.notifications for in
 set local lock_timeout = '5s';
 
 drop policy notifications_api_insert_job_review on public.notifications;
+drop index public.notifications_one_job_review;
 drop function public.can_notify_job_review(uuid, text, text, jsonb);
 delete from public.notifications where kind in ('job_released', 'job_removed');
 alter table public.notifications drop constraint notifications_check;
@@ -115,8 +123,10 @@ alter table public.notifications add constraint notifications_kind_check
                   'certificate_approved', 'certificate_rejected')) not valid;
 alter table public.notifications validate constraint notifications_kind_check;
 drop function public.job_decided_by_actor(uuid, text);
--- Back to the ID document list. NOT VALID and never validated: the audit log is append-only, so any
--- job.release or job.remove entries already written stay, and only new rows are checked.
+-- Back to the ID document and certificate list. NOT VALID and never validated: the audit log is
+-- append-only, so any job.release or job.remove entries already written stay, and only new rows are checked.
 alter table public.audit_log drop constraint audit_log_check;
-alter table public.audit_log add constraint audit_log_check
-  check ((action, target_type) in (('id_document.approve', 'id_document'), ('id_document.reject', 'id_document'))) not valid;
+alter table public.audit_log add constraint audit_log_check check ((action, target_type) in (
+  ('id_document.approve', 'id_document'), ('id_document.reject', 'id_document'),
+  ('certificate.approve', 'certificate'), ('certificate.reject', 'certificate')
+)) not valid;

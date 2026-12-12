@@ -8,7 +8,7 @@ values (md5('ex-moderator')::uuid, 'test:ex-moderator', 'moderator', now());
 insert into jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
 select md5(job)::uuid, md5(client)::uuid, md5('category')::uuid, job, 'Fixture', now(),
        'SRID=4326;POINT(18.42 -33.92)', 'Fixture', 10000, 'in_review'
-from (values ('remove-job', 'stranger'), ('unaudited-job', 'client'), ('spare-job', 'client'), ('staff-job', 'moderator')) as jobs(job, client);
+from (values ('remove-job', 'stranger'), ('unaudited-job', 'client'), ('spare-job', 'client'), ('stale-job', 'client'), ('wrong-job', 'client'), ('staff-job', 'moderator')) as jobs(job, client);
 
 set local role jeeker_app;
 set local app.system = 'off';
@@ -113,7 +113,7 @@ select lives_ok(
 select throws_ok(
   $$ insert into notifications (user_id, kind, path)
      values (md5('client')::uuid, 'job_released', '/jobs/' || md5('closed-job')::uuid) $$,
-  '42501', null, 'a decision cannot be announced twice'
+  '23505', null, 'a decision cannot be announced twice (unique index)'
 );
 
 -- Removal.
@@ -164,6 +164,75 @@ select lives_ok(
   $$ update jobs set status = 'cancelled' where id = md5('staff-job')::uuid $$,
   'active super admins can decide a held job'
 );
+
+select set_config('app.user_id', md5('moderator')::uuid::text, true);
+-- Open job: a removal notice is refused even with the actor's own removal audit row.
+select lives_ok(
+  $$ insert into audit_log (actor_id, action, target_type, target_id)
+     values (md5('moderator')::uuid, 'job.remove', 'job', md5('closed-job')::uuid) $$,
+  'a removal audit row exists for an open job'
+);
+select throws_ok(
+  $$ insert into notifications (user_id, kind, path)
+     values (md5('client')::uuid, 'job_removed', '/jobs/' || md5('closed-job')::uuid) $$,
+  '42501', null, 'a removal notice needs a cancelled job'
+);
+-- A stale audit row (older than 5 minutes) does not count.
+select lives_ok(
+  $$ insert into audit_log (actor_id, action, target_type, target_id, created_at)
+     values (md5('moderator')::uuid, 'job.release', 'job', md5('stale-job')::uuid, now() - interval '10 minutes') $$,
+  'an old release audit row exists'
+);
+select lives_ok($$ update jobs set status = 'open' where id = md5('stale-job')::uuid $$, 'the stale job is released');
+select throws_ok(
+  $$ insert into notifications (user_id, kind, path)
+     values (md5('client')::uuid, 'job_released', '/jobs/' || md5('stale-job')::uuid) $$,
+  '42501', null, 'a stale audit row does not allow a notice'
+);
+-- A fresh audit row for the wrong outcome (release) on a cancelled job.
+select lives_ok(
+  $$ insert into audit_log (actor_id, action, target_type, target_id)
+     values (md5('moderator')::uuid, 'job.release', 'job', md5('wrong-job')::uuid) $$,
+  'a release audit row exists for the wrong-state job'
+);
+select lives_ok($$ update jobs set status = 'cancelled' where id = md5('wrong-job')::uuid $$, 'the wrong-state job is cancelled');
+select throws_ok(
+  $$ insert into notifications (user_id, kind, path)
+     values (md5('client')::uuid, 'job_released', '/jobs/' || md5('wrong-job')::uuid) $$,
+  '42501', null, 'a release notice needs an open job'
+);
+select throws_ok(
+  $$ insert into notifications (user_id, kind, path)
+     values (md5('client')::uuid, 'job_removed', '/jobs/' || md5('wrong-job')::uuid) $$,
+  '42501', null, 'a removal notice needs a removal audit row'
+);
+
+-- Staff cannot notify about their own cancelled job: the audit row and status match, only the client rule fails.
+select lives_ok(
+  $$ insert into audit_log (actor_id, action, target_type, target_id)
+     values (md5('moderator')::uuid, 'job.remove', 'job', md5('staff-job')::uuid) $$,
+  'a removal audit row exists for the staff job'
+);
+select throws_ok(
+  $$ insert into notifications (user_id, kind, path)
+     values (md5('moderator')::uuid, 'job_removed', '/jobs/' || md5('staff-job')::uuid) $$,
+  '42501', null, 'staff cannot notify themselves about their own cancelled job'
+);
+
+select set_config('app.user_id', md5('finance')::uuid::text, true);
+select throws_ok(
+  $$ insert into audit_log (actor_id, action, target_type, target_id)
+     values (md5('finance')::uuid, 'job.release', 'job', md5('spare-job')::uuid) $$,
+  '42501', null, 'finance cannot write a job audit entry'
+);
+select lives_ok($$ update jobs set status = 'open' where id = md5('spare-job')::uuid $$, 'the update does not error for finance');
+select is((select status::text from jobs where id = md5('spare-job')::uuid), 'in_review', 'finance cannot decide a held job');
+select throws_ok(
+  $$ insert into notifications (user_id, kind, path)
+     values (md5('client')::uuid, 'job_released', '/jobs/' || md5('stale-job')::uuid) $$,
+  '42501', null, 'finance cannot write a job notice'
+);
+select is(public.job_decided_by_actor(md5('closed-job')::uuid, 'job.release'), false, 'finance has no decisions');
 
 select set_config('app.user_id', md5('support')::uuid::text, true);
 select throws_ok(

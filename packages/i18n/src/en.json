@@ -415,6 +415,7 @@
       "deciding": "Saving the decision…",
       "decisionError": "Could not save the decision. Try again.",
       "alreadyDecided": "Someone already decided this job.",
+      "expired": "This job's start time has passed, so it cannot be released.",
       "ownRecord": "You cannot review your own jobs."
     }
   },

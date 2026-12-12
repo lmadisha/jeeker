@@ -77,20 +77,38 @@ test('a moderator opens the queue from the tile, retries offline, and retries a 
   }
 });
 
-test('releasing removes the job from the list, and an empty queue and a conflict are explained', async () => {
+test('releasing removes the job from the list', async () => {
+  const { container, click, done } = await setup([reply({ jobs: [item] }), reply({ job: { id: item.id, status: 'open' } })]);
+  try {
+    await click('Jobs in review');
+    await click('Review Mow the lawn');
+    await click('Release');
+    await click('Confirm release');
+    expect(container.textContent).toContain('No jobs are waiting for review');
+  } finally {
+    await done();
+  }
+});
+
+test.each([
+  [409, 'already_decided', 'Someone already decided this job', false],
+  [409, 'job_expired', 'start time has passed', false],
+  [403, 'forbidden', 'You cannot review your own jobs', true],
+])('a %i %s result hides the form, and the row is dropped only when it is gone', async (status, code, text, stays) => {
   const { container, click, done } = await setup([
     reply({ jobs: [item] }),
-    new Response(JSON.stringify({ error: { code: 'already_decided' } }), { status: 409 }),
-    reply({ job: { id: item.id, status: 'open' } }),
+    new Response(JSON.stringify({ error: { code, message: 'No' } }), { status }),
   ]);
   try {
     await click('Jobs in review');
     await click('Review Mow the lawn');
     await click('Release');
     await click('Confirm release');
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('Someone already decided this job');
-    await click('Try again');
-    expect(container.textContent).toContain('No jobs are waiting for review');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain(text);
+    expect(container.querySelector('form')).toBeNull();
+    expect([...container.querySelectorAll('button')].some((button) => button.textContent === 'Try again')).toBe(false);
+    await click('Back to the list');
+    expect(container.textContent).toContain(stays ? 'Mow the lawn' : 'No jobs are waiting for review');
   } finally {
     await done();
   }

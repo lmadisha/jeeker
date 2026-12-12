@@ -42,6 +42,7 @@ export class InMemoryAdminJobRepository implements AdminJobRepository {
       return job.status === outcome && this.audit.some((entry) => entry.targetId === id && entry.actorId === actorId && entry.action === action)
         ? outcome : 'already_decided';
     }
+    if (release && Date.parse(job.starts_at) <= Date.now()) return 'job_expired';
     job.status = outcome;
     this.audit.push({
       actorId, action, targetType: 'job', targetId: id, details: release ? {} : { reason: input.reason },

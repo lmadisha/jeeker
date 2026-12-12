@@ -70,6 +70,9 @@ test.skipIf(!appUrl || !ownerUrl)('a Postgres release opens the job for workers,
     await insertJob(held, owner, 'Held job');
     await insertJob(removed, owner, 'Removed job');
     await insertJob(mine, moderator, 'Own job');
+    const expired = randomUUID();
+    await insertJob(expired, owner, 'Expired job');
+    await client.query("update public.jobs set starts_at = now() - interval '1 day' where id = $1", [expired]);
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -79,7 +82,7 @@ test.skipIf(!appUrl || !ownerUrl)('a Postgres release opens the job for workers,
       body: body && JSON.stringify(body),
     });
     const listed = await (await call('/v1/admin/jobs/in-review', 'moderator')).json() as { jobs: { id: string; area: string }[] };
-    expect(listed.jobs.map(({ id }) => id).sort()).toEqual([held, removed].sort());
+    expect(listed.jobs.map(({ id }) => id).sort()).toEqual([held, removed, expired].sort());
     expect(JSON.stringify(listed)).not.toContain('Private Road');
     expect((await call('/v1/admin/jobs/in-review', 'support')).status).toBe(403);
 
@@ -95,6 +98,10 @@ test.skipIf(!appUrl || !ownerUrl)('a Postgres release opens the job for workers,
     expect((await call(`/v1/admin/jobs/${held}/decision`, 'moderator', { decision: 'remove', reason: 'Late' })).status).toBe(409);
     expect((await call(`/v1/admin/jobs/${mine}/decision`, 'moderator', { decision: 'release' })).status).toBe(403);
     await expect(new PostgresAdminJobRepository(db).decide(moderator, mine, { decision: 'release' })).resolves.toBe('forbidden');
+
+    const late = await call(`/v1/admin/jobs/${expired}/decision`, 'moderator', { decision: 'release' });
+    expect(late.status).toBe(409);
+    await expect(late.json()).resolves.toMatchObject({ error: { code: 'job_expired' } });
 
     const gone = await call(`/v1/admin/jobs/${removed}/decision`, 'moderator', { decision: 'remove', reason: 'Not allowed' });
     expect(gone.status).toBe(200);
