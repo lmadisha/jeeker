@@ -82,3 +82,4 @@ export * from './chat';
 export * from './notifications';
 export * from './reports';
 export * from './payments';
+export * from './payout-account';

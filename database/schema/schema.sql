@@ -1830,6 +1830,19 @@ CREATE TABLE public.offerings (
 
 
 --
+-- Name: payout_accounts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payout_accounts (
+    user_id uuid NOT NULL,
+    provider_token text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT payout_accounts_provider_token_check CHECK (((length(provider_token) >= 1) AND (length(provider_token) <= 200)))
+);
+
+
+--
 -- Name: payouts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2142,6 +2155,14 @@ ALTER TABLE ONLY public.offerings
 
 ALTER TABLE ONLY public.offerings
     ADD CONSTRAINT offerings_worker_id_category_id_key UNIQUE (worker_id, category_id);
+
+
+--
+-- Name: payout_accounts payout_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payout_accounts
+    ADD CONSTRAINT payout_accounts_pkey PRIMARY KEY (user_id);
 
 
 --
@@ -2886,6 +2907,14 @@ ALTER TABLE ONLY public.offerings
 
 
 --
+-- Name: payout_accounts payout_accounts_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payout_accounts
+    ADD CONSTRAINT payout_accounts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: payouts payouts_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3617,6 +3646,41 @@ CREATE POLICY offerings_system_update ON public.offerings FOR UPDATE TO jeeker_s
 
 
 --
+-- Name: payout_accounts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.payout_accounts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: payout_accounts payout_accounts_worker_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY payout_accounts_worker_insert ON public.payout_accounts FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = payout_accounts.user_id)))));
+
+
+--
+-- Name: payout_accounts payout_accounts_worker_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY payout_accounts_worker_select ON public.payout_accounts FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = payout_accounts.user_id)))));
+
+
+--
+-- Name: payout_accounts payout_accounts_worker_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY payout_accounts_worker_update ON public.payout_accounts FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = payout_accounts.user_id))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = payout_accounts.user_id)))));
+
+
+--
 -- Name: payouts; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3760,4 +3824,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212160000'),
     ('20261212170000'),
     ('20261212180000'),
-    ('20261212190000');
+    ('20261212190000'),
+    ('20261212191000');

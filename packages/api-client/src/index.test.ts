@@ -239,3 +239,17 @@ test('device mutations use authenticated requests, replay keys and an encoded de
       headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'test' } },
   ]);
 });
+
+test('payout account calls use the authenticated route and a replay key, never the token', async () => {
+  const { getPayoutAccount, savePayoutAccount } = await import('.');
+  const { seen, fetch } = recorder(200, { exists: true, updatedAt: null });
+  const options = { baseUrl: 'http://api', getToken: () => 'session', fetch };
+  const input = { accountHolder: 'Thandi Test', bankCode: '250655', accountNumber: '62012345678', accountType: 'savings' as const };
+  await getPayoutAccount(options);
+  await savePayoutAccount(options, input, 'save-1');
+  expect(seen).toMatchObject([
+    { method: 'GET', url: 'http://api/v1/me/payout-account', headers: { Authorization: 'Bearer session' } },
+    { method: 'POST', url: 'http://api/v1/me/payout-account', body: JSON.stringify(input),
+      headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'save-1' } },
+  ]);
+});

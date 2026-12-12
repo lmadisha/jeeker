@@ -70,6 +70,7 @@ export function MyProfileView({ result, onRetry }: { result: ProfileResult; onRe
       )}
       <LinkButton href="/basic-details">{t.editDetails}</LinkButton>
       <LinkButton href="/offerings">{t.manageCategories}</LinkButton>
+      <LinkButton href="/payout-account">{en.payoutAccount.title}</LinkButton>
     </Screen>
   );
 }

@@ -8,6 +8,8 @@ import type { PushAdapter } from './adapters/push';
 import { FakePushAdapter } from './adapters/push.fake';
 import type { DeviceRepository } from './devices/device.repository';
 import { createDeviceRoutes } from './devices/routes';
+import type { PayoutAccountRepository } from './payout-accounts/payout-account.repository';
+import { createPayoutAccountRoute } from './payout-accounts/routes';
 import type { StorageAdapter } from './adapters/storage';
 import type { AdminOverviewRepository } from './admin-overview/overview.repository';
 import { createAdminOverviewRoute } from './admin-overview/routes';
@@ -148,6 +150,7 @@ export interface ApiServerOptions {
   auth?: AuthAdapter;
   storage?: StorageAdapter;
   devices?: DeviceRepository;
+  payoutAccounts?: PayoutAccountRepository;
   push?: PushAdapter;
   users?: UserRepository;
   idDocuments?: IdDocumentRepository;
@@ -196,6 +199,7 @@ export function createApiHandler({
   auth,
   storage,
   devices,
+  payoutAccounts,
   push = new FakePushAdapter(),
   cancellations = systemDb && new PostgresCancellationRepository(
     systemDb, new PostgresLedgerRepository(systemDb), devices && createNoticePush(devices, push),
@@ -226,6 +230,7 @@ export function createApiHandler({
   const service = new AccountService(users, auth, now);
   const authRoutes = createAuthRoutes({ service });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
+  const payoutAccountRoute = createPayoutAccountRoute(service, payoutAccounts, paymentProvider);
   const uploadPhoto = createPhotoRoute({ service, storage });
   const certificateRoutes = createCertificateRoutes({ service, storage }, certificates);
   const idDocumentRoute = createIdDocumentRoute({ service, storage }, idDocuments);
@@ -351,6 +356,15 @@ export function createApiHandler({
       void deviceRoute(request, response, devicePath[1]).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not process the push device request.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/payout-account') {
+      // Provider and database errors can quote bank details, so none is logged or returned.
+      void payoutAccountRoute(request, response).catch(() => {
+        if (!response.destroyed)
+          sendError(response, 500, 'internal_error', 'Could not process the payout account request.');
       });
       return;
     }

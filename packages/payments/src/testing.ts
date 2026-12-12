@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { TextDecoder } from 'node:util';
 
 import type { Money } from '@jeeker/shared';
@@ -10,6 +10,7 @@ import type {
   PaymentOperation,
   PaymentProvider,
   PaymentRequest,
+  PayoutAccountRequest,
   PayoutRequest,
   ProviderEvent,
   ProviderHeaders,
@@ -80,6 +81,8 @@ export class FakePaymentProvider implements PaymentProvider {
   private readonly checkouts = new Map<string, Retry<Checkout>>();
   private readonly payouts = new Map<string, Retry<PaymentOperation>>();
   private readonly refunds = new Map<string, Retry<PaymentOperation>>();
+  private readonly retryKey = randomBytes(32);
+  private readonly accounts = new Map<string, Retry<{ token: string }>>();
 
   constructor(
     private readonly signingSecret: string,
@@ -148,6 +151,20 @@ export class FakePaymentProvider implements PaymentProvider {
       this.debitHold(reference, amount);
       return { id: `refund-${this.refunds.size + 1}` };
     });
+  }
+
+  /** Returns an opaque token. Only a keyed hash of the details is kept, to replay an identical retry. */
+  async registerPayoutAccount({
+    reference,
+    idempotencyKey,
+    details,
+  }: PayoutAccountRequest): Promise<{ token: string }> {
+    if (!isNonEmptyString(reference)) throw new Error('A payout account reference is required');
+    if (!isNonEmptyString(details?.accountNumber)) throw new Error('An account number is required');
+    const digest = createHmac('sha256', this.retryKey).update(JSON.stringify(details)).digest('hex');
+    return runOnce(this.accounts, idempotencyKey, [reference, digest], () => ({
+      token: `tok_${randomUUID().replaceAll('-', '')}`,
+    }));
   }
 
   signMessage(rawBody: Uint8Array): Record<typeof SIGNATURE_HEADER, string> {

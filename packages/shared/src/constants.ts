@@ -166,3 +166,8 @@ export const REPORT_DETAILS_MAX_CHARS = 500;
 export const REPORT_REASONS = [
   'harassment', 'scam_or_fraud', 'unsafe', 'inappropriate_content', 'no_show', 'other',
 ] as const;
+
+/** Limits for the W-14 payout account fields. */
+export const PAYOUT_ACCOUNT_HOLDER_LENGTH = { min: 2, max: 100 } as const;
+export const PAYOUT_BANK_CODE_PATTERN = /^\d{3,10}$/;
+export const PAYOUT_ACCOUNT_NUMBER_PATTERN = /^\d{6,16}$/;
