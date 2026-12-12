@@ -33,6 +33,7 @@ const conflictMessages = {
   job_not_open: 'This job can no longer be changed.',
   applications_closed: 'Applications for this job are closed.',
   already_applied: 'You already applied for this job.',
+  blocked: 'A block prevents this interaction.',
   offering_missing: 'Add this job type to your profile first.',
 };
 type Work = { run: () => Promise<Result> } | { field: string };
@@ -116,7 +117,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     operation: string,
     successStatus: number,
     prepare: (body: unknown) => Work,
-    parsedBody?: { body: unknown },
+    options?: { body: unknown; requireKey?: boolean },
   ) {
     await replay(
       request,
@@ -132,7 +133,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
         }
         sendJson(response, successStatus, result);
       },
-      parsedBody,
+      options,
     );
   }
 
@@ -210,6 +211,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'applications.create')) return denied(response, me, 'applications.create', 2);
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
     if (!isJobId(rawId)) return missing(response);
     if (!jobs.available)
       return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
@@ -224,7 +226,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       `${id}:apply`,
       201,
       () => ({ run: () => jobs.apply(me.id, id, parsed.note) }),
-      { body },
+      { body, requireKey: true },
     );
   }
 
@@ -265,6 +267,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       },
       (result) => {
         if (result === 'not_found') return notFound();
+        if (result === 'blocked') return sendError(response, 409, result, conflictMessages.blocked);
         if (result === 'application_not_pending') {
           return sendError(response, 409, result, 'This application is no longer pending.');
         }

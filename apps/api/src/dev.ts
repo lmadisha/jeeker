@@ -6,7 +6,9 @@ import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
 
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
+import { InMemoryCertificateRepository } from './certificates/certificate.repository.fake';
 import { InMemoryIdDocumentRepository } from './id-documents/id-document.repository.fake';
+import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { FakeAuthAdapter } from './adapters/auth.fake';
@@ -31,6 +33,8 @@ import { InMemoryProfileRepository } from './profiles/profile.repository.fake';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { InMemoryOfferingRepository } from './offerings/offering.repository.fake';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
+import { InMemoryBlockRepository } from './blocks/block.repository.fake';
+import { PostgresBlockRepository } from './blocks/block.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { InMemoryReportRepository } from './reports/report.repository.fake';
 import { createDb, createSystemDb } from './db';
@@ -69,7 +73,8 @@ const push = configuredPush() ?? new FakePushAdapter();
 const devices = db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository();
 const onNotice = createNoticePush(devices, push);
 const fakeNotifications = new InMemoryNotificationRepository(onNotice);
-const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings, fakeNotifications);
+const fakeBlocks = new InMemoryBlockRepository(fakeUsers);
+const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings, fakeNotifications, fakeBlocks);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const appReturn = appReturnBase(process.env.APP_RETURN_URL);
@@ -93,15 +98,19 @@ const api = createApiHandler({
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(fakeJobs.jobs),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
+  certificates: db ? new PostgresCertificateRepository(db) : new InMemoryCertificateRepository(fakeOfferings, [
+    { id: '50000000-0000-4000-8000-000000000070', categoryId: fakeCategories[0]!.id, name: 'Event safety certificate', isActive: true },
+  ]),
   idDocuments: db ? new PostgresIdDocumentRepository(db) : new InMemoryIdDocumentRepository(),
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
+  blocks: db ? new PostgresBlockRepository(db) : fakeBlocks,
   reports: db ? new PostgresReportRepository(db) : new InMemoryReportRepository(fakeUsers, fakeJobs),
   profiles: db
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
   bookings: db && new PostgresBookingRepository(db, onNotice),
-  chats: db ? new PostgresChatRepository(db, onNotice) : new InMemoryChatRepository(fakeJobs, fakeUsers, fakeNotifications),
+  chats: db ? new PostgresChatRepository(db, onNotice) : new InMemoryChatRepository(fakeJobs, fakeUsers, fakeNotifications, fakeBlocks),
   paymentProvider,
   allowedOrigin: webOrigin,
   appReturnUrl: process.env.APP_RETURN_URL,

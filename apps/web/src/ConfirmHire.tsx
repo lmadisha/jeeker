@@ -21,7 +21,7 @@ import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 
 const t = en.confirmHire;
-const blocked = ['not_found', 'permission_denied', 'id_not_verified', 'forbidden', 'invalid_state'];
+const blocked = ['not_found', 'permission_denied', 'id_not_verified', 'forbidden', 'invalid_state', 'blocked'];
 
 function hireError(code: string) {
   if (code === 'invalid_state') return t.conflict;

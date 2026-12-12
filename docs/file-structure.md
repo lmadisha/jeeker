@@ -80,7 +80,8 @@ apps/mobile/
 │   │   ├── [id]/dispute.tsx     S-13
 │   │   └── [id]/review.tsx      S-14
 │   ├── profile/[id].tsx         S-10 Public profile
-│   ├── offerings/               W-10 to W-12
+│   ├── offerings/               W-10 and W-11
+│   ├── certificates.tsx         W-12 Certificate upload and status
 │   ├── earnings/                W-13 and W-14
 │   ├── chats/                   S-08 and S-09
 │   ├── notifications/           S-07
@@ -171,6 +172,7 @@ apps/web/
 │   ├── report/page.tsx         S-15 report form route
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
+│   ├── certificates/page.tsx   W-12 Certificate upload and status
 │   └── notifications/  settings/  help/
 ├── src/
 │   ├── StartupScreen.tsx        Loading mark in the initial HTML
@@ -226,6 +228,8 @@ What web and mobile share, and what they do not:
 
 S-06 lives in each app's `src/VerifyId.tsx`, with routes at `apps/web/app/verify-id/page.tsx`
 and `apps/mobile/app/verify-id.tsx`. Web behavior is covered by `apps/web/src/VerifyId.test.tsx`. `src/NotVerified.tsx` in each app is the "Not allowed yet" state shown for `id_not_verified`.
+Each app's `src/PrivateImageUpload.tsx` shares photo selection, resizing and retries between S-06 and the W-12 `src/Certificates.tsx`.
+Web W-12 behavior is covered by `apps/web/src/Certificates.test.tsx`. The ID and certificate route tests share `apps/api/src/id-documents/private-upload.test-helper.ts`.
 The server's `apps/api/src/id-documents/` contains `routes.ts`, `routes.test.ts`,
 `id-document.repository.ts`, `id-document.repository.fake.ts`, `id-document.repository.postgres.ts`
 and `id-document.repository.integration.test.ts`. The migration is
@@ -289,6 +293,7 @@ apps/api/
 │   │   ├── chat.repository.postgres.ts / chat.repository.integration.test.ts
 │   │   └── chat.repository.fake.ts
 │   ├── reports/                FR-20 report creation
+│   ├── blocks/                 FR-20 block routes, repositories and tests
 │   │   ├── routes.ts / routes.test.ts
 │   │   ├── report.repository.ts
 │   │   ├── report.repository.fake.ts
@@ -299,6 +304,11 @@ apps/api/
 │   │   ├── ledger.repository.fake.ts
 │   │   ├── ledger.repository.test.ts
 │   │   └── ledger.repository.integration.test.ts
+│   ├── certificates/            W-12 upload and status
+│   │   ├── routes.ts / routes.test.ts
+│   │   ├── certificate.repository.ts
+│   │   ├── certificate.repository.postgres.ts / certificate.repository.integration.test.ts
+│   │   └── certificate.repository.fake.ts
 │   ├── offerings/               Worker offerings per category (FR-03): routes, input, repositories, tests
 │   │   ├── media.ts             Signed URLs for offering photos and clips
 │   │   └── offering-media.test.ts  Upload, removal and media listing route tests
@@ -416,21 +426,26 @@ database/                        See docs/database-structure.md
 │   ├── 20261209121503_limit_live_bookings_per_job.sql  One live booking per job
 │   ├── 20261210100000_release_bookings_and_queue_payouts.sql  Settlement, payouts and cron
 │   ├── 20261210141938_expire_unpaid_bookings.sql  Payment deadlines and expiry cron
+│   ├── 20261212150000_create_certificates.sql  Category requirements, submissions and policies
 │   ├── 20261211071429_create_messages.sql  Chat rows, index and access policies
 │   └── 20261212100000_create_disputes.sql  Dispute rows, access and booking freeze
 │   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
 │   ├── 20261212141000_create_reports.sql  Report targets, open uniqueness and access
+│   ├── 20261212142000_create_blocks.sql  Block pairs, ownership and interaction lookup
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
+│   └── dev/03_category_requirements.sql  Event setup certificate requirement
 ├── tests/
 │   ├── system_role.test.sql     Funding, currency and role access
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
+│   ├── certificates_access.test.sql  Requirements and certificate grants, row policies and decision guard
 │   ├── disputes_access.test.sql  Party, system and insert policies, plus overdue release skip
 │   ├── booking_refunds.test.sql  Refund queue, cancellation grants and job guard
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── reports_access.test.sql   Reporter and admin visibility, insert rules and grants
+│   ├── blocks_access.test.sql   Block ownership, grants and pair lookup
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql

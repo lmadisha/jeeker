@@ -11,9 +11,11 @@ import { PostgresBookingRepository } from './bookings/booking.repository.postgre
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
+import { PostgresBlockRepository } from './blocks/block.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { createApiServer } from './server';
+import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 
 const port = Number(process.env.PORT ?? 3001);
@@ -38,10 +40,12 @@ createApiServer({
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
+  certificates: db && new PostgresCertificateRepository(db),
   idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),
+  blocks: db && new PostgresBlockRepository(db),
   reports: db && new PostgresReportRepository(db),
   bookings: db && new PostgresBookingRepository(db, onNotice),
   chats: db && new PostgresChatRepository(db, onNotice),

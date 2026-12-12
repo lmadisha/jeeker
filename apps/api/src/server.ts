@@ -16,6 +16,8 @@ import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
 import type { IdDocumentRepository } from './id-documents/id-document.repository';
 import { createIdDocumentRoute } from './id-documents/routes';
+import type { CertificateRepository } from './certificates/certificate.repository';
+import { createCertificateRoutes } from './certificates/routes';
 import {
   createAuthRoutes,
   handleGetMe,
@@ -27,6 +29,8 @@ import type { UserRepository } from './accounts/user.repository';
 import { PayoutDispatcher } from './payouts/dispatcher';
 import type { BookingRepository } from './bookings/booking.repository';
 import { BookingService } from './bookings/booking.service';
+import type { BlockRepository } from './blocks/block.repository';
+import { createBlockRoutes } from './blocks/routes';
 import { createBookingRoutes } from './bookings/routes';
 import type { CancellationRepository } from './cancellations/cancellation.repository';
 import { PostgresCancellationRepository } from './cancellations/cancellation.repository.postgres';
@@ -137,10 +141,12 @@ export interface ApiServerOptions {
   push?: PushAdapter;
   users?: UserRepository;
   idDocuments?: IdDocumentRepository;
+  certificates?: CertificateRepository;
   jobs?: JobRepository;
   profiles?: ProfileRepository;
   offerings?: OfferingRepository;
   reports?: ReportRepository;
+  blocks?: BlockRepository;
   bookings?: BookingRepository;
   chats?: ChatRepository;
   notifications?: NotificationRepository;
@@ -181,10 +187,12 @@ export function createApiHandler({
   ),
   users,
   idDocuments,
+  certificates,
   jobs,
   profiles,
   offerings,
   reports,
+  blocks,
   bookings,
   chats,
   notifications,
@@ -199,6 +207,7 @@ export function createApiHandler({
   const authRoutes = createAuthRoutes({ service });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const uploadPhoto = createPhotoRoute({ service, storage });
+  const certificateRoutes = createCertificateRoutes({ service, storage }, certificates);
   const idDocumentRoute = createIdDocumentRoute({ service, storage }, idDocuments);
   const jobRoutes = createJobRoutes({
     accounts: service,
@@ -212,6 +221,7 @@ export function createApiHandler({
     storage,
     offerings,
   });
+  const manageBlock = createBlockRoutes(service, blocks);
   const postReport = createReportRoutes(service, reports);
   const offeringRoutes = createOfferingRoutes({ accounts: service, offerings, storage });
   const bookingRoutes = createBookingRoutes({
@@ -298,6 +308,15 @@ export function createApiHandler({
       return;
     }
 
+    const certificatePath = path?.match(/^\/v1\/me\/certificates(?:\/([^/]+))?$/);
+    if (certificatePath) {
+      // Storage and database errors can contain private certificate data.
+      void certificateRoutes(request, response, certificatePath[1]).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the certificate.');
+      });
+      return;
+    }
+
     if (path === '/v1/me/id-document') {
       if (request.method !== 'GET' && request.method !== 'PUT') {
         response.setHeader('Allow', 'GET, PUT');
@@ -320,6 +339,18 @@ export function createApiHandler({
       void uploadPhoto(request, response).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
+      });
+      return;
+    }
+
+    const blockTarget = path?.match(/^\/v1\/blocks\/([^/]+)$/)?.[1];
+    if (blockTarget !== undefined) {
+      if (request.method !== 'GET' && request.method !== 'PUT' && request.method !== 'DELETE') {
+        response.setHeader('Allow', 'GET, PUT, DELETE');
+        return sendError(response, 405, 'method_not_allowed', 'Use GET, PUT or DELETE for a block.');
+      }
+      void manageBlock(request, response, blockTarget).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not access the block.');
       });
       return;
     }

@@ -73,6 +73,7 @@ export function createChatRoutes(accounts: AccountService, chats?: ChatRepositor
     }, (result) => {
       switch (result) {
         case 'not_found': return missing(response);
+        case 'blocked': return sendError(response, 409, result, 'A block prevents this interaction.');
         case 'thread_closed': return sendError(response, 409, result, 'This conversation is read-only.');
         case 'idempotency_conflict': return sendError(response, 409, result, 'This key was already used with a different request.');
         default: return sendJson(response, 201, { message: result });

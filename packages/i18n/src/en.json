@@ -36,6 +36,22 @@
     "badImage": "Choose a clear JPEG, PNG or WebP photo.",
     "pickerFailed": "We couldn’t open your camera or photos. Try again."
   },
+  "certificates": {
+    "title": "Certificates",
+    "none": "No certificate uploaded.",
+    "pending": "Pending review",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "upload": "Upload",
+    "hint": "Use a clear photo of your certificate with all the details visible.",
+    "loading": "Loading certificate requirements…",
+    "empty": "None of your categories need a certificate.",
+    "preparing": "Preparing your certificate photo…",
+    "uploading": "Uploading your certificate…",
+    "loadFailed": "We couldn’t load your certificate requirements.",
+    "uploadFailed": "We couldn’t upload your certificate.",
+    "tooLarge": "Your certificate photo must be 4 MB or smaller after resizing."
+  },
   "details": {
     "title": "Your basic details",
     "hint": "We use these to set up your profile. Only you can see your date of birth.",
@@ -429,6 +445,8 @@
     "action": "Verify your ID"
   },
   "errors": {
+    "blocked": "A block between you and this person prevents this action.",
+    "cannot_block_self": "You can’t block yourself.",
     "already_reviewed": "You already reviewed this booking.",
     "not_reviewable": "This booking is no longer open for reviews.",
     "chat_unavailable": "Messages are unavailable. Try again shortly.",
@@ -585,6 +603,15 @@
     "emptyHint": "Choose Shortlist on a pending applicant to save them here.",
     "back": "Back to applicants",
     "missing": "This application is no longer available."
+  },
+  "blocks": {
+    "label": "Block this person",
+    "loading": "Loading block status…",
+    "saving": "Saving block status…",
+    "missing": "We could not find this person.",
+    "readFailed": "We could not load the block status.",
+    "saveFailed": "We could not change the block status.",
+    "retry": "Try again"
   },
   "reports": {
     "link": "Report",

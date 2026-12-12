@@ -138,6 +138,17 @@ CREATE TYPE public.booking_status AS ENUM (
 
 
 --
+-- Name: certificate_status; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.certificate_status AS ENUM (
+    'pending',
+    'approved',
+    'rejected'
+);
+
+
+--
 -- Name: dispute_decision; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -296,6 +307,21 @@ CREATE FUNCTION public.can_notify(p_user uuid, p_kind text, p_path text) RETURNS
         and actor.actor_id = b.client_id and p_user = b.worker_id
     ))
 $_$;
+
+
+--
+-- Name: certificate_storage_path(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.certificate_storage_path(certificate_id uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select c.storage_path
+  from public.certificates c
+  where c.id = certificate_id
+    and (select is_active and admin_level in ('moderator', 'super_admin') from public.current_api_actor())
+$$;
 
 
 --
@@ -625,6 +651,35 @@ $$;
 
 
 --
+-- Name: guard_certificate_update(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_certificate_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if (new.id, new.worker_id, new.requirement_id, new.storage_path, new.created_at)
+    is distinct from (old.id, old.worker_id, old.requirement_id, old.storage_path, old.created_at) then
+    raise exception 'Certificate submission fields are immutable' using errcode = '42501';
+  end if;
+  if old.status <> 'pending' or new.status = 'pending' then
+    raise exception 'Only a pending certificate can be decided' using errcode = '42501';
+  end if;
+  if new.decided_by is null
+    or new.decided_by is distinct from (select actor_id from public.current_api_actor())
+    or new.decided_at is null then
+    raise exception 'A certificate decision requires the current actor and a timestamp' using errcode = '42501';
+  end if;
+  if new.status = 'rejected' and new.rejection_reason is null then
+    raise exception 'A certificate rejection requires a reason' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: guard_id_document_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -863,6 +918,16 @@ CREATE FUNCTION public.id_document_storage_path(document_id uuid) RETURNS text
   where d.id = document_id
     and (select is_active and admin_level in ('moderator', 'super_admin') from public.current_api_actor())
 $$;
+
+
+--
+-- Name: is_blocked_between(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.is_blocked_between() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog'
+    AS $$ select blocked from public.block_pair_status $$;
 
 
 --
@@ -1208,6 +1273,30 @@ CREATE TABLE public.applications (
 
 
 --
+-- Name: blocks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.blocks (
+    blocker_id uuid NOT NULL,
+    blocked_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT blocks_check CHECK ((blocker_id <> blocked_id))
+);
+
+
+--
+-- Name: block_pair_status; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.block_pair_status WITH (security_barrier='true') AS
+ SELECT (EXISTS ( SELECT 1
+           FROM (public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+             JOIN public.blocks b ON ((((b.blocker_id = a.actor_id) AND (b.blocked_id = peer.id)) OR ((b.blocker_id = peer.id) AND (b.blocked_id = a.actor_id)))))
+          WHERE a.is_active)) AS blocked
+   FROM ( SELECT (NULLIF(current_setting('app.block_peer_id'::text, true), ''::text))::uuid AS id) peer;
+
+
+--
 -- Name: booking_proof_photos; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1291,6 +1380,38 @@ CREATE TABLE public.categories (
     name text NOT NULL,
     needs_review boolean DEFAULT false NOT NULL,
     is_active boolean DEFAULT true NOT NULL
+);
+
+
+--
+-- Name: category_requirements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.category_requirements (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    category_id uuid NOT NULL,
+    name text NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL
+);
+
+
+--
+-- Name: certificates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.certificates (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    worker_id uuid NOT NULL,
+    requirement_id uuid NOT NULL,
+    storage_path text NOT NULL,
+    status public.certificate_status DEFAULT 'pending'::public.certificate_status NOT NULL,
+    rejection_reason text,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    decided_at timestamp with time zone,
+    decided_by uuid,
+    CONSTRAINT certificates_check CHECK ((((decided_by IS NOT NULL) = (status <> 'pending'::public.certificate_status)) AND ((decided_at IS NOT NULL) = (status <> 'pending'::public.certificate_status)))),
+    CONSTRAINT certificates_check1 CHECK ((storage_path ~~ (('certificates/'::text || (worker_id)::text) || '/_%'::text)))
 );
 
 
@@ -1616,6 +1737,14 @@ ALTER TABLE ONLY public.applications
 
 
 --
+-- Name: blocks blocks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blocks
+    ADD CONSTRAINT blocks_pkey PRIMARY KEY (blocker_id, blocked_id);
+
+
+--
 -- Name: booking_proof_photos booking_proof_photos_object_path_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1669,6 +1798,22 @@ ALTER TABLE ONLY public.categories
 
 ALTER TABLE ONLY public.categories
     ADD CONSTRAINT categories_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: category_requirements category_requirements_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.category_requirements
+    ADD CONSTRAINT category_requirements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: certificates certificates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.certificates
+    ADD CONSTRAINT certificates_pkey PRIMARY KEY (id);
 
 
 --
@@ -1854,6 +1999,13 @@ CREATE INDEX applications_worker ON public.applications USING btree (worker_id);
 
 
 --
+-- Name: blocks_blocked_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX blocks_blocked_id_idx ON public.blocks USING btree (blocked_id);
+
+
+--
 -- Name: booking_proof_photos_booking_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1907,6 +2059,27 @@ CREATE INDEX bookings_unpaid_expiry ON public.bookings USING btree (expires_at) 
 --
 
 CREATE INDEX bookings_worker ON public.bookings USING btree (worker_id, status);
+
+
+--
+-- Name: category_requirements_by_category; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX category_requirements_by_category ON public.category_requirements USING btree (category_id);
+
+
+--
+-- Name: certificates_latest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX certificates_latest ON public.certificates USING btree (worker_id, requirement_id, created_at DESC, id DESC);
+
+
+--
+-- Name: certificates_one_current; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX certificates_one_current ON public.certificates USING btree (worker_id, requirement_id) WHERE (status = ANY (ARRAY['pending'::public.certificate_status, 'approved'::public.certificate_status]));
 
 
 --
@@ -2113,6 +2286,13 @@ CREATE TRIGGER bookings_set_review_window BEFORE UPDATE OF status ON public.book
 
 
 --
+-- Name: certificates certificates_guard_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER certificates_guard_update BEFORE UPDATE ON public.certificates FOR EACH ROW EXECUTE FUNCTION public.guard_certificate_update();
+
+
+--
 -- Name: disputes disputes_freeze_booking; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -2207,6 +2387,22 @@ ALTER TABLE ONLY public.applications
 
 
 --
+-- Name: blocks blocks_blocked_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blocks
+    ADD CONSTRAINT blocks_blocked_id_fkey FOREIGN KEY (blocked_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: blocks blocks_blocker_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blocks
+    ADD CONSTRAINT blocks_blocker_id_fkey FOREIGN KEY (blocker_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: booking_proof_photos booking_proof_photos_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2268,6 +2464,38 @@ ALTER TABLE ONLY public.bookings
 
 ALTER TABLE ONLY public.bookings
     ADD CONSTRAINT bookings_worker_id_fkey FOREIGN KEY (worker_id) REFERENCES public.users(id);
+
+
+--
+-- Name: category_requirements category_requirements_category_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.category_requirements
+    ADD CONSTRAINT category_requirements_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id);
+
+
+--
+-- Name: certificates certificates_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.certificates
+    ADD CONSTRAINT certificates_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id);
+
+
+--
+-- Name: certificates certificates_requirement_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.certificates
+    ADD CONSTRAINT certificates_requirement_id_fkey FOREIGN KEY (requirement_id) REFERENCES public.category_requirements(id);
+
+
+--
+-- Name: certificates certificates_worker_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.certificates
+    ADD CONSTRAINT certificates_worker_id_fkey FOREIGN KEY (worker_id) REFERENCES public.users(id);
 
 
 --
@@ -2513,6 +2741,38 @@ CREATE POLICY applications_system_update ON public.applications FOR UPDATE TO je
 
 
 --
+-- Name: blocks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.blocks ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: blocks blocks_actor_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY blocks_actor_delete ON public.blocks FOR DELETE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = blocks.blocker_id)))));
+
+
+--
+-- Name: blocks blocks_actor_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY blocks_actor_insert ON public.blocks FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = blocks.blocker_id)))));
+
+
+--
+-- Name: blocks blocks_actor_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY blocks_actor_select ON public.blocks FOR SELECT TO jeeker_app USING ((blocker_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
+
+
+--
 -- Name: booking_proof_photos; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2626,6 +2886,62 @@ CREATE POLICY bookings_system_select ON public.bookings FOR SELECT TO jeeker_sys
 --
 
 CREATE POLICY bookings_system_update ON public.bookings FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
+-- Name: category_requirements; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.category_requirements ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: category_requirements category_requirements_active_actor_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY category_requirements_active_actor_read ON public.category_requirements FOR SELECT TO jeeker_app USING (( SELECT current_api_actor.is_active
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
+
+
+--
+-- Name: certificates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.certificates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: certificates certificates_moderator_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY certificates_moderator_select ON public.certificates FOR SELECT TO jeeker_app USING (( SELECT (current_api_actor.is_active AND (current_api_actor.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
+
+
+--
+-- Name: certificates certificates_moderator_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY certificates_moderator_update ON public.certificates FOR UPDATE TO jeeker_app USING (( SELECT (current_api_actor.is_active AND (current_api_actor.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
+
+
+--
+-- Name: certificates certificates_owner_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY certificates_owner_insert ON public.certificates FOR INSERT TO jeeker_app WITH CHECK (((status = 'pending'::public.certificate_status) AND (EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = certificates.worker_id)))) AND (EXISTS ( SELECT 1
+   FROM (public.category_requirements r
+     JOIN public.offerings o ON ((o.category_id = r.category_id)))
+  WHERE ((r.id = certificates.requirement_id) AND r.is_active AND (o.worker_id = certificates.worker_id))))));
+
+
+--
+-- Name: certificates certificates_owner_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY certificates_owner_select ON public.certificates FOR SELECT TO jeeker_app USING ((worker_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
 
 
 --
@@ -3134,4 +3450,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212120000'),
     ('20261212130000'),
     ('20261212140000'),
-    ('20261212141000');
+    ('20261212141000'),
+    ('20261212142000'),
+    ('20261212150000');

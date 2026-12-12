@@ -17,6 +17,7 @@ import {
   type StoredProofPhoto,
   type ReviewResult,
 } from './booking.repository';
+import type { InMemoryBlockRepository } from '../blocks/block.repository.fake';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 interface StoredBooking {
@@ -39,6 +40,7 @@ export class InMemoryBookingRepository implements BookingRepository {
   constructor(
     private readonly applications: HireApplication[],
     private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
+    private readonly blocks?: Pick<InMemoryBlockRepository, 'isBlockedBetween'>,
   ) {}
 
   private forUser(id: string, userId: string) {
@@ -186,6 +188,7 @@ export class InMemoryBookingRepository implements BookingRepository {
     const application = this.applications.find((row) => row.applicationId === applicationId);
     if (!application) return 'not_found';
     if (application.clientId !== clientId) return 'forbidden';
+    if (this.blocks?.isBlockedBetween(clientId, application.workerId)) return 'blocked';
     if (application.jobStatus !== 'open' || application.applicationStatus !== 'pending')
       return 'invalid_state';
     for (const row of this.bookings.values()) {

@@ -18,6 +18,7 @@ const APP_ROWS = [
   ['account.manage', O, O, O, O, O],
   ['account.verify_id', Y, Y, Y, Y, Y],
   ['roles.switch', Y, Y, Y, Y, Y],
+  ['users.block', Y, Y, Y, Y, Y],
   ['reports.create', Y, Y, Y, Y, Y],
   ['profiles.view', Y, Y, Y, Y, Y],
   ['jobs.browse', N, N, Y, Y, Y],

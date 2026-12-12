@@ -77,6 +77,8 @@ These endpoints cover job discovery, posting and applications.
 | `PUT /v1/me/offerings/{categoryId}`    | Worker             | Creates or replaces the worker's offering in a category. See [offerings](#offerings)                                                                                                  | FR-03        |
 | `POST /v1/me/offerings/{categoryId}/media` | Worker | Uploads a photo or short clip to the worker's offering. See [offering media](#offering-media) | FR-03 |
 | `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` | Worker | Removes media from the worker's offering. See [offering media](#offering-media) | FR-03 |
+| `GET /v1/me/certificates` | Worker | Lists certificate requirements and the worker's latest status. See [certificates](#certificates-fr-04-w-12) | FR-04 |
+| `PUT /v1/me/certificates/{requirementId}` | Worker | Uploads a certificate for a requirement in the worker's categories | FR-04 |
 
 A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
 
@@ -141,7 +143,7 @@ The exact address, coordinates and client ID remain private.
 
 ### Applying for a job
 
-`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. Send the same `Idempotency-Key` and body to replay a successful request.
+`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. An `Idempotency-Key` is required. Send the same key and body to replay a successful request.
 
 ```json
 {
@@ -172,7 +174,7 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 500    | `internal_error`                        | The request failed unexpectedly                                                                                                                      |
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                                                              |
 
-FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement are deferred.
+FR-09 applicant cap auto-close and certificate enforcement are deferred. See [Block a user](#block-a-user-fr-20-110) for block enforcement.
 
 ### My applications
 
@@ -244,6 +246,14 @@ A worker holds one offering per category, each with its own rate. FR-03.
 | 413 | `payload_too_large` | The file exceeds its byte limit |
 | 415 | `unsupported_media_type` | The file format is unsupported or differs from its Content-Type |
 | 503 | `storage_unavailable` | Upload storage is unavailable |
+
+### Certificates (FR-04, W-12)
+
+Both routes check `certificates.submit` on the worker's own records and return `Cache-Control: no-store`.
+
+- `GET /v1/me/certificates` returns `200 { requirements: [...] }`. Each active requirement for a category the worker offers (including paused offerings) has `id`, `name`, `categoryName` and `certificate`. The certificate is null before the first submission, or `{ status, submittedAt, rejectionReason }` for the latest submission. `status` is `pending`, `approved` or `rejected`. `submittedAt` is a UTC timestamp. The reason is null until rejection.
+- `PUT /v1/me/certificates/{requirementId}` takes raw JPEG, PNG or WebP bytes with a matching `Content-Type`, up to 4 MiB. It requires an `Idempotency-Key` of at most 255 characters and returns `201 { certificate }` with pending status. Within the same API process, retry the same image and requirement with the same key to replay the success. Reusing the key for a different image or requirement returns `409 idempotency_conflict`.
+- Upload errors include `404 not_found` for an unknown or inactive requirement or a category the worker does not offer, `409 certificate_pending`, `409 certificate_approved`, `413 payload_too_large`, `415 unsupported_media_type` and `422 validation_failed` for an invalid key. Missing dependencies return `503 certificates_unavailable` or `503 storage_unavailable`. Responses contain only status metadata and never include storage paths or links.
 
 ### Listing applicants
 
@@ -754,7 +764,7 @@ returns `503 chat_unavailable`.
 
 ## Account, AI matching and reports
 
-Four endpoints cover what a user needs outside a job. The two AI endpoints only suggest, and neither applies, hires or rejects.
+These endpoints cover what a user needs outside a job. The two AI endpoints only suggest, and neither applies, hires or rejects.
 
 | Endpoint                        | Who      | What it does                                                                                   | Requirement  |
 | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------- | ------------ |
@@ -782,6 +792,22 @@ the same API process replay the original response. Changing the body for a
 cached key returns `409 idempotency_conflict`. Missing targets return
 `404 not_found`. Reporting yourself or a job you posted returns
 `422 cannot_report_self`.
+
+### Block a user (FR-20, #110)
+
+`GET /v1/blocks/{userId}` returns `200 { "blocked": boolean }` for a block
+owned by the caller. `PUT` turns the block on and `DELETE` turns it off.
+All three methods check `users.block`. Writes require an `Idempotency-Key`
+and accept an empty body or `{}`. A successful write returns the same
+response shape as GET with the saved value. Repeating the same write sets
+the same state, and a cached key replays its first successful response.
+A different method or target on a cached key returns `409 idempotency_conflict`.
+An unknown user returns `404 not_found` and a self-target returns
+`422 cannot_block_self`.
+
+A block in either direction causes new application, chat message, shortlist
+and hire requests between the two people to return `409 blocked`. Chat history
+and existing bookings remain accessible under their existing permissions.
 
 ### Recommended jobs (FR-24)
 
@@ -983,6 +1009,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |
 | `POST /v1/me/offerings/{categoryId}/media` | Worker | 1 Registered | `offerings.manage` on the caller's own offering |
 | `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` | Worker | 1 Registered | `offerings.manage` on the caller's own offering |
+| `GET /v1/me/certificates` | Worker | 1 Registered | `certificates.submit` (read) on the caller's own status |
+| `PUT /v1/me/certificates/{requirementId}` | Worker | 1 Registered | `certificates.submit` on the caller's own certificate |
 | `POST /v1/jobs`                              | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs`                               | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs/{id}`                          | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
@@ -1015,6 +1043,9 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
 | `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
 | `POST /v1/reports` | Any active signed-in user | Signed in | `reports.create` |
+| `GET /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
+| `PUT /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
+| `DELETE /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
 | `GET /v1/me`                                 | Any signed-in user, admins and users with no type yet included       | 1 Registered     | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
 | `PATCH /v1/me`                               | Client or worker. A user with no type yet may save their details     | 1 Registered     | `account.manage`                                                                                                                      |
@@ -1043,10 +1074,11 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `unauthenticated`              | 401      | The token is missing or expired                                                                                                    |
 | `forbidden`                    | 403      | The job, application or booking belongs to someone else                                                                            |
 | `id_not_verified`              | 403      | The caller is at level 1 and would be allowed once ID verified. `details` carry `permission` and `level_required`. The app shows "Not allowed yet" and links to S-06 |
-| `blocked`                      | 403      | One of the two users has blocked the other                                                                                         |
+| `blocked`                      | 409      | One of the two users has blocked the other                                                                                         |
 | `account_suspended`            | 403      | The account is suspended                                                                                                           |
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
 | `validation_failed`            | 422      | A field is missing or invalid. `details` names the field                                                                           |
+| `cannot_block_self` | 422 | The caller targeted their own account in a block request |
 | `requirement_missing`          | 422      | The category needs a certificate the worker has not had approved                                                                   |
 | `already_hired` | 409 | The application has already been hired |
 | `not_pending` | 409 | The application was rejected or withdrawn |

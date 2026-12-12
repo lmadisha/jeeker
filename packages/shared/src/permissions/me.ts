@@ -34,6 +34,23 @@ export interface IdDocumentResponse {
   idDocument: IdDocument | null;
 }
 
+export type Certificate = IdDocument;
+
+export interface CertificateRequirement {
+  id: string;
+  name: string;
+  categoryName: string;
+  certificate: Certificate | null;
+}
+
+export interface CertificatesResponse {
+  requirements: CertificateRequirement[];
+}
+
+export interface CertificateResponse {
+  certificate: Certificate;
+}
+
 /** For hiding UI. A convenience only: the API checks again on every request. */
 export function isPermitted(me: Pick<MeResponse, 'permissions'> | null | undefined, permission: Permission): boolean {
   const scope = me?.permissions[permission];

@@ -1,5 +1,6 @@
 import { CHAT_MESSAGES_LIMIT, CHAT_THREADS_LIMIT, type ChatMessage } from '@jeeker/shared';
 
+import { isBlockedBetween } from '../blocks/block.repository.postgres';
 import type { Db } from '../db';
 import { isJobId } from '../jobs/job.input';
 import { insertNotice } from '../notifications/notification.repository.postgres';
@@ -79,6 +80,11 @@ export class PostgresChatRepository implements ChatRepository {
     const id = chatMessageId(userId, key);
     const notices: Notice[] = [];
     const sent = this.db.asUser(userId, async (tx) => {
+      const { rows: [party] } = await tx.query<{ other_id: string }>(
+        'select other_id from public.chat_thread($1)', [applicationId],
+      );
+      if (!party) return 'not_found' as const;
+      const blocked = await isBlockedBetween(tx, userId, party.other_id);
       // Serialize sends per thread so a later cursor cannot overtake an uncommitted message.
       await tx.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [applicationId]);
       // Keep status changes from racing a send between its writable check and INSERT.
@@ -97,6 +103,7 @@ export class PostgresChatRepository implements ChatRepository {
       };
       const earlier = await replay();
       if (earlier) return earlier;
+      if (blocked) return 'blocked' as const;
       if (!thread.writable) return 'thread_closed' as const;
 
       const { rows: [message] } = await tx.query<ChatMessage>(
