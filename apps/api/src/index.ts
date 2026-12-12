@@ -9,6 +9,7 @@ import { PostgresChatRepository } from './chat/chat.repository.postgres';
 import { configuredPush } from './adapters/push.expo';
 import { FakePushAdapter } from './adapters/push.fake';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
+import { PostgresPayoutAccountRepository } from './payout-accounts/payout-account.repository.postgres';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
@@ -39,6 +40,7 @@ createApiServer({
   storage: configuredStorage(),
   push,
   devices,
+  payoutAccounts: db && new PostgresPayoutAccountRepository(db),
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   adminVerifications: db && new PostgresAdminVerificationRepository(db, onNotice),
   adminJobs: db && new PostgresAdminJobRepository(db, onNotice),

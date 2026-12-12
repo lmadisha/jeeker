@@ -29,6 +29,8 @@ import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.p
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
+import { InMemoryPayoutAccountRepository } from './payout-accounts/payout-account.repository.fake';
+import { PostgresPayoutAccountRepository } from './payout-accounts/payout-account.repository.postgres';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
 import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
@@ -104,6 +106,7 @@ const api = createApiHandler({
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   push,
   devices,
+  payoutAccounts: db ? new PostgresPayoutAccountRepository(db) : new InMemoryPayoutAccountRepository(),
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(
     fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length,
   ),

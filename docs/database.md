@@ -55,7 +55,7 @@ create table users (
   is_client         boolean not null default false,   -- user type; an account can hold both
   is_worker         boolean not null default false,
   id_verified       boolean not null default false,   -- level 2
-  payout_recipient  text,                          -- level 3. The provider's token, never bank details
+  payout_recipient  text,                          -- superseded by payout_accounts (#100); will be dropped later. Never bank details
   admin_level       admin_level,                   -- null for app users; admin accounts are separate
   suspended_at      timestamptz,
   created_at        timestamptz not null default now(),
@@ -495,6 +495,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `payouts` | `jeeker_system` can read payouts and update dispatch fields on pending rows. The new state can be pending, sent or failed. Sent and failed rows are terminal. An active worker can read the payout status for their booking through `booking_payout_status()`. |
 | `booking_refunds` | One refund owed to the client of a cancelled funded booking (#104), with the `refund:<id>` key and who cancelled. `jeeker_system` can read it, insert only the refund the ledger already records for a refunded booking, and update dispatch fields on pending rows. Either booking party can read the amount and status through `jeeker_app`, never the provider's operation or error. |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
+| `payout_accounts` | Own row only, for an active worker: select, insert and update, no delete. The provider's token column is not readable by `jeeker_app`. `jeeker_system` reads it in a later change (the payout dispatcher). Bank details are never stored. `users.payout_recipient` is superseded and will be dropped later. |
 
 On a booking, the worker can mark it done after the job has started and must
 set `marked_done_at` to `now()`, the transaction timestamp. Either party can

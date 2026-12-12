@@ -238,6 +238,10 @@ and `id-document.repository.integration.test.ts`. The migration is
 Push storage is added by `database/migrations/20261211100000_create_device_tokens.sql`
 and covered by `database/tests/device_tokens_access.test.sql`.
 
+The payout account token (#100) is added by `database/migrations/20261212191000_create_payout_accounts.sql`
+and covered by `database/tests/payout_accounts_access.test.sql`. W-14 is `apps/web/src/PayoutAccount.tsx`
+and `apps/mobile/src/PayoutAccount.tsx`, with the shared limits in `packages/shared/src/payout-account.ts`.
+
 S-14 lives in `apps/web/src/BookingReview.tsx` and `apps/mobile/src/BookingReview.tsx`.
 `database/migrations/20261212110000_create_reviews.sql` defines review storage and publication.
 `database/tests/reviews_access.test.sql` covers visibility and database permissions.
@@ -323,6 +327,11 @@ apps/api/
 │   │   ├── device.repository.postgres.ts
 │   │   ├── device.repository.integration.test.ts
 │   │   └── devices.test.ts
+│   ├── payout-accounts/        Payout account token (FR-15, W-14): routes, repositories, tests
+│   │   ├── routes.ts / payout-accounts.test.ts
+│   │   ├── payout-account.repository.ts
+│   │   ├── payout-account.repository.fake.ts
+│   │   └── payout-account.repository.postgres.ts / payout-account.repository.integration.test.ts
 │   ├── admin-overview/          Staff overview counts
 │   ├── admin-verifications/     Staff ID document and certificate queue, image link and decision
 │   │   ├── routes.ts / admin.test.ts

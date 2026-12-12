@@ -19,6 +19,21 @@ export interface PayoutRequest extends PaymentRequest {
   readonly destination: string;
 }
 
+/** Bank details go to the provider and are never stored. Only the token it returns is kept. */
+export interface BankAccountDetails {
+  readonly accountHolder: string;
+  readonly bankCode: string;
+  readonly accountNumber: string;
+  readonly accountType: 'cheque' | 'savings';
+}
+
+export interface PayoutAccountRequest {
+  /** The worker's user ID. */
+  readonly reference: string;
+  readonly idempotencyKey: string;
+  readonly details: BankAccountDetails;
+}
+
 export interface PaymentOperation {
   readonly id: string;
 }
@@ -45,6 +60,11 @@ export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<Checkout>;
   releasePayout(request: PayoutRequest): Promise<PaymentOperation>;
   refund(request: PaymentRequest): Promise<PaymentOperation>;
+  /**
+   * Register a worker's bank account with the provider. Adapters must never log or keep the
+   * details. An adapter that cannot do this yet throws a clear not-supported error.
+   */
+  registerPayoutAccount(request: PayoutAccountRequest): Promise<{ token: string }>;
   /**
    * Authenticate the original request bytes and return a failure for invalid messages.
    * Verification does not reject replays. Before applying an event, callers must

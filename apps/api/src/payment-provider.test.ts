@@ -183,3 +183,16 @@ test('verification rejects signed malformed JSON and invalid events without thro
     });
   }
 });
+
+test('FR-15 registering a payout account returns an opaque token and replays an identical retry', async () => {
+  const { provider } = setup();
+  const details = { accountHolder: 'Thandi Test', bankCode: '250655', accountNumber: '62012345678', accountType: 'cheque' as const };
+  const request = { reference: 'worker-1', idempotencyKey: 'account-1', details };
+  const { token } = await provider.registerPayoutAccount(request);
+  expect(token).toMatch(/^tok_/);
+  expect(token).not.toContain(details.accountNumber);
+  expect(await provider.registerPayoutAccount(request)).toEqual({ token });
+  await expect(
+    provider.registerPayoutAccount({ ...request, details: { ...details, accountNumber: '62099999999' } }),
+  ).rejects.toThrow('different request');
+});
