@@ -81,6 +81,17 @@ export interface StaffResponse { staff: StaffMember[] }
 export interface AdminLevelRequest { level: AdminLevel | null }
 export interface AdminLevelResponse { user: { id: string; level: AdminLevel | null } }
 
+/** A-08: a category and what it requires, active or not. */
+export interface AdminCategoryRequirement { id: string; name: string; isActive: boolean }
+export interface AdminCategory {
+  id: string; name: string; needsReview: boolean; isActive: boolean; requirements: AdminCategoryRequirement[];
+}
+export interface AdminCategoriesResponse { categories: AdminCategory[] }
+export interface AdminCategoryRequest { name: string; needsReview: boolean; isActive: boolean }
+export interface AdminCategoryResponse { category: Omit<AdminCategory, 'requirements'> }
+export interface AdminRequirementRequest { name: string; isActive: boolean }
+export interface AdminRequirementResponse { requirement: AdminCategoryRequirement }
+
 export type { Database } from './types/database.types';
 
 export * from './constants';

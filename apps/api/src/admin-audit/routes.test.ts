@@ -8,6 +8,7 @@ import { afterEach, expect, test } from 'vitest';
 
 import type { UserAccount } from '../accounts/user.repository';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
+import { InMemoryAdminCategoryRepository } from '../admin-categories/category.repository.fake';
 import { InMemoryAdminJobRepository } from '../admin-jobs/job-review.repository.fake';
 import { InMemoryAdminReportRepository } from '../admin-reports/report-review.repository.fake';
 import { InMemoryAdminVerificationRepository } from '../admin-verifications/verification.repository.fake';
@@ -108,6 +109,7 @@ async function fixture() {
     certificates,
   );
   const adminJobs = new InMemoryAdminJobRepository(jobs, users, notifications);
+  const adminCategories = new InMemoryAdminCategoryRepository(users, [{ ...category }], [{ ...requirement }]);
   const reports = new InMemoryReportRepository(users, jobs);
   const filed = await reports.create(ids.client, {
     targetType: 'user',
@@ -118,7 +120,7 @@ async function fixture() {
   const adminReports = new InMemoryAdminReportRepository(reports, users, jobs);
   const money: FakeMoneyRow[] = [];
   const audit = new InMemoryAdminAuditRepository(users, {
-    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminReports.audit],
+    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminReports.audit, ...adminCategories.audit],
     money: () => money,
   });
   const server = createApiServer({
@@ -131,6 +133,7 @@ async function fixture() {
     notifications,
     adminVerifications: verifications,
     adminJobs,
+    adminCategories,
     reports,
     adminReports,
     adminAudit: audit,
@@ -304,8 +307,26 @@ test('every admin write route leaves exactly one audit row, and only a super adm
       'd',
     ),
   );
+  const body = { name: 'Painting', needsReview: false, isActive: true };
+  await step(send('POST', '/v1/admin/categories', ids.super, body, 'e').then((r) => (r.status === 201 ? new Response() : r)));
+  const { id: paintingId } = (await json(await get('/v1/admin/categories'))).categories.find(
+    (item: { name: string }) => item.name === 'Painting',
+  );
+  await step(send('PUT', `/v1/admin/categories/${paintingId}`, ids.super, { ...body, isActive: false }, 'f'));
+  await step(
+    send('POST', `/v1/admin/categories/${category.id}/requirements`, ids.super, { name: 'Ladder training', isActive: true }, 'g').then(
+      (r) => (r.status === 201 ? new Response() : r),
+    ),
+  );
+  await step(
+    send('PUT', `/v1/admin/categories/${category.id}/requirements/${requirement.id}`, ids.super, { name: 'Safety certificate', isActive: false }, 'h'),
+  );
   const entries = await rows();
   expect(entries.map((entry: { action: string }) => entry.action)).toEqual([
+    'category_requirement.update',
+    'category_requirement.create',
+    'category.update',
+    'category.create',
     'admin_level.set',
     'report.dismiss',
     'job.release',
@@ -315,8 +336,8 @@ test('every admin write route leaves exactly one audit row, and only a super adm
   expect(entries[0]).toMatchObject({
     kind: 'admin',
     actorFirstName: 'Sue',
-    targetType: 'user',
-    targetId: ids.newStaff,
+    targetType: 'category_requirement',
+    targetId: requirement.id,
   });
   expect((await get('/v1/admin/audit-log', ids.moderator)).status).toBe(403);
 });
@@ -351,9 +372,11 @@ test('the walk covers every admin write route', () => {
         ];
       }),
   );
+  // admin-categories serves all four category writes from one handler.
   // admin-verifications serves both the ID document and the certificate decision from one handler.
   expect(counts).toEqual({
     'admin-audit': 1,
+    'admin-categories': 1,
     'admin-jobs': 1,
     'admin-overview': 0,
     'admin-reports': 1,
