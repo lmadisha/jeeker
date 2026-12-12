@@ -89,6 +89,9 @@ function Detail({ options, item, onBack, onDone, onExit }: {
   const [url, setUrl] = useState<string>();
   const [imageError, setImageError] = useState<string>();
   const [loaded, setLoaded] = useState(false);
+  const [reload, setReload] = useState(0);
+  // A signed link can expire while the page is open: refetch once on an image error, then show the error.
+  const autoReload = useRef(true);
   const [mode, setMode] = useState<'approve' | 'reject'>();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -105,7 +108,14 @@ function Detail({ options, item, onBack, onDone, onExit }: {
       if (active) setImageError(failureText(failure, onExit, v.imageError));
     });
     return () => { active = false; };
-  }, [options, item.id, onExit]);
+  }, [options, item.id, onExit, reload]);
+
+  function reloadImage() {
+    setUrl(undefined);
+    setImageError(undefined);
+    setLoaded(false);
+    setReload((n) => n + 1);
+  }
 
   const text = reason.trim();
   const ready = mode === 'approve' || (mode === 'reject' && text !== '' && [...text].length <= VERIFICATION_REASON_MAX_LENGTH);
@@ -130,13 +140,16 @@ function Detail({ options, item, onBack, onDone, onExit }: {
       <h1 id="verification-title">{item.firstName ?? v.unnamed}</h1>
       <button type="button" onClick={onBack}>{v.backToList}</button>
       <div className="console-panel">
-        {imageError ? <p role="alert">{imageError}</p> : (
-          <>
-            {!loaded && <p role="status">{v.imageLoading}</p>}
-            {url && <img className="console-image" src={url} alt={v.imageAlt} onLoad={() => setLoaded(true)}
-              onError={() => setImageError(v.imageError)} />}
-          </>
-        )}
+        {imageError ? <p role="alert">{imageError}</p> : !loaded && <p role="status">{v.imageLoading}</p>}
+        {url && <img className="console-image" src={url} alt={v.imageAlt} hidden={!!imageError}
+          onLoad={() => { autoReload.current = true; setLoaded(true); }}
+          onError={() => {
+            if (autoReload.current) {
+              autoReload.current = false;
+              reloadImage();
+            } else setImageError(v.imageError);
+          }} />}
+        <button type="button" onClick={() => { autoReload.current = true; reloadImage(); }}>{v.reloadImage}</button>
       </div>
       {mode === undefined ? (
         <div className="console-actions">
@@ -152,6 +165,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
                 changed();
                 setReason(event.target.value);
               }} />
+              <small>{v.reasonHint}</small>
             </label>
           )}
           {error && <p role="alert">{error}</p>}

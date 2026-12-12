@@ -70,6 +70,19 @@ test.skipIf(!appUrl || !ownerUrl)('a Postgres decision is audited, notifies the 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ verification: { id, status: 'approved' } });
     await expect((await fetch(`${base}/v1/me`, { headers })).json()).resolves.toMatchObject({ level: 2 });
+    // A retry on a new key by the same moderator succeeds without a second audit row; another outcome conflicts.
+    const decide = (decision: object) => fetch(`${base}/v1/admin/verifications/${id}/decision`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer reviewer', 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
+      body: JSON.stringify(decision),
+    });
+    expect((await decide({ decision: 'approve' })).status).toBe(200);
+    expect((await decide({ decision: 'reject', reason: 'Late' })).status).toBe(409);
+    const own = randomUUID();
+    await client.query('insert into public.id_documents (id, user_id, storage_path) values ($1, $2, $3)', [
+      own, reviewer, `id-documents/${reviewer}/own`,
+    ]);
+    await expect(new PostgresAdminVerificationRepository(db).decide(reviewer, own, { decision: 'approve' })).resolves.toBe('forbidden');
     const { rows } = await db.asUser(admin, (tx) => tx.query(
       'select actor_id, action, target_type, details from public.audit_log where target_id = $1', [id],
     ));

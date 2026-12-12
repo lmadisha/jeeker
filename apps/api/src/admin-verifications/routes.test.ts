@@ -119,7 +119,14 @@ test('approves once, raises the account to level 2 and removes the item from the
     await expect(response.json()).resolves.toEqual({ verification: { id, status: 'approved' } });
   }
   expect(results.filter((response) => response.headers.has('idempotency-replayed'))).toHaveLength(1);
-  expect((await decide({ decision: 'approve' }, 'another')).status).toBe(409);
+  // The same decider repeating the same outcome on a new key is a retry, not a conflict.
+  const again = await decide({ decision: 'approve' }, 'another');
+  expect(again.status).toBe(200);
+  await expect(again.json()).resolves.toEqual({ verification: { id, status: 'approved' } });
+  expect(verifications.audit).toHaveLength(1);
+  expect(notifications.rows).toHaveLength(1);
+  expect((await decide({ decision: 'reject', reason: 'Late' }, 'third')).status).toBe(409);
+  expect((await decide({ decision: 'approve' }, 'fourth', superAdmin)).status).toBe(409);
   await expect((await get('/v1/me', owner)).json()).resolves.toMatchObject({ level: 2 });
   await expect((await get(queue)).json()).resolves.toMatchObject({ verifications: [{ userId: other }] });
   expect(verifications.audit).toEqual([{ actorId: reviewer, action: 'id_document.approve', targetType: 'id_document', targetId: id, details: {} }]);
@@ -156,4 +163,12 @@ test('refuses self-review and returns 404 for unknown documents', async () => {
   expect((await decide({ decision: 'approve' }, 'self', reviewer, self)).status).toBe(403);
   expect((await get(`${queue}/${missing}/image`)).status).toBe(404);
   expect((await decide({ decision: 'approve' }, 'missing', reviewer, missing)).status).toBe(404);
+});
+
+test('the repository refuses the actor’s own document even if the route check is bypassed', async () => {
+  const { verifications, documents } = await fixture();
+  const own = documents.records.get(reviewer)!.id!;
+  await expect(verifications.decide(reviewer, own, { decision: 'approve' })).resolves.toBe('forbidden');
+  expect(documents.records.get(reviewer)!.status).toBe('pending');
+  expect(verifications.audit).toEqual([]);
 });

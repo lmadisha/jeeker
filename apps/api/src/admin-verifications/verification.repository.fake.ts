@@ -40,8 +40,12 @@ export class InMemoryAdminVerificationRepository implements AdminVerificationRep
     const found = this.find(id);
     if (!found) return 'not_found';
     const [userId, record] = found;
-    if (record.status !== 'pending') return 'already_decided';
+    if (userId === actorId) return 'forbidden';
     const approved = input.decision === 'approve';
+    if (record.status !== 'pending') {
+      return record.decidedBy === actorId && record.status === (approved ? 'approved' : 'rejected')
+        ? record.status : 'already_decided';
+    }
     record.status = approved ? 'approved' : 'rejected';
     record.rejectionReason = input.decision === 'reject' ? input.reason : null;
     record.decidedBy = actorId;

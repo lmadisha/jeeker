@@ -57,3 +57,45 @@ test('a moderator reviews an image and retries the confirmed rejection with the 
     vi.unstubAllGlobals();
   }
 });
+
+test('an expired image link is refetched on error and by Reload image, with the reason hint shown', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const item = { id: 'fixture', kind: 'id_document', userId: 'worker', firstName: 'Ari', submittedAt: '2026-12-12T08:00:00.000Z' };
+  const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+  const link = (url: string) => reply({ url, expiresAt: new Date(Date.now() + 300_000).toISOString() });
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(reply({ id: 'staff', admin_level: 'moderator', suspended: false }))
+    .mockResolvedValueOnce(reply({ queues: { jobsInReview: 0, openDisputes: 0, pendingVerifications: 1 } }))
+    .mockResolvedValueOnce(reply({ verifications: [item] }))
+    .mockResolvedValueOnce(link('https://storage.invalid/one'))
+    .mockResolvedValueOnce(link('https://storage.invalid/two'))
+    .mockResolvedValueOnce(link('https://storage.invalid/three'));
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', fetch);
+  sessionStorage.setItem('jeeker-admin-session', 'session');
+  async function click(label: string) {
+    const button = [...container.querySelectorAll('button')].find((candidate) => candidate.textContent === label);
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+  }
+  try {
+    await act(async () => root.render(<AdminApp />));
+    await click('Review ID documents');
+    await click('Review Ari');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://storage.invalid/one');
+    await act(async () => container.querySelector('img')?.dispatchEvent(new Event('error')));
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://storage.invalid/two');
+    await act(async () => container.querySelector('img')?.dispatchEvent(new Event('error')));
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not load the ID image');
+    await click('Reload image');
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://storage.invalid/three');
+    await click('Reject');
+    expect(container.textContent).toContain('Do not copy ID numbers or personal details');
+  } finally {
+    await act(async () => root.unmount());
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  }
+});

@@ -38,13 +38,17 @@ export class PostgresAdminVerificationRepository implements AdminVerificationRep
   async decide(actorId: string, id: string, input: VerificationDecisionRequest) {
     const notices: Notice[] = [];
     const outcome = await this.db.asUser(actorId, async (tx): Promise<VerificationOutcome> => {
-      const current = await tx.query<{ user_id: string; status: string }>(
-        'select user_id, status from public.id_documents where id = $1 for update', [id],
+      const current = await tx.query<{ user_id: string; status: string; decided_by: string | null }>(
+        'select user_id, status, decided_by from public.id_documents where id = $1 for update', [id],
       );
       const document = current.rows[0];
       if (!document) return 'not_found';
-      if (document.status !== 'pending') return 'already_decided';
+      if (document.user_id === actorId) return 'forbidden';
       const approved = input.decision === 'approve';
+      if (document.status !== 'pending') {
+        return document.decided_by === actorId && document.status === (approved ? 'approved' : 'rejected')
+          ? document.status as 'approved' | 'rejected' : 'already_decided';
+      }
       await tx.query(
         `update public.id_documents set status = $2, rejection_reason = $3, decided_at = statement_timestamp(), decided_by = $4
           where id = $1`,
