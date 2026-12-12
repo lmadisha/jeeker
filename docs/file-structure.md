@@ -251,6 +251,8 @@ and covered by `database/tests/notifications_access.test.sql`. The API lives in
 at `apps/*/app/notifications/`. Mobile opens a tapped push from
 `apps/mobile/src/usePushNavigation.ts`.
 
+Payments and receipts (C-10) need no migration. The API lives in `apps/api/src/payments/` (routes, repositories, tests). The screens are `apps/web/src/Payments.tsx` and `apps/mobile/src/Payments.tsx`, with routes at `apps/*/app/payments/`.
+
 Offering media uses `apps/web/src/OfferingMedia.tsx` and `apps/mobile/src/OfferingMedia.tsx`. The `20261211011837_create_offering_media.sql` migration is covered by `database/tests/offering_media_access.test.sql`.
 
 Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos.test.sql`.

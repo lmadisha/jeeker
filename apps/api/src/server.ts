@@ -36,6 +36,8 @@ import { BookingService } from './bookings/booking.service';
 import type { BlockRepository } from './blocks/block.repository';
 import { createBlockRoutes } from './blocks/routes';
 import { createBookingRoutes } from './bookings/routes';
+import { createPaymentRoutes } from './payments/routes';
+import type { PaymentRepository } from './payments/payment.repository';
 import type { CancellationRepository } from './cancellations/cancellation.repository';
 import { PostgresCancellationRepository } from './cancellations/cancellation.repository.postgres';
 import { CancellationService } from './cancellations/cancellation.service';
@@ -152,6 +154,7 @@ export interface ApiServerOptions {
   reports?: ReportRepository;
   blocks?: BlockRepository;
   bookings?: BookingRepository;
+  payments?: PaymentRepository;
   chats?: ChatRepository;
   notifications?: NotificationRepository;
   adminOverview?: AdminOverviewRepository;
@@ -200,6 +203,7 @@ export function createApiHandler({
   reports,
   blocks,
   bookings,
+  payments,
   chats,
   notifications,
   adminOverview,
@@ -237,6 +241,7 @@ export function createApiHandler({
     bookings: new BookingService(bookings, paymentProvider, allowedOrigin, storage, now, systemDb, payouts, appReturnUrl),
     cancellations: new CancellationService(cancellations, { refunds, payouts }, now),
   });
+  const paymentRoute = createPaymentRoutes(service, payments);
   const chatRoutes = createChatRoutes(service, chats, storage);
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
@@ -536,6 +541,14 @@ export function createApiHandler({
     if (notificationsPath) {
       void notificationRoute(request, response, notificationsPath[1] ? 'read' : undefined).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load notifications.');
+      });
+      return;
+    }
+
+    const paymentPath = path?.match(/^\/v1\/me\/payments(?:\/([^/]+)\/receipt)?$/);
+    if (paymentPath) {
+      void paymentRoute(request, response, paymentPath[1]).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load payments.');
       });
       return;
     }

@@ -349,6 +349,12 @@ function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]
   return (
     <>
       <Title>{t.title}</Title>
+      {availableRoles.includes('client') && (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/payments')}
+          style={{ minHeight: size.touchMin, justifyContent: 'center', alignSelf: 'flex-start' }}>
+          <Text style={{ ...type.button, color: colours.link }}>{en.payments.link}</Text>
+        </Pressable>
+      )}
       {availableRoles.length > 1 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {availableRoles.map((role) => <Choice key={role} label={t[role]} selected={role === selectedRole}
