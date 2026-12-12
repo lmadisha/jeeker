@@ -352,6 +352,38 @@ $$;
 
 
 --
+-- Name: can_notify_job_review(uuid, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.can_notify_job_review(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $_$
+  select p_kind in ('job_released', 'job_removed')
+    and exists (
+      select 1
+      from public.current_api_actor() actor
+      join public.jobs j
+        on j.id = (regexp_match(p_path, '^/jobs/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$'))[1]::uuid
+      where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
+        and j.client_id = p_user and j.client_id <> actor.actor_id
+        and j.status::text = case p_kind when 'job_released' then 'open' else 'cancelled' end
+        and (p_params = '{}'::jsonb or p_params = jsonb_build_object('job_title', j.title))
+        and exists (
+          select 1 from public.audit_log l
+          where l.actor_id = actor.actor_id and l.target_type = 'job' and l.target_id = j.id
+            and l.action = case p_kind when 'job_released' then 'job.release' else 'job.remove' end
+        )
+        -- One notice per decision: no replay or spam.
+        and not exists (
+          select 1 from public.notifications n
+          where n.user_id = p_user and n.kind = p_kind and n.path = p_path
+        )
+    )
+$_$;
+
+
+--
 -- Name: certificate_storage_path(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -987,6 +1019,24 @@ CREATE FUNCTION public.is_blocked_between() RETURNS boolean
 
 
 --
+-- Name: job_decided_by_actor(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.job_decided_by_actor(p_job uuid, p_action text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select p_action in ('job.release', 'job.remove') and exists (
+    select 1
+    from public.current_api_actor() actor
+    join public.audit_log l on l.actor_id = actor.actor_id
+    where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
+      and l.target_type = 'job' and l.target_id = p_job and l.action = p_action
+  )
+$$;
+
+
+--
 -- Name: publish_reviews(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1340,7 +1390,7 @@ CREATE TABLE public.audit_log (
     target_id uuid NOT NULL,
     details jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
-    CONSTRAINT audit_log_check CHECK ((((action = 'id_document.approve'::text) AND (target_type = 'id_document'::text)) OR ((action = 'id_document.reject'::text) AND (target_type = 'id_document'::text)))),
+    CONSTRAINT audit_log_check CHECK ((((((((action = 'id_document.approve'::text) AND (target_type = 'id_document'::text)) OR ((action = 'id_document.reject'::text) AND (target_type = 'id_document'::text))) OR ((action = 'certificate.approve'::text) AND (target_type = 'certificate'::text))) OR ((action = 'certificate.reject'::text) AND (target_type = 'certificate'::text))) OR ((action = 'job.release'::text) AND (target_type = 'job'::text))) OR ((action = 'job.remove'::text) AND (target_type = 'job'::text)))),
     CONSTRAINT audit_log_details_check CHECK (((jsonb_typeof(details) = 'object'::text) AND (pg_column_size(details) < 2048)))
 );
 
@@ -1642,10 +1692,10 @@ CREATE TABLE public.notifications (
     params jsonb DEFAULT '{}'::jsonb NOT NULL,
     read_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notifications_check CHECK ((((kind = 'application'::text) AND (path ~~ '/jobs/%'::text)) OR ((kind = ANY (ARRAY['hire'::text, 'payment'::text, 'cancellation'::text])) AND (path ~~ '/bookings/%'::text)) OR ((kind = 'message'::text) AND (path ~~ '/chats/%'::text)) OR ((kind = ANY (ARRAY['id_document_approved'::text, 'id_document_rejected'::text])) AND (path = '/verify-id'::text)))),
-    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text, 'cancellation'::text, 'id_document_approved'::text, 'id_document_rejected'::text]))),
+    CONSTRAINT notifications_check CHECK ((((kind = 'application'::text) AND (path ~~ '/jobs/%'::text)) OR ((kind = ANY (ARRAY['hire'::text, 'payment'::text, 'cancellation'::text])) AND (path ~~ '/bookings/%'::text)) OR ((kind = 'message'::text) AND (path ~~ '/chats/%'::text)) OR ((kind = ANY (ARRAY['id_document_approved'::text, 'id_document_rejected'::text])) AND (path = '/verify-id'::text)) OR ((kind = ANY (ARRAY['certificate_approved'::text, 'certificate_rejected'::text])) AND (path = '/certificates'::text)) OR ((kind = ANY (ARRAY['job_released'::text, 'job_removed'::text])) AND (path ~ '^/jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'::text)))),
+    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text, 'cancellation'::text, 'id_document_approved'::text, 'id_document_rejected'::text, 'certificate_approved'::text, 'certificate_rejected'::text, 'job_released'::text, 'job_removed'::text]))),
     CONSTRAINT notifications_params_check CHECK (((jsonb_typeof(params) = 'object'::text) AND (pg_column_size(params) < 1024))),
-    CONSTRAINT notifications_path_check CHECK ((path ~ '^/(jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/applicants|bookings/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|chats/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|verify-id)$'::text))
+    CONSTRAINT notifications_path_check CHECK ((path ~ '^/(jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(/applicants)?|bookings/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|chats/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|verify-id|certificates)$'::text))
 );
 
 
@@ -3332,6 +3382,13 @@ CREATE POLICY notifications_api_insert ON public.notifications FOR INSERT TO jee
 
 
 --
+-- Name: notifications notifications_api_insert_job_review; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notifications_api_insert_job_review ON public.notifications FOR INSERT TO jeeker_app WITH CHECK (public.can_notify_job_review(user_id, kind, path, params));
+
+
+--
 -- Name: notifications notifications_api_select; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3586,4 +3643,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212141000'),
     ('20261212142000'),
     ('20261212150000'),
-    ('20261212160000');
+    ('20261212160000'),
+    ('20261212180000');
