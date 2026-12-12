@@ -11,6 +11,8 @@ import { FakePushAdapter } from './adapters/push.fake';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { PostgresPayoutAccountRepository } from './payout-accounts/payout-account.repository.postgres';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
+import { PostgresEarningsRepository } from './earnings/earnings.repository.postgres';
+import { PostgresPaymentRepository } from './payments/payment.repository.postgres';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
@@ -54,5 +56,7 @@ createApiServer({
   blocks: db && new PostgresBlockRepository(db),
   reports: db && new PostgresReportRepository(db),
   bookings: db && new PostgresBookingRepository(db, onNotice),
+  earnings: db && new PostgresEarningsRepository(db),
+  payments: db && new PostgresPaymentRepository(db),
   chats: db && new PostgresChatRepository(db, onNotice),
 }).listen(port);

@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+
+import { ApiError, getEarnings } from '@jeeker/api-client';
+import type { EarningsResponse } from '@jeeker/shared';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test, vi } from 'vitest';
+
+import Earnings, { EarningsView } from './Earnings';
+
+vi.mock('@jeeker/api-client', async (load) => ({
+  ...await load<typeof import('@jeeker/api-client')>(), getEarnings: vi.fn(),
+}));
+vi.mock('./session', () => ({ useSession: () => ({ token: 'session' }) }));
+
+const earnings: EarningsResponse = {
+  currency: 'ZAR', paid_cents: 250000, held_cents: 123456,
+  bookings: [
+    { booking_id: 'b1', job_title: 'Mow lawn', client_first_name: 'Sam', status: 'held', paid_cents: 0, held_cents: 123456, updated_at: '2026-12-02T10:00:00Z' },
+    { booking_id: 'b2', job_title: null, client_first_name: null, status: 'paid', paid_cents: 250000, held_cents: 0, updated_at: '2026-12-01T10:00:00Z' },
+  ],
+};
+
+const render = (props: Parameters<typeof EarningsView>[0]) => renderToStaticMarkup(<EarningsView {...props} />);
+
+test('shows the two totals and a row per booking with status and amounts', () => {
+  const html = render({ earnings });
+  for (const content of ['Released to you', 'R2,500.00', 'Held for you', 'R1,234.56', 'Mow lawn', 'Client: Sam',
+    'Held until the job is done', 'Released', 'href="/bookings/b1"']) expect(html).toContain(content);
+  expect(html).toContain('Job');
+});
+
+test('shows loading, empty, offline and error states', () => {
+  expect(render({})).toContain('Loading your earnings');
+  expect(render({ earnings: { ...earnings, paid_cents: 0, held_cents: 0, bookings: [] } })).toContain('No earnings yet');
+  expect(render({ error: 'network_error', onRetry: () => {} })).toContain('You are offline');
+  expect(render({ error: 'unknown', onRetry: () => {} })).toContain('Could not load your earnings');
+});
+
+test('loads the earnings for the signed-in worker', async () => {
+  vi.mocked(getEarnings).mockResolvedValueOnce(earnings);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(async () => root.render(<Earnings />));
+  expect(container.textContent).toContain('R2,500.00');
+  vi.mocked(getEarnings).mockRejectedValueOnce(new ApiError(0, 'network_error', 'offline'));
+  await act(async () => root.render(<Earnings key="again" />));
+  expect(container.textContent).toContain('You are offline');
+  act(() => root.unmount());
+});

@@ -32,6 +32,10 @@ import { InMemoryDeviceRepository } from './devices/device.repository.fake';
 import { InMemoryPayoutAccountRepository } from './payout-accounts/payout-account.repository.fake';
 import { PostgresPayoutAccountRepository } from './payout-accounts/payout-account.repository.postgres';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
+import { InMemoryEarningsRepository } from './earnings/earnings.repository.fake';
+import { PostgresEarningsRepository } from './earnings/earnings.repository.postgres';
+import { PostgresPaymentRepository } from './payments/payment.repository.postgres';
+import { InMemoryPaymentRepository } from './payments/payment.repository.fake';
 import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
@@ -124,6 +128,8 @@ const api = createApiHandler({
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
   bookings: db && new PostgresBookingRepository(db, onNotice),
+  earnings: db ? new PostgresEarningsRepository(db) : new InMemoryEarningsRepository(),
+  payments: db ? new PostgresPaymentRepository(db) : new InMemoryPaymentRepository(),
   chats: db ? new PostgresChatRepository(db, onNotice) : new InMemoryChatRepository(fakeJobs, fakeUsers, fakeNotifications, fakeBlocks),
   paymentProvider,
   allowedOrigin: webOrigin,

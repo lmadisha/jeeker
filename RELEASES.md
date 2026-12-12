@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Workers can open Earnings to see the money already released to them and the money still held for jobs that are not finished, with a line for each booking (#101).
+- Clients can open Payments and receipts from My bookings to see every charge and refund. Tap one to see its receipt, and on the web print it (#96).
 - Workers can add a payout account from home or My profile. Enter your bank details once and Jeeker passes them straight to the payment provider. Jeeker never keeps them. You then see "Payout account saved" and can replace it at any time (#100).
 - Moderators can now approve or reject certificates in the same list as ID documents. Workers are told the result, and can apply for jobs that need a certificate once it is approved. Job pages show which certificates a job needs and whether yours is approved, pending or still needed (#72).
 - Moderators can see jobs held for review, release them so workers can find them, or remove them with a reason. The client is told either way (#117).
@@ -77,6 +79,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #101 adds `GET /v1/me/earnings` under `bookings.view`, which reads the worker's own ledger rows as `jeeker_app` (no migration), and the W-13 screens in `apps/web/src/Earnings.tsx` and `apps/mobile/src/Earnings.tsx`. A gated integration test checks the totals against the ledger sums.
+- #96 adds `GET /v1/me/payments` and `GET /v1/me/payments/{id}/receipt` (client's own ledger `hold` and `refund` rows, under `bookings.view`), `PaymentItem` and `PaymentReceipt` in `packages/shared`, `listPayments` and `getPaymentReceipt` in `packages/api-client`, and the C-10 screens in `apps/web` and `apps/mobile`. No migration: `ledger_entries_api_select` already lets a booking party read their rows.
 - #100 adds `POST` and `GET /v1/me/payout-account` under `payout_account.manage`, `PaymentProvider.registerPayoutAccount` with the fake in `packages/payments/src/testing.ts`, `502 provider_unavailable`, migration `20261212191000_create_payout_accounts.sql` (token only, no bank detail columns, own-row policies for active workers) and W-14 in `apps/web` and `apps/mobile`. The payout dispatcher is unchanged.
 - #72 adds `GET /v1/admin/certificates/{id}/image` and `POST /v1/admin/certificates/{id}/decision` under `admin.certificates.decide`, certificates in `GET /v1/admin/verifications`, `409 requirement_missing` on apply, `requirements` on open job detail and migration `20261212170000_certificate_decision.sql` (audit actions, `certificate_approved` and `certificate_rejected` notices, pending count).
 - #117 adds `GET /v1/admin/jobs/in-review` and `POST /v1/admin/jobs/{id}/decision` under `admin.jobs.decide`, the notification kinds `job_released` and `job_removed`, migration `20261212180000_job_review_decision.sql` and the A-04 screen in `apps/admin`.
