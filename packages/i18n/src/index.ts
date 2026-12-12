@@ -126,3 +126,10 @@ export function reportErrorText(code: string) {
     return errorText(code);
   return en.reports.failed;
 }
+
+export function blockErrorText(code: string, action: 'read' | 'save') {
+  if (code === 'not_found') return en.blocks.missing;
+  if (['network_error', 'unauthenticated', 'permission_denied', 'cannot_block_self'].includes(code))
+    return errorText(code);
+  return action === 'read' ? en.blocks.readFailed : en.blocks.saveFailed;
+}

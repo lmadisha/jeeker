@@ -141,7 +141,7 @@ The exact address, coordinates and client ID remain private.
 
 ### Applying for a job
 
-`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. Send the same `Idempotency-Key` and body to replay a successful request.
+`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. An `Idempotency-Key` is required. Send the same key and body to replay a successful request.
 
 ```json
 {
@@ -172,7 +172,7 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 500    | `internal_error`                        | The request failed unexpectedly                                                                                                                      |
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                                                              |
 
-FR-09 applicant cap auto-close, blocked-pair checks and certificate enforcement are deferred.
+FR-09 applicant cap auto-close and certificate enforcement are deferred. See [Block a user](#block-a-user-fr-20-110) for block enforcement.
 
 ### My applications
 
@@ -754,7 +754,7 @@ returns `503 chat_unavailable`.
 
 ## Account, AI matching and reports
 
-Four endpoints cover what a user needs outside a job. The two AI endpoints only suggest, and neither applies, hires or rejects.
+These endpoints cover what a user needs outside a job. The two AI endpoints only suggest, and neither applies, hires or rejects.
 
 | Endpoint                        | Who      | What it does                                                                                   | Requirement  |
 | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------- | ------------ |
@@ -782,6 +782,22 @@ the same API process replay the original response. Changing the body for a
 cached key returns `409 idempotency_conflict`. Missing targets return
 `404 not_found`. Reporting yourself or a job you posted returns
 `422 cannot_report_self`.
+
+### Block a user (FR-20, #110)
+
+`GET /v1/blocks/{userId}` returns `200 { "blocked": boolean }` for a block
+owned by the caller. `PUT` turns the block on and `DELETE` turns it off.
+All three methods check `users.block`. Writes require an `Idempotency-Key`
+and accept an empty body or `{}`. A successful write returns the same
+response shape as GET with the saved value. Repeating the same write sets
+the same state, and a cached key replays its first successful response.
+A different method or target on a cached key returns `409 idempotency_conflict`.
+An unknown user returns `404 not_found` and a self-target returns
+`422 cannot_block_self`.
+
+A block in either direction causes new application, chat message, shortlist
+and hire requests between the two people to return `409 blocked`. Chat history
+and existing bookings remain accessible under their existing permissions.
 
 ### Recommended jobs (FR-24)
 
@@ -1015,6 +1031,9 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
 | `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
 | `POST /v1/reports` | Any active signed-in user | Signed in | `reports.create` |
+| `GET /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
+| `PUT /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
+| `DELETE /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
 | `GET /v1/me`                                 | Any signed-in user, admins and users with no type yet included       | 1 Registered     | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
 | `PATCH /v1/me`                               | Client or worker. A user with no type yet may save their details     | 1 Registered     | `account.manage`                                                                                                                      |
@@ -1043,10 +1062,11 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `unauthenticated`              | 401      | The token is missing or expired                                                                                                    |
 | `forbidden`                    | 403      | The job, application or booking belongs to someone else                                                                            |
 | `id_not_verified`              | 403      | The user has not passed the ID check that the action needs                                                                         |
-| `blocked`                      | 403      | One of the two users has blocked the other                                                                                         |
+| `blocked`                      | 409      | One of the two users has blocked the other                                                                                         |
 | `account_suspended`            | 403      | The account is suspended                                                                                                           |
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
 | `validation_failed`            | 422      | A field is missing or invalid. `details` names the field                                                                           |
+| `cannot_block_self` | 422 | The caller targeted their own account in a block request |
 | `requirement_missing`          | 422      | The category needs a certificate the worker has not had approved                                                                   |
 | `already_hired` | 409 | The application has already been hired |
 | `not_pending` | 409 | The application was rejected or withdrawn |

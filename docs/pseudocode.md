@@ -35,6 +35,7 @@ function applyToJob(workerId, jobId, note):
     note = validateAndTrimOptionalNote(note, maxCharacters: 500)
     job = jobs.getVisibleTo(workerId, jobId)
     require job exists and workerId != job.clientId
+    require no block between workerId and job.clientId  // 409 blocked
     require job.status == OPEN and job.startsAt > now
     require job.acceptingApplications
     require not applications.exists(jobId, workerId)  // withdrawn still counts
@@ -44,7 +45,7 @@ function applyToJob(workerId, jobId, note):
     return applications.create({ jobId, workerId, offeringId: offering.id, note, status: PENDING })
 ```
 
-FR-09 will auto-close applications when the cap is reached. Issue #79 checks the existing pause flag. Certificate checks, blocked-pair checks and notifications are deferred.
+FR-09 will auto-close applications when the cap is reached. Issue #79 checks the existing pause flag. Certificate checks are deferred. The application write checks blocks in the same transaction.
 
 The application stores no CV. The client's applicant list is built from each worker's offering for that category.
 
@@ -58,6 +59,7 @@ function hireWorker(client, applicationId):
     booking = transactionAs(client.id):
         application, job = loadVisibleApplicationAndJob(applicationId)
         require job.clientId == client.id
+        require no block between client.id and application.workerId  // 409 blocked
         require job.status == OPEN
         require application.status == PENDING
 

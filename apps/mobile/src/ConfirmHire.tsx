@@ -21,7 +21,7 @@ import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title } from './signin/ui';
 
 const t = en.confirmHire;
-const blocked = ['not_found', 'permission_denied', 'forbidden', 'invalid_state'];
+const blocked = ['not_found', 'permission_denied', 'forbidden', 'invalid_state', 'blocked'];
 
 function hireError(code: string) {
   if (code === 'invalid_state') return t.conflict;

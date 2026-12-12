@@ -363,7 +363,8 @@ create table blocks (
   blocker_id  uuid not null references users (id) on delete cascade,
   blocked_id  uuid not null references users (id) on delete cascade,
   created_at  timestamptz not null default now(),
-  primary key (blocker_id, blocked_id)
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
 );
 
 create table audit_log (                           -- every admin and money action
@@ -378,6 +379,13 @@ create table audit_log (                           -- every admin and money acti
 ```
 
 ### Reports (FR-20, #109)
+
+`blocks` stores one row per direction. The app role can read only rows it
+owns and can insert or delete its own rows while active. The migrator-owned
+`block_pair_status` view exposes one boolean for the active actor and the
+peer set in the transaction. The security-invoker `is_blocked_between()`
+function reads that boolean. The API uses the same pair lock for block
+changes and protected writes.
 
 `reports` stores a reporter, exactly one user or job target, a typed reason,
 optional details of up to 500 characters, status and creation time. New

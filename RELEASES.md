@@ -9,6 +9,8 @@ The running developer log is `CHANGELOG.md`.
 ### What's new
 
 - Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
+- Turn on **Block this person** from Report on a person's profile or conversation. While either of you has the other blocked, you cannot message each other or start a new application or hire together (#110).
+
 - Tap Report on a worker profile, job or conversation to tell Jeeker about a concern (#109).
 - Open Verify your ID to take or choose a photo of your ID document and check its review status. If it’s rejected, you can see the reason and upload another photo (#65).
 
@@ -69,6 +71,8 @@ The running developer log is `CHANGELOG.md`.
 ### Technical changes
 
 - #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.
+- #110 adds `users.block`, `GET`, `PUT` and `DELETE /v1/blocks/{userId}`, and migration `20261212142000_create_blocks.sql`. Apply, chat send, shortlist and hire return `409 blocked` when either person has a block in place.
+
 - #109 adds `POST /v1/reports`, the shared `createReport` client and migration `20261212141000_create_reports.sql` for open reports and row-level access. Chat thread reads now include the other participant ID.
 - #65 adds S-06, keyed ID document uploads, status reads and the `id_documents` migration with row-level security. ID images use the private storage adapter and a dedicated object prefix.
 

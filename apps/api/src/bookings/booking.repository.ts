@@ -1,7 +1,7 @@
 import { BOOKING_PRIVATE_DETAIL_STATUSES, type Booking, type BookingDispute, type BookingListItem, type BookingRole, type BookingReview, type HireApplicationResponse, type Job, type JobApplication } from '@jeeker/shared';
 
 export type HireResult =
-  HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state';
+  HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state' | 'blocked';
 
 export type DisputeError = 'not_found' | 'not_disputable' | 'already_disputed';
 export type ReviewResult = BookingReview | 'not_found' | 'permission_denied' | 'not_reviewable' | 'already_reviewed';

@@ -76,6 +76,20 @@ test('shows the hire conflict without opening checkout', async () => {
   );
 });
 
+test('a blocked hire offers no retry', async () => {
+  await render(
+    async () => {
+      throw new ApiError(409, 'blocked', 'Blocked');
+    },
+    async (container, openCheckout) => {
+      await act(async () => container.querySelector('button')!.click());
+      expect(container.querySelector('[role="alert"]')).not.toBeNull();
+      expect(container.textContent).not.toContain('Try again');
+      expect(openCheckout).not.toHaveBeenCalled();
+    },
+  );
+});
+
 test('shows an offline error and retries with the original key', async () => {
   const hire = vi
     .fn<(key: string) => Promise<{ checkout_url: string }>>()

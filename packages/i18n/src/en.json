@@ -424,6 +424,8 @@
     "back": "Back"
   },
   "errors": {
+    "blocked": "A block between you and this person prevents this action.",
+    "cannot_block_self": "You can’t block yourself.",
     "already_reviewed": "You already reviewed this booking.",
     "not_reviewable": "This booking is no longer open for reviews.",
     "chat_unavailable": "Messages are unavailable. Try again shortly.",
@@ -579,6 +581,15 @@
     "emptyHint": "Choose Shortlist on a pending applicant to save them here.",
     "back": "Back to applicants",
     "missing": "This application is no longer available."
+  },
+  "blocks": {
+    "label": "Block this person",
+    "loading": "Loading block status…",
+    "saving": "Saving block status…",
+    "missing": "We could not find this person.",
+    "readFailed": "We could not load the block status.",
+    "saveFailed": "We could not change the block status.",
+    "retry": "Try again"
   },
   "reports": {
     "link": "Report",

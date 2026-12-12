@@ -5,7 +5,7 @@ import type { ChatMessage, ChatMessages, ChatThreadSummary } from '@jeeker/share
 export type ThreadRow = Omit<ChatThreadSummary, 'other'> & {
   other: Omit<ChatThreadSummary['other'], 'photo_url'> & { photo_path: string | null };
 };
-export type SendResult = ChatMessage | 'not_found' | 'thread_closed' | 'idempotency_conflict';
+export type SendResult = ChatMessage | 'not_found' | 'thread_closed' | 'idempotency_conflict' | 'blocked';
 
 export interface ChatRepository {
   findParty(userId: string, applicationId: string): Promise<boolean>;

@@ -1,5 +1,6 @@
 import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
+import { isBlockedBetween } from '../blocks/block.repository.postgres';
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
@@ -218,6 +219,7 @@ export class PostgresJobRepository implements JobRepository {
            from public.jobs where id = $1`, [jobId],
         );
         if (!job || job.client_id === userId) return 'not_found';
+        if (await isBlockedBetween(tx, userId, job.client_id)) return 'blocked';
         if (job.status !== 'open' || job.started) return 'job_not_open';
         if (!job.accepting_applications) return 'applications_closed';
         const existing = await tx.query(
@@ -419,11 +421,11 @@ export class PostgresJobRepository implements JobRepository {
         await tx.query('update public.applications set shortlisted = $2 where id = $1', [id, shortlisted]);
       }
       return { id, shortlisted };
-    });
+    }, async (tx, workerId) => shortlisted && await isBlockedBetween(tx, clientId, workerId) ? 'blocked' : null);
   }
 
   rejectApplication(clientId: string, id: string): Promise<RejectResult> {
-    return this.reviewApplication(clientId, id, true, async (tx, application) => {
+    return this.reviewApplication<Exclude<RejectResult, ApplicationReviewError>>(clientId, id, true, async (tx, application) => {
       if (application.status !== 'rejected' || application.shortlisted) {
         await tx.query("update public.applications set status = 'rejected', shortlisted = false where id = $1", [id]);
       }
@@ -431,13 +433,23 @@ export class PostgresJobRepository implements JobRepository {
     });
   }
 
-  private reviewApplication<T>(
+  private reviewApplication<T, Conflict extends string = never>(
     clientId: string,
     id: string,
     allowRejected: boolean,
     update: (tx: Tx, application: Pick<JobApplication, 'status'> & { shortlisted: boolean }) => Promise<T>,
-  ): Promise<T | ApplicationReviewError> {
+    beforeLock?: (tx: Tx, workerId: string) => Promise<Conflict | null>,
+  ): Promise<T | ApplicationReviewError | Conflict> {
     return this.db.asUser(clientId, async (tx) => {
+      if (beforeLock) {
+        const { rows: [party] } = await tx.query<{ worker_id: string }>(
+          `select a.worker_id from public.applications a
+           join public.jobs j on j.id = a.job_id and j.client_id = $1 where a.id = $2`, [clientId, id],
+        );
+        if (!party) return 'not_found';
+        const conflict = await beforeLock(tx, party.worker_id);
+        if (conflict) return conflict;
+      }
       const { rows: [application] } = await tx.query<Pick<JobApplication, 'status'> & { shortlisted: boolean }>(
         `select a.status, a.shortlisted from public.applications a
          join public.jobs j on j.id = a.job_id and j.client_id = $1

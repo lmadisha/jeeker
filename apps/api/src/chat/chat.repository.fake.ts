@@ -1,5 +1,6 @@
 import { CHAT_MESSAGES_LIMIT, CHAT_THREADS_LIMIT, type ChatMessage } from '@jeeker/shared';
 
+import type { InMemoryBlockRepository } from '../blocks/block.repository.fake';
 import type { UserRepository } from '../accounts/user.repository';
 import type { InMemoryJobRepository } from '../jobs/job.repository.fake';
 import { isJobId } from '../jobs/job.input';
@@ -14,6 +15,7 @@ export class InMemoryChatRepository implements ChatRepository {
     private readonly jobs: Pick<InMemoryJobRepository, 'jobs' | 'applications'>,
     private readonly users: Pick<UserRepository, 'findById'>,
     private readonly notifications?: Pick<InMemoryNotificationRepository, 'add' | 'markThreadRead'>,
+    private readonly blocks?: Pick<InMemoryBlockRepository, 'isBlockedBetween'>,
   ) {}
 
   private thread(userId: string, applicationId: string) {
@@ -81,6 +83,7 @@ export class InMemoryChatRepository implements ChatRepository {
     const replay = this.sent.get(id);
     if (replay) return replay.applicationId === applicationId && replay.message.body === body
       ? replay.message : 'idempotency_conflict' as const;
+    if (this.blocks?.isBlockedBetween(userId, thread.otherId)) return 'blocked' as const;
     if (!thread.writable) return 'thread_closed' as const;
     const messages = this.messages.get(applicationId) ?? [];
     const previous = messages.at(-1);

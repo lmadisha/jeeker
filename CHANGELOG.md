@@ -9,6 +9,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ### Added
 
 - #116 adds staff-only phone and PIN sign-in and queue counts in `apps/admin/src/AdminApp.tsx`. `apps/api/src/admin-overview/` serves the permission-checked overview through PostgreSQL or the development fake, and `database/seeds/dev/01_users.sql` adds a demo super admin.
+- #110 adds the S-15 block switch in web and mobile `ReportOrBlock.tsx`, the block API and repositories in `apps/api/src/blocks/`, and the shared client methods. The apply, chat, shortlist and hire repositories enforce blocks in either direction. `20261212142000_create_blocks.sql` and `blocks_access.test.sql` cover persistence and access.
+
 - #109 adds S-15 reporting from profiles, Browse and chat on web and mobile (`apps/*/src/ReportOrBlock.tsx`). `apps/api/src/reports/` and `packages/api-client/src/index.ts` handle creation and retry, and `20261212141000_create_reports.sql` stores one open report per reporter and target with reporter and admin access.
 - #65 adds S-06 on web and mobile (`apps/*/src/VerifyId.tsx`), shared upload and status calls in `packages/api-client`, and private ID storage and status in `apps/api/src/id-documents/`, wired in `apps/api/src/vercel.ts`. The `20261212140000_create_id_documents.sql` migration adds submission history, one pending row per owner, decision validation and restricted storage-path access covered by `id_documents_access.test.sql`.
 
