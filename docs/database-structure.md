@@ -40,6 +40,7 @@ database/
 │   ├── 20261212140000_create_id_documents.sql
 │   ├── 20261212141000_create_reports.sql
 │   ├── 20261212142000_create_blocks.sql
+│   ├── 20261212150000_create_certificates.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -48,13 +49,15 @@ database/
 │   │   └── 01_categories.sql
 │   └── dev/                     Fake data for local development only
 │       ├── 01_users.sql
-│       └── 02_jobs_and_bookings.sql
+│       ├── 02_jobs_and_bookings.sql
+│       └── 03_category_requirements.sql
 ├── tests/                       One test file per table's rules
 │   ├── users_access.test.sql
 │   ├── offerings_access.test.sql
 │   ├── offering_media_access.test.sql
 │   ├── device_tokens_access.test.sql
 │   ├── id_documents_access.test.sql
+│   ├── certificates_access.test.sql
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
 │   ├── booking_expiry.test.sql
@@ -133,9 +136,10 @@ seed command.
 
 The reference category names are local placeholders pending issue #59. The dev
 fixtures include a synthetic client, worker, super admin, offering, open job,
-pending application and unpaid booking. The demo staff number is
-`+27000000003` (`0000000003` as a South African local number). The policy
-tests use their own rolled-back fixtures and can also run on a seeded database.
+pending application and unpaid booking, plus an Event safety certificate
+requirement for the demo offering. The demo staff number is `+27000000003`
+(`0000000003` as a South African local number). The policy tests use their own
+rolled-back fixtures and can also run on a seeded database.
 
 Run `pnpm gen:types` with the same connection and `psql` after applying
 migrations. It reads the live `public` schema and generates row and enum types,

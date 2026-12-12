@@ -33,6 +33,7 @@ create type booking_status     as enum ('awaiting_payment', 'funded', 'marked_do
 create type ledger_type        as enum ('hold', 'release', 'fee', 'refund');
 create type review_status      as enum ('pending', 'approved', 'rejected');   -- certificates
 create type id_document_status as enum ('pending', 'approved', 'rejected');
+create type certificate_status as enum ('pending', 'approved', 'rejected');
 create type dispute_status     as enum ('open', 'resolved');
 create type dispute_decision   as enum ('release', 'refund', 'split');
 create type admin_level        as enum ('support', 'moderator', 'finance', 'super_admin');
@@ -88,9 +89,10 @@ create table categories (
 
 create table category_requirements (
   id           uuid primary key default gen_random_uuid(),
-  category_id  uuid not null references categories (id) on delete cascade,
-  name         text not null,                      -- e.g. 'Lifeguard certificate'
-  kind         text not null check (kind in ('certificate', 'id_check', 'portfolio'))
+  category_id  uuid not null references categories (id),
+  name         text not null,
+  is_active    boolean not null default true,
+  created_at   timestamptz not null default statement_timestamp()
 );
 ```
 
@@ -123,15 +125,21 @@ create table offering_media (
 
 create table certificates (
   id              uuid primary key default gen_random_uuid(),
-  offering_id     uuid not null references offerings (id) on delete cascade,
+  worker_id       uuid not null references users (id),
   requirement_id  uuid not null references category_requirements (id),
-  file_path       text not null,                   -- private storage, never public
-  status          review_status not null default 'pending',
-  reviewed_by     uuid references users (id),
-  reviewed_at     timestamptz,
-  unique (offering_id, requirement_id)
+  storage_path    text not null,
+  status          certificate_status not null default 'pending',
+  rejection_reason text,
+  created_at      timestamptz not null default statement_timestamp(),
+  decided_at      timestamptz,
+  decided_by      uuid references users (id)
 );
 ```
+
+A partial unique index reserves one pending or approved row per worker
+and requirement. Rejections stay in history and allow a fresh submission.
+The API reserves the pending row before writing to private storage and
+rolls the reservation back if storage fails.
 
 Issue #69 adds `offering_media` with an index on `offering_id`. The API
 keeps `thumb_path` null until thumbnails are built.
@@ -472,6 +480,8 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `users`          | Active actors can look up profiles. Suspended actors can read their own account. Column grants exclude `date_of_birth` and `payout_recipient` for all API contexts. The owner reads those two fields via `current_user_private_fields()`. System code reads those fields for a specified account via `user_private_fields(p_user_id)`. Only system code can provision accounts or update birth dates, countries and payout tokens. Moderators and super admins can verify or suspend other accounts. Super admins can assign other accounts' admin levels.           |
 | `id_documents` | Owners can read their status metadata, and active owners can submit a pending row. Active moderators and super admins can read all submission metadata and decide pending submissions. The trigger requires their actor ID and a timestamp, plus a reason for rejection. Only active moderators and super admins can retrieve the object path through `id_document_storage_path(uuid)`. The app role has no direct read grant on `storage_path` and no delete grant. |
+| `category_requirements` | Active signed-in actors can read requirements. The app role has no write grants. |
+| `certificates` | Owners can read their status and active workers can upload a pending submission for an active requirement in their offerings. Active moderators and super admins can read all status metadata and record one decision per pending row. The guard checks immutable fields, the decision actor, the timestamp and the rejection reason. The app role has no select grant on `storage_path` and no delete grant. |
 | `categories`     | The API and readonly roles can read the reference catalogue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `offering_media` | Active actors and offering owners can read media. Active owning workers and the system context can insert or delete rows. `jeeker_app` has select, insert and delete grants. |
 | `offerings`      | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics.                                                                                                                                                                                                                                                                                                                                |

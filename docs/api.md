@@ -77,6 +77,8 @@ These endpoints cover job discovery, posting and applications.
 | `PUT /v1/me/offerings/{categoryId}`    | Worker             | Creates or replaces the worker's offering in a category. See [offerings](#offerings)                                                                                                  | FR-03        |
 | `POST /v1/me/offerings/{categoryId}/media` | Worker | Uploads a photo or short clip to the worker's offering. See [offering media](#offering-media) | FR-03 |
 | `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` | Worker | Removes media from the worker's offering. See [offering media](#offering-media) | FR-03 |
+| `GET /v1/me/certificates` | Worker | Lists certificate requirements and the worker's latest status. See [certificates](#certificates-fr-04-w-12) | FR-04 |
+| `PUT /v1/me/certificates/{requirementId}` | Worker | Uploads a certificate for a requirement in the worker's categories | FR-04 |
 
 A swipe left is a real rejection that the worker is told about, so the app should ask for confirmation or offer an undo.
 
@@ -244,6 +246,14 @@ A worker holds one offering per category, each with its own rate. FR-03.
 | 413 | `payload_too_large` | The file exceeds its byte limit |
 | 415 | `unsupported_media_type` | The file format is unsupported or differs from its Content-Type |
 | 503 | `storage_unavailable` | Upload storage is unavailable |
+
+### Certificates (FR-04, W-12)
+
+Both routes check `certificates.submit` on the worker's own records and return `Cache-Control: no-store`.
+
+- `GET /v1/me/certificates` returns `200 { requirements: [...] }`. Each active requirement for a category the worker offers (including paused offerings) has `id`, `name`, `categoryName` and `certificate`. The certificate is null before the first submission, or `{ status, submittedAt, rejectionReason }` for the latest submission. `status` is `pending`, `approved` or `rejected`. `submittedAt` is a UTC timestamp. The reason is null until rejection.
+- `PUT /v1/me/certificates/{requirementId}` takes raw JPEG, PNG or WebP bytes with a matching `Content-Type`, up to 4 MiB. It requires an `Idempotency-Key` of at most 255 characters and returns `201 { certificate }` with pending status. Within the same API process, retry the same image and requirement with the same key to replay the success. Reusing the key for a different image or requirement returns `409 idempotency_conflict`.
+- Upload errors include `404 not_found` for an unknown or inactive requirement or a category the worker does not offer, `409 certificate_pending`, `409 certificate_approved`, `413 payload_too_large`, `415 unsupported_media_type` and `422 validation_failed` for an invalid key. Missing dependencies return `503 certificates_unavailable` or `503 storage_unavailable`. Responses contain only status metadata and never include storage paths or links.
 
 ### Listing applicants
 
@@ -999,6 +1009,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/me/offerings/{categoryId}`          | Worker                                                               | 1 Registered     | `offerings.manage` on the caller's own offerings                                                                                      |
 | `POST /v1/me/offerings/{categoryId}/media` | Worker | 1 Registered | `offerings.manage` on the caller's own offering |
 | `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` | Worker | 1 Registered | `offerings.manage` on the caller's own offering |
+| `GET /v1/me/certificates` | Worker | 1 Registered | `certificates.submit` (read) on the caller's own status |
+| `PUT /v1/me/certificates/{requirementId}` | Worker | 1 Registered | `certificates.submit` on the caller's own certificate |
 | `POST /v1/jobs`                              | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs`                               | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs/{id}`                          | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |

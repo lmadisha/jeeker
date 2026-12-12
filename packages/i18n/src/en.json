@@ -36,6 +36,22 @@
     "badImage": "Choose a clear JPEG, PNG or WebP photo.",
     "pickerFailed": "We couldn’t open your camera or photos. Try again."
   },
+  "certificates": {
+    "title": "Certificates",
+    "none": "No certificate uploaded.",
+    "pending": "Pending review",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "upload": "Upload",
+    "hint": "Use a clear photo of your certificate with all the details visible.",
+    "loading": "Loading certificate requirements…",
+    "empty": "None of your categories need a certificate.",
+    "preparing": "Preparing your certificate photo…",
+    "uploading": "Uploading your certificate…",
+    "loadFailed": "We couldn’t load your certificate requirements.",
+    "uploadFailed": "We couldn’t upload your certificate.",
+    "tooLarge": "Your certificate photo must be 4 MB or smaller after resizing."
+  },
   "details": {
     "title": "Your basic details",
     "hint": "We use these to set up your profile. Only you can see your date of birth.",

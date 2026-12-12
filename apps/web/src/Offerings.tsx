@@ -232,11 +232,13 @@ export function OfferingList({
   onOpen,
   onAdd,
   onHome,
+  onCertificates,
 }: {
   offerings: Offering[];
   onOpen(categoryId: string): void;
   onAdd(): void;
   onHome(): void;
+  onCertificates?(): void;
 }) {
   return (
     <Screen>
@@ -261,6 +263,7 @@ export function OfferingList({
         ))}
       </ul>
       <Button label={t.add} onClick={onAdd} />
+      {onCertificates && <Button quiet label={en.certificates.title} onClick={onCertificates} />}
       <Button quiet label={t.home} onClick={onHome} />
     </Screen>
   );
@@ -374,6 +377,7 @@ export function MyOfferingsPage() {
           offerings={offerings}
           onOpen={(id) => router.push(`/offerings/${id}`)}
           onAdd={() => router.push('/offerings/add')}
+          onCertificates={() => router.push('/certificates')}
           onHome={() => router.push('/')}
         />
       )}

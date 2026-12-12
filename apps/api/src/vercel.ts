@@ -14,6 +14,7 @@ import { PostgresOfferingRepository } from './offerings/offering.repository.post
 import { PostgresBlockRepository } from './blocks/block.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
+import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 import { createApiHandler } from './server';
 
@@ -39,6 +40,7 @@ export default createApiHandler({
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
+  certificates: db && new PostgresCertificateRepository(db),
   idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),

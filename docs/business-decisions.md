@@ -30,6 +30,13 @@ account can send a report about another person or a job, including after a
 job leaves Browse. All active admin levels can read the report so Support
 can identify cases. This uses the existing database and adds no provider.
 Blocking follows in #110, and the admin queue and decisions follow in #111.
+## 2026-12-12 — Worker certificate submissions (#71)
+
+Category requirements were deferred until certificates needed them. Workers
+can now upload a private photo for a requirement in one of their categories
+and see the review status and any rejection reason. This uses the existing
+private storage provider. Issue #72 covers the review flow and application
+eligibility. Issue #119 covers requirement editing.
 
 ## 2026-12-12 — Booking disputes (#105)
 
