@@ -1,4 +1,5 @@
 import type { JobApplicant, JobDetail } from './jobs';
+import type { CancellationQuote } from './cancellation';
 
 // Matches the booking_status enum in the database.
 export type BookingStatus =
@@ -52,6 +53,7 @@ export interface BookingReviewInput {
 
 export type Booking = BookingListItem & {
   job_id: string;
+  original_starts_at?: string;
   application_id?: string;
   expires_at: string | null;
   funded_at: string | null;
@@ -67,6 +69,10 @@ export type Booking = BookingListItem & {
 
 export interface BookingDetailResponse {
   booking: Booking;
+}
+
+export interface BookingCancellationQuoteResponse {
+  quote: CancellationQuote & { currency: Booking['currency']; quoted_at: string };
 }
 
 export interface BookingListResponse {

@@ -24,7 +24,9 @@ The values in this table that the app shows live in `CANCELLATION` in `packages/
 
 **Platform fee.** The client pays the 15% fee on top of the job price, so it never reduces what the worker earns. The refund percentages above apply to everything the client paid, fee included. Jeeker keeps its fee only on the share the worker receives, so on a full refund Jeeker keeps nothing.
 
-**Rescheduling.** A new date or time needs the worker's agreement. If the client reschedules inside 24 hours and then cancels, notice is counted from the original start time, so rescheduling cannot be used to dodge the charge.
+**Rescheduling.** A new date or time needs the worker's agreement. The in-app quote always uses the start time captured at hire so a reschedule cannot reset the notice period.
+
+**In-app quote.** Either party can preview a funded booking before its original start. The funding grace period includes the exact cutoff. Full and partial notice require strictly more than their respective thresholds, so exactly 24 hours is partial and exactly 2 hours is late. The worker’s share of the job price and Jeeker’s share of the fee each round half up to a whole cent. The rest goes to the client. The quote leaves the booking unchanged.
 
 **No charge at all** when the worker does not show up, or when the client cannot go ahead because of a death or hospitalisation.
 

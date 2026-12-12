@@ -8,6 +8,23 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-12 — Cancellation quote before confirming (#103)
+
+Had: a cancellation policy in `docs/cancellation-policy.md` that no screen
+showed. Have: either party sees, before cancelling, what the client gets back,
+what the worker receives and what Jeeker keeps (S-12). The figures come from
+the API at the moment of asking; the app never works them out itself.
+
+Why: FR-17. People should know the cost of cancelling before they commit, and
+the terms shown must match what the money code will do. Notice counts from the
+booking's original start, so moving a job later cannot turn a late cancellation
+into a free one. After the original start, a problem goes through a dispute
+instead of a cancellation. Each share is rounded half up to the cent and the
+client's refund is the remainder, so every cent paid is accounted for.
+
+Cost: none; a preview only, with no money moved. Open: confirming the
+cancellation and moving the money is #104.
+
 ## 2026-12-12 — Lone reviews published when the window closes (#108)
 
 Had: a review given by only one person stayed private for ever. Have: when

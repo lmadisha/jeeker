@@ -239,8 +239,9 @@ function cancelBooking(userId, bookingId):
     booking = bookings.get(bookingId)
     require userId in [booking.clientId, booking.workerId]
     require booking.status == FUNDED
-    hoursLeft = hoursBetween(now, booking.job.startsAt)
-    amountBack = cancellationPolicy(cancelledBy: userId, hoursLeft, booking.price + booking.fee)
+    require now < booking.originalStartsAt
+    quote = cancellationPolicy(callerSide, now, booking.originalStartsAt, booking.fundedAt, booking.price, booking.fee)
+    amountBack = quote.refund_cents
 
     in one system database transaction, with the booking locked:
         refund(booking, amountBack)
@@ -260,19 +261,27 @@ function refund(booking, amount):
 ```
 
 ```
-function cancellationPolicy(cancelledBy, hoursLeft, price):   // price = job price plus fee; returns the client's refund
-    if cancelledBy is the worker: return price          // always a full refund
-    if hoursLeft > 24: return price
-    if hoursLeft > 2:  return price * 0.75               // the worker receives 25%
-    return price * 0.50                                  // the worker receives 50%
+function cancellationPolicy(by, now, originalStartsAt, fundedAt, price, fee):
+    notice = originalStartsAt - now
+    if by == worker: band = worker
+    else if now - fundedAt <= CANCELLATION.graceMinutes: band = grace
+    else if notice > CANCELLATION.fullRefundHours: band = full
+    else if notice > CANCELLATION.lateHours: band = partial
+    else: band = late
 
-// Checked before this is called:
-//   a full refund within 10 minutes of paying
-//   a full refund after a death or hospitalisation
-//   hoursLeft counts from the original start time if the client rescheduled inside 24 hours
+    percentKept = 0 for worker, grace, or full
+    percentKept = 100 - CANCELLATION.partialRefundPercent for partial
+    percentKept = 100 - CANCELLATION.lateRefundPercent for late
+    worker = roundHalfUp(price * percentKept / 100)
+    platform = roundHalfUp(fee * percentKept / 100)
+    return { band, refund_cents: price + fee - worker - platform, worker_cents: worker, platform_cents: platform }
 ```
 
-These numbers mirror the draft in `docs/cancellation-policy.md` and change with it. The refund is a share of everything the client paid, fee included. The worker receives the matching share of the job price, and Jeeker keeps its 15% on that share only.
+Compare timestamps in the same units as each threshold. The read-only
+[cancellation quote](api.md#cancellation-quote) uses this calculation after
+checking the booking party, permission, funding status and original start. The
+[cancellation policy](cancellation-policy.md) describes exceptions such as death
+or hospitalisation that require handling outside this quote.
 
 ## Reviews and profile stats
 
