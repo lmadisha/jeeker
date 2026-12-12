@@ -458,6 +458,24 @@ export function createApiHandler({
       return;
     }
 
+    const withdrawalId = path?.match(/^\/v1\/applications\/([^/]+)\/withdraw$/)?.[1];
+    if (path === '/v1/applications/mine' || withdrawalId !== undefined) {
+      response.setHeader('Cache-Control', 'no-store');
+      const method = withdrawalId === undefined ? 'GET' : 'POST';
+      if (request.method !== method) {
+        response.setHeader('Allow', method);
+        sendError(response, 405, 'method_not_allowed', 'This method is unavailable for this endpoint.');
+        return;
+      }
+      const result = withdrawalId === undefined
+        ? jobRoutes.myApplications(request, response)
+        : jobRoutes.withdraw(request, response, withdrawalId);
+      void result.catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the application request.');
+      });
+      return;
+    }
+
     const reviewMatch = path?.match(/^\/v1\/applications\/([^/]+)\/(shortlist|reject)$/);
     if (reviewMatch) {
       const reject = reviewMatch[2] === 'reject';

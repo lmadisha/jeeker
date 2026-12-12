@@ -1,5 +1,6 @@
 import { localDateValue } from './calendar';
 import {
+  type APPLICATION_STATUSES,
   FEE_RATE_BPS,
   JOB_CURRENCY,
   MAX_JOB_PRICE_CENTS,
@@ -95,9 +96,21 @@ export type OpenJob = Pick<Job, 'id' | 'category_id' | 'title' | 'description' |
 export interface JobApplication {
   id: string;
   job_id: string;
-  status: 'pending' | 'hired' | 'rejected' | 'withdrawn';
+  status: (typeof APPLICATION_STATUSES)[number];
   note: string | null;
   created_at: string;
+}
+
+/** One entry in the signed-in worker's application history. */
+export interface MyApplication extends Omit<JobApplication, 'job_id'> {
+  job: Pick<Job, 'id' | 'title' | 'starts_at' | 'area'>;
+  booking_id?: string;
+}
+
+/** Where a W-06 row opens: the booking once hired, the open job while pending, otherwise nowhere (closed jobs have no public page). */
+export function myApplicationHref(row: Pick<MyApplication, 'status' | 'job' | 'booking_id'>, now: number): string | null {
+  if (row.status === 'hired') return row.booking_id ? `/bookings/${row.booking_id}` : null;
+  return row.status === 'pending' && Date.parse(row.job.starts_at) > now ? `/browse/${row.job.id}` : null;
 }
 
 export interface MyOffering {

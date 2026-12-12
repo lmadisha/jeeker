@@ -54,6 +54,7 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 | `offerings.manage` | Create and edit a profile per category | No | No | Own | Own | Own |
 | `certificates.submit` | Upload certificates | No | No | Own | Own | Own |
 | `applications.create` | Apply for a job with an optional note. AI drafting is deferred to FR-25 | No | No | No | Yes | Yes |
+| `applications.view` | Read own application history | No | No | Own | Own | Own |
 | `applications.withdraw` | Withdraw an application | No | No | No | Own | Own |
 | `payout_account.manage` | Register a payout account | No | No | No | Own | Own |
 | `bookings.mark_done` | Mark a job done or upload proof photos while funded | No | No | No | Own | Own |

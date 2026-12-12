@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { URGENT_WINDOW_MS, WEEK_DAYS, type Category, type Job, type JobApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, WEEK_DAYS, type Category, type Job, type JobApplication, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
 import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult, WithdrawResult } from './job.repository';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 function publicJob(row: SavedJob): Job {
@@ -47,7 +47,9 @@ export class InMemoryJobRepository implements JobRepository {
   readonly jobs: SavedJob[] = [];
 
   readonly applications: SavedApplication[] = [];
-  readonly bookings: { job_id: string; status: string }[] = [];
+  readonly bookings: {
+    job_id: string; status: string; id?: string; application_id?: string; funded_at?: string;
+  }[] = [];
 
   constructor(
     private readonly categories: (Category & { is_active?: boolean })[] = [],
@@ -181,6 +183,41 @@ export class InMemoryJobRepository implements JobRepository {
       urgent: Date.parse(starts_at) <= now + URGENT_WINDOW_MS,
       distance_m: Math.round(distance / 100) * 100,
     };
+  }
+
+  async listApplications(workerId: string): Promise<MyApplication[]> {
+    return this.applications
+      .filter((row) => row.worker_id === workerId && row.id && row.created_at)
+      .sort((a, b) => b.created_at!.localeCompare(a.created_at!) || b.id!.localeCompare(a.id!))
+      .slice(0, MY_APPLICATIONS_LIMIT)
+      .flatMap(({ id, job_id, status, created_at, note }) => {
+        const job = this.jobs.find((row) => row.id === job_id);
+        if (!job) return [];
+        const { title, starts_at, area } = job;
+        const booking = status === 'hired' ? this.bookings
+          .filter((row) => row.application_id === id && row.job_id === job_id && row.id && row.funded_at)
+          .sort((a, b) => b.funded_at!.localeCompare(a.funded_at!) || b.id!.localeCompare(a.id!))[0] : undefined;
+        return [{
+          id: id!, status, created_at: created_at!, note: note ?? null,
+          job: { id: job.id, title, starts_at, area }, ...(booking?.id && { booking_id: booking.id }),
+        }];
+      });
+  }
+
+  async findWorkerApplicationOwner(workerId: string, id: string) {
+    const application = this.applications.find((row) => row.id === id && row.worker_id === workerId);
+    return application ? { worker_id: application.worker_id } : null;
+  }
+
+  async withdrawApplication(workerId: string, id: string): Promise<WithdrawResult> {
+    const application = this.applications.find((row) => row.id === id && row.worker_id === workerId);
+    if (!application?.created_at) return 'not_found';
+    if (application.status === 'hired') return 'already_hired';
+    if (application.status !== 'pending') return 'not_pending';
+    if (this.bookings.some((row) => row.application_id === id && row.status === 'awaiting_payment')) return 'booking_pending';
+    application.status = 'withdrawn';
+    const { job_id, status, note, created_at } = application;
+    return { id, job_id, status, note: note ?? null, created_at };
   }
 
   async listOwn(clientId: string) {

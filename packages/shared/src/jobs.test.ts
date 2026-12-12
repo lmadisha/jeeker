@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { centsToRands, feeCents, formatMoney, localToIso, offeringInputFrom, randsToCents, toggleDay } from '.';
+import {
+  centsToRands, feeCents, formatMoney, localToIso, myApplicationHref, offeringInputFrom, randsToCents, toggleDay,
+} from '.';
 
 test('feeCents is 15% in whole cents, halves round up', () => {
   expect(feeCents(1)).toBe(0); // 0.15
@@ -77,4 +79,14 @@ test('toggleDay adds and removes, in week order', () => {
 test('centsToRands round-trips with randsToCents', () => {
   for (const cents of [1, 99, 100, 15050, 20000]) expect(randsToCents(centsToRands(cents))).toBe(cents);
   expect(centsToRands(15005)).toBe('150.05');
+});
+
+test('myApplicationHref links only to a page that can open', () => {
+  const now = Date.parse('2026-12-12T10:00:00Z');
+  const job = { id: 'j', title: 'T', starts_at: '2026-12-13T10:00:00Z', area: null };
+  expect(myApplicationHref({ status: 'hired', booking_id: 'b', job }, now)).toBe('/bookings/b');
+  expect(myApplicationHref({ status: 'pending', job }, now)).toBe('/browse/j');
+  expect(myApplicationHref({ status: 'pending', job: { ...job, starts_at: '2026-12-11T10:00:00Z' } }, now)).toBeNull();
+  expect(myApplicationHref({ status: 'rejected', job }, now)).toBeNull();
+  expect(myApplicationHref({ status: 'withdrawn', job }, now)).toBeNull();
 });

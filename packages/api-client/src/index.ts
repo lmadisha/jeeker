@@ -27,6 +27,7 @@ import type {
   JobUpdate,
   MarkNotificationsRead,
   MeResponse,
+  MyApplication,
   NotificationsPage,
   Offering,
   OfferingInput,
@@ -290,6 +291,32 @@ export async function applyToJob(
     input,
   );
   return result.application;
+}
+
+export async function listMyApplications(options: ClientOptions): Promise<MyApplication[]> {
+  const token = await options.getToken();
+  const { applications } = await call<{ applications: MyApplication[] }>(
+    options,
+    'GET',
+    '/v1/applications/mine',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return applications;
+}
+
+export async function withdrawApplication(
+  options: ClientOptions,
+  id: string,
+  idempotencyKey = newIdempotencyKey(),
+): Promise<JobApplication> {
+  const token = await options.getToken();
+  const { application } = await call<{ application: JobApplication }>(
+    options,
+    'POST',
+    `/v1/applications/${encodeURIComponent(id)}/withdraw`,
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+  );
+  return application;
 }
 
 /** POST /v1/applications/{id}/hire (C-06). Reuse the key when retrying the same hire. */
