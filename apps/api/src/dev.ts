@@ -30,6 +30,8 @@ import { PostgresNotificationRepository } from './notifications/notification.rep
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
 import { PostgresBookingRepository } from './bookings/booking.repository.postgres';
+import { PostgresPaymentRepository } from './payments/payment.repository.postgres';
+import { InMemoryPaymentRepository } from './payments/payment.repository.fake';
 import { appReturnBase } from './bookings/booking.service';
 import { InMemoryJobRepository } from './jobs/job.repository.fake';
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
@@ -121,6 +123,7 @@ const api = createApiHandler({
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),
   bookings: db && new PostgresBookingRepository(db, onNotice),
+  payments: db ? new PostgresPaymentRepository(db) : new InMemoryPaymentRepository(),
   chats: db ? new PostgresChatRepository(db, onNotice) : new InMemoryChatRepository(fakeJobs, fakeUsers, fakeNotifications, fakeBlocks),
   paymentProvider,
   allowedOrigin: webOrigin,
