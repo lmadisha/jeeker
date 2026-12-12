@@ -824,6 +824,8 @@ The admin routes require a signed-in account with the relevant admin permission.
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
 | `GET /v1/admin/overview` | Active admin | Returns queue counts for the staff overview | FR-23 |
+| `GET /v1/admin/verifications` | Moderator, super admin | Lists pending ID documents, oldest first | FR-02 |
+| `GET /v1/admin/verifications/{id}/image` | Moderator, super admin | Returns a short-lived signed link to the image | FR-02 |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
@@ -843,9 +845,17 @@ non-admin or suspended accounts. `503 admin_overview_unavailable` indicates that
 overview repository has not been configured.
 
 A successful response is `200 OK` with `Cache-Control: no-store` and
-`{ "queues": { "jobsInReview": 0, "openDisputes": 0 } }`, with integer counts for
-jobs in `in_review` and disputes in `open`. The API reads under the caller's
+`{ "queues": { "jobsInReview": 0, "openDisputes": 0, "pendingVerifications": 0 } }`, with integer counts for
+jobs in `in_review`, disputes in `open` and ID documents in `pending`. The API reads under the caller's
 existing PostgreSQL row-level policies. The overview returns counts only.
+
+### Admin ID verification (FR-02, #66)
+
+All three routes call `can(me, 'admin.verifications.decide', {})` first and, for one document, again with `ownerId` set to the submitter, so staff cannot act on their own document (`403 forbidden`). They return `Cache-Control: no-store`. Unknown or malformed ids are `404 not_found`.
+
+- `GET /v1/admin/verifications` returns `{ "verifications": [{ "id", "kind": "id_document", "userId", "firstName", "submittedAt" }] }`, pending only, oldest first, without the caller's own documents. `kind` is open for certificates (#72).
+- `GET /v1/admin/verifications/{id}/image` returns `{ "url", "expiresAt" }`, a signed read link valid for `VERIFICATION_IMAGE_LINK_SECONDS` (300). The storage path and the link are never logged or put in an error.
+- `POST /v1/admin/verifications/{id}/decision` takes `{ "decision": "approve" | "reject", "reason"? }` and requires an `Idempotency-Key`. A rejection needs a reason of 1 to 500 characters. One transaction updates the document, sets `users.id_verified` on approval, writes an `audit_log` row (`id_document.approve` or `id_document.reject`, the reason only in `details`) and notifies the owner. It returns `200 { "verification": { "id", "status" } }`, or `409 already_decided` if the document is no longer pending. `422 validation_failed` names the bad field.
 
 ### Payment webhook
 

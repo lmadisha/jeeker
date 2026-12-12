@@ -231,6 +231,19 @@ CREATE TYPE public.report_status AS ENUM (
 
 
 --
+-- Name: admin_pending_id_document_count(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_pending_id_document_count() RETURNS bigint
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select case when (select is_active and admin_level is not null from public.current_api_actor())
+    then (select count(*) from public.id_documents where status = 'pending') end
+$$;
+
+
+--
 -- Name: booking_auto_release_hours(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -307,6 +320,35 @@ CREATE FUNCTION public.can_notify(p_user uuid, p_kind text, p_path text) RETURNS
         and actor.actor_id = b.client_id and p_user = b.worker_id
     ))
 $_$;
+
+
+--
+-- Name: can_notify_id_document(uuid, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.can_notify_id_document(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select p_kind in ('id_document_approved', 'id_document_rejected')
+    and p_path = '/verify-id' and p_params = '{}'::jsonb
+    and exists (
+      select 1
+      from public.current_api_actor() actor
+      join lateral (
+        select d.status, d.decided_by, d.decided_at from public.id_documents d
+        where d.user_id = p_user order by d.created_at desc, d.id desc limit 1
+      ) latest on true
+      where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
+        and latest.decided_by = actor.actor_id
+        and latest.status::text = case p_kind when 'id_document_approved' then 'approved' else 'rejected' end
+        -- One notice per decision: no replay or spam.
+        and not exists (
+          select 1 from public.notifications n
+          where n.user_id = p_user and n.kind = p_kind and n.created_at >= latest.decided_at
+        )
+    )
+$$;
 
 
 --
@@ -528,6 +570,20 @@ begin
   end if;
 
   raise exception 'application update is not allowed for this actor' using errcode = '42501';
+end
+$$;
+
+
+--
+-- Name: guard_audit_log(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_audit_log() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  raise exception 'The audit log is append-only' using errcode = '42501';
 end
 $$;
 
@@ -1273,6 +1329,23 @@ CREATE TABLE public.applications (
 
 
 --
+-- Name: audit_log; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.audit_log (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    actor_id uuid NOT NULL,
+    action text NOT NULL,
+    target_type text NOT NULL,
+    target_id uuid NOT NULL,
+    details jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    CONSTRAINT audit_log_check CHECK ((((action = 'id_document.approve'::text) AND (target_type = 'id_document'::text)) OR ((action = 'id_document.reject'::text) AND (target_type = 'id_document'::text)))),
+    CONSTRAINT audit_log_details_check CHECK (((jsonb_typeof(details) = 'object'::text) AND (pg_column_size(details) < 2048)))
+);
+
+
+--
 -- Name: blocks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1569,10 +1642,10 @@ CREATE TABLE public.notifications (
     params jsonb DEFAULT '{}'::jsonb NOT NULL,
     read_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT notifications_check CHECK ((((kind = 'application'::text) AND (path ~~ '/jobs/%'::text)) OR ((kind = ANY (ARRAY['hire'::text, 'payment'::text, 'cancellation'::text])) AND (path ~~ '/bookings/%'::text)) OR ((kind = 'message'::text) AND (path ~~ '/chats/%'::text)))),
-    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text, 'cancellation'::text]))),
+    CONSTRAINT notifications_check CHECK ((((kind = 'application'::text) AND (path ~~ '/jobs/%'::text)) OR ((kind = ANY (ARRAY['hire'::text, 'payment'::text, 'cancellation'::text])) AND (path ~~ '/bookings/%'::text)) OR ((kind = 'message'::text) AND (path ~~ '/chats/%'::text)) OR ((kind = ANY (ARRAY['id_document_approved'::text, 'id_document_rejected'::text])) AND (path = '/verify-id'::text)))),
+    CONSTRAINT notifications_kind_check CHECK ((kind = ANY (ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text, 'cancellation'::text, 'id_document_approved'::text, 'id_document_rejected'::text]))),
     CONSTRAINT notifications_params_check CHECK (((jsonb_typeof(params) = 'object'::text) AND (pg_column_size(params) < 1024))),
-    CONSTRAINT notifications_path_check CHECK ((path ~ '^/(jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/applicants|bookings/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|chats/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'::text))
+    CONSTRAINT notifications_path_check CHECK ((path ~ '^/(jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/applicants|bookings/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|chats/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|verify-id)$'::text))
 );
 
 
@@ -1734,6 +1807,14 @@ ALTER TABLE ONLY public.applications
 
 ALTER TABLE ONLY public.applications
     ADD CONSTRAINT applications_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log
+    ADD CONSTRAINT audit_log_pkey PRIMARY KEY (id);
 
 
 --
@@ -1999,6 +2080,13 @@ CREATE INDEX applications_worker ON public.applications USING btree (worker_id);
 
 
 --
+-- Name: audit_log_target; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX audit_log_target ON public.audit_log USING btree (target_type, target_id, created_at DESC);
+
+
+--
 -- Name: blocks_blocked_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2244,6 +2332,20 @@ CREATE TRIGGER applications_guard_update BEFORE UPDATE ON public.applications FO
 
 
 --
+-- Name: audit_log audit_log_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_log_append_only BEFORE DELETE OR UPDATE ON public.audit_log FOR EACH ROW EXECUTE FUNCTION public.guard_audit_log();
+
+
+--
+-- Name: audit_log audit_log_no_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON public.audit_log FOR EACH STATEMENT EXECUTE FUNCTION public.guard_audit_log();
+
+
+--
 -- Name: booking_proof_photos booking_proof_photos_guard_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -2384,6 +2486,14 @@ ALTER TABLE ONLY public.applications
 
 ALTER TABLE ONLY public.applications
     ADD CONSTRAINT applications_worker_id_fkey FOREIGN KEY (worker_id) REFERENCES public.users(id);
+
+
+--
+-- Name: audit_log audit_log_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_log
+    ADD CONSTRAINT audit_log_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id);
 
 
 --
@@ -2738,6 +2848,29 @@ CREATE POLICY applications_system_select ON public.applications FOR SELECT TO je
 --
 
 CREATE POLICY applications_system_update ON public.applications FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
+-- Name: audit_log; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: audit_log audit_log_staff_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY audit_log_staff_insert ON public.audit_log FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])) AND (a.actor_id = audit_log.actor_id)))));
+
+
+--
+-- Name: audit_log audit_log_super_admin_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY audit_log_super_admin_select ON public.audit_log FOR SELECT TO jeeker_app USING (( SELECT (current_api_actor.is_active AND (current_api_actor.admin_level = 'super_admin'::public.admin_level))
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
 
 
 --
@@ -3195,7 +3328,7 @@ ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 -- Name: notifications notifications_api_insert; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY notifications_api_insert ON public.notifications FOR INSERT TO jeeker_app WITH CHECK (public.can_notify(user_id, kind, path));
+CREATE POLICY notifications_api_insert ON public.notifications FOR INSERT TO jeeker_app WITH CHECK ((public.can_notify(user_id, kind, path) OR public.can_notify_id_document(user_id, kind, path, params)));
 
 
 --
@@ -3452,4 +3585,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212140000'),
     ('20261212141000'),
     ('20261212142000'),
-    ('20261212150000');
+    ('20261212150000'),
+    ('20261212160000');

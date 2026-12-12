@@ -9,8 +9,22 @@ export interface AdminOverviewResponse {
   queues: {
     jobsInReview: number;
     openDisputes: number;
+    pendingVerifications: number;
   };
 }
+
+/** One pending item in the staff verification queue. #72 adds kind 'certificate'. */
+export interface VerificationItem {
+  id: string;
+  kind: 'id_document';
+  userId: string;
+  firstName: string | null;
+  submittedAt: string;
+}
+export interface VerificationQueueResponse { verifications: VerificationItem[] }
+export interface VerificationImageResponse { url: string; expiresAt: string }
+export type VerificationDecisionRequest = { decision: 'approve' } | { decision: 'reject'; reason: string };
+export interface VerificationDecisionResponse { verification: { id: string; status: 'approved' | 'rejected' } }
 
 export type { Database } from './types/database.types';
 
