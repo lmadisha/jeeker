@@ -284,6 +284,44 @@
     "ZM": "Zambia",
     "ZW": "Zimbabwe"
   },
+  "admin": {
+    "title": "Jeeker Staff Console",
+    "signInTitle": "Staff sign-in",
+    "phoneLabel": "Phone number",
+    "phoneBody": "Enter your South African number or include an international dialling code to receive a one-time PIN.",
+    "sendPin": "Send PIN",
+    "sending": "Sending PIN…",
+    "pinTitle": "Enter your PIN",
+    "pinBody": "We sent a one-time PIN to {phone}.",
+    "pinLabel": "One-time PIN",
+    "verify": "Continue",
+    "verifying": "Checking PIN…",
+    "resend": "Send a new PIN",
+    "resendIn": "Send a new PIN in {seconds}s",
+    "changeNumber": "Change number",
+    "checking": "Checking staff access…",
+    "checkError": "Could not check staff access.",
+    "staffOnly": "This console is for Jeeker staff only",
+    "expired": "Your session has ended. Sign in again to continue.",
+    "signOut": "Sign out",
+    "overviewTitle": "Overview",
+    "staffIdentity": "{name} · {level}",
+    "levels": {
+      "support": "Support",
+      "moderator": "Moderator",
+      "finance": "Finance",
+      "super_admin": "Super admin"
+    },
+    "queues": {
+      "jobsInReview": "Jobs in review",
+      "openDisputes": "Open disputes"
+    },
+    "loading": "Loading queues…",
+    "empty": "No items are waiting in these queues.",
+    "overviewError": "Could not load the queues.",
+    "offline": "You are offline. Check your connection and try again.",
+    "retry": "Try again"
+  },
   "signIn": {
     "welcomeTitle": "Seek. Job. Work.",
     "welcomeBody": "Post a job or win one. Money is held safely until the work is done.",

@@ -16,6 +16,8 @@ import { configuredPush } from './adapters/push.expo';
 import { FakePushAdapter } from './adapters/push.fake';
 import { createNoticePush } from './notifications/notification.repository';
 import { InMemoryNotificationRepository } from './notifications/notification.repository.fake';
+import { InMemoryAdminOverviewRepository } from './admin-overview/overview.repository.fake';
+import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
@@ -46,7 +48,17 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
   : undefined;
 
-const fakeUsers = new InMemoryUserRepository([]);
+// The fake looks up its seeded account by phone, then reuses that ID for the session.
+const fakeUsers = new InMemoryUserRepository([{
+  id: '+27000000003',
+  types: [],
+  adminLevel: 'super_admin',
+  idVerified: false,
+  hasPayoutAccount: false,
+  suspended: false,
+  detailsComplete: true,
+  firstName: 'Demo',
+}]);
 const fakeCategories = [
   { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
 ];
@@ -76,6 +88,7 @@ const api = createApiHandler({
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   push,
   devices,
+  adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(fakeJobs.jobs),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,

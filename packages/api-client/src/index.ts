@@ -1,6 +1,7 @@
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
+  AdminOverviewResponse,
   Booking,
   BookingCancelResponse,
   BookingCancellationQuoteResponse,
@@ -123,6 +124,16 @@ export async function getMe(options: ClientOptions): Promise<MeResponse> {
     options,
     'GET',
     '/v1/me',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+}
+
+export async function getAdminOverview(options: ClientOptions): Promise<AdminOverviewResponse> {
+  const token = await options.getToken();
+  return call<AdminOverviewResponse>(
+    options,
+    'GET',
+    '/v1/admin/overview',
     token ? { Authorization: `Bearer ${token}` } : {},
   );
 }

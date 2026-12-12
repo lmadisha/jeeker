@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #116 adds staff-only phone and PIN sign-in and queue counts in `apps/admin/src/AdminApp.tsx`. `apps/api/src/admin-overview/` serves the permission-checked overview through PostgreSQL or the development fake, and `database/seeds/dev/01_users.sql` adds a demo super admin.
 - #109 adds S-15 reporting from profiles, Browse and chat on web and mobile (`apps/*/src/ReportOrBlock.tsx`). `apps/api/src/reports/` and `packages/api-client/src/index.ts` handle creation and retry, and `20261212141000_create_reports.sql` stores one open report per reporter and target with reporter and admin access.
 
 - #105 adds S-13 on web and mobile, with optional evidence photos and confirmation before freezing a payout (`apps/*/src/RaiseDispute.tsx`, `apps/*/src/Bookings.tsx`). The booking API records disputes atomically with the status change (`apps/api/src/bookings/`, `20261212100000_create_disputes.sql`). The database and integration tests cover the overdue release skip.

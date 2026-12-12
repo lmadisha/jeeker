@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
 - Tap Report on a worker profile, job or conversation to tell Jeeker about a concern (#109).
 
 - If there is a problem with a paid booking, either person can raise a dispute and add photos. Jeeker pauses the worker's payout until a decision is made (#105).
@@ -66,6 +67,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.
 - #109 adds `POST /v1/reports`, the shared `createReport` client and migration `20261212141000_create_reports.sql` for open reports and row-level access. Chat thread reads now include the other participant ID.
 
 - #105 adds S-13, party-only dispute and photo writes, and a dispute summary on booking detail. The dispute insert freezes the booking in the same transaction so automatic release skips it. Migration `20261212100000_create_disputes.sql` adds the table, policies and trigger.

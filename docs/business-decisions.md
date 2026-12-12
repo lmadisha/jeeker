@@ -8,6 +8,13 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-12 — Staff console access (#116)
+
+The console previously had a placeholder screen. Active staff from every admin
+level can now use their phone and PIN to see aggregate counts for jobs held for
+review and open disputes. Sessions last for the browser tab. Reusing the
+existing sign-in service adds no provider. Production console hosting and
+the individual queue workflows are still open.
 ## 2026-12-12 — Reporting users and jobs (#109)
 
 Jeeker previously had no reporting flow. Anyone with an active signed-in

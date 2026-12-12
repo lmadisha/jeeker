@@ -793,10 +793,11 @@ Errors are `401 unauthenticated`, `403 permission_denied` (with `permission` and
 
 ## Admin and system
 
-Six endpoints are for admins. The webhook and the reconcile task are called by machines.
+The admin routes require a signed-in account with the relevant admin permission. The webhook and the reconcile task are called by machines.
 
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
+| `GET /v1/admin/overview` | Active admin | Returns queue counts for the staff overview | FR-23 |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
@@ -806,7 +807,19 @@ Six endpoints are for admins. The webhook and the reconcile task are called by m
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
 | `POST /v1/tasks/reconcile`                   | Scheduler, daily           | Compares the ledger with the provider's records and alerts on any difference                    | NFR-06      |
 
-The reconcile task endpoint accepts only the scheduler's service identity. Every admin call is written to the audit log. PostgreSQL runs unpaid expiry every minute through pg_cron. There is no close-review-windows endpoint: the pg_cron job `close-review-windows` runs `close_review_windows()` hourly at minute 17 and publishes lone reviews once their review window has ended (FR-19). [Deployment requirements](environments.md#scheduled-booking-release)
+The reconcile task endpoint accepts only the scheduler's service identity. The admin audit log is specified in [Permissions](permissions.md). The #116 overview ships before that audit log is available. PostgreSQL runs unpaid expiry every minute through pg_cron. There is no close-review-windows endpoint: the pg_cron job `close-review-windows` runs `close_review_windows()` hourly at minute 17 and publishes lone reviews once their review window has ended (FR-19). [Deployment requirements](environments.md#scheduled-booking-release)
+
+### Admin overview
+
+`GET /v1/admin/overview` checks `can(me, 'admin.cases.view', {})` before reading either queue.
+It returns `401 unauthenticated` for a missing or invalid session and `403 forbidden` for
+non-admin or suspended accounts. `503 admin_overview_unavailable` indicates that the
+overview repository has not been configured.
+
+A successful response is `200 OK` with `Cache-Control: no-store` and
+`{ "queues": { "jobsInReview": 0, "openDisputes": 0 } }`, with integer counts for
+jobs in `in_review` and disputes in `open`. The API reads under the caller's
+existing PostgreSQL row-level policies. The overview returns counts only.
 
 ### Payment webhook
 
