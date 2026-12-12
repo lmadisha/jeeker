@@ -17,6 +17,7 @@ const job = {
   urgent: false,
   distance_m: 1200,
   area: null,
+  reason: { source: 'rules' as const, code: 'near_you' as const, params: { distance_m: 1200 } },
 };
 
 test('shows recommendations in API order with the browse detail links', () => {
@@ -41,4 +42,13 @@ test('announces loading and shows retry when the request fails', () => {
   expect(loading).toContain('role="status"');
   expect(error).toContain('Jobs are not available right now.');
   expect(error).toContain('Try again');
+});
+
+test('shows one reason line under each job, labelling AI text as a suggestion', () => {
+  const html = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{
+    kind: 'ready', jobs: [job, { ...job, id: 'second', reason: { source: 'ai', text: 'Matches your table work' } },
+      { ...job, id: 'third', reason: { source: 'rules', code: 'matches_category', params: { category: 'Gardening' } } }],
+  }} />);
+  for (const text of ['Close to you, 1.2 km away', 'Suggested: Matches your table work', 'Matches your Gardening work'])
+    expect(html).toContain(text);
 });

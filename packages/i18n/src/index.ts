@@ -2,6 +2,19 @@ import en from './en.json';
 
 export { en };
 
+/** One line saying why a recommended job suits the worker (FR-24). AI text is shown as sent, under a Suggested label. */
+export function jobReasonText(
+  reason:
+    | { source: 'ai'; text: string }
+    | { source: 'rules'; code: 'near_you'; params: { distance_m: number } }
+    | { source: 'rules'; code: 'matches_category'; params: { category: string } },
+): string {
+  if (reason.source === 'ai') return en.forYou.suggested.replace('{reason}', () => reason.text);
+  return reason.code === 'near_you'
+    ? en.forYou.nearYou.replace('{distance}', browseDistance(reason.params.distance_m))
+    : en.forYou.matchesCategory.replace('{category}', () => reason.params.category);
+}
+
 export function reviewStars(stars: number) {
   return stars === 1 ? en.bookingReview.oneStar : en.bookingReview.stars.replace('{count}', String(stars));
 }

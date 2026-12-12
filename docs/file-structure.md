@@ -388,6 +388,8 @@ apps/api/
 │   │   ├── storage.gcs.ts       Private Google Cloud Storage adapter
 │   │   ├── storage.fake.ts      In-memory object storage for dev and tests
 │   │   ├── storage.fake.test.ts Verifies that the fake refuses overwrites
+│   │   ├── ai.ts               AI provider interface (job reasons)
+│   │   ├── ai.fake.ts          Canned AI replies for development and tests
 │   │   ├── push.ts             Push provider interface
 │   │   ├── push.fake.ts        In-memory push delivery for development and tests
 │   │   ├── push.expo.ts        Expo Push Service adapter

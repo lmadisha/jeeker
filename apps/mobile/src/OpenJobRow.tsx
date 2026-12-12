@@ -1,12 +1,12 @@
 import { fontFamily, space, type } from '@jeeker/design-tokens';
-import { browseDistance, en } from '@jeeker/i18n';
-import { formatJobStart, formatMoney, type OpenJob } from '@jeeker/shared';
+import { browseDistance, en, jobReasonText } from '@jeeker/i18n';
+import { formatJobStart, formatMoney, type OpenJob, type RecommendedJob } from '@jeeker/shared';
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Body, useTheme } from './signin/ui';
 
-export function OpenJobRow({ job }: { job: OpenJob }) {
+export function OpenJobRow({ job }: { job: OpenJob | RecommendedJob }) {
   const { colours } = useTheme();
   return (
     <Link href={{ pathname: '/browse/[id]', params: { id: job.id } }} asChild>
@@ -16,6 +16,7 @@ export function OpenJobRow({ job }: { job: OpenJob }) {
         <Body>{formatJobStart(job.starts_at)}</Body>
         <Body>{formatMoney(job.price_cents, job.currency)}</Body>
         <Body>{browseDistance(job.distance_m)}</Body>
+        {'reason' in job && <Body>{jobReasonText(job.reason)}</Body>}
         {job.urgent && <Body>{en.browseJobs.urgent}</Body>}
       </Pressable>
     </Link>

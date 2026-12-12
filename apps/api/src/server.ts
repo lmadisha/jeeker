@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { PaymentProvider } from '@jeeker/payments';
 
 import type { AuthAdapter } from './adapters/auth';
+import type { AiAdapter } from './adapters/ai';
 import type { PushAdapter } from './adapters/push';
 import { FakePushAdapter } from './adapters/push.fake';
 import type { DeviceRepository } from './devices/device.repository';
@@ -164,6 +165,8 @@ export interface ApiServerOptions {
   devices?: DeviceRepository;
   payoutAccounts?: PayoutAccountRepository;
   push?: PushAdapter;
+  /** Optional. Without it, job reasons come from the rules. */
+  ai?: AiAdapter;
   users?: UserRepository;
   idDocuments?: IdDocumentRepository;
   certificates?: CertificateRepository;
@@ -219,6 +222,7 @@ export function createApiHandler({
   devices,
   payoutAccounts,
   push = new FakePushAdapter(),
+  ai,
   cancellations = systemDb && new PostgresCancellationRepository(
     systemDb, new PostgresLedgerRepository(systemDb), devices && createNoticePush(devices, push),
   ),
@@ -258,7 +262,7 @@ export function createApiHandler({
   const idDocumentRoute = createIdDocumentRoute({ service, storage }, idDocuments);
   const jobRoutes = createJobRoutes({
     accounts: service,
-    jobs: new JobService(jobs),
+    jobs: new JobService(jobs, ai),
     storage,
     now,
   });

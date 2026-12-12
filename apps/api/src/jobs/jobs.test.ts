@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { MY_APPLICATIONS_LIMIT, PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
+import { AI_REASON_MAX_CHARS, MY_APPLICATIONS_LIMIT, PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import type { UserAccount } from '../accounts/user.repository';
+import type { AiAdapter } from '../adapters/ai';
+import { FakeAiAdapter } from '../adapters/ai.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import type { StorageAdapter } from '../adapters/storage';
@@ -38,7 +40,7 @@ const secondPhotoPath = 'profile-photos/b1/second.jpg';
 const applicantPhone = '+12025550102';
 const clientPhone = '+12025550101';
 
-function setup(storage?: StorageAdapter) {
+function setup(storage?: StorageAdapter, ai?: AiAdapter) {
   const users = new InMemoryUserRepository([
     user('c1'),
     user('c2'),
@@ -63,6 +65,7 @@ function setup(storage?: StorageAdapter) {
     offerings,
     profiles: new InMemoryProfileRepository(users, offerings.offerings),
     storage,
+    ai,
     now: () => NOW,
   }).listen(0, '127.0.0.1');
   return { jobs, offerings, users, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
@@ -804,6 +807,7 @@ test('recommendations rank across active categories and return only eligible pub
     title: job.title, description: job.description, starts_at: job.starts_at,
     currency: job.currency, price_cents: job.price_cents, workers_needed: job.workers_needed,
     area: null, urgent: false, distance_m: index === 0 ? 0 : 1100,
+    reason: { source: 'rules', code: 'near_you', params: { distance_m: index === 0 ? 0 : 1100 } },
   })) });
   expect((await call('GET', recommendations, { token: 'unverifiedWorker' }, env)).body).toEqual({ jobs: [] });
 });
@@ -847,6 +851,62 @@ test('recommendations cap the list at 20 and break score ties by start time and 
   expect(ids).toEqual(earlier.map(({ id }) => id).sort().slice(0, 20));
   expect(ids).not.toContain(later.id);
 });
+
+async function reasonFixture(ai?: AiAdapter) {
+  const env = setup(undefined, ai);
+  env.jobs.seedOffering('w1', OPEN, offering);
+  for (let day = 20; day < 23; day++) // Equal scores, so the order follows start time.
+    await env.jobs.create('c1', { ...valid, currency: 'ZAR', status: 'open', starts_at: `2026-12-${day}T08:00:00Z` });
+  return env;
+}
+type RecommendedBody = { jobs: { id: string; reason: unknown }[] };
+const rulesReason = { source: 'rules', code: 'near_you', params: { distance_m: 0 } };
+const fetchJobs = async (env: Awaited<ReturnType<typeof reasonFixture>>) =>
+  (await call('GET', recommendations, { token: 'worker' }, env)).body as unknown as RecommendedBody & { error?: unknown };
+
+test('recommendations give rules reasons when no AI adapter is configured', async () => {
+  const { jobs } = await fetchJobs(await reasonFixture());
+  expect(jobs).toHaveLength(3);
+  for (const job of jobs) expect(job.reason).toEqual(rulesReason);
+});
+
+test('recommendations use AI reasons, keep the order and pass the AI no personal data', async () => {
+  const fake = new FakeAiAdapter();
+  let on = false;
+  const ai = { jobReasons: (input: Parameters<AiAdapter['jobReasons']>[0]) =>
+    on ? fake.jobReasons(input) : Promise.reject(new Error('off')) };
+  const env = await reasonFixture(ai);
+  const rules = (await fetchJobs(env)).jobs.map(({ id }) => id);
+  on = true;
+  const { jobs } = await fetchJobs(env);
+  expect(jobs.map(({ id }) => id)).toEqual(rules);
+  for (const job of jobs) expect(job.reason).toEqual({ source: 'ai', text: 'A good fit for your Event setup work' });
+  expect(fake.calls).toHaveLength(1);
+  const sent = JSON.stringify(fake.calls[0]);
+  for (const secret of ['Fictional Road', 'Twenty tables', 'Sam', '"lat"', 'starts_at'])
+    expect(sent).not.toContain(secret);
+  expect(fake.calls[0]!.worker).toEqual({ categories: ['Event setup'] });
+  expect(Object.keys(fake.calls[0]!.jobs[0]!).sort())
+    .toEqual(['category', 'currency', 'distance_m', 'id', 'price_cents', 'title']);
+});
+
+test('recommendations fall back to rules when the AI fails, is slow or returns junk', async () => {
+  const throwing = { jobReasons: async () => { throw new Error('provider down'); } };
+  const slow = { jobReasons: () => new Promise<Record<string, string>>(() => {}) };
+  for (const ai of [throwing, slow]) {
+    const { jobs } = await fetchJobs(await reasonFixture(ai));
+    expect(jobs).toHaveLength(3);
+    for (const job of jobs) expect(job.reason).toEqual(rulesReason);
+  }
+  const byPosition = (...texts: unknown[]) => ({
+    jobReasons: async ({ jobs }: Parameters<AiAdapter['jobReasons']>[0]) =>
+      Object.fromEntries(jobs.map(({ id }, index) => [id, texts[index] as string])),
+  });
+  const junk = byPosition('two\nlines', 'x'.repeat(AI_REASON_MAX_CHARS + 1), 42);
+  for (const job of (await fetchJobs(await reasonFixture(junk))).jobs) expect(job.reason).toEqual(rulesReason);
+  const mixed = (await fetchJobs(await reasonFixture(byPosition('  Close by  ')))).jobs;
+  expect(mixed.map(({ reason }) => reason)).toEqual([{ source: 'ai', text: 'Close by' }, rulesReason, rulesReason]);
+}, 15_000);
 
 test('recommendations return jobs_unavailable when the repository cannot read jobs', async () => {
   const env = setup();
