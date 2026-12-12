@@ -15,9 +15,10 @@ test.skipIf(!ownerUrl || !process.env.TEST_APP_DATABASE_URL)(
     try {
       // Keep fixtures and the expected counts in the same snapshot, isolated from other suites.
       await client.query('begin isolation level repeatable read');
-      const before = await client.query<{ jobs: string; disputes: string }>(`
+      const before = await client.query<{ jobs: string; disputes: string; pending: string }>(`
         select (select count(*) from jobs where status = 'in_review') as jobs,
-               (select count(*) from disputes where status = 'open') as disputes
+               (select count(*) from disputes where status = 'open') as disputes,
+               (select count(*) from id_documents where status = 'pending') as pending
       `);
       const fixture = await readFile(new URL('../../../../database/tests/core_access_fixture.sql', import.meta.url), 'utf8');
       await client.query(fixture);
@@ -38,6 +39,7 @@ test.skipIf(!ownerUrl || !process.env.TEST_APP_DATABASE_URL)(
       await expect(repo.countQueues(actor.rows[0]!.id)).resolves.toEqual({
         jobsInReview: Number(before.rows[0]!.jobs) + 1,
         openDisputes: Number(before.rows[0]!.disputes) + 1,
+        pendingVerifications: Number(before.rows[0]!.pending),
       });
     } finally {
       await client.query('rollback').finally(() => client.end());

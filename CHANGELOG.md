@@ -8,6 +8,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #66 adds the ID part of A-03 (FR-02): `apps/admin/src/Verifications.tsx` lists pending ID documents, shows the image and approves or rejects with a reason. `apps/api/src/admin-verifications/` serves `GET /v1/admin/verifications`, `GET .../{id}/image` (300-second signed link) and `POST .../{id}/decision`, and `GET /v1/admin/overview` gains `pendingVerifications`. `20261212160000_create_audit_log.sql` adds the append-only `audit_log`, `admin_pending_id_document_count()` and the `id_document_approved` and `id_document_rejected` notifications, covered by `audit_log_access.test.sql`.
 - #67 blocks transactions until the ID is verified (FR-02). `denialReason` in `packages/shared/src/permissions/can.ts` and `sendDenied` in `apps/api/src/http.ts` make `apps/api/src/jobs`, `bookings` and `chat` routes return `403 id_not_verified` for a level-1 user. `apps/*/src/NotVerified.tsx` shows "Not allowed yet" with a link to S-06 on Post job, Apply, Applicants, Confirm hire, Chats and Bookings. `applicants.notAllowed`, `postJob.notAllowed` and `applyNotAllowed` in `packages/i18n/src/en.json` now say wrong role.
 
 - #116 adds staff-only phone and PIN sign-in and queue counts in `apps/admin/src/AdminApp.tsx`. `apps/api/src/admin-overview/` serves the permission-checked overview through PostgreSQL or the development fake, and `database/seeds/dev/01_users.sql` adds a demo super admin.

@@ -103,7 +103,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | ---- | -------------- | ------------------------------------------------------------------------------------------------ | ------------- |
 | A-01 | Sign in        | Admin accounts only                                                                              | FR-23         |
 | A-02 | Overview       | How many items wait in each queue, plus any alert from the daily payment check                   | FR-23, NFR-06 |
-| A-03 | Verifications  | ID documents and certificates waiting for a decision, with approve and reject                    | FR-02, FR-04  |
+| A-03 | Verifications  | ID documents and certificates waiting for a decision, with approve and reject. The ID part is built (#66): queue, image, approve, reject with a reason. Certificates follow in #72 | FR-02, FR-04  |
 | A-04 | Jobs in review | Posts held back for review, with release and remove                                              | FR-23         |
 | A-05 | Disputes       | Each dispute with evidence and its money trail, and a decision to release, refund or split | FR-18         |
 | A-06 | Reports        | Reports about users and jobs, with action and dismiss                                            | FR-20         |

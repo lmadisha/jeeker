@@ -11,6 +11,8 @@ import { createDeviceRoutes } from './devices/routes';
 import type { StorageAdapter } from './adapters/storage';
 import type { AdminOverviewRepository } from './admin-overview/overview.repository';
 import { createAdminOverviewRoute } from './admin-overview/routes';
+import type { AdminVerificationRepository } from './admin-verifications/verification.repository';
+import { createAdminVerificationRoute } from './admin-verifications/routes';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
@@ -151,6 +153,7 @@ export interface ApiServerOptions {
   chats?: ChatRepository;
   notifications?: NotificationRepository;
   adminOverview?: AdminOverviewRepository;
+  adminVerifications?: AdminVerificationRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
@@ -197,6 +200,7 @@ export function createApiHandler({
   chats,
   notifications,
   adminOverview,
+  adminVerifications,
   allowedOrigin,
   appReturnUrl,
   now,
@@ -231,6 +235,7 @@ export function createApiHandler({
   });
   const chatRoutes = createChatRoutes(service, chats, storage);
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
+  const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
     paymentProvider, systemDb, devices && createNoticePush(devices, push),
@@ -276,6 +281,14 @@ export function createApiHandler({
     if (path === '/v1/admin/overview') {
       void adminOverviewRoute(request, response).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the admin overview.');
+      });
+      return;
+    }
+
+    if (path && /^\/v1\/admin\/verifications(\/|$)/.test(path)) {
+      // Discard provider and database errors here: they may contain the document path or a signed link.
+      void adminVerificationRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the verification request.');
       });
       return;
     }
