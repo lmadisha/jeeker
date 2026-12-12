@@ -1,4 +1,4 @@
-import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MyApplication, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
+import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobRequirement, JobSummary, JobUpdate, MyApplication, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
 import type { MatchInput } from '../matching/score';
 
 /** What gets saved: the validated input plus the status the service chose. */
@@ -9,7 +9,14 @@ export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 export type JobMutation = Job | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
-  | 'already_applied' | 'offering_missing' | 'blocked';
+  | 'already_applied' | 'offering_missing' | 'blocked'
+  /** The names of the active requirements the worker has no approved certificate for, read in the same transaction. */
+  | { kind: 'requirement_missing'; names: string[] };
+
+/** What the in-memory job repository asks of the certificates fake. Postgres reads the tables directly. */
+export interface RequirementSource {
+  requirementsFor(workerId: string, categoryId: string): Promise<JobRequirement[]>;
+}
 
 export type WithdrawResult = JobApplication | 'not_found' | 'already_hired' | 'not_pending' | 'booking_pending';
 

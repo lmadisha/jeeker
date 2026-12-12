@@ -18,7 +18,7 @@ test.skipIf(!ownerUrl || !process.env.TEST_APP_DATABASE_URL)(
       const before = await client.query<{ jobs: string; disputes: string; pending: string }>(`
         select (select count(*) from jobs where status = 'in_review') as jobs,
                (select count(*) from disputes where status = 'open') as disputes,
-               (select count(*) from id_documents where status = 'pending') as pending
+               (select count(*) from id_documents where status = 'pending') + (select count(*) from certificates where status = 'pending') as pending
       `);
       const fixture = await readFile(new URL('../../../../database/tests/core_access_fixture.sql', import.meta.url), 'utf8');
       await client.query(fixture);

@@ -64,7 +64,8 @@ export class JobService {
 
   async apply(userId: string, id: string, note: string | null) {
     const application = await this.jobs!.apply(userId, id, note);
-    return typeof application === 'string' ? application : { application };
+    if (typeof application === 'string' || 'kind' in application) return application;
+    return { application };
   }
 
   listApplications(userId: string) {

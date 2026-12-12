@@ -6,6 +6,7 @@ import type {
   JobDecisionResponse,
   JobReviewQueueResponse,
   VerificationDecisionRequest,
+  VerificationItem,
   VerificationDecisionResponse,
   VerificationImageResponse,
   VerificationQueueResponse,
@@ -154,21 +155,28 @@ const staffHeaders = async (options: ClientOptions): Promise<Record<string, stri
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
+/** ID documents and certificates share the queue but have separate ids and endpoints. */
+const verificationPath = (kind: VerificationItem['kind'], id: string) =>
+  `/v1/admin/${kind === 'certificate' ? 'certificates' : 'verifications'}/${encodeURIComponent(id)}`;
+
 export async function listVerifications(options: ClientOptions): Promise<VerificationQueueResponse> {
   return call(options, 'GET', '/v1/admin/verifications', await staffHeaders(options));
 }
 
 /** A short-lived link to the submitted image. Do not store or log it. */
-export async function getVerificationImage(options: ClientOptions, id: string): Promise<VerificationImageResponse> {
-  return call(options, 'GET', `/v1/admin/verifications/${encodeURIComponent(id)}/image`, await staffHeaders(options));
+export async function getVerificationImage(
+  options: ClientOptions, id: string, kind: VerificationItem['kind'] = 'id_document',
+): Promise<VerificationImageResponse> {
+  return call(options, 'GET', `${verificationPath(kind, id)}/image`, await staffHeaders(options));
 }
 
 /** Retry the same decision with the same key. */
 export async function decideVerification(
   options: ClientOptions, id: string, input: VerificationDecisionRequest, idempotencyKey = newIdempotencyKey(),
+  kind: VerificationItem['kind'] = 'id_document',
 ): Promise<VerificationDecisionResponse> {
   return call(
-    options, 'POST', `/v1/admin/verifications/${encodeURIComponent(id)}/decision`,
+    options, 'POST', `${verificationPath(kind, id)}/decision`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { JobRequirements } from './JobRequirements';
 import { NotVerified } from './NotVerified';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
@@ -27,6 +28,7 @@ const applyErrors: Record<string, string> = {
   job_not_open: t.notOpen,
   applications_closed: errorText('applications_closed'),
   offering_missing: errorText('offering_missing'),
+  requirement_missing: errorText('requirement_missing'),
   permission_denied: t.applyNotAllowed,
   id_not_verified: errorText('id_not_verified'),
 };
@@ -42,6 +44,7 @@ export function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
   const ready = state.kind === 'ready' ? state : null;
   const job = ready?.job;
   const offering = job?.my_offering;
+  const unmet = job?.requirements.some(({ status }) => status !== 'approved') ?? false;
   const applicationId = state.kind === 'sent' ? state.applicationId : job?.application_id;
   const back = state.kind === 'sent' || state.kind === 'notFound';
   return (
@@ -59,11 +62,13 @@ export function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
             <Body>{offering.rating_avg === null ? t.noReviews : t.offeringRating.replace('{rating}', offering.rating_avg.toFixed(1))}</Body>
           </section>
         ) : <ErrorText>{errorText('offering_missing')}</ErrorText>}
+        <JobRequirements requirements={job.requirements} />
+        {unmet && <ErrorText>{errorText('requirement_missing')}</ErrorText>}
         <TextArea label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
           onChange={(event) => onNote?.(event.target.value)} disabled={!offering || ready.sending || ready.failed} />
         {ready.failed && <ErrorText>{errorText('unknown')}</ErrorText>}
         <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
-          disabled={!offering || ready.sending} onClick={onSend} />
+          disabled={!offering || unmet || ready.sending} onClick={onSend} />
       </>}
       {state.kind === 'loading' && <div role="status"><Body>{t.loadingDetail}</Body></div>}
       {state.kind === 'sent' && <div role="status"><Body>{t.applicationSent}</Body></div>}

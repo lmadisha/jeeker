@@ -13,13 +13,15 @@ export interface AdminOverviewResponse {
   };
 }
 
-/** One pending item in the staff verification queue. #72 adds kind 'certificate'. */
+/** One pending item in the staff verification queue. A certificate also names its requirement and category. */
 export interface VerificationItem {
   id: string;
-  kind: 'id_document';
+  kind: 'id_document' | 'certificate';
   userId: string;
   firstName: string | null;
   submittedAt: string;
+  requirementName?: string;
+  categoryName?: string;
 }
 export interface VerificationQueueResponse { verifications: VerificationItem[] }
 export interface VerificationImageResponse { url: string; expiresAt: string }

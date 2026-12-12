@@ -8,7 +8,7 @@ const job: OpenJobDetail = {
   id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables',
   description: 'Twenty tables', starts_at: '2026-12-20T12:00:00Z', price_cents: 25000,
   currency: 'ZAR', workers_needed: 2, urgent: true, distance_m: 400, area: null,
-  client_rating: null, applied: false,
+  client_rating: null, applied: false, requirements: [],
   my_offering: { rate_cents: 10000, currency: 'ZAR', jobs_completed: 4, rating_avg: null },
 };
 const render = (state: Parameters<typeof ApplyToJobView>[0]['state']) =>
@@ -45,6 +45,18 @@ test('replaces the form with Already applied for both a loaded application and a
     expect(html).toContain('Already applied');
     expect(html).not.toContain('Send application');
   }
+});
+
+test('explains a missing certificate and disables Send until every requirement is approved', () => {
+  const requirements = [{ id: 'a', name: 'Safety certificate', status: 'needed' as const }];
+  const html = render({ kind: 'ready', job: { ...job, requirements }, firstName: 'Lebo' });
+  expect(html).toContain('Safety certificate: Needed');
+  expect(html).toContain('Add the certificates this job needs first.');
+  expect(html).toMatch(/<button[^>]* disabled[^>]*>Send application/);
+  const approved = render({ kind: 'ready', job: { ...job, requirements: [{ ...requirements[0]!, status: 'approved' }] }, firstName: 'Lebo' });
+  expect(approved).not.toContain('Add the certificates this job needs first.');
+  expect(approved).not.toMatch(/<button[^>]* disabled[^>]*>Send application/);
+  expect(render({ kind: 'blocked', code: 'requirement_missing' })).toContain('Add the certificates this job needs first.');
 });
 
 test('FR-02 shows Not allowed yet with a link to S-06 when the ID is not verified', () => {
