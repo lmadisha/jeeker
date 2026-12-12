@@ -39,6 +39,7 @@ database/
 │   ├── 20261212130000_close_review_windows.sql
 │   ├── 20261212140000_create_id_documents.sql
 │   ├── 20261212141000_create_reports.sql
+│   ├── 20261212142000_create_blocks.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -62,6 +63,7 @@ database/
 │   ├── bookings_access.test.sql
 │   ├── reviews_access.test.sql
 │   ├── reports_access.test.sql
+│   ├── blocks_access.test.sql
 │   ├── close_review_windows.test.sql
 │   ├── ledger_entries_access.test.sql
 │   ├── ledger_append_only.test.sql

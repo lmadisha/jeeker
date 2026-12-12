@@ -22,6 +22,7 @@ type State =
   | { kind: 'ready'; job: OpenJobDetail; firstName: string | null; sending?: boolean; failed?: boolean };
 
 const applyErrors: Record<string, string> = {
+  blocked: en.errors.blocked,
   job_not_open: t.notOpen,
   applications_closed: errorText('applications_closed'),
   offering_missing: errorText('offering_missing'),

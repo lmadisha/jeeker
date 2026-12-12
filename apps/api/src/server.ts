@@ -27,6 +27,8 @@ import type { UserRepository } from './accounts/user.repository';
 import { PayoutDispatcher } from './payouts/dispatcher';
 import type { BookingRepository } from './bookings/booking.repository';
 import { BookingService } from './bookings/booking.service';
+import type { BlockRepository } from './blocks/block.repository';
+import { createBlockRoutes } from './blocks/routes';
 import { createBookingRoutes } from './bookings/routes';
 import type { CancellationRepository } from './cancellations/cancellation.repository';
 import { PostgresCancellationRepository } from './cancellations/cancellation.repository.postgres';
@@ -141,6 +143,7 @@ export interface ApiServerOptions {
   profiles?: ProfileRepository;
   offerings?: OfferingRepository;
   reports?: ReportRepository;
+  blocks?: BlockRepository;
   bookings?: BookingRepository;
   chats?: ChatRepository;
   notifications?: NotificationRepository;
@@ -185,6 +188,7 @@ export function createApiHandler({
   profiles,
   offerings,
   reports,
+  blocks,
   bookings,
   chats,
   notifications,
@@ -212,6 +216,7 @@ export function createApiHandler({
     storage,
     offerings,
   });
+  const manageBlock = createBlockRoutes(service, blocks);
   const postReport = createReportRoutes(service, reports);
   const offeringRoutes = createOfferingRoutes({ accounts: service, offerings, storage });
   const bookingRoutes = createBookingRoutes({
@@ -320,6 +325,18 @@ export function createApiHandler({
       void uploadPhoto(request, response).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
+      });
+      return;
+    }
+
+    const blockTarget = path?.match(/^\/v1\/blocks\/([^/]+)$/)?.[1];
+    if (blockTarget !== undefined) {
+      if (request.method !== 'GET' && request.method !== 'PUT' && request.method !== 'DELETE') {
+        response.setHeader('Allow', 'GET, PUT, DELETE');
+        return sendError(response, 405, 'method_not_allowed', 'Use GET, PUT or DELETE for a block.');
+      }
+      void manageBlock(request, response, blockTarget).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not access the block.');
       });
       return;
     }

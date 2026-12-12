@@ -391,6 +391,7 @@ export function createBookingRoutes({
         if (result === 'not_found') return missing(response);
         if (result === 'forbidden')
           return sendError(response, 403, result, 'This application belongs to another client.');
+        if (result === 'blocked') return sendError(response, 409, result, 'A block prevents this interaction.');
         if (result === 'invalid_state')
           return sendError(response, 409, result, 'This application can no longer be hired.');
         if (result === 'payment_provider_unavailable')

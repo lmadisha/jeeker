@@ -451,6 +451,26 @@ async function uploadBookingPhoto<Result>(
   );
 }
 
+async function callBlock(options: ClientOptions, method: 'GET' | 'PUT' | 'DELETE', userId: string, key?: string) {
+  const token = await options.getToken();
+  return call<{ blocked: boolean }>(options, method, `/v1/blocks/${encodeURIComponent(userId)}`, {
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...(key !== undefined && { 'Idempotency-Key': key }),
+  });
+}
+
+export function getBlock(options: ClientOptions, userId: string) {
+  return callBlock(options, 'GET', userId);
+}
+
+export function blockUser(options: ClientOptions, userId: string, idempotencyKey = newIdempotencyKey()) {
+  return callBlock(options, 'PUT', userId, idempotencyKey);
+}
+
+export function unblockUser(options: ClientOptions, userId: string, idempotencyKey = newIdempotencyKey()) {
+  return callBlock(options, 'DELETE', userId, idempotencyKey);
+}
+
 export async function createReport(
   options: ClientOptions, input: CreateReportInput, idempotencyKey = newIdempotencyKey(),
 ): Promise<OpenReport> {

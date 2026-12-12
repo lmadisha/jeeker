@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, WEEK_DAYS, type Category, type Job, type JobApplication, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
+import type { InMemoryBlockRepository } from '../blocks/block.repository.fake';
 import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
 import { normalizeAvailability } from '../offerings/offering.input';
@@ -57,6 +58,7 @@ export class InMemoryJobRepository implements JobRepository {
     private readonly users?: Pick<UserRepository, 'findById'>,
     private readonly offerings: ScoredOffering[] = [],
     private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
+    private readonly blocks?: Pick<InMemoryBlockRepository, 'isBlockedBetween'>,
   ) {}
 
   /** `facts` overrides the scoring defaults: next door, any day, no cancellations. */
@@ -159,6 +161,7 @@ export class InMemoryJobRepository implements JobRepository {
   async apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult> {
     const job = this.jobs.find((row) => row.id === jobId);
     if (!job || job.client_id === userId) return 'not_found';
+    if (this.blocks?.isBlockedBetween(userId, job.client_id)) return 'blocked';
     if (!isOpenFor(job, userId, this.now())) return 'job_not_open';
     if (!job.accepting_applications) return 'applications_closed';
     if (this.hasApplication(userId, jobId)) return 'already_applied';
@@ -286,6 +289,7 @@ export class InMemoryJobRepository implements JobRepository {
   async setShortlisted(clientId: string, id: string, shortlisted: boolean): Promise<ShortlistResult> {
     const application = this.ownApplication(clientId, id);
     if (!application) return 'not_found';
+    if (this.blocks?.isBlockedBetween(clientId, application.worker_id)) return 'blocked';
     if (application.status !== 'pending') return 'application_not_pending';
     application.shortlisted = shortlisted;
     return { id, shortlisted };

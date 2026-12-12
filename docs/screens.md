@@ -24,7 +24,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-12 | Cancel booking  | Booking detail opens a quote for funded bookings before the original start. Shows the cancellation rule and the client refund, worker share and Jeeker share on web and mobile. Cancel booking asks for confirmation ("You get back R…") and sends the shown refund. If the amounts changed it shows the new quote and asks again. On success it shows that the refund is on its way.                                                                                                                                                                                                                                                                                             | FR-17          |
 | S-13 | Raise a dispute | A reason with a character counter, up to five optional photos and confirmation that the payout freezes until Jeeker decides                                                                                                                                                                                                                                                                                      | FR-18          |
 | S-14 | Leave a review  | Stars and an optional comment, kept hidden until both sides have reviewed                                                                                                                                                                                                                                                                                                        | FR-19          |
-| S-15 | Report or block | Choose a reason, add details (required for Other), and send. The screen confirms receipt and offers retry after a connection error. Blocking follows in #110 | FR-20 |
+| S-15 | Report or block | Choose a reason and report a user or job. For a user, switch on **Block this person** or switch it off to unblock. | FR-20 |
 | S-16 | Settings        | Account, role switch, language, notification choices, policies and account deletion                                                                                                                                                                                                                                                                                    | NFR-07, NFR-10 |
 | S-17 | Help            | Common questions and a way to reach support                                                                                                                                                                                                                                                                                                                            | FR-20          |
 
@@ -211,3 +211,8 @@ chat header opens `/report?targetType=…&targetId=…`. The chat link targets t
 other participant, including in an empty thread. Details allow up to 500
 characters. Sending disables editing, and an offline retry keeps the draft.
 Confirmation reads “Thanks, our team will look at this”.
+
+For a person, **Block this person** loads the caller’s saved setting. The
+switch changes immediately and is disabled while saving. If the save fails,
+it restores the previous value and shows the error. An offline user can tap
+the switch again to retry. A job report has no block switch.
