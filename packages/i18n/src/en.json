@@ -387,6 +387,27 @@
     "offline": "You are offline. Check your connection and try again.",
     "retry": "Try again",
     "reviewIds": "Review ID documents and certificates",
+    "reconciliation": {
+      "title": "Payment alerts",
+      "back": "Back to overview",
+      "loading": "Loading the latest payment check…",
+      "noRun": "No payment check has run yet.",
+      "empty": "The ledger and provider records match for this period.",
+      "error": "Could not load the payment check.",
+      "forbidden": "Your staff role cannot view payment checks.",
+      "failed": "Payment check failed",
+      "kinds": {
+        "missing_in_ledger": "Missing in the ledger",
+        "missing_at_provider": "Missing at the provider",
+        "amount_mismatch": "Amount mismatch"
+      },
+      "reference": "Booking reference",
+      "ledgerAmount": "Ledger amount",
+      "providerAmount": "Provider amount",
+      "missingAmount": "No entry",
+      "periodStart": "Period start (UTC)",
+      "periodEnd": "Period end (UTC)"
+    },
     "verifications": {
       "title": "ID documents and certificates",
       "back": "Back to overview",

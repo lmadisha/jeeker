@@ -11,6 +11,8 @@ export const PIN_RESEND_WAIT_SECONDS = 30;
 /** Wrong PINs allowed before the pending PIN is dead and a new one must be requested. */
 export const MAX_PIN_ATTEMPTS = 5;
 
+export const RECONCILIATION_MAX_DAYS = 7;
+
 /** International phone format: + then 8 to 15 digits, first digit not 0. */
 export const E164_PATTERN = /^\+[1-9]\d{7,14}$/;
 

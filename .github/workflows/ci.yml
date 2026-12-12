@@ -125,3 +125,4 @@ jobs:
           apps/api/src/ledger/ledger.repository.integration.test.ts
           apps/api/src/payments/payment-webhook.integration.test.ts
           apps/api/src/admin-audit/audit.repository.integration.test.ts
+          apps/api/src/reconciliation/reconciliation.integration.test.ts

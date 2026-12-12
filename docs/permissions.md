@@ -150,8 +150,11 @@ parties can read proof through `bookings.view`.
 `admin.cases.view` covers jobs, bookings and reports. All four active admin
 levels can read report rows through the app database role. Report decisions
 remain under `admin.reports.decide` (#111). `admin.ledger.view` covers ledger
-entries. Verified webhook handlers connect as the
-`jeeker_system` database role for funding and ledger writes. The webhook may
+entries and the reconciliation alert and details for active finance and super
+admins (#121). The daily reconciliation task uses the scheduler's
+`tasks.reconcile` service permission. The verified webhook and scheduler connect as the
+`jeeker_system` database role. The scheduler writes reconciliation results,
+and the webhook writes funding and ledger entries. The webhook may
 set the job status to `filled` and the selected application status to `hired`.
 The system role has a column-level update grant on `jobs.status`, and its policy allows only `open` to `filled`. The API
 checks eligibility and applies private response field rules.

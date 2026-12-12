@@ -41,6 +41,7 @@ database/
 │   ├── 20261212141000_create_reports.sql
 │   ├── 20261212142000_create_blocks.sql
 │   ├── 20261212150000_create_certificates.sql
+│   ├── 20261212204000_create_reconciliation.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -71,6 +72,7 @@ database/
 │   ├── ledger_entries_access.test.sql
 │   ├── ledger_append_only.test.sql
 │   ├── ledger_balance.test.sql
+│   ├── reconciliation_access.test.sql
 │   ├── system_role.test.sql
 │   ├── perf/current_api_actor.sql  Manual actor-query plan check
 │   └── core_access_fixture.sql  Shared synthetic policy fixtures

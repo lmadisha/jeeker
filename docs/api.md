@@ -861,7 +861,8 @@ The admin routes require a signed-in account with the relevant admin permission.
 
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
-| `GET /v1/admin/overview` | Active admin | Returns queue counts for the staff overview | FR-23 |
+| `GET /v1/admin/overview` | Active admin | Returns queue counts and the finance payment alert | FR-23, NFR-06 |
+| `GET /v1/admin/reconciliation/latest` | Finance, super admin | Lists differences in the latest daily payment check | NFR-06 |
 | `GET /v1/admin/verifications` | Moderator, super admin | Lists pending ID documents, oldest first | FR-02 |
 | `GET /v1/admin/verifications/{id}/image` | Moderator, super admin | Returns a short-lived signed link to the image | FR-02 |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
@@ -886,7 +887,41 @@ overview repository has not been configured.
 A successful response is `200 OK` with `Cache-Control: no-store` and
 `{ "queues": { "jobsInReview": 0, "openDisputes": 0, "pendingVerifications": 0 } }`, with integer counts for
 jobs in `in_review`, disputes in `open` and ID documents in `pending`. The API reads under the caller's
-existing PostgreSQL row-level policies. The overview returns counts only.
+existing PostgreSQL row-level policies. Staff with `admin.ledger.view` also receive
+`paymentAlerts: { date, differenceCount, status }`. The date is the UTC period's
+start date (`YYYY-MM-DD`). This field is `null` when the configured repository has no run and
+omitted for other staff or when reconciliation storage is unavailable.
+
+### Daily payment reconciliation (NFR-06, #121)
+
+`POST /v1/tasks/reconcile` checks the scheduler identity using
+`Authorization: Bearer <TASKS_SECRET>` and requires `Idempotency-Key`. It compares
+the preceding full UTC day. With both `?from=&to=`, it accepts UTC dates
+(`YYYY-MM-DD`) or ISO timestamps with an explicit offset. The interval includes
+`from` and excludes `to`, and spans at most seven days. A retry uses the same key
+and period. A fresh key recomputes and atomically replaces that period's result.
+
+The check groups ledger holds, refunds and releases against provider charges,
+refunds and payouts by booking reference, operation and currency. It pairs equal
+whole-cent amounts first. `checked` counts matched pairs, mismatched pairs and
+unpaired records once each. The response is `{ status, checked, differences }`.
+`ok` and `differences` return HTTP 200. An incomplete check records `failed` with
+zero counts and returns HTTP 503, which the scheduler can retry with the same key.
+Missing or invalid credentials return `401 unauthenticated`. Missing task
+configuration returns `503 reconciliation_unavailable`. Invalid periods or keys
+return `422 validation_failed`, and a key reused across periods returns
+`409 idempotency_conflict`. A result the API cannot persist returns
+`500 internal_error`. [Scheduler setup](environments.md#scheduled-payment-reconciliation)
+
+`GET /v1/admin/reconciliation/latest` checks `admin.ledger.view` and returns
+`{ run, differences }` with `Cache-Control: no-store`. It selects the check with the
+latest period end, then the latest finish time. `run` contains `date`, `periodFrom`,
+`periodTo`, `status`, `checked` and `differenceCount`. Each difference has
+`id`, `kind` (`missing_in_ledger`, `missing_at_provider` or `amount_mismatch`),
+`reference`, `ledgerCents`, `providerCents` and `currency`. An absent amount is
+`null`. Before the first check, the response is `{ "run": null, "differences": [] }`.
+An invalid session returns `401 unauthenticated`, ineligible or suspended staff
+return `403 forbidden`, and missing storage returns `503 reconciliation_unavailable`.
 
 ### Admin ID verification (FR-02, #66)
 
@@ -1134,7 +1169,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
-| `POST /v1/tasks/reconcile`                   | Scheduler                                                            | Service identity | None                                                                                                                                  |
+| `GET /v1/admin/reconciliation/latest` | Admin | Finance, super admin | `admin.ledger.view` |
+| `POST /v1/tasks/reconcile` | Scheduler | Service identity | `tasks.reconcile` |
 
 A super admin passes every admin check. The payout dispatcher has no HTTP endpoint. Test payouts use a fake destination. Worker payout-account onboarding (#100) saves the provider token, which the dispatcher does not use yet.
 

@@ -65,6 +65,8 @@ import type { ReportRepository } from './reports/report.repository';
 import { createReportRoutes } from './reports/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
 import { fundFromPaymentEvent, isBookingReference } from './payments/funding.service';
+import type { ReconciliationRepository } from './reconciliation/reconciliation.repository';
+import { createLatestReconciliationRoute, createReconcileTask } from './reconciliation/routes';
 
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
@@ -140,6 +142,8 @@ function createPaymentWebhook(
 
 export interface ApiServerOptions {
   paymentProvider?: PaymentProvider;
+  tasksSecret?: string;
+  reconciliation?: ReconciliationRepository;
   systemDb?: SystemDb;
   payouts?: PayoutDispatcher;
   refunds?: RefundDispatcher;
@@ -193,6 +197,8 @@ function createRefundDispatcher(systemDb?: SystemDb, provider?: PaymentProvider)
 
 export function createApiHandler({
   paymentProvider,
+  tasksSecret,
+  reconciliation,
   systemDb,
   payouts = createLiveDispatcher(systemDb, paymentProvider),
   refunds = createRefundDispatcher(systemDb, paymentProvider),
@@ -257,7 +263,9 @@ export function createApiHandler({
   const earningsRoute = createEarningsRoute(service, earnings);
   const paymentRoute = createPaymentRoutes(service, payments);
   const chatRoutes = createChatRoutes(service, chats, storage);
-  const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
+  const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview, reconciliation);
+  const latestReconciliationRoute = createLatestReconciliationRoute(service, reconciliation);
+  const reconcileTask = createReconcileTask(tasksSecret, paymentProvider, reconciliation, now);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
   const adminJobRoute = createAdminJobRoute(service, adminJobs);
   const adminAuditRoute = createAdminAuditRoute(service, adminAudit);
@@ -285,6 +293,13 @@ export function createApiHandler({
       return;
     }
 
+    if (path === '/v1/tasks/reconcile') {
+      void reconcileTask(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not save payment reconciliation.');
+      });
+      return;
+    }
+
     if (path === '/v1/webhooks/payments') {
       void handlePaymentWebhook(request, response).catch(() => {
         // Never log the error object: database errors can echo row values.
@@ -306,6 +321,13 @@ export function createApiHandler({
     if (path === '/v1/admin/overview') {
       void adminOverviewRoute(request, response).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the admin overview.');
+      });
+      return;
+    }
+
+    if (path === '/v1/admin/reconciliation/latest') {
+      void latestReconciliationRoute(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load payment reconciliation.');
       });
       return;
     }

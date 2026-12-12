@@ -13,6 +13,35 @@ export interface AdminOverviewResponse {
     openDisputes: number;
     pendingVerifications: number;
   };
+  paymentAlerts?: ReconciliationAlert | null;
+}
+
+export type ReconciliationStatus = 'ok' | 'differences' | 'failed';
+
+export interface ReconciliationAlert {
+  date: string;
+  differenceCount: number;
+  status: ReconciliationStatus;
+}
+
+export interface ReconciliationRun extends ReconciliationAlert {
+  periodFrom: string;
+  periodTo: string;
+  checked: number;
+}
+
+export interface ReconciliationDifference {
+  id: string;
+  kind: 'missing_in_ledger' | 'missing_at_provider' | 'amount_mismatch';
+  reference: string;
+  ledgerCents: number | null;
+  providerCents: number | null;
+  currency: string;
+}
+
+export interface LatestReconciliationResponse {
+  run: ReconciliationRun | null;
+  differences: ReconciliationDifference[];
 }
 
 /** One pending item in the staff verification queue. A certificate also names its requirement and category. */

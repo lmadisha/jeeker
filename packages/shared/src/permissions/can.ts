@@ -74,11 +74,13 @@ function isFirstPick(user: PermissionUser): boolean {
 }
 
 export function can(
-  user: PermissionUser,
-  permission: Permission,
+  user: PermissionUser | { service: 'scheduler'; authenticated: boolean },
+  permission: Permission | 'tasks.reconcile',
   record?: PermissionRecord,
   access: 'read' | 'write' | 'remove_device' = 'write',
 ): boolean {
+  if ('service' in user) return user.authenticated && permission === 'tasks.reconcile';
+  if (permission === 'tasks.reconcile') return false;
   // Device cleanup stays available during suspension without granting any account reads or writes.
   if (access === 'remove_device') return permission === 'account.manage' && involves(user, record);
   if (permission === 'account.manage' && access === 'read' && user.adminLevel && involves(user, record)) return true;

@@ -1,0 +1,28 @@
+name: Daily payment reconciliation
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+
+permissions: {}
+
+jobs:
+  reconcile:
+    if: vars.RECONCILIATION_API_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the preceding UTC day
+        env:
+          RECONCILIATION_API_URL: ${{ vars.RECONCILIATION_API_URL }}
+          TASKS_SECRET: ${{ secrets.TASKS_SECRET }}
+        run: |
+          : "${TASKS_SECRET:?Configure the scheduler secret}"
+          from=$(date -u -d yesterday +%F)
+          to=$(date -u +%F)
+          curl --silent --show-error --fail --output /dev/null --proto '=https' \
+            --retry 3 --retry-all-errors --max-time 45 \
+            --request POST \
+            --header "Authorization: Bearer ${TASKS_SECRET}" \
+            --header "Idempotency-Key: reconcile-${from}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            "${RECONCILIATION_API_URL%/}/v1/tasks/reconcile?from=${from}&to=${to}"

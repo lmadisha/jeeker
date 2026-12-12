@@ -31,6 +31,8 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | GitHub secret (environment `test`) | `TEST_DATABASE_URL_MIGRATOR` | Full connection URL for `jeeker_migrator`, with `sslmode=require`. Read by dbmate only |
 | Vercel, API project | `DATABASE_URL` | Connection as `jeeker_app` (never the migrator). When set, `index.ts`, `vercel.ts` and `dev.ts` store accounts in PostgreSQL; unset, production has no accounts and `dev.ts` uses the in-memory fake. Sign-in still returns `503` until a provider is chosen (#61) |
 | Vercel, API project | `PAYMENT_WEBHOOK_SECRET` | Reserved until the payment provider is chosen |
+| API and GitHub Actions secret | `TASKS_SECRET` | Matching secret used by the daily reconciliation scheduler and API |
+| GitHub Actions repository variable | `RECONCILIATION_API_URL` | HTTPS origin of the API to reconcile |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.
@@ -66,6 +68,24 @@ deployed TradeSafe adapter and transfer-confirmation webhook are tracked in
 dispatcher leaves live rows pending until #100 provides real destinations.
 Cancellation refunds (#104) follow the same rule: live refunds stay pending
 until `REFUNDS_LIVE=true`, and the 60-second sweep sends them once it is set.
+
+## Scheduled payment reconciliation
+
+`.github/workflows/payment-reconciliation.yml` calls the API at 02:17 UTC
+daily from the default branch once `RECONCILIATION_API_URL` is set. It sends
+explicit UTC bounds for the preceding day and retries with the same
+idempotency key. Each workflow attempt uses a fresh key. It needs a configured
+payment adapter implementing `listTransactions` and an API connected to both
+`DATABASE_URL` and `SYSTEM_DATABASE_URL`. The hosted scheduler can be enabled
+once the provider adapter is deployed. The development API uses an in-memory
+test provider whose records reset when the process restarts.
+[GitHub Actions scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onschedule)
+
+For the local environment template, the optional entry would be
+`# TASKS_SECRET=`. Create the actual value in the API environment or secret
+store and give the scheduler the same value. Check scheduler failures in
+Actions and payment differences under **Payment alerts** in the staff console.
+[Task and result contracts](api.md#daily-payment-reconciliation-nfr-06-121)
 
 ## Local and CI
 

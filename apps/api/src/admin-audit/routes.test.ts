@@ -311,6 +311,7 @@ test('details outside from, to and reason are never returned', async () => {
 
 test('the walk covers every admin write route', () => {
   // A new write route must be added to the walk above, then to this count.
+  // Reconciliation is a scheduler write; the admin reconciliation route is read-only.
   const src = join(dirname(fileURLToPath(import.meta.url)), '..');
   const counts = Object.fromEntries(
     readdirSync(src)

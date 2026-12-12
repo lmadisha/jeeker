@@ -10,10 +10,16 @@ import { InMemoryLedgerRepository } from './ledger/ledger.repository.fake';
 
 import { createApiServer } from './server';
 
-vi.mock('./ledger/ledger.repository.postgres', async () => ({
-  PostgresLedgerRepository: (await import('./ledger/ledger.repository.fake'))
-    .InMemoryLedgerRepository,
-}));
+vi.mock('./ledger/ledger.repository.postgres', async () => {
+  const { InMemoryLedgerRepository: FakeLedger } = await import('./ledger/ledger.repository.fake');
+  return {
+    PostgresLedgerRepository: class extends FakeLedger {
+      constructor() {
+        super();
+      }
+    },
+  };
+});
 
 test('GET /health returns a JSON liveness response', async () => {
   const server = createApiServer().listen(0, '127.0.0.1');

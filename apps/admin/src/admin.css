@@ -123,6 +123,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+.console-queue .console-queue-note {
+  font: inherit;
+  color: var(--secondary);
+}
+
+.console-queue dd[role='alert'] {
+  color: var(--error);
+}
+
+.console-reconciliation {
+  overflow-wrap: anywhere;
+}
+
 .console-list {
   display: grid;
   gap: var(--gap);

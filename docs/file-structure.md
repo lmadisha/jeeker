@@ -345,6 +345,12 @@ apps/api/
 │   │   └── overview.repository.integration.test.ts
 │   ├── admin-jobs/              Staff jobs-in-review queue and decision (routes, job-review.repository*.ts, tests)
 │   ├── admin-audit/             Super admin audit log, staff list and admin levels (routes, audit.repository*.ts, tests)
+│   ├── reconciliation/          Daily scheduler task and latest-result read
+│   │   ├── routes.ts / routes.test.ts
+│   │   ├── compare.ts / compare.test.ts
+│   │   ├── reconciliation.repository.ts
+│   │   ├── reconciliation.repository.fake.ts
+│   │   └── reconciliation.repository.postgres.ts / reconciliation.integration.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
@@ -386,6 +392,10 @@ apps/api/
 └── tests/                       Mirrors src/: routes/, services/
 ```
 
+`apps/web/src/AdminReconciliation.test.tsx` exercises the staff console's
+payment alert in a browser component test. `.github/workflows/payment-reconciliation.yml`
+invokes the daily task once configured.
+
 ## apps/admin
 
 ```
@@ -395,6 +405,7 @@ apps/admin/
     ├── main.tsx                 Mounts the console and sets the theme tokens
     ├── AdminApp.tsx             A-01 staff sign-in and A-02 overview
     ├── AdminApp.test.tsx        Staff access, session and queue states
+    ├── Reconciliation.tsx       A-02 payment alert details
     └── admin.css                Shared console layout and controls
 ```
 
@@ -448,6 +459,7 @@ database/                        See docs/database-structure.md
 │   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
 │   ├── 20261212141000_create_reports.sql  Report targets, open uniqueness and access
 │   ├── 20261212142000_create_blocks.sql  Block pairs, ownership and interaction lookup
+│   ├── 20261212204000_create_reconciliation.sql  Daily check results and finance policies
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 │   └── dev/03_category_requirements.sql  Event setup certificate requirement
@@ -463,6 +475,7 @@ database/                        See docs/database-structure.md
 │   ├── reports_access.test.sql   Reporter and admin visibility, insert rules and grants
 │   ├── blocks_access.test.sql   Block ownership, grants and pair lookup
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
+│   ├── reconciliation_access.test.sql  Reconciliation read and system write policies
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql
 
