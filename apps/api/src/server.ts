@@ -9,6 +9,8 @@ import { FakePushAdapter } from './adapters/push.fake';
 import type { DeviceRepository } from './devices/device.repository';
 import { createDeviceRoutes } from './devices/routes';
 import type { StorageAdapter } from './adapters/storage';
+import type { AdminOverviewRepository } from './admin-overview/overview.repository';
+import { createAdminOverviewRoute } from './admin-overview/routes';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
@@ -136,6 +138,7 @@ export interface ApiServerOptions {
   bookings?: BookingRepository;
   chats?: ChatRepository;
   notifications?: NotificationRepository;
+  adminOverview?: AdminOverviewRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
@@ -177,6 +180,7 @@ export function createApiHandler({
   bookings,
   chats,
   notifications,
+  adminOverview,
   allowedOrigin,
   appReturnUrl,
   now,
@@ -206,6 +210,7 @@ export function createApiHandler({
     cancellations: new CancellationService(cancellations, { refunds, payouts }, now),
   });
   const chatRoutes = createChatRoutes(service, chats, storage);
+  const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
     paymentProvider, systemDb, devices && createNoticePush(devices, push),
@@ -244,6 +249,13 @@ export function createApiHandler({
     if (path === '/v1/auth/pin' || path === '/v1/auth/session') {
       void authRoutes(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not sign in.');
+      });
+      return;
+    }
+
+    if (path === '/v1/admin/overview') {
+      void adminOverviewRoute(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the admin overview.');
       });
       return;
     }

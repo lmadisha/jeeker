@@ -5,6 +5,13 @@ export interface Money {
   readonly currency: string;
 }
 
+export interface AdminOverviewResponse {
+  queues: {
+    jobsInReview: number;
+    openDisputes: number;
+  };
+}
+
 export type { Database } from './types/database.types';
 
 export * from './constants';

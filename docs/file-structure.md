@@ -296,6 +296,12 @@ apps/api/
 │   │   ├── device.repository.postgres.ts
 │   │   ├── device.repository.integration.test.ts
 │   │   └── devices.test.ts
+│   ├── admin-overview/          Staff overview counts
+│   │   ├── routes.ts / admin.test.ts
+│   │   ├── overview.repository.ts
+│   │   ├── overview.repository.fake.ts
+│   │   ├── overview.repository.postgres.ts
+│   │   └── overview.repository.integration.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
@@ -343,9 +349,10 @@ apps/api/
 apps/admin/
 ├── package.json
 └── src/
-    ├── pages/                   A-01 to A-09, one file each
-    ├── components/
-    └── lib/                     apiClient.ts, session.ts
+    ├── main.tsx                 Mounts the console and sets the theme tokens
+    ├── AdminApp.tsx             A-01 staff sign-in and A-02 overview
+    ├── AdminApp.test.tsx        Staff access, session and queue states
+    └── admin.css                Shared console layout and controls
 ```
 
 ## packages

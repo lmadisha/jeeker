@@ -111,6 +111,16 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |
 | A-09 | Audit log      | Every admin action and money movement, in order                                                  | NFR-08        |
 
+A-01 uses the same phone and one-time PIN endpoints as S-02 and S-03.
+The console checks staff access after sign-in and on reload, keeps the approved
+session in the browser tab, and clears it on sign-out. Non-admin and suspended
+accounts see “This console is for Jeeker staff only” on A-01.
+
+A-02 shows the admin’s first name and level, and a tile each for Jobs in review
+and Open disputes. It shows zero counts for empty queues, and Retry after a
+connection or server error. The daily payment check alert and other queue
+screens follow in separate issues.
+
 ## Where web and mobile differ
 
 The features are the same. These are the places where the way of doing it changes, so each needs its own design.

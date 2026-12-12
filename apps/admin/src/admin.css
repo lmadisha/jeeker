@@ -1,0 +1,124 @@
+.console {
+  margin-inline: auto;
+  max-width: var(--content-max);
+  padding-inline: var(--screen-margin);
+}
+
+.console-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-height: var(--control);
+  padding-block: var(--gap);
+  border-bottom: 1px solid var(--border);
+}
+
+.console-header strong {
+  font-size: var(--title-small);
+}
+
+.console-overview,
+.console-signin {
+  margin-block: var(--section-gap);
+}
+
+.console-signin {
+  max-width: var(--sign-in-max);
+  margin-inline: auto;
+}
+
+.console-panel {
+  padding: var(--panel-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.console h1 {
+  margin: 0;
+  font-family: var(--heading-font);
+  font-size: var(--title);
+  line-height: var(--title-line);
+}
+
+.console p {
+  margin-block: var(--gap);
+  color: var(--secondary);
+}
+
+.console form,
+.console label {
+  display: grid;
+  gap: var(--gap);
+}
+
+.console label,
+.console dt {
+  font-weight: var(--label-weight);
+}
+
+.console input,
+.console button {
+  box-sizing: border-box;
+  min-height: var(--control);
+  border: 1px solid var(--boundary);
+  border-radius: var(--radius);
+  padding-inline: var(--gap);
+  color: var(--text);
+  background: var(--canvas);
+  font: inherit;
+}
+
+.console input {
+  min-width: 0;
+}
+
+.console button {
+  font-weight: var(--label-weight);
+  cursor: pointer;
+}
+
+.console button:disabled {
+  color: var(--secondary);
+  background: var(--surface);
+  cursor: default;
+}
+
+.console .console-primary:enabled {
+  color: var(--on-action);
+  border-color: var(--action);
+  background: var(--action);
+}
+
+.console .console-primary:enabled:hover {
+  background: var(--action-hover);
+}
+
+.console :is(input, button):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.console p[role='alert'] {
+  color: var(--error);
+}
+
+.console-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+
+.console-queues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--sign-in-max)), 1fr));
+  gap: var(--gap);
+  margin-block: var(--panel-padding);
+}
+
+.console-queue dd {
+  margin: var(--gap) 0 0;
+  font: var(--count-weight) var(--count-size) / var(--count-line) var(--heading-font);
+  font-variant-numeric: tabular-nums;
+}

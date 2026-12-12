@@ -126,9 +126,10 @@ recreates the local Compose database, applies migrations and runs the same
 seed command.
 
 The reference category names are local placeholders pending issue #59. The dev
-fixtures include a synthetic client, worker, offering, open job, pending
-application and unpaid booking. The policy tests use their own rolled-back
-fixtures and can also run on a seeded database.
+fixtures include a synthetic client, worker, super admin, offering, open job,
+pending application and unpaid booking. The demo staff number is
+`+27000000003` (`0000000003` as a South African local number). The policy
+tests use their own rolled-back fixtures and can also run on a seeded database.
 
 Run `pnpm gen:types` with the same connection and `psql` after applying
 migrations. It reads the live `public` schema and generates row and enum types,

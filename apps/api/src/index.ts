@@ -1,5 +1,6 @@
 import { createDb, createSystemDb } from './db';
 import { createNoticePush } from './notifications/notification.repository';
+import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
@@ -32,6 +33,7 @@ createApiServer({
   storage: configuredStorage(),
   push,
   devices,
+  adminOverview: db && new PostgresAdminOverviewRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
