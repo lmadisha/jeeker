@@ -74,6 +74,7 @@ const booking: Booking = {
   marked_done_at: null,
   auto_release_at: null,
   proof_photos: [],
+  review: { mine: null, theirs: null, window_ends_at: null },
   job: { title: 'Set up chairs', starts_at: '2026-12-10T10:00:00Z', area: null, address: null },
   other_party: { id: 'worker-id', first_name: 'Lebo' },
 };

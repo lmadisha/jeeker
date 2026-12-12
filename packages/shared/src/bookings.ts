@@ -38,6 +38,19 @@ export interface BookingContact {
   phone: string;
 }
 
+export interface BookingReview {
+  id: string;
+  stars: number;
+  comment: string | null;
+  visible: boolean;
+  created_at: string;
+}
+
+export interface BookingReviewInput {
+  stars: number;
+  comment?: string;
+}
+
 export type Booking = BookingListItem & {
   job_id: string;
   original_starts_at?: string;
@@ -47,6 +60,7 @@ export type Booking = BookingListItem & {
   marked_done_at: string | null;
   auto_release_at: string | null;
   proof_photos: BookingProofPhoto[];
+  review: { mine: BookingReview | null; theirs: BookingReview | null; window_ends_at: string | null };
   payout_status?: 'pending' | 'sent' | 'failed';
   job: BookingListItem['job'] & { area: JobDetail['area']; address: string | null };
   other_party: BookingListItem['other_party'] & { id: string };
@@ -75,7 +89,7 @@ export type CheckoutReturnTo = 'app' | 'web';
 
 /** The 201 body of POST /v1/applications/{id}/hire. */
 export interface HireApplicationResponse extends BookingCheckoutResponse {
-  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos' | 'contact'> & {
+  booking: Omit<Booking, 'role' | 'job' | 'other_party' | 'fee_cents' | 'total_cents' | 'marked_done_at' | 'auto_release_at' | 'proof_photos' | 'contact' | 'review'> & {
     fee_cents: number;
     total_cents: number;
     status: 'awaiting_payment'; expires_at: string; funded_at: null;
@@ -102,6 +116,14 @@ export type HirePreview = Pick<JobDetail, 'price_cents' | 'currency'> &
 export function paymentWindowClosed(booking: Pick<Booking, 'status' | 'expires_at' | 'funded_at'>, now: number) {
   return (booking.status === 'awaiting_payment' || booking.status === 'cancelled')
     && booking.funded_at === null && booking.expires_at !== null && Date.parse(booking.expires_at) <= now;
+}
+
+export function bookingReviewState(booking: Pick<Booking, 'status' | 'review'>, now: number) {
+  if (booking.status !== 'completed' || !booking.review) return 'unavailable';
+  if (booking.review.mine?.visible) return 'published';
+  const deadline = booking.review.window_ends_at;
+  if (deadline === null || Date.parse(deadline) <= now) return 'closed';
+  return booking.review.mine ? 'pending' : 'open';
 }
 
 export function paymentWaitState(status: BookingStatus, timedOut: boolean) {

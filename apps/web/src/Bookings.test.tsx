@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
-import { ApiError, confirmBooking, getBooking, getCancellationQuote, getMe, listBookings, markDone, resumeCheckout, uploadProofPhoto } from '@jeeker/api-client';
+import { ApiError, confirmBooking, getBooking, getCancellationQuote, getMe, listBookings, markDone, resumeCheckout, submitBookingReview, uploadProofPhoto } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { BookingDetailPage, MyBookingsPage } from './Bookings';
+import { BookingDetailPage, BookingReviewPage, MyBookingsPage } from './Bookings';
 import CancellationQuotePage from '../app/bookings/[id]/cancel/page';
 
 vi.mock('@jeeker/api-client', async (load) => {
@@ -22,6 +22,7 @@ vi.mock('@jeeker/api-client', async (load) => {
     resumeCheckout: vi.fn(),
     markDone: vi.fn(),
     uploadProofPhoto: vi.fn(),
+    submitBookingReview: vi.fn(),
   };
 });
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'booking-id' }) }));
@@ -42,6 +43,7 @@ const booking: Booking = {
   marked_done_at: null,
   auto_release_at: null,
   proof_photos: [],
+  review: { mine: null, theirs: null, window_ends_at: null },
   job: { title: 'Set up chairs', starts_at: '2026-12-10T10:00:00Z', area: 'Cape Town', address: null },
   other_party: { id: 'worker-id', first_name: 'Lebo' },
 };
@@ -366,5 +368,60 @@ test.each([
     } else {
       expect(container.querySelector('button')).toBeNull();
     }
+  });
+});
+
+const reviewable: Booking = {
+  ...booking, status: 'completed',
+  review: { mine: null, theirs: null, window_ends_at: '2099-01-01T12:00:00Z' },
+};
+
+test('S-11 links to S-14 only while an unsubmitted review can be sent', async () => {
+  vi.mocked(getBooking).mockResolvedValue(reviewable);
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.querySelector('a[href="/bookings/booking-id/review"]')?.textContent).toBe('Leave a review');
+  });
+  vi.mocked(getBooking).mockResolvedValue({ ...reviewable, review: { ...reviewable.review!, window_ends_at: '2000-01-01T00:00:00Z' } });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.querySelector('a[href$="/review"]')).toBeNull();
+    expect(container.textContent).toContain('The review window has closed.');
+  });
+  const received = { id: 'theirs', stars: 4, comment: 'Clear instructions', visible: true, created_at: '2000-01-01T00:00:00Z' };
+  vi.mocked(getBooking).mockResolvedValue({
+    ...reviewable, review: { mine: null, theirs: received, window_ends_at: '2000-01-01T00:00:00Z' },
+  });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.querySelector('a[href="/bookings/booking-id/review"]')?.textContent).toBe('View reviews');
+  });
+});
+
+test('S-14 picks a rating and retries offline without losing the selection or key', async () => {
+  vi.mocked(getBooking).mockResolvedValue(reviewable);
+  vi.mocked(submitBookingReview)
+    .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
+    .mockResolvedValue({ id: 'review', stars: 5, comment: null, visible: false, created_at: '2098-12-31T12:00:00Z' });
+  await render(<BookingReviewPage />, async (container) => {
+    const group = container.querySelector('[role="radiogroup"]')!;
+    expect(group.querySelectorAll('input[type="radio"]')).toHaveLength(5);
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    await act(async () => group.querySelector<HTMLInputElement>('input[value="5"]')!.click());
+    await choose(container, 'Submit review');
+    expect(container.textContent).toContain(en.errors.network_error);
+    await choose(container, 'Submit review');
+    expect(vi.mocked(submitBookingReview).mock.calls[0]?.slice(1)).toEqual(vi.mocked(submitBookingReview).mock.calls[1]?.slice(1));
+    expect(container.textContent).toContain('Thanks. Your review appears when Lebo reviews you');
+    expect(container.querySelector('form')).toBeNull();
+  });
+});
+
+test('S-14 displays the two published reviews', async () => {
+  const mine = { id: 'mine', stars: 5, comment: 'Good work', visible: true, created_at: '2098-12-31T12:00:00Z' };
+  vi.mocked(getBooking).mockResolvedValue({
+    ...reviewable, review: { ...reviewable.review!, mine, theirs: { ...mine, id: 'theirs', stars: 4, comment: 'Clear instructions' } },
+  });
+  await render(<BookingReviewPage />, (container) => {
+    expect(container.textContent).toContain('Good work');
+    expect(container.textContent).toContain('Clear instructions');
+    expect(container.querySelector('form')).toBeNull();
   });
 });

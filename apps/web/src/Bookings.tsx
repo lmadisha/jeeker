@@ -4,7 +4,7 @@ import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, ne
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingPaymentTime, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
-  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney, paymentWindowClosed,
+  AUTO_RELEASE_HOURS, bookingGroup, bookingReviewState, formatJobStart, formatMoney, paymentWindowClosed,
   PAYOUT_SWEEP_SECONDS, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { BookingReview } from './BookingReview';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
@@ -217,6 +218,7 @@ function BookingDetail({ booking, token, onChange }: {
       onDone={(updated) => { setCompleting(false); onChange(updated); }} />;
   }
 
+  const reviewState = bookingReviewState(booking, Date.now());
   const { job, other_party, contact, currency, role, status } = booking;
   const paid = role === 'worker' && booking.payout_status === 'sent';
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
@@ -258,6 +260,12 @@ function BookingDetail({ booking, token, onChange }: {
         </>
       )}
       <ProofPhotos photos={booking.proof_photos} />
+      {(reviewState === 'open' || booking.review?.mine || booking.review?.theirs?.visible) && (
+        <Link className="jk-btn" href={`/bookings/${booking.id}/review`} style={{
+          ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
+        }}>{reviewState === 'open' ? en.bookingReview.title : en.bookingReview.view}</Link>
+      )}
+      {reviewState === 'closed' && <Body>{booking.review?.mine ? en.bookingReview.closedPrivate : en.bookingReview.closed}</Body>}
       {booking.payout_status === 'pending' && <Body>{t.payoutPending}</Body>}
       {booking.payout_status === 'failed' && <Body>{t.payoutFailed}</Body>}
       {role === 'client' && status === 'marked_done' && (confirming
@@ -369,7 +377,9 @@ function choiceStyle(selected: boolean) {
 
 type Result = { booking: Booking } | { bookings: BookingListItem[]; availableRoles: BookingRole[] } | { error: string };
 
-function BookingRead({ token, id }: { token: string | null | undefined; id?: string }) {
+function BookingRead({ token, id, reviewing = false }: {
+  token: string | null | undefined; id?: string; reviewing?: boolean;
+}) {
   const [result, setResult] = useState<Result>();
   const [attempt, setAttempt] = useState(0);
 
@@ -392,10 +402,20 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
   }, [id, token, attempt]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
+  const reviewDeadline = displayed?.status === 'completed' ? displayed.review?.window_ends_at : null;
+  const [, updateReviewTime] = useState(0);
+  useEffect(() => {
+    if (!reviewDeadline || Date.parse(reviewDeadline) <= Date.now()) return;
+    return watchPaymentWindow(reviewDeadline, () => updateReviewTime((tick) => tick + 1));
+  }, [reviewDeadline]);
+
+  // Poll until my review is published, including after the deadline while the hourly sweep catches up.
+  const refreshReview = reviewing && !!displayed?.review?.mine && !displayed.review.mine.visible
+    && !displayed.review.theirs;
   const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending'
     || displayed?.status === 'awaiting_payment';
   useEffect(() => {
-    if (!id || !token || !refreshPayout) return;
+    if (!id || !token || (!refreshPayout && !refreshReview)) return;
     let active = true;
     const timer = setInterval(() => {
       void getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id).then((booking) => {
@@ -403,11 +423,12 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
         setResult((current) => current && 'booking' in current && (
           current.booking.status === 'marked_done' || current.booking.payout_status === 'pending'
           || current.booking.status === 'awaiting_payment'
+          || (refreshReview && booking.review?.mine && !current.booking.review?.theirs)
         ) ? { booking } : current);
       }).catch(() => {});
     }, PAYOUT_SWEEP_SECONDS * 1000);
     return () => { active = false; clearInterval(timer); };
-  }, [id, token, refreshPayout]);
+  }, [id, token, refreshPayout, refreshReview]);
 
   const error = token === null ? 'unauthenticated' : result && 'error' in result ? result.error : undefined;
   const retry = error && !['unauthenticated', 'permission_denied', 'not_found'].includes(error);
@@ -415,20 +436,23 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
   return (
     <Screen>
       {id !== undefined && (
-        <Link className="jk-btn" href="/bookings" style={{
+        <Link className="jk-btn" href={reviewing ? `/bookings/${id}` : "/bookings"} style={{
           ...text(type.button), alignSelf: 'flex-start', display: 'grid', alignItems: 'center',
           minHeight: size.touchMin, color: c('link'),
-        }}>{t.title}</Link>
+        }}>{reviewing ? t.backToBooking : t.title}</Link>
       )}
       {error || !result ? (
         <>
-          <Title>{id === undefined ? t.title : t.detail}</Title>
+          <Title>{reviewing ? en.bookingReview.title : id === undefined ? t.title : t.detail}</Title>
           {error
             ? <ErrorText>{error === 'not_found' ? t.missing : errorText(error)}</ErrorText>
             : <div role="status"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></div>}
           {retry && <Button label={t.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
         </>
-      ) : 'booking' in result && token ? <BookingDetail booking={result.booking} token={token} onChange={(booking) => setResult({ booking })} />
+      ) : 'booking' in result && token ? (reviewing
+          ? <BookingReview booking={result.booking} token={token} onChange={(booking) => setResult({ booking })}
+              onRefresh={() => setAttempt((current) => current + 1)} />
+          : <BookingDetail booking={result.booking} token={token} onChange={(booking) => setResult({ booking })} />)
         : 'bookings' in result && <BookingList bookings={result.bookings} availableRoles={result.availableRoles} />}
     </Screen>
   );
@@ -443,4 +467,10 @@ export function BookingDetailPage() {
   const { token } = useSession();
   const { id } = useParams<{ id: string }>();
   return <BookingRead key={`${id}:${token}`} id={id} token={token} />;
+}
+
+export function BookingReviewPage() {
+  const { token } = useSession();
+  const { id } = useParams<{ id: string }>();
+  return <BookingRead key={`${id}:${token}`} id={id} token={token} reviewing />;
 }

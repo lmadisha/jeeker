@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo } from '@jeeker/shared';
+import { APP_MATRIX, can, PROFILE_PHOTO_MAX_BYTES, REVIEW_COMMENT_MAX_CHARS, type BookingDetailResponse, type BookingListResponse, type CheckoutReturnTo } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
@@ -9,7 +9,7 @@ import { sendError, sendJson } from '../http';
 import { readImage } from '../image-upload';
 import { isJobId } from '../jobs/job.input';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
-import type { CompletionError } from './booking.repository';
+import type { CompletionError, ReviewResult } from './booking.repository';
 import type { BookingService } from './booking.service';
 
 type HireResult = Awaited<ReturnType<BookingService['hire']>>;
@@ -75,6 +75,7 @@ export function createBookingRoutes({
   const confirmReplay = createMutationReplay<Awaited<ReturnType<BookingService['confirm']>>>(
     (result) => typeof result !== 'string',
   );
+  const reviewReplay = createMutationReplay<ReviewResult>((result) => typeof result !== 'string');
   const upload = createMutationReplay<Awaited<ReturnType<BookingService['uploadProofPhoto']>>>(
     (result) => typeof result !== 'string',
   );
@@ -171,10 +172,43 @@ export function createBookingRoutes({
       }, { body: fingerprint, requireKey: true });
   }
 
+  async function submitReview(request: IncomingMessage, response: ServerResponse, rawId: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    const denied = () => sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+      permission: 'reviews.create', level_required: 2,
+    });
+    const allowed = can(me, 'reviews.create', { partyIds: [me.id] });
+    if (!isJobId(rawId)) return missingBooking(response);
+    if (!bookings.readable) return allowed ? unavailable(response) : denied();
+    const id = rawId.toLowerCase();
+
+    const record = await bookings.find(me.id, id);
+    if (!record || ![record.clientId, record.workerId].includes(me.id)) return missingBooking(response);
+    if (!allowed) return denied();
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+
+    return reviewReplay(request, response, me.id, `bookings.review:${id}`, (body) => {
+      const { stars, comment } = (body ?? {}) as { stars?: unknown; comment?: unknown };
+      if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 1 || stars > 5)
+        return { field: 'stars' };
+      if (comment !== undefined && (typeof comment !== 'string' || [...comment].length > REVIEW_COMMENT_MAX_CHARS || comment.includes('\0')))
+        return { field: 'comment' };
+      return { run: () => bookings.submitReview(me.id, id, stars, comment?.trim() || null) };
+    }, (result) => {
+      if (result === 'not_found') return missingBooking(response);
+      if (result === 'permission_denied') return denied();
+      if (result === 'not_reviewable') return sendError(response, 409, result, 'This booking is not open for reviews.');
+      if (result === 'already_reviewed') return sendError(response, 409, result, 'You already reviewed this booking.');
+      sendJson(response, 201, { review: result });
+    }, { requireKey: true });
+  }
+
   async function find(request: IncomingMessage, response: ServerResponse, id: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!isJobId(id)) return missingBooking(response);
+    const allowed = can(me, 'bookings.view', { partyIds: [me.id] }, 'read');
     const pending = bookings.find(me.id, id.toLowerCase());
     if (!pending) return unavailable(response);
 
@@ -182,10 +216,9 @@ export function createBookingRoutes({
     if (!record) return missingBooking(response);
     const { clientId, workerId } = record;
     const partyIds = [clientId, workerId];
-    // can() needs the record's parties, so it runs after the RLS-scoped read.
     // RLS can allow staff to read bookings. This route only serves the parties.
     if (!partyIds.includes(me.id)) return missingBooking(response);
-    if (!can(me, 'bookings.view', { ownerId: clientId, partyIds }, 'read'))
+    if (!allowed)
       return viewDenied(response);
     sendJson(response, 200, { booking: await bookings.withProofPhotos(record) } satisfies BookingDetailResponse);
   }
@@ -291,5 +324,5 @@ export function createBookingRoutes({
     );
   }
 
-  return { cancellationQuote, checkout, confirm, find, hire, list, markDone, proofPhoto };
+  return { cancellationQuote, checkout, confirm, find, hire, list, markDone, proofPhoto, submitReview };
 }
