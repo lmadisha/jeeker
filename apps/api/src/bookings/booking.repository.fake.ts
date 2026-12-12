@@ -8,6 +8,7 @@ import {
   unpaidBooking,
   type BookingRecord,
   type BookingRepository,
+  type CancellationRecord,
   type CompletionError,
   type HireApplication,
   type HireResult,
@@ -20,6 +21,7 @@ import type { InMemoryNotificationRepository } from '../notifications/notificati
 interface StoredBooking {
   booking: Omit<HireApplicationResponse['booking'], 'status' | 'expires_at' | 'funded_at'> &
     Pick<Booking, 'status' | 'expires_at' | 'funded_at'>;
+  originalStartsAt: string;
   reviewWindowEndsAt?: string;
   applicationId: string;
   clientId: string;
@@ -65,6 +67,7 @@ export class InMemoryBookingRepository implements BookingRepository {
       photos: [...(this.photos.get(id) ?? [])],
       booking: {
         ...fields,
+        original_starts_at: record.row.originalStartsAt,
         application_id: application.applicationId,
         marked_done_at: null,
         auto_release_at: null,
@@ -79,6 +82,17 @@ export class InMemoryBookingRepository implements BookingRepository {
         ...bookingPrivateDetails(booking, job, first_name, phone),
         other_party: { id: role === 'client' ? workerId : clientId, first_name },
       },
+    };
+  }
+
+  async findCancellation(userId: string, id: string): Promise<CancellationRecord | null> {
+    const row = this.bookings.get(id);
+    if (!row || (row.clientId !== userId && row.workerId !== userId)) return null;
+    const { booking, clientId, workerId, originalStartsAt } = row;
+    return {
+      clientId, workerId, status: booking.status, startsAt: Date.parse(originalStartsAt),
+      fundedAt: booking.funded_at === null ? null : Date.parse(booking.funded_at),
+      priceCents: booking.price_cents, feeCents: booking.fee_cents, currency: booking.currency,
     };
   }
 
@@ -165,6 +179,7 @@ export class InMemoryBookingRepository implements BookingRepository {
     const booking = unpaidBooking(randomUUID(), jobId, priceCents, feeCents(priceCents), currency, expiresAt);
     this.bookings.set(booking.id, {
       booking,
+      originalStartsAt: new Date(application.startsAt).toISOString(),
       applicationId,
       clientId,
       workerId: application.workerId,

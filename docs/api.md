@@ -492,6 +492,7 @@ remain visible to the client and are omitted from worker booking reads and lists
 | --- | --- |
 | `role` | `client` or `worker`, the caller's side of this booking |
 | `application_id` | Booking application ID, used to open its chat thread |
+| `original_starts_at` | Original start in ISO 8601, used for cancellation eligibility. |
 | `review` | `{ mine, theirs, window_ends_at }`. Either review can be null. `theirs` contains only a published review. `window_ends_at` is an ISO timestamp or null. |
 | `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
@@ -607,24 +608,41 @@ signed event to the webhook. **Pay** is refused at and after the checkout deadli
 **Decline** leaves the booking awaiting payment
 until the unpaid-expiry sweep cancels it.
 
-**Cancellation quote for the same booking, 20 hours before the start.** The client gets back 75% of what they paid.
+### Cancellation quote
+
+`GET /v1/bookings/{id}/cancellation-quote` requires sign-in and
+`bookings.cancel` at level 2. The server derives the cancelling side from the
+stored parties and returns a read-only quote with `Cache-Control: no-store`.
+The quote is available while the booking is funded and the server time is
+strictly before `original_starts_at`. See the [cancellation policy](cancellation-policy.md).
+
+For a client cancelling outside the grace period and 20 hours before the
+original start, with a R1,000 job and a R150 fee, the response is `200 OK`:
 
 ```json
-GET /v1/bookings/e41a.../cancellation-quote
-
-200 OK
 {
-  "cancelled_by": "client",
-  "hours_left": 20,
-  "rule": "between_24h_and_2h",
-  "refund_cents": 86250,
-  "worker_receives_cents": 25000,
-  "platform_keeps_cents": 3750,
-  "currency": "ZAR"
+  "quote": {
+    "band": "partial",
+    "refund_cents": 86250,
+    "worker_cents": 25000,
+    "platform_cents": 3750,
+    "currency": "ZAR",
+    "quoted_at": "2026-12-12T10:00:00.000Z"
+  }
 }
 ```
 
-The three amounts add up to the R1,150 paid: R862.50 back to the client, R250 to the worker and R37.50 to Jeeker.
+`band` is `worker`, `grace`, `full`, `partial` or `late`. The three amounts
+sum to the amount paid. `quoted_at` is the UTC server timestamp used in the
+calculation.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | A valid session is required |
+| 403 | `permission_denied` | The booking party lacks `bookings.cancel` |
+| 404 | `not_found` | The ID is malformed, the booking is missing, or the caller is not a party |
+| 409 | `not_cancellable` | The booking is unfunded, is no longer funded, or has reached its original start |
+| 503 | `bookings_unavailable`, `users_unavailable` | Booking or account storage is unconfigured |
 
 ## Chat (FR-21)
 

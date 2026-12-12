@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, resumeCheckout, submitBookingReview, uploadProofPhoto } from '@jeeker/api-client';
+import { ApiError, confirmBooking, getBooking, getCancellationQuote, getMe, listBookings, markDone, resumeCheckout, submitBookingReview, uploadProofPhoto } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { Booking, MeResponse } from '@jeeker/shared';
 import { act, type ReactNode } from 'react';
@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { BookingDetailPage, BookingReviewPage, MyBookingsPage } from './Bookings';
+import CancellationQuotePage from '../app/bookings/[id]/cancel/page';
 
 vi.mock('@jeeker/api-client', async (load) => {
   const actual = await load<typeof import('@jeeker/api-client')>();
@@ -15,6 +16,7 @@ vi.mock('@jeeker/api-client', async (load) => {
     ...actual,
     confirmBooking: vi.fn(),
     getBooking: vi.fn(),
+    getCancellationQuote: vi.fn(),
     getMe: vi.fn(),
     listBookings: vi.fn(),
     resumeCheckout: vi.fn(),
@@ -302,6 +304,71 @@ test('S-11 refreshes at the local deadline instead of showing a paid booking as 
   } finally {
     vi.useRealTimers();
   }
+});
+
+test.each([
+  ['funded', 60_000, true],
+  ['funded', -60_000, false],
+  ['awaiting_payment', 60_000, false],
+] as const)('S-11 uses the original start for the quote link (%s, %i ms)', async (status, remaining, visible) => {
+  vi.mocked(getBooking).mockResolvedValue({
+    ...booking, status, original_starts_at: new Date(Date.now() + remaining).toISOString(),
+    job: { ...booking.job, starts_at: new Date(Date.now() - remaining).toISOString() },
+  });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.querySelector('a[href="/bookings/booking-id/cancel"]')?.textContent === 'Cancel booking').toBe(visible);
+  });
+});
+
+const quote = {
+  band: 'partial' as const, refund_cents: 86250, worker_cents: 25000, platform_cents: 3750,
+  currency: 'ZAR' as const, quoted_at: '2026-12-12T10:00:00Z',
+};
+
+test('S-12 loads a quote and shows the policy and all three amounts without a confirm button', async () => {
+  let finish!: (value: typeof quote) => void;
+  vi.mocked(getCancellationQuote).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  await render(<CancellationQuotePage />, async (container) => {
+    expect(container.textContent).toContain('Loading cancellation quote');
+    await act(async () => finish(quote));
+    expect(container.textContent).toContain('75%');
+    const rows = [...container.querySelectorAll('dl > div')].map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringMatching(/You get back.*862\.50/),
+      expect.stringMatching(/The worker receives.*250\.00/),
+      expect.stringMatching(/Jeeker keeps.*37\.50/),
+    ]);
+    expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('a[href="/bookings/booking-id"]')).not.toBeNull();
+  });
+});
+
+test('S-12 explains the amounts from the worker’s perspective', async () => {
+  vi.mocked(getCancellationQuote).mockResolvedValue({
+    ...quote, band: 'worker', refund_cents: 115000, worker_cents: 0, platform_cents: 0,
+  });
+  await render(<CancellationQuotePage />, (container) => {
+    expect(container.textContent).toContain('You receive');
+    expect(container.textContent).toContain('The client gets back');
+  });
+});
+
+test.each([
+  [0, 'network_error', 'offline', true],
+  [500, 'internal_error', 'Could not load the cancellation quote', true],
+  [404, 'not_found', 'This booking is unavailable', false],
+  [409, 'not_cancellable', 'This booking can no longer be cancelled', false],
+] as const)('S-12 handles %s %s', async (status, code, message, retry) => {
+  vi.mocked(getCancellationQuote).mockRejectedValueOnce(new ApiError(status, code, 'Server message')).mockResolvedValue(quote);
+  await render(<CancellationQuotePage />, async (container) => {
+    expect(container.textContent).toContain(message);
+    if (retry) {
+      await choose(container, 'Try again');
+      expect(container.textContent).toContain('862.50');
+    } else {
+      expect(container.querySelector('button')).toBeNull();
+    }
+  });
 });
 
 const reviewable: Booking = {

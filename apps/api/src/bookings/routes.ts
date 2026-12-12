@@ -223,6 +223,27 @@ export function createBookingRoutes({
     sendJson(response, 200, { booking: await bookings.withProofPhotos(record) } satisfies BookingDetailResponse);
   }
 
+  async function cancellationQuote(request: IncomingMessage, response: ServerResponse, id: string) {
+    const me = await signedIn(request, response, { service: accounts });
+    if (!me) return;
+    if (!isJobId(id)) return missingBooking(response);
+    const pending = bookings.findCancellation(me.id, id.toLowerCase());
+    if (!pending) return unavailable(response);
+    const record = await pending;
+    if (!record) return missingBooking(response);
+    const partyIds = [record.clientId, record.workerId];
+    if (!partyIds.includes(me.id)) return missingBooking(response);
+    if (!can(me, 'bookings.cancel', { ownerId: record.clientId, partyIds }, 'read')) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+        permission: 'bookings.cancel', level_required: 2,
+      });
+    }
+    const result = bookings.quoteCancellation(record, me.id);
+    if (result === 'not_cancellable')
+      return sendError(response, 409, result, 'This booking can no longer be cancelled.');
+    sendJson(response, 200, result);
+  }
+
   async function list(request: IncomingMessage, response: ServerResponse) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
@@ -303,5 +324,5 @@ export function createBookingRoutes({
     );
   }
 
-  return { checkout, confirm, find, hire, list, markDone, proofPhoto, submitReview };
+  return { cancellationQuote, checkout, confirm, find, hire, list, markDone, proofPhoto, submitReview };
 }

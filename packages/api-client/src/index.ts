@@ -2,6 +2,7 @@ import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker
 import type {
   AccountResponse,
   Booking,
+  BookingCancellationQuoteResponse,
   BookingCheckoutResponse,
   BookingDetailResponse,
   BookingListResponse,
@@ -421,6 +422,15 @@ export async function getBooking(options: ClientOptions, id: string): Promise<Bo
     token ? { Authorization: `Bearer ${token}` } : {},
   );
   return result.booking;
+}
+
+export async function getCancellationQuote(options: ClientOptions, id: string): Promise<BookingCancellationQuoteResponse['quote']> {
+  const token = await options.getToken();
+  const { quote } = await call<BookingCancellationQuoteResponse>(
+    options, 'GET', `/v1/bookings/${encodeURIComponent(id)}/cancellation-quote`,
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+  return quote;
 }
 
 export async function listBookings(options: ClientOptions): Promise<BookingListResponse['bookings']> {

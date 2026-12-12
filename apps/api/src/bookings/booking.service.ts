@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
 import type { PaymentProvider } from '@jeeker/payments';
-import { paymentWindowClosed, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingCheckoutResponse, type CheckoutReturnTo, type HireApplicationResponse } from '@jeeker/shared';
+import { cancellationQuote, paymentWindowClosed, PROFILE_PHOTO_READ_TTL_SECONDS, type Booking, type BookingCancellationQuoteResponse, type BookingCheckoutResponse, type CheckoutReturnTo, type HireApplicationResponse } from '@jeeker/shared';
 
 import type { StorageAdapter } from '../adapters/storage';
 import type { SystemDb } from '../db';
 import type { PayoutDispatcher } from '../payouts/dispatcher';
-import type { BookingRecord, BookingRepository, CompletionError, StoredProofPhoto } from './booking.repository';
+import type { BookingRecord, BookingRepository, CancellationRecord, CompletionError, StoredProofPhoto } from './booking.repository';
 
 /** Parse the app return base at startup: a `scheme://` app link, or http(s) on localhost for local dev only. */
 export function appReturnBase(value = 'jeeker://') {
@@ -44,6 +44,23 @@ export class BookingService {
 
   find(userId: string, id: string) {
     return this.bookings?.find(userId, id);
+  }
+
+  findCancellation(userId: string, id: string) {
+    return this.bookings?.findCancellation(userId, id);
+  }
+
+  quoteCancellation(record: CancellationRecord, userId: string): BookingCancellationQuoteResponse | 'not_cancellable' {
+    const now = this.now();
+    const { status, startsAt, fundedAt, priceCents, feeCents, currency } = record;
+    if (status !== 'funded' || fundedAt === null || now >= startsAt) return 'not_cancellable';
+    const by = userId === record.clientId ? 'client' : 'worker';
+    return {
+      quote: {
+        ...cancellationQuote({ by, now, startsAt, fundedAt, priceCents, feeCents }),
+        currency, quoted_at: new Date(now).toISOString(),
+      },
+    };
   }
 
   submitReview(userId: string, id: string, stars: number, comment: string | null) {

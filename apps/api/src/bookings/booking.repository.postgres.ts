@@ -9,6 +9,7 @@ import {
   unpaidBooking,
   type BookingRecord,
   type BookingRepository,
+  type CancellationRecord,
   type CompletionError,
   type HireApplication,
   type HireResult,
@@ -31,6 +32,7 @@ type BookingListRow = Pick<Booking, 'id' | 'status' | 'currency'> & {
 
 type BookingRow = BookingListRow & Pick<Booking, 'job_id'> & {
   application_id: string;
+  original_starts_at: Date;
   area: string | null;
   address: string | null;
   phone: string | null;
@@ -83,7 +85,7 @@ export class PostgresBookingRepository implements BookingRepository {
 
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
     const { rows: [row] } = await tx.query<BookingRow>(
-      `select ${listColumns}, b.job_id, b.application_id, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, b.review_window_ends_at, j.area, j.address, u.phone,
+      `select ${listColumns}, b.job_id, b.application_id, b.original_starts_at, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, b.review_window_ends_at, j.area, j.address, u.phone,
               case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status
          ${bookingSource} and b.id = $2`,
       [userId, id],
@@ -115,6 +117,7 @@ export class PostgresBookingRepository implements BookingRepository {
         ...item,
         job_id: row.job_id,
         application_id: row.application_id,
+        original_starts_at: row.original_starts_at.toISOString(),
         expires_at: row.expires_at?.toISOString() ?? null,
         funded_at,
         marked_done_at: row.marked_done_at?.toISOString() ?? null,
@@ -132,6 +135,24 @@ export class PostgresBookingRepository implements BookingRepository {
         },
       },
     };
+  }
+
+  findCancellation(userId: string, id: string): Promise<CancellationRecord | null> {
+    return this.db.asUser(userId, async (tx) => {
+      const { rows: [booking] } = await tx.query<Pick<BookingListRow,
+        'client_id' | 'worker_id' | 'status' | 'price_cents' | 'fee_cents' | 'currency'
+      > & Pick<BookingRow, 'original_starts_at' | 'funded_at'>>(
+        `select client_id, worker_id, status, price_cents, fee_cents, currency, original_starts_at, funded_at
+           from public.bookings where id = $1 and $2 in (client_id, worker_id)`,
+        [id, userId],
+      );
+      if (!booking) return null;
+      return {
+        clientId: booking.client_id, workerId: booking.worker_id, status: booking.status,
+        startsAt: booking.original_starts_at.getTime(), fundedAt: booking.funded_at?.getTime() ?? null,
+        priceCents: Number(booking.price_cents), feeCents: Number(booking.fee_cents), currency: booking.currency,
+      };
+    });
   }
 
   async submitReview(userId: string, id: string, stars: number, comment: string | null): Promise<ReviewResult> {

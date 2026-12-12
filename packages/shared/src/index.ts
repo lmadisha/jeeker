@@ -15,6 +15,7 @@ export * from './calendar';
 export * from './phone';
 export * from './ledger';
 export * from './bookings';
+export * from './cancellation';
 export * from './profiles';
 export * from './undo';
 export * from './chat';
