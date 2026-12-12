@@ -421,7 +421,7 @@ export class PostgresJobRepository implements JobRepository {
         await tx.query('update public.applications set shortlisted = $2 where id = $1', [id, shortlisted]);
       }
       return { id, shortlisted };
-    }, async (tx, workerId) => await isBlockedBetween(tx, clientId, workerId) ? 'blocked' : null);
+    }, async (tx, workerId) => shortlisted && await isBlockedBetween(tx, clientId, workerId) ? 'blocked' : null);
   }
 
   rejectApplication(clientId: string, id: string): Promise<RejectResult> {

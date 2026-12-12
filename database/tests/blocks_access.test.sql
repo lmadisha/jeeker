@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(20);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -29,10 +29,21 @@ select is((select count(*) from deleted),
   0::bigint, 'target cannot delete an incoming block');
 
 select set_config('app.user_id', md5('stranger')::uuid::text, true);
-select is(public.is_blocked_between(), false, 'unrelated actor cannot inspect a third-party pair');
+select is(public.is_blocked_between(), false, 'an actor with no block against the peer sees no block');
 select set_config('app.user_id', md5('suspended')::uuid::text, true);
 select throws_ok($$insert into public.blocks (blocker_id, blocked_id)
   values (md5('suspended')::uuid, md5('client')::uuid)$$, '42501', null, 'suspended actor cannot insert');
+reset role;
+insert into public.blocks (blocker_id, blocked_id) values (md5('suspended')::uuid, md5('client')::uuid);
+set local role jeeker_app;
+select is((select count(*) from public.blocks), 1::bigint, 'suspended actor can still see their own block');
+with deleted as (delete from public.blocks returning 1)
+select is((select count(*) from deleted), 0::bigint, 'suspended actor cannot delete a block');
+reset role;
+delete from public.blocks where blocker_id = md5('suspended')::uuid;
+set local role jeeker_system;
+select throws_ok('select count(*) from public.blocks', '42501', null, 'jeeker_system cannot read blocks');
+set local role jeeker_app;
 
 select set_config('app.user_id', '', true);
 select is(public.is_blocked_between(), false, 'helper requires an active actor');

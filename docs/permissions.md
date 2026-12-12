@@ -72,7 +72,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 
 A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.
 
-`reports.create` and `users.block` also cover active admin-only accounts and accounts that have yet to pick a role. `users.block` requires the caller to own the block.
+`reports.create` and `users.block` also cover active admin-only accounts and accounts that have yet to pick a role. `users.block` requires the caller to own the block. Because a blocked action answers `blocked`, a user can tell that someone has blocked them; this is accepted. Removing a shortlist entry is always allowed, even across a block.
 
 FR-22 uses `account.manage` to register devices and send a test push to the
 caller's devices. Its `remove_device` access lets any signed-in user, including

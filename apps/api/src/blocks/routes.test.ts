@@ -98,6 +98,7 @@ test('block status is private and either direction prevents apply, chat, shortli
       expect(await send('worker')).toMatchObject(blocked);
       expect(await send('client')).toMatchObject(blocked);
       expect(await call('POST', review + '/shortlist', 'client', undefined, { shortlisted: true })).toMatchObject(blocked);
+      expect(await call('POST', review + '/shortlist', 'client', undefined, { shortlisted: false })).toMatchObject({ status: 200 });
       expect(await call('POST', review + '/hire', 'client', undefined, {})).toMatchObject(blocked);
     }
     await expectBlocked();

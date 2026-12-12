@@ -289,7 +289,7 @@ export class InMemoryJobRepository implements JobRepository {
   async setShortlisted(clientId: string, id: string, shortlisted: boolean): Promise<ShortlistResult> {
     const application = this.ownApplication(clientId, id);
     if (!application) return 'not_found';
-    if (this.blocks?.isBlockedBetween(clientId, application.worker_id)) return 'blocked';
+    if (shortlisted && this.blocks?.isBlockedBetween(clientId, application.worker_id)) return 'blocked';
     if (application.status !== 'pending') return 'application_not_pending';
     application.shortlisted = shortlisted;
     return { id, shortlisted };
