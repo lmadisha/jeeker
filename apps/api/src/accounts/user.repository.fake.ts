@@ -10,7 +10,7 @@ export class InMemoryUserRepository implements UserRepository {
   readonly details = new Map<string, UserDetails>();
   private readonly usersByPhone = new Map<string, UserAccount>();
 
-  constructor(private readonly users: UserAccount[]) {}
+  constructor(readonly users: UserAccount[]) {}
 
   async findById(id: string) {
     return this.users.find((user) => user.id === id) ?? null;

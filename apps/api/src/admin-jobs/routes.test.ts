@@ -96,7 +96,7 @@ test('releasing opens the job for workers, audits, notifies the client and survi
   expect((await decide({ decision: 'release' }, 'another')).status).toBe(200);
   expect((await decide({ decision: 'remove', reason: 'Late' }, 'third')).status).toBe(409);
   expect((await decide({ decision: 'release' }, 'fourth', superAdmin)).status).toBe(409);
-  expect(review.audit).toEqual([{ actorId: reviewer, action: 'job.release', targetType: 'job', targetId: held.id, details: {} }]);
+  expect(review.audit).toMatchObject([{ actorId: reviewer, action: 'job.release', targetType: 'job', targetId: held.id, details: {} }]);
   expect(notifications.rows).toMatchObject([{ user_id: client, kind: 'job_released', path: `/jobs/${held.id}`, params: { job_title: 'Mow the lawn' } }]);
   const open = await jobs.listOpen(worker, { q: '', cursor: null, limit: 10, now: Date.parse('2098-01-01T00:00:00Z'), lat: -33.9, lng: 18.4 });
   expect(open.map(({ id }) => id)).toContain(held.id);
@@ -116,7 +116,7 @@ test('removing needs a reason, cancels the job and tells the client', async () =
   await expect(response.json()).resolves.toEqual({ job: { id: held.id, status: 'cancelled' } });
   expect((await decide({ decision: 'remove', reason: 'Not allowed' }, 'again')).status).toBe(200);
   expect(jobs.jobs.find(({ id }) => id === held.id)!.status).toBe('cancelled');
-  expect(review.audit).toEqual([{ actorId: reviewer, action: 'job.remove', targetType: 'job', targetId: held.id, details: { reason: 'Not allowed' } }]);
+  expect(review.audit).toMatchObject([{ actorId: reviewer, action: 'job.remove', targetType: 'job', targetId: held.id, details: { reason: 'Not allowed' } }]);
   expect(notifications.rows).toMatchObject([{ user_id: client, kind: 'job_removed', path: `/jobs/${held.id}` }]);
   const open = await jobs.listOpen(worker, { q: '', cursor: null, limit: 10, now: Date.parse('2098-01-01T00:00:00Z'), lat: -33.9, lng: 18.4 });
   expect(open.map(({ id }) => id)).not.toContain(held.id);

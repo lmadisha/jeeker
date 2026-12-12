@@ -26,6 +26,8 @@ import { InMemoryAdminVerificationRepository } from './admin-verifications/verif
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { InMemoryAdminJobRepository } from './admin-jobs/job-review.repository.fake';
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
+import { InMemoryAdminAuditRepository } from './admin-audit/audit.repository.fake';
+import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
@@ -102,6 +104,7 @@ const payouts = systemDb && new PayoutDispatcher(systemDb, paymentProvider, { mo
 const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mode: 'test' });
 const fakeIdDocuments = new InMemoryIdDocumentRepository();
 const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications, fakeCertificates);
+const fakeAdminJobs = new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications);
 const api = createApiHandler({
   systemDb,
   payouts,
@@ -115,7 +118,10 @@ const api = createApiHandler({
     fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length,
   ),
   adminVerifications: db ? new PostgresAdminVerificationRepository(db, onNotice) : fakeVerifications,
-  adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications),
+  adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : fakeAdminJobs,
+  adminAudit: db ? new PostgresAdminAuditRepository(db) : new InMemoryAdminAuditRepository(fakeUsers, {
+    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit],
+  }),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   certificates: db ? new PostgresCertificateRepository(db) : fakeCertificates,

@@ -1296,6 +1296,57 @@ $$;
 
 
 --
+-- Name: set_admin_level(uuid, public.admin_level); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_admin_level(target uuid, level public.admin_level) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+  person record;
+  current_actor record;
+begin
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level = 'super_admin', false) then
+    raise exception 'Only a super admin can change admin levels' using errcode = '42501';
+  end if;
+  if actor.actor_id = target then
+    raise exception 'You cannot change your own admin level' using errcode = 'JK001';
+  end if;
+  -- Lock both rows in id order, so two super admins demoting each other cannot both succeed, then
+  -- re-read the actor: it may have been demoted or suspended while this call waited.
+  perform 1 from public.users where id in (actor.actor_id, target) order by id for update;
+  select admin_level, suspended_at into current_actor from public.users where id = actor.actor_id;
+  if current_actor.admin_level is distinct from 'super_admin' or current_actor.suspended_at is not null then
+    raise exception 'Only a super admin can change admin levels' using errcode = '42501';
+  end if;
+  select id, is_client, is_worker, admin_level into person from public.users where id = target;
+  if not found then
+    raise exception 'No such user' using errcode = 'P0002';
+  end if;
+  if person.is_client or person.is_worker then
+    raise exception 'Not a staff account' using errcode = 'JK002';
+  end if;
+  if person.admin_level is not distinct from level then
+    return;
+  end if;
+  -- Never leave no active super admin. The own-row rule already prevents it; this stays as a cheap guard.
+  if person.admin_level = 'super_admin' and not exists (
+    select 1 from public.users where admin_level = 'super_admin' and suspended_at is null and id <> target
+  ) then
+    raise exception 'The last super admin cannot be changed' using errcode = '42501';
+  end if;
+  update public.users set admin_level = level where id = target;
+  insert into public.audit_log (actor_id, action, target_type, target_id, details)
+  values (actor.actor_id, 'admin_level.set', 'user', target,
+          jsonb_build_object('from', person.admin_level, 'to', level));
+end
+$$;
+
+
+--
 -- Name: set_booking_review_window(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1432,7 +1483,7 @@ CREATE TABLE public.audit_log (
     target_id uuid NOT NULL,
     details jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
-    CONSTRAINT audit_log_check CHECK ((((((((action = 'id_document.approve'::text) AND (target_type = 'id_document'::text)) OR ((action = 'id_document.reject'::text) AND (target_type = 'id_document'::text))) OR ((action = 'certificate.approve'::text) AND (target_type = 'certificate'::text))) OR ((action = 'certificate.reject'::text) AND (target_type = 'certificate'::text))) OR ((action = 'job.release'::text) AND (target_type = 'job'::text))) OR ((action = 'job.remove'::text) AND (target_type = 'job'::text)))),
+    CONSTRAINT audit_log_check CHECK (((action ~ '^[a-z_]+\.[a-z_]+$'::text) AND (target_type ~ '^[a-z_]+$'::text))),
     CONSTRAINT audit_log_details_check CHECK (((jsonb_typeof(details) = 'object'::text) AND (pg_column_size(details) < 2048)))
 );
 
@@ -2995,9 +3046,9 @@ ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
 -- Name: audit_log audit_log_staff_insert; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY audit_log_staff_insert ON public.audit_log FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+CREATE POLICY audit_log_staff_insert ON public.audit_log FOR INSERT TO jeeker_app WITH CHECK (((((((((action = 'id_document.approve'::text) AND (target_type = 'id_document'::text)) OR ((action = 'id_document.reject'::text) AND (target_type = 'id_document'::text))) OR ((action = 'certificate.approve'::text) AND (target_type = 'certificate'::text))) OR ((action = 'certificate.reject'::text) AND (target_type = 'certificate'::text))) OR ((action = 'job.release'::text) AND (target_type = 'job'::text))) OR ((action = 'job.remove'::text) AND (target_type = 'job'::text))) AND (EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_active AND (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])) AND (a.actor_id = audit_log.actor_id)))));
+  WHERE (a.is_active AND (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])) AND (a.actor_id = audit_log.actor_id))))));
 
 
 --
@@ -3773,4 +3824,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212160000'),
     ('20261212170000'),
     ('20261212180000'),
+    ('20261212190000'),
     ('20261212191000');

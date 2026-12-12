@@ -1,12 +1,15 @@
+import { randomUUID } from 'node:crypto';
+
 import type { JobDecisionRequest } from '@jeeker/shared';
 
 import type { UserRepository } from '../accounts/user.repository';
 import type { InMemoryJobRepository } from '../jobs/job.repository.fake';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
+import type { FakeAuditRow } from '../admin-audit/audit.repository.fake';
 import type { AdminJobRepository, JobDecisionOutcome } from './job-review.repository';
 
 export class InMemoryAdminJobRepository implements AdminJobRepository {
-  readonly audit: { actorId: string; action: string; targetType: string; targetId: string; details: object }[] = [];
+  readonly audit: FakeAuditRow[] = [];
 
   constructor(
     private readonly jobs: InMemoryJobRepository,
@@ -45,6 +48,7 @@ export class InMemoryAdminJobRepository implements AdminJobRepository {
     if (release && Date.parse(job.starts_at) <= Date.now()) return 'job_expired';
     job.status = outcome;
     this.audit.push({
+      id: randomUUID(), createdAt: new Date().toISOString(),
       actorId, action, targetType: 'job', targetId: id, details: release ? {} : { reason: input.reason },
     });
     await this.notifications.add({

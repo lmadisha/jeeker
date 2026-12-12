@@ -125,7 +125,7 @@ test('approves once, audits it, tells the worker and marks the certificate appro
   expect((await decide({ decision: 'reject', reason: 'Late' }, 'third')).status).toBe(409);
   expect((await decide({ decision: 'approve' }, 'fourth', superAdmin)).status).toBe(409);
   expect(certificates.certificates.get(`worker:${requirement.id}`)).toMatchObject({ status: 'approved', decidedBy: reviewer });
-  expect(verifications.audit).toEqual([{ actorId: reviewer, action: 'certificate.approve', targetType: 'certificate', targetId: id, details: {} }]);
+  expect(verifications.audit).toMatchObject([{ actorId: reviewer, action: 'certificate.approve', targetType: 'certificate', targetId: id, details: {} }]);
   expect(notifications.rows).toMatchObject([{ user_id: 'worker', kind: 'certificate_approved', path: '/certificates', params: { certificateId: id } }]);
 });
 
@@ -137,7 +137,7 @@ test('requires a key and a reason, then stores the rejection and tells the worke
   }
   expect((await decide({ decision: 'reject', reason: '  Unreadable  ' })).status).toBe(200);
   expect(certificates.certificates.get(`worker:${requirement.id}`)).toMatchObject({ status: 'rejected', rejectionReason: 'Unreadable' });
-  expect(verifications.audit).toEqual([{ actorId: reviewer, action: 'certificate.reject', targetType: 'certificate', targetId: id, details: { reason: 'Unreadable' } }]);
+  expect(verifications.audit).toMatchObject([{ actorId: reviewer, action: 'certificate.reject', targetType: 'certificate', targetId: id, details: { reason: 'Unreadable' } }]);
   expect(notifications.rows).toMatchObject([{ user_id: 'worker', kind: 'certificate_rejected', path: '/certificates', params: { certificateId: id } }]);
 });
 
