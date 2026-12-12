@@ -69,7 +69,9 @@ test('groups rows, opens the right destinations and moves a pending row only aft
     await choose(container, 'Confirm withdrawal');
     expect(withdrawApplication).toHaveBeenCalledExactlyOnceWith(expect.anything(), pending.id, expect.any(String));
     expect(headings()).toEqual(['Hired', 'Withdrawn']);
-    expect(container.querySelector('a[href="/browse/job-id"]')).not.toBeNull();
+    // A withdrawn row has no public job page to open.
+    expect(container.querySelector('a[href="/browse/job-id"]')).toBeNull();
+    expect(container.textContent).toContain('Set up chairs');
   });
 });
 

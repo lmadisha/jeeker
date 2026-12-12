@@ -3,7 +3,7 @@
 import { ApiError, listMyApplications, newIdempotencyKey, withdrawApplication } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en, myApplicationsErrorText } from '@jeeker/i18n';
-import { APPLICATION_STATUSES, formatJobStart, type MyApplication } from '@jeeker/shared';
+import { APPLICATION_STATUSES, formatJobStart, type MyApplication, myApplicationHref } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -88,14 +88,17 @@ function Applications({ token }: { token: string }) {
             <section key={status} aria-labelledby={`applications-${status}`}>
               <h2 id={`applications-${status}`} style={{ ...text(type.title2), margin: 0 }}>{t.groups[status]}</h2>
               <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {group.map(({ id, job, note, booking_id }) => (
+                {group.map((row) => {
+                  const { id, job, note } = row;
+                  const href = myApplicationHref(row, Date.now());
+                  return (
                   <li key={id} style={{ borderBottom: `1px solid ${c('border')}`, paddingBlock: space[3] }}>
-                    <Link
-                      href={status === 'hired' && booking_id ? `/bookings/${booking_id}` : `/browse/${job.id}`}
-                      style={{ ...text(type.bodyLg), display: 'flex', alignItems: 'center', minHeight: size.touchMin, color: c('link') }}
-                    >
-                      {job.title}
-                    </Link>
+                    {href ? (
+                      <Link href={href}
+                        style={{ ...text(type.bodyLg), display: 'flex', alignItems: 'center', minHeight: size.touchMin, color: c('link') }}>
+                        {job.title}
+                      </Link>
+                    ) : <p style={{ ...text(type.bodyLg), margin: 0 }}>{job.title}</p>}
                     <Body>{[formatJobStart(job.starts_at), job.area].filter(Boolean).join(' · ')}</Body>
                     {note && <Body>{note}</Body>}
                     {status === 'pending' && (selected === id ? (
@@ -115,7 +118,8 @@ function Applications({ token }: { token: string }) {
                         }} />
                     ))}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </section>
           );

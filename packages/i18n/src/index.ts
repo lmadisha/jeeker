@@ -18,7 +18,7 @@ export function errorText(code: string): string {
 }
 
 export function myApplicationsErrorText(code: string, fallback: string): string {
-  if (['network_error', 'unauthenticated', 'permission_denied', 'already_hired', 'not_pending'].includes(code))
+  if (['network_error', 'unauthenticated', 'permission_denied', 'already_hired', 'not_pending', 'booking_pending'].includes(code))
     return errorText(code);
   return fallback;
 }

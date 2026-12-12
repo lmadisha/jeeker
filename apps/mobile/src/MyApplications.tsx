@@ -1,7 +1,7 @@
 import { ApiError, listMyApplications, newIdempotencyKey, withdrawApplication } from '@jeeker/api-client';
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
 import { en, myApplicationsErrorText } from '@jeeker/i18n';
-import { APPLICATION_STATUSES, formatJobStart, type MyApplication } from '@jeeker/shared';
+import { APPLICATION_STATUSES, formatJobStart, type MyApplication, myApplicationHref } from '@jeeker/shared';
 import { Link, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -88,13 +88,18 @@ function Applications({ token }: { token: string }) {
             <Text accessibilityRole="header" style={{ ...type.title2, fontFamily: fontFamily.display, color: colours.text }}>
               {t.groups[status]}
             </Text>
-            {group.map(({ id, job, note, booking_id }) => (
+            {group.map((row) => {
+              const { id, job, note } = row;
+              const href = myApplicationHref(row, Date.now());
+              return (
               <View key={id} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colours.border, paddingVertical: space[3] }}>
-                <Link href={status === 'hired' && booking_id ? `/bookings/${booking_id}` : `/browse/${job.id}`} asChild>
-                  <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
-                    <Text style={{ ...type.bodyLg, fontFamily: fontFamily.text, color: colours.link }}>{job.title}</Text>
-                  </Pressable>
-                </Link>
+                {href ? (
+                  <Link href={href} asChild>
+                    <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
+                      <Text style={{ ...type.bodyLg, fontFamily: fontFamily.text, color: colours.link }}>{job.title}</Text>
+                    </Pressable>
+                  </Link>
+                ) : <Text style={{ ...type.bodyLg, fontFamily: fontFamily.text, color: colours.text }}>{job.title}</Text>}
                 <Body>{[formatJobStart(job.starts_at), job.area].filter(Boolean).join(' · ')}</Body>
                 {note && <Body>{note}</Body>}
                 {status === 'pending' && (selected === id ? (
@@ -113,7 +118,8 @@ function Applications({ token }: { token: string }) {
                     }} />
                 ))}
               </View>
-            ))}
+              );
+            })}
           </View>
         );
       })}

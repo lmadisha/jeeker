@@ -107,6 +107,12 @@ export interface MyApplication extends Omit<JobApplication, 'job_id'> {
   booking_id?: string;
 }
 
+/** Where a W-06 row opens: the booking once hired, the open job while pending, otherwise nowhere (closed jobs have no public page). */
+export function myApplicationHref(row: Pick<MyApplication, 'status' | 'job' | 'booking_id'>, now: number): string | null {
+  if (row.status === 'hired') return row.booking_id ? `/bookings/${row.booking_id}` : null;
+  return row.status === 'pending' && Date.parse(row.job.starts_at) > now ? `/browse/${row.job.id}` : null;
+}
+
 export interface MyOffering {
   /** Null until the worker sets a rate. */
   rate_cents: number | null;
