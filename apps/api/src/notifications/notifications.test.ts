@@ -177,9 +177,9 @@ test('retrying mark all leaves notifications that arrived after the original req
   });
 });
 
-test('a suspended account can read but not mark read, and a missing store is 503', async () => {
+test('a suspended account can neither read nor mark read, and a missing store is 503', async () => {
   const { list, call } = await setup();
-  expect((await list('suspended')).status).toBe(200);
+  expect((await list('suspended')).status).toBe(403);
   expect((await call('POST', '/v1/notifications/read', 'suspended', { all: true })).status).toBe(403);
   expect((await list('nobody')).status).toBe(401);
   const server = createApiServer({ auth: new FakeAuthAdapter({ a: 'a' }), users: new InMemoryUserRepository([{

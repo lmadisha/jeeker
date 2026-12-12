@@ -20,11 +20,15 @@ export default function SignedIn({ token }: { token: string }) {
   const [isClient, setIsClient] = useState(false);
   const [isWorker, setIsWorker] = useState(false);
   const [canVerifyId, setCanVerifyId] = useState(false);
+  const [suspended, setSuspended] = useState(false);
 
   useEffect(() => {
     setError(undefined);
     getMe({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (me) => {
+        // A suspended account still gets GET /v1/me, so the app can say why everything else is refused.
+        setSuspended(me.suspended);
+        if (me.suspended) return;
         setIsClient(me.types.includes('client'));
         setIsWorker(me.types.includes('worker'));
         setCanVerifyId(me.level === 1 && isPermitted(me, 'account.verify_id'));
@@ -35,10 +39,21 @@ export default function SignedIn({ token }: { token: string }) {
       },
       (e: unknown) => {
         if (e instanceof ApiError && e.status === 401) signOut();
+        else if (e instanceof ApiError && e.code === 'account_suspended') setSuspended(true);
         else setError(errorText(e instanceof ApiError ? e.code : 'unknown'));
       },
     );
   }, [token, attempt, signOut, router]);
+
+  if (suspended) {
+    return (
+      <Screen>
+        <Title>{en.accountSuspended.title}</Title>
+        <Body>{en.accountSuspended.body}</Body>
+        <Button quiet label={en.signIn.signOut} onClick={signOut} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>

@@ -19,8 +19,14 @@ import type { AdminJobRepository } from './admin-jobs/job-review.repository';
 import { createAdminJobRoute } from './admin-jobs/routes';
 import type { AdminDisputeRepository } from './admin-disputes/dispute.repository';
 import { createAdminDisputeRoute } from './admin-disputes/routes';
+import type { AdminReportRepository } from './admin-reports/report-review.repository';
+import { createAdminReportRoute } from './admin-reports/routes';
 import type { AdminAuditRepository } from './admin-audit/audit.repository';
 import { createAdminAuditRoute } from './admin-audit/routes';
+import type { AdminUserRepository } from './admin-users/user-admin.repository';
+import { createAdminUserRoute } from './admin-users/routes';
+import type { AdminCategoryRepository } from './admin-categories/category.repository';
+import { createAdminCategoryRoute } from './admin-categories/routes';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
@@ -171,7 +177,10 @@ export interface ApiServerOptions {
   adminVerifications?: AdminVerificationRepository;
   adminJobs?: AdminJobRepository;
   adminDisputes?: AdminDisputeRepository;
+  adminReports?: AdminReportRepository;
   adminAudit?: AdminAuditRepository;
+  adminUsers?: AdminUserRepository;
+  adminCategories?: AdminCategoryRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
@@ -224,7 +233,10 @@ export function createApiHandler({
   adminVerifications,
   adminJobs,
   adminDisputes,
+  adminReports,
   adminAudit,
+  adminUsers,
+  adminCategories,
   allowedOrigin,
   appReturnUrl,
   now,
@@ -265,7 +277,10 @@ export function createApiHandler({
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
   const adminJobRoute = createAdminJobRoute(service, adminJobs);
   const adminDisputeRoute = createAdminDisputeRoute(service, adminDisputes, storage, { refunds, payouts });
+  const adminReportRoute = createAdminReportRoute(service, adminReports);
   const adminAuditRoute = createAdminAuditRoute(service, adminAudit);
+  const adminUserRoute = createAdminUserRoute(service, adminUsers);
+  const adminCategoryRoute = createAdminCategoryRoute(service, adminCategories);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
     paymentProvider, systemDb, devices && createNoticePush(devices, push),
@@ -337,9 +352,30 @@ export function createApiHandler({
       return;
     }
 
+    if (path && /^\/v1\/admin\/reports(\/|$)/.test(path)) {
+      void adminReportRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the report request.');
+      });
+      return;
+    }
+
     if (path && /^\/v1\/admin\/(audit-log|staff|users\/[^/]+\/admin-level)$/.test(path)) {
       void adminAuditRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the audit request.');
+      });
+      return;
+    }
+
+    if (path && /^\/v1\/admin\/users(\/[^/]+(\/suspend)?)?$/.test(path)) {
+      void adminUserRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the user request.');
+      });
+      return;
+    }
+
+    if (path && /^\/v1\/admin\/categories(\/|$)/.test(path)) {
+      void adminCategoryRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the category request.');
       });
       return;
     }

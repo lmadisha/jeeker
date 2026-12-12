@@ -1,4 +1,5 @@
 import type { AdminLevel } from './permissions';
+import type { ReportReason } from './reports';
 
 export interface Money {
   /** Whole cents, represented as a safe integer. */
@@ -12,6 +13,7 @@ export interface AdminOverviewResponse {
     jobsInReview: number;
     openDisputes: number;
     pendingVerifications: number;
+    openReports: number;
   };
 }
 
@@ -47,6 +49,21 @@ export interface JobReviewQueueResponse { jobs: JobReviewItem[] }
 export type JobDecisionRequest = { decision: 'release' } | { decision: 'remove'; reason: string };
 export interface JobDecisionResponse { job: { id: string; status: 'open' | 'cancelled' } }
 
+/** One open report in the staff queue (A-06). A user target is a first name and id; a job target is a title and id. */
+export interface ReportQueueItem {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  reporterFirstName: string | null;
+  target: { type: 'user'; id: string; firstName: string | null } | { type: 'job'; id: string; title: string };
+  /** Open reports, this one included, about the same user or job. */
+  openForTarget: number;
+  createdAt: string;
+}
+export interface ReportQueueResponse { reports: ReportQueueItem[] }
+export interface ReportDecisionRequest { decision: 'action' | 'dismiss'; note?: string }
+export interface ReportDecisionResponse { report: { id: string; status: 'actioned' | 'dismissed' } }
+
 /** One row of the audit log (A-09): a staff action or a ledger movement. */
 export type AuditLogItem =
   | {
@@ -63,6 +80,46 @@ export interface StaffResponse { staff: StaffMember[] }
 /** A null level removes the user's staff access. */
 export interface AdminLevelRequest { level: AdminLevel | null }
 export interface AdminLevelResponse { user: { id: string; level: AdminLevel | null } }
+
+/** A-07: a user in the staff search. The phone is masked and the surname is one letter. */
+export interface AdminUserSummary {
+  id: string;
+  firstName: string | null;
+  lastInitial: string | null;
+  maskedPhone: string;
+  roles: ('client' | 'worker')[];
+  adminLevel: AdminLevel | null;
+  suspended: boolean;
+}
+export interface AdminUserSearchResponse { users: AdminUserSummary[] }
+export interface AdminUserDetail extends AdminUserSummary {
+  userLevel: 1 | 2 | 3;
+  idVerified: boolean;
+  /** ISO time the account was suspended, null when it is not. */
+  suspendedAt: string | null;
+  createdAt: string;
+  history: {
+    jobsPosted: number;
+    bookingsAsClient: number;
+    bookingsAsWorker: number;
+    completedBookings: number;
+    openDisputes: number;
+    reportsAgainst: number;
+  };
+}
+export interface AdminUserResponse { user: AdminUserDetail }
+export interface AdminSuspendRequest { suspend: boolean; reason?: string }
+export interface AdminSuspendResponse { user: { id: string; suspended: boolean } }
+/** A-08: a category and what it requires, active or not. */
+export interface AdminCategoryRequirement { id: string; name: string; isActive: boolean }
+export interface AdminCategory {
+  id: string; name: string; needsReview: boolean; isActive: boolean; requirements: AdminCategoryRequirement[];
+}
+export interface AdminCategoriesResponse { categories: AdminCategory[] }
+export interface AdminCategoryRequest { name: string; needsReview: boolean; isActive: boolean }
+export interface AdminCategoryResponse { category: Omit<AdminCategory, 'requirements'> }
+export interface AdminRequirementRequest { name: string; isActive: boolean }
+export interface AdminRequirementResponse { requirement: AdminCategoryRequirement }
 
 export type { Database } from './types/database.types';
 

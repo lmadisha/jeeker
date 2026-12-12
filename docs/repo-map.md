@@ -58,6 +58,9 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 
 - A-03 (ID documents) lives in `apps/admin/src/Verifications.tsx`, served by `apps/api/src/admin-verifications/`.
 - A-04 (jobs in review) lives in `apps/admin/src/Jobs.tsx`, served by `apps/api/src/admin-jobs/`.
+- A-06 (open reports) lives in `apps/admin/src/Reports.tsx`, served by `apps/api/src/admin-reports/`.
+- A-08 (categories and their requirements) lives in `apps/admin/src/Categories.tsx`, served by `apps/api/src/admin-categories/`.
+- A-07 (users: search, history, suspend) lives in `apps/admin/src/Users.tsx`, served by `apps/api/src/admin-users/`.
 - A-05 (disputes) lives in `apps/admin/src/Disputes.tsx` with `Disputes.test.tsx`; `apps/api/src/admin-disputes/` serves it with Postgres and in-memory repositories and a gated Postgres test. `apps/api/src/bookings/dispute-evidence.ts` checks upload key ownership on submission and staff reads. The API types and confirmation amounts are in `packages/shared/src/admin-disputes.ts`. The resolution migration and pgTAP suite are in `database/migrations/20261212203000_resolve_dispute.sql` and `database/tests/resolve_dispute.test.sql`.
 - A-09 (audit log and staff levels) lives in `apps/admin/src/Audit.tsx`, served by `apps/api/src/admin-audit/`.
 - A-01 and A-02 live in `apps/admin/src/AdminApp.tsx`, with styles and browser component tests beside it. The typed client reads the queue counts from `apps/api/src/admin-overview/`, which holds the route, repository implementations and tests.

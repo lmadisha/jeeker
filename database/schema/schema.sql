@@ -226,8 +226,37 @@ CREATE TYPE public.report_reason AS ENUM (
 
 CREATE TYPE public.report_status AS ENUM (
     'open',
-    'closed'
+    'closed',
+    'actioned',
+    'dismissed'
 );
+
+
+--
+-- Name: admin_open_reports(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_open_reports() RETURNS TABLE(id uuid, reason public.report_reason, details text, created_at timestamp with time zone, reporter_first_name text, target_user_id uuid, target_user_first_name text, target_job_id uuid, target_job_title text, open_for_target bigint)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select q.id, q.reason, q.details, q.created_at, ru.first_name, q.target_user_id, tu.first_name,
+         q.target_job_id, j.title, q.open_for_target
+  from (
+    select r.*, count(*) over (partition by r.target_user_id, r.target_job_id) as open_for_target
+    from public.reports r where r.status = 'open'
+  ) q
+  cross join public.current_api_actor() a
+  join public.users ru on ru.id = q.reporter_id
+  left join public.users tu on tu.id = q.target_user_id
+  left join public.jobs j on j.id = q.target_job_id
+  where a.is_active and a.admin_level in ('moderator', 'super_admin')
+    and q.reporter_id <> a.actor_id
+    and q.target_user_id is distinct from a.actor_id
+    and j.client_id is distinct from a.actor_id
+  order by q.created_at, q.id
+  limit 100
+$$;
 
 
 --
@@ -253,6 +282,30 @@ CREATE FUNCTION public.admin_pending_id_document_count() RETURNS bigint
     AS $$
   select case when (select is_active and admin_level is not null from public.current_api_actor())
     then (select count(*) from public.id_documents where status = 'pending') end
+$$;
+
+
+--
+-- Name: admin_user_history(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_user_history(p_target uuid) RETURNS TABLE(jobs_posted bigint, bookings_as_client bigint, bookings_as_worker bigint, completed_bookings bigint, open_disputes bigint, reports_against bigint, has_payout_account boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select
+    (select count(*) from public.jobs where client_id = p_target),
+    (select count(*) from public.bookings where client_id = p_target),
+    (select count(*) from public.bookings where worker_id = p_target),
+    (select count(*) from public.bookings
+      where status = 'completed' and p_target in (client_id, worker_id)),
+    (select count(*) from public.disputes d join public.bookings b on b.id = d.booking_id
+      where d.status = 'open' and p_target in (b.client_id, b.worker_id)),
+    (select count(*) from public.reports where target_user_id = p_target),
+    coalesce((select payout_recipient is not null from public.users where id = p_target), false)
+  where exists (
+    select 1 from public.current_api_actor() a where a.is_active and a.admin_level is not null
+  )
 $$;
 
 
@@ -566,6 +619,63 @@ CREATE FUNCTION public.current_user_private_fields() RETURNS TABLE(date_of_birth
   select u.date_of_birth, u.payout_recipient
   from public.current_api_actor() a
   join public.users u on u.id = a.actor_id
+$$;
+
+
+--
+-- Name: decide_report(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.decide_report(p_report uuid, p_decision text, p_note text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+  current_actor record;
+  r record;
+  outcome text;
+  note text := nullif(btrim(p_note), '');
+begin
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('moderator', 'super_admin'), false) then
+    raise exception 'Only a moderator or super admin can decide a report' using errcode = '42501';
+  end if;
+  if p_decision is null or p_decision not in ('action', 'dismiss') or char_length(note) > 500 then
+    raise exception 'Bad decision or note' using errcode = '22023';
+  end if;
+  outcome := case p_decision when 'action' then 'actioned' else 'dismissed' end;
+  select id, reporter_id, target_user_id, target_job_id, status::text as status, decided_by
+    into r from public.reports where id = p_report for update;
+  if not found then
+    raise exception 'No such report' using errcode = 'P0002';
+  end if;
+  -- The actor may have been demoted or suspended while this call waited.
+  select admin_level, suspended_at into current_actor from public.users where id = actor.actor_id for share;
+  if coalesce(current_actor.admin_level::text, '') not in ('moderator', 'super_admin')
+     or current_actor.suspended_at is not null then
+    raise exception 'Only a moderator or super admin can decide a report' using errcode = '42501';
+  end if;
+  if r.reporter_id = actor.actor_id or r.target_user_id is not distinct from actor.actor_id or exists (
+    select 1 from public.jobs j where j.id = r.target_job_id and j.client_id = actor.actor_id
+  ) then
+    raise exception 'You cannot decide a report that involves you' using errcode = 'JK001';
+  end if;
+  if r.status <> 'open' then
+    if r.status = outcome and r.decided_by = actor.actor_id then
+      return outcome;
+    end if;
+    raise exception 'This report was already decided' using errcode = 'JK003';
+  end if;
+  update public.reports
+     set status = outcome::public.report_status, decided_by = actor.actor_id,
+         decided_at = statement_timestamp(), decision_note = note
+   where id = p_report;
+  insert into public.audit_log (actor_id, action, target_type, target_id, details)
+  values (actor.actor_id, 'report.' || p_decision, 'report', p_report,
+          case when note is null then '{}'::jsonb else jsonb_build_object('reason', note) end);
+  return outcome;
+end
 $$;
 
 
@@ -1022,9 +1132,9 @@ begin
       raise exception 'account edits cannot change protected fields' using errcode = '42501';
     end if;
   else
-    -- Moderators can verify and suspend. Super admins can also assign admin levels.
-    if (to_jsonb(new) - array['id_verified', 'suspended_at', 'admin_level'])
-         is distinct from (to_jsonb(old) - array['id_verified', 'suspended_at', 'admin_level'])
+    -- Moderators can verify. Suspension only goes through public.set_user_suspended(). Super admins can also assign admin levels.
+    if (to_jsonb(new) - array['id_verified', 'admin_level'])
+         is distinct from (to_jsonb(old) - array['id_verified', 'admin_level'])
       or (actor.admin_level <> 'super_admin' and new.admin_level is distinct from old.admin_level) then
       raise exception 'admin account updates are limited to assigned actions' using errcode = '42501';
     end if;
@@ -1106,6 +1216,76 @@ begin
   where o.worker_id = worker and o.category_id = category;
 end
 $_$;
+
+
+--
+-- Name: read_admin_disputes(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.read_admin_disputes(p_dispute uuid) RETURNS TABLE(id uuid, title text, created_at timestamp with time zone, detail jsonb)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+begin
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('finance', 'super_admin'), false) then
+    raise exception 'Only active finance staff can review disputes' using errcode = '42501';
+  end if;
+  if p_dispute is null then
+    return query select d.id, j.title, d.created_at, null::jsonb
+      from public.disputes d
+      join public.bookings b on b.id = d.booking_id
+      join public.jobs j on j.id = b.job_id
+      where d.status = 'open' and actor.actor_id not in (b.client_id, b.worker_id)
+      order by d.created_at, d.id;
+    return;
+  end if;
+  if exists (
+    select 1 from public.disputes d join public.bookings b on b.id = d.booking_id
+    where d.id = p_dispute and actor.actor_id in (b.client_id, b.worker_id)
+  ) then
+    raise exception 'Staff cannot review their own disputes' using errcode = '42501';
+  end if;
+
+  return query select d.id, j.title, d.created_at, jsonb_build_object(
+    'id', d.id, 'createdAt', d.created_at, 'reason', d.reason, 'evidenceKeys', d.evidence, 'raisedBy', d.raised_by,
+    'booking', jsonb_build_object(
+      'id', b.id, 'title', j.title, 'priceCents', b.price_cents, 'feeCents', b.fee_cents,
+      'currency', b.currency, 'status', b.status, 'startsAt', j.starts_at,
+      'fundedAt', b.funded_at, 'markedDoneAt', b.marked_done_at,
+      'clientFirstName', c.first_name, 'workerFirstName', w.first_name
+    ),
+    'proofKeys', coalesce((
+      select jsonb_agg(p.object_path order by p.created_at, p.id)
+      from public.booking_proof_photos p where p.booking_id = b.id and p.uploaded_by = b.worker_id
+    ), '[]'::jsonb),
+    'messages', coalesce((
+      select jsonb_agg(jsonb_build_object('id', m.id, 'body', m.body, 'createdAt', m.created_at,
+        'sender', case when m.sender_id = b.client_id then 'client' else 'worker' end) order by m.created_at, m.id)
+      from public.messages m where m.application_id = b.application_id and m.sender_id in (b.client_id, b.worker_id)
+    ), '[]'::jsonb),
+    'ledger', coalesce((
+      select jsonb_agg(jsonb_build_object('id', l.id, 'type', l.type, 'amountCents', l.amount_cents,
+        'currency', l.currency, 'createdAt', l.created_at) order by l.created_at, l.id)
+      from public.ledger_entries l where l.booking_id = b.id
+    ), '[]'::jsonb),
+    'resolution', case when d.status = 'resolved' then jsonb_build_object(
+      'id', d.id, 'decision', d.decision, 'status', d.status, 'bookingStatus', b.status,
+      'clientRefundCents', d.client_refund_cents, 'workerPayoutCents', d.worker_payout_cents,
+      'platformFeeCents', case when d.decision = 'refund' then 0 else b.fee_cents end,
+      'currency', b.currency
+    ) end
+  )
+  from public.disputes d
+  join public.bookings b on b.id = d.booking_id
+  join public.jobs j on j.id = b.job_id
+  join public.users c on c.id = b.client_id
+  join public.users w on w.id = b.worker_id
+  where d.id = p_dispute;
+end
+$$;
 
 
 --
@@ -1296,6 +1476,272 @@ $$;
 
 
 --
+-- Name: resolve_dispute(uuid, public.dispute_decision, bigint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.resolve_dispute(p_dispute uuid, p_decision public.dispute_decision, p_worker_cents bigint) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+  booking public.bookings%rowtype;
+  dispute public.disputes%rowtype;
+  worker_cents bigint;
+  refund_cents bigint;
+  fee_cents bigint;
+  resolution jsonb;
+begin
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('finance', 'super_admin'), false) then
+    raise exception 'Only active finance staff can resolve disputes' using errcode = '42501';
+  end if;
+  -- Hold the actor's eligibility until commit. The booking lock follows the order used by
+  -- dispute creation and payment settlement. Each booking has exactly one dispute.
+  perform 1 from public.users
+    where id = actor.actor_id and suspended_at is null and admin_level in ('finance', 'super_admin')
+    for share;
+  if not found then
+    raise exception 'Only active finance staff can resolve disputes' using errcode = '42501';
+  end if;
+  select b.* into booking
+    from public.disputes d join public.bookings b on b.id = d.booking_id
+    where d.id = p_dispute for update of b;
+  if not found then
+    raise exception 'No such dispute' using errcode = 'P0002';
+  end if;
+  if actor.actor_id in (booking.client_id, booking.worker_id) then
+    raise exception 'Staff cannot resolve their own disputes' using errcode = '42501';
+  end if;
+  select * into strict dispute from public.disputes where id = p_dispute for update;
+  -- Re-check the actor now that the locks are held.
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('finance', 'super_admin'), false) then
+    raise exception 'Only active finance staff can resolve disputes' using errcode = '42501';
+  end if;
+  if actor.actor_id in (booking.client_id, booking.worker_id) then
+    raise exception 'Staff cannot resolve their own disputes' using errcode = '42501';
+  end if;
+
+  if dispute.status = 'resolved' and (
+    p_decision is distinct from dispute.decision or actor.actor_id is distinct from dispute.decided_by
+    or p_worker_cents is distinct from case when dispute.decision = 'split' then dispute.worker_payout_cents end
+  ) then
+    raise exception 'Dispute already resolved' using errcode = 'JK004';
+  end if;
+  if p_decision is null or (case when p_decision = 'split' then
+    p_worker_cents is null or p_worker_cents < 1 or p_worker_cents >= booking.price_cents
+    else p_worker_cents is not null end)
+  then
+    raise exception 'Invalid worker amount' using errcode = 'JK003';
+  end if;
+
+  worker_cents := case p_decision when 'release' then booking.price_cents
+    when 'split' then p_worker_cents else 0 end;
+  fee_cents := case when p_decision = 'refund' then 0 else booking.fee_cents end;
+  refund_cents := booking.price_cents + booking.fee_cents - worker_cents - fee_cents;
+  resolution := jsonb_build_object(
+    'id', p_dispute, 'decision', p_decision, 'status', 'resolved',
+    'bookingStatus', case when p_decision = 'release' then 'completed' else 'refunded' end,
+    'clientRefundCents', refund_cents, 'workerPayoutCents', worker_cents, 'platformFeeCents', fee_cents,
+    'currency', booking.currency
+  );
+  if dispute.status = 'resolved' then
+    return jsonb_build_object('bookingId', booking.id, 'resolution', resolution, 'replayed', true);
+  end if;
+  if booking.status <> 'disputed' then
+    raise exception 'Booking is not disputed' using errcode = 'JK005';
+  end if;
+
+  -- Use the existing ledger settlement guard and queue keys. Only positive outflows are recorded.
+  insert into public.ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+  select booking.id, flow.kind, flow.cents, booking.currency, flow.kind::text || ':' || booking.id
+  from (values ('refund'::public.ledger_type, refund_cents), ('release', worker_cents), ('fee', fee_cents))
+    as flow(kind, cents)
+  where flow.cents > 0;
+
+  update public.bookings set status = (resolution->>'bookingStatus')::public.booking_status where id = booking.id;
+  if refund_cents > 0 then
+    insert into public.booking_refunds (booking_id, amount_cents, currency, idempotency_key, requested_by)
+    values (booking.id, refund_cents, booking.currency, 'refund:' || booking.id, actor.actor_id);
+  end if;
+  if worker_cents > 0 then
+    insert into public.payouts (booking_id, amount_cents, currency, idempotency_key)
+    values (booking.id, worker_cents, booking.currency, 'payout:' || booking.id);
+    perform pg_notify('payouts', booking.id::text);
+  end if;
+
+  update public.disputes set status = 'resolved', decision = p_decision,
+    client_refund_cents = refund_cents, worker_payout_cents = worker_cents,
+    decided_by = actor.actor_id, decided_at = now() where id = dispute.id;
+  insert into public.audit_log (actor_id, action, target_type, target_id, details)
+  values (actor.actor_id, 'dispute.resolve', 'dispute', dispute.id,
+    resolution - 'id' - 'status' - 'bookingStatus');
+  return jsonb_build_object('bookingId', booking.id, 'resolution', resolution, 'replayed', false);
+end
+$$;
+
+
+--
+-- Name: save_category(uuid, text, boolean, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.save_category(p_id uuid, p_name text, p_needs_review boolean, p_is_active boolean) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+  v_name text := btrim(p_name);
+  old record;
+  new_id uuid;
+  was jsonb := '{}';
+  now_ jsonb := '{}';
+begin
+  select * into actor from public.current_api_actor();
+  if actor.actor_id is null or not coalesce(actor.is_active, false)
+     or coalesce(actor.admin_level::text, '') <> 'super_admin' then
+    raise exception 'Only a super admin can manage categories' using errcode = '42501';
+  end if;
+  if char_length(coalesce(v_name, '')) not between 2 and 60 then
+    raise exception 'A category name has 2 to 60 characters' using errcode = '22023';
+  end if;
+  begin
+    if p_id is null then
+      perform 1 from public.users where id = actor.actor_id for share;
+      if not found or exists (
+        select 1 from public.users where id = actor.actor_id
+          and (coalesce(admin_level::text, '') <> 'super_admin' or suspended_at is not null)
+      ) then
+        raise exception 'Only a super admin can manage categories' using errcode = '42501';
+      end if;
+      insert into public.categories (name, needs_review, is_active)
+      values (v_name, coalesce(p_needs_review, false), coalesce(p_is_active, true))
+      returning id into new_id;
+      insert into public.audit_log (actor_id, action, target_type, target_id, details)
+      values (actor.actor_id, 'category.create', 'category', new_id,
+              jsonb_build_object('to', (select jsonb_build_object('name', c.name,
+                'needs_review', c.needs_review, 'is_active', c.is_active)
+                from public.categories c where c.id = new_id)));
+      return new_id;
+    end if;
+    -- Lock the row, then lock and re-read the actor: it may have been demoted or suspended while this call waited.
+    select * into old from public.categories where id = p_id for update;
+    if not found then
+      raise exception 'No such category' using errcode = 'P0002';
+    end if;
+    perform 1 from public.users where id = actor.actor_id for share;
+    if not found or exists (
+      select 1 from public.users where id = actor.actor_id
+        and (coalesce(admin_level::text, '') <> 'super_admin' or suspended_at is not null)
+    ) then
+      raise exception 'Only a super admin can manage categories' using errcode = '42501';
+    end if;
+    p_needs_review := coalesce(p_needs_review, old.needs_review);
+    p_is_active := coalesce(p_is_active, old.is_active);
+    if v_name is distinct from old.name then
+      was := was || jsonb_build_object('name', old.name);
+      now_ := now_ || jsonb_build_object('name', v_name);
+    end if;
+    if p_needs_review is distinct from old.needs_review then
+      was := was || jsonb_build_object('needs_review', old.needs_review);
+      now_ := now_ || jsonb_build_object('needs_review', p_needs_review);
+    end if;
+    if p_is_active is distinct from old.is_active then
+      was := was || jsonb_build_object('is_active', old.is_active);
+      now_ := now_ || jsonb_build_object('is_active', p_is_active);
+    end if;
+    if now_ = '{}' then
+      return p_id;
+    end if;
+    update public.categories set name = v_name, needs_review = p_needs_review, is_active = p_is_active
+    where id = p_id;
+    insert into public.audit_log (actor_id, action, target_type, target_id, details)
+    values (actor.actor_id, 'category.update', 'category', p_id, jsonb_build_object('from', was, 'to', now_));
+    return p_id;
+  exception when unique_violation then
+    raise exception 'That category name is taken' using errcode = 'JK003';
+  end;
+end
+$$;
+
+
+--
+-- Name: save_category_requirement(uuid, uuid, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.save_category_requirement(p_id uuid, p_category uuid, p_name text, p_is_active boolean) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+  v_name text := btrim(p_name);
+  old record;
+  new_id uuid;
+  was jsonb := '{}';
+  now_ jsonb := '{}';
+begin
+  select * into actor from public.current_api_actor();
+  if actor.actor_id is null or not coalesce(actor.is_active, false)
+     or coalesce(actor.admin_level::text, '') <> 'super_admin' then
+    raise exception 'Only a super admin can manage categories' using errcode = '42501';
+  end if;
+  if char_length(coalesce(v_name, '')) not between 2 and 80 then
+    raise exception 'A requirement name has 2 to 80 characters' using errcode = '22023';
+  end if;
+  if p_id is null then
+    perform 1 from public.categories where id = p_category for update;
+    if not found then
+      raise exception 'No such category' using errcode = 'P0002';
+    end if;
+  else
+    select * into old from public.category_requirements where id = p_id and category_id = p_category for update;
+    if not found then
+      raise exception 'No such requirement' using errcode = 'P0002';
+    end if;
+  end if;
+  -- Lock and re-read the actor: it may have been demoted or suspended while this call waited for the lock.
+  perform 1 from public.users where id = actor.actor_id for share;
+  if not found or exists (
+    select 1 from public.users where id = actor.actor_id
+      and (coalesce(admin_level::text, '') <> 'super_admin' or suspended_at is not null)
+  ) then
+    raise exception 'Only a super admin can manage categories' using errcode = '42501';
+  end if;
+  if p_id is null then
+    insert into public.category_requirements (category_id, name, is_active)
+    values (p_category, v_name, coalesce(p_is_active, true))
+    returning id into new_id;
+    insert into public.audit_log (actor_id, action, target_type, target_id, details)
+    values (actor.actor_id, 'category_requirement.create', 'category_requirement', new_id,
+            jsonb_build_object('to', jsonb_build_object('category_id', p_category, 'name', v_name,
+              'is_active', coalesce(p_is_active, true))));
+    return new_id;
+  end if;
+  p_is_active := coalesce(p_is_active, old.is_active);
+  if v_name is distinct from old.name then
+    was := was || jsonb_build_object('name', old.name);
+    now_ := now_ || jsonb_build_object('name', v_name);
+  end if;
+  if p_is_active is distinct from old.is_active then
+    was := was || jsonb_build_object('is_active', old.is_active);
+    now_ := now_ || jsonb_build_object('is_active', p_is_active);
+  end if;
+  if now_ = '{}' then
+    return p_id;
+  end if;
+  update public.category_requirements set name = v_name, is_active = p_is_active
+  where id = p_id;
+  insert into public.audit_log (actor_id, action, target_type, target_id, details)
+  values (actor.actor_id, 'category_requirement.update', 'category_requirement', p_id,
+          jsonb_build_object('from', was, 'to', now_));
+  return p_id;
+end
+$$;
+
+
+--
 -- Name: set_admin_level(uuid, public.admin_level); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1361,6 +1807,58 @@ begin
     ));
   end if;
   return new;
+end
+$$;
+
+
+--
+-- Name: set_user_suspended(uuid, boolean, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_user_suspended(p_target uuid, p_suspend boolean, p_reason text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor record;
+  person record;
+  current_actor record;
+  note text := nullif(btrim(p_reason), '');
+begin
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('moderator', 'super_admin'), false) then
+    raise exception 'Only a moderator or super admin can suspend accounts' using errcode = '42501';
+  end if;
+  if actor.actor_id = p_target then
+    raise exception 'You cannot suspend or restore your own account' using errcode = 'JK001';
+  end if;
+  if p_suspend is null or char_length(note) > 500 then
+    raise exception 'Invalid suspension request' using errcode = '22023';
+  end if;
+  -- Lock both rows in id order, then re-read the actor: it may have been demoted or suspended
+  -- while this call waited.
+  perform 1 from public.users where id in (actor.actor_id, p_target) order by id for update;
+  select admin_level, suspended_at into current_actor from public.users where id = actor.actor_id;
+  if not coalesce(current_actor.admin_level in ('moderator', 'super_admin'), false)
+     or current_actor.suspended_at is not null then
+    raise exception 'Only a moderator or super admin can suspend accounts' using errcode = '42501';
+  end if;
+  select id, admin_level, suspended_at into person from public.users where id = p_target;
+  if not found then
+    raise exception 'No such user' using errcode = 'P0002';
+  end if;
+  if person.admin_level is not null and current_actor.admin_level <> 'super_admin' then
+    raise exception 'Only a super admin can suspend or restore a staff account' using errcode = 'JK003';
+  end if;
+  if (person.suspended_at is not null) = p_suspend then
+    return;
+  end if;
+  update public.users
+     set suspended_at = case when p_suspend then statement_timestamp() end
+   where id = p_target;
+  insert into public.audit_log (actor_id, action, target_type, target_id, details)
+  values (actor.actor_id, case when p_suspend then 'user.suspend' else 'user.restore' end, 'user', p_target,
+          case when note is null then '{}'::jsonb else jsonb_build_object('reason', note) end);
 end
 $$;
 
@@ -1934,8 +2432,13 @@ CREATE TABLE public.reports (
     details text,
     status public.report_status DEFAULT 'open'::public.report_status NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    decision_note text,
     CONSTRAINT reports_check CHECK ((num_nonnulls(target_user_id, target_job_id) = 1)),
     CONSTRAINT reports_check1 CHECK ((target_user_id <> reporter_id)),
+    CONSTRAINT reports_check2 CHECK (((decided_by IS NULL) = (decided_at IS NULL))),
+    CONSTRAINT reports_decision_note_check CHECK ((char_length(decision_note) <= 500)),
     CONSTRAINT reports_details_check CHECK ((char_length(details) <= 500))
 );
 
@@ -2314,6 +2817,13 @@ CREATE INDEX bookings_worker ON public.bookings USING btree (worker_id, status);
 
 
 --
+-- Name: categories_name_lower; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX categories_name_lower ON public.categories USING btree (lower(name));
+
+
+--
 -- Name: category_requirements_by_category; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2458,6 +2968,13 @@ CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, cre
 --
 
 CREATE UNIQUE INDEX reports_one_open_per_target ON public.reports USING btree (reporter_id, target_user_id, target_job_id) NULLS NOT DISTINCT WHERE (status = 'open'::public.report_status);
+
+
+--
+-- Name: reports_open_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reports_open_idx ON public.reports USING btree (created_at, id) WHERE (status = 'open'::public.report_status);
 
 
 --
@@ -2920,6 +3437,14 @@ ALTER TABLE ONLY public.payout_accounts
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: reports reports_decided_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.users(id);
 
 
 --
@@ -3825,4 +4350,8 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212170000'),
     ('20261212180000'),
     ('20261212190000'),
-    ('20261212191000');
+    ('20261212191000'),
+    ('20261212200000'),
+    ('20261212201000'),
+    ('20261212202000'),
+    ('20261212203000');

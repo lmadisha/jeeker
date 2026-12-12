@@ -30,6 +30,10 @@ import { InMemoryAdminDisputeRepository } from './admin-disputes/dispute.reposit
 import { InMemoryAdminAuditRepository } from './admin-audit/audit.repository.fake';
 import { PostgresAdminDisputeRepository } from './admin-disputes/dispute.repository.postgres';
 import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
+import { InMemoryAdminUserRepository } from './admin-users/user-admin.repository.fake';
+import { PostgresAdminUserRepository } from './admin-users/user-admin.repository.postgres';
+import { InMemoryAdminCategoryRepository } from './admin-categories/category.repository.fake';
+import { PostgresAdminCategoryRepository } from './admin-categories/category.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
@@ -49,6 +53,8 @@ import { InMemoryOfferingRepository } from './offerings/offering.repository.fake
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { InMemoryBlockRepository } from './blocks/block.repository.fake';
 import { PostgresBlockRepository } from './blocks/block.repository.postgres';
+import { InMemoryAdminReportRepository } from './admin-reports/report-review.repository.fake';
+import { PostgresAdminReportRepository } from './admin-reports/report-review.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { InMemoryReportRepository } from './reports/report.repository.fake';
 import { createDb, createSystemDb } from './db';
@@ -88,9 +94,10 @@ const devices = db ? new PostgresDeviceRepository(db) : new InMemoryDeviceReposi
 const onNotice = createNoticePush(devices, push);
 const fakeNotifications = new InMemoryNotificationRepository(onNotice);
 const fakeBlocks = new InMemoryBlockRepository(fakeUsers);
-const fakeCertificates = new InMemoryCertificateRepository(fakeOfferings, [
+const fakeCertificateRequirements = [
   { id: '50000000-0000-4000-8000-000000000070', categoryId: fakeCategories[0]!.id, name: 'Event safety certificate', isActive: true },
-]);
+];
+const fakeCertificates = new InMemoryCertificateRepository(fakeOfferings, fakeCertificateRequirements);
 const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings, fakeNotifications, fakeBlocks, fakeCertificates);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
@@ -108,6 +115,10 @@ const fakeIdDocuments = new InMemoryIdDocumentRepository();
 const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications, fakeCertificates);
 const fakeAdminJobs = new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications);
 const fakeAdminDisputes = new InMemoryAdminDisputeRepository(fakeUsers);
+const fakeAdminUsers = new InMemoryAdminUserRepository(fakeUsers, { '+27000000003': { phone: '+27000000003', surname: 'Admin' } });
+const fakeAdminCategories = new InMemoryAdminCategoryRepository(fakeUsers, fakeCategories, fakeCertificateRequirements);
+const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
+const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUsers, fakeJobs);
 const api = createApiHandler({
   systemDb,
   payouts,
@@ -118,15 +129,18 @@ const api = createApiHandler({
   devices,
   payoutAccounts: db ? new PostgresPayoutAccountRepository(db) : new InMemoryPayoutAccountRepository(),
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(
-    fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length, () => fakeAdminDisputes.countOpen(),
+    fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length, () => fakeAdminReports.countOpen(), () => fakeAdminDisputes.countOpen(),
   ),
   adminVerifications: db ? new PostgresAdminVerificationRepository(db, onNotice) : fakeVerifications,
   adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : fakeAdminJobs,
+  adminReports: db ? new PostgresAdminReportRepository(db) : fakeAdminReports,
   adminDisputes: db ? new PostgresAdminDisputeRepository(db) : fakeAdminDisputes,
   adminAudit: db ? new PostgresAdminAuditRepository(db) : new InMemoryAdminAuditRepository(fakeUsers, {
-    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminDisputes.audit],
+    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminReports.audit, ...fakeAdminCategories.audit, ...fakeAdminUsers.audit, ...fakeAdminDisputes.audit],
     money: () => fakeAdminDisputes.money(),
   }),
+  adminCategories: db ? new PostgresAdminCategoryRepository(db) : fakeAdminCategories,
+  adminUsers: db ? new PostgresAdminUserRepository(db) : fakeAdminUsers,
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   certificates: db ? new PostgresCertificateRepository(db) : fakeCertificates,
@@ -134,7 +148,7 @@ const api = createApiHandler({
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   blocks: db ? new PostgresBlockRepository(db) : fakeBlocks,
-  reports: db ? new PostgresReportRepository(db) : new InMemoryReportRepository(fakeUsers, fakeJobs),
+  reports: db ? new PostgresReportRepository(db) : fakeReports,
   profiles: db
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),

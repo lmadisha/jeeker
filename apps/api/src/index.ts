@@ -4,7 +4,9 @@ import { PostgresAdminOverviewRepository } from './admin-overview/overview.repos
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
 import { PostgresAdminDisputeRepository } from './admin-disputes/dispute.repository.postgres';
+import { PostgresAdminReportRepository } from './admin-reports/report-review.repository.postgres';
 import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
+import { PostgresAdminCategoryRepository } from './admin-categories/category.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
@@ -49,7 +51,9 @@ createApiServer({
   adminVerifications: db && new PostgresAdminVerificationRepository(db, onNotice),
   adminJobs: db && new PostgresAdminJobRepository(db, onNotice),
   adminDisputes: db && new PostgresAdminDisputeRepository(db),
+  adminReports: db && new PostgresAdminReportRepository(db),
   adminAudit: db && new PostgresAdminAuditRepository(db),
+  adminCategories: db && new PostgresAdminCategoryRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
   certificates: db && new PostgresCertificateRepository(db),
