@@ -15,6 +15,23 @@ export function jobReasonText(
     : en.forYou.matchesCategory.replace('{category}', () => reason.params.category);
 }
 
+/** One line saying why an applicant is ranked where they are (FR-26). AI text is shown as sent, under a Suggested label. */
+export function applicantReasonText(
+  reason:
+    | { source: 'ai'; text: string }
+    | { source: 'rules'; code: 'close_by'; params: { distance_m: number } }
+    | { source: 'rules'; code: 'well_rated'; params: { rating: number } }
+    | { source: 'rules'; code: 'experienced'; params: { count: number } }
+    | { source: 'rules'; code: 'new_worker'; params: Record<string, never> },
+): string {
+  const t = en.applicants;
+  if (reason.source === 'ai') return en.forYou.suggested.replace('{reason}', () => reason.text);
+  if (reason.code === 'close_by') return t.reasonCloseBy.replace('{distance}', browseDistance(reason.params.distance_m));
+  if (reason.code === 'well_rated') return t.reasonWellRated.replace('{rating}', String(reason.params.rating));
+  if (reason.code === 'experienced') return t.reasonExperienced.replace('{count}', String(reason.params.count));
+  return t.reasonNewWorker;
+}
+
 export function reviewStars(stars: number) {
   return stars === 1 ? en.bookingReview.oneStar : en.bookingReview.stars.replace('{count}', String(stars));
 }

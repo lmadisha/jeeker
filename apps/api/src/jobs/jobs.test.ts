@@ -516,11 +516,12 @@ test('FR-10 lists only non-withdrawn applicants: pending, then hired, then rejec
   expect(result.headers.get('cache-control')).toBe('no-store');
   expect(result.body).toEqual({ applicants: [
     { application_id: laterId, shortlisted: false, status: 'pending', note: 'I can help.', applied_at: newer,
-      worker: { id: 'w1', first_name: 'Sam', id_verified: true, photo_url: signedUrl }, offering: offeringPreview },
+      worker: { id: 'w1', first_name: 'Sam', id_verified: true, photo_url: signedUrl }, offering: offeringPreview, reason: rulesApplicantReason },
     { application_id: oldestId, shortlisted: false, status: 'hired', note: null, applied_at: older,
-      worker: { id: 'b1', first_name: null, id_verified: true, photo_url: null }, offering: offeringPreview },
+      worker: { id: 'b1', first_name: null, id_verified: true, photo_url: null }, offering: offeringPreview, reason: rulesApplicantReason },
     { application_id: earlierId, shortlisted: false, status: 'rejected', note: null, applied_at: newer,
-      worker: { id: 'w2', first_name: null, id_verified: false, photo_url: null }, offering: noRate },
+      worker: { id: 'w2', first_name: null, id_verified: false, photo_url: null }, offering: noRate,
+      reason: { source: 'rules', code: 'new_worker', params: {} } },
   ] });
   expect(sign.mock.calls).toEqual([
     [samPhotoPath, PROFILE_PHOTO_READ_TTL_SECONDS],
@@ -852,6 +853,9 @@ test('recommendations cap the list at 20 and break score ties by start time and 
   expect(ids).not.toContain(later.id);
 });
 
+const rulesApplicantReason = { source: 'rules', code: 'close_by', params: { distance_m: 0 } };
+const noApplicants = { applicantReasons: async () => ({}) };
+
 async function reasonFixture(ai?: AiAdapter) {
   const env = setup(undefined, ai);
   env.jobs.seedOffering('w1', OPEN, offering);
@@ -873,8 +877,8 @@ test('recommendations give rules reasons when no AI adapter is configured', asyn
 test('recommendations use AI reasons, keep the order and pass the AI no personal data', async () => {
   const fake = new FakeAiAdapter();
   let on = false;
-  const ai = { jobReasons: (input: Parameters<AiAdapter['jobReasons']>[0]) =>
-    on ? fake.jobReasons(input) : Promise.reject(new Error('off')) };
+  const ai = { ...noApplicants, jobReasons: (input: Parameters<AiAdapter['jobReasons']>[0]) =>
+    on ? fake.jobReasons(input) : Promise.reject(new Error('off')) } as AiAdapter;
   const env = await reasonFixture(ai);
   const rules = (await fetchJobs(env)).jobs.map(({ id }) => id);
   on = true;
@@ -891,14 +895,15 @@ test('recommendations use AI reasons, keep the order and pass the AI no personal
 });
 
 test('recommendations fall back to rules when the AI fails, is slow or returns junk', async () => {
-  const throwing = { jobReasons: async () => { throw new Error('provider down'); } };
-  const slow = { jobReasons: () => new Promise<Record<string, string>>(() => {}) };
+  const throwing = { ...noApplicants, jobReasons: async () => { throw new Error('provider down'); } };
+  const slow = { ...noApplicants, jobReasons: () => new Promise<Record<string, string>>(() => {}) };
   for (const ai of [throwing, slow]) {
     const { jobs } = await fetchJobs(await reasonFixture(ai));
     expect(jobs).toHaveLength(3);
     for (const job of jobs) expect(job.reason).toEqual(rulesReason);
   }
   const byPosition = (...texts: unknown[]) => ({
+    ...noApplicants,
     jobReasons: async ({ jobs }: Parameters<AiAdapter['jobReasons']>[0]) =>
       Object.fromEntries(jobs.map(({ id }, index) => [id, texts[index] as string])),
   });
@@ -1161,3 +1166,59 @@ test('FR-08 includes the funded booking ID on a hired row', async () => {
   const { body } = await call('GET', '/v1/applications/mine', { token: 'worker' }, env);
   expect(body.applications).toMatchObject([{ id, status: 'hired', booking_id: bookingId }]);
 });
+
+async function applicantFixture(ai?: AiAdapter) {
+  const { env, body } = await post(valid, 'client', setup(undefined, ai));
+  const seeds = [
+    ['w1', { ...offeringPreview, jobs_completed: 12, rating_avg: 3.5 }, { distanceKm: 18, cancellations: 2 }],
+    ['w2', { ...offeringPreview, jobs_completed: 0, rating_avg: null }, { distanceKm: 20 }],
+  ] as const;
+  for (const [worker, offering, facts] of seeds) {
+    env.jobs.seedOffering(worker, OPEN, offering, true, facts);
+    await env.jobs.apply(worker, body.id!, 'Private note text');
+  }
+  const read = async () => {
+    const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token: 'client' }, env);
+    return result.body.applicants as { worker: { id: string }; reason: unknown }[];
+  };
+  return { env, read };
+}
+
+test('FR-26 applicants get rules reasons when no AI adapter is configured', async () => {
+  const cards = await (await applicantFixture()).read();
+  expect(cards.map(({ reason }) => reason)).toEqual([
+    { source: 'rules', code: 'experienced', params: { count: 12 } },
+    { source: 'rules', code: 'new_worker', params: {} },
+  ]);
+});
+
+test('FR-26 applicant AI reasons never reorder and the AI sees no personal data', async () => {
+  const fake = new FakeAiAdapter();
+  const rules = await (await applicantFixture()).read();
+  const { read } = await applicantFixture(fake);
+  const cards = await read();
+  expect(cards.map(({ worker }) => worker.id)).toEqual(rules.map(({ worker }) => worker.id));
+  expect(cards.map(({ reason }) => reason)).toEqual(Array(2).fill({ source: 'ai', text: 'Steady Event setup worker' }));
+  expect(fake.applicantCalls).toHaveLength(1);
+  for (const facts of fake.applicantCalls[0]!.applicants)
+    expect(Object.keys(facts).sort())
+      .toEqual(['cancellations', 'category', 'distance_m', 'id', 'jobs_completed', 'rating']);
+  const sent = JSON.stringify(fake.applicantCalls);
+  for (const secret of ['Sam', 'Private note text', 'w1', 'w2', 'photo', 'phone']) expect(sent).not.toContain(secret);
+  expect(fake.applicantCalls[0]!.applicants[0]).toMatchObject({ distance_m: 18000, rating: 3.5, jobs_completed: 12, cancellations: 2 });
+});
+
+test('FR-26 applicant reasons fall back to rules when the AI fails, is slow or returns junk', async () => {
+  const base = { ...noApplicants, jobReasons: async () => ({}) };
+  const rules = (await (await applicantFixture()).read()).map(({ reason }) => reason);
+  const junkFor = (texts: unknown[]) => ({ ...base, applicantReasons: async ({ applicants }: Parameters<AiAdapter['applicantReasons']>[0]) =>
+    Object.fromEntries(applicants.map(({ id }, index) => [id, texts[index] as string])) });
+  for (const ai of [
+    { ...base, applicantReasons: async () => { throw new Error('provider down'); } },
+    { ...base, applicantReasons: () => new Promise<Record<string, string>>(() => {}) },
+    junkFor(['two\nlines', 'x'.repeat(AI_REASON_MAX_CHARS + 1)]),
+    junkFor([42, '   ']),
+  ]) expect((await (await applicantFixture(ai)).read()).map(({ reason }) => reason)).toEqual(rules);
+  const mixed = await (await applicantFixture(junkFor(['  Close by  ']))).read();
+  expect(mixed.map(({ reason }) => reason)).toEqual([{ source: 'ai', text: 'Close by' }, rules[1]]);
+}, 15_000);

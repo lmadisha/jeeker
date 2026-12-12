@@ -1,7 +1,7 @@
 import { MATCH_WEIGHTS } from '@jeeker/shared';
 import { expect, test } from 'vitest';
 
-import { rankApplicants, scoreMatch, type MatchInput, type Rankable } from './score';
+import { applicantRulesReason, rankApplicants, scoreMatch, type MatchInput, type Rankable } from './score';
 
 const week = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 // 2026-12-14 is a Monday in Johannesburg.
@@ -116,4 +116,17 @@ test('newcomer rule: unchanged when one is already in the first five, or fewer t
     row('pending', { jobsCompleted: 0, distanceKm: 9 }, undefined, 'new'),
   ];
   expect(ids(rankApplicants(few))).toEqual(['v0', 'v1', 'v2', 'new']);
+});
+
+test('applicant reason names the strongest component, and a newcomer as new', () => {
+  const reason = (change: Partial<MatchInput>) => applicantRulesReason({ ...base, maxDistanceKm: 25, ...change });
+  expect(reason({ distanceKm: 0.04, ratingAvg: 3, jobsCompleted: 1 }))
+    .toEqual({ source: 'rules', code: 'close_by', params: { distance_m: 0 } });
+  expect(reason({ distanceKm: 24, ratingAvg: 4.8, jobsCompleted: 1 }))
+    .toEqual({ source: 'rules', code: 'well_rated', params: { rating: 4.8 } });
+  expect(reason({ distanceKm: 24, ratingAvg: 3, jobsCompleted: 30 }))
+    .toEqual({ source: 'rules', code: 'experienced', params: { count: 30 } });
+  expect(reason({ distanceKm: 0, ratingAvg: 5, jobsCompleted: 0 }))
+    .toEqual({ source: 'rules', code: 'new_worker', params: {} });
+  expect(reason({ distanceKm: null, ratingAvg: null, jobsCompleted: 2 })).toMatchObject({ code: 'experienced' });
 });

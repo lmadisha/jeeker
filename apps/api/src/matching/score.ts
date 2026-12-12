@@ -4,6 +4,8 @@ import {
   MATCH_NEWCOMER_WINDOW,
   MATCH_TIME_ZONE,
   MATCH_WEIGHTS,
+  REASON_WELL_RATED,
+  type ApplicantReason,
 } from '@jeeker/shared';
 
 /** Plain facts about one offering against one job. No name, photo, gender or age (NFR-12). */
@@ -53,6 +55,25 @@ export function scoreMatch(input: MatchInput): number {
     MATCH_WEIGHTS.experience * experience +
     MATCH_WEIGHTS.reliability * reliability
   );
+}
+
+/**
+ * The plain-words reason for an applicant, from the strongest weighted score component.
+ * A newcomer with no completed jobs is named as new, so they are shown as a fresh start.
+ */
+export function applicantRulesReason(match: MatchInput): ApplicantReason {
+  if (match.jobsCompleted === 0) return { source: 'rules', code: 'new_worker', params: {} };
+  const { distanceKm, maxDistanceKm, ratingAvg, jobsCompleted } = match;
+  const closeness = distanceKm !== null && maxDistanceKm > 0 ? Math.max(0, 1 - distanceKm / maxDistanceKm) : 0;
+  const parts = [
+    { weight: MATCH_WEIGHTS.closeness * closeness, reason: { source: 'rules', code: 'close_by',
+      params: { distance_m: Math.round((distanceKm ?? 0) * 10) * 100 } } },
+    { weight: ratingAvg !== null && ratingAvg >= REASON_WELL_RATED ? MATCH_WEIGHTS.rating * (ratingAvg / 5) : 0,
+      reason: { source: 'rules', code: 'well_rated', params: { rating: ratingAvg ?? 0 } } },
+    { weight: MATCH_WEIGHTS.experience * (1 - Math.exp(-jobsCompleted / MATCH_EXPERIENCE_SCALE)),
+      reason: { source: 'rules', code: 'experienced', params: { count: jobsCompleted } } },
+  ] as const;
+  return parts.reduce((best, part) => (part.weight > best.weight ? part : best)).reason;
 }
 
 export interface Rankable {

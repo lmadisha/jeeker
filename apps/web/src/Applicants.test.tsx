@@ -19,7 +19,19 @@ const applicant: JobApplicant = {
   applied_at: '2026-12-09T09:00:00.000Z',
   worker: { id: 'worker', first_name: 'Lebo', id_verified: true, photo_url: null },
   offering: { rate_cents: 20000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.5 },
+  reason: { source: 'rules', code: 'experienced', params: { count: 3 } },
 };
+
+test('shows the reason on each card: rules text, AI text under a Suggested label', () => {
+  const html = render([
+    applicant,
+    { ...applicant, application_id: 'ai', reason: { source: 'ai', text: 'Steady <b>worker</b>' } },
+    { ...applicant, application_id: 'new', reason: { source: 'rules', code: 'new_worker', params: {} } },
+  ]);
+  expect(html).toContain('Has finished 3 jobs');
+  expect(html).toContain('Suggested: Steady &lt;b&gt;worker&lt;/b&gt;');
+  expect(html).toContain('New to Jeeker, no jobs yet');
+});
 
 const render = (result: Parameters<typeof ApplicantsView>[0]['result']) =>
   renderToStaticMarkup(<ApplicantsView id="job" result={result} onRetry={() => {}} />);

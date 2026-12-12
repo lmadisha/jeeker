@@ -25,6 +25,7 @@ const applicant: JobApplicant = {
   applied_at: '2026-12-09T09:00:00.000Z',
   worker: { id: 'worker', first_name: 'Lebo', id_verified: true, photo_url: null },
   offering: { rate_cents: 20000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.5 },
+  reason: { source: 'rules', code: 'experienced', params: { count: 3 } },
 };
 
 test('shortlist shows only shortlisted pending applicants with Hire and Remove', async () => {

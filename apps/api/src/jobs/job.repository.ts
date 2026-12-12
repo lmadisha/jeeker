@@ -25,10 +25,12 @@ export type ShortlistResult = { id: string; shortlisted: boolean } | Application
 export type RejectResult = { id: string; status: 'rejected' } | ApplicationReviewError;
 export type ApplicationReviewResult = ShortlistResult | RejectResult;
 
-export type JobApplicantRow = Omit<JobApplicant, 'worker'> & {
+export type JobApplicantRow = Omit<JobApplicant, 'worker' | 'reason'> & {
   worker: Omit<JobApplicant['worker'], 'photo_url'> & { photo_path: string | null };
   /** What scoring needs. The route ranks with it and never returns it. */
   match: MatchInput;
+  /** The job's category name, for the AI reason. Never returned. */
+  category_name: string;
 };
 
 export type JobRecommendationCandidate = { job: OpenJob; match: MatchInput };

@@ -196,8 +196,9 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     if (!job || job.client_id !== me.id) return missing(response);
     response.setHeader('Cache-Control', 'no-store');
     const rows = rankApplicants(await jobs.applicants(me.id, id));
+    const reasons = await jobs.applicantReasons(rows);
     const cards = await Promise.all(
-      rows.map(async (row): Promise<JobApplicant> => {
+      rows.map(async (row, index): Promise<JobApplicant> => {
         const { photo_path, ...worker } = row.worker;
         const { application_id, status, shortlisted, note, applied_at, offering } = row;
         let photoUrl: string | null = null;
@@ -209,7 +210,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
           }
         }
         const card = { ...worker, photo_url: photoUrl };
-        return { application_id, status, shortlisted, note, applied_at, worker: card, offering };
+        return { application_id, status, shortlisted, note, applied_at, worker: card, offering, reason: reasons[index]! };
       }),
     );
     sendJson(response, 200, { applicants: cards });

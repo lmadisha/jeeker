@@ -1,9 +1,9 @@
 import {
+  AI_REASON_APPLICANTS,
   AI_REASON_JOBS,
-  AI_REASON_MAX_CHARS,
-  AI_REASON_TIMEOUT_MS,
   REASON_NEAR_M,
   RECOMMENDATIONS_LIMIT,
+  type ApplicantReason,
   type Job,
   type JobReason,
   type OpenJob,
@@ -12,10 +12,10 @@ import {
   type RecommendedJob,
 } from '@jeeker/shared';
 
-import type { AiAdapter } from '../adapters/ai';
-import { scoreMatch } from '../matching/score';
+import { guardedReasons, type AiAdapter } from '../adapters/ai';
+import { applicantRulesReason, scoreMatch } from '../matching/score';
 
-import type { JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { JobApplicantRow, JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 function rulesReason(job: OpenJob): JobReason {
   return job.distance_m <= REASON_NEAR_M
@@ -87,36 +87,36 @@ export class JobService {
   }
 
   /** Reasons for the given jobs that the AI supplied and that pass the checks. Never throws. */
-  private async aiReasons(jobs: OpenJob[], categories: string[]): Promise<Record<string, JobReason>> {
-    if (!this.ai || !jobs.length) return {};
-    let timer: NodeJS.Timeout | undefined;
-    try {
-      const raw = await Promise.race([
-        this.ai.jobReasons({
-          jobs: jobs.map((job) => ({
-            id: job.id, category: job.category_name, title: job.title,
-            price_cents: job.price_cents, currency: job.currency, distance_m: job.distance_m,
-          })),
-          worker: { categories },
-        }),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('timeout')), AI_REASON_TIMEOUT_MS);
-        }),
-      ]);
-      const reasons: Record<string, JobReason> = {};
-      for (const { id } of jobs) {
-        const text = typeof raw?.[id] === 'string' ? raw[id]!.trim() : '';
-        if (text && text.length <= AI_REASON_MAX_CHARS && !/[\r\n\u2028\u2029]/.test(text))
-          reasons[id] = { source: 'ai', text };
-      }
-      return reasons;
-    } catch (error) {
-      // Message only, never a job or a user: the provider's reply may echo them.
-      console.warn('AI job reasons unavailable:', error instanceof Error && error.message === 'timeout' ? 'timeout' : 'error');
-      return {};
-    } finally {
-      clearTimeout(timer);
-    }
+  private aiReasons(jobs: OpenJob[], categories: string[]): Promise<Record<string, JobReason>> {
+    const ai = this.ai;
+    if (!ai) return Promise.resolve({});
+    return guardedReasons(jobs.map((job) => job.id), () => ai.jobReasons({
+      jobs: jobs.map((job) => ({
+        id: job.id, category: job.category_name, title: job.title,
+        price_cents: job.price_cents, currency: job.currency, distance_m: job.distance_m,
+      })),
+      worker: { categories },
+    }), 'job reasons');
+  }
+
+  /**
+   * One reason per ranked applicant: AI text for the first AI_REASON_APPLICANTS that pass the
+   * checks, otherwise a rules reason. Only pending applicants are sent. The order is already decided and is not touched here.
+   */
+  async applicantReasons(rows: JobApplicantRow[]): Promise<ApplicantReason[]> {
+    const ai = this.ai;
+    const top = rows.filter((row) => row.status === 'pending').slice(0, AI_REASON_APPLICANTS);
+    const aiReasons = ai ? await guardedReasons(top.map((row) => row.application_id), () => ai.applicantReasons({
+      applicants: top.map(({ application_id, category_name, match }) => ({
+        id: application_id,
+        category: category_name,
+        distance_m: match.distanceKm === null ? null : Math.round(match.distanceKm * 10) * 100,
+        rating: match.ratingAvg,
+        jobs_completed: match.jobsCompleted,
+        cancellations: match.cancellations,
+      })),
+    }), 'applicant reasons') : {};
+    return rows.map((row) => aiReasons[row.application_id] ?? applicantRulesReason(row.match));
   }
 
   async openDetail(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null> {
