@@ -358,6 +358,8 @@ transactions. A unique partial index
 keeps one unread `message` row per user and thread. Event code writes a notice
 inside a savepoint, so a failed notice never fails the event.
 
+Job review notices (`job_released`, `job_removed`, path `/jobs/{id}`) have their own insert policy through `public.can_notify_job_review()`. It lets an active moderator or super admin notify only the job's client, once, when the job status and the actor's own `audit_log` row match the decision. `public.job_decided_by_actor(job, action)` tells a moderator, who cannot read the audit log, whether they made a decision, so a retry succeeds.
+
 A unique index on `token` gives each installation one owner. The registration
 transaction serializes claims for that token, removes another owner's row in
 system context, then upserts as the caller. Active users can insert and update

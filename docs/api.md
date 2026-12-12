@@ -828,6 +828,7 @@ The admin routes require a signed-in account with the relevant admin permission.
 | `GET /v1/admin/verifications/{id}/image` | Moderator, super admin | Returns a short-lived signed link to the image | FR-02 |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
+| `GET /v1/admin/jobs/in-review` | Moderator, super admin | Lists jobs held for review, oldest first | FR-23 |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
 | `POST /v1/admin/disputes/{id}/resolve`       | Admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
 | `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
@@ -856,6 +857,13 @@ All three routes call `can(me, 'admin.verifications.decide', {})` first and, for
 - `GET /v1/admin/verifications` returns `{ "verifications": [{ "id", "kind": "id_document", "userId", "firstName", "submittedAt" }] }`, pending only, oldest first, without the caller's own documents. `kind` is open for certificates (#72).
 - `GET /v1/admin/verifications/{id}/image` returns `{ "url", "expiresAt" }`, a signed read link valid for `VERIFICATION_IMAGE_LINK_SECONDS` (300). The storage path and the link are never logged or put in an error.
 - `POST /v1/admin/verifications/{id}/decision` takes `{ "decision": "approve" | "reject", "reason"? }` and requires an `Idempotency-Key`. A rejection needs a reason of 1 to 500 characters. One transaction updates the document, sets `users.id_verified` on approval, writes an `audit_log` row (`id_document.approve` or `id_document.reject`, the reason only in `details`) and notifies the owner. It returns `200 { "verification": { "id", "status" } }`, or `409 already_decided` if the document is no longer pending. `422 validation_failed` names the bad field.
+
+### Admin jobs in review (FR-23, #117)
+
+Both routes call `can(me, 'admin.jobs.decide', {})` first and, for one job, again with `ownerId` set to the job's client, so staff cannot decide a job they posted (`403 forbidden`). They return `Cache-Control: no-store`. Unknown or malformed ids are `404 not_found`.
+
+- `GET /v1/admin/jobs/in-review` returns `{ "jobs": [{ "id", "title", "description", "categoryName", "startsAt", "priceCents", "currency", "area", "clientFirstName", "createdAt" }] }`, jobs in `in_review` only, oldest first, without the caller's own posts. The full address is never returned.
+- `POST /v1/admin/jobs/{id}/decision` takes `{ "decision": "release" | "remove", "reason"? }` and requires an `Idempotency-Key`. Removal needs a reason of 1 to 500 characters; release takes none. One transaction sets the status (`release` makes the job `open` and so visible to workers, `remove` makes it `cancelled`), writes an `audit_log` row (`job.release` or `job.remove`, the reason only in `details`) and notifies the client (`job_released` or `job_removed`, path `/jobs/{id}`). It returns `{ "job": { "id", "status" } }`. A job that is not held is `409 already_decided`, except that the same decider repeating the same outcome gets the same `200`, so a retry on another instance succeeds.
 
 ### Payment webhook
 
@@ -1066,6 +1074,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `GET /v1/admin/audit-log`                    | Admin                                                                | Super admin      | `admin.audit.view`                                                                                                                    |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                                                                | Moderator        | `admin.verifications.decide`                                                                                                          |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
+| `GET /v1/admin/jobs/in-review` | Admin | Moderator | `admin.jobs.decide` |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                                                                | Moderator        | `admin.jobs.decide`                                                                                                                   |
 | `POST /v1/admin/disputes/{id}/resolve`       | Admin                                                                | Finance          | `admin.disputes.resolve`                                                                                                              |
 | `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |

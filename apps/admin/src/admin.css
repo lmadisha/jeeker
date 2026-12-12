@@ -143,3 +143,10 @@
   max-width: 100%;
   border-radius: var(--radius);
 }
+
+.console .console-link {
+  border-color: transparent;
+  background: none;
+  color: var(--action);
+  text-decoration: underline;
+}

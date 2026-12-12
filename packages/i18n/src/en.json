@@ -388,6 +388,34 @@
       "decisionError": "Could not save the decision. Try again.",
       "alreadyDecided": "Someone already decided this document.",
       "ownRecord": "You cannot review your own documents."
+    },
+    "jobs": {
+      "title": "Jobs in review",
+      "back": "Back to overview",
+      "loading": "Loading jobs…",
+      "empty": "No jobs are waiting for review.",
+      "error": "Could not load jobs.",
+      "review": "Review {title}",
+      "unnamed": "Unnamed client",
+      "posted": "Posted {date}",
+      "backToList": "Back to the list",
+      "client": "Client: {name}",
+      "category": "Category: {name}",
+      "starts": "Starts {date}",
+      "pay": "Pay: {amount}",
+      "area": "Area: {area}",
+      "release": "Release",
+      "remove": "Remove",
+      "reasonLabel": "Reason for removal (recorded in the audit log)",
+      "reasonHint": "Do not copy personal details",
+      "reasonRequired": "Enter a reason of up to 500 characters.",
+      "confirmRelease": "Confirm release",
+      "confirmRemove": "Confirm removal",
+      "cancel": "Cancel",
+      "deciding": "Saving the decision…",
+      "decisionError": "Could not save the decision. Try again.",
+      "alreadyDecided": "Someone already decided this job.",
+      "ownRecord": "You cannot review your own jobs."
     }
   },
   "signIn": {
@@ -454,7 +482,9 @@
     "message": { "title": "New message", "body": "You have a new message about {job}." },
     "cancellation": { "title": "Booking cancelled", "body": "The booking for {job} was cancelled. Open the booking." },
     "id_document_approved": { "title": "ID verified", "body": "Your ID was approved. You can now do more on Jeeker." },
-    "id_document_rejected": { "title": "ID not approved", "body": "Your ID was not approved. Open verification to see why and try again." }
+    "id_document_rejected": { "title": "ID not approved", "body": "Your ID was not approved. Open verification to see why and try again." },
+    "job_released": { "title": "Your job is live", "body": "{job} passed review and is now open for applications." },
+    "job_removed": { "title": "Job removed", "body": "{job} was removed after review." }
   },
   "push": {
     "testTitle": "Jeeker test notification",

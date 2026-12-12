@@ -24,6 +24,8 @@ import { InMemoryAdminOverviewRepository } from './admin-overview/overview.repos
 import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { InMemoryAdminVerificationRepository } from './admin-verifications/verification.repository.fake';
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
+import { InMemoryAdminJobRepository } from './admin-jobs/job-review.repository.fake';
+import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
@@ -103,6 +105,7 @@ const api = createApiHandler({
     fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length,
   ),
   adminVerifications: db ? new PostgresAdminVerificationRepository(db, onNotice) : fakeVerifications,
+  adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   certificates: db ? new PostgresCertificateRepository(db) : new InMemoryCertificateRepository(fakeOfferings, [

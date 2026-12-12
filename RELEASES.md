@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Moderators can see jobs held for review, release them so workers can find them, or remove them with a reason. The client is told either way (#117).
 - Moderators can review ID documents that people submit, see the photo, and approve or reject it with a reason. Approved people move up to level 2 and are told the result (#66).
 - Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
 - Turn on **Block this person** from Report on a person's profile or conversation. While either of you has the other blocked, you cannot message each other or start a new application or hire together (#110).
@@ -73,6 +74,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #117 adds `GET /v1/admin/jobs/in-review` and `POST /v1/admin/jobs/{id}/decision` under `admin.jobs.decide`, the notification kinds `job_released` and `job_removed`, migration `20261212180000_job_review_decision.sql` and the A-04 screen in `apps/admin`.
 - #66 adds `GET /v1/admin/verifications`, `GET /v1/admin/verifications/{id}/image` and `POST /v1/admin/verifications/{id}/decision` under `admin.verifications.decide`, the append-only `audit_log` (migration `20261212160000_create_audit_log.sql`), `pendingVerifications` on the admin overview and the A-03 screen in `apps/admin`.
 - #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.
 - #110 adds `users.block`, `GET`, `PUT` and `DELETE /v1/blocks/{userId}`, and migration `20261212142000_create_blocks.sql`. Apply, chat send, shortlist and hire return `409 blocked` when either person has a block in place.

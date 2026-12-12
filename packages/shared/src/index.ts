@@ -26,6 +26,23 @@ export interface VerificationImageResponse { url: string; expiresAt: string }
 export type VerificationDecisionRequest = { decision: 'approve' } | { decision: 'reject'; reason: string };
 export interface VerificationDecisionResponse { verification: { id: string; status: 'approved' | 'rejected' } }
 
+/** One job held for review (A-04). Never the full address. */
+export interface JobReviewItem {
+  id: string;
+  title: string;
+  description: string;
+  categoryName: string;
+  startsAt: string;
+  priceCents: number;
+  currency: string;
+  area: string | null;
+  clientFirstName: string | null;
+  createdAt: string;
+}
+export interface JobReviewQueueResponse { jobs: JobReviewItem[] }
+export type JobDecisionRequest = { decision: 'release' } | { decision: 'remove'; reason: string };
+export interface JobDecisionResponse { job: { id: string; status: 'open' | 'cancelled' } }
+
 export type { Database } from './types/database.types';
 
 export * from './constants';

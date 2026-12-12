@@ -7,6 +7,7 @@ import {
   DEFAULT_PHONE_COUNTRY, detectCountry, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
   type AdminOverviewResponse, type MeResponse,
 } from '../../../packages/shared/src';
+import { Jobs } from './Jobs';
 import { Verifications } from './Verifications';
 
 const t = en.admin;
@@ -209,6 +210,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
   const [reviewing, setReviewing] = useState(false);
+  const [reviewingJobs, setReviewingJobs] = useState(false);
   const options = useMemo(() => authenticated(session.token), [session.token]);
 
   useEffect(() => {
@@ -229,6 +231,8 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const level = t.levels[adminLevel];
   const identity = firstName ? t.staffIdentity.replace('{level}', level).replace('{name}', () => firstName) : level;
   if (reviewing) return <Verifications options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
+  if (reviewingJobs) return <Jobs options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
+  const canDecide = adminLevel === 'moderator' || adminLevel === 'super_admin';
   return (
     <section className="console-overview" aria-labelledby="overview-title">
       <h1 id="overview-title">{t.overviewTitle}</h1>
@@ -238,7 +242,9 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
           <dl className="console-queues">
             {(Object.keys(t.queues) as (keyof typeof t.queues)[]).map((key) => (
               <div className="console-panel console-queue" key={key}>
-                <dt>{t.queues[key]}</dt>
+                <dt>{key === 'jobsInReview' && canDecide ? (
+                  <button className="console-link" type="button" onClick={() => setReviewingJobs(true)}>{t.queues[key]}</button>
+                ) : t.queues[key]}</dt>
                 <dd>{queues[key]}</dd>
               </div>
             ))}
