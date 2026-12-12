@@ -1,6 +1,5 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import { format } from 'node:util';
 
 import { PROFILE_PHOTO_MAX_BYTES, type IdDocument } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -10,6 +9,7 @@ import type { UserAccount } from '../accounts/user.repository';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
+import { expectPrivateUploadFailure } from './private-upload.test-helper';
 import { InMemoryIdDocumentRepository } from './id-document.repository.fake';
 
 const image = Uint8Array.from([255, 216, 255, ...Buffer.from('synthetic private image marker')]);
@@ -100,26 +100,14 @@ test('two different keys racing only store one object', async () => {
 });
 
 test('upload logs and failure response omit the path, bytes and link; failed uploads can retry', async () => {
-  const logs = [
-    vi.spyOn(console, 'error'), vi.spyOn(console, 'log'),
-    vi.spyOn(console, 'warn'), vi.spyOn(console, 'info'), vi.spyOn(console, 'debug'),
-  ].map((log) => log.mockImplementation(() => undefined));
   const { call, storage } = await fixture();
-  const put = vi.spyOn(storage, 'put');
-  const remove = vi.spyOn(storage, 'delete');
-  const link = 'https://fake-storage.invalid/private-id';
-  put.mockImplementationOnce(async (path) => {
-    throw new Error(`${path} ${link} ${Buffer.from(image)}`);
+  await expectPrivateUploadFailure(storage, 'id-documents/', image, async () => {
+    const failure = await call('owner', 'PUT', 'submit');
+    expect(failure.status).toBe(500);
+    expect((await call('owner')).body).toEqual({ idDocument: null });
+    expect((await call('owner', 'PUT', 'submit')).status).toBe(201);
+    return failure.body;
   });
-  const failure = await call('owner', 'PUT', 'submit');
-  expect(failure.status).toBe(500);
-  expect(remove).not.toHaveBeenCalled();
-  expect((await call('owner')).body).toEqual({ idDocument: null });
-  expect((await call('owner', 'PUT', 'submit')).status).toBe(201);
-  const output = [JSON.stringify(failure.body), ...logs.flatMap((log) => log.mock.calls.map((args) => format(args[0], ...args.slice(1))))].join('\n');
-  expect(output).not.toContain('id-documents/');
-  expect(output).not.toContain(link);
-  expect(output).not.toContain('synthetic private image marker');
 });
 
 test('shows the rejection reason and stores a fresh object on resubmission', async () => {

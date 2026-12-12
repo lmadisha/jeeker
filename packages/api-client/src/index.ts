@@ -24,6 +24,8 @@ import type {
   DeviceRegistration,
   HireApplicationResponse,
   HirePreview,
+  CertificateResponse,
+  CertificatesResponse,
   IdDocument,
   IdDocumentResponse,
   Job,
@@ -200,9 +202,27 @@ export async function getIdDocument(options: ClientOptions): Promise<IdDocumentR
 export async function uploadIdDocument(
   options: ClientOptions, photo: PhotoBody, contentType: string, idempotencyKey: string,
 ): Promise<{ idDocument: IdDocument }> {
+  return uploadPrivateImage(options, '/v1/me/id-document', photo, contentType, idempotencyKey);
+}
+
+export async function getMyCertificates(options: ClientOptions): Promise<CertificatesResponse> {
+  const token = await options.getToken();
+  return call(options, 'GET', '/v1/me/certificates', token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** Keep the key stable when retrying the same image for the same requirement. */
+export async function uploadCertificate(
+  options: ClientOptions, requirementId: string, photo: PhotoBody, contentType: string, idempotencyKey: string,
+): Promise<CertificateResponse> {
+  return uploadPrivateImage(options, `/v1/me/certificates/${encodeURIComponent(requirementId)}`, photo, contentType, idempotencyKey);
+}
+
+async function uploadPrivateImage<T>(
+  options: ClientOptions, path: string, photo: PhotoBody, contentType: string, idempotencyKey: string,
+): Promise<T> {
   const token = await options.getToken();
   const bytes = 'arrayBuffer' in photo ? await photo.arrayBuffer() : photo;
-  return call(options, 'PUT', '/v1/me/id-document', {
+  return call(options, 'PUT', path, {
     ...(token && { Authorization: `Bearer ${token}` }),
     'Content-Type': contentType,
     'Idempotency-Key': idempotencyKey,
@@ -477,6 +497,26 @@ async function uploadBookingPhoto<Result>(
     },
     undefined, bytes,
   );
+}
+
+async function callBlock(options: ClientOptions, method: 'GET' | 'PUT' | 'DELETE', userId: string, key?: string) {
+  const token = await options.getToken();
+  return call<{ blocked: boolean }>(options, method, `/v1/blocks/${encodeURIComponent(userId)}`, {
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...(key !== undefined && { 'Idempotency-Key': key }),
+  });
+}
+
+export function getBlock(options: ClientOptions, userId: string) {
+  return callBlock(options, 'GET', userId);
+}
+
+export function blockUser(options: ClientOptions, userId: string, idempotencyKey = newIdempotencyKey()) {
+  return callBlock(options, 'PUT', userId, idempotencyKey);
+}
+
+export function unblockUser(options: ClientOptions, userId: string, idempotencyKey = newIdempotencyKey()) {
+  return callBlock(options, 'DELETE', userId, idempotencyKey);
 }
 
 export async function createReport(

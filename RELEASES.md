@@ -10,7 +10,11 @@ The running developer log is `CHANGELOG.md`.
 
 - Moderators can review ID documents that people submit, see the photo, and approve or reject it with a reason. Approved people move up to level 2 and are told the result (#66).
 - Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
+- Turn on **Block this person** from Report on a person's profile or conversation. While either of you has the other blocked, you cannot message each other or start a new application or hire together (#110).
+
 - Tap Report on a worker profile, job or conversation to tell Jeeker about a concern (#109).
+- Open Certificates from My categories on web or mobile to upload a photo of a required certificate. After upload, you can check its review status and upload another photo if the first is rejected (#71).
+
 - Open Verify your ID to take or choose a photo of your ID document and check its review status. If it’s rejected, you can see the reason and upload another photo (#65).
 
 - If there is a problem with a paid booking, either person can raise a dispute and add photos. Jeeker pauses the worker's payout until a decision is made (#105).
@@ -71,7 +75,11 @@ The running developer log is `CHANGELOG.md`.
 
 - #66 adds `GET /v1/admin/verifications`, `GET /v1/admin/verifications/{id}/image` and `POST /v1/admin/verifications/{id}/decision` under `admin.verifications.decide`, the append-only `audit_log` (migration `20261212160000_create_audit_log.sql`), `pendingVerifications` on the admin overview and the A-03 screen in `apps/admin`.
 - #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.
+- #110 adds `users.block`, `GET`, `PUT` and `DELETE /v1/blocks/{userId}`, and migration `20261212142000_create_blocks.sql`. Apply, chat send, shortlist and hire return `409 blocked` when either person has a block in place.
+
 - #109 adds `POST /v1/reports`, the shared `createReport` client and migration `20261212141000_create_reports.sql` for open reports and row-level access. Chat thread reads now include the other participant ID.
+- #71 adds W-12, `GET /v1/me/certificates` and `PUT /v1/me/certificates/{requirementId}`, plus `20261212150000_create_certificates.sql` and a local Event setup requirement. Certificate photos use private storage. Admin review and the application check are tracked in #72.
+
 - #65 adds S-06, keyed ID document uploads, status reads and the `id_documents` migration with row-level security. ID images use the private storage adapter and a dedicated object prefix.
 
 - #105 adds S-13, party-only dispute and photo writes, and a dispute summary on booking detail. The dispute insert freezes the booking in the same transaction so automatic release skips it. Migration `20261212100000_create_disputes.sql` adds the table, policies and trigger.

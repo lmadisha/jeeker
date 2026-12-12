@@ -1,10 +1,10 @@
-import { ApiError, createReport, newIdempotencyKey } from '@jeeker/api-client';
+import { ApiError, blockUser, createReport, getBlock, newIdempotencyKey, unblockUser } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { en, reportErrorText } from '@jeeker/i18n';
+import { blockErrorText, en, reportErrorText } from '@jeeker/i18n';
 import { parseReportTarget, REPORT_DETAILS_MAX_CHARS, REPORT_REASONS, type ReportReason, type ReportTarget } from '@jeeker/shared';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -20,6 +20,70 @@ export function ReportLink(params: ReportTarget) {
         <Text style={{ ...type.button, color: colours.link }}>{t.link}</Text>
       </Pressable>
     </Link>
+  );
+}
+
+function BlockSwitch({ token, userId }: { token: string; userId: string }) {
+  const [blocked, setBlocked] = useState<boolean>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const [readAttempt, setReadAttempt] = useState(0);
+  const inFlight = useRef(false);
+  const retryKey = useRef<string | undefined>(undefined);
+  const t = en.blocks;
+
+  useEffect(() => {
+    let current = true;
+    void getBlock({ baseUrl: apiBaseUrl, getToken: () => token }, userId).then(
+      (status) => { if (current) setBlocked(status.blocked); },
+      (failure: unknown) => {
+        if (current) setError(failure instanceof ApiError ? failure.code : 'unknown');
+      },
+    );
+    return () => { current = false; };
+  }, [token, userId, readAttempt]);
+
+  async function toggle() {
+    if (blocked === undefined || inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    setError(undefined);
+    setBlocked(!blocked);
+    try {
+      retryKey.current ??= newIdempotencyKey();
+      const save = blocked ? unblockUser : blockUser;
+      const status = await save({ baseUrl: apiBaseUrl, getToken: () => token }, userId, retryKey.current);
+      setBlocked(status.blocked);
+      retryKey.current = undefined;
+    } catch (failure) {
+      setBlocked(blocked);
+      setError(failure instanceof ApiError ? failure.code : 'unknown');
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  function retryRead() {
+    setError(undefined);
+    setReadAttempt((attempt) => attempt + 1);
+  }
+
+  if (blocked === undefined && !error) return <Body live>{t.loading}</Body>;
+  return (
+    <View style={{ gap: space[2] }}>
+      {blocked !== undefined && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: size.touchMin }}>
+          <Switch accessibilityLabel={t.label} value={blocked} disabled={saving}
+            style={{ minWidth: size.touchMin, minHeight: size.touchMin }} onValueChange={() => void toggle()} />
+          <Body>{t.label}</Body>
+        </View>
+      )}
+      {saving && <Body live>{t.saving}</Body>}
+      {error && <ErrorText>{blockErrorText(error, blocked === undefined ? 'read' : 'save')}</ErrorText>}
+      {error && blocked === undefined && error !== 'not_found' && error !== 'cannot_block_self' &&
+        <Button quiet label={t.retry} onPress={retryRead} />}
+    </View>
   );
 }
 
@@ -65,6 +129,7 @@ function ReportForm({ targetType, targetId, token }: {
   return (
     <>
       <Title>{targetType === 'job' ? t.jobTitle : t.userTitle}</Title>
+      {token && target?.targetType === 'user' && <BlockSwitch token={token} userId={target.targetId} />}
       {token === undefined ? <Body live>{t.loading}</Body>
         : token === null ? <ErrorText>{t.signedOut}</ErrorText>
         : !target || error === 'not_found' ? <ErrorText>{t.missing}</ErrorText>
