@@ -369,16 +369,14 @@ CREATE FUNCTION public.can_notify_job_review(p_user uuid, p_kind text, p_path te
         and j.client_id = p_user and j.client_id <> actor.actor_id
         and j.status::text = case p_kind when 'job_released' then 'open' else 'cancelled' end
         and (p_params = '{}'::jsonb or p_params = jsonb_build_object('job_title', j.title))
+        -- The actor's own audit row for this outcome, written in this decision (within 5 minutes).
         and exists (
           select 1 from public.audit_log l
           where l.actor_id = actor.actor_id and l.target_type = 'job' and l.target_id = j.id
             and l.action = case p_kind when 'job_released' then 'job.release' else 'job.remove' end
+            and l.created_at > statement_timestamp() - interval '5 minutes'
         )
-        -- One notice per decision: no replay or spam.
-        and not exists (
-          select 1 from public.notifications n
-          where n.user_id = p_user and n.kind = p_kind and n.path = p_path
-        )
+        -- Once per decision is enforced by notifications_one_job_review.
     )
 $_$;
 
@@ -2281,6 +2279,13 @@ CREATE UNIQUE INDEX ledger_entries_booking_type_unique ON public.ledger_entries 
 --
 
 CREATE INDEX messages_thread ON public.messages USING btree (application_id, created_at, id);
+
+
+--
+-- Name: notifications_one_job_review; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notifications_one_job_review ON public.notifications USING btree (user_id, kind, path) WHERE (kind = ANY (ARRAY['job_released'::text, 'job_removed'::text]));
 
 
 --
