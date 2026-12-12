@@ -1,0 +1,90 @@
+import { ApiError, getEarnings } from '@jeeker/api-client';
+import { size, space, type } from '@jeeker/design-tokens';
+import { en } from '@jeeker/i18n';
+import { formatMoney, type EarningsResponse } from '@jeeker/shared';
+import { Link, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+
+const t = en.earnings;
+
+function Total({ label, cents, currency }: { label: string; cents: number; currency: string }) {
+  const { colours } = useTheme();
+  return (
+    <View style={{ flex: 1, gap: space[1] }}>
+      <Text style={{ ...type.label, color: colours.textSecondary }}>{label}</Text>
+      <Text style={{ ...type.title2, color: colours.text, fontVariant: ['tabular-nums'] }}>{formatMoney(cents, currency)}</Text>
+    </View>
+  );
+}
+
+export default function Earnings() {
+  const { colours } = useTheme();
+  const router = useRouter();
+  const { token } = useSession();
+  const [earnings, setEarnings] = useState<EarningsResponse>();
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    setError(undefined);
+    getEarnings({ baseUrl: apiBaseUrl, getToken: () => token }).then(
+      (result) => active && setEarnings(result),
+      (e) => active && setError(e instanceof ApiError ? e.code : 'unknown'),
+    );
+    return () => { active = false; };
+  }, [token, attempt]);
+
+  const failure = token === null ? 'unauthenticated' : error;
+  return (
+    <Screen scroll>
+      <Title>{t.title}</Title>
+      {!earnings && !failure && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
+      {failure && <>
+        <ErrorText>{failure === 'network_error' ? t.offline : t.error}</ErrorText>
+        {token && <Button quiet label={t.retry} onPress={() => setAttempt((n) => n + 1)} />}
+      </>}
+      {earnings && <>
+        <View style={{ flexDirection: 'row', gap: space[4] }}>
+          <Total label={t.paidTotal} cents={earnings.paid_cents} currency={earnings.currency} />
+          <Total label={t.heldTotal} cents={earnings.held_cents} currency={earnings.currency} />
+        </View>
+        {earnings.bookings.length === 0 && <><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
+        {earnings.bookings.map((row) => (
+          <Pressable key={row.booking_id} accessibilityRole="link" onPress={() => router.push(`/bookings/${row.booking_id}`)}
+            style={{
+              minHeight: size.touchMin, paddingVertical: space[3], flexDirection: 'row', alignItems: 'center',
+              gap: space[3], borderBottomWidth: 1, borderColor: colours.border,
+            }}>
+            <View style={{ flex: 1, gap: space[1] }}>
+              <Text style={{ ...type.title3, color: colours.text }}>{row.job_title ?? t.fallbackJob}</Text>
+              {row.client_first_name && <Text style={{ ...type.caption, color: colours.textSecondary }}>
+                {t.client.replace('{name}', row.client_first_name)}
+              </Text>}
+              <Text style={{ ...type.caption, color: colours.textSecondary }}>{t.status[row.status]}</Text>
+            </View>
+            <View style={{ gap: space[1], alignItems: 'flex-end' }}>
+              {row.paid_cents > 0 && <Text style={{ ...type.body, color: colours.text, fontVariant: ['tabular-nums'] }}>
+                {t.paid}: {formatMoney(row.paid_cents, earnings.currency)}
+              </Text>}
+              {row.held_cents > 0 && <Text style={{ ...type.body, color: colours.text, fontVariant: ['tabular-nums'] }}>
+                {t.held}: {formatMoney(row.held_cents, earnings.currency)}
+              </Text>}
+            </View>
+          </Pressable>
+        ))}
+      </>}
+      <Link href="/" asChild>
+        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
+          <Text style={{ ...type.button, color: colours.link }}>{t.home}</Text>
+        </Pressable>
+      </Link>
+    </Screen>
+  );
+}

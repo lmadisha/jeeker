@@ -1,0 +1,93 @@
+'use client';
+
+import { ApiError, getEarnings } from '@jeeker/api-client';
+import { size, space, type } from '@jeeker/design-tokens';
+import { en } from '@jeeker/i18n';
+import { formatMoney, type EarningsResponse } from '@jeeker/shared';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+
+import { apiBaseUrl } from './config';
+import { useSession } from './session';
+import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+
+const t = en.earnings;
+
+function Total({ label, cents, currency }: { label: string; cents: number; currency: string }) {
+  return (
+    <div style={{ flex: 1, display: 'grid', gap: space[1] }}>
+      <span style={{ ...text(type.label), color: c('textSecondary') }}>{label}</span>
+      <strong style={{ ...text(type.title2), fontVariantNumeric: 'tabular-nums' }}>{formatMoney(cents, currency)}</strong>
+    </div>
+  );
+}
+
+export function EarningsView({ earnings, error, onRetry }: {
+  earnings?: EarningsResponse;
+  error?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <Screen>
+      <Title>{t.title}</Title>
+      {!earnings && !error && <div role="status"><Body>{t.loading}</Body></div>}
+      {error && <>
+        <ErrorText>{error === 'network_error' ? t.offline : t.error}</ErrorText>
+        {onRetry && <Button quiet label={t.retry} onClick={onRetry} />}
+      </>}
+      {earnings && <>
+        <div style={{ display: 'flex', gap: space[4] }}>
+          <Total label={t.paidTotal} cents={earnings.paid_cents} currency={earnings.currency} />
+          <Total label={t.heldTotal} cents={earnings.held_cents} currency={earnings.currency} />
+        </div>
+        {earnings.bookings.length === 0 && <><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
+        {earnings.bookings.length > 0 && <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          {earnings.bookings.map((row) => (
+            <li key={row.booking_id} style={{ borderBottom: `1px solid ${c('border')}` }}>
+              <Link href={`/bookings/${row.booking_id}`} className="jk-btn" style={{
+                minHeight: size.touchMin, paddingBlock: space[3], display: 'flex', alignItems: 'center',
+                gap: space[3], color: c('text'), textDecoration: 'none',
+              }}>
+                <div style={{ minWidth: 0, flex: 1, display: 'grid', gap: space[1] }}>
+                  <strong style={{ ...text(type.title3), overflowWrap: 'anywhere' }}>{row.job_title ?? t.fallbackJob}</strong>
+                  {row.client_first_name && <span style={{ ...text(type.caption), color: c('textSecondary') }}>
+                    {t.client.replace('{name}', row.client_first_name)}
+                  </span>}
+                  <span style={{ ...text(type.caption), color: c('textSecondary') }}>{t.status[row.status]}</span>
+                </div>
+                <div style={{ display: 'grid', gap: space[1], textAlign: 'right', fontVariantNumeric: 'tabular-nums', ...text(type.body) }}>
+                  {row.paid_cents > 0 && <span>{t.paid}: {formatMoney(row.paid_cents, earnings.currency)}</span>}
+                  {row.held_cents > 0 && <span>{t.held}: {formatMoney(row.held_cents, earnings.currency)}</span>}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>}
+      </>}
+      <Link href="/" className="jk-btn" style={{ ...text(type.button), minHeight: size.touchMin, lineHeight: `${size.touchMin}px`, color: c('link') }}>
+        {t.home}
+      </Link>
+    </Screen>
+  );
+}
+
+export default function Earnings() {
+  const { token } = useSession();
+  const [earnings, setEarnings] = useState<EarningsResponse>();
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    setError(undefined);
+    getEarnings({ baseUrl: apiBaseUrl, getToken: () => token }).then(
+      (result) => active && setEarnings(result),
+      (e) => active && setError(e instanceof ApiError ? e.code : 'unknown'),
+    );
+    return () => { active = false; };
+  }, [token, attempt]);
+
+  return <EarningsView earnings={earnings} error={token === null ? 'unauthenticated' : error}
+    onRetry={token ? () => setAttempt((n) => n + 1) : undefined} />;
+}

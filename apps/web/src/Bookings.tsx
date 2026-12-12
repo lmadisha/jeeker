@@ -320,6 +320,10 @@ function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]
   return (
     <>
       <Title>{t.title}</Title>
+      {availableRoles.includes('client') && <Link className="jk-btn" href="/payments" style={{
+        ...text(type.button), alignSelf: 'flex-start', display: 'grid', alignItems: 'center',
+        minHeight: size.touchMin, color: c('link'),
+      }}>{en.payments.link}</Link>}
       {availableRoles.length > 1 && (
         <div role="group" aria-label={t.roleLabel} style={{ display: 'flex', gap: space[2] }}>
           {availableRoles.map((role) => (
