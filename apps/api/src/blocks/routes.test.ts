@@ -36,7 +36,7 @@ test('block status is private and either direction prevents apply, chat, shortli
   const unrelatedJob = await jobs.create(stranger, input);
   jobs.seedOffering(worker, category, { rate_cents: 1000, currency: 'ZAR', jobs_completed: 0, rating_avg: null });
   const application = await jobs.apply(worker, existingJob.id, null);
-  if (typeof application === 'string') throw new Error(application);
+  if (typeof application === 'string' || 'kind' in application) throw new Error(JSON.stringify(application));
   const bookings = new InMemoryBookingRepository([{
     applicationId: application.id, jobId: existingJob.id, clientId: client, workerId: worker,
     startsAt: input.starts_at, jobStatus: 'open', applicationStatus: 'pending', priceCents: 1000, currency: 'ZAR',

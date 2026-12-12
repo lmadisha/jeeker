@@ -64,8 +64,8 @@ export class JobService {
 
   async apply(userId: string, id: string, note: string | null) {
     const application = await this.jobs!.apply(userId, id, note);
-    if (application === 'requirement_missing') return { requirement_missing: await this.jobs!.missingRequirements(userId, id) };
-    return typeof application === 'string' ? application : { application };
+    if (typeof application === 'string' || 'kind' in application) return application;
+    return { application };
   }
 
   listApplications(userId: string) {

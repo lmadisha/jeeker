@@ -67,8 +67,7 @@ test.skipIf(!appUrl || !ownerUrl)('a worker without the certificate cannot apply
     const point = { lat: -33, lng: 18, now: Date.now() };
 
     // No certificate: refused, with the name, and shown as needed.
-    expect(await jobs.apply(worker, job, null)).toBe('requirement_missing');
-    expect(await jobs.missingRequirements(worker, job)).toEqual(['Fixture certificate']);
+    expect(await jobs.apply(worker, job, null)).toEqual({ kind: 'requirement_missing', names: ['Fixture certificate'] });
     expect((await jobs.findOpen(worker, job, point))?.requirements).toEqual([{ id: requirement, name: 'Fixture certificate', status: 'needed' }]);
 
     // Pending does not count.
@@ -77,7 +76,7 @@ test.skipIf(!appUrl || !ownerUrl)('a worker without the certificate cannot apply
       [worker, requirement, `certificates/${worker}/fixture`],
     ));
     const id = certificate!.id;
-    expect(await jobs.apply(worker, job, null)).toBe('requirement_missing');
+    expect(await jobs.apply(worker, job, null)).toMatchObject({ kind: 'requirement_missing' });
     expect((await jobs.findOpen(worker, job, point))?.requirements).toEqual([{ id: requirement, name: 'Fixture certificate', status: 'pending' }]);
 
     server.listen(0, '127.0.0.1');
@@ -103,7 +102,7 @@ test.skipIf(!appUrl || !ownerUrl)('a worker without the certificate cannot apply
     ));
     expect(audit.rows).toEqual([{ actor_id: moderator, action: 'certificate.approve', target_type: 'certificate', details: {} }]);
     const notices = await db.asUser(worker, (tx) => tx.query('select kind, path, params from public.notifications where user_id = $1 and kind like $2', [worker, 'certificate%']));
-    expect(notices.rows).toEqual([{ kind: 'certificate_approved', path: '/certificates', params: {} }]);
+    expect(notices.rows).toEqual([{ kind: 'certificate_approved', path: '/certificates', params: { certificateId: id } }]);
   } finally {
     server.close();
     await client.query('rollback').finally(() => client.end());

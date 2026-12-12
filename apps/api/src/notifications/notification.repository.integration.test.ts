@@ -49,7 +49,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
     // Application: the client is told, in the worker's own transaction.
     const application = await new PostgresJobRepository(db, sink).apply(worker, job, null);
     expect(delivered).toEqual(['application']);
-    if (typeof application === 'string') throw new Error(application);
+    if (typeof application === 'string' || 'kind' in application) throw new Error(JSON.stringify(application));
     expect(await kinds(client)).toEqual(['application']);
     expect((await notices.list(client, null)).notifications[0]).toMatchObject({
       path: `/jobs/${job}/applicants`, params: { job_title: 'Notice test job' }, read_at: null,
@@ -142,7 +142,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('a notice that cannot be saved neve
     const sink = vi.fn<NoticeSink>().mockResolvedValue(undefined);
     const notices = new PostgresNotificationRepository(db);
     const application = await new PostgresJobRepository(db, sink).apply(worker, job, null);
-    if (typeof application === 'string') throw new Error(application);
+    if (typeof application === 'string' || 'kind' in application) throw new Error(JSON.stringify(application));
     const booking = await new PostgresBookingRepository(db, sink).hire(client, application.id);
     if (typeof booking === 'string') throw new Error(booking);
     expect(await new PostgresChatRepository(db, sink).sendMessage(client, application.id, 'Hello', 'one')).toMatchObject({ body: 'Hello' });

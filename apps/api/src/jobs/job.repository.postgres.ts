@@ -229,13 +229,6 @@ export class PostgresJobRepository implements JobRepository {
     });
   }
 
-  missingRequirements(userId: string, jobId: string) {
-    return this.db.asUser(userId, async (tx) => {
-      const { rows: [job] } = await tx.query<{ category_id: string }>('select category_id from public.jobs where id = $1', [jobId]);
-      return job ? missingRequirements(tx, userId, job.category_id) : [];
-    });
-  }
-
   async apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult> {
     const notices: Notice[] = [];
     try {
@@ -259,7 +252,8 @@ export class PostgresJobRepository implements JobRepository {
         );
         if (!offering) return 'offering_missing';
         // In the transaction that inserts the application. A pending or rejected certificate does not count.
-        if ((await missingRequirements(tx, userId, job.category_id)).length) return 'requirement_missing';
+        const names = await missingRequirements(tx, userId, job.category_id);
+        if (names.length) return { kind: 'requirement_missing', names };
         const { rows: [application] } = await tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date }>(
           `insert into public.applications (job_id, worker_id, offering_id, note)
            values ($1, $2, $3, $4)

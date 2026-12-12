@@ -169,7 +169,8 @@ export class InMemoryJobRepository implements JobRepository {
     if (this.hasApplication(userId, jobId)) return 'already_applied';
     const offering = this.activeOffering(userId, job.category_id);
     if (!offering) return 'offering_missing';
-    if ((await this.missingRequirements(userId, jobId)).length) return 'requirement_missing';
+    const names = await this.missingRequirements(userId, job.category_id);
+    if (names.length) return { kind: 'requirement_missing', names };
     const application: JobApplication = {
       id: randomUUID(), job_id: jobId, status: 'pending', note, created_at: new Date(this.now()).toISOString(),
     };
@@ -181,9 +182,8 @@ export class InMemoryJobRepository implements JobRepository {
     return application;
   }
 
-  async missingRequirements(userId: string, jobId: string) {
-    const job = this.jobs.find((row) => row.id === jobId);
-    const requirements = job ? await this.requirements?.requirementsFor(userId, job.category_id) ?? [] : [];
+  private async missingRequirements(userId: string, categoryId: string) {
+    const requirements = await this.requirements?.requirementsFor(userId, categoryId) ?? [];
     return requirements.filter(({ status }) => status !== 'approved').map(({ name }) => name);
   }
 

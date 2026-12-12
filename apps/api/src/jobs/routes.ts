@@ -49,7 +49,7 @@ const missing = (response: ServerResponse) =>
   sendError(response, 404, 'not_found', 'Job not found.');
 
 export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: JobDeps) {
-  const replay = createMutationReplay<Result>((result) => typeof result !== 'string' && !('requirement_missing' in result));
+  const replay = createMutationReplay<Result>((result) => typeof result !== 'string' && !('kind' in result));
 
   const reviewReplay = createMutationReplay<ApplicationReviewResult>((result) => typeof result !== 'string');
 
@@ -127,9 +127,9 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       operation,
       prepare,
       (result) => {
-        if (typeof result === 'object' && 'requirement_missing' in result) {
+        if (typeof result === 'object' && 'kind' in result) {
           return sendError(response, 409, 'requirement_missing', conflictMessages.requirement_missing, {
-            requirements: result.requirement_missing,
+            requirements: result.names,
           });
         }
         if (typeof result === 'string') {

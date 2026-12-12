@@ -11,7 +11,7 @@ export interface Notice {
   kind: NotificationKind;
   /** The app route the notification opens. */
   path: string;
-  params: { job_title?: string };
+  params: { job_title?: string; certificateId?: string };
 }
 
 /** Called once per stored notification, after its event committed. */

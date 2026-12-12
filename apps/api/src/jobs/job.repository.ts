@@ -9,7 +9,9 @@ export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 export type JobMutation = Job | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
-  | 'already_applied' | 'offering_missing' | 'blocked' | 'requirement_missing';
+  | 'already_applied' | 'offering_missing' | 'blocked'
+  /** The names of the active requirements the worker has no approved certificate for, read in the same transaction. */
+  | { kind: 'requirement_missing'; names: string[] };
 
 /** What the in-memory job repository asks of the certificates fake. Postgres reads the tables directly. */
 export interface RequirementSource {
@@ -58,8 +60,6 @@ export interface JobRepository {
   listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]>;
   findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null>;
   apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult>;
-  /** Names of the job category's active requirements the worker has no approved certificate for. Display only: `apply` decides. */
-  missingRequirements(userId: string, jobId: string): Promise<string[]>;
   listApplications(workerId: string): Promise<MyApplication[]>;
   findWorkerApplicationOwner(workerId: string, id: string): Promise<{ worker_id: string } | null>;
   withdrawApplication(workerId: string, id: string): Promise<WithdrawResult>;

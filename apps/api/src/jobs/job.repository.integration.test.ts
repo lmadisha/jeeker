@@ -245,7 +245,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(await repo.findOpen(worker, saved.id, point)).toMatchObject({ applied: false, my_offering: preview });
     const result = await repo.apply(worker, saved.id, 'I can help.');
     expect(result).toMatchObject({ id: expect.any(String), job_id: saved.id, status: 'pending', note: 'I can help.' });
-    if (typeof result === 'string') throw new Error(result);
+    if (typeof result === 'string' || 'kind' in result) throw new Error(JSON.stringify(result));
     await apply(saved.id, plain.id, true);
     const [card] = await repo.applicants(owner, saved.id);
     const { match, ...rest } = card!;

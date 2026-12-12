@@ -76,7 +76,8 @@ export class InMemoryAdminVerificationRepository implements AdminVerificationRep
       details: input.decision === 'reject' ? { reason: input.reason } : {},
     });
     await this.notifications.add({
-      userId, kind: `${kind}_${approved ? 'approved' : 'rejected'}` as const, path: certificate ? '/certificates' : '/verify-id', params: {},
+      userId, kind: `${kind}_${approved ? 'approved' : 'rejected'}` as const, path: certificate ? '/certificates' : '/verify-id',
+      params: certificate ? { certificateId: id } : {},
     });
     return record.status;
   }

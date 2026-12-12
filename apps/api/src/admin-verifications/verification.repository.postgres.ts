@@ -84,7 +84,8 @@ export class PostgresAdminVerificationRepository implements AdminVerificationRep
         [actorId, `${kind}.${input.decision}`, kind, id, JSON.stringify(input.decision === 'reject' ? { reason: input.reason } : {})],
       );
       const notice: Notice = {
-        userId: document.owner, kind: `${kind}_${approved ? 'approved' : 'rejected'}`, path, params: {},
+        userId: document.owner, kind: `${kind}_${approved ? 'approved' : 'rejected'}`, path,
+        params: kind === 'certificate' ? { certificateId: id } : {},
       };
       if (await insertNotice(tx, notice)) notices.push(notice);
       return approved ? 'approved' : 'rejected';
