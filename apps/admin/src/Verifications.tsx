@@ -11,6 +11,11 @@ const v = t.verifications;
 
 type Options = { baseUrl: string; getToken: () => string };
 
+/** What the staff member is looking at: an ID document, or a certificate with its requirement and category. */
+const kindLabel = (item: VerificationItem) => item.kind === 'certificate'
+  ? v.kindCertificate.replace('{requirement}', () => item.requirementName ?? '').replace('{category}', () => item.categoryName ?? '')
+  : v.kindIdDocument;
+
 /** Maps a failure to staff-facing text, or leaves the console when the session ended. */
 function failureText(failure: unknown, onExit: (message?: string) => void, fallback: string) {
   if (!(failure instanceof ApiError)) return fallback;
@@ -59,6 +64,8 @@ export function Verifications({ options, onBack, onExit }: {
             {items.map((item) => (
               <li className="console-panel console-row" key={item.id}>
                 <span>
+                  {kindLabel(item)}
+                  {' · '}
                   {item.firstName ?? v.unnamed}
                   {' · '}
                   {v.submitted.replace('{date}', new Date(item.submittedAt).toLocaleString())}
@@ -86,6 +93,7 @@ export function Verifications({ options, onBack, onExit }: {
 function Detail({ options, item, onBack, onDone, onExit }: {
   options: Options; item: VerificationItem; onBack: () => void; onDone: () => void; onExit: (message?: string) => void;
 }) {
+  const certificate = item.kind === 'certificate';
   const [url, setUrl] = useState<string>();
   const [imageError, setImageError] = useState<string>();
   const [loaded, setLoaded] = useState(false);
@@ -102,13 +110,13 @@ function Detail({ options, item, onBack, onDone, onExit }: {
 
   useEffect(() => {
     let active = true;
-    void getVerificationImage(options, item.id).then((result) => {
+    void getVerificationImage(options, item.id, item.kind).then((result) => {
       if (active) setUrl(result.url);
     }).catch((failure: unknown) => {
-      if (active) setImageError(failureText(failure, onExit, v.imageError));
+      if (active) setImageError(failureText(failure, onExit, certificate ? v.certificateImageError : v.imageError));
     });
     return () => { active = false; };
-  }, [options, item.id, onExit, reload]);
+  }, [options, item.id, item.kind, certificate, onExit, reload]);
 
   function reloadImage() {
     setUrl(undefined);
@@ -126,7 +134,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
     setBusy(true);
     setError(undefined);
     try {
-      await decideVerification(options, item.id, mode === 'approve' ? { decision: 'approve' } : { decision: 'reject', reason: text }, key.current);
+      await decideVerification(options, item.id, mode === 'approve' ? { decision: 'approve' } : { decision: 'reject', reason: text }, key.current, item.kind);
       onDone();
     } catch (failure) {
       setError(failureText(failure, onExit, v.decisionError));
@@ -138,16 +146,17 @@ function Detail({ options, item, onBack, onDone, onExit }: {
   return (
     <section className="console-overview" aria-labelledby="verification-title">
       <h1 id="verification-title">{item.firstName ?? v.unnamed}</h1>
+      <p>{kindLabel(item)}</p>
       <button type="button" onClick={onBack}>{v.backToList}</button>
       <div className="console-panel">
-        {imageError ? <p role="alert">{imageError}</p> : !loaded && <p role="status">{v.imageLoading}</p>}
-        {url && <img className="console-image" src={url} alt={v.imageAlt} hidden={!!imageError}
+        {imageError ? <p role="alert">{imageError}</p> : !loaded && <p role="status">{certificate ? v.certificateImageLoading : v.imageLoading}</p>}
+        {url && <img className="console-image" src={url} alt={certificate ? v.certificateImageAlt : v.imageAlt} hidden={!!imageError}
           onLoad={() => { autoReload.current = true; setLoaded(true); }}
           onError={() => {
             if (autoReload.current) {
               autoReload.current = false;
               reloadImage();
-            } else setImageError(v.imageError);
+            } else setImageError(certificate ? v.certificateImageError : v.imageError);
           }} />}
         <button type="button" onClick={() => { autoReload.current = true; reloadImage(); }}>{v.reloadImage}</button>
       </div>

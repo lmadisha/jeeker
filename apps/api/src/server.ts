@@ -285,7 +285,7 @@ export function createApiHandler({
       return;
     }
 
-    if (path && /^\/v1\/admin\/verifications(\/|$)/.test(path)) {
+    if (path && /^\/v1\/admin\/(verifications|certificates)(\/|$)/.test(path)) {
       // Discard provider and database errors here: they may contain the document path or a signed link.
       void adminVerificationRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the verification request.');

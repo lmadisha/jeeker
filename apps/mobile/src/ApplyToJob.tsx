@@ -8,6 +8,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { JobRequirements } from './JobRequirements';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
@@ -24,6 +25,7 @@ const applyErrors: Record<string, string> = {
   job_not_open: t.notOpen,
   applications_closed: errorText('applications_closed'),
   offering_missing: errorText('offering_missing'),
+  requirement_missing: errorText('requirement_missing'),
   permission_denied: t.applyNotAllowed,
 };
 
@@ -39,6 +41,7 @@ function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
   const ready = state.kind === 'ready' ? state : null;
   const job = ready?.job;
   const offering = job?.my_offering;
+  const unmet = job?.requirements.some(({ status }) => status !== 'approved') ?? false;
   const applicationId = state.kind === 'sent' ? state.applicationId : job?.application_id;
   const back = state.kind === 'sent' || state.kind === 'notFound';
   return (
@@ -57,12 +60,14 @@ function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
               <Body>{offering.rating_avg === null ? t.noReviews : t.offeringRating.replace('{rating}', offering.rating_avg.toFixed(1))}</Body>
             </View>
           ) : <ErrorText>{errorText('offering_missing')}</ErrorText>}
+          <JobRequirements requirements={job.requirements} />
+          {unmet && <ErrorText>{errorText('requirement_missing')}</ErrorText>}
           <Field label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
             multiline textAlignVertical="top" style={{ minHeight: size.controlLg * 2, paddingVertical: space[3] }}
             onChangeText={onNote} editable={Boolean(offering) && !ready.sending && !ready.failed} />
           {ready.failed && <ErrorText>{errorText('unknown')}</ErrorText>}
           <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
-            disabled={!offering || ready.sending} onPress={onSend} />
+            disabled={!offering || unmet || ready.sending} onPress={onSend} />
         </>}
         {state.kind === 'loading' && <View accessibilityLiveRegion="polite"><Body>{t.loadingDetail}</Body></View>}
         {state.kind === 'sent' && <View accessibilityLiveRegion="polite"><Body>{t.applicationSent}</Body></View>}

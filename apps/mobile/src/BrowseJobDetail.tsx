@@ -8,6 +8,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { JobRequirements } from './JobRequirements';
 import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
@@ -41,6 +42,7 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
               <Text style={{ ...type.button, color: colours.link }}>{en.chat.message}</Text>
             </Pressable>
           </Link>}
+          <JobRequirements requirements={job.requirements} />
           <ReportLink targetType="job" targetId={job.id} />
           {job.applied ? <Body>{errorText('already_applied')}</Body> : (
             <Link href={`/browse/${job.id}/apply`} asChild>

@@ -1,4 +1,4 @@
-import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobSummary, JobUpdate, MyApplication, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
+import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobRequirement, JobSummary, JobUpdate, MyApplication, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
 import type { MatchInput } from '../matching/score';
 
 /** What gets saved: the validated input plus the status the service chose. */
@@ -9,7 +9,12 @@ export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 export type JobMutation = Job | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
-  | 'already_applied' | 'offering_missing' | 'blocked';
+  | 'already_applied' | 'offering_missing' | 'blocked' | 'requirement_missing';
+
+/** What the in-memory job repository asks of the certificates fake. Postgres reads the tables directly. */
+export interface RequirementSource {
+  requirementsFor(workerId: string, categoryId: string): Promise<JobRequirement[]>;
+}
 
 export type WithdrawResult = JobApplication | 'not_found' | 'already_hired' | 'not_pending' | 'booking_pending';
 
@@ -53,6 +58,8 @@ export interface JobRepository {
   listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]>;
   findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null>;
   apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult>;
+  /** Names of the job category's active requirements the worker has no approved certificate for. Display only: `apply` decides. */
+  missingRequirements(userId: string, jobId: string): Promise<string[]>;
   listApplications(workerId: string): Promise<MyApplication[]>;
   findWorkerApplicationOwner(workerId: string, id: string): Promise<{ worker_id: string } | null>;
   withdrawApplication(workerId: string, id: string): Promise<WithdrawResult>;

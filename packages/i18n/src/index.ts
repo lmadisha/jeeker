@@ -93,7 +93,7 @@ export function bookingConfirmErrorText(code: string) {
 }
 
 /** Title and body of a notification (S-07). `params.job_title` fills {job}. */
-export function notificationText(kind: 'application' | 'hire' | 'payment' | 'message' | 'cancellation' | 'id_document_approved' | 'id_document_rejected',
+export function notificationText(kind: 'application' | 'hire' | 'payment' | 'message' | 'cancellation' | 'id_document_approved' | 'id_document_rejected' | 'certificate_approved' | 'certificate_rejected',
   params: { job_title?: string } = {}) {
   const { title, body } = en.notifications[kind];
   return { title, body: body.replace('{job}', params.job_title || en.notifications.fallbackJob) };

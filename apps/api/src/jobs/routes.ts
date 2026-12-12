@@ -35,6 +35,7 @@ const conflictMessages = {
   already_applied: 'You already applied for this job.',
   blocked: 'A block prevents this interaction.',
   offering_missing: 'Add this job type to your profile first.',
+  requirement_missing: 'Add the certificates this job needs first.',
 };
 type Work = { run: () => Promise<Result> } | { field: string };
 
@@ -48,7 +49,7 @@ const missing = (response: ServerResponse) =>
   sendError(response, 404, 'not_found', 'Job not found.');
 
 export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: JobDeps) {
-  const replay = createMutationReplay<Result>((result) => typeof result !== 'string');
+  const replay = createMutationReplay<Result>((result) => typeof result !== 'string' && !('requirement_missing' in result));
 
   const reviewReplay = createMutationReplay<ApplicationReviewResult>((result) => typeof result !== 'string');
 
@@ -126,6 +127,11 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       operation,
       prepare,
       (result) => {
+        if (typeof result === 'object' && 'requirement_missing' in result) {
+          return sendError(response, 409, 'requirement_missing', conflictMessages.requirement_missing, {
+            requirements: result.requirement_missing,
+          });
+        }
         if (typeof result === 'string') {
           if (result === 'unknown_category') return invalid(response, 'category_id');
           if (result === 'not_found') return missing(response);

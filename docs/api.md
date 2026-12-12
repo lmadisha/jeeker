@@ -169,6 +169,7 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 409    | `applications_closed`                   | The job has paused applications                                                                                                                      |
 | 409    | `already_applied`                       | An application already exists for this worker and job, including a withdrawn application                                                             |
 | 409    | `offering_missing`                      | The worker has no active offering in the job's category                                                                                              |
+| 409    | `requirement_missing`                   | The category has an active requirement the worker has no approved certificate for. `details.requirements` lists the names. Checked in the transaction that inserts the application |
 | 409    | `idempotency_conflict`                  | The same idempotency key was used for another valid request                                                                                          |
 | 422    | `validation_failed`                     | `details.field` names the invalid note, unknown field or invalid body                                                                                |
 | 500    | `internal_error`                        | The request failed unexpectedly                                                                                                                      |
@@ -853,9 +854,13 @@ existing PostgreSQL row-level policies. The overview returns counts only.
 
 All three routes call `can(me, 'admin.verifications.decide', {})` first and, for one document, again with `ownerId` set to the submitter, so staff cannot act on their own document (`403 forbidden`). They return `Cache-Control: no-store`. Unknown or malformed ids are `404 not_found`.
 
-- `GET /v1/admin/verifications` returns `{ "verifications": [{ "id", "kind": "id_document", "userId", "firstName", "submittedAt" }] }`, pending only, oldest first, without the caller's own documents. `kind` is open for certificates (#72).
+- `GET /v1/admin/verifications` returns `{ "verifications": [{ "id", "kind": "id_document", "userId", "firstName", "submittedAt" }] }`, pending only, oldest first, without the caller's own documents. Pending certificates appear in the same list with `"kind": "certificate"`, `requirementName` and `categoryName` (#72).
 - `GET /v1/admin/verifications/{id}/image` returns `{ "url", "expiresAt" }`, a signed read link valid for `VERIFICATION_IMAGE_LINK_SECONDS` (300). The storage path and the link are never logged or put in an error.
 - `POST /v1/admin/verifications/{id}/decision` takes `{ "decision": "approve" | "reject", "reason"? }` and requires an `Idempotency-Key`. A rejection needs a reason of 1 to 500 characters. One transaction updates the document, sets `users.id_verified` on approval, writes an `audit_log` row (`id_document.approve` or `id_document.reject`, the reason only in `details`) and notifies the owner. It returns `200 { "verification": { "id", "status" } }`, or `409 already_decided` if the document is no longer pending. `422 validation_failed` names the bad field.
+
+### Admin certificate decision (FR-04, #72)
+
+`GET /v1/admin/certificates/{id}/image` and `POST /v1/admin/certificates/{id}/decision` work like the ID document routes above, under `admin.certificates.decide`, with the same 300-second link, body, `Idempotency-Key`, own-record refusal (`403 forbidden`), same-decider replay and `409 already_decided`. The ids are certificate ids: an ID document id on this path is `404 not_found`. One transaction updates the certificate, writes an `audit_log` row (`certificate.approve` or `certificate.reject`) and notifies the worker (`certificate_approved` or `certificate_rejected`, path `/certificates`). The overview's `pendingVerifications` counts pending ID documents plus pending certificates.
 
 ### Payment webhook
 
@@ -1089,7 +1094,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
 | `validation_failed`            | 422      | A field is missing or invalid. `details` names the field                                                                           |
 | `cannot_block_self` | 422 | The caller targeted their own account in a block request |
-| `requirement_missing`          | 422      | The category needs a certificate the worker has not had approved                                                                   |
+| `requirement_missing`          | 409      | The category needs a certificate the worker has not had approved                                                                   |
 | `already_hired` | 409 | The application has already been hired |
 | `not_pending` | 409 | The application was rejected or withdrawn |
 | `booking_pending` | 409 | The client has hired this application and payment is awaited |

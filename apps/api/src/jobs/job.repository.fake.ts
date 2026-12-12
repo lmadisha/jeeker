@@ -7,7 +7,7 @@ import type { MatchInput } from '../matching/score';
 import type { UserRepository } from '../accounts/user.repository';
 import { normalizeAvailability } from '../offerings/offering.input';
 import type { SavedOffering } from '../offerings/offering.repository.fake';
-import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult, WithdrawResult } from './job.repository';
+import type { ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobCursor, OpenJobPoint, OpenJobsQuery, RejectResult, RequirementSource, ShortlistResult, WithdrawResult } from './job.repository';
 import type { InMemoryNotificationRepository } from '../notifications/notification.repository.fake';
 
 function publicJob(row: SavedJob): Job {
@@ -59,6 +59,7 @@ export class InMemoryJobRepository implements JobRepository {
     private readonly offerings: ScoredOffering[] = [],
     private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
     private readonly blocks?: Pick<InMemoryBlockRepository, 'isBlockedBetween'>,
+    private readonly requirements?: RequirementSource,
   ) {}
 
   /** `facts` overrides the scoring defaults: next door, any day, no cancellations. */
@@ -154,6 +155,7 @@ export class InMemoryJobRepository implements JobRepository {
     const application = this.applications.find((row) => row.job_id === id && row.worker_id === userId);
     return {
       ...this.toOpenJob(job, point.now, distanceMetres(job.location, point)),
+      requirements: await this.requirements?.requirementsFor(userId, job.category_id) ?? [],
       client_rating: null, applied: !!application, ...(application?.id && { application_id: application.id }), my_offering,
     };
   }
@@ -167,6 +169,7 @@ export class InMemoryJobRepository implements JobRepository {
     if (this.hasApplication(userId, jobId)) return 'already_applied';
     const offering = this.activeOffering(userId, job.category_id);
     if (!offering) return 'offering_missing';
+    if ((await this.missingRequirements(userId, jobId)).length) return 'requirement_missing';
     const application: JobApplication = {
       id: randomUUID(), job_id: jobId, status: 'pending', note, created_at: new Date(this.now()).toISOString(),
     };
@@ -176,6 +179,12 @@ export class InMemoryJobRepository implements JobRepository {
       userId: job.client_id, kind: 'application', path: `/jobs/${jobId}/applicants`, params: { job_title: job.title },
     });
     return application;
+  }
+
+  async missingRequirements(userId: string, jobId: string) {
+    const job = this.jobs.find((row) => row.id === jobId);
+    const requirements = job ? await this.requirements?.requirementsFor(userId, job.category_id) ?? [] : [];
+    return requirements.filter(({ status }) => status !== 'approved').map(({ name }) => name);
   }
 
   private toOpenJob(job: Job, now: number, distance: number): OpenJob {

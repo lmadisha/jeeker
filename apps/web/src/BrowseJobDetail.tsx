@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
+import { JobRequirements } from './JobRequirements';
 import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
@@ -39,6 +40,7 @@ export function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?
         {job.application_id && <Link href={`/chats/${job.application_id}`} className="jk-btn" style={{
           ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
         }}>{en.chat.message}</Link>}
+        <JobRequirements requirements={job.requirements} />
         <ReportLink targetType="job" targetId={job.id} />
         {job.applied ? <div role="status"><Body>{errorText('already_applied')}</Body></div> : (
           <Link href={`/browse/${job.id}/apply`} className="jk-btn jk-btn-primary" style={{

@@ -10,7 +10,7 @@ export class PostgresAdminOverviewRepository implements AdminOverviewRepository 
         select
           (select count(*) from public.jobs where status = 'in_review') as "jobsInReview",
           (select count(*) from public.disputes where status = 'open') as "openDisputes",
-          coalesce(public.admin_pending_id_document_count(), 0) as "pendingVerifications"
+          coalesce(public.admin_pending_id_document_count(), 0) + coalesce(public.admin_pending_certificate_count(), 0) as "pendingVerifications"
       `);
       const counts = rows[0]!;
       return {

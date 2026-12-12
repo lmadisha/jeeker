@@ -1,4 +1,4 @@
-import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { isBlockedBetween } from '../blocks/block.repository.postgres';
 import { DbError, type Db, type Tx } from '../db';
@@ -77,6 +77,18 @@ function toOffering({ rate_cents, currency, jobs_completed, rating_avg }: Offeri
 const activeOffering = `from public.offerings where worker_id = $1 and category_id = $2 and is_active`;
 
 const categoryColumns = 'id, name, needs_review';
+
+/** Names of the category's active requirements without an approved certificate for the worker. */
+async function missingRequirements(tx: Tx, workerId: string, categoryId: string) {
+  const { rows } = await tx.query<{ name: string }>(
+    `select r.name from public.category_requirements r
+      where r.category_id = $1 and r.is_active
+        and not exists (select 1 from public.certificates c
+                         where c.worker_id = $2 and c.requirement_id = r.id and c.status = 'approved')
+      order by r.name, r.id`, [categoryId, workerId],
+  );
+  return rows.map(({ name }) => name);
+}
 
 export class PostgresJobRepository implements JobRepository {
   constructor(private readonly db: Db, private readonly onNotice?: NoticeSink) {}
@@ -199,12 +211,28 @@ export class PostgresJobRepository implements JobRepository {
       const { rows: [offering] } = await tx.query<OfferingRow>(
         `select rate_cents, currency, jobs_completed, rating_avg ${activeOffering}`, [userId, job.category_id],
       );
+      const { rows: requirements } = await tx.query<JobRequirement>(
+        `select r.id, r.name, case
+                  when exists (select 1 from public.certificates c where c.worker_id = $1 and c.requirement_id = r.id and c.status = 'approved') then 'approved'
+                  when exists (select 1 from public.certificates c where c.worker_id = $1 and c.requirement_id = r.id and c.status = 'pending') then 'pending'
+                  else 'needed' end as status
+           from public.category_requirements r
+          where r.category_id = $2 and r.is_active
+          order by r.name, r.id`, [userId, job.category_id],
+      );
       const { client_rating, application_id, ...fields } = job;
       return {
-        ...toOpenJob(fields), client_rating, applied: application_id !== null,
+        ...toOpenJob(fields), requirements, client_rating, applied: application_id !== null,
         ...(application_id && { application_id }),
         my_offering: offering ? toOffering(offering) : null,
       };
+    });
+  }
+
+  missingRequirements(userId: string, jobId: string) {
+    return this.db.asUser(userId, async (tx) => {
+      const { rows: [job] } = await tx.query<{ category_id: string }>('select category_id from public.jobs where id = $1', [jobId]);
+      return job ? missingRequirements(tx, userId, job.category_id) : [];
     });
   }
 
@@ -230,6 +258,8 @@ export class PostgresJobRepository implements JobRepository {
           `select id ${activeOffering}`, [userId, job.category_id],
         );
         if (!offering) return 'offering_missing';
+        // In the transaction that inserts the application. A pending or rejected certificate does not count.
+        if ((await missingRequirements(tx, userId, job.category_id)).length) return 'requirement_missing';
         const { rows: [application] } = await tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date }>(
           `insert into public.applications (job_id, worker_id, offering_id, note)
            values ($1, $2, $3, $4)

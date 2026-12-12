@@ -132,7 +132,15 @@ export interface JobApplicant {
   offering: MyOffering;
 }
 
+/** What the signed-in worker holds for one active requirement of the job's category. */
+export interface JobRequirement {
+  id: string;
+  name: string;
+  status: 'approved' | 'pending' | 'needed';
+}
+
 export type OpenJobDetail = OpenJob & {
+  requirements: JobRequirement[];
   client_rating: number | null;
   applied: boolean;
   application_id?: string;

@@ -76,7 +76,10 @@ const devices = db ? new PostgresDeviceRepository(db) : new InMemoryDeviceReposi
 const onNotice = createNoticePush(devices, push);
 const fakeNotifications = new InMemoryNotificationRepository(onNotice);
 const fakeBlocks = new InMemoryBlockRepository(fakeUsers);
-const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings, fakeNotifications, fakeBlocks);
+const fakeCertificates = new InMemoryCertificateRepository(fakeOfferings, [
+  { id: '50000000-0000-4000-8000-000000000070', categoryId: fakeCategories[0]!.id, name: 'Event safety certificate', isActive: true },
+]);
+const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings, fakeNotifications, fakeBlocks, fakeCertificates);
 
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const appReturn = appReturnBase(process.env.APP_RETURN_URL);
@@ -90,7 +93,7 @@ const paymentProvider = new FakePaymentProvider(
 const payouts = systemDb && new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' });
 const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mode: 'test' });
 const fakeIdDocuments = new InMemoryIdDocumentRepository();
-const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications);
+const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications, fakeCertificates);
 const api = createApiHandler({
   systemDb,
   payouts,
@@ -105,9 +108,7 @@ const api = createApiHandler({
   adminVerifications: db ? new PostgresAdminVerificationRepository(db, onNotice) : fakeVerifications,
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
-  certificates: db ? new PostgresCertificateRepository(db) : new InMemoryCertificateRepository(fakeOfferings, [
-    { id: '50000000-0000-4000-8000-000000000070', categoryId: fakeCategories[0]!.id, name: 'Event safety certificate', isActive: true },
-  ]),
+  certificates: db ? new PostgresCertificateRepository(db) : fakeCertificates,
   idDocuments: db ? new PostgresIdDocumentRepository(db) : fakeIdDocuments,
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
