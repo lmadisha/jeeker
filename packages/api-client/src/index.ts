@@ -15,6 +15,10 @@ import type {
   AdminRequirementResponse,
   AuditLogResponse,
   StaffResponse,
+  AdminDisputeDetailResponse,
+  AdminDisputeQueueResponse,
+  DisputeResolutionRequest,
+  DisputeResolutionResponse,
   JobDecisionRequest,
   JobDecisionResponse,
   JobReviewQueueResponse,
@@ -215,6 +219,23 @@ export async function decideJob(
 ): Promise<JobDecisionResponse> {
   return call(
     options, 'POST', `/v1/admin/jobs/${encodeURIComponent(id)}/decision`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+export async function listAdminDisputes(options: ClientOptions): Promise<AdminDisputeQueueResponse> {
+  return call(options, 'GET', '/v1/admin/disputes', await staffHeaders(options));
+}
+
+export async function getAdminDispute(options: ClientOptions, id: string): Promise<AdminDisputeDetailResponse> {
+  return call(options, 'GET', `/v1/admin/disputes/${encodeURIComponent(id)}`, await staffHeaders(options));
+}
+
+export async function resolveAdminDispute(
+  options: ClientOptions, id: string, input: DisputeResolutionRequest, idempotencyKey: string,
+): Promise<DisputeResolutionResponse> {
+  return call(
+    options, 'POST', `/v1/admin/disputes/${encodeURIComponent(id)}/resolve`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }

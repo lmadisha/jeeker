@@ -132,6 +132,7 @@ export * from './phone';
 export * from './ledger';
 export * from './earnings';
 export * from './bookings';
+export * from './admin-disputes';
 export * from './cancellation';
 export * from './profiles';
 export * from './undo';

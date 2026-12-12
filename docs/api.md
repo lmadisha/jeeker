@@ -868,7 +868,9 @@ The admin routes require a signed-in account with the relevant admin permission.
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
 | `GET /v1/admin/jobs/in-review` | Moderator, super admin | Lists jobs held for review, oldest first | FR-23 |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
-| `POST /v1/admin/disputes/{id}/resolve`       | Admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
+| `GET /v1/admin/disputes` | Finance, super admin | Lists open disputes, oldest first | FR-18 |
+| `GET /v1/admin/disputes/{id}` | Finance, super admin | Reads the booking, evidence, chat and money trail | FR-18 |
+| `POST /v1/admin/disputes/{id}/resolve`       | Finance, super admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
 | `POST /v1/admin/users/{id}/suspend`          | Admin                      | Suspends or restores an account                                                                 | FR-23       |
 | `PUT /v1/admin/categories/{id}`              | Admin                      | Creates or edits a category and its requirements                                                | FR-23       |
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
@@ -913,6 +915,14 @@ Both routes call `can(me, 'admin.reports.decide', {})` first (moderator and supe
 
 - `GET /v1/admin/reports` returns `{ "reports": [{ "id", "reason", "details", "reporterFirstName", "target", "openForTarget", "createdAt" }] }`: open reports, oldest first, at most 100 at a time, without those the caller filed or that are about the caller or the caller's own job. `target` is `{ "type": "user", "id", "firstName" }` or `{ "type": "job", "id", "title" }`. `openForTarget` counts every open report about the same user or job. Nothing else about the people leaves the database.
 - `POST /v1/admin/reports/{id}/decision` takes `{ "decision": "action" | "dismiss", "note"? }` and requires an `Idempotency-Key`. The note is optional, trimmed, 1 to 500 characters, and is kept on the report and in the audit entry. One call to `public.decide_report()` sets the status (`actioned` or `dismissed`), `decided_by` and `decided_at`, and writes the `audit_log` row (`report.action` or `report.dismiss`, target type `report`). It returns `{ "report": { "id", "status" } }`. A report the caller filed, or about the caller or the caller's job, is `403 forbidden`. A report that is not open is `409 already_decided`, except that the same decider repeating the same outcome gets the same `200`, so a retry on another instance succeeds. Deciding a report never suspends anyone, removes a job or sends a notice.
+
+### Admin disputes (FR-18, #106)
+
+All three routes call `can(me, 'admin.disputes.resolve', {})` before accessing the case and return `Cache-Control: no-store`. Only active finance staff and super admins have access. The list omits the caller's own bookings. Detail and resolution refuse either booking party with `403 forbidden`. Missing or malformed IDs return `404 not_found`.
+
+- `GET /v1/admin/disputes` returns `{ "disputes": [{ "id", "title", "createdAt" }] }`, open only, oldest first with ID as the tie-breaker.
+- `GET /v1/admin/disputes/{id}` returns `{ "dispute": { "id", "createdAt", "reason", "booking", "evidence", "messages", "ledger", "resolution" } }`. The booking includes its status, money, dates, job title and both parties' first names. Evidence links expire after `PROFILE_PHOTO_READ_TTL_SECONDS`. Chat is read-only and scoped to the booked application. Account contact fields and storage keys are excluded, and phone-like text in the reason, title and chat is masked. Resolution is null while open.
+- `POST /v1/admin/disputes/{id}/resolve` requires `Idempotency-Key` and takes `{ "decision": "release" | "refund" | "split", "workerCents"? }`. Only split accepts `workerCents`, a whole number from 1 through price minus 1. Success is `200` with `{ "resolution": { "id", "status", "decision", "bookingStatus", "clientRefundCents", "workerPayoutCents", "platformFeeCents", "currency" } }`. The result records the settlement decision and any queued money movement. The same decider repeating the same outcome and worker amount receives the saved result. A changed request under the same key is `409 idempotency_conflict`. Another decision after settlement is `409 already_resolved`. A booking outside `disputed` is `409 invalid_state`. Invalid input is `422 validation_failed`.
 
 ### Admin audit log and admin levels (FR-23, NFR-08, #120)
 
@@ -1167,7 +1177,9 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
 | `GET /v1/admin/jobs/in-review` | Admin | Moderator | `admin.jobs.decide` |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                                                                | Moderator        | `admin.jobs.decide`                                                                                                                   |
-| `POST /v1/admin/disputes/{id}/resolve`       | Admin                                                                | Finance          | `admin.disputes.resolve`                                                                                                              |
+| `GET /v1/admin/disputes` | Admin | Finance, super admin | `admin.disputes.resolve` |
+| `GET /v1/admin/disputes/{id}` | Admin | Finance, super admin | `admin.disputes.resolve` |
+| `POST /v1/admin/disputes/{id}/resolve` | Admin | Finance, super admin | `admin.disputes.resolve` |
 | `POST /v1/admin/users/{id}/suspend`          | Admin                                                                | Moderator        | `admin.users.suspend`                                                                                                                 |
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |

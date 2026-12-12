@@ -150,3 +150,29 @@
   color: var(--action);
   text-decoration: underline;
 }
+
+.console-dispute {
+  display: grid;
+  gap: var(--gap);
+  overflow-wrap: anywhere;
+}
+
+.console-dispute dd {
+  margin: 0;
+  text-align: end;
+}
+
+.console-dispute a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+}
+
+.console-dispute a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.console-dispute-text {
+  white-space: pre-wrap;
+}
