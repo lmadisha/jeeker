@@ -9,12 +9,12 @@ export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 export type JobMutation = Job | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
-  | 'already_applied' | 'offering_missing';
+  | 'already_applied' | 'offering_missing' | 'blocked';
 
 export type WithdrawResult = JobApplication | 'not_found' | 'already_hired' | 'not_pending' | 'booking_pending';
 
 export type ApplicationReviewError = 'not_found' | 'application_not_pending';
-export type ShortlistResult = { id: string; shortlisted: boolean } | ApplicationReviewError;
+export type ShortlistResult = { id: string; shortlisted: boolean } | ApplicationReviewError | 'blocked';
 export type RejectResult = { id: string; status: 'rejected' } | ApplicationReviewError;
 export type ApplicationReviewResult = ShortlistResult | RejectResult;
 

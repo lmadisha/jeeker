@@ -1,12 +1,12 @@
 'use client';
 
-import { ApiError, createReport, newIdempotencyKey } from '@jeeker/api-client';
+import { ApiError, blockUser, createReport, getBlock, newIdempotencyKey, unblockUser } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { en, reportErrorText } from '@jeeker/i18n';
+import { blockErrorText, en, reportErrorText } from '@jeeker/i18n';
 import { parseReportTarget, REPORT_DETAILS_MAX_CHARS, REPORT_REASONS, type ReportReason, type ReportTarget } from '@jeeker/shared';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useId, useRef, useState } from 'react';
+import { Suspense, useId, useEffect, useRef, useState } from 'react';
 
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -19,6 +19,83 @@ export function ReportLink({ targetType, targetId }: ReportTarget) {
     ...text(type.button), display: 'inline-flex', alignItems: 'center', alignSelf: 'flex-start',
     minHeight: size.touchMin, color: c('link'),
   }}>{t.link}</Link>;
+}
+
+function BlockSwitch({ token, userId }: { token: string; userId: string }) {
+  const [blocked, setBlocked] = useState<boolean>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const [readAttempt, setReadAttempt] = useState(0);
+  const inFlight = useRef(false);
+  const retryKey = useRef<string | undefined>(undefined);
+  const t = en.blocks;
+
+  useEffect(() => {
+    let current = true;
+    void getBlock({ baseUrl: apiBaseUrl, getToken: () => token }, userId).then(
+      (status) => { if (current) setBlocked(status.blocked); },
+      (failure: unknown) => {
+        if (current) setError(failure instanceof ApiError ? failure.code : 'unknown');
+      },
+    );
+    return () => { current = false; };
+  }, [token, userId, readAttempt]);
+
+  async function toggle() {
+    if (blocked === undefined || inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    setError(undefined);
+    setBlocked(!blocked);
+    try {
+      retryKey.current ??= newIdempotencyKey();
+      const save = blocked ? unblockUser : blockUser;
+      const status = await save({ baseUrl: apiBaseUrl, getToken: () => token }, userId, retryKey.current);
+      setBlocked(status.blocked);
+      retryKey.current = undefined;
+    } catch (failure) {
+      setBlocked(blocked);
+      setError(failure instanceof ApiError ? failure.code : 'unknown');
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  function retryRead() {
+    setError(undefined);
+    setReadAttempt((attempt) => attempt + 1);
+  }
+
+  if (blocked === undefined && !error) return <div role="status"><Body>{t.loading}</Body></div>;
+  return (
+    <div style={{ display: 'grid', gap: space[2] }}>
+      {blocked !== undefined && (
+        <label style={{
+          ...text(type.body), display: 'flex', alignItems: 'center', gap: space[3],
+          minHeight: size.touchMin, position: 'relative',
+        }}>
+          <input type="checkbox" role="switch" className="jk-input" checked={blocked} disabled={saving}
+            onChange={() => void toggle()}
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, appearance: 'none' }} />
+          <span aria-hidden="true" style={{
+            display: 'flex', alignItems: 'center', justifyContent: blocked ? 'flex-end' : 'flex-start',
+            paddingInline: space[1], flexShrink: 0, width: size.touchMin, height: space[6], borderRadius: radius.full,
+            border: `1px solid ${c(blocked ? 'action' : 'interactiveBoundary')}`,
+            background: c(blocked ? 'action' : 'surface'),
+          }}>
+            <span style={{ width: space[4], height: space[4], borderRadius: radius.full,
+              background: c(blocked ? 'onAction' : 'interactiveBoundary') }} />
+          </span>
+          {t.label}
+        </label>
+      )}
+      {saving && <div role="status"><Body>{t.saving}</Body></div>}
+      {error && <ErrorText>{blockErrorText(error, blocked === undefined ? 'read' : 'save')}</ErrorText>}
+      {error && blocked === undefined && error !== 'not_found' && error !== 'cannot_block_self' &&
+        <Button quiet label={t.retry} onClick={retryRead} />}
+    </div>
+  );
 }
 
 export function ReportForm({ targetType, targetId, token }: {
@@ -63,6 +140,7 @@ export function ReportForm({ targetType, targetId, token }: {
   return (
     <>
       <Title>{targetType === 'job' ? t.jobTitle : t.userTitle}</Title>
+      {token && target?.targetType === 'user' && <BlockSwitch token={token} userId={target.targetId} />}
       {token === undefined ? <div role="status"><Body>{t.loading}</Body></div>
         : token === null ? <ErrorText>{t.signedOut}</ErrorText>
         : !target || error === 'not_found' ? <ErrorText>{t.missing}</ErrorText>

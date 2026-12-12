@@ -48,6 +48,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `reports.create` | Report a user or job | Yes | Yes | Yes | Yes | Yes |
+| `users.block` | Read, create and remove the caller’s own blocks | Yes | Yes | Yes | Yes | Yes |
 | `profiles.view` | View worker profiles | Yes | Yes | Yes | Yes | Yes |
 | `jobs.browse` | Browse open jobs | No | No | Yes | Yes | Yes |
 | `recommendations.view` | See AI job recommendations | No | No | Yes | Yes | Yes |
@@ -71,7 +72,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 
 A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.
 
-`reports.create` also covers active admin-only accounts and accounts that have yet to pick a role. Blocking follows in #110.
+`reports.create` and `users.block` also cover active admin-only accounts and accounts that have yet to pick a role. `users.block` requires the caller to own the block. Because a blocked action answers `blocked`, a user can tell that someone has blocked them; this is accepted. Removing a shortlist entry is always allowed, even across a block.
 
 FR-22 uses `account.manage` to register devices and send a test push to the
 caller's devices. Its `remove_device` access lets any signed-in user, including
@@ -124,7 +125,7 @@ A "Yes" or "Own" in the matrix is the starting point. Six rules can still refuse
 | Rule                  | Effect                                                                                                                           |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Suspended account     | The user can read their own data and nothing else. Every write is refused                                                        |
-| Blocked pair          | Two users where one has blocked the other cannot apply to, hire or message each other                                            |
+| Blocked pair          | Two users where one has blocked the other cannot apply to, shortlist, hire or message each other                                            |
 | Ownership             | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking         |
 | Status                | The record must be in the right state. A worker cannot mark a booking done before it is funded                                   |
 | Category requirements | A worker can apply only if every certificate the category requires has been approved. Certificate checks are deferred beyond #79 |

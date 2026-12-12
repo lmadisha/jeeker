@@ -52,8 +52,9 @@ describe.each(columns)('app matrix, %s', (_label, overrides, pick) => {
     const u = user({ ...overrides });
     const scope: Scope = pick(APP_MATRIX[permission]);
     expect(can(u, permission, ownRecord)).toBe(scope !== 'no'); // own-record allow
-    expect(can(u, permission, otherRecord)).toBe(scope === 'yes'); // other-record deny
-    expect(can(u, permission)).toBe(scope === 'yes'); // no record: own is denied
+    const unrestricted = scope === 'yes' && permission !== 'users.block';
+    expect(can(u, permission, otherRecord)).toBe(unrestricted);
+    expect(can(u, permission)).toBe(unrestricted);
   });
 });
 
@@ -69,14 +70,24 @@ describe.each(ADMIN_LEVELS)('admin matrix, %s', (level) => {
 });
 
 describe('rules', () => {
+  test('active admin-only and role-less accounts can manage only their own blocks', () => {
+    for (const adminLevel of [null, ...ADMIN_LEVELS]) {
+      const actor = user({ types: [], adminLevel });
+      expect(permissionsFor(actor)['users.block']).toBe('yes');
+      expect(can(actor, 'users.block', ownRecord)).toBe(true);
+      expect(can(actor, 'users.block', otherRecord)).toBe(false);
+      expect(can({ ...actor, suspended: true }, 'users.block', ownRecord)).toBe(false);
+    }
+  });
+
   test('unknown permission is denied', () => {
     expect(can(user({ idVerified: true }), 'jobs.fly' as Permission, ownRecord)).toBe(false);
     expect(can(user({ adminLevel: 'super_admin' }), 'admin.nothing' as Permission)).toBe(false);
   });
 
-  test('a user with no type or admin level can manage their own account, pick a role and report', () => {
+  test('a user with no type or admin level can manage their own account, pick a role, report and block', () => {
     const u = user({ types: [] });
-    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch', 'reports.create']);
+    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch', 'users.block', 'reports.create']);
     expect(can(user({ types: [], suspended: true }), 'reports.create')).toBe(false);
   });
 

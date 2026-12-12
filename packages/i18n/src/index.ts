@@ -135,3 +135,10 @@ export function certificateErrorText(code: string, uploading: boolean) {
   if (code === 'unauthenticated' || code === 'permission_denied') return errorText(code);
   return uploading ? t.uploadFailed : t.loadFailed;
 }
+
+export function blockErrorText(code: string, action: 'read' | 'save') {
+  if (code === 'not_found') return en.blocks.missing;
+  if (['network_error', 'unauthenticated', 'permission_denied', 'cannot_block_self'].includes(code))
+    return errorText(code);
+  return action === 'read' ? en.blocks.readFailed : en.blocks.saveFailed;
+}

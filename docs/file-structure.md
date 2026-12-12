@@ -293,6 +293,7 @@ apps/api/
 │   │   ├── chat.repository.postgres.ts / chat.repository.integration.test.ts
 │   │   └── chat.repository.fake.ts
 │   ├── reports/                FR-20 report creation
+│   ├── blocks/                 FR-20 block routes, repositories and tests
 │   │   ├── routes.ts / routes.test.ts
 │   │   ├── report.repository.ts
 │   │   ├── report.repository.fake.ts
@@ -430,6 +431,7 @@ database/                        See docs/database-structure.md
 │   └── 20261212100000_create_disputes.sql  Dispute rows, access and booking freeze
 │   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
 │   ├── 20261212141000_create_reports.sql  Report targets, open uniqueness and access
+│   ├── 20261212142000_create_blocks.sql  Block pairs, ownership and interaction lookup
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 │   └── dev/03_category_requirements.sql  Event setup certificate requirement
@@ -443,6 +445,7 @@ database/                        See docs/database-structure.md
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── reports_access.test.sql   Reporter and admin visibility, insert rules and grants
+│   ├── blocks_access.test.sql   Block ownership, grants and pair lookup
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql

@@ -15,6 +15,14 @@ level can now use their phone and PIN to see aggregate counts for jobs held for
 review and open disputes. Sessions last for the browser tab. Reusing the
 existing sign-in service adds no provider. Production console hosting and
 the individual queue workflows are still open.
+## 2026-12-12 — Blocking another person (#110)
+
+Any active account can block a person from S-15 on web or mobile. A block
+stops either person from messaging the other or starting a new application,
+shortlist change or hire together. That gives both people the same
+protection. Existing bookings and conversation history remain visible.
+Blocking uses the existing database and adds no admin queue or provider.
+
 ## 2026-12-12 — Reporting users and jobs (#109)
 
 Jeeker previously had no reporting flow. Anyone with an active signed-in

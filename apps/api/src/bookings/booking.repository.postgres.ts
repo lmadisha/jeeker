@@ -1,5 +1,6 @@
 import { feeCents, isBookingDisputable, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type BookingReview } from '@jeeker/shared';
 
+import { isBlockedBetween } from '../blocks/block.repository.postgres';
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
@@ -283,6 +284,7 @@ export class PostgresBookingRepository implements BookingRepository {
         );
         if (!application) return 'not_found';
         if (application.clientId !== clientId) return 'forbidden';
+        if (await isBlockedBetween(tx, clientId, application.workerId)) return 'blocked';
         if (application.jobStatus !== 'open' || application.applicationStatus !== 'pending')
           return 'invalid_state';
 

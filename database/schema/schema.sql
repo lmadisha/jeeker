@@ -921,6 +921,16 @@ $$;
 
 
 --
+-- Name: is_blocked_between(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.is_blocked_between() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog'
+    AS $$ select blocked from public.block_pair_status $$;
+
+
+--
 -- Name: publish_reviews(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1260,6 +1270,30 @@ CREATE TABLE public.applications (
     status public.application_status DEFAULT 'pending'::public.application_status NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
+
+--
+-- Name: blocks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.blocks (
+    blocker_id uuid NOT NULL,
+    blocked_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT blocks_check CHECK ((blocker_id <> blocked_id))
+);
+
+
+--
+-- Name: block_pair_status; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.block_pair_status WITH (security_barrier='true') AS
+ SELECT (EXISTS ( SELECT 1
+           FROM (public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+             JOIN public.blocks b ON ((((b.blocker_id = a.actor_id) AND (b.blocked_id = peer.id)) OR ((b.blocker_id = peer.id) AND (b.blocked_id = a.actor_id)))))
+          WHERE a.is_active)) AS blocked
+   FROM ( SELECT (NULLIF(current_setting('app.block_peer_id'::text, true), ''::text))::uuid AS id) peer;
 
 
 --
@@ -1703,6 +1737,14 @@ ALTER TABLE ONLY public.applications
 
 
 --
+-- Name: blocks blocks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blocks
+    ADD CONSTRAINT blocks_pkey PRIMARY KEY (blocker_id, blocked_id);
+
+
+--
 -- Name: booking_proof_photos booking_proof_photos_object_path_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1954,6 +1996,13 @@ CREATE INDEX applications_job ON public.applications USING btree (job_id, status
 --
 
 CREATE INDEX applications_worker ON public.applications USING btree (worker_id);
+
+
+--
+-- Name: blocks_blocked_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX blocks_blocked_id_idx ON public.blocks USING btree (blocked_id);
 
 
 --
@@ -2338,6 +2387,22 @@ ALTER TABLE ONLY public.applications
 
 
 --
+-- Name: blocks blocks_blocked_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blocks
+    ADD CONSTRAINT blocks_blocked_id_fkey FOREIGN KEY (blocked_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: blocks blocks_blocker_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.blocks
+    ADD CONSTRAINT blocks_blocker_id_fkey FOREIGN KEY (blocker_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: booking_proof_photos booking_proof_photos_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2673,6 +2738,38 @@ CREATE POLICY applications_system_select ON public.applications FOR SELECT TO je
 --
 
 CREATE POLICY applications_system_update ON public.applications FOR UPDATE TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
+-- Name: blocks; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.blocks ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: blocks blocks_actor_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY blocks_actor_delete ON public.blocks FOR DELETE TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = blocks.blocker_id)))));
+
+
+--
+-- Name: blocks blocks_actor_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY blocks_actor_insert ON public.blocks FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = blocks.blocker_id)))));
+
+
+--
+-- Name: blocks blocks_actor_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY blocks_actor_select ON public.blocks FOR SELECT TO jeeker_app USING ((blocker_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
 
 
 --
@@ -3354,4 +3451,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212130000'),
     ('20261212140000'),
     ('20261212141000'),
+    ('20261212142000'),
     ('20261212150000');
