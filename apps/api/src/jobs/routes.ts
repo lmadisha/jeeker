@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can, PROFILE_PHOTO_READ_TTL_SECONDS, type JobApplicant } from '@jeeker/shared';
+import { can, PROFILE_PHOTO_READ_TTL_SECONDS, type JobApplicant, type Permission, type PermissionUser } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import type { StorageAdapter } from '../adapters/storage';
-import { readJson, sendError, sendJson } from '../http';
+import { readJson, sendDenied, sendError, sendJson } from '../http';
 import { rankApplicants } from '../matching/score';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
 import {
@@ -39,8 +39,8 @@ const conflictMessages = {
 };
 type Work = { run: () => Promise<Result> } | { field: string };
 
-const denied = (response: ServerResponse, permission: string, levelRequired: number) =>
-  sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+const denied = (response: ServerResponse, me: PermissionUser, permission: Permission, levelRequired: number) =>
+  sendDenied(response, me, 'Your account may not do this.', {
     permission,
     level_required: levelRequired,
   });
@@ -66,21 +66,21 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     const me = await user(request, response);
     if (!me) return;
     if (!can(me, 'account.manage', { ownerId: me.id }, 'read'))
-      return denied(response, 'account.manage', 1);
+      return denied(response, me, 'account.manage', 1);
     sendJson(response, 200, { categories: await jobs.categories(me.id) });
   }
 
   async function list(request: IncomingMessage, response: ServerResponse) {
     const me = await user(request, response);
     if (!me) return;
-    if (!can(me, 'jobs.post', { ownerId: me.id }, 'read')) return denied(response, 'jobs.post', 2);
+    if (!can(me, 'jobs.post', { ownerId: me.id }, 'read')) return denied(response, me, 'jobs.post', 2);
     sendJson(response, 200, { jobs: await jobs.list(me.id) });
   }
 
   async function browse(request: IncomingMessage, response: ServerResponse, id?: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'jobs.browse')) return denied(response, 'jobs.browse', 1);
+    if (!can(me, 'jobs.browse')) return denied(response, me, 'jobs.browse', 1);
     if (!jobs.available)
       return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
     const params = new URL(request.url ?? '', 'http://localhost').searchParams;
@@ -100,7 +100,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
   async function recommend(request: IncomingMessage, response: ServerResponse) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'recommendations.view')) return denied(response, 'recommendations.view', 1);
+    if (!can(me, 'recommendations.view')) return denied(response, me, 'recommendations.view', 1);
     if (!jobs.available)
       return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
     response.setHeader('Cache-Control', 'no-store');
@@ -146,7 +146,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
   async function post(request: IncomingMessage, response: ServerResponse) {
     const me = await user(request, response);
     if (!me) return;
-    if (!can(me, 'jobs.post', { ownerId: me.id })) return denied(response, 'jobs.post', 2);
+    if (!can(me, 'jobs.post', { ownerId: me.id })) return denied(response, me, 'jobs.post', 2);
     await mutate(request, response, me.id, 'post', 201, (body) => {
       const parsed = parseJobInput(body, now());
       return 'field' in parsed ? parsed : { run: () => jobs.post(me.id, parsed.input) };
@@ -167,7 +167,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     // The repository only ever returns the caller's own jobs, so the caller is the owner or the job is
     // "not found". Checked before any lookup, so an account that may not post learns nothing about ids.
     if (!can(me, 'jobs.post', { ownerId: me.id }, read ? 'read' : 'write')) {
-      return denied(response, 'jobs.post', 2);
+      return denied(response, me, 'jobs.post', 2);
     }
     const job = await jobs.findOwn(me.id, id);
     if (!job || job.client_id !== me.id) return missing(response);
@@ -188,7 +188,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     const me = await user(request, response);
     if (!me) return;
     if (!can(me, 'applicants.review', { ownerId: me.id }, 'read')) {
-      return denied(response, 'applicants.review', 2);
+      return denied(response, me, 'applicants.review', 2);
     }
     const job = await jobs.findOwn(me.id, id);
     if (!job || job.client_id !== me.id) return missing(response);
@@ -216,7 +216,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
   async function apply(request: IncomingMessage, response: ServerResponse, rawId: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'applications.create')) return denied(response, 'applications.create', 2);
+    if (!can(me, 'applications.create')) return denied(response, me, 'applications.create', 2);
     if (!mutationKey(request)) return invalid(response, 'idempotency_key');
     if (!isJobId(rawId)) return missing(response);
     if (!jobs.available)
@@ -240,7 +240,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
     if (!can(me, 'applicants.review', { ownerId: me.id })) {
-      return denied(response, 'applicants.review', 2);
+      return denied(response, me, 'applicants.review', 2);
     }
     const notFound = () => sendError(response, 404, 'not_found', 'Application not found.');
     if (!isJobId(rawId)) return notFound();
@@ -286,7 +286,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
   async function myApplications(request: IncomingMessage, response: ServerResponse) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'applications.view', { ownerId: me.id }, 'read')) return denied(response, 'applications.view', 1);
+    if (!can(me, 'applications.view', { ownerId: me.id }, 'read')) return denied(response, me, 'applications.view', 1);
     if (!jobs.available) return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
     sendJson(response, 200, { applications: await jobs.listApplications(me.id) });
   }
@@ -294,7 +294,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
   async function withdraw(request: IncomingMessage, response: ServerResponse, rawId: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'applications.withdraw', { ownerId: me.id })) return denied(response, 'applications.withdraw', 2);
+    if (!can(me, 'applications.withdraw', { ownerId: me.id })) return denied(response, me, 'applications.withdraw', 2);
     const notFound = () => sendError(response, 404, 'not_found', 'Application not found.');
     if (!isJobId(rawId)) return notFound();
     if (!jobs.available) return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');

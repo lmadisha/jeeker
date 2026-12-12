@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { JobRequirements } from './JobRequirements';
+import { NotVerified } from './NotVerified';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
 
@@ -29,6 +30,7 @@ const applyErrors: Record<string, string> = {
   offering_missing: errorText('offering_missing'),
   requirement_missing: errorText('requirement_missing'),
   permission_denied: t.applyNotAllowed,
+  id_not_verified: errorText('id_not_verified'),
 };
 
 export function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
@@ -76,7 +78,7 @@ export function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
         ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
       }}>{en.chat.message}</Link>}
       {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
-      {state.kind === 'blocked' && <ErrorText>{applyErrors[state.code]}</ErrorText>}
+      {state.kind === 'blocked' && (state.code === 'id_not_verified' ? <NotVerified /> : <ErrorText>{applyErrors[state.code]}</ErrorText>)}
       {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
       {onRetry && (state.kind === 'locationError' || state.kind === 'error') && (
         <Button label={en.postJob.retry} onClick={onRetry} />

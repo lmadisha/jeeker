@@ -345,7 +345,7 @@ test.each([
   [UNKNOWN, 'client', 404, 'not_found'],
   ['malformed', 'client', 404, 'not_found'],
   [FIRST, 'worker', 403, 'permission_denied'],
-  [FIRST, 'unverified', 403, 'permission_denied'],
+  [FIRST, 'unverified', 403, 'id_not_verified'],
 ])('refuses application %s for %s without creating a booking', async (id, token, status, code) => {
   const { hire, bookings, checkout } = setup();
   const result = await hire(id, { token });
@@ -617,11 +617,11 @@ test('FR-14 returns 401 to a signed-out caller', async () => {
 });
 
 test.each([
-  ['an unverified party', { idVerified: false }],
-  ['an admin-only party', { types: [], adminLevel: 'support' }],
-] satisfies [string, Partial<UserAccount>][])(
+  ['an unverified party', { idVerified: false }, 'id_not_verified'],
+  ['an admin-only party', { types: [], adminLevel: 'support' }, 'permission_denied'],
+] satisfies [string, Partial<UserAccount>, string][])(
   'FR-14 refuses %s with the permission error shape',
-  async (_label, changes) => {
+  async (_label, changes, expectedCode) => {
     const { bookings, hire } = setup();
     const {
       body: { booking },
@@ -634,7 +634,7 @@ test.each([
     expect(result.status).toBe(403);
     expect(result.body).toEqual({
       error: {
-        code: 'permission_denied',
+        code: expectedCode,
         message: expect.any(String),
         details: { permission: 'bookings.view', level_required: 2 },
       },
@@ -724,7 +724,7 @@ test('lists the caller’s bookings by job start with roles and no addresses', a
 
 test.each([
   [undefined, 401, 'unauthenticated'],
-  ['unverified', 403, 'permission_denied'],
+  ['unverified', 403, 'id_not_verified'],
   ['client', 503, 'bookings_unavailable'],
 ] as const)('returns %s list failure with no-store', async (token, status, code) => {
   const result = await start().listBookings(token);
@@ -735,7 +735,7 @@ test.each([
 
 test.each([
   ['', 401, 'unauthenticated'],
-  ['unverified', 403, 'permission_denied'],
+  ['unverified', 403, 'id_not_verified'],
   ['worker', 403, 'permission_denied'],
   ['dual', 403, 'forbidden'],
   ['other', 404, 'not_found'],
@@ -746,10 +746,10 @@ test.each([
   const response = await resume(hired.body.booking.id, { token });
   expect(response.status).toBe(status);
   expect(response.body.error.code).toBe(code);
-  if (code === 'permission_denied') {
+  if (code === 'permission_denied' || code === 'id_not_verified') {
     expect(response.body.error.details).toEqual({ permission: 'bookings.hire', level_required: 2 });
   }
-  if (code === 'unauthenticated' || code === 'permission_denied') expect(find).not.toHaveBeenCalled();
+  if (code === 'unauthenticated' || code === 'permission_denied' || code === 'id_not_verified') expect(find).not.toHaveBeenCalled();
   expect(checkout).toHaveBeenCalledTimes(1);
 });
 
@@ -889,7 +889,7 @@ test('confirm checks authentication, permission and key before reading a booking
   for (const [token, status, code] of [
     ['', 401, 'unauthenticated'],
     ['worker', 403, 'permission_denied'],
-    ['unverified', 403, 'permission_denied'],
+    ['unverified', 403, 'id_not_verified'],
     ['dual', 422, 'validation_failed'],
   ] as const) {
     const result = await confirm(id, { token, key: null });
@@ -935,7 +935,7 @@ test.each(['markDone', 'proof'] as const)(
     for (const [token, status, code] of [
       ['', 401, 'unauthenticated'],
       ['client', 403, 'permission_denied'],
-      ['trainee', 403, 'permission_denied'],
+      ['trainee', 403, 'id_not_verified'],
     ] as const) {
       const result = await fixture[operation](fixture.id, { token, key: null });
       expect(result.status).toBe(status);
@@ -1286,7 +1286,7 @@ test('FR-17 requires bookings.cancel before quoting an assigned party', async ()
   if (typeof hired === 'string') throw new Error(hired);
   const result = await start({ bookings }).cancellationQuote(hired.id, 'unverified');
   expect(result.status).toBe(403);
-  expect(result.body.error.code).toBe('permission_denied');
+  expect(result.body.error.code).toBe('id_not_verified');
 });
 
 test('both parties can review once and only the author sees a hidden review', async () => {

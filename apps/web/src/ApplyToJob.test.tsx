@@ -58,3 +58,9 @@ test('explains a missing certificate and disables Send until every requirement i
   expect(approved).not.toMatch(/<button[^>]* disabled[^>]*>Send application/);
   expect(render({ kind: 'blocked', code: 'requirement_missing' })).toContain('Add the certificates this job needs first.');
 });
+
+test('FR-02 shows Not allowed yet with a link to S-06 when the ID is not verified', () => {
+  const html = render({ kind: 'blocked', code: 'id_not_verified' });
+  expect(html).toContain('Not allowed yet');
+  expect(html).toContain('href="/verify-id"');
+});

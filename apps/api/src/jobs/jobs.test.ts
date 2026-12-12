@@ -163,12 +163,12 @@ test('401 without a token or for an unknown account', async () => {
 });
 
 test.each([
-  ['a worker-only user', 'worker'],
-  ['an unverified client', 'unverified'],
-])('403 permission_denied for %s, and nothing is saved', async (_name, token) => {
+  ['a worker-only user', 'worker', 'permission_denied'],
+  ['an unverified client', 'unverified', 'id_not_verified'],
+])('403 %#: %s is refused with %s, and nothing is saved', async (_name, token, code) => {
   const { status, body, env } = await post(valid, token);
   expect(status).toBe(403);
-  expect(body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'jobs.post', level_required: 2 } });
+  expect(body.error).toMatchObject({ code, details: { permission: 'jobs.post', level_required: 2 } });
   expect(env.jobs.jobs).toHaveLength(0);
 });
 
@@ -273,7 +273,7 @@ test('own jobs still require the posting level or role to edit or cancel', async
   for (const [method, suffix] of [['PATCH', ''], ['POST', '/cancel']]) {
     const result = await call(method!, `/v1/jobs/${saved.id}${suffix}`, { token: 'unverified' }, env);
     expect(result.status).toBe(403);
-    expect(result.body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'jobs.post', level_required: 2 } });
+    expect(result.body.error).toMatchObject({ code: 'id_not_verified', details: { permission: 'jobs.post', level_required: 2 } });
   }
 });
 
@@ -597,7 +597,7 @@ test('FR-10 denies workers, unverified clients and suspended clients before look
   for (const token of ['worker', 'unverified', 'suspended']) {
     const result = await call('GET', `/v1/jobs/${body.id}/applicants`, { token }, env);
     expect(result.status).toBe(403);
-    expect(result.body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'applicants.review', level_required: 2 } });
+    expect(result.body.error).toMatchObject({ code: token === 'unverified' ? 'id_not_verified' : 'permission_denied', details: { permission: 'applicants.review', level_required: 2 } });
   }
   expect(findOwn).not.toHaveBeenCalled();
 });
@@ -701,7 +701,7 @@ test('denies clients and unverified workers before looking up a job or validatin
       const result = await apply({ note: 42 }, 'denied', token, id);
       expect(result.status).toBe(403);
       expect(result.body.error).toMatchObject({
-        code: 'permission_denied', details: { permission: 'applications.create', level_required: 2 },
+        code: token === 'client' ? 'permission_denied' : 'id_not_verified', details: { permission: 'applications.create', level_required: 2 },
       });
     }
   }

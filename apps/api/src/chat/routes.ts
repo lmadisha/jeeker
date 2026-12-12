@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can, CHAT_MESSAGE_MAX_CHARS, PROFILE_PHOTO_READ_TTL_SECONDS } from '@jeeker/shared';
+import { can, denialReason, CHAT_MESSAGE_MAX_CHARS, PROFILE_PHOTO_READ_TTL_SECONDS } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import type { StorageAdapter } from '../adapters/storage';
-import { sendError, sendJson } from '../http';
+import { sendDenied, sendError, sendJson } from '../http';
 import { isJobId } from '../jobs/job.input';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
 import type { ChatRepository, SendResult } from './chat.repository';
@@ -31,8 +31,8 @@ export function createChatRoutes(accounts: AccountService, chats?: ChatRepositor
     const id = rawId?.toLowerCase();
     if (id !== undefined && !isJobId(id)) return missing(response);
     if (!can(me, 'chat.use', { ownerId: me.id })) {
-      return id === undefined
-        ? sendError(response, 403, 'permission_denied', 'Your account may not use chat.', {
+      return id === undefined || denialReason(me, 'chat.use', { ownerId: me.id }) === 'id_not_verified'
+        ? sendDenied(response, me, 'Your account may not use chat.', {
           permission: 'chat.use', level_required: 2,
         })
         : missing(response);

@@ -9,6 +9,7 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
+import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
@@ -38,7 +39,7 @@ function ChatList({ token }: { token: string | null | undefined }) {
       } catch (error) {
         if (!active()) return;
         const code = error instanceof ApiError ? error.code : 'unknown';
-        if (['unauthenticated', 'permission_denied'].includes(code)) setThreads(undefined);
+        if (['unauthenticated', 'permission_denied', 'id_not_verified'].includes(code)) setThreads(undefined);
         setError(code);
       }
     }, CHAT_LIST_POLL_SECONDS);
@@ -50,8 +51,8 @@ function ChatList({ token }: { token: string | null | undefined }) {
       <Title>{t.messages}</Title>
       {!threads && !failure && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
       {failure && <>
-        <ErrorText>{errorText(failure)}</ErrorText>
-        {token && <Button quiet label={en.postJob.retry} onPress={() => setAttempt((n) => n + 1)} />}
+        {failure === 'id_not_verified' ? <NotVerified /> : <ErrorText>{errorText(failure)}</ErrorText>}
+        {token && failure !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onPress={() => setAttempt((n) => n + 1)} />}
       </>}
       {threads && <FlatList data={threads} keyExtractor={(thread) => thread.application_id}
         ListEmptyComponent={<Body>{t.emptyList}</Body>}
