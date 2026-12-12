@@ -9,6 +9,7 @@ import {
 } from '../../../packages/shared/src';
 import { Audit } from './Audit';
 import { Jobs } from './Jobs';
+import { Reports } from './Reports';
 import { Verifications } from './Verifications';
 
 const t = en.admin;
@@ -212,6 +213,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [retry, setRetry] = useState(0);
   const [reviewing, setReviewing] = useState(false);
   const [reviewingJobs, setReviewingJobs] = useState(false);
+  const [reviewingReports, setReviewingReports] = useState(false);
   const [auditing, setAuditing] = useState(false);
   const options = useMemo(() => authenticated(session.token), [session.token]);
 
@@ -234,6 +236,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const identity = firstName ? t.staffIdentity.replace('{level}', level).replace('{name}', () => firstName) : level;
   if (reviewing) return <Verifications options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
   if (reviewingJobs) return <Jobs options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
+  if (reviewingReports) return <Reports options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingReports(false); }} onExit={onExit} />;
   if (auditing) return <Audit options={options} selfId={session.admin.id} onBack={() => setAuditing(false)} onExit={onExit} />;
   const canDecide = adminLevel === 'moderator' || adminLevel === 'super_admin';
   return (
@@ -247,6 +250,8 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
               <div className="console-panel console-queue" key={key}>
                 <dt>{key === 'jobsInReview' && canDecide ? (
                   <button className="console-link" type="button" onClick={() => setReviewingJobs(true)}>{t.queues[key]}</button>
+                ) : key === 'openReports' && canDecide ? (
+                  <button className="console-link" type="button" onClick={() => setReviewingReports(true)}>{t.queues[key]}</button>
                 ) : t.queues[key]}</dt>
                 <dd>{queues[key]}</dd>
               </div>

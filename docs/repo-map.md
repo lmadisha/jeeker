@@ -58,6 +58,7 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 
 - A-03 (ID documents) lives in `apps/admin/src/Verifications.tsx`, served by `apps/api/src/admin-verifications/`.
 - A-04 (jobs in review) lives in `apps/admin/src/Jobs.tsx`, served by `apps/api/src/admin-jobs/`.
+- A-06 (open reports) lives in `apps/admin/src/Reports.tsx`, served by `apps/api/src/admin-reports/`.
 - A-09 (audit log and staff levels) lives in `apps/admin/src/Audit.tsx`, served by `apps/api/src/admin-audit/`.
 - A-01 and A-02 live in `apps/admin/src/AdminApp.tsx`, with styles and browser component tests beside it. The typed client reads the queue counts from `apps/api/src/admin-overview/`, which holds the route, repository implementations and tests.
 - API code is grouped by feature: `apps/api/src/<feature>/` holds `<feature>.service.ts` (business rules), `<thing>.repository.ts` (interface and Postgres version), `<thing>.repository.fake.ts`, `routes.ts` (thin: parse, `can()`, service, send) and their tests. The first is `src/accounts/`. A new feature, such as jobs (#73), starts as `src/jobs/` in the same shape. `db.ts`, `http.ts` and `adapters/` stay at `src/`. Rules with no dependencies (age, validation, permissions) are plain functions in `packages/shared`.

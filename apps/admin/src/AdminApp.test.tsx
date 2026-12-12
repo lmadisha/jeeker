@@ -12,7 +12,7 @@ const me = {
   admin_level: 'support',
   suspended: false,
 };
-const queues = { jobsInReview: 2, openDisputes: 1, pendingVerifications: 1 };
+const queues = { jobsInReview: 2, openDisputes: 1, pendingVerifications: 1, openReports: 3 };
 const api = vi.fn<typeof fetch>();
 const storageKey = 'jeeker-admin-session';
 let container: HTMLDivElement;
@@ -74,7 +74,7 @@ test('shows only queue counts and staff identity, then clears the tab session on
   }]);
   expect(container.textContent).toContain('Demi');
   expect(container.textContent).toContain('Support');
-  expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['2', '1', '1']);
+  expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['2', '1', '1', '3']);
   expect(sessionStorage.getItem(storageKey)).toBe('session');
   await click('Sign out');
   expect(sessionStorage.getItem(storageKey)).toBeNull();
@@ -87,7 +87,7 @@ test('revalidates a tab session and allows retry after both server and network e
   api.mockImplementationOnce(() => reply(200, me))
     .mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }))
     .mockRejectedValueOnce(new TypeError('Network'))
-    .mockImplementationOnce(() => reply(200, { queues: { jobsInReview: 0, openDisputes: 0, pendingVerifications: 0 } }));
+    .mockImplementationOnce(() => reply(200, { queues: { jobsInReview: 0, openDisputes: 0, pendingVerifications: 0, openReports: 0 } }));
   await act(async () => root.render(<AdminApp />));
   expect(container.textContent).toContain('Loading queues');
   await act(async () => complete(new Response(null, { status: 500 })));
@@ -96,7 +96,7 @@ test('revalidates a tab session and allows retry after both server and network e
   expect(container.textContent).toContain('You are offline');
   await click('Try again');
   expect(container.textContent).toContain('No items are waiting');
-  expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['0', '0', '0']);
+  expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['0', '0', '0', '0']);
 });
 
 test('clears an expired tab session and returns to sign-in', async () => {

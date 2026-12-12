@@ -9,6 +9,9 @@ import type {
   JobDecisionRequest,
   JobDecisionResponse,
   JobReviewQueueResponse,
+  ReportDecisionRequest,
+  ReportDecisionResponse,
+  ReportQueueResponse,
   VerificationDecisionRequest,
   VerificationItem,
   VerificationDecisionResponse,
@@ -203,6 +206,20 @@ export async function decideJob(
 ): Promise<JobDecisionResponse> {
   return call(
     options, 'POST', `/v1/admin/jobs/${encodeURIComponent(id)}/decision`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+export async function listOpenReports(options: ClientOptions): Promise<ReportQueueResponse> {
+  return call(options, 'GET', '/v1/admin/reports', await staffHeaders(options));
+}
+
+/** Retry the same decision with the same key. */
+export async function decideReport(
+  options: ClientOptions, id: string, input: ReportDecisionRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<ReportDecisionResponse> {
+  return call(
+    options, 'POST', `/v1/admin/reports/${encodeURIComponent(id)}/decision`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }
