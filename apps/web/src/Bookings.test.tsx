@@ -331,6 +331,19 @@ test('a disputed booking shows the decision window instead of the action', async
   });
 });
 
+test.each([
+  ['release', 'completed', 'Completed'],
+  ['refund', 'refunded', 'Refunded'],
+  ['split', 'refunded', 'Refunded'],
+] as const)('after %s, booking detail shows the final status and removes the dispute wait message', async (_decision, status, label) => {
+  vi.mocked(getBooking).mockResolvedValue({ ...booking, status });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.textContent).toContain(label);
+    expect(container.textContent).not.toContain('Dispute open.');
+    expect(container.textContent).not.toContain('Raise a dispute');
+  });
+});
+
 test('S-13 confirms the freeze and keeps the same dispute and photo on offline retry', async () => {
   vi.mocked(getBooking).mockResolvedValue({ ...booking, status: 'funded' });
   vi.mocked(uploadDisputePhoto).mockResolvedValue({ key: 'private-key' });

@@ -4,6 +4,7 @@ import { PostgresReconciliationRepository } from './reconciliation/reconciliatio
 import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
+import { PostgresAdminDisputeRepository } from './admin-disputes/dispute.repository.postgres';
 import { PostgresAdminReportRepository } from './admin-reports/report-review.repository.postgres';
 import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
 import { PostgresAdminCategoryRepository } from './admin-categories/category.repository.postgres';
@@ -52,6 +53,7 @@ export default createApiHandler({
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   adminVerifications: db && new PostgresAdminVerificationRepository(db, onNotice),
   adminJobs: db && new PostgresAdminJobRepository(db, onNotice),
+  adminDisputes: db && new PostgresAdminDisputeRepository(db),
   adminReports: db && new PostgresAdminReportRepository(db),
   adminAudit: db && new PostgresAdminAuditRepository(db),
   adminCategories: db && new PostgresAdminCategoryRepository(db),

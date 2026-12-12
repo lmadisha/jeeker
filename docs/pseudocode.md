@@ -222,19 +222,22 @@ function raiseDispute(userId, bookingId, reason, evidence):
         disputes.create({ bookingId, raisedBy: userId, reason, evidence, status: OPEN })
         after insert: booking.status = DISPUTED
 
-function resolveDispute(adminId, disputeId, decision): // RELEASE, REFUND or SPLIT
-    require can(users.get(adminId), "admin.disputes.resolve", dispute)
-    booking = disputes.get(disputeId).booking
-    if decision.type == RELEASE: settleDisputedBooking(booking) // future dispute workflow
-    if decision.type in [REFUND, SPLIT]:
-        in one system database transaction, with the booking locked:
-            if decision.type == REFUND:
-                refund(booking, booking.price + booking.fee)
-            else:
-                refund(booking, decision.clientAmount)
-                payWorker(booking, decision.workerAmount)  // records release and applicable fee
-            booking.status = REFUNDED
-    auditLog.record(adminId, disputeId, decision)
+function resolveDispute(adminId, disputeId, decision, workerCents?):
+    require can(users.get(adminId), "admin.disputes.resolve", {})
+    in resolve_dispute, with the booking and dispute locked:
+        require an active finance or super admin actor outside the booking
+        replay an identical decision from the same actor
+        require dispute.status == OPEN and booking.status == DISPUTED
+        worker = booking.price for RELEASE, workerCents for SPLIT, or 0 for REFUND
+        require 1 <= worker < booking.price for SPLIT
+        platform = 0 for REFUND, otherwise booking.fee
+        refund = booking.price + booking.fee - worker - platform
+        record positive refund, release and fee ledger entries
+        booking.status = COMPLETED for RELEASE, otherwise REFUNDED
+        queue positive refund and payout amounts
+        save the decision, amount and staff actor on the resolved dispute
+        append the dispute.resolve audit entry
+    after commit, dispatch any queued refund and payout using their stored keys
 ```
 
 ```

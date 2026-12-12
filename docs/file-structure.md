@@ -265,6 +265,8 @@ Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof pol
 
 `apps/web/src/PushDevices.test.tsx` checks the signed-in browser's push exception.
 
+A-05 is in `apps/admin/src/Disputes.tsx`, with `Disputes.test.tsx` for the console flow and `apps/web/src/Bookings.test.tsx` for the customer’s resolved status. The API types and amount calculation are in `packages/shared/src/admin-disputes.ts`. The shared server-side key validation is in `apps/api/src/bookings/dispute-evidence.ts`.
+
 ## apps/api
 
 ```
@@ -346,6 +348,7 @@ apps/api/
 │   ├── admin-jobs/              Staff jobs-in-review queue and decision (routes, job-review.repository*.ts, tests)
 │   ├── admin-reports/           Staff open-reports queue and decision (routes, report-review.repository*.ts, tests)
 │   ├── admin-categories/        Super admin categories and requirements (routes, category.repository*.ts, tests)
+│   ├── admin-disputes/          A-05 dispute review, settlement and evidence (routes.ts, routes.test.ts, dispute.repository.ts, dispute.repository.fake.ts, dispute.repository.postgres.ts, dispute.repository.integration.test.ts)
 │   ├── admin-audit/             Super admin audit log, staff list and admin levels (routes, audit.repository*.ts, tests)
 │   ├── admin-users/             Staff user search, detail and suspend (routes, user-admin.repository*.ts, tests)
 │   ├── reconciliation/          Daily scheduler task and latest-result read
@@ -465,6 +468,7 @@ database/                        See docs/database-structure.md
 │   ├── 20261212141000_create_reports.sql  Report targets, open uniqueness and access
 │   ├── 20261212142000_create_blocks.sql  Block pairs, ownership and interaction lookup
 │   ├── 20261212200000_report_decision.sql  Actioned and dismissed statuses, decide_report() and the staff queue
+│   ├── 20261212203000_resolve_dispute.sql  Staff dispute reads and atomic settlement
 │   ├── 20261212204000_create_reconciliation.sql  Daily check results and finance policies
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
@@ -474,6 +478,7 @@ database/                        See docs/database-structure.md
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
 │   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
 │   ├── certificates_access.test.sql  Requirements and certificate grants, row policies and decision guard
+│   ├── resolve_dispute.test.sql  Staff access, replay, audit and balanced decisions
 │   ├── disputes_access.test.sql  Party, system and insert policies, plus overdue release skip
 │   ├── booking_refunds.test.sql  Refund queue, cancellation grants and job guard
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses

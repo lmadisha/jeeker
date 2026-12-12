@@ -68,6 +68,7 @@ describe.skipIf(!url || !appUrl)(
     let fixtureCommitted = false;
     let readFixtureFunded = false;
     let disputeFixtureFunded = false;
+    let disputeBookingId: string | undefined;
 
     beforeAll(async () => {
       await owner.connect();
@@ -144,6 +145,8 @@ describe.skipIf(!url || !appUrl)(
         if (!fixtureCommitted) return;
         await owner.query('begin');
         try {
+          // The funded booking stays (append-only ledger), but its open dispute must not clutter the admin queue.
+          if (disputeBookingId) await owner.query('delete from disputes where booking_id = $1', [disputeBookingId]);
           const jobIds = readFixtureFunded ? [jobId] : [jobId, readJobId];
           await owner.query('delete from reviews where booking_id in (select id from bookings where job_id = any($1::uuid[]))', [jobIds]);
           await owner.query('delete from bookings where job_id = any($1::uuid[])', [jobIds]);
@@ -555,6 +558,7 @@ describe.skipIf(!url || !appUrl)(
       const hired = await hire(applicationId);
       expect(hired.status).toBe(201);
       const id = hired.body.booking.id;
+      disputeBookingId = id;
       await owner.query(
         `insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
          values ($1, 'hold', 115000, 'ZAR', $2)`,

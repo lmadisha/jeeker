@@ -502,7 +502,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `booking_proof_photos` | Active booking parties can read through `jeeker_app`. Only the booking worker can insert, while funded and with their own uploader ID. There are no runtime update or delete grants. |
 | `disputes` | Booking parties, active admins and system can read. Active parties can insert under their own user ID on a funded or marked-done booking. App writes are limited to the booking, raiser, reason and evidence columns. |
 | `payouts` | `jeeker_system` can read payouts and update dispatch fields on pending rows. The new state can be pending, sent or failed. Sent and failed rows are terminal. An active worker can read the payout status for their booking through `booking_payout_status()`. |
-| `booking_refunds` | One refund owed to the client of a cancelled funded booking (#104), with the `refund:<id>` key and who cancelled. `jeeker_system` can read it, insert only the refund the ledger already records for a refunded booking, and update dispatch fields on pending rows. Either booking party can read the amount and status through `jeeker_app`, never the provider's operation or error. |
+| `booking_refunds` | One refund owed to the client after a cancellation (#104) or dispute decision (#106), with the `refund:<id>` key and who requested the cancellation or raised the dispute. `jeeker_system` can read it, insert only the refund the ledger already records for a refunded booking, and update dispatch fields on pending rows. Either booking party can read the amount and status through `jeeker_app`, never the provider's operation or error. |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
 | `reconciliation_runs`, `reconciliation_differences` | Daily check summary per UTC period and its child differences (#121). Active finance and super admins can select through `jeeker_app`. `jeeker_system` upserts the period and replaces its differences in one transaction. The check reads the append-only ledger. |
 | `payout_accounts` | Own row only, for an active worker: select, insert and update, no delete. The provider's token column is not readable by `jeeker_app`. `jeeker_system` reads it in a later change (the payout dispatcher). Bank details are never stored. `users.payout_recipient` is superseded and will be dropped later. |
@@ -514,8 +514,13 @@ inserting the dispute. An insert trigger changes the booking to `disputed`
 in the same transaction, using the existing party transition guard. Evidence
 is a JSON array of up to five strings. The `jeeker_app` role can also make
 updates that leave status, timestamps and deadlines unchanged. The API
-authorizes client confirmations, cancellations and admin dispute decisions,
-then uses `jeeker_system` to record the ledger entries and settlement status.
+authorizes client confirmations and cancellations before settling via
+`jeeker_system`. For admin disputes, `resolve_dispute()` checks the active
+staff actor and locks the booking and dispute. Its single transaction writes
+ledger outflows, booking status, the existing refund and payout queues,
+dispute decision fields and the `dispute.resolve` audit entry. The API calls
+the existing dispatchers after commit. `read_admin_disputes()` projects the
+queue and case details under the same finance and conflict-of-interest checks.
 Funding and review deadlines belong to `jeeker_system`. The database sets payment and release deadlines during hire and mark-done. The migrator-owned `expire_unpaid_bookings()` sweeps only due awaiting-payment rows, skips locked rows and isolates each cancellation in its own exception block. The sweep is unavailable to `jeeker_app` and `jeeker_system`. It writes no ledger entries and leaves applications pending.
 Existing unpaid rows are backfilled from `created_at` plus the configured payment window, so overdue rows can expire on the first sweep. The cancelled row stays in booking history while the same pending application can receive a new booking.
 `release_booking(uuid)` relies on the API's `can()` and booking ownership
