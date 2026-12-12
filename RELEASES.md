@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Moderators can see jobs held for review, release them so workers can find them, or remove them with a reason. The client is told either way (#117).
 - Moderators can review ID documents that people submit, see the photo, and approve or reject it with a reason. Approved people move up to level 2 and are told the result (#66).
 - Until your ID is verified you cannot post jobs, apply, hire, chat or manage bookings. You see "Not allowed yet" with a button that takes you to Verify your ID (#67).
 - Jeeker staff can sign in with a phone number and PIN and see how many jobs are waiting for review and how many disputes are open (#116).
@@ -74,6 +75,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #117 adds `GET /v1/admin/jobs/in-review` and `POST /v1/admin/jobs/{id}/decision` under `admin.jobs.decide`, the notification kinds `job_released` and `job_removed`, migration `20261212180000_job_review_decision.sql` and the A-04 screen in `apps/admin`.
 - #66 adds `GET /v1/admin/verifications`, `GET /v1/admin/verifications/{id}/image` and `POST /v1/admin/verifications/{id}/decision` under `admin.verifications.decide`, the append-only `audit_log` (migration `20261212160000_create_audit_log.sql`), `pendingVerifications` on the admin overview and the A-03 screen in `apps/admin`.
 - #67 adds `denialReason` (`packages/shared`) and `sendDenied` (`apps/api/src/http.ts`) so refused permission checks return `403 id_not_verified` for users who would pass at level 2. Both apps get `NotVerified.tsx`, used on the transacting screens. No migration.
 - #116 adds `GET /v1/admin/overview` under `admin.cases.view`, tab-scoped console sessions, and a local demo super admin.

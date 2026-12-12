@@ -330,6 +330,7 @@ apps/api/
 │   │   ├── overview.repository.fake.ts
 │   │   ├── overview.repository.postgres.ts
 │   │   └── overview.repository.integration.test.ts
+│   ├── admin-jobs/              Staff jobs-in-review queue and decision (routes, job-review.repository*.ts, tests)
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks

@@ -13,6 +13,8 @@ import type { AdminOverviewRepository } from './admin-overview/overview.reposito
 import { createAdminOverviewRoute } from './admin-overview/routes';
 import type { AdminVerificationRepository } from './admin-verifications/verification.repository';
 import { createAdminVerificationRoute } from './admin-verifications/routes';
+import type { AdminJobRepository } from './admin-jobs/job-review.repository';
+import { createAdminJobRoute } from './admin-jobs/routes';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { createPhotoRoute } from './accounts/photo';
@@ -154,6 +156,7 @@ export interface ApiServerOptions {
   notifications?: NotificationRepository;
   adminOverview?: AdminOverviewRepository;
   adminVerifications?: AdminVerificationRepository;
+  adminJobs?: AdminJobRepository;
   /** Browser origin allowed to call the API (CORS). Unset in production, where web and API share a domain. */
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
@@ -201,6 +204,7 @@ export function createApiHandler({
   notifications,
   adminOverview,
   adminVerifications,
+  adminJobs,
   allowedOrigin,
   appReturnUrl,
   now,
@@ -236,6 +240,7 @@ export function createApiHandler({
   const chatRoutes = createChatRoutes(service, chats, storage);
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
+  const adminJobRoute = createAdminJobRoute(service, adminJobs);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
     paymentProvider, systemDb, devices && createNoticePush(devices, push),
@@ -289,6 +294,13 @@ export function createApiHandler({
       // Discard provider and database errors here: they may contain the document path or a signed link.
       void adminVerificationRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the verification request.');
+      });
+      return;
+    }
+
+    if (path && /^\/v1\/admin\/jobs(\/|$)/.test(path)) {
+      void adminJobRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the job review request.');
       });
       return;
     }
