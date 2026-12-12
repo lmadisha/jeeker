@@ -280,7 +280,8 @@ A worker never writes their track record. It is computed from completed bookings
 
 ```
 function submitReview(authorId, bookingId, stars, comment):
-    booking = bookings.get(bookingId)
+    booking = bookings.lock(bookingId)
+    require author is verified and active
     require booking.status == COMPLETED
     require authorId in [booking.clientId, booking.workerId]
     require now < booking.reviewWindowEndsAt
@@ -296,6 +297,7 @@ function submitReview(authorId, bookingId, stars, comment):
     if reviews.count(bookingId) == 2:
         publishReviews(bookingId)
 
+// Deferred to #108. No scheduled publication in #107.
 scheduled daily: closeReviewWindows()
     for each booking where reviewWindowEndsAt < now and reviews are unpublished:
         publishReviews(booking.id)                     // one-sided reviews still count
@@ -303,9 +305,13 @@ scheduled daily: closeReviewWindows()
 
 ```
 function publishReviews(bookingId):
-    for each review on the booking:
-        review.visible = true
-        recalculateStats(review.subjectId, review.categoryId)
+    lock the worker offering for this booking's category
+    set every review on the booking visible in the same transaction
+    offering.rating = average visible stars for this offering's worker and category
+                      where the subject was the booking's worker
+
+function clientRating(clientId):
+    return average visible stars where the subject was the booking's client
 
 function recalculateStats(userId, categoryId):
     offering = offerings.get(userId, categoryId)

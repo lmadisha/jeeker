@@ -9,6 +9,10 @@ The running developer log is `CHANGELOG.md`.
 ### What's new
 
 - Open My applications on web or mobile to see where your applications stand. You can withdraw a pending application, and it will disappear from the client’s applicant list (#80).
+- If only one person reviews a finished job, their review is now shown once the 14-day review period ends. Worker profiles show the rating and the latest three reviews for each category (#108).
+
+- After finishing a job, clients and workers can give each other stars and an optional comment. Reviews appear together after both people submit. Worker ratings are shown by job category (#107).
+
 - Review applicants one at a time or in a list. Swipe or use the buttons to shortlist or reject an applicant. You have five seconds to undo a rejection (#83).
 - Open Account on your phone to send yourself a test notification. Jeeker removes that phone from your account's notifications when you sign out (#114).
 - You are told when someone applies for your job, when you are hired, when a payment is confirmed and when you get a message. Open Notifications from the bell to see them, and tap one to go straight to the right screen. On your phone you also get a push. Chat pushes keep the conversation text off your lock screen (#115).
@@ -58,6 +62,9 @@ The running developer log is `CHANGELOG.md`.
 ### Technical changes
 
 - #80 adds `GET /v1/applications/mine` and retry-safe `POST /v1/applications/{id}/withdraw`. The existing PostgreSQL policies allow workers to withdraw their own pending applications.
+- #108 adds migration `20261212130000_close_review_windows.sql`: `close_review_windows()` and the hourly pg_cron job `close-review-windows` publish lone reviews after the window, and `published_reviews` gains `author_first_name`. The worker profile returns `recent_reviews` (three, with author first name and date) instead of `reviews`. There is no task endpoint.
+- #107 adds S-14 on web and mobile, a keyed booking review endpoint, and migration `20261212110000_create_reviews.sql` for review privacy, paired publication, the 14-day deadline and worker category averages. Open job detail computes the client rating from published reviews.
+
 - #83 adds an idempotent, owner-scoped reject endpoint using the existing application policies, a shared five-second undo window.
 - #114 adds the push device API, optional Expo delivery, one-minute per-instance test cooldown and `device_tokens` migration with row-level security. See [Android setup and verification](apps/mobile/README.md#verify-push-on-android-fr-22).
 - #115 adds the `notifications` table with row-level security (own rows only, a counterparty-only insert policy and a system insert for the payment webhook), `GET /v1/notifications`, `POST /v1/notifications/read`, one unread chat notification per thread, and S-07 with a polled bell on web and mobile. Chat pushes use the localized job-title template. Mobile opens `data.path` from a tapped push, including cold start.

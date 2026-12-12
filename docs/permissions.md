@@ -66,7 +66,7 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 | `bookings.view` | Read own bookings and the other party's first name. Detail includes contact when the booking meets the funding rule in [the booking API](api.md#read-a-booking) | No | Own | No | Own | Own |
 | `bookings.cancel` | Cancel a booking | No | Own | No | Own | Own |
 | `disputes.raise` | Raise a dispute | No | Own | No | Own | Own |
-| `reviews.create` | Review the other person | No | Own | No | Own | Own |
+| `reviews.create` | Submit one review on an own completed booking before its review deadline | No | Own | No | Own | Own |
 | `chat.use` | Read or send as a party to an application (send while pending or hired) | No | Own | No | Own | Own |
 
 A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.

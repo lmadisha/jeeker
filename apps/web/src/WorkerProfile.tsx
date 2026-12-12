@@ -2,7 +2,7 @@
 
 import { ApiError, getWorkerProfile } from '@jeeker/api-client';
 import { space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { en, errorText, reviewStars } from '@jeeker/i18n';
 import { formatMoney, type WorkerProfile } from '@jeeker/shared';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -96,12 +96,18 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
               <Body>
                 {offering.rating_avg === null
                   ? t.newLabel
-                  : t.rating.replace('{rating}', String(offering.rating_avg))}
+                  : t.rating.replace('{rating}', offering.rating_avg.toFixed(1))}
               </Body>
             </>
           )}
           <OfferingMediaGrid items={offering.media} />
-          <Body>{t.noReviews}</Body>
+          {offering.recent_reviews.length === 0 ? <Body>{t.noReviews}</Body> : offering.recent_reviews.map((review) => (
+            <div key={review.created_at}>
+              <Body>{reviewStars(review.stars)}</Body>
+              {review.comment && <Body>{review.comment}</Body>}
+              {review.author_first_name && <Body>{t.reviewBy.replace('{name}', review.author_first_name)}</Body>}
+            </div>
+          ))}
         </section>
       ))}
     </>

@@ -2,7 +2,7 @@ import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, ne
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingPaymentTime, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
-  AUTO_RELEASE_HOURS, bookingGroup, formatJobStart, formatMoney, paymentWindowClosed,
+  AUTO_RELEASE_HOURS, bookingGroup, bookingReviewState, formatJobStart, formatMoney, paymentWindowClosed,
   PAYOUT_SWEEP_SECONDS, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingGroup, type BookingProofPhoto,
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
@@ -13,6 +13,7 @@ import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { BookingReview } from './BookingReview';
 import { apiBaseUrl } from './config';
 import { compressPhoto } from './compressPhoto';
 import { useSession } from './session';
@@ -222,6 +223,7 @@ function BookingDetail({ booking, token, onChange }: {
       onDone={(updated) => { setCompleting(false); onChange(updated); }} />;
   }
 
+  const reviewState = bookingReviewState(booking, Date.now());
   const { job, other_party, contact, currency, role, status } = booking;
   const paid = role === 'worker' && booking.payout_status === 'sent';
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
@@ -268,6 +270,11 @@ function BookingDetail({ booking, token, onChange }: {
         </View>
       )}
       <ProofPhotos photos={booking.proof_photos} />
+      {(reviewState === 'open' || booking.review?.mine || booking.review?.theirs?.visible) && (
+        <Button quiet label={reviewState === 'open' ? en.bookingReview.title : en.bookingReview.view}
+          onPress={() => router.push({ pathname: '/bookings/[id]/review', params: { id: booking.id } })} />
+      )}
+      {reviewState === 'closed' && <Body>{booking.review?.mine ? en.bookingReview.closedPrivate : en.bookingReview.closed}</Body>}
       {booking.payout_status === 'pending' && <Body>{t.payoutPending}</Body>}
       {booking.payout_status === 'failed' && <Body>{t.payoutFailed}</Body>}
       {role === 'client' && status === 'marked_done' && (confirming
@@ -364,7 +371,9 @@ function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]
 
 type Result = { booking: Booking } | { bookings: BookingListItem[]; availableRoles: BookingRole[] } | { error: string };
 
-function BookingRead({ token, id }: { token: string | null | undefined; id?: string }) {
+function BookingRead({ token, id, reviewing = false }: {
+  token: string | null | undefined; id?: string; reviewing?: boolean;
+}) {
   const focused = useIsFocused();
   const router = useRouter();
   const [result, setResult] = useState<Result>();
@@ -389,10 +398,20 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
   }, [id, token, attempt, focused]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
+  const reviewDeadline = displayed?.status === 'completed' ? displayed.review?.window_ends_at : null;
+  const [, updateReviewTime] = useState(0);
+  useEffect(() => {
+    if (!reviewDeadline || Date.parse(reviewDeadline) <= Date.now()) return;
+    return watchPaymentWindow(reviewDeadline, () => updateReviewTime((tick) => tick + 1));
+  }, [reviewDeadline]);
+
+  // Poll until my review is published, including after the deadline while the hourly sweep catches up.
+  const refreshReview = reviewing && !!displayed?.review?.mine && !displayed.review.mine.visible
+    && !displayed.review.theirs;
   const refreshPayout = displayed?.status === 'marked_done' || displayed?.payout_status === 'pending'
     || displayed?.status === 'awaiting_payment';
   useEffect(() => {
-    if (!id || !token || !refreshPayout || !focused) return;
+    if (!id || !token || (!refreshPayout && !refreshReview) || !focused) return;
     let active = true;
     const timer = setInterval(() => {
       void getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id).then((booking) => {
@@ -400,11 +419,12 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
         setResult((current) => current && 'booking' in current && (
           current.booking.status === 'marked_done' || current.booking.payout_status === 'pending'
           || current.booking.status === 'awaiting_payment'
+          || (refreshReview && booking.review?.mine && !current.booking.review?.theirs)
         ) ? { booking } : current);
       }).catch(() => {});
     }, PAYOUT_SWEEP_SECONDS * 1000);
     return () => { active = false; clearInterval(timer); };
-  }, [id, token, refreshPayout, focused]);
+  }, [id, token, refreshPayout, refreshReview, focused]);
 
   const error = token === null ? 'unauthenticated' : result && 'error' in result ? result.error : undefined;
   const retry = error && !['unauthenticated', 'permission_denied', 'not_found'].includes(error);
@@ -414,18 +434,23 @@ function BookingRead({ token, id }: { token: string | null | undefined; id?: str
       <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
         {id !== undefined && (
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button quiet label={t.title} onPress={() => router.dismissTo('/bookings')} />
+            <Button quiet label={reviewing ? t.backToBooking : t.title} onPress={() => reviewing
+              ? router.dismissTo({ pathname: '/bookings/[id]', params: { id } })
+              : router.dismissTo('/bookings')} />
           </View>
         )}
         {error || !result ? (
           <>
-            <Title>{id === undefined ? t.title : t.detail}</Title>
+            <Title>{reviewing ? en.bookingReview.title : id === undefined ? t.title : t.detail}</Title>
             {error
               ? <ErrorText>{error === 'not_found' ? t.missing : errorText(error)}</ErrorText>
               : <View accessibilityLiveRegion="polite"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></View>}
             {retry && <Button label={t.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
           </>
-        ) : 'booking' in result && token ? <BookingDetail booking={result.booking} token={token} onChange={(booking) => setResult({ booking })} />
+        ) : 'booking' in result && token ? (reviewing
+          ? <BookingReview booking={result.booking} token={token} onChange={(booking) => setResult({ booking })}
+              onRefresh={() => setAttempt((current) => current + 1)} />
+          : <BookingDetail booking={result.booking} token={token} onChange={(booking) => setResult({ booking })} />)
           : 'bookings' in result && <BookingList bookings={result.bookings} availableRoles={result.availableRoles} />}
       </ScrollView>
     </Screen>
@@ -441,4 +466,10 @@ export function BookingDetailPage() {
   const { token } = useSession();
   const { id } = useLocalSearchParams<{ id: string }>();
   return <BookingRead key={`${id}:${token}`} id={id} token={token} />;
+}
+
+export function BookingReviewPage() {
+  const { token } = useSession();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <BookingRead key={`${id}:${token}`} id={id} token={token} reviewing />;
 }

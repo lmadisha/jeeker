@@ -18,8 +18,6 @@ export type ShortlistResult = { id: string; shortlisted: boolean } | Application
 export type RejectResult = { id: string; status: 'rejected' } | ApplicationReviewError;
 export type ApplicationReviewResult = ShortlistResult | RejectResult;
 
-export type OpenJobWithApplication = Omit<OpenJobDetail, 'client_rating'>;
-
 export type JobApplicantRow = Omit<JobApplicant, 'worker'> & {
   worker: Omit<JobApplicant['worker'], 'photo_url'> & { photo_path: string | null };
   /** What scoring needs. The route ranks with it and never returns it. */
@@ -53,7 +51,7 @@ export interface JobRepository {
   /** Distances are rounded to 100 m, and sorted on that, so the cursor cannot leak the exact place. */
   listOpen(userId: string, query: OpenJobsQuery): Promise<OpenJob[]>;
   listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]>;
-  findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobWithApplication | null>;
+  findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null>;
   apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult>;
   listApplications(workerId: string): Promise<MyApplication[]>;
   findWorkerApplicationOwner(workerId: string, id: string): Promise<{ worker_id: string } | null>;

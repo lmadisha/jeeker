@@ -75,6 +75,7 @@ apps/mobile/
 │   │   ├── index.tsx            W-07 and C-08
 │   │   ├── [id]/index.tsx       S-11
 │   │   ├── [id]/payment.tsx     C-07 payment waiting
+│   │   ├── [id]/review.tsx      S-14 leave and read reviews
 │   │   ├── [id]/done.tsx        W-08 and C-09
 │   │   ├── [id]/cancel.tsx      S-12
 │   │   ├── [id]/dispute.tsx     S-13
@@ -160,7 +161,8 @@ apps/web/
 │   ├── bookings/                S-11 to S-14, C-07, C-09, W-08
 │   │   ├── page.tsx             W-07 and C-08
 │   │   ├── [id]/page.tsx        S-11
-│   │   └── [id]/payment/page.tsx C-07 payment waiting
+│   │   ├── [id]/payment/page.tsx C-07 payment waiting
+│   │   └── [id]/review/page.tsx  S-14 leave and read reviews
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
 │   └── notifications/  settings/  help/
@@ -214,6 +216,12 @@ What web and mobile share, and what they do not:
 
 Push storage is added by `database/migrations/20261211100000_create_device_tokens.sql`
 and covered by `database/tests/device_tokens_access.test.sql`.
+
+S-14 lives in `apps/web/src/BookingReview.tsx` and `apps/mobile/src/BookingReview.tsx`.
+`database/migrations/20261212110000_create_reviews.sql` defines review storage and publication.
+`database/tests/reviews_access.test.sql` covers visibility and database permissions.
+`database/migrations/20261212130000_close_review_windows.sql` adds the hourly sweep that publishes lone reviews.
+`database/tests/close_review_windows.test.sql` covers it.
 
 Notifications are added by `database/migrations/20261211120000_create_notifications.sql`
 and covered by `database/tests/notifications_access.test.sql`. The API lives in
@@ -289,7 +297,7 @@ apps/api/
 │   │   ├── reports.ts
 │   │   ├── admin/               verifications, certificates, jobs, disputes, users, categories, audit-log
 │   │   ├── webhooks/payments.ts
-│   │   └── tasks/               close-review-windows, reconcile
+│   │   └── tasks/               reconcile
 │   ├── services/                The business rules from docs/pseudocode.md
 │   │   ├── hiring.ts
 │   │   ├── payouts.ts

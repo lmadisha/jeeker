@@ -351,6 +351,20 @@ export function createApiHandler({
       return;
     }
 
+    const reviewId = path?.match(/^\/v1\/bookings\/([^/]+)\/review$/)?.[1];
+    if (reviewId !== undefined) {
+      response.setHeader('Cache-Control', 'no-store');
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        sendError(response, 405, 'method_not_allowed', 'Use POST to submit a review.');
+        return;
+      }
+      void bookingRoutes.submitReview(request, response, reviewId).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not submit the review.');
+      });
+      return;
+    }
+
     const completion = path?.match(/^\/v1\/bookings\/([^/]+)\/(mark-done|proof-photos|confirm)$/);
     if (completion) {
       response.setHeader('Cache-Control', 'no-store');

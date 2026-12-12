@@ -362,6 +362,8 @@
     "back": "Back"
   },
   "errors": {
+    "already_reviewed": "You already reviewed this booking.",
+    "not_reviewable": "This booking is no longer open for reviews.",
     "chat_unavailable": "Messages are unavailable. Try again shortly.",
     "thread_closed": "This conversation is read-only.",
     "validation_failed": "Check the details and try again.",
@@ -515,6 +517,25 @@
     "emptyHint": "Choose Shortlist on a pending applicant to save them here.",
     "back": "Back to applicants",
     "missing": "This application is no longer available."
+  },
+  "bookingReview": {
+    "title": "Leave a review",
+    "view": "View reviews",
+    "rating": "Star rating",
+    "oneStar": "1 star",
+    "stars": "{count} stars",
+    "comment": "Comment (optional)",
+    "counter": "{count} / {max} characters",
+    "submit": "Submit review",
+    "submitting": "Submitting review…",
+    "pending": "Thanks. Your review appears when {name} reviews you, or when the review window closes on {date}.",
+    "otherPerson": "the other person",
+    "closed": "The review window has closed.",
+    "closedPrivate": "The review window has closed. Your review is still private.",
+    "unavailable": "You can leave a review once the job is complete.",
+    "published": "Both reviews are published.",
+    "mine": "Your review",
+    "theirs": "Their review"
   },
   "bookings": {
     "title": "My bookings",
@@ -748,6 +769,7 @@
     "rating": "Rating: {rating}",
     "newLabel": "New",
     "noReviews": "No reviews yet",
+    "reviewBy": "by {name}",
     "noCategories": "No categories yet",
     "viewProfile": "View profile of {name}"
   },

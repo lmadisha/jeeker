@@ -184,10 +184,13 @@ export class PostgresJobRepository implements JobRepository {
 
   findOpen(userId: string, id: string, point: OpenJobPoint) {
     return this.db.asUser(userId, async (tx) => {
-      const { rows: [job] } = await tx.query<OpenJobRow & { application_id: string | null }>(
+      const { rows: [job] } = await tx.query<OpenJobRow & { application_id: string | null; client_rating: number | null }>(
         `select ${openJobColumns}, (
            select a.id from public.applications a where a.job_id = j.id and a.worker_id = $1
-         ) as application_id
+         ) as application_id, (
+           select avg(r.stars)::float8 from public.published_reviews r
+           where r.subject_id = j.client_id and r.subject_role = 'client'
+         ) as client_rating
          ${openJobSource} and j.id = $6`,
         [...openJobParameters(userId, point), id],
       );
@@ -195,9 +198,10 @@ export class PostgresJobRepository implements JobRepository {
       const { rows: [offering] } = await tx.query<OfferingRow>(
         `select rate_cents, currency, jobs_completed, rating_avg ${activeOffering}`, [userId, job.category_id],
       );
+      const { client_rating, application_id, ...fields } = job;
       return {
-        ...toOpenJob(job), applied: job.application_id !== null,
-        ...(job.application_id && { application_id: job.application_id }),
+        ...toOpenJob(fields), client_rating, applied: application_id !== null,
+        ...(application_id && { application_id }),
         my_offering: offering ? toOffering(offering) : null,
       };
     });

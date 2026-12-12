@@ -18,7 +18,7 @@ const offering = {
   currency: 'ZAR',
   jobs_completed: 3,
   rating_avg: null,
-  reviews: [] as never[],
+  recent_reviews: [] as WorkerProfile['offerings'][number]['recent_reviews'],
   media: [],
 };
 const profile: WorkerProfile = {
@@ -35,6 +35,26 @@ test('shows rate, jobs, New in place of a rating, and no reviews yet for a worke
   for (const label of ['Sam', 'ID verified', 'Gardening', 'R150.00', 'Jobs completed: 3', 'New', 'No reviews yet'])
     expect(html).toContain(label);
   expect(html).not.toContain('New on Jeeker');
+});
+
+test('shows the rating to one decimal and the recent reviews under the category', () => {
+  const html = renderToStaticMarkup(
+    <ProfileBody
+      result={{
+        ...profile,
+        offerings: [{
+          ...offering,
+          rating_avg: 4,
+          recent_reviews: [
+            { stars: 5, comment: 'Tidy work', author_first_name: 'Lebo', created_at: '2026-12-12T08:00:00.000Z' },
+            { stars: 3, comment: null, author_first_name: null, created_at: '2026-12-11T08:00:00.000Z' },
+          ],
+        }],
+      }}
+    />,
+  );
+  for (const label of ['Rating: 4.0', '5 stars', 'Tidy work', 'Lebo', '3 stars']) expect(html).toContain(label);
+  expect(html).not.toContain('No reviews yet');
 });
 
 test('a new worker gets a note instead of empty stats', () => {
