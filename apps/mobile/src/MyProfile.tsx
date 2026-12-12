@@ -71,6 +71,7 @@ export default function MyProfilePage() {
           ))}
         <Button label={t.editDetails} onPress={() => router.push('/basic-details')} />
         <Button label={t.manageCategories} onPress={() => router.push('/offerings')} />
+        <Button quiet label={en.payoutAccount.title} onPress={() => router.push('/payout-account')} />
       </ScrollView>
     </Screen>
   );

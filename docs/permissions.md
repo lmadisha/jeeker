@@ -84,8 +84,8 @@ notification list is read access, so a suspended user can still read it, and
 marking notifications read is a write. No new permission was added.
 
 A worker at level 2 can be hired and can mark a job done. A real payout requires
-level 3. Until payout-account onboarding in #100, test mode uses a fixed fake
-destination. The booking client must pass `bookings.confirm` and own the
+level 3. Payout-account onboarding (#100) saves the provider's token, but the dispatcher
+does not read it yet, so test mode still uses a fixed fake destination. The booking client must pass `bookings.confirm` and own the
 booking before the API settles it as `jeeker_system`. Only the assigned active
 worker can read the payout state through their booking. Provider references
 and payout errors stay behind the system role.

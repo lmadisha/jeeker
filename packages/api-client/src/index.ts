@@ -57,6 +57,9 @@ import type {
   OpenJobsFilters,
   OpenJobsPage,
   OpenReport,
+  PayoutAccountInput,
+  PayoutAccountSaved,
+  PayoutAccountStatus,
   ProfilePhotoResponse,
   RaiseDisputeResponse,
   UserType,
@@ -238,6 +241,22 @@ export async function uploadIdDocument(
 export async function getMyCertificates(options: ClientOptions): Promise<CertificatesResponse> {
   const token = await options.getToken();
   return call(options, 'GET', '/v1/me/certificates', token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** GET /v1/me/payout-account (W-14). Whether an account is saved, never the provider token. */
+export async function getPayoutAccount(options: ClientOptions): Promise<PayoutAccountStatus> {
+  const token = await options.getToken();
+  return call(options, 'GET', '/v1/me/payout-account', token ? { Authorization: `Bearer ${token}` } : {});
+}
+
+/** POST /v1/me/payout-account. The details go to the payment provider; keep the key when retrying the same details. */
+export async function savePayoutAccount(
+  options: ClientOptions, input: PayoutAccountInput, idempotencyKey: string,
+): Promise<PayoutAccountSaved> {
+  const token = await options.getToken();
+  return call(options, 'POST', '/v1/me/payout-account', {
+    ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey,
+  }, input);
 }
 
 /** Keep the key stable when retrying the same image for the same requirement. */

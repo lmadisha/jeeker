@@ -798,11 +798,20 @@ These endpoints cover what a user needs outside a job. The two AI endpoints only
 | Endpoint                        | Who      | What it does                                                                                   | Requirement  |
 | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------- | ------------ |
 | `POST /v1/me/payout-account`    | Worker   | Sends bank details to the payment provider and stores only the token it returns                | FR-15        |
+| `GET /v1/me/payout-account`     | Worker   | Says whether a payout account is saved. Never returns the token                                 | FR-15        |
 | `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs in the worker's active categories, ranked by fit. Reasons follow in #123 | FR-24        |
 | `POST /v1/jobs/{id}/draft-note` | Worker   | Returns a suggested note for an application. Nothing is sent until the worker applies          | FR-25, FR-27 |
 | `POST /v1/reports`              | Any user | Reports a user or a job to the admins                                                          | FR-20        |
 
 Bank details pass through the API on their way to the provider and are never written to the database or the logs.
+
+### Payout account (FR-15, W-14, #100)
+
+`POST /v1/me/payout-account` checks `payout_account.manage` (worker at level 2 or 3, own record) and requires `Idempotency-Key`. Send `accountHolder` (2 to 100 characters), `bankCode` (3 to 10 digits), `accountNumber` (6 to 16 digits) and `accountType` (`cheque` or `savings`). The API passes them to `PaymentProvider.registerPayoutAccount` and upserts only the token the provider returns into `payout_accounts`. The response is `{ "saved": true, "updatedAt" }`. A validation error is `422 validation_failed` with `details.field`, and never echoes the value. A provider failure is `502 provider_unavailable` and stores nothing. The replay store holds the response and a keyed hash of the request, never the details. Where no payment provider is configured the endpoint is `503 payout_account_unavailable`.
+
+`GET /v1/me/payout-account` checks the same permission and returns `{ "exists": boolean, "updatedAt": string | null }`. It never returns the token. `no-store`.
+
+The payout dispatcher does not read the token yet, so payouts still wait as pending. Wiring the token into the dispatcher, and counting a saved account towards level 3, are follow-ups.
 
 ### Report a user or job (FR-20, #109)
 
@@ -1089,6 +1098,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/bookings/{id}/dispute-photos` | Client or worker | 2 Verified | `disputes.raise` |
 | `POST /v1/bookings/{id}/review`              | Client or worker                                                     | 2 Verified       | `reviews.create`                                                                                                                      |
 | `POST /v1/me/payout-account`                 | Worker                                                               | 2 Verified       | `payout_account.manage`                                                                                                               |
+| `GET /v1/me/payout-account` | Worker | 2 Verified | `payout_account.manage` |
 | `GET /v1/threads` | Client or worker | 2 Verified | `chat.use` on the caller's threads |
 | `GET /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use` and thread participation |
 | `POST /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use`, thread participation and a pending or hired application |
@@ -1116,7 +1126,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
 | `POST /v1/tasks/reconcile`                   | Scheduler                                                            | Service identity | None                                                                                                                                  |
 
-A super admin passes every admin check. The payout dispatcher has no HTTP endpoint. Test payouts use a fake destination. Worker payout-account onboarding is tracked in #100.
+A super admin passes every admin check. The payout dispatcher has no HTTP endpoint. Test payouts use a fake destination. Worker payout-account onboarding (#100) saves the provider token, which the dispatcher does not use yet.
 
 ## Errors
 
@@ -1130,6 +1140,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `blocked`                      | 409      | One of the two users has blocked the other                                                                                         |
 | `account_suspended`            | 403      | The account is suspended                                                                                                           |
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
+| `provider_unavailable` | 502 | The payment provider could not register the payout account. Nothing was stored |
 | `validation_failed`            | 422      | A field is missing or invalid. `details` names the field                                                                           |
 | `cannot_block_self` | 422 | The caller targeted their own account in a block request |
 | `requirement_missing`          | 409      | The category needs a certificate the worker has not had approved                                                                   |
