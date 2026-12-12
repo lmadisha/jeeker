@@ -2,6 +2,9 @@ import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker
 import type {
   AccountResponse,
   AdminOverviewResponse,
+  JobDecisionRequest,
+  JobDecisionResponse,
+  JobReviewQueueResponse,
   VerificationDecisionRequest,
   VerificationItem,
   VerificationDecisionResponse,
@@ -174,6 +177,20 @@ export async function decideVerification(
 ): Promise<VerificationDecisionResponse> {
   return call(
     options, 'POST', `${verificationPath(kind, id)}/decision`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+export async function listJobsInReview(options: ClientOptions): Promise<JobReviewQueueResponse> {
+  return call(options, 'GET', '/v1/admin/jobs/in-review', await staffHeaders(options));
+}
+
+/** Retry the same decision with the same key. */
+export async function decideJob(
+  options: ClientOptions, id: string, input: JobDecisionRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<JobDecisionResponse> {
+  return call(
+    options, 'POST', `/v1/admin/jobs/${encodeURIComponent(id)}/decision`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }

@@ -344,23 +344,24 @@ CREATE FUNCTION public.can_notify_certificate(p_user uuid, p_kind text, p_path t
     SET search_path TO 'pg_catalog'
     AS $$
   select p_kind in ('certificate_approved', 'certificate_rejected')
-    and p_path = '/certificates' and p_params = '{}'::jsonb
+    and p_path = '/certificates'
+    and jsonb_typeof(p_params) = 'object' and p_params ? 'certificateId' and p_params - 'certificateId' = '{}'::jsonb
     and exists (
       select 1
       from public.current_api_actor() actor
-      join lateral (
-        select c.status, c.decided_by, c.decided_at from public.certificates c
-        where c.worker_id = p_user and c.decided_at is not null
-        order by c.decided_at desc, c.id desc limit 1
-      ) latest on true
+      join public.certificates c on c.id::text = p_params->>'certificateId'
       where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
-        and latest.decided_by = actor.actor_id
-        and latest.status::text = case p_kind when 'certificate_approved' then 'approved' else 'rejected' end
-        -- One notice per decision: no replay or spam.
-        and not exists (
-          select 1 from public.notifications n
-          where n.user_id = p_user and n.kind = p_kind and n.created_at >= latest.decided_at
+        and c.worker_id = p_user and c.worker_id <> actor.actor_id
+        and c.decided_by = actor.actor_id
+        and c.status::text = case p_kind when 'certificate_approved' then 'approved' else 'rejected' end
+        -- The actor's own audit row for this outcome, written in this decision (within 5 minutes).
+        and exists (
+          select 1 from public.audit_log l
+          where l.actor_id = actor.actor_id and l.target_type = 'certificate' and l.target_id = c.id
+            and l.action = case p_kind when 'certificate_approved' then 'certificate.approve' else 'certificate.reject' end
+            and l.created_at > statement_timestamp() - interval '5 minutes'
         )
+        -- Once per decision is enforced by notifications_one_certificate_decision.
     )
 $$;
 
@@ -392,6 +393,36 @@ CREATE FUNCTION public.can_notify_id_document(p_user uuid, p_kind text, p_path t
         )
     )
 $$;
+
+
+--
+-- Name: can_notify_job_review(uuid, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.can_notify_job_review(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $_$
+  select p_kind in ('job_released', 'job_removed')
+    and exists (
+      select 1
+      from public.current_api_actor() actor
+      join public.jobs j
+        on j.id = (regexp_match(p_path, '^/jobs/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$'))[1]::uuid
+      where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
+        and j.client_id = p_user and j.client_id <> actor.actor_id
+        and j.status::text = case p_kind when 'job_released' then 'open' else 'cancelled' end
+        and (p_params = '{}'::jsonb or p_params = jsonb_build_object('job_title', j.title))
+        -- The actor's own audit row for this outcome, written in this decision (within 5 minutes).
+        and exists (
+          select 1 from public.audit_log l
+          where l.actor_id = actor.actor_id and l.target_type = 'job' and l.target_id = j.id
+            and l.action = case p_kind when 'job_released' then 'job.release' else 'job.remove' end
+            and l.created_at > statement_timestamp() - interval '5 minutes'
+        )
+        -- Once per decision is enforced by notifications_one_job_review.
+    )
+$_$;
 
 
 --
@@ -1027,6 +1058,24 @@ CREATE FUNCTION public.is_blocked_between() RETURNS boolean
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog'
     AS $$ select blocked from public.block_pair_status $$;
+
+
+--
+-- Name: job_decided_by_actor(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.job_decided_by_actor(p_job uuid, p_action text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select p_action in ('job.release', 'job.remove') and exists (
+    select 1
+    from public.current_api_actor() actor
+    join public.audit_log l on l.actor_id = actor.actor_id
+    where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
+      and l.target_type = 'job' and l.target_id = p_job and l.action = p_action
+  )
+$$;
 
 
 --
@@ -2277,6 +2326,20 @@ CREATE INDEX messages_thread ON public.messages USING btree (application_id, cre
 
 
 --
+-- Name: notifications_one_certificate_decision; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notifications_one_certificate_decision ON public.notifications USING btree (user_id, kind, ((params ->> 'certificateId'::text))) WHERE (kind = ANY (ARRAY['certificate_approved'::text, 'certificate_rejected'::text]));
+
+
+--
+-- Name: notifications_one_job_review; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX notifications_one_job_review ON public.notifications USING btree (user_id, kind, path) WHERE (kind = ANY (ARRAY['job_released'::text, 'job_removed'::text]));
+
+
+--
 -- Name: notifications_unread; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3382,6 +3445,13 @@ CREATE POLICY notifications_api_insert_certificate ON public.notifications FOR I
 
 
 --
+-- Name: notifications notifications_api_insert_job_review; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notifications_api_insert_job_review ON public.notifications FOR INSERT TO jeeker_app WITH CHECK (public.can_notify_job_review(user_id, kind, path, params));
+
+
+--
 -- Name: notifications notifications_api_select; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -3637,4 +3707,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212142000'),
     ('20261212150000'),
     ('20261212160000'),
-    ('20261212170000');
+    ('20261212170000'),
+    ('20261212180000');

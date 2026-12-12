@@ -2,6 +2,7 @@ import { createDb, createSystemDb } from './db';
 import { createNoticePush } from './notifications/notification.repository';
 import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
+import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
@@ -40,6 +41,7 @@ export default createApiHandler({
   devices,
   adminOverview: db && new PostgresAdminOverviewRepository(db),
   adminVerifications: db && new PostgresAdminVerificationRepository(db, onNotice),
+  adminJobs: db && new PostgresAdminJobRepository(db, onNotice),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
   certificates: db && new PostgresCertificateRepository(db),
