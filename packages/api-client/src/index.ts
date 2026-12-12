@@ -2,6 +2,10 @@ import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker
 import type {
   AccountResponse,
   AdminOverviewResponse,
+  VerificationDecisionRequest,
+  VerificationDecisionResponse,
+  VerificationImageResponse,
+  VerificationQueueResponse,
   Booking,
   BookingCancelResponse,
   BookingCancellationQuoteResponse,
@@ -137,6 +141,30 @@ export async function getAdminOverview(options: ClientOptions): Promise<AdminOve
     'GET',
     '/v1/admin/overview',
     token ? { Authorization: `Bearer ${token}` } : {},
+  );
+}
+
+const staffHeaders = async (options: ClientOptions): Promise<Record<string, string>> => {
+  const token = await options.getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+export async function listVerifications(options: ClientOptions): Promise<VerificationQueueResponse> {
+  return call(options, 'GET', '/v1/admin/verifications', await staffHeaders(options));
+}
+
+/** A short-lived link to the submitted image. Do not store or log it. */
+export async function getVerificationImage(options: ClientOptions, id: string): Promise<VerificationImageResponse> {
+  return call(options, 'GET', `/v1/admin/verifications/${encodeURIComponent(id)}/image`, await staffHeaders(options));
+}
+
+/** Retry the same decision with the same key. */
+export async function decideVerification(
+  options: ClientOptions, id: string, input: VerificationDecisionRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<VerificationDecisionResponse> {
+  return call(
+    options, 'POST', `/v1/admin/verifications/${encodeURIComponent(id)}/decision`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }
 

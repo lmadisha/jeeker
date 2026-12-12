@@ -20,6 +20,8 @@ import { createNoticePush } from './notifications/notification.repository';
 import { InMemoryNotificationRepository } from './notifications/notification.repository.fake';
 import { InMemoryAdminOverviewRepository } from './admin-overview/overview.repository.fake';
 import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
+import { InMemoryAdminVerificationRepository } from './admin-verifications/verification.repository.fake';
+import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
@@ -82,6 +84,8 @@ const paymentProvider = new FakePaymentProvider(
 );
 const payouts = systemDb && new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' });
 const refunds = systemDb && new RefundDispatcher(systemDb, paymentProvider, { mode: 'test' });
+const fakeIdDocuments = new InMemoryIdDocumentRepository();
+const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications);
 const api = createApiHandler({
   systemDb,
   payouts,
@@ -90,10 +94,13 @@ const api = createApiHandler({
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   push,
   devices,
-  adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(fakeJobs.jobs),
+  adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(
+    fakeJobs.jobs, [], async () => (await fakeVerifications.listPending('')).length,
+  ),
+  adminVerifications: db ? new PostgresAdminVerificationRepository(db, onNotice) : fakeVerifications,
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
-  idDocuments: db ? new PostgresIdDocumentRepository(db) : new InMemoryIdDocumentRepository(),
+  idDocuments: db ? new PostgresIdDocumentRepository(db) : fakeIdDocuments,
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   reports: db ? new PostgresReportRepository(db) : new InMemoryReportRepository(fakeUsers, fakeJobs),

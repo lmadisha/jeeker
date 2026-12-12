@@ -314,6 +314,7 @@ apps/api/
 │   │   ├── device.repository.integration.test.ts
 │   │   └── devices.test.ts
 │   ├── admin-overview/          Staff overview counts
+│   ├── admin-verifications/     Staff ID document queue, image link and decision
 │   │   ├── routes.ts / admin.test.ts
 │   │   ├── overview.repository.ts
 │   │   ├── overview.repository.fake.ts

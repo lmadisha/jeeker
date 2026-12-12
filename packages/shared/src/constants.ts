@@ -44,6 +44,9 @@ export const PROFILE_PHOTO_MAX_SIDE = 1024;
 export const PROFILE_PHOTO_JPEG_QUALITY = 0.8;
 export const ID_DOCUMENT_MAX_BYTES = PROFILE_PHOTO_MAX_BYTES;
 export const ID_DOCUMENT_MAX_SIDE = 2048;
+/** How long a staff link to view an ID document image stays valid. */
+export const VERIFICATION_IMAGE_LINK_SECONDS = 300;
+export const VERIFICATION_REASON_MAX_LENGTH = 500;
 
 export const OFFERING_PHOTO_MAX_BYTES = PROFILE_PHOTO_MAX_BYTES;
 export const OFFERING_CLIP_MAX_BYTES = 12 * 1024 * 1024;

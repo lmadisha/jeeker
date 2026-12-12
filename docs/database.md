@@ -367,13 +367,13 @@ create table blocks (
 );
 
 create table audit_log (                           -- every admin and money action
-  id           bigint generated always as identity primary key,
-  actor_id     uuid references users (id),
+  id           uuid primary key default gen_random_uuid(),
+  actor_id     uuid not null references users (id),
   action       text not null,
   target_type  text not null,
-  target_id    uuid,
-  detail       jsonb,
-  created_at   timestamptz not null default now()
+  target_id    uuid not null,
+  details      jsonb not null default '{}',
+  created_at   timestamptz not null default statement_timestamp()
 );
 ```
 

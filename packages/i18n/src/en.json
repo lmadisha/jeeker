@@ -337,13 +337,40 @@
     },
     "queues": {
       "jobsInReview": "Jobs in review",
-      "openDisputes": "Open disputes"
+      "openDisputes": "Open disputes",
+      "pendingVerifications": "ID documents to review"
     },
     "loading": "Loading queues…",
     "empty": "No items are waiting in these queues.",
     "overviewError": "Could not load the queues.",
     "offline": "You are offline. Check your connection and try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "reviewIds": "Review ID documents",
+    "verifications": {
+      "title": "ID documents",
+      "back": "Back to overview",
+      "loading": "Loading ID documents\u2026",
+      "empty": "No ID documents are waiting.",
+      "error": "Could not load ID documents.",
+      "review": "Review {name}",
+      "unnamed": "Unnamed user",
+      "submitted": "Submitted {date}",
+      "backToList": "Back to the list",
+      "imageLoading": "Loading the ID image\u2026",
+      "imageError": "Could not load the ID image.",
+      "imageAlt": "Submitted ID document",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reasonLabel": "Reason for rejection (shown to the user)",
+      "reasonRequired": "Enter a reason of up to 500 characters.",
+      "confirmApprove": "Confirm approval",
+      "confirmReject": "Confirm rejection",
+      "cancel": "Cancel",
+      "deciding": "Saving the decision\u2026",
+      "decisionError": "Could not save the decision. Try again.",
+      "alreadyDecided": "Someone already decided this document.",
+      "ownRecord": "You cannot review your own documents."
+    }
   },
   "signIn": {
     "welcomeTitle": "Seek. Job. Work.",
@@ -407,7 +434,9 @@
     "hire": { "title": "You were hired", "body": "You were hired for {job}. Open the booking." },
     "payment": { "title": "Payment confirmed", "body": "The payment for {job} is secured." },
     "message": { "title": "New message", "body": "You have a new message about {job}." },
-    "cancellation": { "title": "Booking cancelled", "body": "The booking for {job} was cancelled. Open the booking." }
+    "cancellation": { "title": "Booking cancelled", "body": "The booking for {job} was cancelled. Open the booking." },
+    "id_document_approved": { "title": "ID verified", "body": "Your ID was approved. You can now do more on Jeeker." },
+    "id_document_rejected": { "title": "ID not approved", "body": "Your ID was not approved. Open verification to see why and try again." }
   },
   "push": {
     "testTitle": "Jeeker test notification",

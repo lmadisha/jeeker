@@ -1,5 +1,5 @@
 import { en, errorText } from '@jeeker/i18n';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 // Use the workspace entry points without adding dependencies to the frozen lockfile.
 import { ApiError, createSession, getAdminOverview, getMe, requestPin } from '../../../packages/api-client/src';
@@ -7,6 +7,7 @@ import {
   DEFAULT_PHONE_COUNTRY, detectCountry, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
   type AdminOverviewResponse, type MeResponse,
 } from '../../../packages/shared/src';
+import { Verifications } from './Verifications';
 
 const t = en.admin;
 const storageKey = 'jeeker-admin-session';
@@ -207,6 +208,8 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [queues, setQueues] = useState<AdminOverviewResponse['queues']>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
+  const [reviewing, setReviewing] = useState(false);
+  const options = useMemo(() => authenticated(session.token), [session.token]);
 
   useEffect(() => {
     let active = true;
@@ -225,6 +228,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const { first_name: firstName, admin_level: adminLevel } = session.admin;
   const level = t.levels[adminLevel];
   const identity = firstName ? t.staffIdentity.replace('{level}', level).replace('{name}', () => firstName) : level;
+  if (reviewing) return <Verifications options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
   return (
     <section className="console-overview" aria-labelledby="overview-title">
       <h1 id="overview-title">{t.overviewTitle}</h1>
@@ -239,6 +243,9 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
               </div>
             ))}
           </dl>
+          {(adminLevel === 'moderator' || adminLevel === 'super_admin') && (
+            <button className="console-primary" type="button" onClick={() => setReviewing(true)}>{t.reviewIds}</button>
+          )}
           {Object.values(queues).every((count) => count === 0) && <p role="status">{t.empty}</p>}
         </>
       ) : error ? (

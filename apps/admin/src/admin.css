@@ -122,3 +122,24 @@
   font: var(--count-weight) var(--count-size) / var(--count-line) var(--heading-font);
   font-variant-numeric: tabular-nums;
 }
+
+.console-list {
+  display: grid;
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.console-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+
+.console-image {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius);
+}
