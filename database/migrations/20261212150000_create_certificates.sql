@@ -31,7 +31,7 @@ create table public.certificates (
   check (storage_path like 'certificates/' || worker_id::text || '/_%')
 );
 
--- A decision to approve retains the unique slot, including when a PUT is already waiting on it.
+-- One current certificate per worker and requirement: a pending one, or an approved one (no replacement until expiry handling exists).
 create unique index certificates_one_current on public.certificates (worker_id, requirement_id)
   where status in ('pending', 'approved');
 create index certificates_latest on public.certificates (worker_id, requirement_id, created_at desc, id desc);
@@ -89,7 +89,21 @@ revoke execute on function public.guard_certificate_update() from public;
 create trigger certificates_guard_update before update on public.certificates
   for each row execute function public.guard_certificate_update();
 
+create function public.certificate_storage_path(certificate_id uuid) returns text
+language sql stable security definer
+set search_path = pg_catalog
+as $$
+  select c.storage_path
+  from public.certificates c
+  where c.id = certificate_id
+    and (select is_active and admin_level in ('moderator', 'super_admin') from public.current_api_actor())
+$$;
+
+revoke execute on function public.certificate_storage_path(uuid) from public;
+grant execute on function public.certificate_storage_path(uuid) to jeeker_app;
+
 -- migrate:down
+drop function public.certificate_storage_path(uuid);
 drop table public.certificates;
 drop function public.guard_certificate_update();
 drop type public.certificate_status;

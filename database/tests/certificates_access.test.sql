@@ -130,6 +130,16 @@ select isnt_empty(
   'a super admin can approve a pending certificate'
 );
 select throws_ok($$ delete from certificates $$, '42501', null, 'super admins cannot delete certificates');
+select ok(public.certificate_storage_path((select id from certificates where worker_id = md5('worker')::uuid and status = 'approved')) like 'certificates/' || md5('worker')::uuid || '/%', 'super admins can retrieve the storage path');
+select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select ok(public.certificate_storage_path((select id from certificates where worker_id = md5('worker')::uuid and status = 'approved')) like 'certificates/%', 'moderators can retrieve the storage path');
+select set_config('app.user_id', md5('suspended-moderator')::uuid::text, true);
+select is(public.certificate_storage_path((select id from public.certificates limit 1)), null::text, 'suspended moderators cannot retrieve the storage path');
+select set_config('app.user_id', md5('support')::uuid::text, true);
+select is(public.certificate_storage_path((select id from public.certificates limit 1)), null::text, 'support cannot retrieve the storage path');
+select set_config('app.user_id', md5('worker')::uuid::text, true);
+select is(public.certificate_storage_path((select id from certificates where worker_id = md5('worker')::uuid and status = 'approved')), null::text, 'owners cannot retrieve the storage path');
+select set_config('app.user_id', md5('super_admin')::uuid::text, true);
 
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select throws_ok(
