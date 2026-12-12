@@ -844,7 +844,10 @@
   "forYou": {
     "title": "For you",
     "empty": "No jobs match your categories yet",
-    "addCategory": "Add a category"
+    "addCategory": "Add a category",
+    "suggested": "Suggested: {reason}",
+    "nearYou": "Close to you, {distance} away",
+    "matchesCategory": "Matches your {category} work"
   },
   "browseJobs": {
     "title": "Browse jobs",

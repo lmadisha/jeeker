@@ -1,12 +1,12 @@
 import { space, type } from '@jeeker/design-tokens';
-import { browseDistance, en } from '@jeeker/i18n';
-import { formatJobStart, formatMoney, type OpenJob } from '@jeeker/shared';
+import { browseDistance, en, jobReasonText } from '@jeeker/i18n';
+import { formatJobStart, formatMoney, type OpenJob, type RecommendedJob } from '@jeeker/shared';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 
 import { Body, c, text } from './signin/ui';
 
-export function OpenJobList({ jobs }: { jobs: OpenJob[] }) {
+export function OpenJobList({ jobs }: { jobs: (OpenJob | RecommendedJob)[] }) {
   return (
     <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
       {jobs.map((job) => (
@@ -20,6 +20,7 @@ export function OpenJobList({ jobs }: { jobs: OpenJob[] }) {
             <Body>{formatJobStart(job.starts_at)}</Body>
             <Body>{formatMoney(job.price_cents, job.currency)}</Body>
             <Body>{browseDistance(job.distance_m)}</Body>
+            {'reason' in job && <Body>{jobReasonText(job.reason)}</Body>}
             {job.urgent && <Body>{en.browseJobs.urgent}</Body>}
           </Link>
         </li>

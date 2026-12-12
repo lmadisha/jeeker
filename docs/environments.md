@@ -33,6 +33,7 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | Vercel, API project | `PAYMENT_WEBHOOK_SECRET` | Reserved until the payment provider is chosen |
 | API and GitHub Actions secret | `TASKS_SECRET` | Matching secret used by the daily reconciliation scheduler and API |
 | GitHub Actions repository variable | `RECONCILIATION_API_URL` | HTTPS origin of the API to reconcile |
+| Local API (`dev.ts`) | `AI_PROVIDER` | `fake` gives canned job reasons. Unset (and in every deployment, as no AI provider is chosen yet), job reasons come from the rules |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.

@@ -93,6 +93,14 @@ export type OpenJob = Pick<Job, 'id' | 'category_id' | 'title' | 'description' |
   distance_m: number;
 };
 
+/** Why a job is recommended. `rules` reasons are built from the score and rendered from i18n. */
+export type JobReason =
+  | { source: 'ai'; text: string }
+  | { source: 'rules'; code: 'near_you'; params: { distance_m: number } }
+  | { source: 'rules'; code: 'matches_category'; params: { category: string } };
+
+export type RecommendedJob = OpenJob & { reason: JobReason };
+
 export interface JobApplication {
   id: string;
   job_id: string;

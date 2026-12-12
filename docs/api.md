@@ -851,7 +851,9 @@ and existing bookings remain accessible under their existing permissions.
 
 `GET /v1/recommendations/jobs` requires a signed-in worker with `recommendations.view` and takes no parameters. It returns `200 { "jobs": [] }` when there are no matches. Each job uses the same public `OpenJob` fields as browse. Its `distance_m` is measured from the matching offering’s base and rounded to 100 m.
 
-The feed covers future open jobs accepting applications in categories where the worker has an active offering. It excludes the worker’s own jobs, all jobs they have already applied to, and jobs with a zero fit score. The API returns up to 20 jobs, ordered by descending score, then by earliest start time and job ID. Scores and exact locations are private. Reasons follow in #123.
+The feed covers future open jobs accepting applications in categories where the worker has an active offering. It excludes the worker’s own jobs, all jobs they have already applied to, and jobs with a zero fit score. The API returns up to 20 jobs, ordered by descending score, then by earliest start time and job ID. Scores and exact locations are private.
+
+Each job also has a one-line `reason`: `{ "source": "ai", "text": "..." }` or `{ "source": "rules", "code": "near_you", "params": { "distance_m": 1200 } }` (`near_you` for jobs within 5 km, otherwise `{ "code": "matches_category", "params": { "category": "Event setup" } }`). The text of a rules reason comes from `packages/i18n`. The API asks the AI adapter for reasons for the top 5 jobs only, waits at most 2 seconds, and accepts a reply only if it is one trimmed line of at most 120 characters. When the adapter is off, errors, times out or returns anything else, that job gets a rules reason, and the request still succeeds. The AI never changes the order, and receives only each job's category, title, pay, distance (rounded to 100 m) and the worker's offering categories. No names, contact details, addresses, photos or ID data.
 
 Errors are `401 unauthenticated`, `403 permission_denied` (with `permission` and `level_required`), and `503 jobs_unavailable`.
 

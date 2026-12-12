@@ -1,7 +1,7 @@
 import { ApiError, getRecommendedJobs } from '@jeeker/api-client';
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import type { OpenJob } from '@jeeker/shared';
+import type { RecommendedJob } from '@jeeker/shared';
 import { Link, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -14,7 +14,7 @@ import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 type State =
   | { kind: 'loading' }
   | { kind: 'error'; code: string }
-  | { kind: 'ready'; jobs: OpenJob[] };
+  | { kind: 'ready'; jobs: RecommendedJob[] };
 
 const t = en.forYou;
 

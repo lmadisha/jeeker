@@ -73,7 +73,6 @@ import type {
   OfferingInput,
   OfferingMedia,
   OfferingWithMedia,
-  OpenJob,
   OpenJobDetail,
   OpenJobsFilters,
   OpenJobsPage,
@@ -83,6 +82,7 @@ import type {
   PayoutAccountStatus,
   ProfilePhotoResponse,
   RaiseDisputeResponse,
+  RecommendedJob,
   UserType,
   WorkerProfile,
 } from '@jeeker/shared';
@@ -943,9 +943,9 @@ export async function browseOpenJobs(
   );
 }
 
-export async function getRecommendedJobs(options: ClientOptions): Promise<OpenJob[]> {
+export async function getRecommendedJobs(options: ClientOptions): Promise<RecommendedJob[]> {
   const token = await options.getToken();
-  const result = await call<{ jobs: OpenJob[] }>(
+  const result = await call<{ jobs: RecommendedJob[] }>(
     options,
     'GET',
     '/v1/recommendations/jobs',

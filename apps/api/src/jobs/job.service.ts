@@ -1,15 +1,38 @@
-import { RECOMMENDATIONS_LIMIT, type Job, type OpenJobDetail, type OpenJobsPage } from '@jeeker/shared';
+import {
+  AI_REASON_JOBS,
+  AI_REASON_MAX_CHARS,
+  AI_REASON_TIMEOUT_MS,
+  REASON_NEAR_M,
+  RECOMMENDATIONS_LIMIT,
+  type Job,
+  type JobReason,
+  type OpenJob,
+  type OpenJobDetail,
+  type OpenJobsPage,
+  type RecommendedJob,
+} from '@jeeker/shared';
 
+import type { AiAdapter } from '../adapters/ai';
 import { scoreMatch } from '../matching/score';
 
 import type { JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+
+function rulesReason(job: OpenJob): JobReason {
+  return job.distance_m <= REASON_NEAR_M
+    ? { source: 'rules', code: 'near_you', params: { distance_m: job.distance_m } }
+    : { source: 'rules', code: 'matches_category', params: { category: job.category_name } };
+}
 
 /**
  * Job business rules, with no HTTP in it. Routes check can() and validate the input first.
  * Never log a job: the address and description are personal data.
  */
 export class JobService {
-  constructor(private readonly jobs?: JobRepository) {}
+  constructor(
+    private readonly jobs?: JobRepository,
+    /** Optional: without it, or when it fails, every reason is built from the rules. */
+    private readonly ai?: AiAdapter,
+  ) {}
 
   /** False in production until the database is wired in. */
   get available() {
@@ -55,7 +78,45 @@ export class JobService {
         || a.job.starts_at.localeCompare(b.job.starts_at) || a.job.id.localeCompare(b.job.id))
       .slice(0, RECOMMENDATIONS_LIMIT)
       .map(({ job }) => job);
-    return { jobs };
+    const aiReasons = await this.aiReasons(
+      jobs.slice(0, AI_REASON_JOBS), [...new Set(candidates.map(({ job }) => job.category_name))],
+    );
+    return {
+      jobs: jobs.map((job): RecommendedJob => ({ ...job, reason: aiReasons[job.id] ?? rulesReason(job) })),
+    };
+  }
+
+  /** Reasons for the given jobs that the AI supplied and that pass the checks. Never throws. */
+  private async aiReasons(jobs: OpenJob[], categories: string[]): Promise<Record<string, JobReason>> {
+    if (!this.ai || !jobs.length) return {};
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const raw = await Promise.race([
+        this.ai.jobReasons({
+          jobs: jobs.map((job) => ({
+            id: job.id, category: job.category_name, title: job.title,
+            price_cents: job.price_cents, currency: job.currency, distance_m: job.distance_m,
+          })),
+          worker: { categories },
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('timeout')), AI_REASON_TIMEOUT_MS);
+        }),
+      ]);
+      const reasons: Record<string, JobReason> = {};
+      for (const { id } of jobs) {
+        const text = typeof raw?.[id] === 'string' ? raw[id]!.trim() : '';
+        if (text && text.length <= AI_REASON_MAX_CHARS && !/[\r\n\u2028\u2029]/.test(text))
+          reasons[id] = { source: 'ai', text };
+      }
+      return reasons;
+    } catch (error) {
+      // Message only, never a job or a user: the provider's reply may echo them.
+      console.warn('AI job reasons unavailable:', error instanceof Error && error.message === 'timeout' ? 'timeout' : 'error');
+      return {};
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async openDetail(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null> {

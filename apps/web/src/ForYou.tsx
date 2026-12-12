@@ -3,7 +3,7 @@
 import { ApiError, getRecommendedJobs } from '@jeeker/api-client';
 import { size, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import type { OpenJob } from '@jeeker/shared';
+import type { RecommendedJob } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
@@ -15,7 +15,7 @@ import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
 type State =
   | { kind: 'loading' | 'signedOut' }
   | { kind: 'error'; code: string }
-  | { kind: 'ready'; jobs: OpenJob[] };
+  | { kind: 'ready'; jobs: RecommendedJob[] };
 
 const t = en.forYou;
 const actionStyle = {
