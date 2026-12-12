@@ -84,6 +84,7 @@ apps/mobile/
 │   ├── earnings/                W-13 and W-14
 │   ├── chats/                   S-08 and S-09
 │   ├── notifications/           S-07
+│   ├── report.tsx              S-15 report form route
 │   ├── settings.tsx             S-16
 │   └── help.tsx                 S-17
 ├── src/
@@ -103,6 +104,7 @@ apps/mobile/
 │   ├── Chats.tsx / ChatThread.tsx  S-08 and S-09
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Bookings.tsx             Booking detail and role-filtered list
+│   ├── ReportOrBlock.tsx       S-15 report form and entry link
 │   ├── RaiseDispute.tsx         S-13 form, photo attachments and confirmation
 │   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
@@ -166,6 +168,7 @@ apps/web/
 │   │   ├── [id]/payment/page.tsx C-07 payment waiting
 │   │   └── [id]/cancel/page.tsx S-12 cancellation quote
 │   │   └── [id]/review/page.tsx  S-14 leave and read reviews
+│   ├── report/page.tsx         S-15 report form route
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
 │   └── notifications/  settings/  help/
@@ -186,6 +189,8 @@ apps/web/
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Chats.test.tsx           Chat list and thread view tests
 │   ├── Bookings.tsx             Booking detail and role-filtered list
+│   ├── ReportOrBlock.tsx       S-15 report form and entry link
+│   ├── ReportOrBlock.test.tsx  Reason, confirmation and offline retry checks
 │   ├── RaiseDispute.tsx         S-13 form, photo attachments and confirmation
 │   ├── CancellationQuote.tsx     S-12 cancellation quote
 │   ├── PaymentWaiting.tsx      C-07 status and retry
@@ -283,6 +288,11 @@ apps/api/
 │   │   ├── chat.repository.ts
 │   │   ├── chat.repository.postgres.ts / chat.repository.integration.test.ts
 │   │   └── chat.repository.fake.ts
+│   ├── reports/                FR-20 report creation
+│   │   ├── routes.ts / routes.test.ts
+│   │   ├── report.repository.ts
+│   │   ├── report.repository.fake.ts
+│   │   └── report.repository.postgres.ts / report.repository.integration.test.ts
 │   ├── ledger/
 │   │   ├── ledger.repository.ts  Repository contract and append validation
 │   │   ├── ledger.repository.postgres.ts
@@ -303,6 +313,12 @@ apps/api/
 │   │   ├── device.repository.postgres.ts
 │   │   ├── device.repository.integration.test.ts
 │   │   └── devices.test.ts
+│   ├── admin-overview/          Staff overview counts
+│   │   ├── routes.ts / admin.test.ts
+│   │   ├── overview.repository.ts
+│   │   ├── overview.repository.fake.ts
+│   │   ├── overview.repository.postgres.ts
+│   │   └── overview.repository.integration.test.ts
 │   ├── payments/
 │   │   ├── funding.service.ts  Applies a verified payment in one system transaction
 │   │   └── payment-webhook.integration.test.ts  Signed delivery and PostgreSQL funding checks
@@ -350,9 +366,10 @@ apps/api/
 apps/admin/
 ├── package.json
 └── src/
-    ├── pages/                   A-01 to A-09, one file each
-    ├── components/
-    └── lib/                     apiClient.ts, session.ts
+    ├── main.tsx                 Mounts the console and sets the theme tokens
+    ├── AdminApp.tsx             A-01 staff sign-in and A-02 overview
+    ├── AdminApp.test.tsx        Staff access, session and queue states
+    └── admin.css                Shared console layout and controls
 ```
 
 ## packages
@@ -402,6 +419,7 @@ database/                        See docs/database-structure.md
 │   ├── 20261211071429_create_messages.sql  Chat rows, index and access policies
 │   └── 20261212100000_create_disputes.sql  Dispute rows, access and booking freeze
 │   └── 20261212120000_create_booking_refunds.sql  Refund queue, cancellation grants and notice kind
+│   ├── 20261212141000_create_reports.sql  Report targets, open uniqueness and access
 ├── schema/schema.sql            Generated after every migration
 ├── seeds/                       reference/ and dev/
 ├── tests/
@@ -412,6 +430,7 @@ database/                        See docs/database-structure.md
 │   ├── booking_refunds.test.sql  Refund queue, cancellation grants and job guard
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── messages_access.test.sql  Chat participant, status and grant checks
+│   ├── reports_access.test.sql   Reporter and admin visibility, insert rules and grants
 │   ├── ledger_balance.test.sql  Funded totals, currency, outflow cap and entry limits
 │   └── perf/current_api_actor.sql  Manual RLS query plans
 └── roles/roles.sql
@@ -449,3 +468,5 @@ The shared booking contracts and status grouping live in `packages/shared/src/bo
 
 The payout dispatcher lives in `apps/api/src/payouts/dispatcher.ts`. The local
 and CI database use `database/docker/Dockerfile`.
+
+The shared S-15 request and response types live in `packages/shared/src/reports.ts`.

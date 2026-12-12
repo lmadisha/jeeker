@@ -735,7 +735,8 @@ are available through the funded booking flow.
   message and the client's pending or hired applications, so a client can
   start a conversation. For a row without messages, activity is the application date.
 - `GET /v1/threads/{applicationId}/messages?after=...` returns
-  `200 { messages: [{ id, sender_id, body, created_at }], writable }`.
+  `200 { messages: [{ id, sender_id, body, created_at }], writable, other_id }`. The other participant’s ID is
+  available even when the thread has no messages.
   Reading the thread also marks the caller's unread message notification for that thread as read.
   Pages contain up to 100 messages, oldest first. Omit `after` to start at
   the beginning. Pass the last message ID to continue without skipping
@@ -764,6 +765,24 @@ Four endpoints cover what a user needs outside a job. The two AI endpoints only 
 
 Bank details pass through the API on their way to the provider and are never written to the database or the logs.
 
+### Report a user or job (FR-20, #109)
+
+`POST /v1/reports` checks `reports.create` for any active signed-in
+account and requires `Idempotency-Key`. Send
+`{ "targetType": "user" | "job", "targetId": "<uuid>", "reason": "<reason>", "details"?: "<text>" }`.
+Reasons are `harassment`, `scam_or_fraud`, `unsafe`, `inappropriate_content`,
+`no_show` and `other`. Details may have up to 500 characters and must contain
+non-whitespace text for `other`. Invalid values and unknown fields return
+`422 validation_failed` with `details.field`.
+
+A new report returns `201 { "report": { "id": "<uuid>", "status": "open" } }`.
+A separate submission with an existing open report by that reporter for the
+same target returns the original report with `200`. The same key and body on
+the same API process replay the original response. Changing the body for a
+cached key returns `409 idempotency_conflict`. Missing targets return
+`404 not_found`. Reporting yourself or a job you posted returns
+`422 cannot_report_self`.
+
 ### Recommended jobs (FR-24)
 
 `GET /v1/recommendations/jobs` requires a signed-in worker with `recommendations.view` and takes no parameters. It returns `200 { "jobs": [] }` when there are no matches. Each job uses the same public `OpenJob` fields as browse. Its `distance_m` is measured from the matching offering’s base and rounded to 100 m.
@@ -774,10 +793,11 @@ Errors are `401 unauthenticated`, `403 permission_denied` (with `permission` and
 
 ## Admin and system
 
-Six endpoints are for admins. The webhook and the reconcile task are called by machines.
+The admin routes require a signed-in account with the relevant admin permission. The webhook and the reconcile task are called by machines.
 
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
+| `GET /v1/admin/overview` | Active admin | Returns queue counts for the staff overview | FR-23 |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
@@ -787,7 +807,19 @@ Six endpoints are for admins. The webhook and the reconcile task are called by m
 | `POST /v1/webhooks/payments`                 | Payment provider           | Verifies a signed provider message and applies funding. See [payment webhook](#payment-webhook) | FR-14       |
 | `POST /v1/tasks/reconcile`                   | Scheduler, daily           | Compares the ledger with the provider's records and alerts on any difference                    | NFR-06      |
 
-The reconcile task endpoint accepts only the scheduler's service identity. Every admin call is written to the audit log. PostgreSQL runs unpaid expiry every minute through pg_cron. There is no close-review-windows endpoint: the pg_cron job `close-review-windows` runs `close_review_windows()` hourly at minute 17 and publishes lone reviews once their review window has ended (FR-19). [Deployment requirements](environments.md#scheduled-booking-release)
+The reconcile task endpoint accepts only the scheduler's service identity. The admin audit log is specified in [Permissions](permissions.md). The #116 overview ships before that audit log is available. PostgreSQL runs unpaid expiry every minute through pg_cron. There is no close-review-windows endpoint: the pg_cron job `close-review-windows` runs `close_review_windows()` hourly at minute 17 and publishes lone reviews once their review window has ended (FR-19). [Deployment requirements](environments.md#scheduled-booking-release)
+
+### Admin overview
+
+`GET /v1/admin/overview` checks `can(me, 'admin.cases.view', {})` before reading either queue.
+It returns `401 unauthenticated` for a missing or invalid session and `403 forbidden` for
+non-admin or suspended accounts. `503 admin_overview_unavailable` indicates that the
+overview repository has not been configured.
+
+A successful response is `200 OK` with `Cache-Control: no-store` and
+`{ "queues": { "jobsInReview": 0, "openDisputes": 0 } }`, with integer counts for
+jobs in `in_review` and disputes in `open`. The API reads under the caller's
+existing PostgreSQL row-level policies. The overview returns counts only.
 
 ### Payment webhook
 
@@ -982,7 +1014,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use`, thread participation and a pending or hired application |
 | `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
 | `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
-| `POST /v1/reports`                           | Client or worker                                                     | 1 Registered     | `reports.create`                                                                                                                      |
+| `POST /v1/reports` | Any active signed-in user | Signed in | `reports.create` |
 | `GET /v1/me`                                 | Any signed-in user, admins and users with no type yet included       | 1 Registered     | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
 | `PATCH /v1/me`                               | Client or worker. A user with no type yet may save their details     | 1 Registered     | `account.manage`                                                                                                                      |

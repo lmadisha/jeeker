@@ -18,6 +18,8 @@ import { configuredPush } from './adapters/push.expo';
 import { FakePushAdapter } from './adapters/push.fake';
 import { createNoticePush } from './notifications/notification.repository';
 import { InMemoryNotificationRepository } from './notifications/notification.repository.fake';
+import { InMemoryAdminOverviewRepository } from './admin-overview/overview.repository.fake';
+import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { PostgresDeviceRepository } from './devices/device.repository.postgres';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
@@ -29,6 +31,8 @@ import { InMemoryProfileRepository } from './profiles/profile.repository.fake';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { InMemoryOfferingRepository } from './offerings/offering.repository.fake';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
+import { PostgresReportRepository } from './reports/report.repository.postgres';
+import { InMemoryReportRepository } from './reports/report.repository.fake';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
 import { RefundDispatcher } from './cancellations/refund-dispatcher';
@@ -46,7 +50,17 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
   : undefined;
 
-const fakeUsers = new InMemoryUserRepository([]);
+// The fake looks up its seeded account by phone, then reuses that ID for the session.
+const fakeUsers = new InMemoryUserRepository([{
+  id: '+27000000003',
+  types: [],
+  adminLevel: 'super_admin',
+  idVerified: false,
+  hasPayoutAccount: false,
+  suspended: false,
+  detailsComplete: true,
+  firstName: 'Demo',
+}]);
 const fakeCategories = [
   { id: '00000000-0000-4000-8000-000000000001', name: 'Event setup', needs_review: false },
 ];
@@ -76,11 +90,13 @@ const api = createApiHandler({
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   push,
   devices,
+  adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(fakeJobs.jobs),
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   idDocuments: db ? new PostgresIdDocumentRepository(db) : new InMemoryIdDocumentRepository(),
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
+  reports: db ? new PostgresReportRepository(db) : new InMemoryReportRepository(fakeUsers, fakeJobs),
   profiles: db
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),

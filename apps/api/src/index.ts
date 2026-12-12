@@ -1,5 +1,6 @@
 import { createDb, createSystemDb } from './db';
 import { createNoticePush } from './notifications/notification.repository';
+import { PostgresAdminOverviewRepository } from './admin-overview/overview.repository.postgres';
 import { PostgresNotificationRepository } from './notifications/notification.repository.postgres';
 import { configuredStorage } from './adapters/storage.gcs';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
@@ -10,6 +11,7 @@ import { PostgresBookingRepository } from './bookings/booking.repository.postgre
 import { PostgresJobRepository } from './jobs/job.repository.postgres';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
+import { PostgresReportRepository } from './reports/report.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { createApiServer } from './server';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
@@ -33,12 +35,14 @@ createApiServer({
   storage: configuredStorage(),
   push,
   devices,
+  adminOverview: db && new PostgresAdminOverviewRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
   users: db && new PostgresUserRepository(db),
   idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),
+  reports: db && new PostgresReportRepository(db),
   bookings: db && new PostgresBookingRepository(db, onNotice),
   chats: db && new PostgresChatRepository(db, onNotice),
 }).listen(port);

@@ -5,3 +5,7 @@ insert into public.users (id, phone, first_name, surname, date_of_birth, is_clie
 values ('50000000-0000-4000-8000-000000000001', '+27000000001', 'Demo', 'Client', '1990-01-01', true, false, true),
        ('50000000-0000-4000-8000-000000000002', '+27000000002', 'Demo', 'Worker', '1990-01-01', false, true, false)
 on conflict (id) do update set phone = excluded.phone, id_verified = excluded.id_verified;
+
+insert into public.users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, admin_level)
+values ('50000000-0000-4000-8000-000000000003', '+27000000003', 'Demo', 'Admin', '1990-01-01', false, false, 'super_admin')
+on conflict (id) do update set phone = excluded.phone, is_client = false, is_worker = false, admin_level = excluded.admin_level;

@@ -1,6 +1,7 @@
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
+  AdminOverviewResponse,
   Booking,
   BookingCancelResponse,
   BookingCancellationQuoteResponse,
@@ -15,6 +16,7 @@ import type {
   ChatMessages,
   ChatThreadSummary,
   CheckoutReturnTo,
+  CreateReportInput,
   DeviceRegistration,
   HireApplicationResponse,
   HirePreview,
@@ -39,6 +41,7 @@ import type {
   OpenJobDetail,
   OpenJobsFilters,
   OpenJobsPage,
+  OpenReport,
   ProfilePhotoResponse,
   RaiseDisputeResponse,
   UserType,
@@ -123,6 +126,16 @@ export async function getMe(options: ClientOptions): Promise<MeResponse> {
     options,
     'GET',
     '/v1/me',
+    token ? { Authorization: `Bearer ${token}` } : {},
+  );
+}
+
+export async function getAdminOverview(options: ClientOptions): Promise<AdminOverviewResponse> {
+  const token = await options.getToken();
+  return call<AdminOverviewResponse>(
+    options,
+    'GET',
+    '/v1/admin/overview',
     token ? { Authorization: `Bearer ${token}` } : {},
   );
 }
@@ -436,6 +449,17 @@ async function uploadBookingPhoto<Result>(
     },
     undefined, bytes,
   );
+}
+
+export async function createReport(
+  options: ClientOptions, input: CreateReportInput, idempotencyKey = newIdempotencyKey(),
+): Promise<OpenReport> {
+  const token = await options.getToken();
+  const { report } = await call<{ report: OpenReport }>(
+    options, 'POST', '/v1/reports',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey }, input,
+  );
+  return report;
 }
 
 export async function raiseDispute(

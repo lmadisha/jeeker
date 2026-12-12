@@ -26,6 +26,7 @@ export function watchChat(load: (active: () => boolean) => Promise<boolean | voi
 
 export interface ChatThreadState {
   me?: string;
+  otherId?: string;
   messages?: ChatMessage[];
   writable?: boolean;
   error?: string;
@@ -60,7 +61,7 @@ export function createChatThread({ identify, list, send, newKey, errorCode, upda
     if (!['not_found', 'unauthenticated', 'permission_denied'].includes(code)) return false;
     received.clear();
     cursor = undefined;
-    publish({ messages: undefined, writable: undefined, pending: undefined, error: code });
+    publish({ otherId: undefined, messages: undefined, writable: undefined, pending: undefined, error: code });
     return true;
   }
 
@@ -72,8 +73,8 @@ export function createChatThread({ identify, list, send, newKey, errorCode, upda
       if (!active()) return;
       cursor = page.messages.at(-1)?.id ?? cursor;
       const messages = page.messages.length || !state.messages ? merge(page.messages) : state.messages;
-      if (messages !== state.messages || page.writable !== state.writable || state.error) {
-        publish({ me, messages, writable: page.writable, error: undefined });
+      if (messages !== state.messages || page.writable !== state.writable || page.other_id !== state.otherId || state.error) {
+        publish({ me, otherId: page.other_id, messages, writable: page.writable, error: undefined });
       }
       return page.messages.length === CHAT_MESSAGES_LIMIT;
     } catch (error) {

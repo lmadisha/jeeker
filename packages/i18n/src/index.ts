@@ -118,3 +118,11 @@ export function idDocumentErrorText(code: string, uploading: boolean) {
   if (code === 'unauthenticated' || code === 'permission_denied') return errorText(code);
   return uploading ? t.uploadFailed : t.loadFailed;
 }
+
+export function reportErrorText(code: string) {
+  if (code === 'cannot_report_self') return en.reports.cannotReportSelf;
+  if (code === 'not_found') return en.reports.missing;
+  if (['network_error', 'unauthenticated', 'permission_denied', 'validation_failed'].includes(code))
+    return errorText(code);
+  return en.reports.failed;
+}

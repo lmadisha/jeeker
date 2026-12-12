@@ -307,6 +307,44 @@
     "ZM": "Zambia",
     "ZW": "Zimbabwe"
   },
+  "admin": {
+    "title": "Jeeker Staff Console",
+    "signInTitle": "Staff sign-in",
+    "phoneLabel": "Phone number",
+    "phoneBody": "Enter your South African number or include an international dialling code to receive a one-time PIN.",
+    "sendPin": "Send PIN",
+    "sending": "Sending PIN…",
+    "pinTitle": "Enter your PIN",
+    "pinBody": "We sent a one-time PIN to {phone}.",
+    "pinLabel": "One-time PIN",
+    "verify": "Continue",
+    "verifying": "Checking PIN…",
+    "resend": "Send a new PIN",
+    "resendIn": "Send a new PIN in {seconds}s",
+    "changeNumber": "Change number",
+    "checking": "Checking staff access…",
+    "checkError": "Could not check staff access.",
+    "staffOnly": "This console is for Jeeker staff only",
+    "expired": "Your session has ended. Sign in again to continue.",
+    "signOut": "Sign out",
+    "overviewTitle": "Overview",
+    "staffIdentity": "{name} · {level}",
+    "levels": {
+      "support": "Support",
+      "moderator": "Moderator",
+      "finance": "Finance",
+      "super_admin": "Super admin"
+    },
+    "queues": {
+      "jobsInReview": "Jobs in review",
+      "openDisputes": "Open disputes"
+    },
+    "loading": "Loading queues…",
+    "empty": "No items are waiting in these queues.",
+    "overviewError": "Could not load the queues.",
+    "offline": "You are offline. Check your connection and try again.",
+    "retry": "Try again"
+  },
   "signIn": {
     "welcomeTitle": "Seek. Job. Work.",
     "welcomeBody": "Post a job or win one. Money is held safely until the work is done.",
@@ -541,6 +579,33 @@
     "emptyHint": "Choose Shortlist on a pending applicant to save them here.",
     "back": "Back to applicants",
     "missing": "This application is no longer available."
+  },
+  "reports": {
+    "link": "Report",
+    "userTitle": "Report a user",
+    "jobTitle": "Report a job",
+    "reason": "Reason",
+    "reasons": {
+      "harassment": "Harassment",
+      "scam_or_fraud": "Scam or fraud",
+      "unsafe": "Unsafe",
+      "inappropriate_content": "Inappropriate content",
+      "no_show": "No-show",
+      "other": "Other"
+    },
+    "detailsOptional": "Details (optional)",
+    "detailsRequired": "Details (required)",
+    "detailsLimit": "{count} of {max} characters",
+    "send": "Send",
+    "sending": "Sending…",
+    "retry": "Try again",
+    "back": "Back",
+    "loading": "Loading report form…",
+    "signedOut": "Sign in to send a report.",
+    "missing": "We could not find who or what you want to report.",
+    "cannotReportSelf": "You cannot report yourself or your own job.",
+    "failed": "We could not send your report. Try again.",
+    "thanks": "Thanks, our team will look at this"
   },
   "dispute": {
     "title": "Raise a dispute",

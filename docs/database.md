@@ -366,16 +366,6 @@ create table blocks (
   primary key (blocker_id, blocked_id)
 );
 
-create table reports (
-  id           uuid primary key default gen_random_uuid(),
-  reporter_id  uuid not null references users (id),
-  subject_id   uuid references users (id),
-  job_id       uuid references jobs (id),
-  reason       text not null,
-  status       text not null default 'open' check (status in ('open', 'actioned', 'dismissed')),
-  created_at   timestamptz not null default now()
-);
-
 create table audit_log (                           -- every admin and money action
   id           bigint generated always as identity primary key,
   actor_id     uuid references users (id),
@@ -386,6 +376,19 @@ create table audit_log (                           -- every admin and money acti
   created_at   timestamptz not null default now()
 );
 ```
+
+### Reports (FR-20, #109)
+
+`reports` stores a reporter, exactly one user or job target, a typed reason,
+optional details of up to 500 characters, status and creation time. New
+rows default to `open`. A partial unique index counts nulls as equal to
+allow one open report per reporter and target. The RLS actor may insert
+only their own report while active, and may read their own reports. Any
+active admin can read all reports. The app database role has select and
+column-level insert grants. A job ownership lookup lets the API accept
+reports even after the job leaves Browse without returning its private
+fields. See [database structure](database-structure.md) for the migration
+and policy tests.
 
 ## Indexes
 

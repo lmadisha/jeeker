@@ -44,8 +44,8 @@ export class PostgresChatRepository implements ChatRepository {
 
   listMessages(userId: string, applicationId: string, after?: string) {
     return this.db.asUser(userId, async (tx) => {
-      const { rows: [thread] } = await tx.query<{ writable: boolean }>(
-        'select writable from public.chat_thread($1)', [applicationId],
+      const { rows: [thread] } = await tx.query<{ writable: boolean; other_id: string }>(
+        'select writable, other_id from public.chat_thread($1)', [applicationId],
       );
       if (!thread) return null;
       const cursorId = after && isJobId(after) ? after : null;
@@ -71,7 +71,7 @@ export class PostgresChatRepository implements ChatRepository {
          where user_id = $1 and kind = 'message' and path = $2 and read_at is null`,
         [userId, `/chats/${applicationId}`],
       );
-      return { messages, writable: thread.writable };
+      return { messages, writable: thread.writable, other_id: thread.other_id };
     });
   }
 

@@ -38,6 +38,7 @@ database/
 │   ├── 20261212110000_create_reviews.sql
 │   ├── 20261212130000_close_review_windows.sql
 │   ├── 20261212140000_create_id_documents.sql
+│   ├── 20261212141000_create_reports.sql
 │   └── ...
 ├── schema/
 │   └── schema.sql               The whole current schema in one file. Generated, never edited
@@ -60,6 +61,7 @@ database/
 │   ├── booking_proof_photos.test.sql
 │   ├── bookings_access.test.sql
 │   ├── reviews_access.test.sql
+│   ├── reports_access.test.sql
 │   ├── close_review_windows.test.sql
 │   ├── ledger_entries_access.test.sql
 │   ├── ledger_append_only.test.sql
@@ -128,9 +130,10 @@ recreates the local Compose database, applies migrations and runs the same
 seed command.
 
 The reference category names are local placeholders pending issue #59. The dev
-fixtures include a synthetic client, worker, offering, open job, pending
-application and unpaid booking. The policy tests use their own rolled-back
-fixtures and can also run on a seeded database.
+fixtures include a synthetic client, worker, super admin, offering, open job,
+pending application and unpaid booking. The demo staff number is
+`+27000000003` (`0000000003` as a South African local number). The policy
+tests use their own rolled-back fixtures and can also run on a seeded database.
 
 Run `pnpm gen:types` with the same connection and `psql` after applying
 migrations. It reads the live `public` schema and generates row and enum types,

@@ -9,6 +9,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { OfferingMediaGrid } from './OfferingMedia';
+import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
@@ -132,6 +133,7 @@ export default function WorkerProfilePage() {
       <Title>{t.title}</Title>
       <ScrollView contentContainerStyle={{ gap: space[3] }}>
         <ProfileBody result={result} onRetry={token ? retry : undefined} />
+        {token && typeof result === 'object' && <ReportLink targetType="user" targetId={result.id} />}
       </ScrollView>
       <Button quiet label={t.back} onPress={() => router.back()} />
     </Screen>

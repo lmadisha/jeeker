@@ -1,0 +1,255 @@
+import { en, errorText } from '@jeeker/i18n';
+import { useEffect, useState, type FormEvent } from 'react';
+
+// Use the workspace entry points without adding dependencies to the frozen lockfile.
+import { ApiError, createSession, getAdminOverview, getMe, requestPin } from '../../../packages/api-client/src';
+import {
+  DEFAULT_PHONE_COUNTRY, detectCountry, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
+  type AdminOverviewResponse, type MeResponse,
+} from '../../../packages/shared/src';
+
+const t = en.admin;
+const storageKey = 'jeeker-admin-session';
+const publicClient = { baseUrl: '' };
+const authenticated = (token: string) => ({ ...publicClient, getToken: () => token });
+
+type Admin = MeResponse & { admin_level: NonNullable<MeResponse['admin_level']> };
+type Session = { token: string; admin: Admin };
+
+function isAdmin(me: MeResponse): me is Admin {
+  return me.admin_level !== null && !me.suspended;
+}
+
+function statusOf(error: unknown) {
+  return error instanceof ApiError ? error.status : undefined;
+}
+
+export function AdminApp() {
+  const [pendingToken, setPendingToken] = useState(() => sessionStorage.getItem(storageKey));
+  const [session, setSession] = useState<Session>();
+  const [refusal, setRefusal] = useState<string>();
+
+  function clearSession(message?: string) {
+    sessionStorage.removeItem(storageKey);
+    setSession(undefined);
+    setPendingToken(null);
+    setRefusal(message);
+  }
+
+  function admit(token: string, admin: Admin) {
+    sessionStorage.setItem(storageKey, token);
+    setSession({ token, admin });
+    setPendingToken(null);
+  }
+
+  return (
+    <main className="console">
+      <header className="console-header">
+        <strong>{t.title}</strong>
+        {session && <button type="button" onClick={() => clearSession()}>{t.signOut}</button>}
+      </header>
+      {session ? (
+        <Overview session={session} onExit={clearSession} />
+      ) : pendingToken ? (
+        <CheckSession token={pendingToken} onAdmit={admit} onExit={clearSession} />
+      ) : (
+        <SignIn refusal={refusal} onToken={setPendingToken} />
+      )}
+    </main>
+  );
+}
+
+function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: string) => void }) {
+  const [number, setNumber] = useState('');
+  const [phone, setPhone] = useState<string>();
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState(refusal);
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(0);
+
+  useEffect(() => {
+    if (!wait) return;
+    const timer = window.setTimeout(() => setWait(wait - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+
+  function showError(failure: unknown) {
+    const code = failure instanceof ApiError ? failure.code : 'unknown';
+    setError(code === 'network_error' ? t.offline : errorText(code));
+  }
+
+  async function sendPin(target: string) {
+    setError(undefined);
+    setBusy(true);
+    try {
+      await requestPin(publicClient, target);
+      setPhone(target);
+      setWait(PIN_RESEND_WAIT_SECONDS);
+    } catch (failure) {
+      const seconds = failure instanceof ApiError && failure.code === 'pin_resend_too_soon'
+        ? failure.details?.retry_after_seconds
+        : undefined;
+      if (typeof seconds === 'number' && seconds > 0) {
+        setPhone(target);
+        setWait(seconds);
+      } else showError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (!phone) {
+      const detected = detectCountry(number.trim());
+      const target = toE164(detected?.country ?? DEFAULT_PHONE_COUNTRY, detected?.nationalNumber ?? number.trim());
+      if (!target) return setError(errorText('validation_failed'));
+      return sendPin(target);
+    }
+    if (pin.length !== PIN_LENGTH) return setError(errorText('validation_failed'));
+    setError(undefined);
+    setBusy(true);
+    try {
+      const { token } = await createSession(publicClient, phone, pin);
+      onToken(token);
+    } catch (failure) {
+      showError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="console-panel console-signin" aria-labelledby="signin-title">
+      <h1 id="signin-title">{phone ? t.pinTitle : t.signInTitle}</h1>
+      <p>{phone ? t.pinBody.replace('{phone}', phone) : t.phoneBody}</p>
+      <form onSubmit={submit}>
+        {phone ? (
+          <label key="pin">
+            {t.pinLabel}
+            <input autoComplete="one-time-code" inputMode="numeric" maxLength={PIN_LENGTH} value={pin}
+              onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))} />
+          </label>
+        ) : (
+          <label key="phone">
+            {t.phoneLabel}
+            <input autoComplete="tel" type="tel" value={number} onChange={(event) => setNumber(event.target.value)} />
+          </label>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <button className="console-primary" disabled={busy} type="submit">
+          {phone ? (busy ? t.verifying : t.verify) : (busy ? t.sending : t.sendPin)}
+        </button>
+        {phone && (
+          <div className="console-actions">
+            <button disabled={busy || wait > 0} type="button" onClick={() => void sendPin(phone)}>
+              {wait > 0 ? t.resendIn.replace('{seconds}', String(wait)) : t.resend}
+            </button>
+            <button disabled={busy} type="button" onClick={() => {
+              setPhone(undefined);
+              setPin('');
+              setError(undefined);
+            }}>{t.changeNumber}</button>
+          </div>
+        )}
+      </form>
+    </section>
+  );
+}
+
+type Exit = (message?: string) => void;
+
+function CheckSession({ token, onAdmit, onExit }: {
+  token: string;
+  onAdmit: (token: string, admin: Admin) => void;
+  onExit: Exit;
+}) {
+  const [retry, setRetry] = useState(0);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    void getMe(authenticated(token)).then((me) => {
+      if (!active) return;
+      if (isAdmin(me)) onAdmit(token, me);
+      else onExit(t.staffOnly);
+    }).catch((failure: unknown) => {
+      if (!active) return;
+      const status = statusOf(failure);
+      if (status === 401) onExit(t.expired);
+      else if (status === 403) onExit(t.staffOnly);
+      else setError(status === 0 ? t.offline : t.checkError);
+    });
+    return () => { active = false; };
+  }, [token, retry, onAdmit, onExit]);
+
+  return (
+    <section className="console-panel console-signin" aria-labelledby="check-title">
+      <h1 id="check-title">{t.signInTitle}</h1>
+      {error ? (
+        <>
+          <p role="alert">{error}</p>
+          <div className="console-actions">
+            <button className="console-primary" type="button" onClick={() => {
+              setError(undefined);
+              setRetry(retry + 1);
+            }}>{t.retry}</button>
+            <button type="button" onClick={() => onExit()}>{t.signOut}</button>
+          </div>
+        </>
+      ) : <p role="status">{t.checking}</p>}
+    </section>
+  );
+}
+
+function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
+  const [queues, setQueues] = useState<AdminOverviewResponse['queues']>();
+  const [error, setError] = useState<string>();
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void getAdminOverview(authenticated(session.token)).then((result) => {
+      if (active) setQueues(result.queues);
+    }).catch((failure: unknown) => {
+      if (!active) return;
+      const status = statusOf(failure);
+      if (status === 401) onExit(t.expired);
+      else if (status === 403) onExit(t.staffOnly);
+      else setError(status === 0 ? t.offline : t.overviewError);
+    });
+    return () => { active = false; };
+  }, [session, retry, onExit]);
+
+  const { first_name: firstName, admin_level: adminLevel } = session.admin;
+  const level = t.levels[adminLevel];
+  const identity = firstName ? t.staffIdentity.replace('{level}', level).replace('{name}', () => firstName) : level;
+  return (
+    <section className="console-overview" aria-labelledby="overview-title">
+      <h1 id="overview-title">{t.overviewTitle}</h1>
+      <p>{identity}</p>
+      {queues ? (
+        <>
+          <dl className="console-queues">
+            {(Object.keys(t.queues) as (keyof typeof t.queues)[]).map((key) => (
+              <div className="console-panel console-queue" key={key}>
+                <dt>{t.queues[key]}</dt>
+                <dd>{queues[key]}</dd>
+              </div>
+            ))}
+          </dl>
+          {Object.values(queues).every((count) => count === 0) && <p role="status">{t.empty}</p>}
+        </>
+      ) : error ? (
+        <div className="console-panel">
+          <p role="alert">{error}</p>
+          <button className="console-primary" type="button" onClick={() => {
+            setError(undefined);
+            setRetry(retry + 1);
+          }}>{t.retry}</button>
+        </div>
+      ) : <p role="status">{t.loading}</p>}
+    </section>
+  );
+}

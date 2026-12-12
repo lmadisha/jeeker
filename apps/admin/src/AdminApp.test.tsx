@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+import { AdminApp } from './AdminApp';
+
+const me = {
+  id: 'staff',
+  first_name: 'Demi',
+  admin_level: 'support',
+  suspended: false,
+};
+const queues = { jobsInReview: 2, openDisputes: 1 };
+const api = vi.fn<typeof fetch>();
+const storageKey = 'jeeker-admin-session';
+let container: HTMLDivElement;
+let root: Root;
+
+const reply = (status: number, body?: unknown) =>
+  Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }));
+
+beforeEach(() => {
+  api.mockReset();
+  sessionStorage.clear();
+  vi.stubGlobal('fetch', api);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+function enter(type: string, value: string) {
+  const input = container.querySelector<HTMLInputElement>(`[autocomplete="${type}"]`)!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function signIn() {
+  await act(async () => root.render(<AdminApp />));
+  await act(async () => enter('tel', '0000000003'));
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  await act(async () => enter('one-time-code', '123456'));
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+}
+
+async function click(label: string) {
+  await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === label)!.click());
+}
+
+test.each([{ admin_level: null }, { suspended: true }])('discards the token and refuses entry for %j', async (override) => {
+  api.mockImplementationOnce(() => reply(204)).mockImplementationOnce(() => reply(200, { token: 'session' }))
+    .mockImplementationOnce(() => reply(200, { ...me, ...override }));
+  await signIn();
+  expect(api.mock.calls.map(([url]) => url)).toEqual(['/v1/auth/pin', '/v1/auth/session', '/v1/me']);
+  expect(JSON.parse(String(api.mock.calls[0]?.[1]?.body))).toEqual({ phone: '+27000000003' });
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('This console is for Jeeker staff only');
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+});
+
+test('shows only queue counts and staff identity, then clears the tab session on sign-out', async () => {
+  api.mockImplementationOnce(() => reply(204)).mockImplementationOnce(() => reply(200, { token: 'session' }))
+    .mockImplementationOnce(() => reply(200, me)).mockImplementationOnce(() => reply(200, { queues }));
+  await signIn();
+  expect(api.mock.calls[3]).toEqual(['/v1/admin/overview', {
+    method: 'GET', headers: { Authorization: 'Bearer session' },
+  }]);
+  expect(container.textContent).toContain('Demi');
+  expect(container.textContent).toContain('Support');
+  expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['2', '1']);
+  expect(sessionStorage.getItem(storageKey)).toBe('session');
+  await click('Sign out');
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(container.querySelector('input[type="tel"]')).toBeTruthy();
+});
+
+test('revalidates a tab session and allows retry after both server and network errors', async () => {
+  sessionStorage.setItem(storageKey, 'session');
+  let complete!: (response: Response) => void;
+  api.mockImplementationOnce(() => reply(200, me))
+    .mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }))
+    .mockRejectedValueOnce(new TypeError('Network'))
+    .mockImplementationOnce(() => reply(200, { queues: { jobsInReview: 0, openDisputes: 0 } }));
+  await act(async () => root.render(<AdminApp />));
+  expect(container.textContent).toContain('Loading queues');
+  await act(async () => complete(new Response(null, { status: 500 })));
+  expect(container.textContent).toContain('Could not load the queues');
+  await click('Try again');
+  expect(container.textContent).toContain('You are offline');
+  await click('Try again');
+  expect(container.textContent).toContain('No items are waiting');
+  expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['0', '0']);
+});
+
+test('clears an expired tab session and returns to sign-in', async () => {
+  sessionStorage.setItem(storageKey, 'session');
+  api.mockImplementationOnce(() => reply(401, { error: { code: 'unauthenticated' } }));
+  await act(async () => root.render(<AdminApp />));
+  expect(sessionStorage.getItem(storageKey)).toBeNull();
+  expect(container.querySelector('input[type="tel"]')).toBeTruthy();
+});
