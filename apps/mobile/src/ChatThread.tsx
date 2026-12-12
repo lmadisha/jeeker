@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { apiBaseUrl } from './config';
+import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
@@ -33,7 +34,7 @@ function Thread({ applicationId, token }: { applicationId: string; token: string
     if (visible && token) return watchChat(thread.refresh, CHAT_POLL_SECONDS);
   }, [visible, token, thread, attempt]);
 
-  const { me, messages, pending, writable } = state;
+  const { me, otherId, messages, pending, writable } = state;
   const error = token === null ? 'unauthenticated' : state.error;
   const tooLong = [...value.trim()].length > CHAT_MESSAGE_MAX_CHARS;
   const bubble = (own: boolean) => ({
@@ -51,6 +52,7 @@ function Thread({ applicationId, token }: { applicationId: string; token: string
           </Pressable>
         </Link>
         <Title>{t.conversation}</Title>
+        {otherId && <ReportLink targetType="user" targetId={otherId} />}
         {!messages && !error && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
         {error && <>
           <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>

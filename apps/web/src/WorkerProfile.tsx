@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { OfferingMediaGrid } from './OfferingMedia';
+import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, text, Title } from './signin/ui';
 
@@ -127,6 +128,7 @@ function WorkerProfileScreen({ id, token }: { id: string; token: string | null |
     <Screen>
       <Title>{t.title}</Title>
       <ProfileBody result={result} onRetry={token ? retry : undefined} />
+      {token && typeof result === 'object' && <ReportLink targetType="user" targetId={result.id} />}
       <Button quiet label={t.back} onClick={() => history.back()} />
     </Screen>
   );

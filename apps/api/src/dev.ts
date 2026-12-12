@@ -29,6 +29,8 @@ import { InMemoryProfileRepository } from './profiles/profile.repository.fake';
 import { PostgresProfileRepository } from './profiles/profile.repository.postgres';
 import { InMemoryOfferingRepository } from './offerings/offering.repository.fake';
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
+import { PostgresReportRepository } from './reports/report.repository.postgres';
+import { InMemoryReportRepository } from './reports/report.repository.fake';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
 import { RefundDispatcher } from './cancellations/refund-dispatcher';
@@ -91,6 +93,7 @@ const api = createApiHandler({
   users: db ? new PostgresUserRepository(db) : fakeUsers,
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
+  reports: db ? new PostgresReportRepository(db) : new InMemoryReportRepository(fakeUsers, fakeJobs),
   profiles: db
     ? new PostgresProfileRepository(db)
     : new InMemoryProfileRepository(fakeUsers, fakeOfferings.offerings),

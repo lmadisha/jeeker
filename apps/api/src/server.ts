@@ -43,6 +43,8 @@ import { ProfileService } from './profiles/profile.service';
 import { createProfileRoutes } from './profiles/routes';
 import type { OfferingRepository } from './offerings/offering.repository';
 import { createOfferingRoutes } from './offerings/routes';
+import type { ReportRepository } from './reports/report.repository';
+import { createReportRoutes } from './reports/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
 import { fundFromPaymentEvent, isBookingReference } from './payments/funding.service';
 
@@ -135,6 +137,7 @@ export interface ApiServerOptions {
   jobs?: JobRepository;
   profiles?: ProfileRepository;
   offerings?: OfferingRepository;
+  reports?: ReportRepository;
   bookings?: BookingRepository;
   chats?: ChatRepository;
   notifications?: NotificationRepository;
@@ -177,6 +180,7 @@ export function createApiHandler({
   jobs,
   profiles,
   offerings,
+  reports,
   bookings,
   chats,
   notifications,
@@ -203,6 +207,7 @@ export function createApiHandler({
     storage,
     offerings,
   });
+  const postReport = createReportRoutes(service, reports);
   const offeringRoutes = createOfferingRoutes({ accounts: service, offerings, storage });
   const bookingRoutes = createBookingRoutes({
     accounts: service,
@@ -297,6 +302,17 @@ export function createApiHandler({
       void uploadPhoto(request, response).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
+      });
+      return;
+    }
+
+    if (path === '/v1/reports') {
+      if (request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        return sendError(response, 405, 'method_not_allowed', 'Use POST to create a report.');
+      }
+      void postReport(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not send the report.');
       });
       return;
     }

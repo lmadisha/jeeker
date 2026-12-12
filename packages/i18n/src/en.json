@@ -557,6 +557,33 @@
     "back": "Back to applicants",
     "missing": "This application is no longer available."
   },
+  "reports": {
+    "link": "Report",
+    "userTitle": "Report a user",
+    "jobTitle": "Report a job",
+    "reason": "Reason",
+    "reasons": {
+      "harassment": "Harassment",
+      "scam_or_fraud": "Scam or fraud",
+      "unsafe": "Unsafe",
+      "inappropriate_content": "Inappropriate content",
+      "no_show": "No-show",
+      "other": "Other"
+    },
+    "detailsOptional": "Details (optional)",
+    "detailsRequired": "Details (required)",
+    "detailsLimit": "{count} of {max} characters",
+    "send": "Send",
+    "sending": "Sending…",
+    "retry": "Try again",
+    "back": "Back",
+    "loading": "Loading report form…",
+    "signedOut": "Sign in to send a report.",
+    "missing": "We could not find who or what you want to report.",
+    "cannotReportSelf": "You cannot report yourself or your own job.",
+    "failed": "We could not send your report. Try again.",
+    "thanks": "Thanks, our team will look at this"
+  },
   "dispute": {
     "title": "Raise a dispute",
     "reason": "Reason for the dispute",

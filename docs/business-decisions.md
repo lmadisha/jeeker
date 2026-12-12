@@ -15,6 +15,13 @@ level can now use their phone and PIN to see aggregate counts for jobs held for
 review and open disputes. Sessions last for the browser tab. Reusing the
 existing sign-in service adds no provider. Production console hosting and
 the individual queue workflows are still open.
+## 2026-12-12 — Reporting users and jobs (#109)
+
+Jeeker previously had no reporting flow. Anyone with an active signed-in
+account can send a report about another person or a job, including after a
+job leaves Browse. All active admin levels can read the report so Support
+can identify cases. This uses the existing database and adds no provider.
+Blocking follows in #110, and the admin queue and decisions follow in #111.
 
 ## 2026-12-12 — Booking disputes (#105)
 

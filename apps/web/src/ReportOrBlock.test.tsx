@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { ReportForm } from './ReportOrBlock';
+
+const targetId = '00000000-0000-4000-8000-000000000123';
+
+function mount(token: string | null | undefined, id: string | undefined = targetId) {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  act(() => root.render(<ReportForm token={token} targetType="user" targetId={id} />));
+  return { container, unmount: () => { act(() => root.unmount()); container.remove(); } };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('requires details for Other and confirms an open report', async () => {
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ report: { id: targetId, status: 'open' } }), { status: 201 }));
+  vi.stubGlobal('fetch', fetcher);
+  const { container, unmount } = mount('fixture');
+  try {
+    const send = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const other = container.querySelector<HTMLInputElement>('input[value="other"]')!;
+    expect(send.disabled).toBe(true);
+    act(() => other.click());
+    expect(send.disabled).toBe(true);
+    const details = container.querySelector('textarea')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(details, 'Something happened');
+      details.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(send.disabled).toBe(false);
+    await act(async () => send.click());
+    expect(container.textContent).toContain('Thanks, our team will look at this');
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual({
+      targetType: 'user', targetId, reason: 'other', details: 'Something happened',
+    });
+  } finally {
+    unmount();
+  }
+});
+
+test('shows sending and offline states, and retries without changing the idempotency key', async () => {
+  let reject!: () => void;
+  const fetcher = vi.fn().mockImplementationOnce(() => new Promise((_, fail) => {
+    reject = () => fail(new TypeError('offline'));
+  })).mockResolvedValueOnce(new Response(JSON.stringify({ report: { id: targetId, status: 'open' } })));
+  vi.stubGlobal('fetch', fetcher);
+  const { container, unmount } = mount('fixture');
+  try {
+    act(() => container.querySelector<HTMLInputElement>('input[value="unsafe"]')!.click());
+    const send = () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    await act(async () => send().click());
+    expect(send().disabled).toBe(true);
+    expect(send().textContent).toContain('Sending');
+    await act(async () => reject());
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/offline/i);
+    expect(send().textContent).toBe('Try again');
+    await act(async () => send().click());
+    expect(container.textContent).toContain('Thanks, our team will look at this');
+    expect(fetcher.mock.calls[0]![1].headers['Idempotency-Key']).toBe(fetcher.mock.calls[1]![1].headers['Idempotency-Key']);
+  } finally {
+    unmount();
+  }
+});
+
+test.each([
+  [undefined, targetId, /Loading/i],
+  [null, targetId, /sign in/i],
+  ['fixture', '', /could not find/i],
+] as const)('shows a session or missing-target state before rendering the form', (token, id, message) => {
+  const { container, unmount } = mount(token, id);
+  try {
+    expect(container.textContent).toMatch(message);
+    expect(container.querySelector('form')).toBeNull();
+  } finally {
+    unmount();
+  }
+});

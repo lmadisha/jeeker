@@ -27,3 +27,4 @@ export * from './profiles';
 export * from './undo';
 export * from './chat';
 export * from './notifications';
+export * from './reports';

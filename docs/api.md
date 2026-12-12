@@ -735,7 +735,8 @@ are available through the funded booking flow.
   message and the client's pending or hired applications, so a client can
   start a conversation. For a row without messages, activity is the application date.
 - `GET /v1/threads/{applicationId}/messages?after=...` returns
-  `200 { messages: [{ id, sender_id, body, created_at }], writable }`.
+  `200 { messages: [{ id, sender_id, body, created_at }], writable, other_id }`. The other participant’s ID is
+  available even when the thread has no messages.
   Reading the thread also marks the caller's unread message notification for that thread as read.
   Pages contain up to 100 messages, oldest first. Omit `after` to start at
   the beginning. Pass the last message ID to continue without skipping
@@ -763,6 +764,24 @@ Four endpoints cover what a user needs outside a job. The two AI endpoints only 
 | `POST /v1/reports`              | Any user | Reports a user or a job to the admins                                                          | FR-20        |
 
 Bank details pass through the API on their way to the provider and are never written to the database or the logs.
+
+### Report a user or job (FR-20, #109)
+
+`POST /v1/reports` checks `reports.create` for any active signed-in
+account and requires `Idempotency-Key`. Send
+`{ "targetType": "user" | "job", "targetId": "<uuid>", "reason": "<reason>", "details"?: "<text>" }`.
+Reasons are `harassment`, `scam_or_fraud`, `unsafe`, `inappropriate_content`,
+`no_show` and `other`. Details may have up to 500 characters and must contain
+non-whitespace text for `other`. Invalid values and unknown fields return
+`422 validation_failed` with `details.field`.
+
+A new report returns `201 { "report": { "id": "<uuid>", "status": "open" } }`.
+A separate submission with an existing open report by that reporter for the
+same target returns the original report with `200`. The same key and body on
+the same API process replay the original response. Changing the body for a
+cached key returns `409 idempotency_conflict`. Missing targets return
+`404 not_found`. Reporting yourself or a job you posted returns
+`422 cannot_report_self`.
 
 ### Recommended jobs (FR-24)
 
@@ -984,7 +1003,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/threads/{applicationId}/messages` | Client or worker | 2 Verified | `chat.use`, thread participation and a pending or hired application |
 | `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
 | `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
-| `POST /v1/reports`                           | Client or worker                                                     | 1 Registered     | `reports.create`                                                                                                                      |
+| `POST /v1/reports` | Any active signed-in user | Signed in | `reports.create` |
 | `GET /v1/me`                                 | Any signed-in user, admins and users with no type yet included       | 1 Registered     | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
 | `PATCH /v1/me`                               | Client or worker. A user with no type yet may save their details     | 1 Registered     | `account.manage`                                                                                                                      |

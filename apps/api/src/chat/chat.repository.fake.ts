@@ -70,7 +70,7 @@ export class InMemoryChatRepository implements ChatRepository {
       messages = messages.filter((message) => Date.parse(message.created_at) > Date.parse(after));
     }
     this.notifications?.markThreadRead(userId, `/chats/${applicationId}`);
-    return { writable: thread.writable, messages: messages.slice(0, CHAT_MESSAGES_LIMIT) };
+    return { writable: thread.writable, messages: messages.slice(0, CHAT_MESSAGES_LIMIT), other_id: thread.otherId };
   }
 
   async sendMessage(userId: string, applicationId: string, body: string, key: string) {

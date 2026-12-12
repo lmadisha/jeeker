@@ -74,9 +74,10 @@ describe('rules', () => {
     expect(can(user({ adminLevel: 'super_admin' }), 'admin.nothing' as Permission)).toBe(false);
   });
 
-  test('a user with no type or admin level holds only the first role pick and their own account', () => {
+  test('a user with no type or admin level can manage their own account, pick a role and report', () => {
     const u = user({ types: [] });
-    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch']);
+    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch', 'reports.create']);
+    expect(can(user({ types: [], suspended: true }), 'reports.create')).toBe(false);
   });
 
   test('saving basic details (account.manage, write) follows the matrix and stays deny-by-default', () => {

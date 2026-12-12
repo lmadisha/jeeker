@@ -38,7 +38,7 @@ A level is never typed in by anyone. Level 2 follows from `id_verified`, level 3
 
 ## App permission matrix
 
-Level 2 is the gate. Nothing that involves another person or money is allowed before ID verification.
+Level 2 gates actions that involve another person or money. Reporting a user or job is available as soon as an active account signs in.
 
 **Yes** means allowed. **Own** means allowed only on the user's own records, or on bookings they are part of. **No** means refused. A visitor at level 0 has none of these.
 
@@ -47,7 +47,7 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 | `account.manage`    | Edit own profile, profile photo and settings, and manage own devices | Own       | Own       | Own       | Own       | Own       |
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
-| `reports.create` | Report or block a user | Yes | Yes | Yes | Yes | Yes |
+| `reports.create` | Report a user or job | Yes | Yes | Yes | Yes | Yes |
 | `profiles.view` | View worker profiles | Yes | Yes | Yes | Yes | Yes |
 | `jobs.browse` | Browse open jobs | No | No | Yes | Yes | Yes |
 | `recommendations.view` | See AI job recommendations | No | No | Yes | Yes | Yes |
@@ -70,6 +70,8 @@ Level 2 is the gate. Nothing that involves another person or money is allowed be
 | `chat.use` | Read or send as a party to an application (send while pending or hired) | No | Own | No | Own | Own |
 
 A signed-in user with no type yet may use `roles.switch` on their own account to pick their first types (S-04). Admin-only staff accounts and suspended users may not.
+
+`reports.create` also covers active admin-only accounts and accounts that have yet to pick a role. Blocking follows in #110.
 
 FR-22 uses `account.manage` to register devices and send a test push to the
 caller's devices. Its `remove_device` access lets any signed-in user, including
@@ -97,7 +99,7 @@ No admin level below super admin can both judge people and move money. Moderator
 | Permission                   | What it allows                                        | Support | Moderator | Finance | Super admin |
 | ---------------------------- | ----------------------------------------------------- | ------- | --------- | ------- | ----------- |
 | `admin.users.view`           | Look up a user's account, level and history           | Yes     | Yes       | Yes     | Yes         |
-| `admin.cases.view`           | Read a job and booking for a case           | Yes     | Yes       | Yes     | Yes         |
+| `admin.cases.view`           | Read a job, booking or report for a case | Yes     | Yes       | Yes     | Yes         |
 | `admin.verifications.decide` | Approve or reject an ID document                      | No      | Yes       | No      | Yes         |
 | `admin.certificates.decide`  | Approve or reject a certificate                       | No      | Yes       | No      | Yes         |
 | `admin.jobs.decide`          | Release or remove a job held for review               | No      | Yes       | No      | Yes         |
@@ -144,7 +146,9 @@ The verified worker on the booking uses `bookings.mark_done` to upload proof
 photos while funded and to mark the job done after it starts. Both booking
 parties can read proof through `bookings.view`.
 
-`admin.cases.view` covers jobs and bookings. `admin.ledger.view` covers ledger
+`admin.cases.view` covers jobs, bookings and reports. All four active admin
+levels can read report rows through the app database role. Report decisions
+remain under `admin.reports.decide` (#111). `admin.ledger.view` covers ledger
 entries. Verified webhook handlers connect as the
 `jeeker_system` database role for funding and ledger writes. The webhook may
 set the job status to `filled` and the selected application status to `hired`.

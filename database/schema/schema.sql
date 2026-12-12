@@ -185,6 +185,30 @@ CREATE TYPE public.ledger_type AS ENUM (
 
 
 --
+-- Name: report_reason; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.report_reason AS ENUM (
+    'harassment',
+    'scam_or_fraud',
+    'unsafe',
+    'inappropriate_content',
+    'no_show',
+    'other'
+);
+
+
+--
+-- Name: report_status; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.report_status AS ENUM (
+    'open',
+    'closed'
+);
+
+
+--
 -- Name: booking_auto_release_hours(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -896,6 +920,20 @@ $$;
 
 
 --
+-- Name: report_job_is_own(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.report_job_is_own(p_job_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select j.client_id = a.actor_id
+  from public.jobs j cross join public.current_api_actor() a
+  where j.id = p_job_id and a.is_active
+$$;
+
+
+--
 -- Name: require_booking_settlement(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1461,6 +1499,25 @@ CREATE VIEW public.published_reviews WITH (security_barrier='true') AS
 
 
 --
+-- Name: reports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    reporter_id uuid NOT NULL,
+    target_user_id uuid,
+    target_job_id uuid,
+    reason public.report_reason NOT NULL,
+    details text,
+    status public.report_status DEFAULT 'open'::public.report_status NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT reports_check CHECK ((num_nonnulls(target_user_id, target_job_id) = 1)),
+    CONSTRAINT reports_check1 CHECK ((target_user_id <> reporter_id)),
+    CONSTRAINT reports_details_check CHECK ((char_length(details) <= 500))
+);
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1651,6 +1708,14 @@ ALTER TABLE ONLY public.payouts
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_pkey PRIMARY KEY (booking_id);
+
+
+--
+-- Name: reports reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_pkey PRIMARY KEY (id);
 
 
 --
@@ -1852,6 +1917,34 @@ CREATE INDEX offerings_location ON public.offerings USING gist (base_location) W
 --
 
 CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, created_at, booking_id) WHERE (status = 'pending'::text);
+
+
+--
+-- Name: reports_one_open_per_target; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX reports_one_open_per_target ON public.reports USING btree (reporter_id, target_user_id, target_job_id) NULLS NOT DISTINCT WHERE (status = 'open'::public.report_status);
+
+
+--
+-- Name: reports_reporter_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reports_reporter_idx ON public.reports USING btree (reporter_id);
+
+
+--
+-- Name: reports_target_job_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reports_target_job_idx ON public.reports USING btree (target_job_id) WHERE (target_job_id IS NOT NULL);
+
+
+--
+-- Name: reports_target_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reports_target_user_idx ON public.reports USING btree (target_user_id) WHERE (target_user_id IS NOT NULL);
 
 
 --
@@ -2185,6 +2278,30 @@ ALTER TABLE ONLY public.offerings
 
 ALTER TABLE ONLY public.payouts
     ADD CONSTRAINT payouts_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: reports reports_reporter_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_reporter_id_fkey FOREIGN KEY (reporter_id) REFERENCES public.users(id);
+
+
+--
+-- Name: reports reports_target_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_target_job_id_fkey FOREIGN KEY (target_job_id) REFERENCES public.jobs(id);
+
+
+--
+-- Name: reports reports_target_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reports
+    ADD CONSTRAINT reports_target_user_id_fkey FOREIGN KEY (target_user_id) REFERENCES public.users(id);
 
 
 --
@@ -2754,6 +2871,30 @@ CREATE POLICY payouts_system_update ON public.payouts FOR UPDATE TO jeeker_syste
 
 
 --
+-- Name: reports; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: reports reports_actor_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY reports_actor_insert ON public.reports FOR INSERT TO jeeker_app WITH CHECK (((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (a.is_active AND (a.actor_id = reports.reporter_id)))) AND ((target_job_id IS NULL) OR (public.report_job_is_own(target_job_id) IS FALSE))));
+
+
+--
+-- Name: reports reports_actor_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY reports_actor_select ON public.reports FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE ((a.actor_id = reports.reporter_id) OR (a.is_active AND (a.admin_level IS NOT NULL))))));
+
+
+--
 -- Name: reviews; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2834,4 +2975,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212100000'),
     ('20261212110000'),
     ('20261212120000'),
-    ('20261212130000');
+    ('20261212130000'),
+    ('20261212141000');

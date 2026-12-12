@@ -14,6 +14,7 @@ export interface ChatThreadSummary {
 }
 
 export interface ChatMessages {
+  other_id?: string;
   messages: ChatMessage[];
   writable: boolean;
 }
