@@ -9,13 +9,14 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { apiBaseUrl } from './config';
+import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
 const t = en.chat;
 
-export function ChatThreadView({ me, messages, writable, pending, error, value, onValue, onSend, onRetrySend, onRetry }: ChatThreadState & {
+export function ChatThreadView({ me, otherId, messages, writable, pending, error, value, onValue, onSend, onRetrySend, onRetry }: ChatThreadState & {
   value: string;
   onValue?: (value: string) => void;
   onSend?: () => void;
@@ -41,6 +42,7 @@ export function ChatThreadView({ me, messages, writable, pending, error, value, 
         {t.messages}
       </Link>
       <Title>{t.conversation}</Title>
+      {otherId && <ReportLink targetType="user" targetId={otherId} />}
       {!messages && !error && <div role="status"><Body>{t.loading}</Body></div>}
       {error && <>
         <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>

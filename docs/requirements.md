@@ -84,7 +84,7 @@ A requirement marked Must is one the core loop cannot run without.
 | FR-17 | Payment | Cancellation and refund rules as set out in `docs/cancellation-policy.md` | Must |
 | FR-18 | Trust | A dispute from either side freezes the payout until an admin decides | Must |
 | FR-19 | Trust | Two-way ratings after completion, revealed to both sides together | Must |
-| FR-20 | Trust | Report and block a user | Must |
+| FR-20 | Trust | Report a user or job (#109) and block a user (#110) | Must |
 | FR-21 | Messaging | In-app chat between client and applicant, with contact details available from funded bookings | Must |
 | FR-22 | Messaging | Push notifications for a new applicant, a hire, a payment and a message | Must |
 | FR-23 | Admin | Console for categories, the verification queue, disputes and suspensions | Must |

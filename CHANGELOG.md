@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #109 adds S-15 reporting from profiles, Browse and chat on web and mobile (`apps/*/src/ReportOrBlock.tsx`). `apps/api/src/reports/` and `packages/api-client/src/index.ts` handle creation and retry, and `20261212141000_create_reports.sql` stores one open report per reporter and target with reporter and admin access.
+
 - #105 adds S-13 on web and mobile, with optional evidence photos and confirmation before freezing a payout (`apps/*/src/RaiseDispute.tsx`, `apps/*/src/Bookings.tsx`). The booking API records disputes atomically with the status change (`apps/api/src/bookings/`, `20261212100000_create_disputes.sql`). The database and integration tests cover the overdue release skip.
 
 - #80 adds W-06 on web and mobile (`apps/*/src/MyApplications.tsx`) and worker-owned application history and withdrawal in `apps/api/src/jobs/`. The shared API client exposes both operations. Withdrawal removes the entry from the client’s applicant list.

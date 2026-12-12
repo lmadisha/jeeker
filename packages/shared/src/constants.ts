@@ -154,3 +154,8 @@ export const NOTIFICATIONS_POLL_SECONDS = 30;
 export const NOTIFICATIONS_PAGE_SIZE = 30;
 /** Most ids one "mark as read" request may carry. */
 export const NOTIFICATIONS_MARK_MAX_IDS = 100;
+
+export const REPORT_DETAILS_MAX_CHARS = 500;
+export const REPORT_REASONS = [
+  'harassment', 'scam_or_fraud', 'unsafe', 'inappropriate_content', 'no_show', 'other',
+] as const;

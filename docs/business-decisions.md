@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-12 — Reporting users and jobs (#109)
+
+Jeeker previously had no reporting flow. Anyone with an active signed-in
+account can send a report about another person or a job, including after a
+job leaves Browse. All active admin levels can read the report so Support
+can identify cases. This uses the existing database and adds no provider.
+Blocking follows in #110, and the admin queue and decisions follow in #111.
+
 ## 2026-12-12 — Booking disputes (#105)
 
 The booking showed a release timer without a dispute action. Either party can

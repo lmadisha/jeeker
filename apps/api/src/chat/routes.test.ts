@@ -52,7 +52,7 @@ test('only chat parties exchange and page messages, with private, idempotent wri
       other: { id: 'worker', first_name: 'worker', photo_url: null }, last_message: null, writable: true,
     }] } });
     expect((await call('/v1/threads', 'worker')).json).toEqual({ threads: [] });
-    expect((await call(thread, 'worker')).json).toEqual({ messages: [], writable: true });
+    expect((await call(thread, 'worker')).json).toEqual({ messages: [], writable: true, other_id: 'client' });
     expect((await call(thread + '?after=2026-02-31T12:00:00Z', 'worker')).status).toBe(422);
     expect((await call(thread + '?after=' + applicationId, 'worker')).status).toBe(422);
     expect((await call(thread)).status).toBe(401);

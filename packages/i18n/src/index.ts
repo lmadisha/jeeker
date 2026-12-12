@@ -109,3 +109,11 @@ export function disputeErrorText(code: string, field?: unknown) {
   if (['network_error', 'permission_denied', 'unauthenticated'].includes(code)) return errorText(code);
   return t.error;
 }
+
+export function reportErrorText(code: string) {
+  if (code === 'cannot_report_self') return en.reports.cannotReportSelf;
+  if (code === 'not_found') return en.reports.missing;
+  if (['network_error', 'unauthenticated', 'permission_denied', 'validation_failed'].includes(code))
+    return errorText(code);
+  return en.reports.failed;
+}

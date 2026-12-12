@@ -47,6 +47,7 @@ function widest(a: Scope, b: Scope): Scope {
 /** The matrix scope for this user, before any record is looked at. Types combine to the widest scope. */
 export function scopeFor(user: PermissionUser, permission: Permission): Scope {
   if (!PERMISSIONS.includes(permission)) return 'no';
+  if (permission === 'reports.create' && user.types.length === 0) return 'yes';
   if (permission.startsWith('admin.')) {
     if (!user.adminLevel) return 'no';
     return ADMIN_MATRIX[permission as keyof typeof ADMIN_MATRIX]?.[user.adminLevel] ?? 'no';

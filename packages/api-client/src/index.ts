@@ -15,6 +15,7 @@ import type {
   ChatMessages,
   ChatThreadSummary,
   CheckoutReturnTo,
+  CreateReportInput,
   DeviceRegistration,
   HireApplicationResponse,
   HirePreview,
@@ -37,6 +38,7 @@ import type {
   OpenJobDetail,
   OpenJobsFilters,
   OpenJobsPage,
+  OpenReport,
   ProfilePhotoResponse,
   RaiseDisputeResponse,
   UserType,
@@ -416,6 +418,17 @@ async function uploadBookingPhoto<Result>(
     },
     undefined, bytes,
   );
+}
+
+export async function createReport(
+  options: ClientOptions, input: CreateReportInput, idempotencyKey = newIdempotencyKey(),
+): Promise<OpenReport> {
+  const token = await options.getToken();
+  const { report } = await call<{ report: OpenReport }>(
+    options, 'POST', '/v1/reports',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey }, input,
+  );
+  return report;
 }
 
 export async function raiseDispute(
