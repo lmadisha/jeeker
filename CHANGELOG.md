@@ -8,6 +8,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #116 adds staff-only phone and PIN sign-in and queue counts in `apps/admin/src/AdminApp.tsx`. `apps/api/src/admin-overview/` serves the permission-checked overview through PostgreSQL or the development fake, and `database/seeds/dev/01_users.sql` adds a demo super admin.
+
 - #105 adds S-13 on web and mobile, with optional evidence photos and confirmation before freezing a payout (`apps/*/src/RaiseDispute.tsx`, `apps/*/src/Bookings.tsx`). The booking API records disputes atomically with the status change (`apps/api/src/bookings/`, `20261212100000_create_disputes.sql`). The database and integration tests cover the overdue release skip.
 
 - #80 adds W-06 on web and mobile (`apps/*/src/MyApplications.tsx`) and worker-owned application history and withdrawal in `apps/api/src/jobs/`. The shared API client exposes both operations. Withdrawal removes the entry from the client’s applicant list.
