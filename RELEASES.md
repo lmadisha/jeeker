@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Moderators and super admins can find a person by phone number or name, see their account and history, and suspend or restore them with a reason. A suspended person sees "Your account is suspended" and cannot use Jeeker until they are restored (#118).
 - Workers can open Earnings to see the money already released to them and the money still held for jobs that are not finished, with a line for each booking (#101).
 - Clients can open Payments and receipts from My bookings to see every charge and refund. Tap one to see its receipt, and on the web print it (#96).
 - Workers can add a payout account from home or My profile. Enter your bank details once and Jeeker passes them straight to the payment provider. Jeeker never keeps them. You then see "Payout account saved" and can replace it at any time (#100).
@@ -80,6 +81,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #118 adds `GET /v1/admin/users?q=`, `GET /v1/admin/users/{id}` and `POST /v1/admin/users/{id}/suspend` (`apps/api/src/admin-users/`), A-07 in `apps/admin/src/Users.tsx`, and migration `20261212201000_user_suspension.sql` with `public.set_user_suspended()` and `public.admin_user_history()` (pgTAP in `database/tests/user_suspension.test.sql`). `signedIn` refuses suspended users with `403 account_suspended` on every route except `GET /v1/me` and device removal.
 - #101 adds `GET /v1/me/earnings` under `bookings.view`, which reads the worker's own ledger rows as `jeeker_app` (no migration), and the W-13 screens in `apps/web/src/Earnings.tsx` and `apps/mobile/src/Earnings.tsx`. A gated integration test checks the totals against the ledger sums.
 - #96 adds `GET /v1/me/payments` and `GET /v1/me/payments/{id}/receipt` (client's own ledger `hold` and `refund` rows, under `bookings.view`), `PaymentItem` and `PaymentReceipt` in `packages/shared`, `listPayments` and `getPaymentReceipt` in `packages/api-client`, and the C-10 screens in `apps/web` and `apps/mobile`. No migration: `ledger_entries_api_select` already lets a booking party read their rows.
 - #100 adds `POST` and `GET /v1/me/payout-account` under `payout_account.manage`, `PaymentProvider.registerPayoutAccount` with the fake in `packages/payments/src/testing.ts`, `502 provider_unavailable`, migration `20261212191000_create_payout_accounts.sql` (token only, no bank detail columns, own-row policies for active workers) and W-14 in `apps/web` and `apps/mobile`. The payout dispatcher is unchanged.

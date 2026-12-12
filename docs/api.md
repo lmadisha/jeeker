@@ -915,6 +915,16 @@ All three routes return `Cache-Control: no-store`, call `can()` first and answer
 - `GET /v1/admin/staff` (`admin.levels.assign`) returns `{ "staff": [{ "id", "firstName", "level" }] }` for every user with an admin level.
 - `PUT /v1/admin/users/{id}/admin-level` (`admin.levels.assign`) takes `{ "level": "support" | "moderator" | "finance" | "super_admin" | null }` (`null` removes access) and requires an `Idempotency-Key`. It returns `{ "user": { "id", "level" } }`. `404 not_found` for an unknown id, `409 not_staff_account` for a client or worker, `403 forbidden` for the caller's own row. The level change and its `admin_level.set` audit row (`details` `{ "from", "to" }`) happen in one transaction in `public.set_admin_level()`; setting the level a user already has changes and records nothing.
 
+### Admin users: search, history, suspend (FR-23, #118)
+
+All three routes return `Cache-Control: no-store` and call `can()` first (`403 forbidden` otherwise).
+
+- `GET /v1/admin/users?q=` (`admin.users.view`, every admin level) returns `{ "users": [{ "id", "firstName", "lastInitial", "maskedPhone", "roles", "adminLevel", "suspended" }] }`, at most 20. `q` is an exact E.164 phone number, or a name prefix of at least two characters matched against first name and surname. Anything shorter is `422 validation_failed` with `field: "q"`. The phone is always masked (`+27 ••• ••• 1234`) and the surname is one letter.
+- `GET /v1/admin/users/{id}` (`admin.users.view`) returns `{ "user": { ...summary, "userLevel", "idVerified", "suspendedAt", "createdAt", "history": { "jobsPosted", "bookingsAsClient", "bookingsAsWorker", "completedBookings", "openDisputes", "reportsAgainst" } } }`. The counts come from `public.admin_user_history()`. Never returned: date of birth, ID documents, storage paths, bank or payout details. Unknown or malformed ids are `404 not_found`.
+- `POST /v1/admin/users/{id}/suspend` (`admin.users.suspend`: moderator and super admin) takes `{ "suspend": boolean, "reason"? }` (reason 1 to 500 characters when sent) and requires an `Idempotency-Key`. It returns `{ "user": { "id", "suspended" } }`. `403 forbidden` for the caller's own row, and for a staff target unless the caller is a super admin. `404 not_found` for an unknown id. The change and its `user.suspend` or `user.restore` audit row (`details` `{ "reason" }`) happen in one transaction in `public.set_user_suspended()`. Suspending a suspended account, or restoring an active one, changes and records nothing.
+
+**Suspended accounts.** `signedIn` in `apps/api/src/accounts/routes.ts` refuses a suspended user on every authenticated route with `403 account_suspended`. Only `GET /v1/me` (so the app can say why) and `DELETE /v1/me/devices/{token}` (so signing out still removes the phone) are exempt. The user is refused until a moderator or super admin restores the account. No notice is sent to the user: the notifications table has a shared kind list and none was added.
+
 ### Payment webhook
 
 `POST /v1/webhooks/payments` authenticates the provider by verifying the signature
@@ -1004,11 +1014,11 @@ The app hides what this list refuses, but the API checks again on every request.
 | Status | Code                   | When                                                                                                                                                                   |
 | ------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 401    | `unauthenticated`      | As for `GET /v1/me`                                                                                                                                                    |
-| 403    | `permission_denied`    | A suspended account, or an admin-only account. `details` names `account.manage`                                                                                        |
+| 403    | `permission_denied`    | An admin-only account. `details` names `account.manage`                                                                                                                |
 | 409    | `idempotency_conflict` | The key was used with different details                                                                                                                                |
 | 422    | `validation_failed`    | `details.field` is `first_name`, `surname` or `date_of_birth`. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
 
-A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user can still call `GET /v1/me`, because the suspension rule allows reading own data.
+A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user still gets `200` from `GET /v1/me` with `suspended: true`, so the app can show "Your account is suspended". Every other signed-in route refuses a suspended user with `403 account_suspended` (see Admin users above), except removing their own push device.
 
 ### Profile photo
 
@@ -1051,7 +1061,7 @@ All three mutations require a bearer session and an `Idempotency-Key`. A retry w
 - `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
 - `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds in the same API instance returns `429 too_many_requests` with `Retry-After` and `details.retry_after_seconds`.
 
-Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 permission_denied` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
+Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 account_suspended` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
 
 ### Notifications (FR-22)
 
@@ -1071,7 +1081,7 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
 | `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
-| `GET /v1/notifications` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-account read access |
+| `GET /v1/notifications` | Signed-in user, not a suspended one | 1 Registered | `account.manage` with own-account read access |
 | `POST /v1/notifications/read` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `GET /v1/categories`                         | Any signed-in user                                                   | 1 Registered     | `account.manage` (read) on the caller's own account, as for `GET /v1/me`. No matrix row of its own                                    |
 | `GET /v1/me/offerings`                       | Worker                                                               | 1 Registered     | `offerings.manage` (read) on the caller's own offerings                                                                               |

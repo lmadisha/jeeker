@@ -195,7 +195,7 @@ describe('POST /v1/me/roles', () => {
     const options = fresh();
     const { status, body } = await post(options, 't2', { types: ['client'] });
     expect(status).toBe(403);
-    expect(body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'roles.switch' } });
+    expect(body.error).toMatchObject({ code: 'account_suspended' });
     expect((await get(options, 't2')).body.types).toEqual(['client', 'worker']);
   });
 
@@ -299,7 +299,7 @@ describe('PATCH /v1/me', () => {
     const options = withClock();
     const { status, body } = await patch(options, 't2', valid);
     expect(status).toBe(403);
-    expect(body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'account.manage' } });
+    expect(body.error).toMatchObject({ code: 'account_suspended' });
     expect(options.users.details.size).toBe(0);
   });
 
@@ -369,7 +369,7 @@ describe('PUT /v1/me/photo', () => {
     const options = setup();
     const { status, body } = await upload(options, 't2', Buffer.from('text'), 'image/jpeg', null);
     expect(status).toBe(403);
-    expect(body.error).toMatchObject({ code: 'permission_denied', details: { permission: 'account.manage' } });
+    expect(body.error).toMatchObject({ code: 'account_suspended' });
     expect(options.put).not.toHaveBeenCalled();
   });
 

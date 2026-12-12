@@ -9,6 +9,7 @@ import { afterEach, expect, test } from 'vitest';
 import type { UserAccount } from '../accounts/user.repository';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { InMemoryAdminJobRepository } from '../admin-jobs/job-review.repository.fake';
+import { InMemoryAdminUserRepository } from '../admin-users/user-admin.repository.fake';
 import { InMemoryAdminVerificationRepository } from '../admin-verifications/verification.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { InMemoryCertificateRepository } from '../certificates/certificate.repository.fake';
@@ -106,9 +107,10 @@ async function fixture() {
     certificates,
   );
   const adminJobs = new InMemoryAdminJobRepository(jobs, users, notifications);
+  const adminUsers = new InMemoryAdminUserRepository(users);
   const money: FakeMoneyRow[] = [];
   const audit = new InMemoryAdminAuditRepository(users, {
-    audit: () => [...verifications.audit, ...adminJobs.audit],
+    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminUsers.audit],
     money: () => money,
   });
   const server = createApiServer({
@@ -122,6 +124,7 @@ async function fixture() {
     adminVerifications: verifications,
     adminJobs,
     adminAudit: audit,
+    adminUsers,
   }).listen(0, '127.0.0.1');
   servers.push(server);
   await once(server, 'listening');
@@ -277,14 +280,17 @@ test('every admin write route leaves exactly one audit row, and only a super adm
       'd',
     ),
   );
+  expect(await rows()).toHaveLength(4);
+  await step(send('POST', `/v1/admin/users/${ids.client}/suspend`, ids.moderator, { suspend: true, reason: 'Spam' }, 'e'));
   const entries = await rows();
   expect(entries.map((entry: { action: string }) => entry.action)).toEqual([
+    'user.suspend',
     'admin_level.set',
     'job.release',
     'certificate.reject',
     'id_document.approve',
   ]);
-  expect(entries[0]).toMatchObject({
+  expect(entries[1]).toMatchObject({
     kind: 'admin',
     actorFirstName: 'Sue',
     targetType: 'user',
@@ -328,6 +334,7 @@ test('the walk covers every admin write route', () => {
     'admin-audit': 1,
     'admin-jobs': 1,
     'admin-overview': 0,
+    'admin-users': 1,
     'admin-verifications': 1,
   });
 });

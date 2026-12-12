@@ -37,3 +37,25 @@ test('the signed-in web account leaves browser notification permissions alone', 
     vi.unstubAllGlobals();
   }
 });
+
+test('a suspended account sees the suspended screen and can only sign out', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.mocked(getMe).mockResolvedValue({
+    id: 'user', types: ['client'], level: 1, admin_level: null, suspended: true,
+    details_complete: true, permissions: {}, first_name: 'Lebo', photo_url: null,
+  });
+  router.push.mockClear();
+  router.replace.mockClear();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<SignedIn token="session" />));
+    expect(container.textContent).toContain('Your account is suspended');
+    const labels = [...container.querySelectorAll('button')].map((item) => item.textContent);
+    expect(labels).toEqual(['Sign out']);
+    expect(router.replace).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

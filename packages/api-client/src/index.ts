@@ -4,6 +4,10 @@ import type {
   AdminLevelRequest,
   AdminLevelResponse,
   AdminOverviewResponse,
+  AdminSuspendRequest,
+  AdminSuspendResponse,
+  AdminUserResponse,
+  AdminUserSearchResponse,
   AuditLogResponse,
   StaffResponse,
   JobDecisionRequest,
@@ -228,6 +232,25 @@ export async function setAdminLevel(
 ): Promise<AdminLevelResponse> {
   return call(
     options, 'PUT', `/v1/admin/users/${encodeURIComponent(userId)}/admin-level`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+/** Staff search: an exact E.164 phone number or a name prefix of at least two characters. */
+export async function searchUsers(options: ClientOptions, q: string): Promise<AdminUserSearchResponse> {
+  return call(options, 'GET', `/v1/admin/users?q=${encodeURIComponent(q)}`, await staffHeaders(options));
+}
+
+export async function getAdminUser(options: ClientOptions, userId: string): Promise<AdminUserResponse> {
+  return call(options, 'GET', `/v1/admin/users/${encodeURIComponent(userId)}`, await staffHeaders(options));
+}
+
+/** Suspend or restore. Retry the same change with the same key. */
+export async function setUserSuspended(
+  options: ClientOptions, userId: string, input: AdminSuspendRequest, idempotencyKey = newIdempotencyKey(),
+): Promise<AdminSuspendResponse> {
+  return call(
+    options, 'POST', `/v1/admin/users/${encodeURIComponent(userId)}/suspend`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
   );
 }

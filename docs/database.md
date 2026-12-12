@@ -564,3 +564,7 @@ details private before funding and after cancellation or refund. Exact coordinat
 fields.
 
 Future tables receive their own access rules when their migrations are added.
+
+### Suspending accounts (#118)
+
+`users.suspended_at` changes only through `public.set_user_suspended(target, suspend, reason)`, a security definer function for active moderators and super admins that writes the `user.suspend` or `user.restore` audit row in the same transaction. `guard_user_update` no longer exempts `suspended_at` for admin updates, so a direct update from `jeeker_app` is `42501` outside system mode. `public.admin_user_history(target)` returns a user's history counts to any active admin.

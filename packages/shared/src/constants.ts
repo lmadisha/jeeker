@@ -50,6 +50,11 @@ export const VERIFICATION_REASON_MAX_LENGTH = 500;
 export const JOB_REVIEW_REASON_MAX_LENGTH = 500;
 export const AUDIT_LOG_PAGE_SIZE = 50;
 
+/** A-07 user search: shortest name prefix, most rows, longest suspension reason. */
+export const USER_SEARCH_MIN_CHARS = 2;
+export const USER_SEARCH_LIMIT = 20;
+export const SUSPEND_REASON_MAX_LENGTH = 500;
+
 export const OFFERING_PHOTO_MAX_BYTES = PROFILE_PHOTO_MAX_BYTES;
 export const OFFERING_CLIP_MAX_BYTES = 12 * 1024 * 1024;
 export const OFFERING_MEDIA_MAX_ITEMS = 8;

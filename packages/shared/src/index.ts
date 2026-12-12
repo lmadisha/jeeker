@@ -64,6 +64,36 @@ export interface StaffResponse { staff: StaffMember[] }
 export interface AdminLevelRequest { level: AdminLevel | null }
 export interface AdminLevelResponse { user: { id: string; level: AdminLevel | null } }
 
+/** A-07: a user in the staff search. The phone is masked and the surname is one letter. */
+export interface AdminUserSummary {
+  id: string;
+  firstName: string | null;
+  lastInitial: string | null;
+  maskedPhone: string;
+  roles: ('client' | 'worker')[];
+  adminLevel: AdminLevel | null;
+  suspended: boolean;
+}
+export interface AdminUserSearchResponse { users: AdminUserSummary[] }
+export interface AdminUserDetail extends AdminUserSummary {
+  userLevel: 1 | 2 | 3;
+  idVerified: boolean;
+  /** ISO time the account was suspended, null when it is not. */
+  suspendedAt: string | null;
+  createdAt: string;
+  history: {
+    jobsPosted: number;
+    bookingsAsClient: number;
+    bookingsAsWorker: number;
+    completedBookings: number;
+    openDisputes: number;
+    reportsAgainst: number;
+  };
+}
+export interface AdminUserResponse { user: AdminUserDetail }
+export interface AdminSuspendRequest { suspend: boolean; reason?: string }
+export interface AdminSuspendResponse { user: { id: string; suspended: boolean } }
+
 export type { Database } from './types/database.types';
 
 export * from './constants';

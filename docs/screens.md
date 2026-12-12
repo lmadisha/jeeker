@@ -110,7 +110,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-04 | Jobs in review | Posts held back for review, with release and remove. Built (#117): reached from the Jobs in review tile, a list, then a detail with Release and Remove with a reason | FR-23         |
 | A-05 | Disputes       | Each dispute with evidence and its money trail, and a decision to release, refund or split | FR-18         |
 | A-06 | Reports        | Reports about users and jobs, with action and dismiss                                            | FR-20         |
-| A-07 | Users          | Search for a user, see their history, suspend or restore the account                             | FR-23         |
+| A-07 | Users          | Search for a user, see their history, suspend or restore the account. Built (#118): "Find a user" on the overview opens a search by exact phone or name prefix. A result opens the account (masked phone, roles, levels, ID verified, status, history counts). Moderators and super admins enter a reason and Suspend, or Restore; staff targets need a super admin. Loading, empty, error, offline and retry states | FR-23         |
 | A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |
 | A-09 | Audit log      | Every admin action and money movement, in order. Built (#120): super admin only, from the overview. The log loads 50 at a time with a type filter, above a Staff list to grant, change or remove an admin level or add staff by user ID | NFR-08        |
 

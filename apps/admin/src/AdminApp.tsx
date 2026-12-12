@@ -9,6 +9,7 @@ import {
 } from '../../../packages/shared/src';
 import { Audit } from './Audit';
 import { Jobs } from './Jobs';
+import { Users } from './Users';
 import { Verifications } from './Verifications';
 
 const t = en.admin;
@@ -213,6 +214,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [reviewing, setReviewing] = useState(false);
   const [reviewingJobs, setReviewingJobs] = useState(false);
   const [auditing, setAuditing] = useState(false);
+  const [findingUsers, setFindingUsers] = useState(false);
   const options = useMemo(() => authenticated(session.token), [session.token]);
 
   useEffect(() => {
@@ -235,6 +237,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   if (reviewing) return <Verifications options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
   if (reviewingJobs) return <Jobs options={options} onBack={() => { setQueues(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
   if (auditing) return <Audit options={options} selfId={session.admin.id} onBack={() => setAuditing(false)} onExit={onExit} />;
+  if (findingUsers) return <Users options={options} selfId={session.admin.id} adminLevel={adminLevel} onBack={() => setFindingUsers(false)} onExit={onExit} />;
   const canDecide = adminLevel === 'moderator' || adminLevel === 'super_admin';
   return (
     <section className="console-overview" aria-labelledby="overview-title">
@@ -255,6 +258,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
           {(adminLevel === 'moderator' || adminLevel === 'super_admin') && (
             <button className="console-primary" type="button" onClick={() => setReviewing(true)}>{t.reviewIds}</button>
           )}
+          <button className="console-primary" type="button" onClick={() => setFindingUsers(true)}>{t.users.open}</button>
           {adminLevel === 'super_admin' && (
             <button className="console-primary" type="button" onClick={() => setAuditing(true)}>{t.audit.open}</button>
           )}
