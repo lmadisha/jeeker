@@ -10,6 +10,7 @@ The running developer log is `CHANGELOG.md`.
 
 - Jeeker shows when a screen is loading or offline and gives you a next step when a list is empty, a request fails or your account needs setup (#153).
 - When you return to a mobile screen after adding a category, checking a certificate or verifying your ID, Jeeker checks your eligibility again (#153).
+- A successful retry on Job detail now clears the error and shows the job on web and mobile (#153).
 
 - If you reach the limit for suggested application notes, you can still write your own. Job and applicant lists keep showing explanations when AI usage reaches its limit (#277).
 - On the Apply screen, workers can tap Draft a note to get a short suggested note for the job. It is only a suggestion: you can edit or clear it, and nothing is sent until you tap Send. If the AI is unavailable you get a simple note instead (#124).
@@ -95,6 +96,7 @@ The running developer log is `CHANGELOG.md`.
 
 - Shared loading, empty, offline, error and eligibility components now cover the audited web, mobile and admin routes, with common request-state classification in the API client (#153).
 - Mobile screens with prerequisite recovery links refresh their reads on navigation focus (#153).
+- Web, mobile and admin screen-state retry controls invoke callbacks with no arguments (#153).
 
 - #156 covers all registered endpoints with HTTP access tests and enforces role checks on earnings and payment reads.
 - #157 adds a pgTAP catalog check for public-table RLS and per-policy test coverage, plus stronger cross-user and system-role assertions.

@@ -176,7 +176,7 @@ function JobDetails({ id, token, onBack }: { id: string; token: string | null | 
           <Title>{t.detail}</Title>
           <RequestState error={error} loading={!error} label={t.loadingDetail}
             prerequisite={{ href: '/jobs', label: t.title }}
-            retry={token && (error instanceof ApiError ? error.code : error) !== 'not_found' ? reload : undefined} />
+            retry={token && (error instanceof ApiError ? error.code : error) !== 'not_found' ? () => reload() : undefined} />
         </>
       )}
       <Button quiet label={t.backToJobs} onClick={onBack} />

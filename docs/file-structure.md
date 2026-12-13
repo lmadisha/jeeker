@@ -199,6 +199,7 @@ apps/web/
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
+│   ├── MyJobs.test.tsx          Checks job detail recovery after a failed read
 │   ├── MyApplications.test.tsx Checks withdrawal, retry, states and row destinations
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
 │   ├── Shortlist.tsx            Shared applicant screen in shortlist mode

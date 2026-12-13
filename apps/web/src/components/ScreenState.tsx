@@ -33,14 +33,14 @@ export function OfflineState({ retry, message = t.offline }: { retry?: () => voi
   return (
     <div style={{ background: c('surface'), padding: space[3], borderRadius: radius.md, fontFamily: fontFamily.textWeb }}>
       <div role="status"><Body>{message}</Body></div>
-      {retry && <Button label={t.retry} quiet onClick={retry} />}
+      {retry && <Button label={t.retry} quiet onClick={() => retry()} />}
     </div>
   );
 }
 
 export function ErrorState({ message, retry }: { message: string; retry?: () => void }) {
   return <div style={{ background: c('errorSurface'), borderRadius: radius.md, padding: space[3] }}>
-    <ErrorText>{message}</ErrorText>{retry && <Button quiet label={t.retry} onClick={retry} />}
+    <ErrorText>{message}</ErrorText>{retry && <Button quiet label={t.retry} onClick={() => retry()} />}
   </div>;
 }
 
@@ -57,7 +57,7 @@ export function NotAllowedState({ title = t.notAllowed, message, href, label, re
         ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.controlLg,
         borderRadius: radius.full, color: c('onAction'), backgroundColor: c('action'),
       }}>{label}</Link>}
-      {!href && retry && <Button quiet label={retryLabel} onClick={retry} />}
+      {!href && retry && <Button quiet label={retryLabel} onClick={() => retry()} />}
     </div>
   );
 }

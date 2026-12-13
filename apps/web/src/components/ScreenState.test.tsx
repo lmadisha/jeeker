@@ -26,7 +26,7 @@ test('renders each state and routes recovery actions', async () => {
   expect(container.textContent).toContain('The job service is busy.');
   expect(container.querySelector('[href="/verify-id"]')?.textContent).toBe(en.notVerified.action);
   await act(() => container.querySelectorAll('button').forEach((button) => button.click()));
-  expect(retry).toHaveBeenCalledTimes(2);
+  expect(retry.mock.calls).toEqual([[], []]);
   await act(() => root.unmount());
 });
 

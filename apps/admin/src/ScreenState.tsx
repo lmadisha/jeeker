@@ -29,13 +29,13 @@ export function OfflineState({ retry, request }: { retry?: () => void; request?:
   return (
     <div style={{ padding: space[3], background: 'var(--surface)' }}>
       <p role={request ? 'alert' : 'status'}>{t.offline}</p>
-      {retry && <button type="button" onClick={retry}>{t.retry}</button>}
+      {retry && <button type="button" onClick={() => retry()}>{t.retry}</button>}
     </div>
   );
 }
 
 export function ErrorState({ message, retry }: { message: string; retry?: () => void }) {
-  return <div><p role="alert">{message}</p>{retry && <button type="button" onClick={retry}>{t.retry}</button>}</div>;
+  return <div><p role="alert">{message}</p>{retry && <button type="button" onClick={() => retry()}>{t.retry}</button>}</div>;
 }
 
 export function NotAllowedState({ message, onExit, exitLabel }: { message: string; onExit?: () => void; exitLabel?: string }) {

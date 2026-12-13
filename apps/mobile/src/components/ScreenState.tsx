@@ -34,7 +34,7 @@ export function OfflineState({ retry, message = t.offline }: { retry?: () => voi
   return (
     <View style={{ backgroundColor: colours.surface, padding: space[3], borderRadius: radius.md }}>
       <Body live>{message}</Body>
-      {retry && <Button label={t.retry} quiet onPress={retry} />}
+      {retry && <Button label={t.retry} quiet onPress={() => retry()} />}
     </View>
   );
 }
@@ -42,7 +42,7 @@ export function OfflineState({ retry, message = t.offline }: { retry?: () => voi
 export function ErrorState({ message, retry }: { message: string; retry?: () => void }) {
   const { colours } = useTheme();
   return <View style={{ backgroundColor: colours.errorSurface, borderRadius: radius.md, padding: space[3] }}>
-    <ErrorText>{message}</ErrorText>{retry && <Button quiet label={t.retry} onPress={retry} />}
+    <ErrorText>{message}</ErrorText>{retry && <Button quiet label={t.retry} onPress={() => retry()} />}
   </View>;
 }
 
@@ -57,7 +57,7 @@ export function NotAllowedState({ title = t.notAllowed, message, href, label, re
       <Body live>{message}</Body>
       {href && label && <Button label={label} onPress={() => router.push(href)} />}
       {action}
-      {!href && retry && <Button quiet label={retryLabel} onPress={retry} />}
+      {!href && retry && <Button quiet label={retryLabel} onPress={() => retry()} />}
     </View>
   );
 }
