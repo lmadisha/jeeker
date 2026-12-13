@@ -115,7 +115,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
               }}>
               <View style={{
                 width: space[2], height: space[2], borderRadius: radius.full,
-                backgroundColor: unread ? colours.link : 'transparent',
+                backgroundColor: unread ? colours.link : colours.clear,
               }} />
               <View style={{ flex: 1, gap: space[1] }}>
                 <Text style={{ ...type.title3, fontWeight: unread ? '700' : '400', color: colours.text }}>{title}</Text>

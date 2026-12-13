@@ -1,6 +1,6 @@
 'use client';
 
-import { dark, light, motion, size } from '@jeeker/design-tokens';
+import { cssColour, motion, size } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
@@ -17,7 +17,7 @@ export default function StartupScreen() {
   const hydrated = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
   if (hydrated) return null;
 
-  const face = `light-dark(${light.onAction}, ${dark.onAction})`;
+  const face = cssColour('onAction');
 
   return (
     <div
@@ -25,8 +25,8 @@ export default function StartupScreen() {
       role="status"
       aria-label={en.startupLoading}
       style={{
-        backgroundColor: `light-dark(${light.canvas}, ${dark.canvas})`,
-        color: `light-dark(${light.action}, ${dark.action})`,
+        backgroundColor: cssColour('canvas'),
+        color: cssColour('action'),
         '--startup-duration': `${motion.startup}ms`,
       } as CSSProperties}
     >

@@ -1,8 +1,10 @@
-import { motion, size, themes } from '@jeeker/design-tokens';
+import { motion, size } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View, useColorScheme } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+
+import { useTheme } from './signin/ui';
 
 // Geometry from docs/brand/logo-mark-light.svg and logo-mark-dark.svg.
 const letter = 'M59 49V57Q59 66 50 66H48';
@@ -11,7 +13,7 @@ const zoom = 'translate(80 80) scale(1.3) translate(-57 -42)';
 const mark = { width: size.startupMark, height: size.startupMark, viewBox: '0 0 120 120' };
 
 export default function StartupScreen() {
-  const colours = themes[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const { colours } = useTheme();
   const [reducedMotion, setReducedMotion] = useState(true);
   const [progress] = useState(() => new Animated.Value(0));
 

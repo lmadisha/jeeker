@@ -1,11 +1,12 @@
-import { dark, light } from '@jeeker/design-tokens';
+import { cssColour, fontFamily } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { ConnectionNotice } from '../src/components/ScreenState';
 import { SessionProvider } from '../src/session';
 import StartupScreen from '../src/StartupScreen';
+import '../src/signin/signin.css';
 import '../src/startup-screen.css';
 
 export const metadata: Metadata = { title: en.appName };
@@ -16,8 +17,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       style={{
         colorScheme: 'light dark',
-        backgroundColor: `light-dark(${light.canvas}, ${dark.canvas})`,
-      }}
+        backgroundColor: cssColour('canvas'),
+        color: cssColour('text'),
+        accentColor: cssColour('action'),
+        fontFamily: fontFamily.textWeb,
+        '--jk-focus': cssColour('focus'),
+        '--jk-action-hover': cssColour('actionHover'),
+        '--jk-placeholder': cssColour('textSecondary'),
+      } as CSSProperties}
     >
       <body style={{ margin: 'unset' }}>
         <StartupScreen />

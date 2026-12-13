@@ -61,6 +61,7 @@ export const light = {
   error: '#C92222',
   errorSurface: '#FDECEC',
   errorFill: '#C92222', // destructive button
+  clear: 'transparent',
   scrim: 'rgba(8, 9, 13, 0.5)',
 };
 
@@ -91,10 +92,14 @@ export const dark: Theme = {
   error: '#FF7A70',
   errorSurface: '#330D0D',
   errorFill: '#D42A2A',
+  clear: 'transparent',
   scrim: 'rgba(0, 0, 0, 0.6)',
 };
 
 export const themes = { light, dark } as const;
+
+/** Resolves against the browser's active color-scheme. */
+export const cssColour = (role: keyof Theme) => `light-dark(${light[role]}, ${dark[role]})`;
 
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48, 16: 64 } as const;
 

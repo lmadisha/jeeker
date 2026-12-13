@@ -1,6 +1,6 @@
 import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StatusBar, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, TextInput, View, useColorScheme, type SwitchProps, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function useTheme() {
@@ -9,10 +9,9 @@ export function useTheme() {
 }
 
 export function Screen({ children, scroll }: { children: ReactNode; scroll?: boolean }) {
-  const { scheme, colours } = useTheme();
+  const { colours } = useTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colours.canvas, padding: size.screenMargin }}>
-      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
       {scroll
         ? <ScrollView contentContainerStyle={{ gap: space[4] }}>{children}</ScrollView>
         : <View style={{ flex: 1, gap: space[4] }}>{children}</View>}
@@ -71,14 +70,14 @@ export function Button({
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: compact ? 0 : space[6],
-        backgroundColor: compact ? disabled || pressed ? colours.surface : 'transparent' : quiet ? 'transparent' : disabled ? colours.surface : pressed ? colours.actionPressed : colours.action,
+        backgroundColor: compact ? disabled || pressed ? colours.surface : colours.clear : quiet ? colours.clear : disabled ? colours.surface : pressed ? colours.actionPressed : colours.action,
       })}
     >
       <Text
         style={{
           ...type.button,
           fontFamily: fontFamily.text,
-          color: compact ? disabled ? colours.textSecondary : colours.text : quiet ? (disabled ? colours.textTertiary : colours.link) : disabled ? colours.textSecondary : colours.onAction,
+          color: compact ? disabled ? colours.textSecondary : colours.text : quiet ? (disabled ? colours.textSecondary : colours.link) : disabled ? colours.textSecondary : colours.onAction,
         }}
       >
         {label}
@@ -109,9 +108,9 @@ export function fieldSurface(colours: ReturnType<typeof useTheme>['colours'], fo
     minHeight: size.controlLg,
     borderRadius: radius.md,
     borderWidth: focused || error ? 2 : 1,
-    borderColor: focused ? colours.action : error ? colours.error : colours.interactiveBoundary,
+    borderColor: focused ? colours.focus : error ? colours.error : colours.interactiveBoundary,
     paddingHorizontal: space[4],
-    backgroundColor: disabled ? colours.surface : 'transparent',
+    backgroundColor: disabled ? colours.surface : colours.clear,
   };
 }
 
@@ -140,7 +139,7 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
         <TextInput
           accessibilityLabel={label}
           accessibilityHint={[hint, inlineError && error?.trim()].filter(Boolean).join(' ') || undefined}
-          placeholderTextColor={colours.textTertiary}
+          placeholderTextColor={colours.textSecondary}
           {...input}
           onFocus={(event) => { setFocused(true); input.onFocus?.(event); }}
           onBlur={(event) => { setFocused(false); input.onBlur?.(event); }}
@@ -157,6 +156,19 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
         />
       </View>
     </FieldFrame>
+  );
+}
+
+export function ThemedSwitch({ value, ...props }: SwitchProps) {
+  const { colours } = useTheme();
+  return (
+    <Switch
+      {...props}
+      value={value}
+      trackColor={{ true: colours.action, false: colours.interactiveBoundary }}
+      ios_backgroundColor={colours.interactiveBoundary}
+      thumbColor={value ? colours.onAction : colours.canvas}
+    />
   );
 }
 

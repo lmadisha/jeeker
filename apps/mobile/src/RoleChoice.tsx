@@ -1,11 +1,13 @@
 import { LoadingState } from './components/ScreenState';
 import { ApiError, newIdempotencyKey, setRoles, type ClientOptions } from '@jeeker/api-client';
-import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
+import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StatusBar, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useTheme } from './signin/ui';
 
 const options: { type: UserType; label: string; hint: string }[] = [
   { type: 'client', label: en.roleClient, hint: en.roleClientHint },
@@ -14,8 +16,7 @@ const options: { type: UserType; label: string; hint: string }[] = [
 
 /** S-04 on mobile. Calls POST /v1/me/roles and hands the updated account to `onDone`. */
 export default function RoleChoice({ client, onDone }: { client: ClientOptions; onDone: (me: AccountResponse) => void }) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const c = themes[scheme];
+  const { colours: c } = useTheme();
   const [chosen, setChosen] = useState<UserType[]>([]);
   const [status, setStatus] = useState<'idle' | 'saving' | 'offline' | 'failed'>('idle');
   const key = useRef(newIdempotencyKey());
@@ -40,7 +41,6 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.canvas, padding: size.screenMargin }}>
-      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
       <Text accessibilityRole="header" style={{ ...type.title1, fontFamily: fontFamily.text, color: c.text }}>
         {en.roleChoiceTitle}
       </Text>
@@ -91,9 +91,9 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
         }}
       >
         {status === 'saving' ? (
-          <ActivityIndicator color={c.textTertiary} accessibilityLabel={en.roleSaving} />
+          <ActivityIndicator color={c.textSecondary} accessibilityLabel={en.roleSaving} />
         ) : (
-          <Text style={{ ...type.button, color: disabled ? c.textTertiary : c.onAction }}>
+          <Text style={{ ...type.button, color: disabled ? c.textSecondary : c.onAction }}>
             {message ? en.roleRetry : en.roleContinue}
           </Text>
         )}
