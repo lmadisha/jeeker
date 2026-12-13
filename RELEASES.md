@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Workers can see the exact job address while their paid booking is active. The address disappears from their booking when the job is completed (#158).
+
 - If you reach the limit for suggested application notes, you can still write your own. Job and applicant lists keep showing explanations when AI usage reaches its limit (#277).
 - On the Apply screen, workers can tap Draft a note to get a short suggested note for the job. It is only a suggestion: you can edit or clear it, and nothing is sent until you tap Send. If the AI is unavailable you get a simple note instead (#124).
 - On the applicants screen, each applicant now shows one short line saying why they are listed where they are, such as how close they are or that they are new to Jeeker. The order never depends on the AI, and the line still appears when the AI is unavailable (#126).
@@ -89,6 +91,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #158 restricts booking address responses, removes potentially sensitive log fields and gives every API 429 a `rate_limited` code and `Retry-After` header. A wrong-PIN lockout reports a retry delay of at least one second.
 
 - #156 covers all registered endpoints with HTTP access tests and enforces role checks on earnings and payment reads.
 - #157 adds a pgTAP catalog check for public-table RLS and per-policy test coverage, plus stronger cross-user and system-role assertions.

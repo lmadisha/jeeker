@@ -86,12 +86,11 @@ const source = (id: string, sums: Partial<EarningsSource['sums']>, extra: Partia
   sums: { hold: 0, release: 0, fee: 0, refund: 0, ...sums }, updatedAt: '2026-12-01T00:00:00.000Z', ...extra,
 });
 
-test('another currency is skipped with only its id logged, and left out of the totals', () => {
+test('another currency is left out of the totals and logged without booking details', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const result = toEarnings([source('usd', { hold: 100 }, { currency: 'USD' }), source('zar', { hold: 1100 })]);
   expect(result).toMatchObject({ paid_cents: 0, held_cents: 1000, bookings: [{ booking_id: 'zar' }] });
-  expect(warn).toHaveBeenCalledTimes(1);
-  expect(String(warn.mock.calls[0]![0])).toContain('usd');
+  expect(warn).toHaveBeenCalledExactlyOnceWith('Earnings skipped a booking in an unsupported currency');
   warn.mockRestore();
 });
 

@@ -83,7 +83,7 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
 
   function showError(failure: unknown) {
     const code = failure instanceof ApiError ? failure.code : 'unknown';
-    setError(code === 'network_error' ? t.offline : errorText(code));
+    setError(code === 'network_error' ? t.offline : errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
   }
 
   async function sendPin(target: string) {
@@ -94,7 +94,7 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
       setPhone(target);
       setWait(PIN_RESEND_WAIT_SECONDS);
     } catch (failure) {
-      const seconds = failure instanceof ApiError && failure.code === 'pin_resend_too_soon'
+      const seconds = failure instanceof ApiError && failure.code === 'rate_limited'
         ? failure.details?.retry_after_seconds
         : undefined;
       if (typeof seconds === 'number' && seconds > 0) {

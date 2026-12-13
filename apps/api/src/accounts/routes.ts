@@ -20,7 +20,7 @@ import {
 
 import { bearerToken } from '../adapters/auth';
 import type { StorageAdapter } from '../adapters/storage';
-import { readJson, sendError, sendJson } from '../http';
+import { readJson, sendError, sendJson, sendRateLimited } from '../http';
 import type { AccountService } from './account.service';
 import type { UserAccount } from './user.repository';
 
@@ -86,19 +86,16 @@ export function createAuthRoutes({ service }: AuthDeps) {
     if (isPin) {
       const tooSoon = await service.requestPin(phone);
       if (tooSoon) {
-        response.setHeader('Retry-After', String(tooSoon.retryAfterSeconds));
-        return sendError(response, 429, 'pin_resend_too_soon', 'Wait before asking for another PIN.', {
-          retry_after_seconds: tooSoon.retryAfterSeconds,
-        });
+        return sendRateLimited(response, tooSoon.retryAfterSeconds, 'Wait before asking for another PIN.');
       }
       return succeed(202);
     }
 
     const session = await service.signIn(phone, body.pin as string);
-    if (session === 'too_many_attempts') {
-      return sendError(response, 429, 'too_many_attempts', 'Too many wrong PINs. Ask for a new PIN.');
-    }
     if (session === 'invalid_pin') return sendError(response, 401, 'invalid_pin', 'That PIN is not right.');
+    if ('retryAfterSeconds' in session) {
+      return sendRateLimited(response, session.retryAfterSeconds, 'Too many wrong PINs. Ask for a new PIN.', 'new_pin_required');
+    }
     succeed(200, { token: session.token });
   };
 }

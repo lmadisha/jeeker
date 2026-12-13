@@ -41,7 +41,8 @@ export default function Pin() {
       signIn(token);
       router.replace('/');
     } catch (e) {
-      setError(errorText((e as { code?: string }).code ?? 'unknown'));
+      const code = (e as { code?: string }).code ?? 'unknown';
+      setError(errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
       setBusy(false);
     }
   }
@@ -55,8 +56,8 @@ export default function Pin() {
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const left = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
-      if (code === 'pin_resend_too_soon' && left) setWait(left);
-      setError(errorText(code));
+      if (code === 'rate_limited' && left) setWait(left);
+      setError(errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
     }
   }
 

@@ -133,7 +133,7 @@ export class PostgresBookingRepository implements BookingRepository {
         review,
         ...(row.payout_status && { payout_status: row.payout_status }),
         ...bookingPrivateDetails(
-          { status: row.status, funded_at }, { ...item.job, area: row.area, address: row.address },
+          { status: row.status, funded_at }, item.role, { ...item.job, area: row.area, address: row.address },
           row.first_name, row.phone,
         ),
         other_party: {

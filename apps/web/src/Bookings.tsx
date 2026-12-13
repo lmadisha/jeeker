@@ -221,6 +221,7 @@ function BookingDetail({ booking, token, onChange }: {
 
   const reviewState = bookingReviewState(booking, Date.now());
   const { job, other_party, contact, currency, role, status } = booking;
+  const address = job.address ?? (status === 'awaiting_payment' && !paymentClosed ? t.addressPending : null);
   const paid = role === 'worker' && booking.payout_status === 'sent';
   const amounts = [[t.price, booking.price_cents]] as [string, number][];
   if (role === 'client') amounts.push([t.fee, booking.fee_cents], [t.total, booking.total_cents]);
@@ -241,7 +242,7 @@ function BookingDetail({ booking, token, onChange }: {
       {role === 'worker' && booking.application_id && <Link href={`/chats/${booking.application_id}`} className="jk-btn" style={{
         ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
       }}>{en.chat.message}</Link>}
-      <Body>{`${t.address}: ${job.address ?? t.addressPending}`}</Body>
+      {address && !(role === 'worker' && status === 'completed') && <Body>{`${t.address}: ${address}`}</Body>}
       {contact ? (
         <div>
           <Body>{contact.first_name ? t.contactName.replace('{name}', contact.first_name) : t.contact}</Body>

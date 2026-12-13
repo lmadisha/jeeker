@@ -8,7 +8,7 @@ import messages from '../../../../packages/i18n/src/en.json';
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import type { PushAdapter } from '../adapters/push';
-import { sendError, sendJson } from '../http';
+import { sendError, sendJson, sendRateLimited } from '../http';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
 import type { DeviceRepository } from './device.repository';
 import { createNotifyUser } from './notify';
@@ -99,10 +99,7 @@ export function createDeviceRoutes(
       if (result.status === 204) response.writeHead(204).end();
       else if (result.status === 200) sendJson(response, 200, { sent: result.sent });
       else {
-        response.setHeader('Retry-After', String(result.seconds));
-        sendError(response, 429, 'too_many_requests', 'Wait before sending another test push.', {
-          retry_after_seconds: result.seconds,
-        });
+        sendRateLimited(response, result.seconds, 'Wait before sending another test push.');
       }
     }, method === 'PUT' ? { requireKey: true } : { requireKey: true, body: tokenToRemove });
   };

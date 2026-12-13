@@ -155,8 +155,9 @@ the job. After confirmation the client can also open S-11. C-07 and S-11 show
 applicant list.** S-11 hides checkout.
 
 S-11 uses `/bookings/[id]` on both platforms. Clients see price, fee and total.
-Workers see the job price. S-11 labels the other person as Client or Worker
-and labels the address, including when it is pending. When the API shares contact
+Workers see the job price. S-11 labels the other person as Client or Worker.
+The address row shows a pending message while payment is open. After completion,
+the client still sees the address and the worker's address row is hidden. When the API shares contact
 details, **Contact** shows the other person's first name and a phone link that opens
 the dialer. Otherwise the screen says contact details appear once the booking is
 paid. The web My bookings link

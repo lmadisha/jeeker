@@ -68,14 +68,16 @@ export interface HireApplication {
 
 export function bookingPrivateDetails(
   booking: Pick<Booking, 'status' | 'funded_at'>,
+  role: BookingRole,
   job: Booking['job'],
   first_name: string | null,
   phone: string | null | undefined,
 ): Pick<Booking, 'job' | 'contact'> {
   const visible = booking.funded_at !== null &&
     BOOKING_PRIVATE_DETAIL_STATUSES.includes(booking.status);
+  const addressVisible = visible && (role === 'client' || booking.status !== 'completed');
   return {
-    job: { ...job, address: visible ? job.address : null },
+    job: { ...job, address: addressVisible ? job.address : null },
     contact: visible && phone ? { first_name, phone } : null,
   };
 }

@@ -445,7 +445,7 @@ test('each browse filter narrows results and the date bounds include only the lo
   }
 });
 
-test('worker detail returns only public job fields and hides ineligible jobs', async () => {
+test('NFR-08 worker detail excludes exact address and coordinates and hides ineligible jobs', async () => {
   const env = setup();
   const saved = await post({ ...valid, area: 'Gardens' }, 'client', env);
   const own = await post(valid, 'both', env);
@@ -458,6 +458,13 @@ test('worker detail returns only public job fields and hides ineligible jobs', a
   const job = result.body.job as Record<string, unknown>;
   expect(job).toMatchObject({ id: saved.body.id, area: 'Gardens', client_rating: null, distance_m: 0 });
   for (const key of ['address', 'location', 'lat', 'lng', 'client_id']) expect(job).not.toHaveProperty(key);
+  const otherWorker = await detail(saved.body.id!, 'both');
+  expect(otherWorker.status).toBe(200);
+  expect(otherWorker.body.job).toEqual(job);
+  const anonymous = await detail(saved.body.id!, '');
+  expect(anonymous.status).toBe(401);
+  expect(anonymous.body).not.toHaveProperty('job');
+  expect(JSON.stringify(anonymous.body)).not.toContain(valid.address);
   expect((await detail(saved.body.id!, 'client', '')).status).toBe(403);
   expect((await detail(saved.body.id!, 'worker', 'lng=18')).body.error.details.field).toBe('lat');
   for (const [id, token] of [[OPEN, 'worker'], ['bad', 'worker'], [own.body.id!, 'both'], [held.body.id!, 'worker'], [past.id, 'worker']] as const) {
@@ -1009,7 +1016,7 @@ test('reject checks ownership, verification, keys, input and pending status', as
   }
 });
 
-test('FR-08 lists a worker’s own applications newest first and removes a withdrawn row from the client view', async () => {
+test('NFR-08 and FR-08 list only the worker’s applications with area-level job information', async () => {
   const { env, job, apply, seedOffering } = await applicationFixture();
   seedOffering();
   const pending = await apply({ note: 'I can help' });

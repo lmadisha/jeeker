@@ -90,7 +90,7 @@ test('sends only to the caller, replays concurrent requests and enforces a per-u
   const cooldown = await call('POST', url);
   expect(cooldown.status).toBe(429);
   expect(cooldown.headers.get('Retry-After')).toBe('60');
-  expect(await cooldown.json()).toMatchObject({ error: { code: 'too_many_requests' } });
+  expect(await cooldown.json()).toMatchObject({ error: { code: 'rate_limited' } });
   expect(await (await call('POST', url, 'bob')).json()).toEqual({ sent: 1 });
   advance();
   expect(await (await call('POST', url)).json()).toEqual({ sent: 1 });

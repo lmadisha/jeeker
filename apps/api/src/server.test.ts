@@ -101,7 +101,10 @@ webhookTest(
         expect(await response.text()).toBe('');
       }
       expect(alarm).toHaveBeenCalledTimes(2);
-      expect(JSON.stringify(alarm.mock.calls)).not.toContain(reference);
+      expect(alarm.mock.calls).toEqual([
+        ['Payment webhook alarm', 'ignored_unknown_booking'],
+        ['Payment webhook alarm', 'ignored_unknown_booking'],
+      ]);
     } finally {
       alarm.mockRestore();
     }

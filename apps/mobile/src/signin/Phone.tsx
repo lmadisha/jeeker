@@ -45,11 +45,11 @@ export default function Phone() {
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const wait = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
-      if (code === 'pin_resend_too_soon' && wait) {
+      if (code === 'rate_limited' && wait) {
         // A PIN was sent a moment ago: go on to the PIN screen and count down the rest.
         startPin(phone, wait);
         router.push('/pin');
-      } else setError(errorText(code));
+      } else setError(errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
     } finally {
       setBusy(false);
     }

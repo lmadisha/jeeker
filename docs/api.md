@@ -46,8 +46,8 @@ Two endpoints sign a user in with a phone number and a one-time PIN (FR-01, S-02
 
 - **No `can()` check.** There is no user or record yet, and the matrix has no sign-in permission (a visitor at level 0 holds none). Input checks stand in: the phone must be E.164 (`+`, then 8 to 15 digits) and the PIN must be 6 digits, else `422 validation_failed`.
 - **Retries.** Both accept `Idempotency-Key`. The same key and body returns the first response again with `Idempotency-Replayed: true`, so a retried tap does not send a second PIN or mint a second token. The same key with a different body is `409 idempotency_conflict`.
-- **Resend wait.** A second `POST /v1/auth/pin` for the same number inside `PIN_RESEND_WAIT_SECONDS` (`packages/shared`) returns `429 pin_resend_too_soon` with `details.retry_after_seconds` and a `Retry-After` header.
-- **Wrong PIN** is `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` (`packages/shared`) wrong PINs the pending PIN is dead: every verify, even with the right PIN, returns `429 too_many_attempts` until a new PIN is requested (which still waits out the resend wait). Responses and logs never contain the phone, PIN or token.
+- **Resend wait.** A second `POST /v1/auth/pin` for the same number inside `PIN_RESEND_WAIT_SECONDS` (`packages/shared`) returns `429 rate_limited` with `details.retry_after_seconds` and a `Retry-After` header.
+- **Wrong PIN** is `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` (`packages/shared`) wrong PINs, every verify returns `429 rate_limited` with `details.reason` set to `new_pin_required` until a new PIN is requested. `Retry-After` and `details.retry_after_seconds` report the remaining resend wait with a one-second minimum. A new PIN can be requested as soon as the resend wait expires. Error responses and logs omit the phone, PIN and session token.
 - **No adapter** (production until a provider is chosen) returns `503 sign_in_unavailable` from both.
 - The returned token goes in `Authorization: Bearer` on every other call. The app then calls `GET /v1/me`.
 
@@ -536,10 +536,12 @@ remain visible to the client and are omitted from worker booking reads and lists
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
 | `contact` | The other party's `{ first_name, phone }`, with a nullable first name, or null. |
 
-The API shares the address and contact details when `funded_at` is set and
-the booking status is `funded`, `marked_done`, `completed` or `disputed`.
-Otherwise both fields are null. Row-level security still applies to each field's
-source row. Profiles, applicants, jobs and booking lists omit phone numbers.
+When `funded_at` is set, the client and hired worker can read the address in
+`funded`, `marked_done` or `disputed` bookings. For a `completed` booking, only
+the client can still read the address. Other booking statuses return a null
+address. Contact details are available to both parties when `funded_at` is set
+and the status is `funded`, `marked_done`, `completed` or `disputed`. Row-level
+security still applies to each field's source row. Profiles, applicants, jobs and booking lists omit phone numbers.
 If the job is hidden by row-level security, `title` and `area` are null and `starts_at` is the
 original start recorded on the booking. `starts_at` is an ISO timestamp.
 `funded_at`, `expires_at`, `marked_done_at` and `auto_release_at` are ISO
@@ -1160,7 +1162,7 @@ All three mutations require a bearer session and an `Idempotency-Key`. A retry w
 
 - `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction.
 - `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
-- `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds in the same API instance returns `429 too_many_requests` with `Retry-After` and `details.retry_after_seconds`.
+- `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds in the same API instance returns `429 rate_limited` with `Retry-After` and `details.retry_after_seconds`.
 
 Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 account_suspended` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
 
@@ -1297,13 +1299,11 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `payment_window_closed`        | 409      | The unpaid booking reached its payment deadline |
 | `idempotency_conflict`         | 409      | The same retry key was sent with a different request                                                                               |
 | `invalid_pin`                  | 401      | The one-time PIN is wrong or expired                                                                                               |
-| `pin_resend_too_soon`          | 429      | A PIN was sent to this number a moment ago. `details.retry_after_seconds` says how long to wait                                    |
-| `too_many_attempts`            | 429      | Too many wrong PINs for this number. Request a new PIN                                                                             |
 | `sign_in_unavailable`          | 503      | No sign-in provider is wired in this environment                                                                                   |
 | `jobs_unavailable`             | 503      | No job store is wired in this environment                                                                                          |
 | `bookings_unavailable`         | 503      | No booking store or payment provider is wired in this environment                                                                  |
 | `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or the webhook is missing its provider or system database (503)                                    |
-| `rate_limited`                 | 429      | Too many requests. `Retry-After` gives the wait in seconds when supplied                                                                             |
+| `rate_limited`                 | 429      | Too many requests. `Retry-After` and `details.retry_after_seconds` give the delay in whole seconds                                                                             |
 | permission_denied              | 403      | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 
 Every refused `can()` goes through `sendDenied` in `apps/api/src/http.ts`. It answers `id_not_verified` when `denialReason` in `packages/shared` finds the user would pass at level 2, and `permission_denied` otherwise. A level-1 user opening a chat thread gets `id_not_verified` too, not `not_found`.

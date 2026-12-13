@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-13 — Booking address privacy (#158)
+
+Completed bookings previously retained the exact job address for workers. Workers
+can now read it only while their funded booking is active, including a dispute.
+Clients retain access to their own job details. This limits how long the app
+shares the address and adds no infrastructure. Free-text location exposure
+remains open in the [security review](security-review.md).
+
 ## 2026-12-13 — AI request limits (#277)
 
 Repeated requests could trigger fresh AI calls each time. Per-user allowances

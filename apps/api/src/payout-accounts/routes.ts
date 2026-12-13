@@ -84,14 +84,10 @@ export function createPayoutAccountRoute(
               idempotencyKey: `payout-account:${me.id}:${key}`,
               details: input,
             }));
-          } catch (error) {
-            // The message can quote the details: log a fixed string and the class name only.
+          } catch {
             // ponytail: every provider error is a 502. A rejected account (bad details) needs a typed
             // error that maps to 422 when a real adapter lands (docs/decisions.md, 2026-12-12).
-            console.error(
-              'Payout account registration failed',
-              (error as Error)?.constructor?.name,
-            );
+            console.error('Payout account registration failed');
             return 'provider_unavailable';
           }
           const { updatedAt } = await payoutAccounts.save(me.id, token);

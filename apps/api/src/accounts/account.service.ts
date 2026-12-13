@@ -24,9 +24,13 @@ export class AccountService {
     return Boolean(this.users && this.auth);
   }
 
+  private resendWaitSeconds(phone: string): number {
+    return Math.max(0, Math.ceil(((this.nextPinAt.get(phone) ?? 0) - this.now()) / 1000));
+  }
+
   async requestPin(phone: string): Promise<{ retryAfterSeconds: number } | null> {
-    const wait = (this.nextPinAt.get(phone) ?? 0) - this.now();
-    if (wait > 0) return { retryAfterSeconds: Math.ceil(wait / 1000) };
+    const retryAfterSeconds = this.resendWaitSeconds(phone);
+    if (retryAfterSeconds > 0) return { retryAfterSeconds };
     await this.auth!.requestPin(phone);
     this.wrongPins.delete(phone);
     this.nextPinAt.set(phone, this.now() + PIN_RESEND_WAIT_SECONDS * 1000);
@@ -34,8 +38,10 @@ export class AccountService {
   }
 
   /** A session token, or why not. Creates the account on the first successful sign-in. */
-  async signIn(phone: string, pin: string): Promise<{ token: string } | 'too_many_attempts' | 'invalid_pin'> {
-    if ((this.wrongPins.get(phone) ?? 0) >= MAX_PIN_ATTEMPTS) return 'too_many_attempts';
+  async signIn(phone: string, pin: string): Promise<{ token: string } | { retryAfterSeconds: number } | 'invalid_pin'> {
+    if ((this.wrongPins.get(phone) ?? 0) >= MAX_PIN_ATTEMPTS) {
+      return { retryAfterSeconds: Math.max(1, this.resendWaitSeconds(phone)) };
+    }
     const session = await this.auth!.verifyPin(phone, pin);
     if (!session) {
       this.wrongPins.set(phone, (this.wrongPins.get(phone) ?? 0) + 1);
