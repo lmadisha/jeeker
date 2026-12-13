@@ -73,10 +73,10 @@ test('createSession returns the token', async () => {
 });
 
 test('sign-in calls throw the API error with its details', async () => {
-  const { fetch } = recorder(429, { error: { code: 'pin_resend_too_soon', message: 'x', details: { retry_after_seconds: 12 } } });
+  const { fetch } = recorder(429, { error: { code: 'rate_limited', message: 'x', details: { retry_after_seconds: 12 } } });
   await expect(requestPin({ baseUrl: 'http://api', fetch }, '+27821234567')).rejects.toMatchObject({
     status: 429,
-    code: 'pin_resend_too_soon',
+    code: 'rate_limited',
     details: { retry_after_seconds: 12 },
   });
 });

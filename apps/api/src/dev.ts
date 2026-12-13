@@ -298,4 +298,4 @@ if (payouts && process.env.SYSTEM_DATABASE_URL) {
 if (refunds && process.env.SYSTEM_DATABASE_URL) {
   server.once('close', refunds.start());
 }
-console.log(`Dev API on :${port} with fake sign-in and checkout. PIN: ${pin}`);
+console.log(`Dev API on :${port} with fake sign-in and checkout`);

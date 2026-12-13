@@ -73,7 +73,7 @@ import { createOfferingRoutes } from './offerings/routes';
 import type { ReportRepository } from './reports/report.repository';
 import { createReportRoutes } from './reports/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
-import { fundFromPaymentEvent, isBookingReference } from './payments/funding.service';
+import { fundFromPaymentEvent, isBookingReference as isUuid } from './payments/funding.service';
 import type { ReconciliationRepository } from './reconciliation/reconciliation.repository';
 import { createLatestReconciliationRoute, createReconcileTask } from './reconciliation/routes';
 
@@ -139,10 +139,9 @@ function createPaymentWebhook(
     const { event } = result;
     const outcome = await fundFromPaymentEvent(funding.systemDb, funding.ledger, event, onNotice);
     if (outcome !== 'funded' && outcome !== 'replayed' && outcome !== 'ignored_charge_failed') {
-      // Provider fields can contain arbitrary text, including URLs. Log only identifier-shaped values.
       console.error('Payment webhook alarm', outcome, {
-        bookingId: isBookingReference(event.reference) ? event.reference : undefined,
-        eventId: /^[a-z0-9_.-]{1,255}$/i.test(event.id) ? event.id : undefined,
+        eventId: isUuid(event.id) ? event.id : undefined,
+        bookingId: isUuid(event.reference) ? event.reference : undefined,
       });
     }
     response.writeHead(200).end();

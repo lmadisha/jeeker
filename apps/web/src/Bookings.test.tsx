@@ -123,6 +123,27 @@ test('S-11 shows a funded worker the address and job price', async () => {
   });
 });
 
+test.each(['completed', 'refunded'] as const)('S-11 hides the address row for a worker with a %s booking', async (status) => {
+  vi.mocked(getBooking).mockResolvedValue({
+    ...booking, role: 'worker', status, funded_at: '2026-12-09T10:00:00Z',
+    fee_cents: undefined, total_cents: undefined,
+  });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.textContent).toContain(en.bookings.statuses[status]);
+    expect(container.textContent).not.toContain(`${en.bookings.address}:`);
+  });
+});
+
+test('S-11 still shows the address to the client after completion', async () => {
+  vi.mocked(getBooking).mockResolvedValue({
+    ...booking, status: 'completed', funded_at: '2026-12-09T10:00:00Z',
+    job: { ...booking.job, address: '12 Test Street' },
+  });
+  await render(<BookingDetailPage />, (container) => {
+    expect(container.textContent).toContain('Address: 12 Test Street');
+  });
+});
+
 test('S-11 shows offline feedback and retries the read', async () => {
   vi.mocked(getBooking)
     .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
@@ -287,6 +308,7 @@ test('S-11 counts down to expiry and hides checkout at the deadline', async () =
       expect(container.textContent).toContain('Payment window ended. You can hire again from the applicant list.');
       expect(container.textContent).toContain('Cancelled');
       expect(container.textContent).not.toContain(en.bookings.continuePayment);
+      expect(container.textContent).not.toContain(`${en.bookings.address}:`);
     });
   } finally {
     vi.useRealTimers();

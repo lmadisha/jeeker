@@ -36,7 +36,7 @@ export default function Account() {
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 'unknown';
       if (code !== 'network_error') key.current = undefined;
-      if (error instanceof ApiError && code === 'too_many_requests') {
+      if (error instanceof ApiError && code === 'rate_limited') {
         const seconds = error.details?.retry_after_seconds ?? PUSH_TEST_COOLDOWN_SECONDS;
         setProblem(en.push.cooldown.replace('{seconds}', String(seconds)));
       } else {

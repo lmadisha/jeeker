@@ -14,6 +14,19 @@ export function sendError(
   response.end(JSON.stringify({ error: { code, message, ...(details && { details }) } }));
 }
 
+export function sendRateLimited(
+  response: ServerResponse,
+  seconds: number,
+  message: string,
+  reason?: 'new_pin_required',
+) {
+  response.setHeader('Retry-After', String(seconds));
+  sendError(response, 429, 'rate_limited', message, {
+    retry_after_seconds: seconds,
+    ...(reason && { reason }),
+  });
+}
+
 /** The one place a refused can() becomes a 403: `id_not_verified` when ID verification is what is missing. */
 export function sendDenied(
   response: ServerResponse,

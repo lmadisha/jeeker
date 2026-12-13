@@ -148,3 +148,5 @@ These are produced by a command. Do not edit them by hand.
 | `database/schema/schema.sql`                  | `dbmate up`, after every migration                                                                   |
 | `packages/shared/src/types/database.types.ts` | `pnpm gen:types`, after any schema change. Track the generated row types for API and CI typechecking |
 | `pnpm-lock.yaml`                              | `pnpm install`                                                                                       |
+
+The [Sprint 11 security review](security-review.md) records API privacy and rate-limit findings.

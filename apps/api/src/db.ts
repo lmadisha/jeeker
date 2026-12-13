@@ -41,9 +41,7 @@ export function sanitize(error: unknown): unknown {
 function createTransactionPool(connectionString: string) {
   const pool = new Pool({ connectionString });
   // An idle client dropping must not crash the process or log connection details.
-  pool.on('error', (error) =>
-    console.error('Database pool error', (error as { code?: string }).code ?? 'unknown'),
-  );
+  pool.on('error', () => console.error('Database pool error'));
 
   async function run<T>(userId: string, system: 'on' | 'off', fn: (tx: Tx) => Promise<T>) {
     const client = await pool.connect();

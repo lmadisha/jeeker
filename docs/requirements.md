@@ -108,7 +108,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 | NFR-05 | Access control | A user reads only their own applications, chats and payments. The rule is enforced in the database, not only in the app |
 | NFR-06 | Money | Every money movement is recorded in a ledger and is safe to retry. Escrow status changes only on a verified message from the payment provider |
 | NFR-07 | Privacy | Personal information is handled under POPIA: collect the minimum, get consent, delete on request, and keep ID documents in private storage |
-| NFR-08 | Safety | The exact job address is shown only to the hired worker. Every report, dispute and admin action leaves an audit trail |
+| NFR-08 | Safety | The exact job address is shown only to the job’s client and to the hired worker during a funded, active booking. Every report, dispute and admin action leaves an audit trail |
 | NFR-09 | Recovery | Daily database backups, with a restore tested before launch |
 | NFR-10 | Language | English first, with all text kept in language files so other South African languages can be added |
 | NFR-11 | Monitoring | Crashes and failed payment messages raise an alert to the team |

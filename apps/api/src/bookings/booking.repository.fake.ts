@@ -87,7 +87,7 @@ export class InMemoryBookingRepository implements BookingRepository {
           window_ends_at: record.row.reviewWindowEndsAt ?? null,
         },
         ...bookingReadAmounts(role, fee_cents, total_cents),
-        ...bookingPrivateDetails(booking, job, first_name, phone),
+        ...bookingPrivateDetails(booking, role, job, first_name, phone),
         other_party: { id: role === 'client' ? workerId : clientId, first_name },
       },
     };

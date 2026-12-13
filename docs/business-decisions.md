@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-13 — Booking address privacy (#158)
+
+Completed bookings previously retained the exact job address for workers. Workers
+can now read it only while their funded booking is active, including a dispute.
+Clients retain access to their own job details. This limits how long the app
+shares the address and adds no infrastructure. Free-text location exposure
+remains open in the [security review](security-review.md).
+
 ## 2026-12-13 — Offline feedback (#153)
 
 Jeeker uses connection events in the browser and API fetch failures to show offline feedback. The mobile app uses the existing API client to detect failures, which keeps this work free of new native dependencies. Last-loaded content and queued writes are tracked in #149 and #148.

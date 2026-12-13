@@ -5,7 +5,7 @@ import { can, PROFILE_PHOTO_READ_TTL_SECONDS, type JobApplicant, type Permission
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import type { StorageAdapter } from '../adapters/storage';
-import { readJson, sendDenied, sendError, sendJson } from '../http';
+import { readJson, sendDenied, sendError, sendJson, sendRateLimited } from '../http';
 import { rankApplicants } from '../matching/score';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
 import {
@@ -251,8 +251,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     response.setHeader('Cache-Control', 'no-store');
     if (typeof result === 'object' && 'kind' in result) {
       if (result.kind === 'rate_limited') {
-        response.setHeader('Retry-After', String(result.retryAfterSeconds));
-        return sendError(response, 429, 'rate_limited', 'Too many draft requests.');
+        return sendRateLimited(response, result.retryAfterSeconds, 'Too many draft requests.');
       }
       return sendError(response, 409, 'requirement_missing', conflictMessages.requirement_missing, { requirements: result.names });
     }

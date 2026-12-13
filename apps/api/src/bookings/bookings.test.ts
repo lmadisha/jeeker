@@ -537,7 +537,7 @@ test.each([
   ['marked_done', true, true],
   ['completed', true, true],
   ['disputed', true, true],
-] as const)('FR-21 booking detail for %s with funded timestamp %s', async (status, funded, showDetails) => {
+] as const)('NFR-08 and FR-21 booking address and contact for %s with funded timestamp %s', async (status, funded, showDetails) => {
   const { bookings, getBooking, hire } = setup();
   const hired = await hire();
   expect(JSON.stringify(hired.body)).not.toContain(application.workerPhone);
@@ -553,11 +553,26 @@ test.each([
     expect(result.status).toBe(200);
     expect(result.body.booking).toMatchObject({
       status,
-      job: { address: showDetails ? application.job.address : null },
+      job: { address: showDetails && (token === 'client' || status !== 'completed') ? application.job.address : null },
       contact: showDetails ? { first_name, phone } : null,
     });
     expect(JSON.stringify(result.body)).not.toContain(ownPhone);
     if (!showDetails) expect(JSON.stringify(result.body)).not.toContain(phone);
+  }
+});
+
+test('NFR-08 denies the funded address to a non-hired applicant, another worker and an anonymous caller', async () => {
+  const { bookings, getBooking, hire } = setup();
+  const { body: { booking: { id } } } = await hire();
+  const row = bookings.bookings.get(id)!;
+  row.booking.status = 'funded';
+  row.booking.funded_at = '2026-12-09T12:30:00.000Z';
+
+  for (const [token, status] of [['stranger', 404], ['trainee', 404], [undefined, 401]] as const) {
+    const result = await getBooking(id, token);
+    expect(result.status).toBe(status);
+    expect(result.body).not.toHaveProperty('booking');
+    expect(JSON.stringify(result.body)).not.toContain(application.job.address);
   }
 });
 
@@ -1169,9 +1184,7 @@ test('booking detail stays readable when photo signing is unavailable', async ()
     const result = await fixture.getBooking(fixture.id, 'dual');
     expect(result.status).toBe(200);
     expect(result.body.booking.proof_photos).toEqual([]);
-    expect(warning).toHaveBeenCalledExactlyOnceWith(
-      'Booking proof URL signing failed', fixture.id, 'EACCES',
-    );
+    expect(warning).toHaveBeenCalledExactlyOnceWith('Booking proof URL signing failed');
   } finally {
     warning.mockRestore();
   }

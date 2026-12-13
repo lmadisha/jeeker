@@ -86,11 +86,12 @@ const webhookTest = test.extend<{
 });
 
 webhookTest(
-  'acknowledges the original signed bytes for an unknown booking, including a provider retry',
+  'acknowledges the original signed bytes and omits a malformed booking reference from retry alarms',
   async ({ paymentProvider, start }) => {
     const url = await start({ paymentProvider, systemDb: unusedSystemDb });
+    const eventId = randomUUID();
     const reference = 'https://example.test/unexpected-reference';
-    const body = signedBody.replace('booking-1', reference);
+    const body = signedBody.replace('event-1', eventId).replace('booking-1', reference);
     const headers = paymentProvider.signMessage(Buffer.from(body));
     const alarm = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -101,7 +102,10 @@ webhookTest(
         expect(await response.text()).toBe('');
       }
       expect(alarm).toHaveBeenCalledTimes(2);
-      expect(JSON.stringify(alarm.mock.calls)).not.toContain(reference);
+      expect(alarm.mock.calls).toEqual([
+        ['Payment webhook alarm', 'ignored_unknown_booking', { eventId, bookingId: undefined }],
+        ['Payment webhook alarm', 'ignored_unknown_booking', { eventId, bookingId: undefined }],
+      ]);
     } finally {
       alarm.mockRestore();
     }
@@ -214,8 +218,10 @@ for (const [name, bookingStatus, overrides] of [
       expect(response.status).toBe(200);
       expect(await response.text()).toBe('');
       expect(query).toHaveBeenCalledTimes(failed ? 0 : 1);
-      if (!failed)
+      if (!failed) {
         expect(query).toHaveBeenCalledWith(expect.stringMatching(/for update/i), [bookingId]);
+        expect(alarm.mock.calls[0]?.[2]).toEqual({ eventId: undefined, bookingId });
+      }
       expect(append).not.toHaveBeenCalled();
       expect(alarm).toHaveBeenCalledTimes(failed ? 0 : 1);
     } finally {

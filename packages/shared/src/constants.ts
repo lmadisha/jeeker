@@ -84,7 +84,7 @@ export const DISPUTE_REASON_MIN_CHARS = 10;
 export const DISPUTE_REASON_MAX_CHARS = 1000;
 export const DISPUTE_PHOTO_MAX_COUNT = 5;
 
-/** Booking statuses that share contact and address when a funding timestamp exists. */
+/** Booking statuses that share contact when a funding timestamp exists. */
 export const BOOKING_PRIVATE_DETAIL_STATUSES: readonly BookingStatus[] = ['funded', 'marked_done', 'completed', 'disputed'];
 
 export const PAYMENT_WAIT = { pollMs: 3000, timeoutMs: 300000 } as const;

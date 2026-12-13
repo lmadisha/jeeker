@@ -18,7 +18,7 @@ export function toEarnings(sources: EarningsSource[]): EarningsResponse {
   const bookings: EarningsBooking[] = sources.flatMap((source): EarningsBooking[] => {
     // One currency exists today. Another is left out of the totals, never summed into rands.
     if (source.currency !== JOB_CURRENCY) {
-      console.warn(`Earnings skipped a booking in an unsupported currency: ${source.bookingId}`);
+      console.warn('Earnings skipped a booking in an unsupported currency');
       return [];
     }
     const { hold, release, fee, refund } = source.sums;

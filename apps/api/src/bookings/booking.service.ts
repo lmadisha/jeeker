@@ -81,11 +81,8 @@ export class BookingService {
     try {
       const proof_photos = await Promise.all(photos.map((photo) => this.signPhoto(photo)));
       return { ...booking, proof_photos };
-    } catch (error) {
-      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
-      const safeCode = String(typeof code === 'number' || typeof code === 'string' ? code : '');
-      console.warn('Booking proof URL signing failed', booking.id,
-        /^[A-Z0-9_]{1,32}$/.test(safeCode) ? safeCode : 'unknown');
+    } catch {
+      console.warn('Booking proof URL signing failed');
       return { ...booking, proof_photos: [] };
     }
   }

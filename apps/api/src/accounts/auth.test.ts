@@ -104,13 +104,13 @@ test('error paths and the server never echo or log phone, PIN or token', async (
   vi.restoreAllMocks();
 });
 
-test('429 pin_resend_too_soon with retry_after_seconds, then allowed after the wait', async () => {
+test('429 rate_limited with retry_after_seconds, then allowed after the wait', async () => {
   const { requestPin } = await start();
   expect((await requestPin(phone)).status).toBe(202);
   clock += 10_000;
   const early = await requestPin(phone);
   expect(early.status).toBe(429);
-  expect(early.body.error.code).toBe('pin_resend_too_soon');
+  expect(early.body.error.code).toBe('rate_limited');
   expect(early.body.error.details.retry_after_seconds).toBe(PIN_RESEND_WAIT_SECONDS - 10);
   expect(early.headers.get('retry-after')).toBe(String(PIN_RESEND_WAIT_SECONDS - 10));
   // another number is not blocked
@@ -170,16 +170,27 @@ test('CORS: allows the configured web origin only', async () => {
   expect(pre.headers.get('access-control-allow-headers')).toContain('Idempotency-Key');
 });
 
-test('429 too_many_attempts after the cap, even for the right PIN, until a new PIN is requested', async () => {
+test('429 rate_limited after the cap, even for the right PIN, until a new PIN is requested', async () => {
   const { requestPin, verify } = await start();
   await requestPin(phone);
   for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) expect((await verify(phone, '111111')).status).toBe(401);
   const locked = await verify(phone, PIN);
   expect(locked.status).toBe(429);
-  expect(locked.body.error.code).toBe('too_many_attempts');
+  expect(locked.body.error).toMatchObject({
+    code: 'rate_limited',
+    details: { reason: 'new_pin_required', retry_after_seconds: PIN_RESEND_WAIT_SECONDS },
+  });
+  expect(locked.headers.get('Retry-After')).toBe(String(PIN_RESEND_WAIT_SECONDS));
   // a new PIN still waits out the resend wait
   expect((await requestPin(phone)).status).toBe(429);
   clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const readyToResend = await verify(phone, PIN);
+  expect(readyToResend.status).toBe(429);
+  expect(readyToResend.body.error).toMatchObject({
+    code: 'rate_limited',
+    details: { reason: 'new_pin_required', retry_after_seconds: 1 },
+  });
+  expect(readyToResend.headers.get('Retry-After')).toBe('1');
   expect((await requestPin(phone)).status).toBe(202);
   expect((await verify(phone, PIN)).status).toBe(200);
 });
