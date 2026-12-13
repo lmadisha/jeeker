@@ -19,9 +19,11 @@ select isnt_empty(
 );
 set local app.system = 'off';
 select set_config('app.user_id', md5('stranger')::uuid::text, true);
-select is_empty(
-  $$ select 1 from applications where id = md5('open-job-application')::uuid $$,
-  'a stranger cannot see an application'
+select results_eq(
+  $$ select id from applications
+     where id in (md5('open-job-application')::uuid, md5('other-job-application')::uuid) $$,
+  $$ values (md5('other-job-application')::uuid) $$,
+  'a client sees only the application to their own job'
 );
 
 -- INSERT

@@ -470,6 +470,16 @@ pg_cron job `close-review-windows`.
 
 ## Access rules
 
+`database/tests/rls_coverage.test.sql` runs with `pnpm test:db`. It checks
+every table in `public` and matches the policy catalog to a list of table
+and policy pairs grouped by their behavioural test suite. For a new table,
+enable RLS in its migration, add each policy to the inventory, and exercise
+it under the relevant runtime role in an `*_access.test.sql` suite. Use a
+permitted action that returns a row or changes state so a no-op cannot pass.
+Document any non-sensitive reference or bookkeeping table that needs an
+exception in the test itself. Tables with RLS and no policies need an
+explicit deny-all entry, as with `money_config`.
+
 Signed-in actors can read visible reviews, and authors can read their own
 hidden review. `jeeker_app` writes reviews through `submit_review`. The function
 locks the booking, checks the party and deadline, and publishes both rows
