@@ -6,13 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
-<<<<<<< HEAD
 - #158 restores opaque event and booking UUIDs in payment webhook alarms in `apps/api/src/server.ts` so operators can trace them. See `docs/security-review.md`.
 
 - #158 restricts worker access to exact addresses in booking detail, hides the completed worker's address row in `apps/*/src/Bookings.tsx`, standardises 429 responses and removes sensitive log fields in `apps/api/src`. See `docs/security-review.md`.
-=======
 - #153 adds shared screen states in web and mobile `src/components/ScreenState.tsx` and admin `src/ScreenState.tsx`, API reachability in `packages/api-client/src/request-state.ts`, and screen coverage in `docs/five-states-audit.md`.
->>>>>>> origin/develop
 
 - #152 audits loading, empty, offline, error and eligibility states across all 52 screens in `docs/five-states-audit.md` and links the audit from `docs/README.md`.
 
