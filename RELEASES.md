@@ -94,6 +94,7 @@ The running developer log is `CHANGELOG.md`.
 
 - Shared loading, empty, offline, error and eligibility components now cover the audited web, mobile and admin routes, with common request-state classification in the API client (#153).
 
+- #156 covers all registered endpoints with HTTP access tests and enforces role checks on earnings and payment reads.
 - #157 adds a pgTAP catalog check for public-table RLS and per-policy test coverage, plus stronger cross-user and system-role assertions.
 
 - #277 caps eligible drafts at 10 and AI list explanations at 60 calls per user per fixed hour on each API instance. Excess drafts return `429 rate_limited` with `Retry-After`. Lists return rules reasons after the allowance runs out.

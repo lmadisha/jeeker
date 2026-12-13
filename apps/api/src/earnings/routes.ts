@@ -18,7 +18,7 @@ export function createEarningsRoute(accounts: AccountService, earnings?: Earning
     }
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
-    if (!can(me, 'bookings.view', { ownerId: me.id }, 'read')) {
+    if (!can(me, 'bookings.view', { ownerId: me.id }, 'read') || !me.types.includes('worker')) {
       return sendDenied(response, me, 'Your account may not do this.', { permission: 'bookings.view', level_required: 2 });
     }
     if (!earnings) return sendError(response, 503, 'earnings_unavailable', 'Earnings are unavailable.');

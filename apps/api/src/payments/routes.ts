@@ -24,6 +24,12 @@ export function createPaymentRoutes(accounts: AccountService, payments?: Payment
       response.setHeader('Allow', 'GET');
       return sendError(response, 405, 'method_not_allowed', 'Use GET for this endpoint.');
     }
+    if (!me.types.includes('client')) {
+      return sendDenied(response, me, 'Your account may not do this.', {
+        permission: 'bookings.view',
+        level_required: 2,
+      });
+    }
     if (!payments) return sendError(response, 503, 'payments_unavailable', 'Payments are unavailable.');
     if (rawId === undefined) {
       return sendJson(response, 200, { payments: await payments.list(me.id) } satisfies PaymentsResponse);

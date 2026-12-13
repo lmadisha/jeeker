@@ -297,6 +297,12 @@ export function createBookingRoutes({
   async function cancellationQuote(request: IncomingMessage, response: ServerResponse, id: string) {
     const me = await signedIn(request, response, { service: accounts });
     if (!me) return;
+    if (!can(me, 'bookings.cancel', { partyIds: [me.id] }, 'read')) {
+      return sendDenied(response, me, 'Your account may not do this.', {
+        permission: 'bookings.cancel',
+        level_required: 2,
+      });
+    }
     if (!isJobId(id)) return missingBooking(response);
     const pending = bookings.findCancellation(me.id, id.toLowerCase());
     if (!pending) return unavailable(response);

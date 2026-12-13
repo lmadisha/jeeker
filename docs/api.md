@@ -687,6 +687,8 @@ until the unpaid-expiry sweep cancels it.
 
 Errors: `401 unauthenticated`, `403 permission_denied`, `405 method_not_allowed`, `500 internal_error`, `503 earnings_unavailable` when the store is unconfigured.
 
+A `403` includes `error.details.permission` (`bookings.view`) and `error.details.level_required` (`2`), including when the caller lacks the worker type.
+
 ### Payments and receipts (FR-14, C-10)
 
 `GET /v1/me/payments` returns `200 { payments: [...] }`, newest first, for the bookings where
@@ -700,9 +702,10 @@ first eight hex characters of the ledger id, upper case), `kind`, `date`, `jobTi
 It never carries a provider id or card detail. A malformed id, an unknown id, a worker's entry and
 another client's entry all return `404 not_found`.
 
-Both check `bookings.view` (level 2, own record), read the ledger under `jeeker_app` as the caller
+Both require the client type and check `bookings.view` (level 2, own record), read the ledger under `jeeker_app` as the caller
 and send `Cache-Control: no-store`. Statuses: 401 `unauthenticated`, 403 `permission_denied`,
 404 `not_found`, 405 `method_not_allowed`, 503 `payments_unavailable` when the store is unconfigured.
+A `403` includes `error.details.permission` (`bookings.view`) and `error.details.level_required` (`2`), including when the caller lacks the client type.
 
 ### Cancellation quote
 
@@ -1172,10 +1175,13 @@ Events write the notification in their own transaction. After commit, the API aw
 
 ## Access by endpoint
 
-Every endpoint needs exactly one permission. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller.
+User endpoints check the permission shown below. The Permissions tab says which type and level holds it, and "own" there means the API also checks that the record belongs to the caller. Health and sign-in are public. The scheduler and payment webhook authenticate separately.
 
 | Endpoint                                     | User type                                                            | Minimum level    | Permission                                                                                                                            |
 | -------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health` | Public | None | None |
+| `POST /v1/auth/pin` | Public | None | None |
+| `POST /v1/auth/session` | Public | None | None |
 | `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
 | `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
@@ -1190,6 +1196,8 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `PUT /v1/me/certificates/{requirementId}` | Worker | 1 Registered | `certificates.submit` on the caller's own certificate |
 | `POST /v1/jobs`                              | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `GET /v1/jobs`                               | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
+| `GET /v1/jobs/open` | Worker | 1 Registered | `jobs.browse` |
+| `GET /v1/jobs/open/{id}` | Worker | 1 Registered | `jobs.browse` |
 | `GET /v1/jobs/{id}`                          | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `PATCH /v1/jobs/{id}`                        | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
 | `POST /v1/jobs/{id}/cancel`                  | Client                                                               | 2 Verified       | `jobs.post`                                                                                                                           |
@@ -1204,10 +1212,11 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/bookings/{id}/checkout`           | Client | 2 Verified | `bookings.hire` and booking ownership |
 | `GET /v1/bookings`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/me/earnings` | Worker | 2 Verified | `bookings.view` (own records) |
+| `GET /v1/me/payments` | Client | 2 Verified | `bookings.view` on the caller’s own payments |
+| `GET /v1/me/payments/{id}/receipt` | Client | 2 Verified | `bookings.view` on the caller’s own receipt |
 | `GET /v1/bookings/{id}`                      | Client or worker                                                     | 2 Verified       | `bookings.view`                                                                                                                       |
 | `GET /v1/bookings/{id}/cancellation-quote`   | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
 | `POST /v1/bookings/{id}/cancel` | Client or worker | 2 Verified | `bookings.cancel` on the caller's own booking |
-| `POST /v1/bookings/{id}/cancel`              | Client or worker                                                     | 2 Verified       | `bookings.cancel`                                                                                                                     |
 | `POST /v1/bookings/{id}/proof-photos`        | Worker | 2 Verified | `bookings.mark_done` and booking worker assignment |
 | `POST /v1/bookings/{id}/mark-done`           | Worker                                                               | 2 Verified       | `bookings.mark_done`                                                                                                                  |
 | `POST /v1/bookings/{id}/confirm`             | Client                                                               | 2 Verified       | `bookings.confirm`                                                                                                                    |
@@ -1229,6 +1238,10 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
 | `PATCH /v1/me`                               | Client or worker. A user with no type yet may save their details     | 1 Registered     | `account.manage`                                                                                                                      |
 | `PUT /v1/me/photo`                           | Client or worker. A user with no type yet may upload their photo     | 1 Registered     | `account.manage` on the caller's own account                                                                                          |
+| `GET /v1/me/id-document` | Client or worker | 1 Registered | `account.verify_id` on the caller’s own submission |
+| `PUT /v1/me/id-document` | Client or worker | 1 Registered | `account.verify_id` on the caller’s own submission |
+| `GET /v1/admin/overview` | Admin | Support | `admin.cases.view` |
+| `GET /v1/admin/users` | Admin | Support | `admin.users.view` |
 | `GET /v1/admin/users/{id}`                   | Admin                                                                | Support          | `admin.users.view`                                                                                                                    |
 | `PUT /v1/admin/users/{id}/admin-level`       | Admin                                                                | Super admin      | `admin.levels.assign`                                                                                                                 |
 | `GET /v1/admin/reports` | Admin | Moderator | `admin.reports.decide` |
@@ -1240,6 +1253,9 @@ Every endpoint needs exactly one permission. The Permissions tab says which type
 | `POST /v1/admin/categories/{id}/requirements` | Admin | Super admin | `admin.categories.manage` |
 | `PUT /v1/admin/categories/{id}/requirements/{requirementId}` | Admin | Super admin | `admin.categories.manage` |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                                                                | Moderator        | `admin.verifications.decide`                                                                                                          |
+| `GET /v1/admin/verifications` | Admin | Moderator or super admin | `admin.verifications.decide` |
+| `GET /v1/admin/verifications/{id}/image` | Admin | Moderator or super admin | `admin.verifications.decide` |
+| `GET /v1/admin/certificates/{id}/image` | Admin | Moderator or super admin | `admin.certificates.decide` |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
 | `GET /v1/admin/jobs/in-review` | Admin | Moderator | `admin.jobs.decide` |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                                                                | Moderator        | `admin.jobs.decide`                                                                                                                   |
