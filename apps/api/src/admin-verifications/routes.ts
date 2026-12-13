@@ -39,6 +39,9 @@ export function createAdminVerificationRoute(
     const forbidden = () => sendError(response, 403, 'forbidden', 'Your staff account may not do this.');
     // ID documents and certificates share the queue. Each has its own permission and its own id space.
     const [, route, id, action] = path.match(/^\/v1\/admin\/(verifications|certificates)(?:\/([^/]+)\/(image|decision))?$/) ?? [];
+    const missing = () => sendError(response, 404, 'not_found', 'Verification not found.');
+    // The shared queue is reachable only at /verifications.
+    if (!route || (!id && route === 'certificates')) return missing();
     const kind: VerificationKind = route === 'certificates' ? 'certificate' : 'id_document';
     const permission = permissions[kind];
     if (!can(me, permission, {})) return forbidden();
@@ -48,9 +51,6 @@ export function createAdminVerificationRoute(
       return sendError(response, 405, 'method_not_allowed', `Use ${expected} for this endpoint.`);
     }
     if (!verifications) return sendError(response, 503, 'verifications_unavailable', 'Verification is unavailable.');
-    const missing = () => sendError(response, 404, 'not_found', 'Verification not found.');
-    // The queue is one list, under /verifications. Certificates are only reached by id.
-    if (!id && kind === 'certificate') return missing();
 
     if (!id) {
       const body: VerificationQueueResponse = { verifications: await verifications.listPending(me.id) };

@@ -137,6 +137,10 @@ Every admin action, including reading a chat, is written to the audit log with t
 
 The API and database enforce permissions. The app mirrors them.
 
+The [endpoint permission suite](../apps/api/src/permissions.endpoints.test.ts) exercises the routes over HTTP with in-memory repositories and checks their methods and paths against the [API access table](api.md#access-by-endpoint).
+
+The `bookings.view` matrix permission lets both workers and clients read their own records at level 2 or higher. The earnings route also requires the worker type, and the payment list and receipt routes also require the client type. An account with both types can use all three routes.
+
 | Layer    | What it does                                                                                                                                                                                                                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API      | One function runs before every endpoint and checks type, level, ownership and the override rules                                                                                                                                                                                |
