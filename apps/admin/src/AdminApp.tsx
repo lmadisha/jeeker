@@ -15,6 +15,7 @@ import { Jobs } from './Jobs';
 import { Reconciliation } from './Reconciliation';
 import { Users } from './Users';
 import { Reports } from './Reports';
+import { SupportRequests } from './SupportRequests';
 import { Verifications } from './Verifications';
 
 const t = en.admin;
@@ -212,6 +213,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [reviewingJobs, setReviewingJobs] = useState(false);
   const [reviewingDisputes, setReviewingDisputes] = useState(false);
   const [reviewingReports, setReviewingReports] = useState(false);
+  const [viewingSupport, setViewingSupport] = useState(false);
   const [auditing, setAuditing] = useState(false);
   const [checkingPayments, setCheckingPayments] = useState(false);
   const [findingUsers, setFindingUsers] = useState(false);
@@ -239,6 +241,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   if (reviewingJobs) return <Jobs options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
   if (reviewingDisputes) return <Disputes options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingDisputes(false); }} onExit={onExit} />;
   if (reviewingReports) return <Reports options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingReports(false); }} onExit={onExit} />;
+  if (viewingSupport) return <SupportRequests options={options} selfId={session.admin.id} onBack={() => setViewingSupport(false)} onExit={onExit} />;
   if (auditing) return <Audit options={options} selfId={session.admin.id} onBack={() => setAuditing(false)} onExit={onExit} />;
   if (findingUsers) return <Users options={options} selfId={session.admin.id} adminLevel={adminLevel} onBack={() => setFindingUsers(false)} onExit={onExit} />;
   if (categorising) return <Categories options={options} onBack={() => setCategorising(false)} onExit={onExit} />;
@@ -286,6 +289,9 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
             <button className="console-primary" type="button" onClick={() => setReviewing(true)}>{t.reviewIds}</button>
           )}
           <button className="console-primary" type="button" onClick={() => setFindingUsers(true)}>{t.users.open}</button>
+          {ADMIN_MATRIX['support.requests.manage'][adminLevel] === 'yes' && (
+            <button className="console-primary" type="button" onClick={() => setViewingSupport(true)}>{en.help.staff.title}</button>
+          )}
           {adminLevel === 'super_admin' && (
             <button className="console-primary" type="button" onClick={() => setAuditing(true)}>{t.audit.open}</button>
           )}

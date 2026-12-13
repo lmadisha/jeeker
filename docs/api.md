@@ -832,6 +832,8 @@ These endpoints cover what a user needs outside a job. The two AI endpoints only
 | `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs in the worker's active categories, ranked by fit. Reasons follow in #123 | FR-24        |
 | `POST /v1/jobs/{id}/draft-note` | Worker   | [Returns a suggested note](#drafting-an-application-note) for an application. Nothing is sent until the worker applies | FR-25, FR-27 |
 | `POST /v1/reports`              | Any user | Reports a user or a job to the admins                                                          | FR-20        |
+| `POST /v1/support-requests`     | Any user | [Sends a support request](#support-requests-fr-20-s-17-161) stored for staff                   | FR-20        |
+| `GET /v1/support-requests/mine` | Any user | Lists the caller's own support requests, newest first                                          | FR-20        |
 
 Bank details pass through the API on their way to the provider and are never written to the database or the logs.
 
@@ -860,6 +862,16 @@ the same API process replay the original response. Changing the body for a
 cached key returns `409 idempotency_conflict`. Missing targets return
 `404 not_found`. Reporting yourself or a job you posted returns
 `422 cannot_report_self`.
+
+### Support requests (FR-20, S-17, #161)
+
+No support channel is chosen, so a request is stored and shown to staff in the admin console. Nothing is emailed or sent to another service.
+
+`POST /v1/support-requests` checks `support.requests.create` for any active signed-in account, including an unverified one or one with no type yet, and requires `Idempotency-Key`. Send `{ "category": "account" | "payment" | "booking" | "safety" | "other", "message": "<text>", "bookingId"?: "<uuid>" }`. The message is trimmed and must be 1 to 2000 characters (`SUPPORT_MESSAGE_MAX_LENGTH`). A `bookingId` must belong to a booking the caller is a party to, else `404 not_found`. Invalid values and unknown fields return `422 validation_failed` with `details.field`. A new request returns `201 { "request": { "id", "userId", "category", "message", "bookingId", "status", "createdAt", "closedAt", "closedBy" } }`. A retry with the same key and body returns the original request with `Idempotency-Replayed: true`; the same key with a different body is `409 idempotency_conflict`. The message is never logged.
+
+`GET /v1/support-requests/mine` checks `support.requests.read` and returns `{ "requests": [...] }` for the caller only, newest first. `no-store`.
+
+`GET /v1/admin/support-requests` checks `support.requests.manage` (support, moderator and super admin) and returns every request, open first, then oldest first. `POST /v1/admin/support-requests/{id}/close` with an empty body and an `Idempotency-Key` calls `public.close_support_request()`, which sets `closed`, `closed_at` and `closed_by` and writes a `support_request.close` audit row. It returns `200 { "request" }`. Closing an already closed request returns it unchanged, and the same key replays with `Idempotency-Replayed: true`. A staff member cannot close a request they sent (`403 forbidden`). An unknown id is `404 not_found`.
 
 ### Block a user (FR-20, #110)
 
@@ -1069,6 +1081,8 @@ These endpoints let users see and update their own account and let admins manage
 | `PUT /v1/admin/users/{id}/admin-level` | Super admin                                                | Grants, changes or removes an admin level                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | FR-23         |
 | `GET /v1/admin/reports`                | Moderator                                                  | Lists open reports, oldest first, with their targets and counts (A-06)
 | `POST /v1/admin/reports/{id}/decision` | Moderator                                                  | Acts on a report or dismisses it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | FR-20         |
+| `GET /v1/admin/support-requests` | Support and above | Lists support requests, open first (A-09) | FR-20 |
+| `POST /v1/admin/support-requests/{id}/close` | Support and above | Closes a support request | FR-20 |
 | `GET /v1/admin/audit-log`              | Super admin                                                | Returns admin actions and money movements in order                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | NFR-08        |
 | `GET /v1/admin/staff` | Super admin | Lists the users who have an admin level | FR-23 |
 | `GET /v1/admin/categories` | Super admin | Lists every category with its requirements | FR-23 |
@@ -1233,6 +1247,10 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `GET /v1/recommendations/jobs`               | Worker                                                               | 1 Registered     | `recommendations.view`                                                                                                                |
 | `POST /v1/jobs/{id}/draft-note`              | Worker                                                               | 2 Verified       | `applications.create`                                                                                                                 |
 | `POST /v1/reports` | Any active signed-in user | Signed in | `reports.create` |
+| `POST /v1/support-requests` | Any active signed-in user | Signed in | `support.requests.create` |
+| `GET /v1/support-requests/mine` | Any active signed-in user | Signed in | `support.requests.read` on the caller’s own requests |
+| `GET /v1/admin/support-requests` | Admin | Support | `support.requests.manage` |
+| `POST /v1/admin/support-requests/{id}/close` | Admin | Support | `support.requests.manage`, never on the staff member’s own request |
 | `GET /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
 | `PUT /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
 | `DELETE /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |

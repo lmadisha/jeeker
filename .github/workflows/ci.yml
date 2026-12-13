@@ -121,6 +121,7 @@ jobs:
           apps/api/src/bookings/booking.repository.integration.test.ts
           apps/api/src/chat/chat.repository.integration.test.ts
           apps/api/src/reports/report.repository.integration.test.ts
+          apps/api/src/support-requests/support-request.repository.integration.test.ts
           apps/api/src/notifications/notification.repository.integration.test.ts
           apps/api/src/ledger/ledger.repository.integration.test.ts
           apps/api/src/payments/payment-webhook.integration.test.ts

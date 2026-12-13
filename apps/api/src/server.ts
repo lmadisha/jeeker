@@ -1,3 +1,5 @@
+import type { SupportRequestRepository } from './support-requests/support-request.repository';
+import { createSupportRequestRoutes } from './support-requests/routes';
 import { Buffer } from 'node:buffer';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
@@ -173,6 +175,7 @@ export interface ApiServerOptions {
   profiles?: ProfileRepository;
   offerings?: OfferingRepository;
   reports?: ReportRepository;
+  supportRequests?: SupportRequestRepository;
   blocks?: BlockRepository;
   bookings?: BookingRepository;
   earnings?: EarningsRepository;
@@ -232,6 +235,7 @@ export function createApiHandler({
   profiles,
   offerings,
   reports,
+  supportRequests,
   blocks,
   bookings,
   earnings,
@@ -272,6 +276,7 @@ export function createApiHandler({
     offerings,
   });
   const manageBlock = createBlockRoutes(service, blocks);
+  const support = createSupportRequestRoutes(service, supportRequests);
   const postReport = createReportRoutes(service, reports);
   const offeringRoutes = createOfferingRoutes({ accounts: service, offerings, storage });
   const bookingRoutes = createBookingRoutes({
@@ -487,6 +492,13 @@ export function createApiHandler({
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not access the block.');
       });
       return;
+    }
+
+    if (path === '/v1/support-requests' || path === '/v1/support-requests/mine'
+      || (path && /^\/v1\/admin\/support-requests(\/|$)/.test(path))) {
+      return void support(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the support request.');
+      });
     }
 
     if (path === '/v1/reports') {

@@ -118,6 +118,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-07 | Users          | Search for a user, see their history, suspend or restore the account. Built (#118): "Find a user" on the overview opens a search by exact phone or name prefix. A result opens the account (masked phone, roles, levels, ID verified, status, history counts). Moderators and super admins enter a reason and Suspend, or Restore; staff targets need a super admin. Loading, empty, error, offline and retry states | FR-23         |
 | A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |
 | A-09 | Audit log      | Every admin action and money movement, in order. Built (#120): super admin only, from the overview. The log loads 50 at a time with a type filter, above a Staff list to grant, change or remove an admin level or add staff by user ID | NFR-08        |
+| A-10 | Support requests | Messages users sent from Help, open first, with Close. Built (#161): reached from the overview for support, moderator and super admin. Staff cannot close a request they sent | FR-20 |
 
 A-01 uses the same phone and one-time PIN endpoints as S-02 and S-03.
 The console checks staff access after sign-in and on reload, keeps the approved
@@ -219,6 +220,10 @@ Mobile screens recheck eligible actions when the user returns from a prerequisit
 | Offline         | The last content that loaded, a small banner, and actions that queue until the connection returns. Whether web queues actions is an open decision |
 | Error           | The message from the API in plain words, with a retry button                                                                                      |
 | Not allowed yet | What is missing, such as ID verification or a certificate, with a button that goes straight to it                                                 |
+
+### Help (S-17, #161)
+
+On web (`/help`) and mobile (`help`), **Help** on the signed-in home and the mobile Account screen opens ten expandable questions, then a **Contact support** form. The questions live in `packages/i18n` and are bundled with the app, so they read offline. Numbers in the answers (fee, release delay, refund percentages) are filled from `packages/shared` constants. The form has a category (account, payment, booking, safety, other) and a message of up to 2000 characters, and sends `POST /v1/support-requests`. Offline, the questions still show and the form shows the offline state with a retry. A failed send keeps the typed text and the same retry key. Someone not signed in sees the not-allowed state with a link to sign in. There is no live chat, and no optional booking picker yet (the API accepts a `bookingId`). Staff read the requests in A-10 in the admin console.
 
 ### Reporting (S-15, #109)
 

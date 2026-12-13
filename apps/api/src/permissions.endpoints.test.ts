@@ -38,6 +38,7 @@ import { InMemoryPayoutAccountRepository } from './payout-accounts/payout-accoun
 import { InMemoryProfileRepository } from './profiles/profile.repository.fake';
 import { InMemoryReconciliationRepository } from './reconciliation/reconciliation.repository.fake';
 import { InMemoryReportRepository } from './reports/report.repository.fake';
+import { InMemorySupportRequestRepository } from './support-requests/support-request.repository.fake';
 import { createApiServer, type ApiServerOptions } from './server';
 
 const now = Date.parse('2030-01-01T08:00:00Z');
@@ -146,6 +147,10 @@ async function fixture(bookingStatus?: BookingStatus) {
   if (typeof report === 'string') throw new Error(report);
   const staffReport = await reports.create(actorIds.moderator, { targetType: 'user', targetId: worker, reason: 'harassment' });
   if (typeof staffReport === 'string') throw new Error(staffReport);
+  const supportRequests = new InMemorySupportRequestRepository();
+  const supportRequest = await supportRequests.create(client, 'fixture-support', { category: 'other', message: 'Fixture help' });
+  const staffSupportRequest = await supportRequests.create(actorIds.support, 'fixture-staff-support', { category: 'other', message: 'Staff help' });
+  if (typeof supportRequest === 'string' || typeof staffSupportRequest === 'string') throw new Error('support fixture');
   const dispute = {
     id: randomUUID(), createdAt: date, reason: 'Fixture dispute', raisedBy: client,
     proofKeys: [], evidenceKeys: [], messages: [], resolution: null,
@@ -181,7 +186,7 @@ async function fixture(bookingStatus?: BookingStatus) {
   };
   const adminVerifications = new InMemoryAdminVerificationRepository(documents, users, notifications, certificates);
   const options = {
-    users, auth, storage, jobs, offerings, bookings, certificates, notifications, devices, reports,
+    users, auth, storage, jobs, offerings, bookings, certificates, notifications, devices, reports, supportRequests,
     idDocuments: documents, paymentProvider, tasksSecret, now: () => now,
     systemDb: { transaction: (run) => run(tx) },
     cancellations: new InMemoryCancellationRepository(bookings, ledger),
@@ -211,7 +216,7 @@ async function fixture(bookingStatus?: BookingStatus) {
   return {
     options, submissionRequirementId: submissionRequirement.id, mediaId: media.id, jobId: posted.id, heldId: held.id, openId: openForApplication.id,
     applicationId: application.id, bookingId, documentId, certificateId, paymentId, dualRolePaymentId, dualRoleEarningBookingId,
-    reportId: report.report.id, staffReportId: staffReport.report.id, staffJobId: staffJob.id,
+    reportId: report.report.id, supportRequestId: supportRequest.request.id, staffSupportRequestId: staffSupportRequest.request.id, staffReportId: staffReport.report.id, staffJobId: staffJob.id,
     disputeId: dispute.id, selfDisputeId: selfDispute.id, noticeId, selfCertificateId, selfDocumentId: documents.records.get(actorIds.moderator)!.id,
   };
 }
@@ -311,6 +316,21 @@ const accountsAndDevices: EndpointCase[] = [
   { endpoint: 'POST /v1/reports', actor: 'client', denied: 'suspended', status: 201,
     payload: { targetType: 'user', targetId: actorIds.otherWorker, reason: 'harassment' },
     foreign: 'n/a: creates a report as the caller about the supplied target' },
+];
+
+const support: EndpointCase[] = [
+  { endpoint: 'POST /v1/support-requests', actor: 'client', denied: 'suspended', status: 201,
+    payload: { category: 'other', message: 'Please help' },
+    foreign: 'n/a: creates a request owned by the caller' },
+  { endpoint: 'GET /v1/support-requests/mine', actor: 'client', denied: 'suspended', scoped: async (request, f) => {
+    await assertJson(await request('GET', '/v1/support-requests/mine', 'client'), { requests: [{ id: f.supportRequestId }] });
+    await assertJson(await request('GET', '/v1/support-requests/mine', 'worker'), { requests: [] });
+  } },
+  { endpoint: 'GET /v1/admin/support-requests', actor: 'support', denied: 'finance',
+    foreign: 'n/a: staff-wide support queue' },
+  { endpoint: 'POST /v1/admin/support-requests/{id}/close', actor: 'support', denied: 'finance',
+    path: (f) => `/v1/admin/support-requests/${f.supportRequestId}/close`, payload: {},
+    foreign: { actor: 'support', status: 403, path: (f) => `/v1/admin/support-requests/${f.staffSupportRequestId}/close` } },
 ];
 
 const jobsAndProfiles: EndpointCase[] = [
@@ -533,7 +553,7 @@ const staff: EndpointCase[] = [
     foreign: 'n/a: category requirements have no account owners' },
 ];
 
-const groups = { accountsAndDevices, jobsAndProfiles, bookingsAndMoney, staff };
+const groups = { accountsAndDevices, support, jobsAndProfiles, bookingsAndMoney, staff };
 
 async function assertStatus(response: Response, status: number, label: string) {
   const body = await response.text();

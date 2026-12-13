@@ -629,3 +629,11 @@ need no font downloads. Issue #51.
 **Why:** a suspension that still lets the person browse, read chats or see bookings is not a suspension, and FR-23 asks for one that works.
 **Cost:** a suspended person cannot read their own bookings or messages, and is not told by push or in-app notice. **Saved:** staff can stop a harmful account the moment they act, and there is a record of who did it and why.
 **Open:** whether to send a notice, and how a suspended person appeals.
+
+## 2026-12-13 — Support requests are stored and read in the admin console
+
+**Had:** the Help screen (S-17) listed in the screen plan had no way to reach support, and no support channel, mailbox or service has been chosen.
+**Have:** Help shows ten common questions that read offline. A signed-in person can send a support request with a category and a message of up to 2000 characters. It is stored and appears in the admin console for support, moderator and super admin staff, open first. Staff close it when handled. Nothing is emailed or sent to another company, and there is no live chat.
+**Why:** this meets the issue's "send a support request" without picking a vendor or paying for one, and the data stays in Jeeker's own database.
+**Cost:** staff must open the console to see new requests, since there is no alert. The person gets no reply in the app yet. **Saved:** no new service, contract or personal data shared with a third party.
+**Open:** which channel staff reply on, whether to notify staff of new requests, and whether the sender should see an answer.

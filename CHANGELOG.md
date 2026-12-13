@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #161 adds Help (S-17): ten common questions in `packages/i18n` (`help.faq`), a Contact support form in `apps/web/src/Help.tsx` and `apps/mobile/app/help.tsx`, support requests in the new `support_requests` table (migration `20261213205437_create_support_requests.sql`) with `POST /v1/support-requests`, `GET /v1/support-requests/mine`, `GET /v1/admin/support-requests` and `POST /v1/admin/support-requests/{id}/close` in `apps/api/src/support-requests/`, permissions `support.requests.create`, `.read` and `.manage` in `packages/shared`, and a Support requests list in `apps/admin/src/SupportRequests.tsx`.
+
 - #158 restores opaque event and booking UUIDs in payment webhook alarms in `apps/api/src/server.ts` so operators can trace them. See `docs/security-review.md`.
 
 - #158 restricts worker access to exact addresses in booking detail, hides the completed worker's address row in `apps/*/src/Bookings.tsx`, standardises 429 responses and removes sensitive log fields in `apps/api/src`. See `docs/security-review.md`.

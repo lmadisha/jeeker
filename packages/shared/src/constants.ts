@@ -198,3 +198,5 @@ export const REPORT_REASONS = [
 export const PAYOUT_ACCOUNT_HOLDER_LENGTH = { min: 2, max: 100 } as const;
 export const PAYOUT_BANK_CODE_PATTERN = /^\d{3,10}$/;
 export const PAYOUT_ACCOUNT_NUMBER_PATTERN = /^\d{6,16}$/;
+
+export const SUPPORT_MESSAGE_MAX_LENGTH = 2000;

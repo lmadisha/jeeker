@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Help is now on the home screen. It answers common questions, even offline, and lets you send a message to the support team. Staff see your message in the admin console (#161).
 - Workers can see the exact job address while their paid booking is active. The address disappears from their booking when the job is completed (#158).
 - Jeeker shows when a screen is loading or offline and gives you a next step when a list is empty, a request fails or your account needs setup (#153).
 - When you return to a mobile screen after adding a category, checking a certificate or verifying your ID, Jeeker checks your eligibility again (#153).
@@ -95,6 +96,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #161 adds migration `20261213205437_create_support_requests.sql` (`support_requests` with RLS and `close_support_request()`), the support request endpoints, permissions `support.requests.*` and the Help and admin Support requests screens.
 - #158 restricts booking address responses, removes potentially sensitive log fields and gives every API 429 a `rate_limited` code and `Retry-After` header. A wrong-PIN lockout reports a retry delay of at least one second.
 - Shared loading, empty, offline, error and eligibility components now cover the audited web, mobile and admin routes, with common request-state classification in the API client (#153).
 - Mobile screens with prerequisite recovery links refresh their reads on navigation focus (#153).

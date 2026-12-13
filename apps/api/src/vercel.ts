@@ -23,6 +23,7 @@ import { PostgresProfileRepository } from './profiles/profile.repository.postgre
 import { PostgresOfferingRepository } from './offerings/offering.repository.postgres';
 import { PostgresBlockRepository } from './blocks/block.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
+import { PostgresSupportRequestRepository } from './support-requests/support-request.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
 import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
@@ -65,6 +66,7 @@ export default createApiHandler({
   profiles: db && new PostgresProfileRepository(db),
   offerings: db && new PostgresOfferingRepository(db),
   blocks: db && new PostgresBlockRepository(db),
+  supportRequests: db && new PostgresSupportRequestRepository(db),
   reports: db && new PostgresReportRepository(db),
   bookings: db && new PostgresBookingRepository(db, onNotice),
   earnings: db && new PostgresEarningsRepository(db),

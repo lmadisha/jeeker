@@ -170,3 +170,5 @@ export * from './notifications';
 export * from './reports';
 export * from './payments';
 export * from './payout-account';
+
+export * from './support-requests';

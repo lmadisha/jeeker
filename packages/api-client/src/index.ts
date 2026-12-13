@@ -1,3 +1,4 @@
+import type { CreateSupportRequest, SupportRequestResponse, SupportRequestsResponse } from '@jeeker/shared';
 import { beginReachabilityCheck } from './request-state';
 
 export { accountPrerequisite, apiUnreachable, requestState, subscribeToApiReachability, type RequestError } from './request-state';
@@ -1209,4 +1210,26 @@ export function openChatThread(options: ClientOptions, applicationId: string, up
     errorCode: (error) => error instanceof ApiError ? error.code : 'unknown',
     update,
   });
+}
+
+export async function submitSupportRequest(
+  options: ClientOptions, input: CreateSupportRequest, idempotencyKey: string,
+): Promise<SupportRequestResponse> {
+  return call(options, 'POST', '/v1/support-requests',
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input);
+}
+
+export async function listMySupportRequests(options: ClientOptions): Promise<SupportRequestsResponse> {
+  return call(options, 'GET', '/v1/support-requests/mine', await staffHeaders(options));
+}
+
+export async function listSupportRequests(options: ClientOptions): Promise<SupportRequestsResponse> {
+  return call(options, 'GET', '/v1/admin/support-requests', await staffHeaders(options));
+}
+
+export async function closeSupportRequest(
+  options: ClientOptions, id: string, idempotencyKey: string,
+): Promise<SupportRequestResponse> {
+  return call(options, 'POST', `/v1/admin/support-requests/${encodeURIComponent(id)}/close`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, {});
 }
