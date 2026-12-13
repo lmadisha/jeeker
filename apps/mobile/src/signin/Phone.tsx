@@ -57,7 +57,7 @@ export default function Phone() {
   }
 
   return (
-    <Screen>
+    <Screen scroll>
       <Title>{t.phoneTitle}</Title>
       <Body>{t.phoneBody}</Body>
       <Field

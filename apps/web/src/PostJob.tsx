@@ -146,6 +146,18 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
   const [problem, setProblem] = useState<{ message: string; field?: string; notVerified?: boolean; error?: ApiError }>();
   const [posted, setPosted] = useState<Job>();
   const key = useRef(newIdempotencyKey());
+  const form = useRef<HTMLFormElement>(null);
+  const previousStep = useRef(step);
+
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    const heading = form.current?.querySelector('h1');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+  }, [step]);
 
   useEffect(() => {
     if (original) return;
@@ -240,6 +252,7 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
   return (
     <Screen>
       <form
+        ref={form}
         onSubmit={(e) => {
           e.preventDefault();
           if (step === finalStep) {

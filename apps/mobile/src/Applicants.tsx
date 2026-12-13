@@ -5,7 +5,7 @@ import { createUndoWindow, formatMoney, type JobApplicant } from '@jeeker/shared
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, AppState, FlatList, Image, PanResponder, Pressable, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, FlatList, Image, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
@@ -194,7 +194,7 @@ function Applicants({
     onOpenShortlist();
   }
 
-  function updateShortlist(applicationId: string, shortlisted: boolean, advance = false) {
+  function updateShortlist(applicationId: string, shortlisted: boolean, reviewedName?: string) {
     if (!token || pending.current) return;
     setSaving(applicationId);
     setSaveError(undefined);
@@ -205,7 +205,10 @@ function Applicants({
             ? { ...card, shortlisted: application.shortlisted }
             : card)
           : previous);
-        if (advance) setReviewed((previous) => [...previous, applicationId]);
+        if (reviewedName !== undefined) {
+          setReviewed((previous) => [...previous, applicationId]);
+          AccessibilityInfo.announceForAccessibility(t.shortlistedApplicant.replace('{name}', reviewedName));
+        }
       }, (error: unknown) => {
         setSaveError({ id: applicationId, code: error instanceof ApiError ? error.code : 'unknown' });
       }).finally(() => {
@@ -263,20 +266,24 @@ function Applicants({
     if (pending.current) return;
     setSaveError(undefined);
     undoWindow.stage(card);
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(t.rejectedApplicant.replace('{name}', card.worker.first_name ?? t.fallbackName));
+    }
   }
 
-  return (
-    <Screen>
+  const header = (
+    <View style={{ gap: space[4] }}>
       <Title>{shortlist ? s.title : t.title}</Title>
       {!shortlist && cards && (
         <Button quiet label={s.count.replace('{count}', String(selected.length))} disabled={saving !== undefined} onPress={() => { void openShortlist(); }} />
       )}
       {!shortlist && (
-        <View accessibilityRole="radiogroup" accessibilityLabel={t.layout} style={{ flexDirection: 'row' }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t.layout} style={{ flexDirection: 'row', gap: space[2] }}>
           {(['cards', 'list'] as const).map((choice) => (
             <Pressable
               key={choice}
               accessibilityRole="radio"
+              accessibilityLabel={t[choice]}
               accessibilityState={{ checked: layout === choice }}
               onPress={() => { if (layout !== choice || !chosenLayout.current) chooseLayout(choice); }}
               style={{
@@ -318,119 +325,137 @@ function Applicants({
           )}
         </>
       )}
-      {!error &&
-        (result === undefined ? (
-          <LoadingState label={shortlist ? s.loading : t.loading} />
-        ) : (
-          cards &&
-          (cards.length === 0 ? (
-            <View accessibilityLiveRegion="polite">
-              <Text accessibilityRole="header" style={heading}>
-                {isDeck && hasApplicants ? t.emptyDeck : shortlist ? s.empty : t.empty}
-              </Text>
-              {isDeck && hasApplicants
-                ? <Button quiet label={t.viewList} onPress={() => chooseLayout('list')} />
-                : <Body>{shortlist ? s.emptyHint : t.emptyHint}</Body>}
-            </View>
-          ) : (
-            <FlatList
-              data={cards}
-              keyExtractor={(item) => item.application_id}
-              contentContainerStyle={{ gap: space[2] }}
-              renderItem={({ item }) => {
-                const { application_id, worker, offering, note, status, shortlisted, reason } = item;
-                const details = (
-                <View
-                  style={{
-                    gap: space[1],
-                    padding: space[3],
-                    borderWidth: 1,
-                    borderColor: colours.borderStrong,
-                    borderRadius: radius.md,
-                  }}
-                >
-                  <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel={en.workerProfile.viewProfile.replace(
-                      '{name}',
-                      worker.first_name ?? t.fallbackName,
-                    )}
-                    onPress={() => onProfile(worker.id)}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}
-                  >
-                    <ApplicantAvatar
-                      key={worker.photo_url}
-                      photoUrl={worker.photo_url}
-                      name={worker.first_name ?? t.fallbackName}
-                    />
-                    <Text accessibilityRole="header" style={{ ...heading, flexShrink: 1 }}>
-                      {worker.first_name ?? t.fallbackName}
-                    </Text>
-                  </Pressable>
-                  <Body>{applicantReasonText(reason)}</Body>
-                  {worker.id_verified && <Body>{t.idVerified}</Body>}
-                  {offering.rate_cents !== null && (
-                    <Body>
-                      {t.rate.replace(
-                        '{rate}',
-                        formatMoney(offering.rate_cents, offering.currency),
-                      )}
-                    </Body>
-                  )}
-                  <Body>{t.jobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
-                  <Body>
-                    {offering.rating_avg === null
-                      ? t.noRatings
-                      : t.rating.replace('{rating}', String(offering.rating_avg))}
-                  </Body>
-                  {note && <Body secondary={false}>{note}</Body>}
-                  <Body>{t.statuses[status]}</Body>
-                  <Button quiet label={en.chat.message} onPress={() => onMessage(application_id)} />
-                  {!isDeck && status === 'pending' && (
-                    <Button
-                      quiet
-                      label={saving === application_id ? s.saving : shortlist ? s.remove : shortlisted ? s.onShortlist : s.add}
-                      disabled={saving !== undefined}
-                      onPress={() => updateShortlist(application_id, !shortlisted)}
-                    />
-                  )}
-                  {!isDeck && saveError?.id === application_id && (
-                    <ErrorText>{saveError.code === 'not_found' ? s.missing : errorText(saveError.code)}</ErrorText>
-                  )}
-                  {!isDeck && status === 'pending' && (
-                    <Button
-                      quiet
-                      label={en.confirmHire.hire}
-                      onPress={() => onHire(application_id)}
-                    />
-                  )}
-                </View>
-                );
-                return isDeck ? (
-                  <DraggableCard
-                    key={application_id}
-                    disabled={saving !== undefined}
-                    onReject={() => reject(item)}
-                    onShortlist={() => updateShortlist(application_id, true, true)}
-                  >
-                    {details}
-                  </DraggableCard>
-                ) : details;
-              }}
-            />
-          ))
-        ))}
+    </View>
+  );
+  const empty = error ? undefined : (result === undefined ? (
+    <LoadingState label={shortlist ? s.loading : t.loading} />
+  ) : (
+    <View accessibilityLiveRegion="polite">
+      <Text accessibilityRole="header" style={heading}>
+        {isDeck && hasApplicants ? t.emptyDeck : shortlist ? s.empty : t.empty}
+      </Text>
+      {isDeck && hasApplicants
+        ? <Button quiet label={t.viewList} onPress={() => chooseLayout('list')} />
+        : <Body>{shortlist ? s.emptyHint : t.emptyHint}</Body>}
+    </View>
+  ));
+  const footer = (
+    <View style={{ gap: space[4] }}>
       {isDeck && card && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           <Button quiet label={t.reject} disabled={saving !== undefined} onPress={() => reject(card)} />
           <Button
             label={saving === undefined ? s.add : s.saving}
             disabled={saving !== undefined}
-            onPress={() => updateShortlist(card.application_id, true, true)}
+            onPress={() => updateShortlist(card.application_id, true, card.worker.first_name ?? t.fallbackName)}
           />
         </View>
       )}
       <Button quiet label={shortlist ? s.back : t.back} onPress={onBack} />
+    </View>
+  );
+
+  return (
+    <Screen>
+      <FlatList
+        data={error ? [] : cards}
+        keyExtractor={(item) => item.application_id}
+        contentContainerStyle={{ gap: space[2], paddingBottom: space[4] }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={footer}
+        renderItem={({ item }) => {
+          const { application_id, worker, offering, note, status, shortlisted, reason } = item;
+          const shortlistCard = () => updateShortlist(application_id, true, worker.first_name ?? t.fallbackName);
+          const rejectCard = () => reject(item);
+          const details = (
+            <View
+              style={{
+                gap: space[1],
+                padding: space[3],
+                borderWidth: 1,
+                borderColor: colours.borderStrong,
+                borderRadius: radius.md,
+              }}
+            >
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={en.workerProfile.viewProfile.replace(
+                  '{name}',
+                  worker.first_name ?? t.fallbackName,
+                )}
+                accessibilityActions={isDeck && saving === undefined ? [
+                  { name: 'shortlist', label: s.add },
+                  { name: 'reject', label: t.reject },
+                ] : undefined}
+                onAccessibilityAction={isDeck ? ({ nativeEvent }) => {
+                  if (saving !== undefined) return;
+                  if (nativeEvent.actionName === 'shortlist') shortlistCard();
+                  if (nativeEvent.actionName === 'reject') rejectCard();
+                } : undefined}
+                onPress={() => onProfile(worker.id)}
+                style={{ flexDirection: 'row', alignItems: 'center', minHeight: size.touchMin, gap: space[2] }}
+              >
+                <ApplicantAvatar
+                  key={worker.photo_url}
+                  photoUrl={worker.photo_url}
+                  name={worker.first_name ?? t.fallbackName}
+                />
+                <Text accessibilityRole="header" style={{ ...heading, flexShrink: 1 }}>
+                  {worker.first_name ?? t.fallbackName}
+                </Text>
+              </Pressable>
+              <Body>{applicantReasonText(reason)}</Body>
+              {worker.id_verified && <Body>{t.idVerified}</Body>}
+              {offering.rate_cents !== null && (
+                <Body>
+                  {t.rate.replace(
+                    '{rate}',
+                    formatMoney(offering.rate_cents, offering.currency),
+                  )}
+                </Body>
+              )}
+              <Body>{t.jobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
+              <Body>
+                {offering.rating_avg === null
+                  ? t.noRatings
+                  : t.rating.replace('{rating}', String(offering.rating_avg))}
+              </Body>
+              {note && <Body secondary={false}>{note}</Body>}
+              <Body>{t.statuses[status]}</Body>
+              <Button quiet label={en.chat.message} onPress={() => onMessage(application_id)} />
+              {!isDeck && status === 'pending' && (
+                <Button
+                  quiet
+                  label={saving === application_id ? s.saving : shortlist ? s.remove : shortlisted ? s.onShortlist : s.add}
+                  disabled={saving !== undefined}
+                  onPress={() => updateShortlist(application_id, !shortlisted)}
+                />
+              )}
+              {!isDeck && saveError?.id === application_id && (
+                <ErrorText>{saveError.code === 'not_found' ? s.missing : errorText(saveError.code)}</ErrorText>
+              )}
+              {!isDeck && status === 'pending' && (
+                <Button
+                  quiet
+                  label={en.confirmHire.hire}
+                  onPress={() => onHire(application_id)}
+                />
+              )}
+            </View>
+          );
+          return isDeck ? (
+            <DraggableCard
+              key={application_id}
+              disabled={saving !== undefined}
+              onReject={rejectCard}
+              onShortlist={shortlistCard}
+            >
+              {details}
+            </DraggableCard>
+          ) : details;
+        }}
+      />
     </Screen>
   );
 }

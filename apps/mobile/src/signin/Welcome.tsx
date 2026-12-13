@@ -8,7 +8,7 @@ import { Body, Button, Screen, Title } from './ui';
 export default function Welcome() {
   const router = useRouter();
   return (
-    <Screen>
+    <Screen scroll>
       <View />
       <Title>{en.signIn.welcomeTitle}</Title>
       <Body>{en.signIn.welcomeBody}</Body>

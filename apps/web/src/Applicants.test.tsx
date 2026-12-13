@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
+import { en } from '@jeeker/i18n';
 import type { JobDetail, JobApplicant } from '@jeeker/shared';
+import { within } from '@testing-library/dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -185,7 +187,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-test.each(['undo', 'expiry', 'layout', 'leave', 'second rejection', '409', 'offline', 'shortlist'] as const)(
+test.each(['undo', 'expiry', 'layout', 'leave', 'second rejection', '409', 'offline', 'shortlist', 'shortlist button', 'reject button'] as const)(
   'reviews ranked cards through C-04: %s',
   async (action) => {
     const posts: { path: string; key: string | null; body: unknown }[] = [];
@@ -209,9 +211,7 @@ test.each(['undo', 'expiry', 'layout', 'leave', 'second rejection', '409', 'offl
     const root = createRoot(container);
     let mounted = true;
     const click = (label: string) => act(async () => {
-      const button = [...container.querySelectorAll('button')].find((item) => item.textContent === label);
-      expect(button).toBeDefined();
-      button!.click();
+      within(container).getByRole('button', { name: label }).click();
     });
     const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
     const key = (value: string, options: KeyboardEventInit = {}) => act(async () => {
@@ -226,8 +226,9 @@ test.each(['undo', 'expiry', 'layout', 'leave', 'second rejection', '409', 'offl
       expect(container.textContent).not.toContain('Sam');
       expect(container.textContent).not.toContain('Hire');
 
-      if (action === 'shortlist') {
-        await key('ArrowRight');
+      if (action === 'shortlist' || action === 'shortlist button') {
+        if (action === 'shortlist button') await click(en.shortlist.add);
+        else await key('ArrowRight');
         expect(posts).toEqual([{
           path: '/v1/applications/application/shortlist', key: expect.any(String), body: { shortlisted: true },
         }]);
@@ -235,7 +236,8 @@ test.each(['undo', 'expiry', 'layout', 'leave', 'second rejection', '409', 'offl
         return;
       }
 
-      await key('ArrowLeft');
+      if (action === 'reject button') await click(en.applicants.reject);
+      else await key('ArrowLeft');
       expect(container.querySelector('h2')?.textContent).toBe('Sam');
       expect(container.querySelector('[aria-live="polite"]')?.textContent).toContain('Rejected Lebo');
       expect(container.textContent).toContain('5 seconds');

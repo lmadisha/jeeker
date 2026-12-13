@@ -109,7 +109,7 @@ export default function BasicDetails({ client, onDone }: { client: ClientOptions
         <Body>{en.details.dateOfBirthHint}</Body>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
           {photo ? (
-            <Image source={{ uri: photo }} accessibilityLabel={en.details.photoLabel} onError={() => setPhoto(null)}
+            <Image source={{ uri: photo }} accessible accessibilityRole="image" accessibilityLabel={en.details.photoLabel} onError={() => setPhoto(null)}
               style={{ width: size.controlLg, height: size.controlLg, borderRadius: radius.full, backgroundColor: colours.surface }} />
           ) : <Body>{en.details.photoPlaceholder}</Body>}
           <Button quiet disabled={picking || saving} label={photo ? en.details.changePhoto : en.details.addPhoto}

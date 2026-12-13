@@ -475,11 +475,14 @@ on top. The live versions are on the design system canvas.
 ### 10.1 Accessibility
 
 - Every colour pair meets WCAG 2.1 AA. See section 2.5.
-- Touch targets are at least 48 by 48.
+- Use `size.touchMin` for a minimum target of 48 by 48 CSS pixels or native layout points. Let buttons, calendar rows and fields grow with text.
+- Keep mobile system font scaling enabled. On web and admin use token-derived `rem` text and relative line heights. Check the core flow at 200% browser zoom and keep the page free of horizontal overflow. Calendars can scroll within their own panel when the seven targets need more room.
 - Colour is never the only signal. Status has a label and errors have an icon.
-- Every icon button, image and swipe action has a screen-reader label.
-- Swiping always has button alternatives: "Skip" and "Shortlist".
-- Focus is visible: a 2 dp `focus` with a 2 dp gap.
+- Give each control an accessible name. Prefer native elements and associated labels on the web. Name mobile icon controls explicitly and expose selection, expansion and disabled states when applicable. Keep spoken labels in `packages/i18n`.
+- Give meaningful images alternative text and hide decorative images or symbols from assistive technology.
+- Applicant Cards provides visible Shortlist and Reject buttons. Mobile also offers both as screen-reader actions on the applicant’s profile link.
+- Focus is visible with the `focus` token. When advancing between posting steps on web, focus the new step heading so the screen reader can announce it.
+- `pnpm test` runs the core web accessible-name guard and the native pressable source guard in `apps/web/src/Accessibility.test.tsx`. The applicant tests exercise the visible web buttons and the React Native action callbacks, including the rejection undo window.
 
 ### 10.2 Performance on entry-level Android
 

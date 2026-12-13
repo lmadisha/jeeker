@@ -133,7 +133,7 @@ connection or server error. Finance and super admins can open **Payment alerts**
 to see the latest checked date and difference count. The details show the UTC
 period and each affected booking reference with its ledger and provider amounts.
 The screen also shows when the check is loading, has never run, found no
-differences, or failed. Connection and server errors offer Retry (#121).
+differences, or failed. Connection and server errors offer Retry (#121). The overview actions have spacing and wrap onto new rows when needed (#155).
 
 ## Where web and mobile differ
 
@@ -141,7 +141,7 @@ The features are the same. These are the places where the way of doing it change
 
 | Screens                | Mobile                             | Web                                                             |
 | ---------------------- | ---------------------------------- | --------------------------------------------------------------- |
-| C-04                   | Compact List or swipe Cards with Shortlist, Reject and Undo | Compact List or pointer-drag Cards with buttons, keyboard shortcuts and live announcements |
+| C-04                   | Compact List or swipe Cards with Shortlist, Reject and Undo buttons. The applicant’s profile link offers Shortlist and Reject as screen-reader actions. | Compact List or pointer-drag Cards with buttons, keyboard shortcuts and live announcements |
 | S-06, W-08, W-11, W-12 | Take a photo with the camera       | Upload a file, or use the camera where the browser allows it    |
 | W-02                   | Location from the phone            | Browser location, with a typed area as the fallback             |
 | C-07                   | Provider checkout inside the app   | Provider checkout in the browser                                |

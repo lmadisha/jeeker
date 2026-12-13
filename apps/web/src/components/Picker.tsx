@@ -90,7 +90,7 @@ export function Picker({ label, display, placeholder, error, hint, inline, role,
         }}
         style={{ ...fieldSurface(error), ...(inline ? { border: 0, padding: 0, minHeight: size.touchMin, minWidth: size.touchMin, gap: space[2] } : {}), cursor: 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left' }}
       >
-        <span id={`${id}-value`} style={{ color: c(display ? 'text' : 'textSecondary') }}>{display || placeholder}</span>
+        <span id={`${id}-value`} style={{ minWidth: 0, overflowWrap: 'anywhere', color: c(display ? 'text' : 'textSecondary') }}>{display || placeholder}</span>
         <span aria-hidden="true">⌄</span>
       </button>
       {open && (

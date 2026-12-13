@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Screen readers can shortlist or reject applicants from the mobile card, larger text fits more controls, and staff overview buttons have room to wrap (#155).
+
 - Help is now on the home screen. It answers common questions, even offline, and lets you send a message to the support team. Staff see your message in the admin console (#161).
 - Jeeker and the staff console follow your device's light or dark setting, with clearer links, fields and controls in dark mode (#154).
 
@@ -97,6 +99,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #155 adds native applicant actions, scalable web form controls and posting-step focus, and tests accessible names and card actions.
 
 - #161 adds migration `20261213205437_create_support_requests.sql` (`support_requests` with RLS and `close_support_request()`), the support request endpoints, permissions `support.requests.*` and the Help and admin Support requests screens.
 - #154 shares browser colour resolution across web and admin, themes the mobile navigator and status bar, and adds a test for raw app colours.

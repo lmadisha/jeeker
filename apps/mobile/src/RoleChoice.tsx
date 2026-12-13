@@ -5,9 +5,8 @@ import { en } from '@jeeker/i18n';
 import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useTheme } from './signin/ui';
+import { Screen, useTheme } from './signin/ui';
 
 const options: { type: UserType; label: string; hint: string }[] = [
   { type: 'client', label: en.roleClient, hint: en.roleClientHint },
@@ -37,15 +36,16 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
   };
 
   const message = status === 'offline' ? en.roleErrorOffline : status === 'failed' ? en.roleErrorFailed : null;
+  const submitLabel = status === 'saving' ? en.roleSaving : message ? en.roleRetry : en.roleContinue;
   const disabled = chosen.length === 0 || status === 'saving';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.canvas, padding: size.screenMargin }}>
+    <Screen scroll>
       <Text accessibilityRole="header" style={{ ...type.title1, fontFamily: fontFamily.text, color: c.text }}>
         {en.roleChoiceTitle}
       </Text>
       <Text style={{ ...type.bodyLg, color: c.textSecondary, marginVertical: space[3] }}>{en.roleChoiceHint}</Text>
-      <View style={{ gap: space[3], flex: 1 }}>
+      <View style={{ gap: space[3] }}>
         {options.map(({ type: t, label, hint }) => {
           const on = chosen.includes(t);
           return (
@@ -79,6 +79,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={submitLabel}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={save}
@@ -94,10 +95,10 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
           <ActivityIndicator color={c.textSecondary} accessibilityLabel={en.roleSaving} />
         ) : (
           <Text style={{ ...type.button, color: disabled ? c.textSecondary : c.onAction }}>
-            {message ? en.roleRetry : en.roleContinue}
+            {submitLabel}
           </Text>
         )}
       </Pressable>
-    </SafeAreaView>
+    </Screen>
   );
 }

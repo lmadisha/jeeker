@@ -76,7 +76,7 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
       {blocked !== undefined && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: size.touchMin }}>
           <ThemedSwitch accessibilityLabel={t.label} value={blocked} disabled={saving}
-            style={{ minWidth: size.touchMin, minHeight: size.touchMin }} onValueChange={() => void toggle()} />
+            onValueChange={() => void toggle()} />
           <Body>{t.label}</Body>
         </View>
       )}

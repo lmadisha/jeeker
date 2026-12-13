@@ -45,7 +45,7 @@ export function Picker({ label, display, placeholder, error, hint, inline, child
         }}
         style={{ ...fieldSurface(colours, focused, error), ...(inline ? { borderWidth: focused ? 2 : 0, paddingHorizontal: 0, minHeight: size.touchMin, minWidth: size.touchMin, gap: space[2] } : {}), flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
       >
-        <Text style={{ ...type.bodyLg, color: display ? colours.text : colours.textSecondary }}>{display || placeholder}</Text>
+        <Text style={{ ...type.bodyLg, flexShrink: 1, color: display ? colours.text : colours.textSecondary }}>{display || placeholder}</Text>
         <Text accessible={false} style={{ ...type.bodyLg, color: colours.text }}>⌄</Text>
       </Pressable>
       {open && (
