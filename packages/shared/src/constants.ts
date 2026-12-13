@@ -166,6 +166,10 @@ export const AI_REASON_APPLICANTS = 10;
 export const AI_REASON_TIMEOUT_MS = 2000;
 /** An AI reason longer than this is discarded. */
 export const AI_REASON_MAX_CHARS = 120;
+/** Per-user ceilings in a fixed one-hour window. */
+export const AI_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+export const AI_DRAFT_LIMIT = 10;
+export const AI_REASONS_LIMIT = 60;
 /** A recommended job this close (metres) is explained as near the worker. */
 export const REASON_NEAR_M = 5000;
 /** An applicant with at least this rating is explained as well rated. */

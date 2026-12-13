@@ -883,6 +883,7 @@
     "draftingNote": "Drafting a note",
     "draftNoteSuggested": "Suggested note. Edit it before you apply.",
     "draftNoteFailed": "We could not draft a note. You can still write your own.",
+    "draftNoteRateLimited": "You've drafted a lot of notes. Try again later.",
     "draftTemplateNew": "I'd like to help with {title}. I am new to {category} jobs on Jeeker and will do my best.",
     "draftTemplateOne": "I'd like to help with {title}. I have completed 1 {category} job on Jeeker.",
     "draftTemplateMany": "I'd like to help with {title}. I have completed {count} {category} jobs on Jeeker.",

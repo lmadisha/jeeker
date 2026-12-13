@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { AI_REASON_MAX_CHARS, MAX_APPLICATION_NOTE_LENGTH, MY_APPLICATIONS_LIMIT, PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
+import { AI_DRAFT_LIMIT, AI_LIMIT_WINDOW_MS, AI_REASON_MAX_CHARS, AI_REASONS_LIMIT, MAX_APPLICATION_NOTE_LENGTH, MY_APPLICATIONS_LIMIT, PROFILE_PHOTO_READ_TTL_SECONDS, type WeekDay } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -40,7 +40,7 @@ const secondPhotoPath = 'profile-photos/b1/second.jpg';
 const applicantPhone = '+12025550102';
 const clientPhone = '+12025550101';
 
-function setup(storage?: StorageAdapter, ai?: AiAdapter) {
+function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW) {
   const users = new InMemoryUserRepository([
     user('c1'),
     user('c2'),
@@ -66,7 +66,7 @@ function setup(storage?: StorageAdapter, ai?: AiAdapter) {
     profiles: new InMemoryProfileRepository(users, offerings.offerings),
     storage,
     ai,
-    now: () => NOW,
+    now,
   }).listen(0, '127.0.0.1');
   return { jobs, offerings, users, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
 }
@@ -1223,8 +1223,37 @@ test('FR-26 applicant reasons fall back to rules when the AI fails, is slow or r
   expect(mixed.map(({ reason }) => reason)).toEqual([{ source: 'ai', text: 'Close by' }, rules[1]]);
 }, 15_000);
 
-async function draftFixture(ai?: AiAdapter) {
-  const env = setup(undefined, ai);
+test('recommendations and applicants share a per-user AI budget and keep returning rules reasons', async () => {
+  const fake = new FakeAiAdapter();
+  const env = await reasonFixture(fake);
+  env.jobs.seedOffering('b1', OPEN, offering);
+  const ownJob = await env.jobs.create('b1', { ...valid, status: 'open' });
+  await env.jobs.apply('w1', ownJob.id, 'I can help.');
+  const recommend = (token = 'both') => call('GET', recommendations, { token }, env);
+  const applicants = () => call('GET', `/v1/jobs/${ownJob.id}/applicants`, { token: 'both' }, env);
+
+  expect((await applicants()).body.applicants).toMatchObject([{ reason: { source: 'ai' } }]);
+  for (let attempt = 1; attempt < AI_REASONS_LIMIT; attempt++) {
+    const response = await recommend();
+    expect(response.status).toBe(200);
+    expect(response.body.jobs).toMatchObject(Array(3).fill({ reason: { source: 'ai' } }));
+  }
+
+  const jobFallback = await recommend();
+  expect(jobFallback.status).toBe(200);
+  expect(jobFallback.body.jobs).toMatchObject(Array(3).fill({ reason: rulesReason }));
+  const applicantFallback = await applicants();
+  expect(applicantFallback.status).toBe(200);
+  expect(applicantFallback.body.applicants).toMatchObject([{ reason: { source: 'rules', code: 'new_worker', params: {} } }]);
+  expect(fake.calls).toHaveLength(AI_REASONS_LIMIT - 1);
+  expect(fake.applicantCalls).toHaveLength(1);
+  expect((await recommend('worker')).body.jobs).toEqual(expect.arrayContaining([
+    expect.objectContaining({ reason: expect.objectContaining({ source: 'ai' }) }),
+  ]));
+});
+
+async function draftFixture(ai?: AiAdapter, now?: () => number) {
+  const env = setup(undefined, ai, now);
   const { body } = await post(valid, 'client', env);
   env.jobs.seedOffering('w1', OPEN, offeringPreview);
   const draft = (token = 'worker', id = body.id!) => call('POST', `/v1/jobs/${id}/draft-note`, { token }, env);
@@ -1263,6 +1292,33 @@ test('FR-25 an AI note is trimmed, marked ai and built from facts that hold no p
   for (const secret of ['Sam', 'w1', 'c1', 'photo', 'phone', 'Fictional Road', 'Twenty tables']) expect(sent).not.toContain(secret);
   expect(untouched()).toEqual({ applications: 0, bookings: 0 });
   expect(env.jobs.applications).toHaveLength(0);
+});
+
+test('FR-25 limits eligible drafts per user and resets at the end of the fixed window', async () => {
+  let time = NOW;
+  const fake = new FakeAiAdapter();
+  const { env, draft } = await draftFixture(fake, () => time);
+  for (let attempt = 0; attempt < AI_DRAFT_LIMIT; attempt++) {
+    expect((await draft('worker', OPEN)).status).toBe(404);
+    expect((await draft('both')).body.error.code).toBe('offering_missing');
+    const response = await draft();
+    expect(response.status).toBe(200);
+    expect(response.body.source).toBe('ai');
+  }
+  const limit = await draft();
+  expect(limit.status).toBe(429);
+  expect(limit.body.error.code).toBe('rate_limited');
+  expect(limit.headers.get('Retry-After')).toBe(String(AI_LIMIT_WINDOW_MS / 1000));
+  expect(fake.draftCalls).toHaveLength(AI_DRAFT_LIMIT);
+
+  env.jobs.seedOffering('b1', OPEN, offeringPreview);
+  expect((await draft('both')).status).toBe(200);
+  time += AI_LIMIT_WINDOW_MS - 1;
+  expect((await draft()).headers.get('Retry-After')).toBe('1');
+  expect(fake.draftCalls).toHaveLength(AI_DRAFT_LIMIT + 1);
+  time++;
+  expect((await draft()).status).toBe(200);
+  expect(fake.draftCalls).toHaveLength(AI_DRAFT_LIMIT + 2);
 });
 
 test('FR-25 falls back to the template when the AI fails, is slow or returns junk', async () => {

@@ -8,6 +8,15 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-13 — AI request limits (#277)
+
+Repeated requests could trigger fresh AI calls each time. Per-user allowances
+cap that usage on each API instance. Workers who reach their draft limit can
+still write their own note, and job and applicant lists keep their rules-based
+explanations. The counters use process memory and add no service cost. If the
+API scales beyond one instance, the API maintainer should move the counters
+to a shared store. See the [API allowances](api.md#drafting-an-application-note).
+
 ## 2026-12-12 — Staff dispute resolution (#106)
 
 Disputes previously froze the payout for review. Finance staff and super admins can now open the booking chat, dispute attachments and worker completion photos, then confirm who receives each amount. A staff member who was a party to the booking cannot review or decide it. Existing payment dispatchers handle the refund and payout, so this adds no new payment service. Provider operation and settlement timing follow the existing queues. Appeals are outside this issue.

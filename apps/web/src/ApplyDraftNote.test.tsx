@@ -46,18 +46,24 @@ test('Draft a note fills the empty field, marks it Suggested and sends nothing',
   }
 });
 
-test('a failed draft keeps the field editable and says so', async () => {
+test.each([
+  [500, 'internal_error', 'We could not draft a note.'],
+  [429, 'rate_limited', "You've drafted a lot of notes. Try again later."],
+])('a %i draft response keeps the field editable and shows the matching error', async (status, code, message) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', async (url: string) => url.includes('/draft-note')
-    ? new Response(JSON.stringify({ error: { code: 'internal_error', message: 'x' } }), { status: 500 })
+    ? new Response(JSON.stringify({ error: { code, message: 'x' } }), { status })
     : new Response(JSON.stringify(url.includes('/v1/me') ? { first_name: 'Lebo' } : { job }), { status: 200 }));
   const container = document.createElement('div');
   const root = createRoot(container);
   try {
     await act(async () => root.render(<ApplyToJob />));
     await act(async () => [...container.querySelectorAll('button')].find((b) => b.textContent === 'Draft a note')!.click());
-    expect(container.textContent).toContain('We could not draft a note.');
-    expect(container.querySelector('textarea')!.disabled).toBe(false);
+    expect(container.textContent).toContain(message);
+    const field = container.querySelector('textarea')!;
+    expect(field.value).toBe('');
+    expect(field.disabled).toBe(false);
+    expect(field.readOnly).toBe(false);
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

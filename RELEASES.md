@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- If you reach the limit for suggested application notes, you can still write your own. Job and applicant lists keep showing explanations when AI usage reaches its limit (#277).
 - On the Apply screen, workers can tap Draft a note to get a short suggested note for the job. It is only a suggestion: you can edit or clear it, and nothing is sent until you tap Send. If the AI is unavailable you get a simple note instead (#124).
 - On the applicants screen, each applicant now shows one short line saying why they are listed where they are, such as how close they are or that they are new to Jeeker. The order never depends on the AI, and the line still appears when the AI is unavailable (#126).
 - On For you, each recommended job now shows one short line saying why it suits you, such as how close it is. Jobs still load and keep their order when the AI is unavailable (#123).
@@ -89,6 +90,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #277 caps eligible drafts at 10 and AI list explanations at 60 calls per user per fixed hour on each API instance. Excess drafts return `429 rate_limited` with `Retry-After`. Lists return rules reasons after the allowance runs out.
 - #127: `apps/api/src/adapters/ai.guard.test.ts` proves AI endpoints write no application, booking or rejection and that write endpoints need a session. Test only, no migration.
 - #124: `POST /v1/jobs/{id}/draft-note` (reads only), `AiAdapter.draftNote`, `guardedNote`, `JobRepository.draftFacts`, `draftApplicationNote` in the API client and a Draft a note button on W-05 (web and mobile). No migration.
 - #126: `GET /v1/jobs/{id}/applicants` cards gain `reason` (`ai` text or `rules` code `new_worker`, `close_by`, `well_rated`, `experienced`); `AiAdapter.applicantReasons`; shared `guardedReasons`; C-04 shows the line on web and mobile. No migration.

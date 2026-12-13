@@ -68,12 +68,12 @@ test('ranking ignores name, photo, gender and age', () => {
 test('the order is the same with the AI on, off or failing', async () => {
   const base = rows();
   const ranked = rankApplicants(base);
-  const off = await new JobService().applicantReasons(ranked);
+  const off = await new JobService().applicantReasons('client', ranked);
   const fake = new FakeAiAdapter();
-  const on = await new JobService(undefined, fake).applicantReasons(ranked);
+  const on = await new JobService(undefined, fake).applicantReasons('client', ranked);
   const failing = await new JobService(undefined, {
     ...fake, applicantReasons: async () => { throw new Error('down'); },
-  } as never).applicantReasons(ranked);
+  } as never).applicantReasons('client', ranked);
   for (const reasons of [off, on, failing]) expect(reasons).toHaveLength(ranked.length);
   expect(failing).toEqual(off);
   expect(order(base)).toEqual(ranked.map((row) => row.application_id)); // reasons do not touch the order

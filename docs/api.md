@@ -181,9 +181,11 @@ FR-09 applicant cap auto-close and certificate enforcement are deferred. See [Bl
 
 `POST /v1/jobs/{id}/draft-note` serves the Draft a note button on W-05 (FR-25). It has no body. The caller needs `applications.create` (level 2 or higher), checked before anything else. It runs the same eligibility checks as applying, up to the offering, and returns `200 { "note": "...", "source": "ai" | "template" }`.
 
-It only reads: no application, notification, booking or ledger row is written, so it takes no `Idempotency-Key` and a retry is harmless. The worker edits the note and sends it with `POST /v1/jobs/{id}/applications` as before. Nothing is sent on the worker's behalf (rule 12). There is no rate limit: no endpoint has one yet, so add it with the others.
+The endpoint writes no application, notification, booking or ledger rows and takes no `Idempotency-Key`. The worker edits the note and sends it with `POST /v1/jobs/{id}/applications`. Nothing is sent on the worker's behalf (rule 12).
 
-The AI sees only the job's category and title and the worker's own completed jobs and rating in that category. No name, phone, address, photo, ID data or client details. Its reply is untrusted: it is trimmed and must be non-empty and at most 500 characters within 2 seconds. When the AI is off, fails, is slow or returns anything else, the response is a template note from `packages/i18n` with `source: "template"`. The endpoint never fails because of the AI.
+Each authenticated worker can request 10 drafts per fixed one-hour window on an API instance. The window starts with the first eligible request. Requests that fail authentication, permission or eligibility checks do not use the allowance. Further eligible requests return `429 rate_limited` with `Retry-After` in whole seconds, rounded up, and skip the AI call.
+
+The AI sees only the job's category and title and the worker's own completed jobs and rating in that category. No name, phone, address, photo, ID data or client details. Its reply is untrusted: it is trimmed and must be non-empty and at most 500 characters within 2 seconds. When the AI is off, fails, is slow or returns anything else, the response is a template note from `packages/i18n` with `source: "template"`.
 
 | Status | Code                                    | When                                                                                         |
 | ------ | --------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -192,6 +194,7 @@ The AI sees only the job's category and title and the worker's own completed job
 | 404    | `not_found`                             | The ID is malformed, missing, or the caller's own job                                         |
 | 405    | `method_not_allowed`                    | The request method is other than POST                                                        |
 | 409    | `job_not_open`, `applications_closed`, `already_applied`, `offering_missing`, `blocked` | Same meaning as when applying |
+| 429    | `rate_limited`                          | The worker used the draft allowance. `Retry-After` gives the wait in seconds                 |
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                      |
 
 ### My applications
@@ -286,7 +289,7 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 Each card includes the stored `shortlisted` boolean and a `reason`, one line saying why the applicant is where they are. The response carries no score. The reason never changes the order.
 
 - `{ "source": "ai", "text": "..." }`: written by the AI adapter for the first `AI_REASON_APPLICANTS` (10) pending applicants. The text is untrusted: it must be one trimmed line of at most `AI_REASON_MAX_CHARS` (120) characters, or it is dropped. The call is abandoned after `AI_REASON_TIMEOUT_MS` (2 s).
-- `{ "source": "rules", "code", "params" }`: used for everyone else, and for every card when the AI is off, slow, failing or returns junk. The code comes from the strongest weighted score component: `new_worker` (no completed jobs, `{}`), `close_by` (`distance_m`), `well_rated` (`rating`, only from `REASON_WELL_RATED` up) or `experienced` (`count`). The client turns it into text from `packages/i18n`.
+- `{ "source": "rules", "code", "params" }`: used for everyone else, and for every card when the AI is off, slow, failing, returns junk or the caller has used the [AI reasons allowance](#ai-reasons-allowance). The code comes from the strongest weighted score component: `new_worker` (no completed jobs, `{}`), `close_by` (`distance_m`), `well_rated` (`rating`, only from `REASON_WELL_RATED` up) or `experienced` (`count`). The client turns it into text from `packages/i18n`.
 
 The AI sees only an opaque application ID, the job's category name, distance rounded to 100 m, rating (or null), completed jobs and cancellations. Never a name, photo, gender, age, phone, note or ID data (NFR-12). The offering is the one attached to the application.
 
@@ -879,6 +882,10 @@ Each job also has a one-line `reason`: `{ "source": "ai", "text": "..." }` or `{
 
 Errors are `401 unauthenticated`, `403 permission_denied` (with `permission` and `level_required`), and `503 jobs_unavailable`.
 
+#### AI reasons allowance
+
+Recommendations and applicant lists share an allowance of 60 AI calls per authenticated user per API instance in a fixed one-hour window. The window starts with the first AI call. Requests above the allowance skip the AI and still return 200 with rules reasons.
+
 ## Admin and system
 
 The admin routes require a signed-in account with the relevant admin permission. The webhook and the reconcile task are called by machines.
@@ -1280,7 +1287,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `jobs_unavailable`             | 503      | No job store is wired in this environment                                                                                          |
 | `bookings_unavailable`         | 503      | No booking store or payment provider is wired in this environment                                                                  |
 | `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or the webhook is missing its provider or system database (503)                                    |
-| `rate_limited`                 | 429      | Too many requests. The response says when to try again                                                                             |
+| `rate_limited`                 | 429      | Too many requests. `Retry-After` gives the wait in seconds when supplied                                                                             |
 | permission_denied              | 403      | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 
 Every refused `can()` goes through `sendDenied` in `apps/api/src/http.ts`. It answers `id_not_verified` when `denialReason` in `packages/shared` finds the user would pass at level 2, and `permission_denied` otherwise. A level-1 user opening a chat thread gets `id_not_verified` too, not `not_found`.
