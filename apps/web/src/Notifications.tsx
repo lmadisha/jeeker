@@ -45,7 +45,7 @@ export function NotificationsView({ items, unread = 0, error, hasMore, loadingMo
               }}>
                 <span aria-hidden style={{
                   width: space[2], height: space[2], borderRadius: radius.full, flexShrink: 0,
-                  background: isUnread ? c('link') : 'transparent',
+                  background: isUnread ? c('link') : c('clear'),
                 }} />
                 <div style={{ minWidth: 0, flex: 1, display: 'grid', gap: space[1] }}>
                   <strong style={{ ...text(type.title3), fontWeight: isUnread ? 700 : 400 }}>

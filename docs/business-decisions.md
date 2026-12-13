@@ -8,6 +8,13 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-13 — System appearance (#154)
+
+Web and admin share browser colour resolution, and mobile applies its theme
+to the navigator and status bar. All three follow the device or browser
+preference. The existing test command now checks app source and stylesheets
+for hard-coded colours. This adds no dependency. The mobile maintainer still
+owns the outdoor readability check on an entry-level Android phone.
 ## 2026-12-13 — Booking address privacy (#158)
 
 Completed bookings previously retained the exact job address for workers. Workers

@@ -1,11 +1,9 @@
 'use client';
 
-import { dark, fontFamily, light, radius, size, space, type } from '@jeeker/design-tokens';
+import { cssColour as c, fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 
-import './signin.css';
-
-export const c = (role: keyof typeof light) => `light-dark(${light[role]}, ${dark[role]})`;
+export { c };
 export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
   fontSize: t.fontSize,
   lineHeight: `${t.lineHeight}px`,
@@ -16,19 +14,13 @@ export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
 export function Screen({ children }: { children: ReactNode }) {
   return (
     <main
-      style={
-        {
-          '--jk-focus': c('focus'),
-          '--jk-action-hover': c('actionHover'),
-          minHeight: '100dvh',
-          boxSizing: 'border-box',
-          padding: size.screenMargin,
-          display: 'flex',
-          justifyContent: 'center',
-          color: c('text'),
-          fontFamily: fontFamily.textWeb,
-        } as CSSProperties
-      }
+      style={{
+        minHeight: '100dvh',
+        boxSizing: 'border-box',
+        padding: size.screenMargin,
+        display: 'flex',
+        justifyContent: 'center',
+      }}
     >
       <div style={{ width: '100%', maxWidth: size.formMax, display: 'flex', flexDirection: 'column', gap: space[4], justifyContent: 'center' }}>
         {children}
@@ -76,10 +68,9 @@ export function Button({
         border: compact ? `1px solid ${c('interactiveBoundary')}` : 'none',
         width: compact ? size.touchMin : undefined,
         '--jk-secondary-hover': c('surface'),
-        '--jk-focus': compact ? c('action') : undefined,
         padding: compact ? 0 : `0 ${space[6]}px`,
-        color: compact ? c(disabled ? 'textSecondary' : 'text') : quiet ? (disabled ? c('textTertiary') : c('link')) : disabled ? c('textSecondary') : c('onAction'),
-        backgroundColor: compact ? disabled ? c('surface') : 'transparent' : quiet ? 'transparent' : disabled ? c('surface') : c('action'),
+        color: compact ? c(disabled ? 'textSecondary' : 'text') : quiet ? (disabled ? c('textSecondary') : c('link')) : disabled ? c('textSecondary') : c('onAction'),
+        backgroundColor: compact ? disabled ? c('surface') : c('clear') : quiet ? c('clear') : disabled ? c('surface') : c('action'),
       } as CSSProperties}
     >
       {label}
@@ -111,15 +102,14 @@ export function fieldDescription(id: string, hint?: string, error?: boolean | st
 export function fieldSurface(error?: boolean | string, disabled?: boolean): CSSProperties {
   return {
     ...text(type.bodyLg),
-    '--jk-focus': c('action'),
     minHeight: size.controlLg,
     boxSizing: 'border-box',
     borderRadius: radius.md,
     border: `${error ? 2 : 1}px solid ${error ? c('error') : c('interactiveBoundary')}`,
     padding: `0 ${space[4]}px`,
     color: c('text'),
-    backgroundColor: disabled ? c('surface') : 'transparent',
-  } as CSSProperties;
+    backgroundColor: disabled ? c('surface') : c('clear'),
+  };
 }
 
 export function Field({ id: inputId, label, error, hint, prefix, style, ...input }: Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix'> & {
@@ -154,7 +144,7 @@ export function Field({ id: inputId, label, error, hint, prefix, style, ...input
             padding: 0,
             outline: 'none',
             color: 'inherit',
-            backgroundColor: 'transparent',
+            backgroundColor: c('clear'),
             ...style,
           }}
         />

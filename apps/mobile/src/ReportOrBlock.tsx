@@ -4,12 +4,12 @@ import { blockErrorText, en, reportErrorText } from '@jeeker/i18n';
 import { parseReportTarget, REPORT_DETAILS_MAX_CHARS, REPORT_REASONS, type ReportReason, type ReportTarget } from '@jeeker/shared';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, ErrorText, Field, Screen, ThemedSwitch, Title, useTheme } from './signin/ui';
 
 const t = en.reports;
 
@@ -75,7 +75,7 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
     <View style={{ gap: space[2] }}>
       {blocked !== undefined && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: size.touchMin }}>
-          <Switch accessibilityLabel={t.label} value={blocked} disabled={saving}
+          <ThemedSwitch accessibilityLabel={t.label} value={blocked} disabled={saving}
             style={{ minWidth: size.touchMin, minHeight: size.touchMin }} onValueChange={() => void toggle()} />
           <Body>{t.label}</Body>
         </View>

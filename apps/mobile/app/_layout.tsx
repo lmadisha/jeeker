@@ -2,12 +2,13 @@ import { apiUnreachable, subscribeToApiReachability } from '@jeeker/api-client';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState, useSyncExternalStore } from 'react';
-import { View } from 'react-native';
+import { StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { OfflineState } from '../src/components/ScreenState';
 import { SessionProvider, useSession } from '../src/session';
 import { usePushNavigation } from '../src/usePushNavigation';
+import { useTheme } from '../src/signin/ui';
 import StartupScreen from '../src/StartupScreen';
 
 void SplashScreen.preventAutoHideAsync();
@@ -26,13 +27,16 @@ function ConnectionNotice() {
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
+  const { scheme, colours } = useTheme();
+  const background = { backgroundColor: colours.canvas };
 
   return (
     <SessionProvider>
       <PushNavigation />
-      <View style={fill} onLayout={SplashScreen.hide}>
+      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+      <View style={[fill, background]} onLayout={SplashScreen.hide}>
         <Stack
-          screenOptions={{ headerShown: false }}
+          screenOptions={{ headerShown: false, contentStyle: background }}
           screenLayout={({ children }) => (
             // The starter uses system fonts, so the first screen layout is the readiness signal.
             <View

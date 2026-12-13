@@ -131,6 +131,7 @@ values and nothing else.
 | `error` | `#C92222` | `#FF7A70` | Disputes, errors |
 | `errorSurface` | `#FDECEC` | `#330D0D` | Banner behind error text |
 | `errorFill` | `#C92222` | `#D42A2A` | Destructive button |
+| `clear` | `transparent` | `transparent` | Unfilled controls and invisible placeholders |
 | `scrim` | `rgba(8, 9, 13, 0.5)` | `rgba(0, 0, 0, 0.6)` | Behind a sheet or dialog |
 
 The role names come from the earlier `DESIGN.md`; the values come from this
@@ -150,9 +151,9 @@ The contrast check runs in `pnpm test`. To run it on its own:
 node --experimental-strip-types packages/design-tokens/src/contrast.check.ts
 ```
 
-It tests 25 pairs in each theme and fails if one drops below the minimum. As
-of 2026-11-15 all 50 pass. When a design puts text on a surface that is not in
-the list, add the pair to the check first.
+As of 2026-12-13 the check covers 31 pairs per theme, including the focus
+ring against selected rows and the switch against its surroundings. Add a
+contrast check when introducing a new text and surface pairing.
 
 Two limits to respect:
 
@@ -166,7 +167,7 @@ Two limits to respect:
 - The background is true black. `surface` steps up to `#111319` and
   `elevated` to `#1E212C`. Depth comes from these steps, not from shadows.
 - Text is `#F5F6FA`, not pure white, to reduce glare on black.
-- The app follows the phone's setting by default. Settings (S-16) can override it.
+- Mobile, web and admin follow the device or browser colour preference automatically.
 - Photos are not dimmed. They are the colour.
 
 ---
@@ -495,15 +496,25 @@ on top. The live versions are on the design system canvas.
 
 Import from `@jeeker/design-tokens`. The package exports `palette`, `light`,
 `dark`, `themes`, `space`, `radius`, `fontFamily`, `type`, `size`,
-`breakpoint`, `motion` and `shadow`. Both themes share the typography,
-spacing and radius scales. Lint rejects raw hex colours in script and
-template literals under `apps/*/src` and `apps/*/app`.
+`breakpoint`, `motion`, `shadow` and `cssColour`. Both themes share the
+typography, spacing and radius scales.
 
-The mobile starter selects its palette with React Native's `useColorScheme`.
-The web and admin starters use CSS `light-dark()` with the browser's colour
-scheme. The web starter references the display font stack. The native and
-admin starters use their system fonts. The samples ship without font assets.
+Mobile selects `themes.light` or `themes.dark` through the shared `useTheme`
+hook, which subscribes to React Native's `useColorScheme`. Expo uses automatic
+appearance and the root layout themes the navigator background and status bar.
+Expo reads the native splash colours before React starts. A config test checks
+that those values match the token palettes.
+
+Web and admin declare `color-scheme: light dark`. The browser uses its
+`prefers-color-scheme` setting to resolve the `light-dark()` values returned by
+`cssColour`. The admin stylesheet uses CSS custom properties for its theme.
 The design system canvas uses `jeeker.css` for its CSS variables and controls.
+
+`pnpm test` runs `scripts/raw-colour.test.ts`. It rejects literal hex,
+functional and named colours in app scripts and stylesheets, including
+`transparent`. Use `clear` for transparent paint. SVG paint keywords
+`currentColor` and `none` can inherit or omit paint. Tests and standalone
+artwork sit outside the guard. Lint also checks app scripts for raw hex.
 
 ---
 

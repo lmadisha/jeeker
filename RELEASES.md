@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Jeeker and the staff console follow your device's light or dark setting, with clearer links, fields and controls in dark mode (#154).
+
 - Workers can see the exact job address while their paid booking is active. The address disappears from their booking when the job is completed (#158).
 - Jeeker shows when a screen is loading or offline and gives you a next step when a list is empty, a request fails or your account needs setup (#153).
 - When you return to a mobile screen after adding a category, checking a certificate or verifying your ID, Jeeker checks your eligibility again (#153).
@@ -94,6 +96,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #154 shares browser colour resolution across web and admin, themes the mobile navigator and status bar, and adds a test for raw app colours.
 
 - #158 restricts booking address responses, removes potentially sensitive log fields and gives every API 429 a `rate_limited` code and `Retry-After` header. A wrong-PIN lockout reports a retry delay of at least one second.
 - Shared loading, empty, offline, error and eligibility components now cover the audited web, mobile and admin routes, with common request-state classification in the API client (#153).

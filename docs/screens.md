@@ -4,6 +4,8 @@ Jeeker has 52 screens: 43 for clients and workers, and 9 in the admin console. E
 
 > Client and worker flows are available on web and mobile at launch with the same features (NFR-15). Every shared, worker and client screen below is built for both, with the same ID. The admin console is web only.
 
+Web, mobile and admin screens follow the device or browser colour preference. See [the dark mode rules](design.md#26-dark-mode-rules).
+
 ## Shared screens
 
 Seventeen screens are used by clients and workers alike. Building them once is the biggest saving in the app.

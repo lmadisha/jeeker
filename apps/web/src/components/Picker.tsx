@@ -96,7 +96,6 @@ export function Picker({ label, display, placeholder, error, hint, inline, role,
       {open && (
         <div ref={overlay} className="jk-picker-popup" style={{
           '--jk-overlay-shadow': shadow.overlay,
-          '--jk-focus': c('action'),
           position: 'absolute',
           zIndex: 1,
           top: `calc(100% + ${space[2]}px)`,

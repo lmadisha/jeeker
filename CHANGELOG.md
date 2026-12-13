@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #154 fixes dark-mode contrast in shared web and mobile controls and admin links and forms, and themes the mobile navigator and status bar. `packages/design-tokens/src/tokens.ts` supplies the shared browser colour helper and clear paint token. `scripts/raw-colour.test.ts` checks app source and CSS for hard-coded colours.
+
 - #158 restores opaque event and booking UUIDs in payment webhook alarms in `apps/api/src/server.ts` so operators can trace them. See `docs/security-review.md`.
 
 - #158 restricts worker access to exact addresses in booking detail, hides the completed worker's address row in `apps/*/src/Bookings.tsx`, standardises 429 responses and removes sensitive log fields in `apps/api/src`. See `docs/security-review.md`.

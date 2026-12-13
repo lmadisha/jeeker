@@ -76,7 +76,7 @@ function Calendar({ id, label, value, min, max, choose }: Omit<DateFieldProps, '
                     }}
                     style={{
                       width: size.touchMin, height: size.touchMin, display: 'grid', placeItems: 'center',
-                      padding: 0, border: 0, background: 'transparent', borderRadius: radius.full,
+                      padding: 0, border: 0, background: c('clear'), borderRadius: radius.full,
                       cursor: disabled ? 'default' : 'pointer',
                     }}
                   >
@@ -84,8 +84,8 @@ function Calendar({ id, label, value, min, max, choose }: Omit<DateFieldProps, '
                       ...text(type.body), width: size.dayCell, height: size.dayCell, borderRadius: radius.full,
                       display: 'grid', placeItems: 'center', boxSizing: 'border-box',
                       border: day === today ? `1px solid ${c('interactiveBoundary')}` : undefined,
-                      backgroundColor: selected ? c('action') : 'transparent',
-                      color: c(disabled ? 'textTertiary' : selected ? 'onAction' : 'text'),
+                      backgroundColor: selected ? c('action') : c('clear'),
+                      color: c(disabled ? 'textSecondary' : selected ? 'onAction' : 'text'),
                       textDecoration: disabled ? 'line-through' : undefined,
                     }}>{Number(day.slice(8))}</span>
                   </button>}

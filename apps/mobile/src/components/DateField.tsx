@@ -64,10 +64,10 @@ function Calendar({ value, min, max, onChange }: DateFieldProps) {
                   >
                     <View style={{
                       width: size.dayCell, height: size.dayCell, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center',
-                      backgroundColor: selected ? colours.action : 'transparent',
+                      backgroundColor: selected ? colours.action : colours.clear,
                       borderWidth: day === today ? 1 : 0, borderColor: colours.interactiveBoundary,
                     }}>
-                      <Text style={{ ...type.body, color: disabled ? colours.textTertiary : selected ? colours.onAction : colours.text, textDecorationLine: disabled ? 'line-through' : 'none' }}>{Number(day.slice(8))}</Text>
+                      <Text style={{ ...type.body, color: disabled ? colours.textSecondary : selected ? colours.onAction : colours.text, textDecorationLine: disabled ? 'line-through' : 'none' }}>{Number(day.slice(8))}</Text>
                     </View>
                   </Pressable>
                 );
