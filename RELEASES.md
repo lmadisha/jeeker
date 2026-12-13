@@ -89,6 +89,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #127: `apps/api/src/adapters/ai.guard.test.ts` proves AI endpoints write no application, booking or rejection and that write endpoints need a session. Test only, no migration.
 - #124: `POST /v1/jobs/{id}/draft-note` (reads only), `AiAdapter.draftNote`, `guardedNote`, `JobRepository.draftFacts`, `draftApplicationNote` in the API client and a Draft a note button on W-05 (web and mobile). No migration.
 - #126: `GET /v1/jobs/{id}/applicants` cards gain `reason` (`ai` text or `rules` code `new_worker`, `close_by`, `well_rated`, `experienced`); `AiAdapter.applicantReasons`; shared `guardedReasons`; C-04 shows the line on web and mobile. No migration.
 - #123: `GET /v1/recommendations/jobs` jobs gain `reason` (`ai` text or `rules` code); new `AiAdapter` in `apps/api/src/adapters/ai.ts`, `AI_PROVIDER=fake` in dev only. No migration.
