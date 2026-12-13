@@ -46,7 +46,8 @@
       "open": "Open",
       "closed": "Closed",
       "submitted": "Submitted {date}",
-      "booking": "Booking {id}"
+      "booking": "Booking {id}",
+      "viewSender": "View sender"
     }
   },
   "screenState": {

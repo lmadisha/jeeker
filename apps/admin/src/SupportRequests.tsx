@@ -5,18 +5,21 @@ import {
   ApiError, closeSupportRequest, listSupportRequests, newIdempotencyKey, type ClientOptions,
 } from '../../../packages/api-client/src';
 import type { SupportRequest } from '../../../packages/shared/src';
+import type { AdminLevel } from '../../../packages/shared/src';
 import { EmptyState, ErrorState, OfflineState, RequestState } from './ScreenState';
+import { Users } from './Users';
 
 const t = en.help.staff;
 
-export function SupportRequests({ options, selfId, onBack, onExit }: {
-  options: ClientOptions; selfId: string; onBack: () => void; onExit: (message?: string) => void;
+export function SupportRequests({ options, selfId, adminLevel, onBack, onExit }: {
+  options: ClientOptions & { getToken: () => string }; selfId: string; adminLevel: AdminLevel; onBack: () => void; onExit: (message?: string) => void;
 }) {
   const [items, setItems] = useState<SupportRequest[]>();
   const [readError, setReadError] = useState<ApiError | { message: string }>();
   const [writeError, setWriteError] = useState<ApiError | { message: string }>();
   const [revision, setRevision] = useState(0);
   const [closing, setClosing] = useState<string>();
+  const [viewingUser, setViewingUser] = useState<string>();
   const inFlight = useRef(false);
   const keys = useRef(new Map<string, string>());
 
@@ -53,6 +56,9 @@ export function SupportRequests({ options, selfId, onBack, onExit }: {
     }
   }
 
+  if (viewingUser) return <Users options={options} selfId={selfId} adminLevel={adminLevel} initialId={viewingUser}
+    onBack={() => setViewingUser(undefined)} onExit={onExit} />;
+
   return <section className="console-overview" aria-labelledby="support-title">
     <h1 id="support-title">{t.title}</h1>
     <button type="button" disabled={!!closing} onClick={onBack}>{t.back}</button>
@@ -63,6 +69,7 @@ export function SupportRequests({ options, selfId, onBack, onExit }: {
         <p>{item.status === 'open' ? t.open : t.closed}</p>
         <p style={{ whiteSpace: 'pre-wrap' }}>{item.message}</p>
         <p>{t.submitted.replace('{date}', new Date(item.createdAt).toLocaleString())}</p>
+        <button type="button" onClick={() => setViewingUser(item.userId)}>{t.viewSender}</button>
         {item.bookingId && <p>{t.booking.replace('{id}', item.bookingId)}</p>}
         {item.status === 'open' && item.userId !== selfId && (
           <button type="button" className="console-primary" disabled={!!closing} onClick={() => void close(item.id)}>
