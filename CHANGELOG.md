@@ -10,6 +10,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #156 adds HTTP permission coverage in `apps/api/src/permissions.endpoints.test.ts` and checks that the access table matches registered routes. Earnings and payment reads enforce their documented roles with structured permission denials and tests for users with both roles. Cancellation quotes check permission before lookup, and unsupported verification paths return 404.
 - #157 adds `database/tests/rls_coverage.test.sql` to check public-table RLS and track a behavioural test for every policy, with stronger cross-user reads and refund and cancellation assertions.
 
 - #127 proves AI only suggests (FR-27, rule 12). `apps/api/src/adapters/ai.guard.test.ts` runs the three AI endpoints with a hostile AI and checks no application, booking, rejection, shortlist or withdrawal is written, that apply, hire, reject and shortlist return 401 without a session, and that `AiAdapter` has only text-returning read methods and imports no repository. No production change.
