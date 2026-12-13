@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -87,6 +88,7 @@ export function ConfirmHire({
         <dd style={{ margin: 0 }}>{formatMoney(price_cents + fee, currency)}</dd>
       </dl>
       <Body>{cancellationSummary(t.cancellation)}</Body>
+      {sending && <LoadingState label={t.openingCheckout} rows={1} />}
       {error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
         <Button
@@ -159,9 +161,7 @@ function HirePage({
           )}
         </>
       ) : result === undefined ? (
-        <div role="status">
-          <Body>{t.loading}</Body>
-        </div>
+        <LoadingState label={t.loading} />
       ) : (
         token &&
         typeof result !== 'string' && (

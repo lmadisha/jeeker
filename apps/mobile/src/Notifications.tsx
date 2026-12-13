@@ -6,9 +6,10 @@ import { Link, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, Screen, Title, useTheme } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
 const t = en.notifications;
@@ -25,7 +26,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   const [first, setFirst] = useState<{ notifications: AppNotification[]; unread: number; next_cursor: string | null }>();
   const [older, setOlder] = useState<{ items: AppNotification[]; cursor: string | null }>();
   const firstPageVersion = useRef(0);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
@@ -43,7 +44,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
           setError(undefined);
         }
       } catch (e) {
-        if (active()) setError(e instanceof ApiError ? e.code : 'unknown');
+        if (active()) setError(e instanceof ApiError ? e : 'unknown');
       }
     }, NOTIFICATIONS_POLL_SECONDS);
   }, [token, visible, attempt]);
@@ -62,7 +63,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
       setOlder((o) => ({ items: [...(o?.items ?? []), ...page.notifications], cursor: page.next_cursor }));
       setError(undefined);
     } catch (e) {
-      if (version === firstPageVersion.current) setError(e instanceof ApiError ? e.code : 'unknown');
+      if (version === firstPageVersion.current) setError(e instanceof ApiError ? e : 'unknown');
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
@@ -88,7 +89,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
       setFirst((f) => f && { ...f, unread: 0, notifications: f.notifications.map(mark) });
       setOlder((o) => o && { ...o, items: o.items.map(mark) });
     } catch (e) {
-      setError(e instanceof ApiError ? e.code : 'unknown');
+      setError(e instanceof ApiError ? e : 'unknown');
     }
   }
 
@@ -96,14 +97,11 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   return (
     <Screen>
       <Title>{t.title}</Title>
-      {!items && !failure && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
-      {failure && <>
-        <ErrorText>{failure === 'network_error' ? t.offline : t.error}</ErrorText>
-        {token && <Button quiet label={t.retry} onPress={() => setAttempt((n) => n + 1)} />}
-      </>}
+      {!items && !failure && <LoadingState label={t.loading} />}
+      {failure && <RequestState error={failure} fallback={t.error} retry={token ? () => setAttempt((n) => n + 1) : undefined} />}
       {!!first?.unread && <Button quiet label={t.markAll} onPress={() => void markAll()} />}
       {items && <FlatList data={items} keyExtractor={(item) => item.id}
-        ListEmptyComponent={<><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
+        ListEmptyComponent={<EmptyState message={t.empty} action={<><Body>{t.emptyHint}</Body><Button quiet label={en.screenState.checkNotifications} onPress={() => setAttempt((n) => n + 1)} /></>} />}
         onEndReached={() => void loadMore()}
         ListFooterComponent={cursor ? <Button quiet label={t.loadMore} disabled={loadingMore} onPress={() => void loadMore()} /> : undefined}
         renderItem={({ item }) => {

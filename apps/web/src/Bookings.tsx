@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState, NotAllowedState } from './components/ScreenState';
 import { BookingReview } from './BookingReview';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -111,7 +112,8 @@ function MarkDone({ booking, token, completionKey, onBack, onChange, onDone }: M
           )}
         </>
       )}
-      {busy === 'upload' && <div role="status"><Body>{t.proofUploading}</Body></div>}
+      {busy === 'confirm' && <LoadingState label={t.confirmingDone} rows={1} />}
+      {busy === 'upload' && <LoadingState label={t.proofUploading} />}
       {error && <ErrorText>{error}</ErrorText>}
       <Button label={busy === 'confirm' ? t.confirmingDone : t.confirmDone} disabled={!!busy} onClick={() => void confirm()} />
       <Button quiet label={t.backToBooking} disabled={!!busy} onClick={onBack} />
@@ -135,6 +137,15 @@ function BookingDetail({ booking, token, onChange }: {
   const [sending, setSending] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string>();
   const paymentDeadline = booking.role === 'client' && booking.status === 'awaiting_payment' ? booking.expires_at : null;
+  const [refreshError, setRefreshError] = useState<ApiError | string>();
+  async function refreshBooking() {
+    setRefreshError(undefined);
+    try {
+      onChange(await getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id));
+    } catch (failure) {
+      setRefreshError(failure instanceof ApiError ? failure : 'unknown');
+    }
+  }
   const paymentTime = Date.now();
   const cancellationDeadline = booking.status === 'funded' ? booking.original_starts_at : undefined;
   const canQuoteCancellation = cancellationDeadline !== undefined && paymentTime < Date.parse(cancellationDeadline);
@@ -276,10 +287,14 @@ function BookingDetail({ booking, token, onChange }: {
       {reviewState === 'closed' && <Body>{booking.review?.mine ? en.bookingReview.closedPrivate : en.bookingReview.closed}</Body>}
       {booking.payout_status === 'pending' && <Body>{t.payoutPending}</Body>}
       {booking.payout_status === 'failed' && <Body>{t.payoutFailed}</Body>}
+      {refreshError && <RequestState error={refreshError} retry={() => void refreshBooking()} />}
+      {role === 'client' && status === 'funded' && <NotAllowedState
+        message={en.screenState.waitingForCompletion} retry={() => void refreshBooking()} />}
       {role === 'client' && status === 'marked_done' && (confirming
         ? <>
             <div tabIndex={-1} ref={promptHeading}><Body>{t.releasePrompt.replace('{amount}', formatMoney(booking.price_cents, currency))
               .replace('{worker}', other_party.first_name || t.workerFallback)}</Body></div>
+            {releasing && <LoadingState label={t.releasingPayment} rows={1} />}
             {releaseError && <ErrorText>{releaseError}</ErrorText>}
             <Button label={releasing ? t.releasingPayment : t.releasePayment}
               disabled={releasing} onClick={() => void releasePayment()} />
@@ -295,7 +310,7 @@ function BookingDetail({ booking, token, onChange }: {
       )}
       {role === 'worker' && status === 'funded' && (started
         ? <Button label={t.markDone} onClick={() => setCompleting(true)} />
-        : <Body>{t.notStarted.replace('{time}', formatJobStart(job.starts_at))}</Body>)}
+        : <NotAllowedState message={t.notStarted.replace('{time}', formatJobStart(job.starts_at))} retry={() => void refreshBooking()} />)}
       {paymentClosed && <Body>{errorText('payment_window_closed')}</Body>}
       {role === 'client' && status === 'awaiting_payment' && !paymentClosed && (
         <>
@@ -357,7 +372,7 @@ function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]
         ))}
       </div>
       <section id="booking-panel" role="tabpanel" aria-labelledby={`booking-tab-${group}`} tabIndex={0} className="jk-btn">
-        {visible.length === 0 ? <Body>{t.empty[group]}</Body> : (
+        {visible.length === 0 ? <EmptyState message={t.empty[group]} action={selectedRole === 'worker' ? <Link href="/browse" className="jk-btn" style={{ display: 'inline-grid', alignItems: 'center', minHeight: size.touchMin, color: c('link') }}>{en.screenState.browseJobs}</Link> : <Link href="/jobs" className="jk-btn" style={{ display: 'inline-grid', alignItems: 'center', minHeight: size.touchMin, color: c('link') }}>{en.myJobs.title}</Link>} /> : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {visible.map(({ id, job, other_party, role, status, currency, price_cents, total_cents }) => (
               <li key={id} style={{ borderBottom: `1px solid ${c('border')}` }}>
@@ -387,7 +402,7 @@ function choiceStyle(selected: boolean) {
   };
 }
 
-type Result = { booking: Booking } | { bookings: BookingListItem[]; availableRoles: BookingRole[] } | { error: string };
+type Result = { booking: Booking } | { bookings: BookingListItem[]; availableRoles: BookingRole[] } | { error: string; failure?: ApiError };
 
 function BookingRead({ token, id, reviewing = false }: {
   token: string | null | undefined; id?: string; reviewing?: boolean;
@@ -408,7 +423,7 @@ function BookingRead({ token, id, reviewing = false }: {
       : getBooking(client, id).then((booking) => ({ booking }));
     read.then(
       (data) => { if (active) setResult(data); },
-      (error: unknown) => { if (active) setResult({ error: error instanceof ApiError ? error.code : 'unknown' }); },
+      (error: unknown) => { if (active) setResult({ error: error instanceof ApiError ? error.code : 'unknown', failure: error instanceof ApiError ? error : undefined }); },
     );
     return () => { active = false; };
   }, [id, token, attempt]);
@@ -457,8 +472,8 @@ function BookingRead({ token, id, reviewing = false }: {
         <>
           <Title>{reviewing ? en.bookingReview.title : id === undefined ? t.title : t.detail}</Title>
           {error
-            ? error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'not_found' ? t.missing : errorText(error)}</ErrorText>
-            : <div role="status"><Body>{id === undefined ? t.loading : t.loadingDetail}</Body></div>}
+            ? error === 'id_not_verified' ? <NotVerified /> : <RequestState error={result && 'error' in result ? result.failure ?? error : error} fallback={error === 'not_found' ? t.missing : undefined} />
+            : <LoadingState label={id === undefined ? t.loading : t.loadingDetail} />}
           {retry && <Button label={t.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
         </>
       ) : 'booking' in result && token ? (reviewing

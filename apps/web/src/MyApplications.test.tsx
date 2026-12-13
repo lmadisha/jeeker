@@ -84,9 +84,9 @@ test('shows loading, offline, error and empty states with a retry', async () => 
   await render(async (container) => {
     expect(container.textContent).toContain('Loading applications');
     await act(async () => fail(new ApiError(0, 'network_error', 'offline')));
-    expect(container.textContent).toContain('You look offline');
+    expect(container.textContent).toContain('Could not connect. Check your connection and try again.');
     await choose(container, 'Try again');
-    expect(container.textContent).toContain('Could not load your applications');
+    expect(container.textContent).toContain('unavailable');
     await choose(container, 'Try again');
     expect(container.textContent).toContain('You haven’t applied to any jobs yet.');
   });

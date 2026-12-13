@@ -115,7 +115,7 @@ test('shows the log and staff, filters, loads more, and retries offline', async 
   try {
     await click('Audit log and staff');
     expect(container.textContent).toContain('Mo · moderator'.replace('moderator', 'Moderator'));
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('You are offline');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     expect(container.textContent).toContain('Sue · Changed an admin level');
     expect(container.textContent).toContain('From no access to Support');

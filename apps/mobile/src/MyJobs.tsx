@@ -6,6 +6,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import PostJob, { JobAmounts } from './PostJob';
 import { useSession } from './session';
@@ -82,7 +83,7 @@ export function MyJobsPage() {
 function JobList({ token, onOpen, onPost, onHome }: {
   token: string | null | undefined; onOpen(id: string): void; onPost(): void; onHome(): void;
 }) {
-  const [result, setResult] = useState<JobSummary[] | string>();
+  const [result, setResult] = useState<JobSummary[] | string | ApiError>();
   const focused = useIsFocused();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -90,7 +91,7 @@ function JobList({ token, onOpen, onPost, onHome }: {
     let active = true;
     listMyJobs({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (jobs) => { if (active) setResult(jobs); },
-      (error: unknown) => { if (active) setResult(codeOf(error)); },
+      (error: unknown) => { if (active) setResult(error instanceof ApiError ? error : codeOf(error)); },
     );
     return () => { active = false; };
   }, [token, attempt, focused]);
@@ -100,8 +101,8 @@ function JobList({ token, onOpen, onPost, onHome }: {
   return (
     <Screen>
       <Title>{t.title}</Title>
-      {error ? <ErrorText>{errorText(error)}</ErrorText> : <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
-      {error && token && <Button label={en.postJob.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
+      <RequestState error={error} loading={!error} label={t.loading} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.clientRoleRequired }}
+        retry={token ? () => { setResult(undefined); setAttempt((n) => n + 1); } : undefined} />
       <Button quiet label={t.home} onPress={onHome} />
     </Screen>
   );
@@ -118,7 +119,8 @@ export function JobDetailPage() {
 function JobDetails({ id, token, onBack, onApplicants }: {
   id: string; token: string | null | undefined; onBack(): void; onApplicants(): void;
 }) {
-  const [result, setResult] = useState<JobDetail | string>();
+  const [result, setResult] = useState<JobDetail | string | ApiError>();
+  const focused = useIsFocused();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -127,14 +129,14 @@ function JobDetails({ id, token, onBack, onApplicants }: {
   const client: ClientOptions = { baseUrl: apiBaseUrl, getToken: () => token ?? null };
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     let active = true;
     getJob({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
       (job) => { if (active) setResult(job); },
-      (error: unknown) => { if (active) setResult(codeOf(error)); },
+      (error: unknown) => { if (active) setResult(error instanceof ApiError ? error : codeOf(error)); },
     );
     return () => { active = false; };
-  }, [token, id, attempt]);
+  }, [token, id, attempt, focused]);
 
   const reload = (problem?: string) => {
     setNotice(problem);
@@ -166,19 +168,22 @@ function JobDetails({ id, token, onBack, onApplicants }: {
     { text: t.keep, style: 'cancel' },
     { text: t.cancel, style: 'destructive', onPress: () => void cancel() },
   ]);
-  const job = typeof result === 'object' ? result : undefined;
-  const error = token === null ? 'unauthenticated' : typeof result === 'string' ? result : undefined;
+  const job = typeof result === 'object' && !(result instanceof ApiError) ? result : undefined;
+  const error = token === null ? 'unauthenticated' : typeof result === 'string' || result instanceof ApiError ? result : undefined;
   if (job && editing) return <PostJob client={client} onDone={() => setEditing(false)}
     editing={{ job, onSaved: () => reload(), onUnavailable: () => reload('job_not_open') }} />;
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
-        {notice && notice !== error && <ErrorText>{errorText(notice)}</ErrorText>}
+        {notice && notice !== (error instanceof ApiError ? error.code : error) && (notice === 'job_not_open'
+        ? <NotAllowedState message={errorText(notice)} href="/jobs" label={t.backToJobs} />
+        : <ErrorText>{errorText(notice)}</ErrorText>)}
         {job ? <JobDetailView job={job} cancelling={cancelling} onEdit={() => setEditing(true)} onCancel={confirm} onApplicants={onApplicants} /> : (
           <>
             <Title>{t.detail}</Title>
-            {error ? <ErrorText>{errorText(error)}</ErrorText> : <View accessibilityLiveRegion="polite"><Body>{t.loadingDetail}</Body></View>}
-            {error && error !== 'not_found' && token && <Button label={en.postJob.retry} onPress={() => reload()} />}
+            <RequestState error={error} loading={!error} label={t.loadingDetail}
+            prerequisite={{ href: '/jobs', label: t.title }}
+            retry={token && (error instanceof ApiError ? error.code : error) !== 'not_found' ? () => reload() : undefined} />
           </>
         )}
         <Button quiet label={t.backToJobs} onPress={onBack} />

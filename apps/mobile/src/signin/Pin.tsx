@@ -4,6 +4,7 @@ import { PIN_LENGTH, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { LoadingState } from '../components/ScreenState';
 import { apiBaseUrl } from '../config';
 import { useSession } from '../session';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
@@ -70,6 +71,7 @@ export default function Pin() {
         error={error}
       />
       <ErrorText>{error}</ErrorText>
+      {busy && <LoadingState label={en.signIn.verifying} rows={1} />}
       <Button label={busy ? en.signIn.verifying : en.signIn.verify} onPress={verify} disabled={busy} />
       <Button
         quiet

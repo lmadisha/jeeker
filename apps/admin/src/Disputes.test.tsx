@@ -44,7 +44,7 @@ test.each([
   try {
     await act(async () => root.render(<AdminApp />));
     await click('Open disputes');
-    expect(div.querySelector('[role=alert]')?.textContent).toContain('You are offline');
+    expect(div.querySelector('[role=alert]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     await click('Review Mow the lawn');
     expect(div.textContent).toContain(dispute.messages[0]!.body);

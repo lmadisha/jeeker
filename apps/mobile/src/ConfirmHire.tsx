@@ -15,6 +15,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { LoadingState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -93,6 +94,7 @@ function ConfirmHire({
         </View>
       ))}
       <Body>{cancellationSummary(t.cancellation)}</Body>
+      {sending && <LoadingState label={t.openingCheckout} rows={1} />}
       {error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
         <Button
@@ -170,9 +172,7 @@ function HirePage({
             )}
           </>
         ) : result === undefined ? (
-          <View accessibilityLiveRegion="polite">
-            <Body>{t.loading}</Body>
-          </View>
+          <LoadingState label={t.loading} />
         ) : (
           token &&
           typeof result !== 'string' && (

@@ -7,17 +7,18 @@ import type { CertificateRequirement } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { PrivateImageUpload } from './PrivateImageUpload';
 import { useSession } from './session';
-import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+import { Body, Button, c, Screen, text, Title } from './signin/ui';
 
 const t = en.certificates;
 const actions = en.verifyId;
 
 export function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: () => void }) {
   const [requirements, setRequirements] = useState<CertificateRequirement[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const [loading, setLoading] = useState(true);
   const [check, setCheck] = useState(0);
 
@@ -39,7 +40,7 @@ export function CertificatesView({ client, onBack }: { client: ClientOptions; on
         });
       },
       (failure: unknown) => {
-        if (current) setError(certificateErrorText(failure instanceof ApiError ? failure.code : '', false));
+        if (current) setError(failure instanceof ApiError ? failure : certificateErrorText('', false));
       },
     ).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
@@ -54,8 +55,8 @@ export function CertificatesView({ client, onBack }: { client: ClientOptions; on
   return (
     <Screen>
       <Title>{t.title}</Title>
-      {loading && <div role="status"><Body>{t.loading}</Body></div>}
-      <ErrorText>{error}</ErrorText>
+      {loading && <LoadingState label={t.loading} />}
+      {error && <RequestState error={error} fallback={certificateErrorText('', false)} retry={refresh} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
       {error && <Button label={actions.retry} onClick={refresh} />}
       {!loading && !error && requirements?.length === 0 && <Body>{t.empty}</Body>}
       {requirements?.map((requirement) => {

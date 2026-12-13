@@ -43,7 +43,7 @@ test('opens the finance alert, recovers from offline and lists the mismatch', as
     await act(async () => root.render(<AdminApp />));
     expect(container.textContent).toContain('2026-12-11');
     await click('Payment alerts');
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('You are offline');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     expect(container.textContent).toContain('Amount mismatch');
     expect(container.textContent).toContain('booking-121');

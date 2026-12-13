@@ -7,9 +7,10 @@ import { formatJobStart, NOTIFICATIONS_POLL_SECONDS, type AppNotification } from
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+import { Body, Button, c, Screen, text, Title } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
 const t = en.notifications;
@@ -17,7 +18,7 @@ const t = en.notifications;
 export function NotificationsView({ items, unread = 0, error, hasMore, loadingMore, onOpen, onMarkAll, onLoadMore, onRetry }: {
   items?: AppNotification[];
   unread?: number;
-  error?: string;
+  error?: string | ApiError;
   hasMore?: boolean;
   loadingMore?: boolean;
   onOpen?: (notification: AppNotification) => void;
@@ -28,13 +29,10 @@ export function NotificationsView({ items, unread = 0, error, hasMore, loadingMo
   return (
     <Screen>
       <Title>{t.title}</Title>
-      {!items && !error && <div role="status"><Body>{t.loading}</Body></div>}
-      {error && <>
-        <ErrorText>{error === 'network_error' ? t.offline : t.error}</ErrorText>
-        {onRetry && <Button quiet label={t.retry} onClick={onRetry} />}
-      </>}
+      {!items && !error && <LoadingState label={t.loading} />}
+      {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
       {items && unread > 0 && <Button quiet label={t.markAll} onClick={onMarkAll} />}
-      {items?.length === 0 && <><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
+      {items?.length === 0 && <EmptyState message={t.empty} action={<><Body>{t.emptyHint}</Body>{onRetry && <Button quiet label={en.screenState.checkNotifications} onClick={onRetry} />}</>} />}
       {!!items?.length && <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {items.map((item) => {
           const { title, body } = notificationText(item.kind, item.params);
@@ -78,7 +76,7 @@ function useNotifications(token: string | null | undefined, enabled = true) {
   const [first, setFirst] = useState<{ notifications: AppNotification[]; unread: number; next_cursor: string | null }>();
   const [older, setOlder] = useState<{ items: AppNotification[]; cursor: string | null }>();
   const firstPageVersion = useRef(0);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadingMoreRef = useRef(false);
@@ -95,7 +93,7 @@ function useNotifications(token: string | null | undefined, enabled = true) {
           setError(undefined);
         }
       } catch (e) {
-        if (active()) setError(e instanceof ApiError ? e.code : 'unknown');
+        if (active()) setError(e instanceof ApiError ? e : 'unknown');
       }
     }, NOTIFICATIONS_POLL_SECONDS);
   }, [token, visible, enabled, attempt]);
@@ -113,7 +111,7 @@ function useNotifications(token: string | null | undefined, enabled = true) {
       setOlder((o) => ({ items: [...(o?.items ?? []), ...page.notifications], cursor: page.next_cursor }));
       setError(undefined);
     } catch (e) {
-      if (version === firstPageVersion.current) setError(e instanceof ApiError ? e.code : 'unknown');
+      if (version === firstPageVersion.current) setError(e instanceof ApiError ? e : 'unknown');
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
@@ -149,7 +147,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
       setFirst((f) => f && { ...f, unread: 0, notifications: f.notifications.map(mark) });
       setOlder((o) => o && { ...o, items: o.items.map(mark) });
     } catch (e) {
-      setError(e instanceof ApiError ? e.code : 'unknown');
+      setError(e instanceof ApiError ? e : 'unknown');
     }
   }
 

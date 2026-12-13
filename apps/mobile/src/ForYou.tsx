@@ -4,16 +4,17 @@ import { en, errorText } from '@jeeker/i18n';
 import type { RecommendedJob } from '@jeeker/shared';
 import { Link, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text } from 'react-native';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { OpenJobRow } from './OpenJobRow';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { ErrorText, Screen, Title, useTheme } from './signin/ui';
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'error'; code: string }
+  | { kind: 'error'; code: string; failure?: ApiError }
   | { kind: 'ready'; jobs: RecommendedJob[] };
 
 const t = en.forYou;
@@ -44,7 +45,7 @@ function Recommendations({ token }: { token: string | null | undefined }) {
     getRecommendedJobs({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (jobs) => { if (active) setState({ kind: 'ready', jobs }); },
       (error: unknown) => {
-        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown' });
+        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', failure: error instanceof ApiError ? error : undefined });
       },
     );
     return () => { active = false; };
@@ -57,25 +58,19 @@ function Recommendations({ token }: { token: string | null | undefined }) {
         {token === null ? <ErrorText>{errorText('unauthenticated')}</ErrorText> : (
           <>
             {state.kind === 'loading' && (
-              <View accessibilityLiveRegion="polite"><Body>{en.browseJobs.loading}</Body></View>
+              <LoadingState label={en.browseJobs.loading} />
             )}
-            {state.kind === 'error' && (
-              <>
-                <ErrorText>{errorText(state.code)}</ErrorText>
-                <Button quiet label={en.postJob.retry} onPress={() => {
-                  setState({ kind: 'loading' });
-                  setAttempt((count) => count + 1);
-                }} />
-              </>
-            )}
+            {state.kind === 'error' && <RequestState error={state.failure ?? state.code} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} retry={() => {
+              setState({ kind: 'loading' });
+              setAttempt((count) => count + 1);
+            }} />}
             {state.kind === 'ready' && (state.jobs.length ? (
               state.jobs.map((job) => <OpenJobRow key={job.id} job={job} />)
             ) : (
-              <>
-                <View accessibilityLiveRegion="polite"><Body>{t.empty}</Body></View>
+              <EmptyState message={t.empty} action={<>
                 <ActionLink href="/offerings/add" label={t.addCategory} />
                 <ActionLink href="/browse" label={en.browseJobs.title} />
-              </>
+              </>} />
             ))}
           </>
         )}

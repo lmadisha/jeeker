@@ -8,10 +8,11 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { PrivateImageUpload } from './PrivateImageUpload';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.verifyId;
 
@@ -20,14 +21,14 @@ function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome: () =>
   const [document, setDocument] = useState<IdDocument | null>();
   const [alreadyVerified, setAlreadyVerified] = useState(false);
   const [check, setCheck] = useState(0);
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<ApiError | string>();
 
   useEffect(() => {
     let current = true;
     getIdDocument(client).then(
       ({ idDocument }) => { if (current) setDocument(idDocument); },
       (error: unknown) => {
-        if (current) setLoadError(idDocumentErrorText(error instanceof ApiError ? error.code : '', false));
+        if (current) setLoadError(error instanceof ApiError ? error : idDocumentErrorText('', false));
       },
     );
     return () => { current = false; };
@@ -46,10 +47,9 @@ function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome: () =>
       <View style={{ backgroundColor: colours.surface, borderRadius: radius.lg, padding: space[4], gap: space[2] }}>
         {status && <Body live>{t[status]}</Body>}
         {status === 'rejected' && document?.rejectionReason && <Body>{document.rejectionReason}</Body>}
-        {!status && !loadError && <Body live>{t.loading}</Body>}
+        {!status && !loadError && <LoadingState label={t.loading} />}
       </View>
-      <ErrorText>{loadError}</ErrorText>
-      {loadError && <Button label={t.retry} onPress={refresh} />}
+      {loadError && <RequestState error={loadError} retry={refresh} fallback={idDocumentErrorText('', false)} />}
       {!loadError && status === 'pending' && <Button label={t.refresh} onPress={refresh} />}
       {(status === 'none' || status === 'rejected') && (
         <PrivateImageUpload

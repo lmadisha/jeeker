@@ -5,6 +5,7 @@ import { en } from '@jeeker/i18n';
 import { ID_DOCUMENT_MAX_BYTES, ID_DOCUMENT_MAX_SIDE } from '@jeeker/shared';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState } from './components/ScreenState';
 import { compressPhoto } from './BasicDetails';
 import { Body, Button, ErrorText } from './signin/ui';
 
@@ -72,7 +73,7 @@ export function PrivateImageUpload({ copy, rejected, onUpload, onConflict, error
   return (
     <>
       <Body>{copy.hint}</Body>
-      {busy && <div role="status"><Body>{copy[busy]}</Body></div>}
+      {busy && <LoadingState label={copy[busy]} rows={1} />}
       <ErrorText>{uploadError}</ErrorText>
       {([picker, camera] as const).map((input) => (
         <input

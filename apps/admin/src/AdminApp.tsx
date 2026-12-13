@@ -1,3 +1,4 @@
+import { LoadingState, EmptyState, ErrorState, RequestState, NotAllowedState } from './ScreenState';
 import { en, errorText } from '@jeeker/i18n';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
@@ -145,7 +146,8 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
             <input autoComplete="tel" type="tel" value={number} onChange={(event) => setNumber(event.target.value)} />
           </label>
         )}
-        {error && <p role="alert">{error}</p>}
+        {busy && <LoadingState label={phone ? t.verifying : t.sending} rows={1} />}
+        {error === t.staffOnly ? <NotAllowedState message={error} /> : error && <ErrorState message={error} />}
         <button className="console-primary" disabled={busy} type="submit">
           {phone ? (busy ? t.verifying : t.verify) : (busy ? t.sending : t.sendPin)}
         </button>
@@ -174,7 +176,7 @@ function CheckSession({ token, onAdmit, onExit }: {
   onExit: Exit;
 }) {
   const [retry, setRetry] = useState(0);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
 
   useEffect(() => {
     let active = true;
@@ -187,7 +189,7 @@ function CheckSession({ token, onAdmit, onExit }: {
       const status = statusOf(failure);
       if (status === 401) onExit(t.expired);
       else if (status === 403) onExit(t.staffOnly);
-      else setError(status === 0 ? t.offline : t.checkError);
+      else setError(failure instanceof ApiError ? failure : { message: t.checkError });
     });
     return () => { active = false; };
   }, [token, retry, onAdmit, onExit]);
@@ -195,25 +197,16 @@ function CheckSession({ token, onAdmit, onExit }: {
   return (
     <section className="console-panel console-signin" aria-labelledby="check-title">
       <h1 id="check-title">{t.signInTitle}</h1>
-      {error ? (
-        <>
-          <p role="alert">{error}</p>
-          <div className="console-actions">
-            <button className="console-primary" type="button" onClick={() => {
-              setError(undefined);
-              setRetry(retry + 1);
-            }}>{t.retry}</button>
-            <button type="button" onClick={() => onExit()}>{t.signOut}</button>
-          </div>
-        </>
-      ) : <p role="status">{t.checking}</p>}
+      <RequestState error={error} loading={t.checking} onExit={() => onExit()} exitLabel={t.signOut}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />
+      {error && <button type="button" onClick={() => onExit()}>{t.signOut}</button>}
     </section>
   );
 }
 
 function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [overview, setOverview] = useState<AdminOverviewResponse>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const [reviewing, setReviewing] = useState(false);
   const [reviewingJobs, setReviewingJobs] = useState(false);
@@ -234,7 +227,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
       const status = statusOf(failure);
       if (status === 401) onExit(t.expired);
       else if (status === 403) onExit(t.staffOnly);
-      else setError(status === 0 ? t.offline : t.overviewError);
+      else setError(failure instanceof ApiError ? failure : { message: t.overviewError });
     });
     return () => { active = false; };
   }, [session, retry, onExit]);
@@ -299,17 +292,12 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
           {adminLevel === 'super_admin' && (
             <button className="console-primary" type="button" onClick={() => setCategorising(true)}>{t.categories.open}</button>
           )}
-          {Object.values(queues).every((count) => count === 0) && <p role="status">{t.empty}</p>}
+          {Object.values(queues).every((count) => count === 0) && <EmptyState message={t.empty} action={<button type="button" onClick={() => {
+            setOverview(undefined); setRetry((count) => count + 1);
+          }}>{en.screenState.checkAgain}</button>} />}
         </>
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button className="console-primary" type="button" onClick={() => {
-            setError(undefined);
-            setRetry(retry + 1);
-          }}>{t.retry}</button>
-        </div>
-      ) : <p role="status">{t.loading}</p>}
+      ) : <RequestState error={error} loading={t.loading}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }

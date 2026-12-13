@@ -6,9 +6,13 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 - #158 restores opaque event and booking UUIDs in payment webhook alarms in `apps/api/src/server.ts` so operators can trace them. See `docs/security-review.md`.
 
 - #158 restricts worker access to exact addresses in booking detail, hides the completed worker's address row in `apps/*/src/Bookings.tsx`, standardises 429 responses and removes sensitive log fields in `apps/api/src`. See `docs/security-review.md`.
+=======
+- #153 adds shared screen states in web and mobile `src/components/ScreenState.tsx` and admin `src/ScreenState.tsx`, API reachability in `packages/api-client/src/request-state.ts`, and screen coverage in `docs/five-states-audit.md`.
+>>>>>>> origin/develop
 
 - #152 audits loading, empty, offline, error and eligibility states across all 52 screens in `docs/five-states-audit.md` and links the audit from `docs/README.md`.
 
@@ -84,6 +88,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #153 clears the job detail error after a successful retry in web and mobile `src/MyJobs.tsx`. The web, mobile and admin `ScreenState.tsx` components call retry callbacks without UI events. `apps/web/src/MyJobs.test.tsx` verifies recovery.
+- #153 refreshes prerequisite-dependent reads on mobile when screens regain focus. This covers `ApplyToJob.tsx`, `BrowseJobs.tsx`, `Certificates.tsx`, `Earnings.tsx`, `MyApplications.tsx`, `MyJobs.tsx`, `MyProfile.tsx`, `Offerings.tsx`, `PaymentWaiting.tsx`, `Payments.tsx` and `PayoutAccount.tsx` in `apps/mobile/src/`.
 - #84 disables C-04 shortlist navigation in `apps/*/src/Applicants.tsx` while a shortlist write is pending.
 - #113 uses opaque account IDs for local fake sign-in in `apps/api/src/accounts/user.repository.fake.ts` so applicant IDs cannot expose phone numbers.
 

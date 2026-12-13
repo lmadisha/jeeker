@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
@@ -95,7 +96,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
             ? <div role="status"><Body>{t.open}</Body></div>
             : failure ? <ErrorText>{failure === 'not_disputable' || failure === 'not_found'
               ? disputeErrorText(failure) : errorText(failure)}</ErrorText>
-              : <div role="status"><Body>{result ? t.unavailable : en.bookings.loadingDetail}</Body></div>}
+              : result ? <NotAllowedState message={t.unavailable} href="/bookings" label={en.screenState.viewBookings} /> : <LoadingState label={en.bookings.loadingDetail} />}
           {failure && !['unauthenticated', 'permission_denied', 'not_found', 'not_disputable', 'already_disputed'].includes(failure) &&
             <Button label={en.bookings.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
         </>
@@ -106,6 +107,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
           <Body>{reason.trim()}</Body>
           <Body>{t.photoCount.replace('{count}', String(photos.length)).replace('{max}', String(DISPUTE_PHOTO_MAX_COUNT))}</Body>
           <ErrorText>{error}</ErrorText>
+          {busy && <LoadingState label={t.submitting} rows={1} />}
           <Button label={busy ? t.submitting : t.submit} disabled={busy} onClick={() => void submit()} />
           <Button quiet label={t.edit} disabled={busy} onClick={() => { setSubmitKey(undefined); setError(undefined); }} />
         </>

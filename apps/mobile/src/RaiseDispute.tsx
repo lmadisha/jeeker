@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 
+import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { compressPhoto } from './compressPhoto';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -104,7 +105,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
               ? <Body live>{t.open}</Body>
               : failure ? <ErrorText>{failure === 'not_disputable' || failure === 'not_found'
                 ? disputeErrorText(failure) : errorText(failure)}</ErrorText>
-                : <Body live>{result ? t.unavailable : en.bookings.loadingDetail}</Body>}
+                : result ? <NotAllowedState message={t.unavailable} href="/bookings" label={en.screenState.viewBookings} /> : <LoadingState label={en.bookings.loadingDetail} />}
             {failure && !['unauthenticated', 'permission_denied', 'not_found', 'not_disputable', 'already_disputed'].includes(failure) &&
               <Button label={en.bookings.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
           </>
@@ -115,7 +116,8 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
             <Body>{reason.trim()}</Body>
             <Body>{photoCount}</Body>
             <ErrorText>{error}</ErrorText>
-            <Button label={busy ? t.submitting : t.submit} disabled={busy} onPress={() => void submit()} />
+            {busy && <LoadingState label={t.submitting} rows={1} />}
+          <Button label={busy ? t.submitting : t.submit} disabled={busy} onPress={() => void submit()} />
             <Button quiet label={t.edit} disabled={busy} onPress={() => { setSubmitKey(undefined); setError(undefined); }} />
           </>
         ) : (

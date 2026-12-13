@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest';
 import { AdminApp } from './AdminApp';
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const failure = (status: number, code: string) => reply({ error: { code, message: 'No' } }, status);
+const failure = (status: number, code: string) => reply({ error: { code, message: status === 404 ? 'That account no longer exists.' : 'No' } }, status);
 const target = '30000000-0000-4000-8000-000000000001';
 const summary = {
   id: target,
@@ -99,7 +99,7 @@ test('searches, shows masked results, retries offline, and says when nothing mat
   try {
     await click('Find a user');
     await search(' zel ');
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('You are offline');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     expect(String(fetch.mock.calls[2]![0])).toContain('/v1/admin/users?q=zel');
     expect(container.textContent).toContain('Zelda Q · +27 ••• ••• 4567');

@@ -31,7 +31,7 @@ test('shows loading, empty, offline and error states', () => {
   const render = (props: Parameters<typeof PaymentsView>[0]) => renderToStaticMarkup(<PaymentsView {...props} />);
   expect(render({})).toContain('Loading payments');
   expect(render({ payments: [] })).toContain('No payments yet');
-  expect(render({ error: 'network_error', onRetry: () => {} })).toContain('You are offline');
+  expect(render({ error: 'network_error', onRetry: () => {} })).toContain('Could not connect. Check your connection and try again.');
   expect(render({ error: 'unknown', onRetry: () => {} })).toContain('Could not load your payments');
 });
 
@@ -51,7 +51,7 @@ test('the receipt shows its details, the fee for a charge and a print button; st
   const refundHtml = renderToStaticMarkup(<ReceiptView receipt={{ ...receipt, kind: 'refund' } as PaymentReceipt} />);
   expect(refundHtml).toContain('Amount refunded');
   expect(renderToStaticMarkup(<ReceiptView />)).toContain('Loading receipt');
-  expect(renderToStaticMarkup(<ReceiptView error="network_error" onRetry={() => {}} />)).toContain('You are offline');
+  expect(renderToStaticMarkup(<ReceiptView error="network_error" onRetry={() => {}} />)).toContain('Could not connect. Check your connection and try again.');
   expect(renderToStaticMarkup(<ReceiptView error="not_found" onRetry={() => {}} />)).toContain('could not be found');
   expect(renderToStaticMarkup(<ReceiptView error="unknown" onRetry={() => {}} />)).toContain('Could not load this receipt');
 });

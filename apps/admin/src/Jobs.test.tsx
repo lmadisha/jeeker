@@ -49,7 +49,7 @@ test('a moderator opens the queue from the tile, retries offline, and retries a 
   ]);
   try {
     await click('Jobs in review');
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('You are offline');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     expect(container.textContent).toContain('Mow the lawn');
     await click('Review Mow the lawn');

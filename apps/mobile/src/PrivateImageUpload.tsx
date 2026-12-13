@@ -6,6 +6,7 @@ import { launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsy
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+import { LoadingState } from './components/ScreenState';
 import { compressPhoto } from './compressPhoto';
 import { Body, Button, ErrorText } from './signin/ui';
 
@@ -91,7 +92,7 @@ export function PrivateImageUpload({ copy, rejected, onUpload, onConflict, error
   return (
     <>
       <Body>{copy.hint}</Body>
-      {busy && <Body live>{copy[busy]}</Body>}
+      {busy && <LoadingState label={copy[busy]} rows={1} />}
       <ErrorText>{uploadError}</ErrorText>
       {retryUpload && <Button label={t.retry} disabled={!!busy} onPress={() => void upload(retryUpload)} />}
       <Button label={rejected ? t.uploadAgain : copy.upload} disabled={!!busy} onPress={() => void pickAndUpload(false)} />

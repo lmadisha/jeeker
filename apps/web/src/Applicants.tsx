@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
+import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
@@ -157,9 +158,7 @@ export function ApplicantsView({
         </Link>
       ))}
       {result === undefined && (
-        <div role="status">
-          <Body>{shortlist ? s.loading : t.loading}</Body>
-        </div>
+        <LoadingState label={shortlist ? s.loading : t.loading} />
       )}
       {typeof result === 'string' && (
         <>
