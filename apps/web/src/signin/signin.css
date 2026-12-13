@@ -8,10 +8,15 @@ textarea::placeholder {
 .jk-input {
   font: inherit;
 }
+a[href]:focus-visible,
 .jk-btn:focus-visible,
 .jk-input:focus-visible {
   outline: 2px solid var(--jk-focus);
   outline-offset: 2px;
+}
+.jk-btn {
+  min-inline-size: var(--jk-touch-min);
+  min-block-size: var(--jk-touch-min);
 }
 .jk-btn:disabled {
   cursor: default;

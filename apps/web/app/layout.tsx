@@ -1,4 +1,4 @@
-import { cssColour, fontFamily } from '@jeeker/design-tokens';
+import { cssColour, fontFamily, size } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { Metadata } from 'next';
 import type { CSSProperties, ReactNode } from 'react';
@@ -21,6 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         color: cssColour('text'),
         accentColor: cssColour('action'),
         fontFamily: fontFamily.textWeb,
+        '--jk-touch-min': `${size.touchMin}px`,
         '--jk-focus': cssColour('focus'),
         '--jk-action-hover': cssColour('actionHover'),
         '--jk-placeholder': cssColour('textSecondary'),

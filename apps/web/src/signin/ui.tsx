@@ -5,10 +5,10 @@ import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode, ty
 
 export { c };
 export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
-  fontSize: t.fontSize,
-  lineHeight: `${t.lineHeight}px`,
+  fontSize: `${t.fontSize / 16}rem`,
+  lineHeight: t.lineHeight / t.fontSize,
   fontWeight: Number(t.fontWeight),
-  letterSpacing: t.letterSpacing,
+  letterSpacing: `${t.letterSpacing / t.fontSize}em`,
 });
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -22,7 +22,7 @@ export function Screen({ children }: { children: ReactNode }) {
         justifyContent: 'center',
       }}
     >
-      <div style={{ width: '100%', maxWidth: size.formMax, display: 'flex', flexDirection: 'column', gap: space[4], justifyContent: 'center' }}>
+      <div style={{ width: '100%', maxWidth: size.formMax, display: 'flex', flexDirection: 'column', gap: space[4], justifyContent: 'center', minWidth: 0, overflowWrap: 'anywhere' }}>
         {children}
       </div>
     </main>
@@ -66,9 +66,10 @@ export function Button({
         minHeight: compact ? size.touchMin : size.controlLg,
         borderRadius: radius.full,
         border: compact ? `1px solid ${c('interactiveBoundary')}` : 'none',
-        width: compact ? size.touchMin : undefined,
+        minWidth: size.touchMin,
         '--jk-secondary-hover': c('surface'),
-        padding: compact ? 0 : `0 ${space[6]}px`,
+        padding: `${space[2]}px ${compact ? space[2] : space[6]}px`,
+        overflowWrap: 'anywhere',
         color: compact ? c(disabled ? 'textSecondary' : 'text') : quiet ? (disabled ? c('textSecondary') : c('link')) : disabled ? c('textSecondary') : c('onAction'),
         backgroundColor: compact ? disabled ? c('surface') : c('clear') : quiet ? c('clear') : disabled ? c('surface') : c('action'),
       } as CSSProperties}
@@ -106,7 +107,7 @@ export function fieldSurface(error?: boolean | string, disabled?: boolean): CSSP
     boxSizing: 'border-box',
     borderRadius: radius.md,
     border: `${error ? 2 : 1}px solid ${error ? c('error') : c('interactiveBoundary')}`,
-    padding: `0 ${space[4]}px`,
+    padding: `${space[2]}px ${space[4]}px`,
     color: c('text'),
     backgroundColor: disabled ? c('surface') : c('clear'),
   };
@@ -140,6 +141,7 @@ export function Field({ id: inputId, label, error, hint, prefix, style, ...input
             flex: 1,
             minWidth: 0,
             alignSelf: 'stretch',
+            width: '100%',
             border: 0,
             padding: 0,
             outline: 'none',

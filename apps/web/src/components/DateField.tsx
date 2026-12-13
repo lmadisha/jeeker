@@ -46,7 +46,7 @@ function Calendar({ id, label, value, min, max, choose }: Omit<DateFieldProps, '
 
   return (
     <div id={id} role="dialog" aria-label={label} style={{ width: size.touchMin * 7 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: space[2] }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: space[2], padding: space[2] }}>
         <Button compact label="‹" accessibleLabel={t.previousMonth} disabled={Boolean(min && shown <= min.slice(0, 7))} onClick={() => moveMonth(-1)} />
         <span aria-live="polite" style={text(type.title3)}>{calendarMonthLabel(month)}</span>
         <Button compact label="›" accessibleLabel={t.nextMonth} disabled={Boolean(max && shown >= max.slice(0, 7))} onClick={() => moveMonth(1)} />
@@ -75,13 +75,13 @@ function Calendar({ id, label, value, min, max, choose }: Omit<DateFieldProps, '
                       setActive(initialCalendarDay(offsetCalendarDay(day, offset), today, min, max));
                     }}
                     style={{
-                      width: size.touchMin, height: size.touchMin, display: 'grid', placeItems: 'center',
+                      width: size.touchMin, minHeight: size.touchMin, display: 'grid', placeItems: 'center',
                       padding: 0, border: 0, background: c('clear'), borderRadius: radius.full,
                       cursor: disabled ? 'default' : 'pointer',
                     }}
                   >
                     <span aria-hidden="true" style={{
-                      ...text(type.body), width: size.dayCell, height: size.dayCell, borderRadius: radius.full,
+                      ...text(type.body), minWidth: size.dayCell, minHeight: size.dayCell, borderRadius: radius.full,
                       display: 'grid', placeItems: 'center', boxSizing: 'border-box',
                       border: day === today ? `1px solid ${c('interactiveBoundary')}` : undefined,
                       backgroundColor: selected ? c('action') : c('clear'),

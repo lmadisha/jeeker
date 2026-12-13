@@ -181,6 +181,7 @@ apps/web/
 │   ├── ForYou.tsx              Worker job recommendations
 │   ├── OpenJobList.tsx         Rows shared by For you and Browse jobs
 │   ├── ForYou.test.tsx         Checks recommendations, loading, error and empty states
+│   ├── Accessibility.test.tsx  Checks core web control names and native pressable declarations
 │   ├── BrowseJobs.tsx           Worker feed, search, filters and paging
 │   ├── BrowseJobDetail.tsx      Public job detail and application entry
 │   ├── ApplyToJob.tsx           Offering preview and application form

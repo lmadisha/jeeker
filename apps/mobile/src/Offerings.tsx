@@ -63,11 +63,13 @@ function draftOf(offering?: Offering): OfferingDraft {
 }
 
 function Choice({
+  label,
   selected,
   onPress,
   role = 'button',
   children,
 }: {
+  label: string;
   selected?: boolean;
   onPress(): void;
   role?: 'button' | 'checkbox';
@@ -77,6 +79,7 @@ function Choice({
   return (
     <Pressable
       accessibilityRole={role}
+      accessibilityLabel={label}
       accessibilityState={{ selected, checked: role === 'checkbox' ? selected : undefined }}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -216,6 +219,7 @@ export function OfferingForm({
           {WEEK_DAYS.map((day) => (
             <Choice
               key={day}
+              label={t.dayNames[day]}
               role="checkbox"
               selected={draft.days.includes(day)}
               onPress={() => edit({ days: toggleDay(draft.days, day) })}
@@ -276,7 +280,7 @@ export function OfferingList({
         <Title>{t.title}</Title>
         {offerings.length === 0 && <Body>{t.empty}</Body>}
         {offerings.map((offering) => (
-          <Choice key={offering.id} onPress={() => onOpen(offering.category_id)}>
+          <Choice key={offering.id} label={`${offering.category_name}. ${rateText(offering)}${offering.is_active ? '' : `. ${t.paused}`}`} onPress={() => onOpen(offering.category_id)}>
             <Line strong>{offering.category_name}</Line>
             <Line
               secondary
@@ -308,7 +312,7 @@ export function AddCategoryView({
         <Body>{t.addHint}</Body>
         {categories.length === 0 && <Body>{t.addEmpty}</Body>}
         {categories.map((category) => (
-          <Choice key={category.id} onPress={() => onPick(category.id)}>
+          <Choice key={category.id} label={category.needs_review ? `${category.name}. ${t.needsReview}` : category.name} onPress={() => onPick(category.id)}>
             <Line>{category.name}</Line>
             {category.needs_review && <Line secondary>{t.needsReview}</Line>}
           </Choice>

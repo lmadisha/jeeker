@@ -17,8 +17,8 @@ document.body.style.margin = 'unset';
 
 document.body.style.color = cssColour('text');
 document.body.style.fontFamily = fontFamily.textWeb;
-document.body.style.fontSize = `${type.bodyLg.fontSize}px`;
-document.body.style.lineHeight = `${type.bodyLg.lineHeight}px`;
+document.body.style.fontSize = `${type.bodyLg.fontSize / 16}rem`;
+document.body.style.lineHeight = String(type.bodyLg.lineHeight / type.bodyLg.fontSize);
 
 const variables = {
   canvas: cssColour('canvas'),
@@ -41,15 +41,15 @@ const variables = {
   gap: `${space[3]}px`,
   'panel-padding': `${space[6]}px`,
   'section-gap': `${space[8]}px`,
-  control: `${size.controlMd}px`,
+  control: `${size.touchMin}px`,
   'heading-font': fontFamily.displayWeb,
-  'title-small': `${type.title3.fontSize}px`,
-  title: `${type.title1.fontSize}px`,
-  'title-line': `${type.title1.lineHeight}px`,
+  'title-small': `${type.title3.fontSize / 16}rem`,
+  title: `${type.title1.fontSize / 16}rem`,
+  'title-line': String(type.title1.lineHeight / type.title1.fontSize),
   'label-weight': type.label.fontWeight,
   'count-weight': type.display.fontWeight,
-  'count-size': `${type.display.fontSize}px`,
-  'count-line': `${type.display.lineHeight}px`,
+  'count-size': `${type.display.fontSize / 16}rem`,
+  'count-line': String(type.display.lineHeight / type.display.fontSize),
 };
 for (const [name, value] of Object.entries(variables)) root.style.setProperty(`--${name}`, value);
 

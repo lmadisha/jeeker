@@ -13,7 +13,6 @@ import { Picker, type PickerFieldProps } from './Picker';
 interface DateFieldProps extends PickerFieldProps { min?: string; max?: string }
 
 const t = en.formControls;
-const gridWidth = size.touchMin * 7;
 
 export function DateField({ min, max, ...field }: DateFieldProps) {
   return (
@@ -28,7 +27,9 @@ export function DateField({ min, max, ...field }: DateFieldProps) {
 
 function Calendar({ value, min, max, onChange }: DateFieldProps) {
   const { colours } = useTheme();
-  const { width } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  const cellWidth = Math.max(size.touchMin, Math.ceil(size.dayCell * fontScale));
+  const gridWidth = cellWidth * 7;
   const today = localDateValue();
   const [month, setMonth] = useState(() => monthOf(initialCalendarDay(value, today, min, max)));
   const [chosen, setChosen] = useState(value);
@@ -42,28 +43,28 @@ function Calendar({ value, min, max, onChange }: DateFieldProps) {
     <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space[4], paddingBottom: space[2] }}>
         <Button compact label="‹" accessibleLabel={t.previousMonth} disabled={Boolean(min && shown <= min.slice(0, 7))} onPress={() => setMonth(previousMonth(month))} />
-        <Text accessibilityLiveRegion="polite" style={{ ...type.title3, color: colours.text }}>{monthLabel}</Text>
+        <Text accessibilityLiveRegion="polite" style={{ ...type.title3, flexShrink: 1, textAlign: 'center', color: colours.text }}>{monthLabel}</Text>
         <Button compact label="›" accessibleLabel={t.nextMonth} disabled={Boolean(max && shown >= max.slice(0, 7))} onPress={() => setMonth(nextMonth(month))} />
       </View>
-      <ScrollView horizontal scrollEnabled={width < gridWidth} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+      <ScrollView horizontal contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
         <View style={{ width: gridWidth }}>
           <View style={{ flexDirection: 'row' }}>
-            {calendarWeekdays.map((weekday) => <Text key={weekday} style={{ ...type.caption, width: size.touchMin, textAlign: 'center', color: colours.textSecondary }}>{weekday}</Text>)}
+            {calendarWeekdays.map((weekday) => <Text key={weekday} style={{ ...type.caption, width: cellWidth, textAlign: 'center', color: colours.textSecondary }}>{weekday}</Text>)}
           </View>
           {weeks.map((week, index) => (
             <View key={index} style={{ flexDirection: 'row' }}>
               {week.map((day, column) => {
-                if (!day) return <View key={column} style={{ width: size.touchMin }} />;
+                if (!day) return <View key={column} style={{ width: cellWidth }} />;
                 const disabled = !dateInRange(day, min, max);
                 const selected = !disabled && day === chosen;
                 return (
                   <Pressable
                     key={day} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled, selected }}
                     accessibilityLabel={calendarDayLabel(day, true)} onPress={() => setChosen(day)}
-                    style={{ width: size.touchMin, height: size.touchMin, alignItems: 'center', justifyContent: 'center' }}
+                    style={{ width: cellWidth, minHeight: size.touchMin, alignItems: 'center', justifyContent: 'center' }}
                   >
                     <View style={{
-                      width: size.dayCell, height: size.dayCell, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center',
+                      minWidth: size.dayCell, minHeight: size.dayCell, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center',
                       backgroundColor: selected ? colours.action : colours.clear,
                       borderWidth: day === today ? 1 : 0, borderColor: colours.interactiveBoundary,
                     }}>

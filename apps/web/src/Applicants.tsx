@@ -144,7 +144,7 @@ export function ApplicantsView({
     <Screen>
       <Title>{shortlist ? s.title : t.title}</Title>
       {!shortlist && cards && (saving !== undefined ? (
-        <span role="link" aria-disabled="true" className="jk-btn" style={{ ...shortlistStyle, color: c('textTertiary') }}>
+        <span role="link" aria-disabled="true" className="jk-btn" style={{ ...shortlistStyle, color: c('textSecondary') }}>
           {shortlistLabel}
         </span>
       ) : (
@@ -180,7 +180,7 @@ export function ApplicantsView({
         style={{ display: 'grid', gap: space[3] }}
       >
       {deck && (
-        <div role="group" aria-label={t.layout} style={{ display: 'flex' }}>
+        <div role="group" aria-label={t.layout} style={{ display: 'flex', gap: space[2] }}>
           {(['cards', 'list'] as const).map((layout) => (
             <button
               key={layout}
@@ -256,7 +256,7 @@ export function ApplicantsView({
                     '{name}',
                     worker.first_name ?? t.fallbackName,
                   )}
-                  style={{ display: 'flex', alignItems: 'center', gap: space[2], color: 'inherit' }}
+                  style={{ display: 'flex', alignItems: 'center', gap: space[2], minHeight: size.touchMin, minWidth: size.touchMin, color: 'inherit' }}
                 >
                   <ApplicantAvatar
                     key={worker.photo_url}

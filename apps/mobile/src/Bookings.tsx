@@ -30,7 +30,7 @@ function ProofPhotos({ photos }: { photos: BookingProofPhoto[] }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
       {photos.map(({ id, url }, index) => (
-        <Image key={id} accessible source={{ uri: url, cache: 'reload' }} resizeMode="cover"
+        <Image key={id} accessible accessibilityRole="image" source={{ uri: url, cache: 'reload' }} resizeMode="cover"
           accessibilityLabel={t.proofPhoto.replace('{number}', String(index + 1))}
           style={{ width: space[16], height: space[16], borderRadius: radius.sm }} />
       ))}

@@ -38,7 +38,7 @@ function Preview({ item, index }: { item: OfferingMedia; index: number }) {
   if (item.kind === 'photo') {
     if (failed) return <Body>{t.loadFailed}</Body>;
     return (
-      <Image source={{ uri: item.url }} accessibilityLabel={t.photo.replace('{number}', number)}
+      <Image source={{ uri: item.url }} accessible accessibilityRole="image" accessibilityLabel={t.photo.replace('{number}', number)}
         resizeMode="contain" onError={() => setFailed(true)}
         style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md, backgroundColor: colours.surface }} />
     );

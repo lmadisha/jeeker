@@ -3,12 +3,13 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, applyToJob, getEarnings, getMe, getOpenJob } from '@jeeker/api-client';
+import { ApiError, applyToJob, getEarnings, getJobApplicants, getMe, getOpenJob, rejectApplication, setShortlisted } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import type { MeResponse, OpenJobDetail } from '@jeeker/shared';
+import type { JobApplicant, MeResponse, OpenJobDetail } from '@jeeker/shared';
 import { act, useEffect, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 
+import Applicants from './src/Applicants';
 import ApplyToJob from './src/ApplyToJob';
 import Earnings from './src/Earnings';
 
@@ -19,6 +20,9 @@ vi.mock('@jeeker/api-client', async (load) => ({
   ...await load<typeof import('@jeeker/api-client')>(),
   applyToJob: vi.fn(),
   getEarnings: vi.fn(),
+  getJobApplicants: vi.fn(),
+  rejectApplication: vi.fn(),
+  setShortlisted: vi.fn(),
   getMe: vi.fn(),
   getOpenJob: vi.fn(),
 }));
@@ -32,8 +36,37 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'job' }),
   useRouter: () => ({ push: navigation.push }),
 }));
+vi.mock('expo-secure-store', () => ({
+  getItemAsync: async () => 'cards',
+  setItemAsync: async () => {},
+}));
 vi.mock('react-native', () => ({
-  Pressable: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  AccessibilityInfo: { announceForAccessibility: vi.fn() },
+  Animated: { Value: class {}, View: ({ children }: { children: ReactNode }) => <div>{children}</div> },
+  AppState: { addEventListener: () => ({ remove: () => {} }) },
+  PanResponder: { create: () => ({ panHandlers: {} }) },
+  Platform: { OS: 'ios' },
+  FlatList: ({ data, ListHeaderComponent, ListEmptyComponent, ListFooterComponent, renderItem }: {
+    data?: JobApplicant[];
+    ListHeaderComponent: ReactNode;
+    ListEmptyComponent: ReactNode;
+    ListFooterComponent: ReactNode;
+    renderItem: (info: { item: JobApplicant }) => ReactNode;
+  }) => <div>
+    {ListHeaderComponent}
+    {data?.length ? data.map((item) => <div key={item.application_id}>{renderItem({ item })}</div>) : ListEmptyComponent}
+    {ListFooterComponent}
+  </div>,
+  Pressable: ({ children, accessibilityActions, onAccessibilityAction }: {
+    children: ReactNode;
+    accessibilityActions?: { name: string; label: string }[];
+    onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
+  }) => <div>
+    {children}
+    {accessibilityActions?.map(({ name, label }) =>
+      <button key={name} data-native-action={name} onClick={() => onAccessibilityAction?.({ nativeEvent: { actionName: name } })}>{label}</button>
+    )}
+  </div>,
   ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -138,4 +171,39 @@ test('Apply checks certificate approval again on return', async () => {
     await setFocused(true);
     expect(button(view, en.browseJobs.sendApplication).disabled).toBe(false);
   });
+});
+
+test('native applicant actions share the visible card decisions and the rejection undo window', async () => {
+  const candidate: JobApplicant = {
+    application_id: 'first', status: 'pending', shortlisted: false, note: null,
+    applied_at: '2026-12-09T09:00:00Z',
+    worker: { id: 'worker', first_name: 'Lebo', id_verified: true, photo_url: null },
+    offering: { rate_cents: 10000, currency: 'ZAR', jobs_completed: 0, rating_avg: null },
+    reason: { source: 'rules', code: 'new_worker', params: {} },
+  };
+  vi.mocked(getJobApplicants).mockResolvedValue([
+    candidate,
+    { ...candidate, application_id: 'second', worker: { ...candidate.worker, first_name: 'Sam' } },
+  ]);
+  vi.mocked(setShortlisted).mockResolvedValue({ id: 'first', shortlisted: true });
+  vi.mocked(rejectApplication).mockResolvedValue({ id: 'second', status: 'rejected' });
+  vi.useFakeTimers();
+  try {
+    await withScreen(Applicants, async (view) => {
+      const nativeAction = (name: string) => view.querySelector<HTMLButtonElement>(`[data-native-action="${name}"]`)!;
+      expect(nativeAction('shortlist').textContent).toBe(en.shortlist.add);
+      expect(nativeAction('reject').textContent).toBe(en.applicants.reject);
+      await act(async () => nativeAction('shortlist').click());
+      expect(setShortlisted).toHaveBeenCalledWith(expect.anything(), 'first', true);
+      await act(async () => nativeAction('reject').click());
+      expect(rejectApplication).not.toHaveBeenCalled();
+      await act(async () => button(view, en.applicants.undo).click());
+      expect(view.textContent).toContain('Sam');
+      await act(async () => nativeAction('reject').click());
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(rejectApplication).toHaveBeenCalledWith(expect.anything(), 'second');
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });

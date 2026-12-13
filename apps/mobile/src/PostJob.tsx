@@ -177,7 +177,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   if (posted) {
     const review = posted.status === 'in_review';
     return (
-      <Screen>
+      <Screen scroll>
         <Title>{review ? t.postedInReviewTitle : t.postedTitle}</Title>
         <Body>{review ? t.postedInReviewBody : t.postedBody}</Body>
         <Body secondary={false}>{`${posted.title}: ${review ? t.statusInReview : t.statusOpen}`}</Body>
@@ -215,7 +215,8 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
                   <Pressable
                     key={cat.id}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected }}
+                    accessibilityLabel={cat.needs_review ? `${cat.name}. ${t.needsReview}` : cat.name}
+                    accessibilityState={{ checked: selected }}
                     onPress={() => edit({ categoryId: cat.id })}
                     style={{
                       minHeight: size.touchMin,

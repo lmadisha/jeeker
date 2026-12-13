@@ -57,7 +57,7 @@ export default function Pin() {
   }
 
   return (
-    <Screen>
+    <Screen scroll>
       <Title>{en.signIn.pinTitle}</Title>
       <Body>{en.signIn.pinBody}</Body>
       <Field

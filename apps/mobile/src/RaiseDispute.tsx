@@ -134,7 +134,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
               onPress={() => void pickPhoto()} />
             {photos.map((photo, index) => (
               <View key={photo.uploadKey} style={{ gap: space[2] }}>
-                <Image source={{ uri: photo.file.uri }} accessible accessibilityLabel={t.photo.replace('{number}', String(index + 1))}
+                <Image source={{ uri: photo.file.uri }} accessible accessibilityRole="image" accessibilityLabel={t.photo.replace('{number}', String(index + 1))}
                   style={{ width: space[16], height: space[16], borderRadius: radius.sm }} />
                 <Button quiet label={t.removePhoto.replace('{number}', String(index + 1))} disabled={busy}
                   onPress={() => { setPhotos(photos.filter((item) => item !== photo)); setError(undefined); }} />

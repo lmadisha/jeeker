@@ -285,19 +285,21 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
               </div>
             )}
           </dl>
-          {(adminLevel === 'moderator' || adminLevel === 'super_admin') && (
-            <button className="console-primary" type="button" onClick={() => setReviewing(true)}>{t.reviewIds}</button>
-          )}
-          <button className="console-primary" type="button" onClick={() => setFindingUsers(true)}>{t.users.open}</button>
-          {ADMIN_MATRIX['support.requests.manage'][adminLevel] === 'yes' && (
-            <button className="console-primary" type="button" onClick={() => setViewingSupport(true)}>{en.help.staff.title}</button>
-          )}
-          {adminLevel === 'super_admin' && (
-            <button className="console-primary" type="button" onClick={() => setAuditing(true)}>{t.audit.open}</button>
-          )}
-          {adminLevel === 'super_admin' && (
-            <button className="console-primary" type="button" onClick={() => setCategorising(true)}>{t.categories.open}</button>
-          )}
+          <div className="console-actions">
+            {(adminLevel === 'moderator' || adminLevel === 'super_admin') && (
+              <button className="console-primary" type="button" onClick={() => setReviewing(true)}>{t.reviewIds}</button>
+            )}
+            <button className="console-primary" type="button" onClick={() => setFindingUsers(true)}>{t.users.open}</button>
+            {ADMIN_MATRIX['support.requests.manage'][adminLevel] === 'yes' && (
+              <button className="console-primary" type="button" onClick={() => setViewingSupport(true)}>{en.help.staff.title}</button>
+            )}
+            {adminLevel === 'super_admin' && (
+              <button className="console-primary" type="button" onClick={() => setAuditing(true)}>{t.audit.open}</button>
+            )}
+            {adminLevel === 'super_admin' && (
+              <button className="console-primary" type="button" onClick={() => setCategorising(true)}>{t.categories.open}</button>
+            )}
+          </div>
           {Object.values(queues).every((count) => count === 0) && <EmptyState message={t.empty} action={<button type="button" onClick={() => {
             setOverview(undefined); setRetry((count) => count + 1);
           }}>{en.screenState.checkAgain}</button>} />}

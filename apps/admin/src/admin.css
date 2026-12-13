@@ -4,6 +4,7 @@
 
 .console {
   accent-color: var(--action);
+  overflow-wrap: anywhere;
   margin-inline: auto;
   max-width: var(--content-max);
   padding-inline: var(--screen-margin);
@@ -88,6 +89,8 @@
 }
 
 .console button {
+  min-width: var(--control);
+  padding-block: var(--gap);
   font-weight: var(--label-weight);
   cursor: pointer;
 }
@@ -159,6 +162,7 @@
 
 .console-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--gap);

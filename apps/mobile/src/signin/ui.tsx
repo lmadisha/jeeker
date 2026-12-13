@@ -1,6 +1,6 @@
 import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View, useColorScheme, type SwitchProps, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function useTheme() {
@@ -13,7 +13,7 @@ export function Screen({ children, scroll }: { children: ReactNode; scroll?: boo
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colours.canvas, padding: size.screenMargin }}>
       {scroll
-        ? <ScrollView contentContainerStyle={{ gap: space[4] }}>{children}</ScrollView>
+        ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4] }}>{children}</ScrollView>
         : <View style={{ flex: 1, gap: space[4] }}>{children}</View>}
     </SafeAreaView>
   );
@@ -57,19 +57,20 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibleLabel}
+      accessibilityLabel={accessibleLabel ?? label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: compact ? size.touchMin : size.controlLg,
-        width: compact ? size.touchMin : undefined,
+        minWidth: size.touchMin,
         borderWidth: compact ? 1 : 0,
         borderColor: colours.interactiveBoundary,
         borderRadius: radius.full,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: compact ? 0 : space[6],
+        paddingHorizontal: compact ? space[2] : space[6],
+        paddingVertical: space[2],
         backgroundColor: compact ? disabled || pressed ? colours.surface : colours.clear : quiet ? colours.clear : disabled ? colours.surface : pressed ? colours.actionPressed : colours.action,
       })}
     >
@@ -138,6 +139,7 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
         )}
         <TextInput
           accessibilityLabel={label}
+          accessibilityState={{ disabled: input.editable === false }}
           accessibilityHint={[hint, inlineError && error?.trim()].filter(Boolean).join(' ') || undefined}
           placeholderTextColor={colours.textSecondary}
           {...input}
@@ -148,6 +150,7 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
               ...(typeof prefix === 'string' ? type.display : type.bodyLg),
               flex: 1,
               alignSelf: 'stretch',
+              paddingVertical: space[2],
               paddingHorizontal: 0,
               color: colours.text,
             },
@@ -159,16 +162,25 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
   );
 }
 
-export function ThemedSwitch({ value, ...props }: SwitchProps) {
+export function ThemedSwitch({ accessibilityLabel, value, disabled, onValueChange }: {
+  accessibilityLabel: string;
+  value: boolean;
+  disabled?: boolean;
+  onValueChange: (value: boolean) => void;
+}) {
   const { colours } = useTheme();
   return (
-    <Switch
-      {...props}
-      value={value}
-      trackColor={{ true: colours.action, false: colours.interactiveBoundary }}
-      ios_backgroundColor={colours.interactiveBoundary}
-      thumbColor={value ? colours.onAction : colours.canvas}
-    />
+    <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled }} disabled={disabled}
+      onPress={() => onValueChange(!value)}
+      style={{ minWidth: size.touchMin, minHeight: size.touchMin, alignSelf: 'flex-start', justifyContent: 'center' }}>
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Switch value={value} disabled={disabled}
+          trackColor={{ true: colours.action, false: colours.interactiveBoundary }}
+          ios_backgroundColor={colours.interactiveBoundary}
+          thumbColor={value ? colours.onAction : colours.canvas} />
+      </View>
+    </Pressable>
   );
 }
 
