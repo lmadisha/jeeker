@@ -171,6 +171,7 @@ apps/web/
 │   │   └── [id]/cancel/page.tsx S-12 cancellation quote
 │   │   └── [id]/review/page.tsx  S-14 leave and read reviews
 │   ├── report/page.tsx         S-15 report form route
+│   ├── help/page.tsx           S-17 Help route
 │   ├── profile/[id]/page.tsx    S-10 Public profile
 │   ├── offerings/  earnings/  chats/
 │   ├── certificates/page.tsx   W-12 Certificate upload and status
@@ -192,6 +193,8 @@ apps/web/
 │   ├── useChatVisible.ts        Polling visibility and focus
 │   ├── Chats.test.tsx           Chat list and thread view tests
 │   ├── Bookings.tsx             Booking detail and role-filtered list
+│   ├── Help.tsx                 S-17 questions and support form
+│   ├── Help.test.tsx            Help questions and form checks
 │   ├── ReportOrBlock.tsx       S-15 report form and entry link
 │   ├── ReportOrBlock.test.tsx  Reason, confirmation and offline retry checks
 │   ├── RaiseDispute.tsx         S-13 form, photo attachments and confirmation
@@ -349,6 +352,7 @@ apps/api/
 │   │   └── overview.repository.integration.test.ts
 │   ├── admin-jobs/              Staff jobs-in-review queue and decision (routes, job-review.repository*.ts, tests)
 │   ├── admin-reports/           Staff open-reports queue and decision (routes, report-review.repository*.ts, tests)
+│   ├── support-requests/        S-17 support requests and the staff queue (routes.ts, support-request.repository*.ts, routes.test.ts)
 │   ├── admin-categories/        Super admin categories and requirements (routes, category.repository*.ts, tests)
 │   ├── admin-disputes/          A-05 dispute review, settlement and evidence (routes.ts, routes.test.ts, dispute.repository.ts, dispute.repository.fake.ts, dispute.repository.postgres.ts, dispute.repository.integration.test.ts)
 │   ├── admin-audit/             Super admin audit log, staff list and admin levels (routes, audit.repository*.ts, tests)

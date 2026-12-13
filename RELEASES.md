@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Help is now on the home screen. It answers common questions, even offline, and lets you send a message to the support team. Staff see your message in the admin console (#161).
 - Jeeker and the staff console follow your device's light or dark setting, with clearer links, fields and controls in dark mode (#154).
 
 - Workers can see the exact job address while their paid booking is active. The address disappears from their booking when the job is completed (#158).
@@ -97,6 +98,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #161 adds migration `20261213205437_create_support_requests.sql` (`support_requests` with RLS and `close_support_request()`), the support request endpoints, permissions `support.requests.*` and the Help and admin Support requests screens.
 - #154 shares browser colour resolution across web and admin, themes the mobile navigator and status bar, and adds a test for raw app colours.
 
 - #158 restricts booking address responses, removes potentially sensitive log fields and gives every API 429 a `rate_limited` code and `Retry-After` header. A wrong-PIN lockout reports a retry delay of at least one second.

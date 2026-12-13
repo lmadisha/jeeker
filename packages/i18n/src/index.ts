@@ -173,3 +173,12 @@ export function blockErrorText(code: string, action: 'read' | 'save') {
     return errorText(code);
   return action === 'read' ? en.blocks.readFailed : en.blocks.saveFailed;
 }
+
+/** Fill language-file placeholders with the current marketplace settings. */
+export function supportFaq(params: Readonly<Record<string, number>>) {
+  return en.help.faq.map(({ question, answer }) => ({
+    question,
+    answer: answer.replace(/\{(\w+)\}/g, (placeholder, name: string) => Object.hasOwn(params, name)
+      ? String(params[name]) : placeholder),
+  }));
+}

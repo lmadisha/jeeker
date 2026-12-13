@@ -60,6 +60,8 @@ import { PostgresBlockRepository } from './blocks/block.repository.postgres';
 import { InMemoryAdminReportRepository } from './admin-reports/report-review.repository.fake';
 import { PostgresAdminReportRepository } from './admin-reports/report-review.repository.postgres';
 import { PostgresReportRepository } from './reports/report.repository.postgres';
+import { InMemorySupportRequestRepository } from './support-requests/support-request.repository.fake';
+import { PostgresSupportRequestRepository } from './support-requests/support-request.repository.postgres';
 import { InMemoryReportRepository } from './reports/report.repository.fake';
 import { createDb, createSystemDb } from './db';
 import { isBookingReference } from './payments/funding.service';
@@ -158,6 +160,7 @@ const api = createApiHandler({
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,
   offerings: db ? new PostgresOfferingRepository(db) : fakeOfferings,
   blocks: db ? new PostgresBlockRepository(db) : fakeBlocks,
+  supportRequests: db ? new PostgresSupportRequestRepository(db) : new InMemorySupportRequestRepository(),
   reports: db ? new PostgresReportRepository(db) : fakeReports,
   profiles: db
     ? new PostgresProfileRepository(db)

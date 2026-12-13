@@ -584,6 +584,78 @@ end
 $$;
 
 
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: support_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.support_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    category text NOT NULL,
+    message text NOT NULL,
+    booking_id uuid,
+    status text DEFAULT 'open'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    closed_at timestamp with time zone,
+    closed_by uuid,
+    request_key text NOT NULL,
+    close_key text,
+    CONSTRAINT support_requests_category_check CHECK ((category = ANY (ARRAY['account'::text, 'payment'::text, 'booking'::text, 'safety'::text, 'other'::text]))),
+    CONSTRAINT support_requests_check CHECK ((((status = 'open'::text) AND (closed_at IS NULL) AND (closed_by IS NULL) AND (close_key IS NULL)) OR ((status = 'closed'::text) AND (closed_at IS NOT NULL) AND (closed_by IS NOT NULL) AND (closed_by <> user_id) AND (close_key IS NOT NULL)))),
+    CONSTRAINT support_requests_close_key_check CHECK (((char_length(close_key) >= 1) AND (char_length(close_key) <= 255))),
+    CONSTRAINT support_requests_message_check CHECK (((message ~ '[^[:space:]]'::text) AND (char_length(message) <= 2000))),
+    CONSTRAINT support_requests_request_key_check CHECK (((char_length(request_key) >= 1) AND (char_length(request_key) <= 255)))
+);
+
+
+--
+-- Name: close_support_request(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.close_support_request(p_id uuid, p_key text) RETURNS TABLE(item public.support_requests, replayed boolean)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  caller uuid;
+  current_item public.support_requests;
+begin
+  select actor_id into caller from public.current_api_actor()
+  where is_active and admin_level in ('support', 'moderator', 'super_admin');
+  if caller is null then
+    raise exception using errcode = '42501', message = 'Staff access required';
+  end if;
+
+  select * into current_item from public.support_requests where id = p_id for update;
+  if not found then
+    raise exception using errcode = 'P0002', message = 'Support request not found';
+  end if;
+  if current_item.user_id = caller then
+    raise exception using errcode = '42501', message = 'Cannot close your own support request';
+  end if;
+  if exists (select 1 from public.support_requests where closed_by = caller and close_key = p_key and id <> p_id) then
+    raise unique_violation using constraint = 'support_requests_close_key_unique';
+  end if;
+  replayed := current_item.closed_by = caller and current_item.close_key = p_key;
+  -- Closing an already-closed request changes nothing: the closed row comes back with replayed = false
+  -- unless the same staff member and key closed it.
+  if current_item.status = 'open' then
+    update public.support_requests set status = 'closed', closed_at = now(), closed_by = caller, close_key = p_key
+    where id = p_id returning * into current_item;
+    insert into public.audit_log (actor_id, action, target_type, target_id)
+    values (caller, 'support_request.close', 'support_request', p_id);
+  end if;
+  item := current_item;
+  replayed := coalesce(replayed, false);
+  return next;
+end
+$$;
+
+
 --
 -- Name: current_api_actor(); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -1863,10 +1935,6 @@ end
 $$;
 
 
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
 --
 -- Name: reviews; Type: TABLE; Schema: public; Owner: -
 --
@@ -2795,6 +2863,30 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
+-- Name: support_requests support_requests_close_key_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.support_requests
+    ADD CONSTRAINT support_requests_close_key_unique UNIQUE (closed_by, close_key);
+
+
+--
+-- Name: support_requests support_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.support_requests
+    ADD CONSTRAINT support_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: support_requests support_requests_user_id_request_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.support_requests
+    ADD CONSTRAINT support_requests_user_id_request_key_key UNIQUE (user_id, request_key);
+
+
+--
 -- Name: users users_phone_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3102,6 +3194,20 @@ CREATE INDEX reviews_hidden ON public.reviews USING btree (booking_id) WHERE (NO
 --
 
 CREATE INDEX reviews_subject ON public.reviews USING btree (subject_id, category_id, created_at DESC) WHERE visible;
+
+
+--
+-- Name: support_requests_open_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX support_requests_open_created_idx ON public.support_requests USING btree (created_at, id) WHERE (status = 'open'::text);
+
+
+--
+-- Name: support_requests_user_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX support_requests_user_created_idx ON public.support_requests USING btree (user_id, created_at DESC);
 
 
 --
@@ -3594,6 +3700,30 @@ ALTER TABLE ONLY public.reviews
 
 ALTER TABLE ONLY public.reviews
     ADD CONSTRAINT reviews_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.users(id);
+
+
+--
+-- Name: support_requests support_requests_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.support_requests
+    ADD CONSTRAINT support_requests_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.bookings(id);
+
+
+--
+-- Name: support_requests support_requests_closed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.support_requests
+    ADD CONSTRAINT support_requests_closed_by_fkey FOREIGN KEY (closed_by) REFERENCES public.users(id);
+
+
+--
+-- Name: support_requests support_requests_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.support_requests
+    ADD CONSTRAINT support_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
@@ -4413,6 +4543,40 @@ CREATE POLICY reviews_select ON public.reviews FOR SELECT TO jeeker_app USING ((
 
 
 --
+-- Name: support_requests; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.support_requests ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_requests support_requests_owner_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY support_requests_owner_insert ON public.support_requests FOR INSERT TO jeeker_app WITH CHECK (((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE current_api_actor.is_active)) AND ((booking_id IS NULL) OR (EXISTS ( SELECT 1
+   FROM public.bookings b
+  WHERE ((b.id = support_requests.booking_id) AND ((b.client_id = support_requests.user_id) OR (b.worker_id = support_requests.user_id))))))));
+
+
+--
+-- Name: support_requests support_requests_owner_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY support_requests_owner_select ON public.support_requests FOR SELECT TO jeeker_app USING ((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
+
+
+--
+-- Name: support_requests support_requests_staff_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY support_requests_staff_select ON public.support_requests FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE (current_api_actor.is_active AND (current_api_actor.admin_level = ANY (ARRAY['support'::public.admin_level, 'moderator'::public.admin_level, 'super_admin'::public.admin_level]))))));
+
+
+--
 -- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4492,4 +4656,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212201000'),
     ('20261212202000'),
     ('20261212203000'),
-    ('20261212204000');
+    ('20261212204000'),
+    ('20261213205437');

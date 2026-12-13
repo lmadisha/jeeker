@@ -86,9 +86,9 @@ describe('rules', () => {
     expect(can(user({ adminLevel: 'super_admin' }), 'admin.nothing' as Permission)).toBe(false);
   });
 
-  test('a user with no type or admin level can manage their own account, pick a role, report and block', () => {
+  test('a user with no type or admin level can manage their own account, pick a role, report, block and contact support', () => {
     const u = user({ types: [] });
-    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch', 'users.block', 'reports.create']);
+    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch', 'users.block', 'support.requests.create', 'support.requests.read', 'reports.create']);
     expect(can(user({ types: [], suspended: true }), 'reports.create')).toBe(false);
   });
 

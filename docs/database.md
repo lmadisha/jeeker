@@ -417,6 +417,8 @@ the same transaction. It refuses the actor's own records. The app role has no
 update grant on `reports`. `public.admin_open_reports()` returns the
 moderation queue to the same two levels (an empty set for anyone else).
 
+`support_requests` (#161) stores a user's message to staff: category (`account`, `payment`, `booking`, `safety`, `other`), a message of 1 to 2000 characters (matching `SUPPORT_MESSAGE_MAX_LENGTH`), an optional booking the sender is party to, `status` (`open` or `closed`), `closed_at`, `closed_by`, and the retry keys `request_key` and `close_key`. RLS lets an active user insert and read only their own rows, and lets active support, moderator and super admin staff read all rows. The app role has no update or delete grant. Staff close a request only through `public.close_support_request(id, key)`, which refuses the sender, is idempotent per key, and writes a `support_request.close` audit row in the same transaction.
+
 ## Indexes
 
 Indexes cover the queries the app runs constantly. The unique constraints in the tables above already index their own columns.

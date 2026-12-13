@@ -131,6 +131,10 @@ select bag_eq(
        ('reports', 'reports_actor_select'),
        -- reviews_access.test.sql
        ('reviews', 'reviews_select'),
+       -- support_requests_access.test.sql
+       ('support_requests', 'support_requests_owner_insert'),
+       ('support_requests', 'support_requests_owner_select'),
+       ('support_requests', 'support_requests_staff_select'),
        -- system_role_access.test.sql
        ('jobs', 'jobs_system_select'),
        ('jobs', 'jobs_system_update'),

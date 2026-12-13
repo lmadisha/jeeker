@@ -1,4 +1,55 @@
 {
+  "help": {
+    "title": "Help",
+    "questions": "Common questions",
+    "contact": "Contact support",
+    "category": "Category",
+    "chooseCategory": "Choose a category",
+    "message": "Message",
+    "categories": {
+      "account": "Account",
+      "payment": "Payment",
+      "booking": "Booking",
+      "safety": "Safety",
+      "other": "Other"
+    },
+    "submit": "Send request",
+    "sending": "Sending request…",
+    "sent": "Your request was sent to the support team.",
+    "another": "Send another request",
+    "signedOut": "Sign in to send a support request.",
+    "offline": "You’re offline. You can still read the questions. Reconnect to send a request.",
+    "categoryError": "Choose a category.",
+    "messageError": "Enter a message of up to {max} characters.",
+    "sendError": "We couldn’t send your request. Please try again.",
+    "faq": [
+      { "question": "How do I sign up?", "answer": "Enter your mobile number and the PIN we send you. Choose whether to find work, hire workers, or do both, then add your basic details." },
+      { "question": "How do I verify my ID?", "answer": "Open Verify your ID from your home screen and take or upload a clear photo of your ID document. You can check your review status there." },
+      { "question": "How do I apply for a job?", "answer": "Verify your ID first. As a worker, browse jobs, open one that suits you and select Apply. You can check your applications from your home screen." },
+      { "question": "How much will I earn?", "answer": "You earn the agreed job price for a completed job. The client pays a {feePercent}% service fee on top of that price. Add a payout account to receive your earnings." },
+      { "question": "When is my payment released?", "answer": "Payment is held after the client pays at hire. Mark the job done when you finish. Payment is released when the client confirms, or {autoReleaseHours} hours after you mark it done if the client hasn’t confirmed or raised a dispute." },
+      { "question": "What happens if a client cancels?", "answer": "Before work starts, clients get a full refund if they cancel within {graceMinutes} minutes of paying or more than {fullRefundHours} hours before the original start. Otherwise the refund is {partialRefundPercent}% if more than {lateHours} hours remain, or {lateRefundPercent}% from that point until the start. Once work starts, raise a dispute for a refund." },
+      { "question": "What happens if a worker cancels?", "answer": "The client gets a full refund and the job reopens. Refunds go back to the original payment method. Your payment provider and bank determine when the refund arrives." },
+      { "question": "How do I raise a dispute?", "answer": "Open the booking and raise a dispute while it is funded or marked done, before payment is released. The payout is held while staff review the case." },
+      { "question": "How do I report a safety concern?", "answer": "Use Report on the job or worker profile to flag unsafe behaviour. You can also select Safety in the support form on this page." },
+      { "question": "How do I delete my account?", "answer": "Account deletion is planned for Settings. For help with your account, select Account in the support form below." }
+    ],
+    "staff": {
+      "title": "Support requests",
+      "back": "Back to overview",
+      "loading": "Loading support requests…",
+      "empty": "There are no support requests yet.",
+      "loadError": "We couldn’t load support requests.",
+      "closeError": "We couldn’t close this request.",
+      "close": "Close request",
+      "closing": "Closing request…",
+      "open": "Open",
+      "closed": "Closed",
+      "submitted": "Submitted {date}",
+      "booking": "Booking {id}",
+      "viewSender": "View sender"
+    }
+  },
   "screenState": {
     "offline": "Could not connect. Check your connection and try again.",
     "retry": "Try again",

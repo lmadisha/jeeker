@@ -48,7 +48,8 @@ function widest(a: Scope, b: Scope): Scope {
 export function scopeFor(user: PermissionUser, permission: Permission): Scope {
   if (!PERMISSIONS.includes(permission)) return 'no';
   if ((permission === 'reports.create' || permission === 'users.block') && user.types.length === 0) return 'yes';
-  if (permission.startsWith('admin.')) {
+  if (user.types.length === 0 && (permission === 'support.requests.create' || permission === 'support.requests.read')) return 'own';
+  if (Object.hasOwn(ADMIN_MATRIX, permission)) {
     if (!user.adminLevel) return 'no';
     return ADMIN_MATRIX[permission as keyof typeof ADMIN_MATRIX]?.[user.adminLevel] ?? 'no';
   }
@@ -92,7 +93,7 @@ export function can(
     const reads = READ_ONLY_PERMISSIONS.has(permission) || (access === 'read' && permission === 'account.manage');
     return reads && involves(user, record);
   }
-  if (permission.startsWith('admin.')) {
+  if (Object.hasOwn(ADMIN_MATRIX, permission)) {
     // Conflict of interest: an admin cannot act on a record that involves them.
     return !involves(user, record);
   }

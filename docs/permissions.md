@@ -48,6 +48,8 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `reports.create` | Report a user or job | Yes | Yes | Yes | Yes | Yes |
+| `support.requests.create` | Send a support request | Own | Own | Own | Own | Own |
+| `support.requests.read` | Read the caller's own support requests | Own | Own | Own | Own | Own |
 | `users.block` | Read, create and remove the caller’s own blocks | Yes | Yes | Yes | Yes | Yes |
 | `profiles.view` | View worker profiles | Yes | Yes | Yes | Yes | Yes |
 | `jobs.browse` | Browse open jobs | No | No | Yes | Yes | Yes |
@@ -104,6 +106,7 @@ No admin level below super admin can both judge people and move money. Moderator
 | `admin.verifications.decide` | Approve or reject an ID document                      | No      | Yes       | No      | Yes         |
 | `admin.certificates.decide`  | Approve or reject a certificate                       | No      | Yes       | No      | Yes         |
 | `admin.jobs.decide`          | Release or remove a job held for review               | No      | Yes       | No      | Yes         |
+| `support.requests.manage`    | Read and close support requests (not one's own)       | Yes     | Yes       | No      | Yes         |
 | `admin.reports.decide`       | Act on or dismiss a report                            | No      | Yes       | No      | Yes         |
 | `admin.users.suspend`        | Suspend or restore an account                         | No      | Yes       | No      | Yes         |
 | `admin.disputes.resolve`     | Read the queue and case evidence, and settle a dispute on another party’s booking | No      | No        | Yes     | Yes         |

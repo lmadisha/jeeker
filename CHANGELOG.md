@@ -6,6 +6,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #161 adds Help (S-17): ten common questions in `packages/i18n` (`help.faq`), a Contact support form in `apps/web/src/Help.tsx` and `apps/mobile/app/help.tsx`, support requests in the new `support_requests` table (migration `20261213205437_create_support_requests.sql`) with `POST /v1/support-requests`, `GET /v1/support-requests/mine`, `GET /v1/admin/support-requests` and `POST /v1/admin/support-requests/{id}/close` in `apps/api/src/support-requests/`, permissions `support.requests.create`, `.read` and `.manage` in `packages/shared`, and a Support requests list in `apps/admin/src/SupportRequests.tsx`.
 - #154 fixes dark-mode contrast in shared web and mobile controls and admin links and forms, and themes the mobile navigator and status bar. `packages/design-tokens/src/tokens.ts` supplies the shared browser colour helper and clear paint token. `scripts/raw-colour.test.ts` checks app source and CSS for hard-coded colours.
 
 - #158 restores opaque event and booking UUIDs in payment webhook alarms in `apps/api/src/server.ts` so operators can trace them. See `docs/security-review.md`.

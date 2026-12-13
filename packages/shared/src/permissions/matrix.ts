@@ -19,6 +19,8 @@ const APP_ROWS = [
   ['account.verify_id', Y, Y, Y, Y, Y],
   ['roles.switch', Y, Y, Y, Y, Y],
   ['users.block', Y, Y, Y, Y, Y],
+  ['support.requests.create', O, O, O, O, O],
+  ['support.requests.read', O, O, O, O, O],
   ['reports.create', Y, Y, Y, Y, Y],
   ['profiles.view', Y, Y, Y, Y, Y],
   ['jobs.browse', N, N, Y, Y, Y],
@@ -49,6 +51,7 @@ const ADMIN_ROWS = [
   ['admin.verifications.decide', N, Y, N, Y],
   ['admin.certificates.decide', N, Y, N, Y],
   ['admin.jobs.decide', N, Y, N, Y],
+  ['support.requests.manage', Y, Y, N, Y],
   ['admin.reports.decide', N, Y, N, Y],
   ['admin.users.suspend', N, Y, N, Y],
   ['admin.disputes.resolve', N, N, Y, Y],
@@ -88,6 +91,7 @@ export const ADMIN_MATRIX: Readonly<Record<AdminPermission, Readonly<Record<Admi
  * `account.manage` is not here: it also edits, so callers reading the own account pass access 'read'.
  */
 export const READ_ONLY_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
+  'support.requests.read',
   'profiles.view',
   'jobs.browse',
   'recommendations.view',

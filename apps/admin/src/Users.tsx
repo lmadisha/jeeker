@@ -42,12 +42,15 @@ export function Users({
   options,
   selfId,
   adminLevel,
+  initialId,
   onBack,
   onExit,
 }: {
   options: Options;
   selfId: string;
   adminLevel: AdminLevel;
+  /** Opens this account's detail straight away; Back then returns to the caller. */
+  initialId?: string;
   onBack: () => void;
   onExit: Exit;
 }) {
@@ -55,7 +58,7 @@ export function Users({
   const [results, setResults] = useState<AdminUserSummary[]>();
   const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState<string | undefined>(initialId);
   const [lastQuery, setLastQuery] = useState('');
 
   async function search(q: string) {
@@ -90,7 +93,7 @@ export function Users({
         id={selected}
         selfId={selfId}
         adminLevel={adminLevel}
-        onBack={() => setSelected(undefined)}
+        onBack={initialId ? onBack : () => setSelected(undefined)}
         onExit={onExit}
       />
     );

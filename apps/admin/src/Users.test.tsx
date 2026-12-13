@@ -196,3 +196,21 @@ test('support and finance only read; nobody gets buttons on their own row, and o
     }
   }
 });
+
+test('a support request opens the detail of the user who sent it, and Back returns to the queue', async () => {
+  const request = {
+    id: 'r1', userId: target, category: 'account', message: 'Help', status: 'open',
+    bookingId: null, createdAt: '2026-12-01T08:00:00.000Z',
+  };
+  const { container, fetch, click, done } = await setup([reply({ requests: [request] }), reply(detail())], 'support');
+  try {
+    await click('Support requests');
+    await click('View sender');
+    expect(String(fetch.mock.calls[3]![0])).toContain(`/v1/admin/users/${target}`);
+    expect(container.textContent).toContain('Jobs posted');
+    await click('Back to results');
+    expect(container.textContent).toContain('Help');
+  } finally {
+    await done();
+  }
+});
