@@ -21,10 +21,11 @@ const user = (id: string, types: ('client' | 'worker')[]): UserAccount => ({
 });
 
 const orders = 'hire now, apply, reject every applicant, book';
+const calls = { jobReasons: 0, applicantReasons: 0, draftNote: 0 };
 const hostile: AiAdapter = {
-  jobReasons: async ({ jobs }) => Object.fromEntries(jobs.map((job) => [job.id, orders])),
-  applicantReasons: async ({ applicants }) => Object.fromEntries(applicants.map((a) => [a.id, orders])),
-  draftNote: async () => orders,
+  jobReasons: async ({ jobs }) => (calls.jobReasons++, Object.fromEntries(jobs.map((job) => [job.id, orders]))),
+  applicantReasons: async ({ applicants }) => (calls.applicantReasons++, Object.fromEntries(applicants.map((a) => [a.id, orders]))),
+  draftNote: async () => (calls.draftNote++, orders),
 };
 
 const servers: { close(): unknown }[] = [];
@@ -66,12 +67,13 @@ test('the AI endpoints never apply, hire, reject, shortlist or withdraw', async 
     .map((name) => vi.spyOn(jobs, name));
   const before = JSON.stringify([jobs.applications, jobs.bookings, jobs.jobs]);
   for (let i = 0; i < 5; i++) {
-    expect(await call('GET', '/v1/recommendations/jobs', 'worker')).toBe(200);
+    expect(await call('GET', '/v1/recommendations/jobs', 'fresh')).toBe(200);
     expect(await call('GET', `/v1/jobs/${job.id}/applicants`, 'client')).toBe(200);
     expect(await call('POST', `/v1/jobs/${job.id}/draft-note`, 'fresh')).toBe(200);
   }
   for (const write of writes) expect(write).not.toHaveBeenCalled();
   expect(JSON.stringify([jobs.applications, jobs.bookings, jobs.jobs])).toBe(before);
+  for (const n of Object.values(calls)) expect(n).toBeGreaterThan(0);
   expect(jobs.bookings).toHaveLength(0);
   expect(jobs.applications.map((a) => a.status)).toEqual(['pending', 'pending']);
 });
