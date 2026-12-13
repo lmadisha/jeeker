@@ -62,8 +62,9 @@ database/
 │   ├── jobs_access.test.sql
 │   ├── applications_access.test.sql
 │   ├── booking_expiry.test.sql
-│   ├── booking_release.test.sql
-│   ├── booking_proof_photos.test.sql
+│   ├── booking_release_access.test.sql
+│   ├── booking_proof_photos_access.test.sql
+│   ├── booking_refunds_access.test.sql
 │   ├── bookings_access.test.sql
 │   ├── reviews_access.test.sql
 │   ├── reports_access.test.sql
@@ -73,7 +74,8 @@ database/
 │   ├── ledger_append_only.test.sql
 │   ├── ledger_balance.test.sql
 │   ├── reconciliation_access.test.sql
-│   ├── system_role.test.sql
+│   ├── rls_coverage.test.sql    Public RLS and policy test inventory
+│   ├── system_role_access.test.sql
 │   ├── perf/current_api_actor.sql  Manual actor-query plan check
 │   └── core_access_fixture.sql  Shared synthetic policy fixtures
 └── roles/

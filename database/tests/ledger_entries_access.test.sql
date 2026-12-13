@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -10,6 +10,10 @@ select set_config('app.user_id', md5('worker')::uuid::text, true);
 select isnt_empty(
   $$ select 1 from ledger_entries where id = md5('hold')::uuid $$,
   'worker can see the ledger entry'
+);
+select is_empty(
+  $$ select 1 from ledger_entries where booking_id = md5('suspended-booking')::uuid $$,
+  'a worker cannot read ledger entries for another worker''s booking'
 );
 set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);

@@ -11,7 +11,8 @@ values (md5('suspended-client-application')::uuid, md5('suspended-job')::uuid,
 insert into messages (application_id, sender_id, body) values
   (md5('suspended-application')::uuid, md5('client')::uuid, 'Private'),
   (md5('suspended-client-application')::uuid, md5('worker')::uuid, 'Private to client'),
-  (md5('open-job-application')::uuid, md5('client')::uuid, 'Hello');
+  (md5('open-job-application')::uuid, md5('client')::uuid, 'Hello'),
+  (md5('other-job-application')::uuid, md5('stranger')::uuid, 'Other thread');
 
 set local role jeeker_app;
 set local app.system = 'off';
@@ -40,7 +41,11 @@ select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('refunded-job-application')::uuid, md5('worker')::uuid, 'Rejected') $$, '42501', null, 'rejected thread forbids the applicant sending');
 
 select set_config('app.user_id', md5('stranger')::uuid::text, true);
-select is_empty($$ select 1 from messages $$, 'stranger sees no messages');
+select results_eq(
+  $$ select body from messages $$,
+  $$ values ('Other thread'::text) $$,
+  'a client sees only messages in their own thread'
+);
 select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('open-job-application')::uuid, md5('stranger')::uuid, 'Foreign') $$, '42501', null, 'stranger cannot send');
 
