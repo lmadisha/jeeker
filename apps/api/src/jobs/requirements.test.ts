@@ -65,7 +65,7 @@ async function fixture(requirements = [requirement, inactive]) {
   const job = posted.body.id!;
   const detail = async () => (await call('GET', `/v1/jobs/open/${job}?lat=-33.92&lng=18.42`, 'worker')).body.job.requirements;
   const apply = (key: string) => call('POST', `/v1/jobs/${job}/applications`, 'worker', {}, key);
-  return { call, certificates, detail, apply };
+  return { call, certificates, detail, apply, job };
 }
 
 test('a worker without the certificate cannot apply, and can after approval', async () => {
@@ -102,4 +102,15 @@ test('a category with no active requirement needs nothing', async () => {
   const { detail, apply } = await fixture([inactive]);
   expect(await detail()).toEqual([]);
   expect((await apply('free')).status).toBe(201);
+});
+
+test('FR-25 drafting a note is refused like applying while a certificate is missing', async () => {
+  const { call, job, certificates } = await fixture();
+  const draft = () => call('POST', `/v1/jobs/${job}/draft-note`, 'worker');
+  const refused = await draft();
+  expect(refused.status).toBe(409);
+  expect(refused.body.error).toMatchObject({ code: 'requirement_missing', details: { requirements: ['Safety certificate'] } });
+  expect((await call('GET', '/v1/applications/mine', 'worker')).body).toEqual({ applications: [] });
+  await certificates.submit('worker', requirement.id, 'certificates/worker/x', async () => {});
+  expect((await draft()).status).toBe(409);
 });

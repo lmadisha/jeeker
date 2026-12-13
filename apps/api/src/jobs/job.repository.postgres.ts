@@ -4,7 +4,7 @@ import { isBlockedBetween } from '../blocks/block.repository.postgres';
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
-import type { ApplicationReviewError, ApplyResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult, WithdrawResult } from './job.repository';
+import type { ApplicationReviewError, ApplyResult, DraftFactsResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult, WithdrawResult } from './job.repository';
 
 interface JobRow {
   id: string;
@@ -275,6 +275,34 @@ export class PostgresJobRepository implements JobRepository {
       if (error instanceof DbError && error.code === '42501') return 'job_not_open';
       throw error;
     }
+  }
+
+  draftFacts(userId: string, jobId: string): Promise<DraftFactsResult> {
+    return this.db.asUser(userId, async (tx): Promise<DraftFactsResult> => {
+      const { rows: [job] } = await tx.query<{
+        client_id: string; category_id: string; title: string; status: Job['status']; started: boolean; accepting_applications: boolean;
+      }>(
+        `select client_id, category_id, title, status, starts_at <= now() as started, accepting_applications
+         from public.jobs where id = $1`, [jobId],
+      );
+      if (!job || job.client_id === userId) return 'not_found';
+      if (await isBlockedBetween(tx, userId, job.client_id)) return 'blocked';
+      if (job.status !== 'open' || job.started) return 'job_not_open';
+      if (!job.accepting_applications) return 'applications_closed';
+      const existing = await tx.query(
+        'select 1 from public.applications where job_id = $1 and worker_id = $2', [jobId, userId],
+      );
+      if (existing.rowCount) return 'already_applied';
+      const { rows: [offering] } = await tx.query<{ jobs_completed: number; rating_avg: number | null; category_name: string }>(
+        `select o.jobs_completed, o.rating_avg::float8 as rating_avg, c.name as category_name
+           from public.offerings o join public.categories c on c.id = o.category_id
+          where o.worker_id = $1 and o.category_id = $2 and o.is_active`, [userId, job.category_id],
+      );
+      if (!offering) return 'offering_missing';
+      const names = await missingRequirements(tx, userId, job.category_id);
+      if (names.length) return { kind: 'requirement_missing', names };
+      return { title: job.title, ...offering };
+    });
   }
 
   async listApplications(workerId: string): Promise<MyApplication[]> {

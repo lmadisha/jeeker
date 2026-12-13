@@ -440,4 +440,30 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
       }
     }
   });
+  jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { newClient, users, phone, repo, db } }) => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByPhone(phone());
+    await users.updateTypes(worker, ['worker']);
+    const { plain } = await (async () => {
+      const all = await repo.listCategories(owner);
+      return { plain: all.find((c) => !c.needs_review)! };
+    })();
+    const saved = await repo.create(owner, job(plain.id));
+    const count = () => db.asUser(worker, (tx) =>
+      tx.query<{ n: string }>('select count(*) as n from applications where job_id = $1 and worker_id = $2', [saved.id, worker])).then(({ rows }) => Number(rows[0]!.n));
+    expect(await repo.draftFacts(worker, saved.id)).toBe('offering_missing');
+    expect(await repo.draftFacts(owner, saved.id)).toBe('not_found');
+    expect(await repo.draftFacts(worker, randomUUID())).toBe('not_found');
+    await db.asSystem((tx) => tx.query(
+      `insert into offerings (worker_id, category_id, base_location, jobs_completed, rating_avg)
+       values ($1, $2, 'SRID=4326;POINT(18 -33)', 3, 4.75)`, [worker, plain.id],
+    ));
+    expect(await repo.draftFacts(worker, saved.id)).toEqual({
+      title: 'Set out tables', category_name: plain.name, jobs_completed: 3, rating_avg: 4.75,
+    });
+    expect(await count()).toBe(0);
+    expect(await repo.apply(worker, saved.id, null)).toMatchObject({ status: 'pending' });
+    expect(await repo.draftFacts(worker, saved.id)).toBe('already_applied');
+    expect(await count()).toBe(1);
+  });
 });

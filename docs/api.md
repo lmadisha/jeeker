@@ -66,6 +66,7 @@ These endpoints cover job discovery, posting and applications.
 | `PATCH /v1/jobs/{id}`                  | Client             | Edits an open job or a job in review with zero bookings                                                                                                                               | FR-05        |
 | `POST /v1/jobs/{id}/cancel`            | Client             | Cancels an open job with zero bookings                                                                                                                                                | FR-05, FR-17 |
 | `POST /v1/jobs/{id}/applications`      | Worker             | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note                                                                                      | FR-08        |
+| `POST /v1/jobs/{id}/draft-note`        | Worker             | [Drafts a note](#drafting-an-application-note) for the worker to edit. Reads only                                                                                                      | FR-25        |
 | `GET /v1/applications/mine` | Worker | [Lists](#my-applications) the worker’s own application history | FR-08 |
 | `POST /v1/applications/{id}/withdraw` | Worker | [Withdraws](#my-applications) the worker’s pending application | FR-08 |
 | `GET /v1/workers/{id}/profile`         | Any signed-in user | Returns a worker's [public profile](#viewing-a-worker-profile) for S-10 and W-09                                                                                                      | FR-03        |
@@ -175,6 +176,23 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                                                              |
 
 FR-09 applicant cap auto-close and certificate enforcement are deferred. See [Block a user](#block-a-user-fr-20-110) for block enforcement.
+
+### Drafting an application note
+
+`POST /v1/jobs/{id}/draft-note` serves the Draft a note button on W-05 (FR-25). It has no body. The caller needs `applications.create` (level 2 or higher), checked before anything else. It runs the same eligibility checks as applying, up to the offering, and returns `200 { "note": "...", "source": "ai" | "template" }`.
+
+It only reads: no application, notification, booking or ledger row is written, so it takes no `Idempotency-Key` and a retry is harmless. The worker edits the note and sends it with `POST /v1/jobs/{id}/applications` as before. Nothing is sent on the worker's behalf (rule 12). There is no rate limit: no endpoint has one yet, so add it with the others.
+
+The AI sees only the job's category and title and the worker's own completed jobs and rating in that category. No name, phone, address, photo, ID data or client details. Its reply is untrusted: it is trimmed and must be non-empty and at most 500 characters within 2 seconds. When the AI is off, fails, is slow or returns anything else, the response is a template note from `packages/i18n` with `source: "template"`. The endpoint never fails because of the AI.
+
+| Status | Code                                    | When                                                                                         |
+| ------ | --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 401    | `unauthenticated`                       | The session is missing or invalid                                                            |
+| 403    | `permission_denied`, `id_not_verified`  | The caller cannot apply. Details include `permission: applications.create` and `level_required: 2` |
+| 404    | `not_found`                             | The ID is malformed, missing, or the caller's own job                                         |
+| 405    | `method_not_allowed`                    | The request method is other than POST                                                        |
+| 409    | `job_not_open`, `applications_closed`, `already_applied`, `offering_missing`, `blocked` | Same meaning as when applying |
+| 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                      |
 
 ### My applications
 
@@ -804,7 +822,7 @@ These endpoints cover what a user needs outside a job. The two AI endpoints only
 | `POST /v1/me/payout-account`    | Worker   | Sends bank details to the payment provider and stores only the token it returns                | FR-15        |
 | `GET /v1/me/payout-account`     | Worker   | Says whether a payout account is saved. Never returns the token                                 | FR-15        |
 | `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs in the worker's active categories, ranked by fit. Reasons follow in #123 | FR-24        |
-| `POST /v1/jobs/{id}/draft-note` | Worker   | Returns a suggested note for an application. Nothing is sent until the worker applies          | FR-25, FR-27 |
+| `POST /v1/jobs/{id}/draft-note` | Worker   | [Returns a suggested note](#drafting-an-application-note) for an application. Nothing is sent until the worker applies | FR-25, FR-27 |
 | `POST /v1/reports`              | Any user | Reports a user or a job to the admins                                                          | FR-20        |
 
 Bank details pass through the API on their way to the provider and are never written to the database or the logs.

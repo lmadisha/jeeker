@@ -1,4 +1,4 @@
-import { ApiError, applyToJob, getMe, getOpenJob, newIdempotencyKey } from '@jeeker/api-client';
+import { ApiError, applyToJob, draftApplicationNote, getMe, getOpenJob, newIdempotencyKey } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
@@ -31,11 +31,16 @@ const applyErrors: Record<string, string> = {
   id_not_verified: errorText('id_not_verified'),
 };
 
-function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
+/** Where the drafted note stands. `suggested` lasts until the worker edits the text. */
+type Draft = 'loading' | 'failed' | 'suggested';
+
+function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRetry }: {
   id: string;
   state: State;
   note: string;
+  draft?: Draft;
   onNote?: (note: string) => void;
+  onDraft: () => void;
   onSend: () => void;
   onRetry?: () => void;
 }) {
@@ -64,12 +69,16 @@ function ApplyToJobView({ id, state, note, onNote, onSend, onRetry }: {
           ) : <ErrorText>{errorText('offering_missing')}</ErrorText>}
           <JobRequirements requirements={job.requirements} />
           {unmet && <ErrorText>{errorText('requirement_missing')}</ErrorText>}
+          {offering && !note && !ready.sending && !ready.failed &&
+            <Button label={draft === 'loading' ? t.draftingNote : t.draftNote} compact disabled={draft === 'loading'} onPress={onDraft} />}
           <Field label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
             multiline textAlignVertical="top" style={{ minHeight: size.controlLg * 2, paddingVertical: space[3] }}
-            onChangeText={onNote} editable={Boolean(offering) && !ready.sending && !ready.failed} />
+            onChangeText={onNote} editable={Boolean(offering) && !ready.sending && !ready.failed && draft !== 'loading'} />
+          {draft === 'suggested' && note && <Body>{t.draftNoteSuggested}</Body>}
+          {draft === 'failed' && <ErrorText>{t.draftNoteFailed}</ErrorText>}
           {ready.failed && <ErrorText>{errorText('unknown')}</ErrorText>}
           <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
-            disabled={!offering || unmet || ready.sending} onPress={onSend} />
+            disabled={!offering || unmet || ready.sending || draft === 'loading'} onPress={onSend} />
         </>}
         {state.kind === 'loading' && <View accessibilityLiveRegion="polite"><Body>{t.loadingDetail}</Body></View>}
         {state.kind === 'sent' && <View accessibilityLiveRegion="polite"><Body>{t.applicationSent}</Body></View>}
@@ -106,6 +115,7 @@ function Application({ id, token }: { id: string; token: string | null | undefin
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState('');
+  const [draft, setDraft] = useState<Draft>();
   const [key] = useState(newIdempotencyKey);
   const inFlight = useRef(false);
 
@@ -129,7 +139,7 @@ function Application({ id, token }: { id: string; token: string | null | undefin
   }, [id, token, attempt]);
 
   async function send() {
-    if (!token || state.kind !== 'ready' || state.job.applied || !state.job.my_offering || inFlight.current) return;
+    if (!token || state.kind !== 'ready' || state.job.applied || !state.job.my_offering || inFlight.current || draft === 'loading') return;
     inFlight.current = true;
     setState({ ...state, sending: true });
     try {
@@ -146,7 +156,20 @@ function Application({ id, token }: { id: string; token: string | null | undefin
     }
   }
 
-  return <ApplyToJobView id={id} note={note} onNote={setNote} onSend={() => void send()}
+  async function draftNote() {
+    if (!token || draft === 'loading') return;
+    setDraft('loading');
+    try {
+      const drafted = await draftApplicationNote({ baseUrl: apiBaseUrl, getToken: () => token }, id);
+      setNote(drafted.note);
+      setDraft('suggested');
+    } catch {
+      setDraft('failed');
+    }
+  }
+
+  return <ApplyToJobView id={id} note={note} draft={draft} onDraft={() => void draftNote()}
+    onNote={(value) => { setNote(value); setDraft(undefined); }} onSend={() => void send()}
     state={token === null ? { kind: 'error', code: 'unauthenticated' } : state}
     onRetry={token ? () => { setState({ kind: 'loading' }); setAttempt(attempt + 1); } : undefined} />;
 }
