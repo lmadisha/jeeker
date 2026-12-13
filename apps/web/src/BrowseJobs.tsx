@@ -111,7 +111,7 @@ export function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMor
       )}
       {readyForSearch && onToggleFilters && (
         <button type="button" className="jk-btn" aria-expanded={Boolean(filterPanel)} onClick={onToggleFilters}
-          style={{ ...text(type.button), minHeight: size.touchMin, background: 'transparent', color: c('link'), border: 0 }}>
+          style={{ ...text(type.button), minHeight: size.touchMin, background: c('clear'), color: c('link'), border: 0 }}>
           {filterCount ? t.filtersCount.replace('{count}', String(filterCount)) : t.filters}
         </button>
       )}

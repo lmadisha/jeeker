@@ -91,9 +91,9 @@ function OptionList({ id, label, options, value, searchable, choose }: {
               style={{
                 ...text(type.bodyLg), minHeight: size.touchMin, boxSizing: 'border-box', paddingInline: space[4],
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer',
-                backgroundColor: selected ? c('selected') : row === index ? c('surface') : 'transparent',
+                backgroundColor: selected ? c('selected') : row === index ? c('surface') : c('clear'),
                 color: c(selected ? 'onSelected' : 'text'),
-                outline: row === index ? `2px solid ${c('action')}` : undefined,
+                outline: row === index ? `2px solid ${c('focus')}` : undefined,
                 outlineOffset: -2,
               }}
             >

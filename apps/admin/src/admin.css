@@ -1,4 +1,9 @@
+:root {
+  color-scheme: light dark;
+}
+
 .console {
+  accent-color: var(--action);
   margin-inline: auto;
   max-width: var(--content-max);
   padding-inline: var(--screen-margin);
@@ -58,8 +63,7 @@
   font-weight: var(--label-weight);
 }
 
-.console input,
-.console button {
+.console :is(input, select, textarea, button) {
   box-sizing: border-box;
   min-height: var(--control);
   border: 1px solid var(--boundary);
@@ -70,8 +74,17 @@
   font: inherit;
 }
 
-.console input {
+.console :is(input, select, textarea) {
   min-width: 0;
+}
+
+.console :is(input, textarea)::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
+
+.console textarea {
+  padding-block: var(--gap);
 }
 
 .console button {
@@ -95,7 +108,7 @@
   background: var(--action-hover);
 }
 
-.console :is(input, button):focus-visible {
+.console :is(input, select, textarea, button, a):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -157,10 +170,14 @@
   border-radius: var(--radius);
 }
 
+.console a {
+  color: var(--link);
+}
+
 .console .console-link {
-  border-color: transparent;
+  border-color: var(--clear);
   background: none;
-  color: var(--action);
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -179,11 +196,6 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--control);
-}
-
-.console-dispute a:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 .console-dispute-text {

@@ -2,12 +2,10 @@
 
 import { LoadingState } from './components/ScreenState';
 import { newIdempotencyKey, setRoles, ApiError, type ClientOptions } from '@jeeker/api-client';
-import { dark, fontFamily, light, radius, size, space, type } from '@jeeker/design-tokens';
+import { cssColour as c, fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
-
-const pair = (name: keyof typeof light) => `light-dark(${light[name]}, ${dark[name]})`;
 
 const options: { type: UserType; label: string; hint: string }[] = [
   { type: 'client', label: en.roleClient, hint: en.roleClientHint },
@@ -39,11 +37,11 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
   const disabled = chosen.length === 0 || status === 'saving';
 
   return (
-    <main style={{ maxWidth: size.formMax, margin: '0 auto', padding: size.screenMargin, color: pair('text') }}>
+    <main style={{ maxWidth: size.formMax, margin: '0 auto', padding: size.screenMargin, color: c('text') }}>
       <h1 style={{ ...type.title1, fontFamily: fontFamily.displayWeb, lineHeight: `${type.title1.lineHeight}px` }}>
         {en.roleChoiceTitle}
       </h1>
-      <p style={{ ...type.bodyLg, lineHeight: `${type.bodyLg.lineHeight}px`, color: pair('textSecondary') }}>
+      <p style={{ ...type.bodyLg, lineHeight: `${type.bodyLg.lineHeight}px`, color: c('textSecondary') }}>
         {en.roleChoiceHint}
       </p>
       <div role="group" aria-label={en.roleChoiceTitle} style={{ display: 'grid', gap: space[3] }}>
@@ -53,6 +51,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
             <button
               key={t}
               type="button"
+              className="jk-btn"
               aria-pressed={on}
               onClick={() => toggle(t)}
               style={{
@@ -60,9 +59,9 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
                 minHeight: size.touchMin,
                 padding: space[4],
                 borderRadius: radius.lg,
-                border: `2px solid ${on ? pair('action') : pair('interactiveBoundary')}`,
-                backgroundColor: on ? pair('selected') : pair('canvas'),
-                color: on ? pair('onSelected') : pair('text'),
+                border: `2px solid ${on ? c('action') : c('interactiveBoundary')}`,
+                backgroundColor: on ? c('selected') : c('canvas'),
+                color: on ? c('onSelected') : c('text'),
                 font: 'inherit',
               }}
             >
@@ -72,12 +71,13 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
           );
         })}
       </div>
-      <p role="alert" style={{ ...type.body, color: pair('error'), minHeight: type.body.lineHeight }}>
+      <p role="alert" style={{ ...type.body, color: c('error'), minHeight: type.body.lineHeight }}>
         {message}
       </p>
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
       <button
         type="button"
+        className="jk-btn"
         disabled={disabled}
         onClick={save}
         style={{
@@ -86,8 +86,8 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
           minHeight: size.controlLg,
           borderRadius: radius.full,
           border: 'unset',
-          backgroundColor: disabled ? pair('surface') : pair('action'),
-          color: disabled ? pair('textTertiary') : pair('onAction'),
+          backgroundColor: disabled ? c('surface') : c('action'),
+          color: disabled ? c('textSecondary') : c('onAction'),
         }}
       >
         {status === 'saving' ? en.roleSaving : message ? en.roleRetry : en.roleContinue}

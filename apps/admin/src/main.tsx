@@ -1,4 +1,4 @@
-import { dark, fontFamily, light, radius, size, space, type } from '@jeeker/design-tokens';
+import { cssColour, fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { createRoot } from 'react-dom/client';
 
@@ -12,28 +12,28 @@ if (!root) {
 }
 
 document.title = en.admin.title;
-document.documentElement.style.colorScheme = 'light dark';
-document.documentElement.style.backgroundColor = `light-dark(${light.canvas}, ${dark.canvas})`;
+document.documentElement.style.backgroundColor = cssColour('canvas');
 document.body.style.margin = 'unset';
 
-const theme = (key: keyof typeof light) => `light-dark(${light[key]}, ${dark[key]})`;
-document.body.style.color = theme('text');
+document.body.style.color = cssColour('text');
 document.body.style.fontFamily = fontFamily.textWeb;
 document.body.style.fontSize = `${type.bodyLg.fontSize}px`;
 document.body.style.lineHeight = `${type.bodyLg.lineHeight}px`;
 
 const variables = {
-  canvas: theme('canvas'),
-  surface: theme('surface'),
-  text: theme('text'),
-  secondary: theme('textSecondary'),
-  border: theme('borderStrong'),
-  boundary: theme('interactiveBoundary'),
-  action: theme('action'),
-  'action-hover': theme('actionHover'),
-  'on-action': theme('onAction'),
-  focus: theme('focus'),
-  error: theme('error'),
+  canvas: cssColour('canvas'),
+  surface: cssColour('surface'),
+  text: cssColour('text'),
+  secondary: cssColour('textSecondary'),
+  border: cssColour('borderStrong'),
+  boundary: cssColour('interactiveBoundary'),
+  action: cssColour('action'),
+  'action-hover': cssColour('actionHover'),
+  'on-action': cssColour('onAction'),
+  focus: cssColour('focus'),
+  link: cssColour('link'),
+  clear: cssColour('clear'),
+  error: cssColour('error'),
   'content-max': `${size.contentMax}px`,
   'screen-margin': `${size.screenMargin}px`,
   'sign-in-max': `${size.contextColumn}px`,

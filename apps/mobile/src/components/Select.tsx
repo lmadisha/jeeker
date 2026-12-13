@@ -70,7 +70,7 @@ function OptionList({ options, value, searchable, choose }: {
               style={({ pressed }) => ({
                 minHeight: size.touchMin, paddingHorizontal: space[4], flexDirection: 'row',
                 alignItems: 'center', justifyContent: 'space-between',
-                backgroundColor: selected ? colours.selected : pressed ? colours.surface : 'transparent',
+                backgroundColor: selected ? colours.selected : pressed ? colours.surface : colours.clear,
               })}
             >
               <Text style={{ ...type.bodyLg, color: colour, flex: 1 }}>{item.label}</Text>

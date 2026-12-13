@@ -38,11 +38,17 @@ const pairs: [Role, Role, number][] = [
   ['warning', 'canvas', 4.5],
   ['warning', 'warningSurface', 4.5],
   ['error', 'canvas', 4.5],
+  ['error', 'surface', 4.5],
   ['error', 'errorSurface', 4.5],
   ['interactiveBoundary', 'canvas', 3],
+  ['interactiveBoundary', 'surface', 3],
   ['interactiveBoundary', 'elevated', 3],
   ['action', 'canvas', 3],
+  ['action', 'surface', 3],
   ['focus', 'canvas', 3],
+  ['focus', 'surface', 3],
+  ['focus', 'elevated', 3],
+  ['focus', 'selected', 3],
 ];
 
 const failures: string[] = [];

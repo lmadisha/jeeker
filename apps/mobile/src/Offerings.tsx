@@ -21,7 +21,7 @@ import {
 } from '@jeeker/shared';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { LoadingState, RequestState } from './components/ScreenState';
 import { NumberField } from './components/NumberField';
@@ -29,7 +29,7 @@ import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { OfferingMediaEditor } from './OfferingMedia';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, ErrorText, Screen, ThemedSwitch, Title, useTheme } from './signin/ui';
 
 const t = en.offerings;
 
@@ -237,11 +237,10 @@ export function OfferingForm({
             <Line>{t.active}</Line>
             <Line secondary>{t.activeHint}</Line>
           </View>
-          <Switch
+          <ThemedSwitch
             accessibilityLabel={t.active}
             value={draft.active}
             onValueChange={(active) => edit({ active })}
-            trackColor={{ true: colours.action, false: colours.borderStrong }}
           />
         </View>
         {existing && <OfferingMediaEditor client={client} categoryId={categoryId} initial={existing.media} />}
