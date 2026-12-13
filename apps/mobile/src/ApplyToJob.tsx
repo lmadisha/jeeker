@@ -78,7 +78,7 @@ function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRet
           {draft === 'failed' && <ErrorText>{t.draftNoteFailed}</ErrorText>}
           {ready.failed && <ErrorText>{errorText('unknown')}</ErrorText>}
           <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
-            disabled={!offering || unmet || ready.sending} onPress={onSend} />
+            disabled={!offering || unmet || ready.sending || draft === 'loading'} onPress={onSend} />
         </>}
         {state.kind === 'loading' && <View accessibilityLiveRegion="polite"><Body>{t.loadingDetail}</Body></View>}
         {state.kind === 'sent' && <View accessibilityLiveRegion="polite"><Body>{t.applicationSent}</Body></View>}
@@ -139,7 +139,7 @@ function Application({ id, token }: { id: string; token: string | null | undefin
   }, [id, token, attempt]);
 
   async function send() {
-    if (!token || state.kind !== 'ready' || state.job.applied || !state.job.my_offering || inFlight.current) return;
+    if (!token || state.kind !== 'ready' || state.job.applied || !state.job.my_offering || inFlight.current || draft === 'loading') return;
     inFlight.current = true;
     setState({ ...state, sending: true });
     try {

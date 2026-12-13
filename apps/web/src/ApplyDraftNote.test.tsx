@@ -63,3 +63,33 @@ test('a failed draft keeps the field editable and says so', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+test('Send is disabled and does nothing while a draft is loading', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const calls: string[] = [];
+  let finish!: () => void;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? 'GET'} ${new URL(url).pathname}`);
+    if (url.includes('/draft-note')) {
+      await new Promise<void>((resolve) => { finish = resolve; });
+      return new Response(JSON.stringify({ note: 'Drafted.', source: 'template' }), { status: 200 });
+    }
+    return new Response(JSON.stringify(url.includes('/v1/me') ? { first_name: 'Lebo' } : { job }), { status: 200 });
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === label);
+  try {
+    await act(async () => root.render(<ApplyToJob />));
+    await act(async () => { button('Draft a note')!.click(); });
+    expect(button('Send application')!.disabled).toBe(true);
+    await act(async () => { button('Send application')!.click(); });
+    expect(calls.filter((call) => call.includes('/applications'))).toEqual([]);
+    await act(async () => finish());
+    expect(container.querySelector('textarea')!.value).toBe('Drafted.');
+    expect(button('Send application')!.disabled).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
