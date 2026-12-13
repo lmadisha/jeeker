@@ -8,7 +8,7 @@ import {
 import { radius, space } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { parsePayoutAccountInput, type PayoutAccountStatus } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -42,7 +42,9 @@ function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?:
   }>();
   const key = useRef(newIdempotencyKey());
 
+  const focused = useIsFocused();
   useEffect(() => {
+    if (!focused) return;
     let current = true;
     setLoadError(undefined);
     getPayoutAccount(client).then(
@@ -55,7 +57,7 @@ function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?:
     return () => {
       current = false;
     };
-  }, [client, check]);
+  }, [client, check, focused]);
 
   const edit = (name: keyof typeof empty) => (value: string) => {
     key.current = newIdempotencyKey(); // different details are a different request

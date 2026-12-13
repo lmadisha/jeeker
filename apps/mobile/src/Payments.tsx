@@ -2,7 +2,7 @@ import { ApiError, getPaymentReceipt, listPayments } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { formatJobStart, formatMoney, type PaymentItem, type PaymentReceipt } from '@jeeker/shared';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
@@ -100,8 +100,9 @@ function usePaymentRead<T>(read: (client: { baseUrl: string; getToken: () => str
   const { token } = useSession();
   const [result, setResult] = useState<{ value?: T; error?: string | ApiError }>();
   const [attempt, setAttempt] = useState(0);
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     let active = true;
     setResult(undefined);
     read({ baseUrl: apiBaseUrl, getToken: () => token }).then(
@@ -110,7 +111,7 @@ function usePaymentRead<T>(read: (client: { baseUrl: string; getToken: () => str
     );
     return () => { active = false; };
     // `read` is rebuilt on every render; `key` names what it reads.
-  }, [token, key, attempt]);
+  }, [token, key, attempt, focused]);
   return { result, error: token === null ? 'unauthenticated' : result?.error, retry: token ? () => setAttempt((n) => n + 1) : undefined };
 }
 

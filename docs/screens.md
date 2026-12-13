@@ -209,6 +209,8 @@ Each screen, on web and mobile, needs five states designed, not only the one whe
 
 Web, mobile and the staff console use shared presentation for loading, empty, offline, error and eligibility states. Screens provide the retry and the next action for their context. A read can expose the server message and use the refusal details to route someone to ID verification when it is required. Browsers use online and offline events as well as API reachability. Mobile uses API fetch failures. The offline notice ships in #153. Last-loaded content and queued writes are tracked in #149 and #148.
 
+Mobile screens recheck eligible actions when the user returns from a prerequisite screen. Apply refreshes the category and certificate status while keeping the worker's note. Earnings reloads after the worker returns from ID verification (#153).
+
 | State           | What the user sees                                                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading         | Grey placeholders in the shape of the content, not a spinner on a blank page                                                                      |

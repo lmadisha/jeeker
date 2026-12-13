@@ -2,7 +2,7 @@ import { ApiError, listMyApplications, newIdempotencyKey, withdrawApplication } 
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
 import { en, myApplicationsErrorText } from '@jeeker/i18n';
 import { APPLICATION_STATUSES, formatJobStart, myApplicationHref, type MyApplication } from '@jeeker/shared';
-import { Link, useRouter } from 'expo-router';
+import { Link, useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -25,16 +25,22 @@ function Applications({ token }: { token: string }) {
   const keys = useRef(new Map<string, string>());
   const inFlight = useRef(false);
 
+  const focused = useIsFocused();
   useEffect(() => {
+    if (!focused) return;
     let active = true;
     listMyApplications({ baseUrl: apiBaseUrl, getToken: () => token }).then(
-      (list) => { if (active) setRows(list); },
+      (list) => {
+        if (!active) return;
+        setRows(list);
+        setLoadError(undefined);
+      },
       (error: unknown) => {
         if (active) setLoadError(error instanceof ApiError ? error : t.loadFailed);
       },
     );
     return () => { active = false; };
-  }, [attempt, token]);
+  }, [attempt, token, focused]);
 
   function reload() {
     setRows(undefined);

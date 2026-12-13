@@ -2,8 +2,8 @@ import { ApiError, getMyCertificates, uploadCertificate, type ClientOptions } fr
 import { fontFamily, radius, space, type } from '@jeeker/design-tokens';
 import { certificateErrorText, en } from '@jeeker/i18n';
 import type { CertificateRequirement } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { LoadingState, RequestState } from './components/ScreenState';
@@ -22,7 +22,9 @@ function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: 
   const [loading, setLoading] = useState(true);
   const [check, setCheck] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    setLoading(true);
+    setError(undefined);
     let current = true;
     getMyCertificates(client).then(
       (result) => {
@@ -44,11 +46,9 @@ function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: 
       },
     ).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [client, check]);
+  }, [client, check]));
 
   function refresh() {
-    setLoading(true);
-    setError(undefined);
     setCheck((value) => value + 1);
   }
 

@@ -2,7 +2,7 @@ import { getBooking, pollBooking, watchPaymentWindow, type PaymentWaitSnapshot }
 import { space } from '@jeeker/design-tokens';
 import { bookingPaymentTime, en, errorText } from '@jeeker/i18n';
 import { paymentWaitState, paymentWindowClosed } from '@jeeker/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -35,13 +35,14 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
     if (closedLocally) setAttempt((previous) => previous + 1);
   }, [closedLocally]);
 
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     return pollBooking(
       () => getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id),
       (next) => setSnapshot((previous) => ({ ...next, booking: next.booking ?? previous.booking })),
     );
-  }, [token, id, attempt]);
+  }, [token, id, attempt, focused]);
 
   function retry() {
     setSnapshot({ booking });

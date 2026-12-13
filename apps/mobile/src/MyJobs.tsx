@@ -120,6 +120,7 @@ function JobDetails({ id, token, onBack, onApplicants }: {
   id: string; token: string | null | undefined; onBack(): void; onApplicants(): void;
 }) {
   const [result, setResult] = useState<JobDetail | string | ApiError>();
+  const focused = useIsFocused();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -128,14 +129,14 @@ function JobDetails({ id, token, onBack, onApplicants }: {
   const client: ClientOptions = { baseUrl: apiBaseUrl, getToken: () => token ?? null };
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     let active = true;
     getJob({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
       (job) => { if (active) setResult(job); },
       (error: unknown) => { if (active) setResult(error instanceof ApiError ? error : codeOf(error)); },
     );
     return () => { active = false; };
-  }, [token, id, attempt]);
+  }, [token, id, attempt, focused]);
 
   const reload = (problem?: string) => {
     setNotice(problem);

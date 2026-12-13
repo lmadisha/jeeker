@@ -2,8 +2,8 @@ import { ApiError, applyToJob, draftApplicationNote, getMe, getOpenJob, newIdemp
 import { size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
-import { Link, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
@@ -125,9 +125,11 @@ function Application({ id, token }: { id: string; token: string | null | undefin
   const [draft, setDraft] = useState<Draft>();
   const [key] = useState(newIdempotencyKey);
   const inFlight = useRef(false);
+  const sent = state.kind === 'sent';
 
-  useEffect(() => {
-    if (!token) return;
+  useFocusEffect(useCallback(() => {
+    if (!token || sent || inFlight.current) return;
+    setState({ kind: 'loading' });
     let active = true;
     void getDeviceLocation().then((point) => {
       if (!active) return;
@@ -143,7 +145,7 @@ function Application({ id, token }: { id: string; token: string | null | undefin
       );
     });
     return () => { active = false; };
-  }, [id, token, attempt]);
+  }, [id, token, attempt, sent]));
 
   async function send() {
     if (!token || state.kind !== 'ready' || state.job.applied || !state.job.my_offering || inFlight.current || draft === 'loading') return;
@@ -178,5 +180,5 @@ function Application({ id, token }: { id: string; token: string | null | undefin
   return <ApplyToJobView id={id} note={note} draft={draft} onDraft={() => void draftNote()}
     onNote={(value) => { setNote(value); setDraft(undefined); }} onSend={() => void send()}
     state={token === null ? { kind: 'error', code: 'unauthenticated' } : state}
-    onRetry={token ? () => { setState({ kind: 'loading' }); setAttempt(attempt + 1); } : undefined} />;
+    onRetry={token ? () => setAttempt((previous) => previous + 1) : undefined} />;
 }

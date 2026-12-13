@@ -38,6 +38,7 @@ apps/mobile/
 ├── app.config.ts                Expo configuration and native splash
 ├── app.config.test.ts           Checks native splash assets and theme configuration
 ├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
+├── PrerequisiteRecovery.test.tsx Checks category, certificate and ID recovery on mobile focus
 ├── PushDevices.test.tsx          Checks prompting, foreground refresh and sign-out removal
 ├── package.json
 ├── app/                         Routes. One file is one screen

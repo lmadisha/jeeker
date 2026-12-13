@@ -19,7 +19,7 @@ import {
   type OfferingDraft,
   type OfferingWithMedia,
 } from '@jeeker/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
@@ -338,8 +338,9 @@ function Loaded({
   const { token } = useSession();
   const [result, setResult] = useState<Data | string | ApiError>();
   const [attempt, setAttempt] = useState(0);
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     let active = true;
     const client = { baseUrl: apiBaseUrl, getToken: () => token };
     Promise.all([listMyOfferings(client), listCategories(client)]).then(
@@ -353,7 +354,7 @@ function Loaded({
     return () => {
       active = false;
     };
-  }, [token, attempt]);
+  }, [token, attempt, focused]);
 
   if (typeof result === 'object' && !(result instanceof ApiError) && token)
     return <>{children(result, { baseUrl: apiBaseUrl, getToken: () => token })}</>;

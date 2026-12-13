@@ -2,8 +2,8 @@ import { ApiError, getEarnings } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { formatMoney, type EarningsResponse } from '@jeeker/shared';
-import { Link, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
@@ -31,7 +31,7 @@ export default function Earnings() {
   const [error, setError] = useState<string | ApiError>();
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!token) return;
     let active = true;
     setError(undefined);
@@ -40,7 +40,7 @@ export default function Earnings() {
       (e) => active && setError(e instanceof ApiError ? e : 'unknown'),
     );
     return () => { active = false; };
-  }, [token, attempt]);
+  }, [token, attempt]));
 
   const failure = token === null ? 'unauthenticated' : error;
   return (

@@ -18,6 +18,7 @@ vi.mock('@jeeker/api-client', async (load) => ({
 }));
 vi.mock('expo-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
+  useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: 'charge-id' }),
 }));
 vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session' }) }));

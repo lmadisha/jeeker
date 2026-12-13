@@ -3,7 +3,7 @@ import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
   OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -190,8 +190,9 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
     return () => { active = false; };
   }, [token, locationAttempt]);
 
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token || !location) return;
+    if (!token || !location || !focused) return;
     let active = true;
     const { previous, q, filters } = request;
     browseOpenJobs({ baseUrl: apiBaseUrl, getToken: () => token }, {
@@ -209,7 +210,7 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
       },
     );
     return () => { active = false; };
-  }, [token, location, request]);
+  }, [token, location, request, focused]);
 
   const load = (next: FeedRequest) => {
     setState({ kind: 'loading', page: next.previous });
