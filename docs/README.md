@@ -19,6 +19,7 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `pseudocode.md` | Here |
 | `cancellation-policy.md` | Here |
 | `screens.md` | Here |
+| `five-states-audit.md` | Five-state coverage by screen and platform (#152) |
 | `roadmap.md` | Here |
 | `environments.md` | Here. Test environment setup and secret names |
 | `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |

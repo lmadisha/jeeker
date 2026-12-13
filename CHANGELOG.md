@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #152 audits loading, empty, offline, error and eligibility states across all 52 screens in `docs/five-states-audit.md` and links the audit from `docs/README.md`.
+
 ### Added
 
 - #157 adds `database/tests/rls_coverage.test.sql` to check public-table RLS and track a behavioural test for every policy, with stronger cross-user reads and refund and cancellation assertions.
