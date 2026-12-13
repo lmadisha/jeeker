@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useState } from 'react';
 
+import { EmptyState, RequestState } from './ScreenState';
 import { ApiError, getLatestReconciliation, type ClientOptions } from '../../../packages/api-client/src';
 import { formatMoney, type LatestReconciliationResponse } from '../../../packages/shared/src';
 
@@ -15,7 +16,7 @@ export function Reconciliation({ options, onBack, onExit }: {
   onExit: (message?: string) => void;
 }) {
   const [latest, setLatest] = useState<LatestReconciliationResponse>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -26,7 +27,7 @@ export function Reconciliation({ options, onBack, onExit }: {
       if (!active) return;
       const status = failure instanceof ApiError ? failure.status : undefined;
       if (status === 401) onExit(t.expired);
-      else setError(status === 0 ? t.offline : status === 403 ? p.forbidden : p.error);
+      else setError(failure instanceof ApiError ? failure : { message: p.error });
     });
     return () => { active = false; };
   }, [options, onExit, retry]);
@@ -35,21 +36,16 @@ export function Reconciliation({ options, onBack, onExit }: {
     <section className="console-overview console-reconciliation" aria-labelledby="payment-alerts-title">
       <h1 id="payment-alerts-title">{p.title}</h1>
       <button type="button" onClick={onBack}>{p.back}</button>
-      {error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button type="button" onClick={() => {
-            setError(undefined);
-            setRetry((count) => count + 1);
-          }}>{t.retry}</button>
-        </div>
-      ) : latest ? <Results latest={latest} /> : <p role="status">{p.loading}</p>}
+      {latest ? <Results latest={latest} onRefresh={() => { setLatest(undefined); setRetry((count) => count + 1); }} />
+        : <RequestState error={error} loading={p.loading} onExit={onBack} exitLabel={p.back}
+            retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }
 
-function Results({ latest: { run, differences } }: { latest: LatestReconciliationResponse }) {
-  if (!run) return <p role="status">{p.noRun}</p>;
+function Results({ latest: { run, differences }, onRefresh }: { latest: LatestReconciliationResponse; onRefresh: () => void }) {
+  const refresh = <button type="button" onClick={onRefresh}>{en.screenState.checkAgain}</button>;
+  if (!run) return <EmptyState message={p.noRun} action={refresh} />;
   return (
     <>
       <dl>
@@ -59,7 +55,7 @@ function Results({ latest: { run, differences } }: { latest: LatestReconciliatio
         <dd><time dateTime={run.periodTo}>{run.periodTo}</time></dd>
       </dl>
       {run.status === 'failed' ? <p role="alert">{p.failed}</p>
-        : differences.length === 0 ? <p role="status">{p.empty}</p>
+        : differences.length === 0 ? <EmptyState message={p.empty} action={refresh} />
         : (
           <ul className="console-list">
             {differences.map((difference) => (

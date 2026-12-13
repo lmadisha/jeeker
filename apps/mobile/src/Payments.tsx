@@ -2,16 +2,17 @@ import { ApiError, getPaymentReceipt, listPayments } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { formatJobStart, formatMoney, type PaymentItem, type PaymentReceipt } from '@jeeker/shared';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Body, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.payments;
-const code = (e: unknown) => (e instanceof ApiError ? e.code : 'unknown');
+const code = (e: unknown) => (e instanceof ApiError ? e : 'unknown');
 const kindText = (kind: PaymentItem['kind']) => (kind === 'charge' ? t.charge : t.refund);
 
 function BackLink({ href, label }: { href: '/bookings' | '/payments'; label: string }) {
@@ -34,17 +35,14 @@ function Badge({ kind }: { kind: PaymentItem['kind'] }) {
   );
 }
 
-export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentItem[]; error?: string; onRetry?: () => void }) {
+export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentItem[]; error?: string | ApiError; onRetry?: () => void }) {
   const { colours } = useTheme();
   return (
     <Screen>
       <BackLink href="/bookings" label={en.bookings.title} />
       <Title>{t.title}</Title>
-      {!payments && !error && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
-      {error && <>
-        <ErrorText>{error === 'network_error' ? t.offline : t.error}</ErrorText>
-        {onRetry && <Button quiet label={t.retry} onPress={onRetry} />}
-      </>}
+      {!payments && !error && <LoadingState label={t.loading} />}
+      {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
       {payments && <FlatList data={payments} keyExtractor={(p) => p.id}
         ListEmptyComponent={<><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
         renderItem={({ item: p }) => (
@@ -68,7 +66,7 @@ export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentI
   );
 }
 
-export function ReceiptView({ receipt, error, onRetry }: { receipt?: PaymentReceipt; error?: string; onRetry?: () => void }) {
+export function ReceiptView({ receipt, error, onRetry }: { receipt?: PaymentReceipt; error?: string | ApiError; onRetry?: () => void }) {
   const { colours } = useTheme();
   const rows: [string, string][] = receipt ? [
     [t.receiptNumber, receipt.receiptNumber],
@@ -83,11 +81,8 @@ export function ReceiptView({ receipt, error, onRetry }: { receipt?: PaymentRece
     <Screen>
       <BackLink href="/payments" label={t.back} />
       <Title>{t.receipt}</Title>
-      {!receipt && !error && <View accessibilityLiveRegion="polite"><Body>{t.loadingReceipt}</Body></View>}
-      {error && <>
-        <ErrorText>{error === 'network_error' ? t.offline : error === 'not_found' ? t.receiptMissing : t.receiptError}</ErrorText>
-        {onRetry && error !== 'not_found' && <Button quiet label={t.retry} onPress={onRetry} />}
-      </>}
+      {!receipt && !error && <LoadingState label={t.loadingReceipt} />}
+      {error && <RequestState error={error} fallback={error === 'not_found' ? t.receiptMissing : t.receiptError} retry={onRetry} />}
       {receipt && <>
         <Badge kind={receipt.kind} />
         {rows.map(([label, value]) => (
@@ -103,10 +98,11 @@ export function ReceiptView({ receipt, error, onRetry }: { receipt?: PaymentRece
 
 function usePaymentRead<T>(read: (client: { baseUrl: string; getToken: () => string }) => Promise<T>, key: string) {
   const { token } = useSession();
-  const [result, setResult] = useState<{ value?: T; error?: string }>();
+  const [result, setResult] = useState<{ value?: T; error?: string | ApiError }>();
   const [attempt, setAttempt] = useState(0);
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     let active = true;
     setResult(undefined);
     read({ baseUrl: apiBaseUrl, getToken: () => token }).then(
@@ -115,7 +111,7 @@ function usePaymentRead<T>(read: (client: { baseUrl: string; getToken: () => str
     );
     return () => { active = false; };
     // `read` is rebuilt on every render; `key` names what it reads.
-  }, [token, key, attempt]);
+  }, [token, key, attempt, focused]);
   return { result, error: token === null ? 'unauthenticated' : result?.error, retry: token ? () => setAttempt((n) => n + 1) : undefined };
 }
 

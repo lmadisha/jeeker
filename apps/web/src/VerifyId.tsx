@@ -9,10 +9,11 @@ import type { IdDocument } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { PrivateImageUpload } from './PrivateImageUpload';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, c, ErrorText, Screen, Title } from './signin/ui';
+import { Body, Button, c, Screen, Title } from './signin/ui';
 
 const t = en.verifyId;
 
@@ -20,14 +21,14 @@ export function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome
   const [document, setDocument] = useState<IdDocument | null>();
   const [alreadyVerified, setAlreadyVerified] = useState(false);
   const [check, setCheck] = useState(0);
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<ApiError | string>();
 
   useEffect(() => {
     let current = true;
     getIdDocument(client).then(
       ({ idDocument }) => { if (current) setDocument(idDocument); },
       (error: unknown) => {
-        if (current) setLoadError(idDocumentErrorText(error instanceof ApiError ? error.code : '', false));
+        if (current) setLoadError(error instanceof ApiError ? error : idDocumentErrorText('', false));
       },
     );
     return () => { current = false; };
@@ -47,10 +48,9 @@ export function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome
       <div role="status" style={{ background: c('surface'), borderRadius: radius.lg, padding: space[4] }}>
         {status && <Body>{t[status]}</Body>}
         {status === 'rejected' && document?.rejectionReason && <Body>{document.rejectionReason}</Body>}
-        {!status && !loadError && <Body>{t.loading}</Body>}
+        {!status && !loadError && <LoadingState label={t.loading} />}
       </div>
-      <ErrorText>{loadError}</ErrorText>
-      {loadError && <Button label={t.retry} onClick={refresh} />}
+      {loadError && <RequestState error={loadError} retry={refresh} fallback={idDocumentErrorText('', false)} />}
       {!loadError && status === 'pending' && <Button label={t.refresh} onClick={refresh} />}
       {canUpload && (
         <PrivateImageUpload

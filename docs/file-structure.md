@@ -38,6 +38,7 @@ apps/mobile/
 ├── app.config.ts                Expo configuration and native splash
 ├── app.config.test.ts           Checks native splash assets and theme configuration
 ├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
+├── PrerequisiteRecovery.test.tsx Checks category, certificate and ID recovery on mobile focus
 ├── PushDevices.test.tsx          Checks prompting, foreground refresh and sign-out removal
 ├── package.json
 ├── app/                         Routes. One file is one screen
@@ -198,6 +199,7 @@ apps/web/
 │   ├── PaymentWaiting.tsx      C-07 status and retry
 │   ├── BrowseJobs.test.tsx      Checks list states and filter controls
 │   ├── BrowseJobDetail.test.tsx Checks public detail and application entry
+│   ├── MyJobs.test.tsx          Checks job detail recovery after a failed read
 │   ├── MyApplications.test.tsx Checks withdrawal, retry, states and row destinations
 │   ├── ApplyToJob.test.tsx      Checks application preview and feedback
 │   ├── Shortlist.tsx            Shared applicant screen in shortlist mode
@@ -405,6 +407,8 @@ payment alert in a browser component test. `.github/workflows/payment-reconcilia
 invokes the daily task once configured.
 
 ## apps/admin
+
+The screen-state components live in `apps/mobile/src/components/ScreenState.tsx`, `apps/web/src/components/ScreenState.tsx` and `apps/admin/src/ScreenState.tsx`. The web jsdom tests are in `apps/web/src/components/ScreenState.test.tsx`. The API client shares request-state classification and the reachability signal in `packages/api-client/src/request-state.ts`.
 
 ```
 apps/admin/

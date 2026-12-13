@@ -30,7 +30,7 @@ test('a moderator reviews an image and retries the confirmed rejection with the 
   try {
     await act(async () => root.render(<AdminApp />));
     await click('Review ID documents and certificates');
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('You are offline');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     expect(container.textContent).toContain('Ari');
     await click('Review Ari');

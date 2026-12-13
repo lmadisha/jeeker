@@ -97,9 +97,7 @@ test('handles offline and retries to the saved state, offering Replace', async (
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(ok({ exists: true, updatedAt: '2026-12-12T10:00:00.000Z' }));
     await show(fetch);
-    expect(container.querySelector('[role=alert]')?.textContent).toContain(
-      errorText('network_error'),
-    );
+    expect(container.textContent).toContain(en.screenState.offline);
     await act(async () => button(container, t.retry).click());
     expect(container.textContent).toContain(t.saved);
     expect(container.querySelector('form')).toBeNull();

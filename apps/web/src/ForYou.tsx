@@ -7,14 +7,15 @@ import type { RecommendedJob } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { OpenJobList } from './OpenJobList';
 import { useSession } from './session';
-import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+import { c, ErrorText, Screen, text, Title } from './signin/ui';
 
 type State =
   | { kind: 'loading' | 'signedOut' }
-  | { kind: 'error'; code: string }
+  | { kind: 'error'; code: string; failure?: ApiError }
   | { kind: 'ready'; jobs: RecommendedJob[] };
 
 const t = en.forYou;
@@ -30,20 +31,14 @@ export function ForYouView({ state, onRetry }: { state: State; onRetry(): void }
   return (
     <Screen>
       <Title>{t.title}</Title>
-      {state.kind === 'loading' && <div role="status"><Body>{en.browseJobs.loading}</Body></div>}
+      {state.kind === 'loading' && <LoadingState label={en.browseJobs.loading} />}
       {state.kind === 'signedOut' && <ErrorText>{errorText('unauthenticated')}</ErrorText>}
-      {state.kind === 'error' && (
-        <>
-          <ErrorText>{errorText(state.code)}</ErrorText>
-          <Button quiet label={en.postJob.retry} onClick={onRetry} />
-        </>
-      )}
+      {state.kind === 'error' && <RequestState error={state.failure ?? state.code} retry={onRetry} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
       {state.kind === 'ready' && (state.jobs.length ? <OpenJobList jobs={state.jobs} /> : (
-        <>
-          <div role="status"><Body>{t.empty}</Body></div>
+        <EmptyState message={t.empty} action={<>
           <Link href="/offerings/add" className="jk-btn" style={actionStyle}>{t.addCategory}</Link>
           <Link href="/browse" className="jk-btn" style={actionStyle}>{en.browseJobs.title}</Link>
-        </>
+        </>} />
       ))}
       <Link href="/" className="jk-btn" style={actionStyle}>{en.myJobs.home}</Link>
     </Screen>
@@ -65,7 +60,7 @@ function Recommendations({ token }: { token: string | null | undefined }) {
     getRecommendedJobs({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (jobs) => { if (active) setState({ kind: 'ready', jobs }); },
       (error: unknown) => {
-        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown' });
+        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', failure: error instanceof ApiError ? error : undefined });
       },
     );
     return () => { active = false; };

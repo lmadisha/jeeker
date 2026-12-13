@@ -1,20 +1,20 @@
 import { getBooking, pollBooking, watchPaymentWindow, type PaymentWaitSnapshot } from '@jeeker/api-client';
-import { radius, size, space } from '@jeeker/design-tokens';
+import { space } from '@jeeker/design-tokens';
 import { bookingPaymentTime, en, errorText } from '@jeeker/i18n';
 import { paymentWaitState, paymentWindowClosed } from '@jeeker/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { LoadingState, OfflineState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, Screen, Title } from './signin/ui';
 
 const t = en.paymentWaiting;
 
 function PaymentStatus({ id, token }: { id: string; token: string | null | undefined }) {
   const router = useRouter();
-  const { colours } = useTheme();
   const [snapshot, setSnapshot] = useState<PaymentWaitSnapshot>({});
   const [attempt, setAttempt] = useState(0);
   const { booking, offline, timedOut, error } = snapshot;
@@ -35,13 +35,14 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
     if (closedLocally) setAttempt((previous) => previous + 1);
   }, [closedLocally]);
 
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     return pollBooking(
       () => getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id),
       (next) => setSnapshot((previous) => ({ ...next, booking: next.booking ?? previous.booking })),
     );
-  }, [token, id, attempt]);
+  }, [token, id, attempt, focused]);
 
   function retry() {
     setSnapshot({ booking });
@@ -56,28 +57,23 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
       </>
     );
   }
-  if (error?.code === 'not_found' || error?.code === 'permission_denied') {
-    const missing = error.code === 'not_found';
+  if (error?.status === 403 || error?.code === 'id_not_verified') {
+    return <RequestState error={error} prerequisite={{ href: '/bookings', label: en.screenState.viewBookings }} />;
+  }
+  if (error?.code === 'not_found') {
     return (
       <>
-        <Body>{missing ? t.missing : t.notAllowed}</Body>
+        <Body>{t.missing}</Body>
         <Button
-          label={missing ? t.backToJobs : t.account}
-          onPress={() => router.navigate(missing ? '/jobs' : '/basic-details')}
+          label={t.backToJobs}
+          onPress={() => router.navigate('/jobs')}
         />
       </>
     );
   }
   return (
     <>
-      {offline && (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{ padding: space[3], backgroundColor: colours.surface, borderRadius: radius.md }}
-        >
-          <Body>{t.offline}</Body>
-        </View>
-      )}
+      {offline && <OfflineState message={t.offline} />}
       <View accessibilityLiveRegion="polite">
         {paymentClosed ? (
           <>
@@ -85,21 +81,10 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
             <Body>{errorText('payment_window_closed')}</Body>
           </>
         ) : (status || timedOut) && <Body>{t[status ?? 'timed_out']}</Body>}
-        {!status && !timedOut && !offline && !error && (
-          <View
-            accessible
-            accessibilityLabel={t.loading}
-            accessibilityState={{ busy: true }}
-            style={{
-              height: size.controlMd,
-              borderRadius: radius.md,
-              backgroundColor: colours.surface,
-            }}
-          />
-        )}
+        {!status && !timedOut && !offline && !error && <LoadingState label={t.loading} rows={1} />}
       </View>
       {paymentDeadline && !paymentClosed && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
-      {error && <ErrorText>{error.message || errorText(error.code)}</ErrorText>}
+      {error && <RequestState error={error} />}
       {(error || timedOut || paymentClosed) && <Button label={error && !timedOut && !paymentClosed ? t.retry : t.checkAgain} onPress={retry} />}
       {booking && (status === 'closed' || status === 'confirmed') && (
         <Button

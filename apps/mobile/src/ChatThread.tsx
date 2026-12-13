@@ -6,6 +6,7 @@ import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
@@ -54,7 +55,7 @@ function Thread({ applicationId, token }: { applicationId: string; token: string
         </Link>
         <Title>{t.conversation}</Title>
         {otherId && <ReportLink targetType="user" targetId={otherId} />}
-        {!messages && !error && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
+        {!messages && !error && <LoadingState label={t.loading} />}
         {error && <>
           {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>}
           {token && error !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onPress={() => setAttempt((n) => n + 1)} />}

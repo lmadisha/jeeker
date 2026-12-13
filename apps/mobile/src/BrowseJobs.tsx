@@ -3,14 +3,17 @@ import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
   OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { OpenJobRow } from './OpenJobRow';
 import { useSession } from './session';
+import { Linking } from 'react-native';
+
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.browseJobs;
@@ -18,7 +21,7 @@ const t = en.browseJobs;
 type State =
   | { kind: 'locating' | 'locationError' | 'signedOut' }
   | { kind: 'loading'; page?: OpenJobsPage }
-  | { kind: 'error'; code: string; page?: OpenJobsPage }
+  | { kind: 'error'; code: string; failure?: ApiError; page?: OpenJobsPage }
   | { kind: 'ready'; page: OpenJobsPage };
 
 interface FilterProps {
@@ -79,7 +82,7 @@ function BrowseFilters({ draft, categories, onChange, onApply, onClear, onRetryC
       <FilterChoices label={t.category} value={draft.category} onChange={(category) => onChange({ ...draft, category })}
         choices={[{ value: '', label: t.allCategories },
           ...(Array.isArray(categories) ? categories.map(({ id, name }) => ({ value: id, label: name })) : [])]} />
-      {categories === 'loading' && <View accessibilityLiveRegion="polite"><Body>{en.postJob.categoriesLoading}</Body></View>}
+      {categories === 'loading' && <LoadingState label={en.postJob.categoriesLoading} rows={1} />}
       {categories === 'error' && <>
         <ErrorText>{en.postJob.loadFailed}</ErrorText>
         <Button quiet label={en.postJob.retry} onPress={onRetryCategories} />
@@ -126,12 +129,11 @@ function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, onHo
         </Pressable>}
         {readyForSearch && filterPanel && <BrowseFilters {...filterPanel} />}
         {(state.kind === 'locating' || loading) && (
-          <View accessibilityLiveRegion="polite"><Body>{loading ? t.loading : t.locating}</Body></View>
+          <LoadingState label={loading ? t.loading : t.locating} />
         )}
         {state.kind === 'signedOut' && <ErrorText>{errorText('unauthenticated')}</ErrorText>}
-        {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
-        {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
-        {(state.kind === 'locationError' || state.kind === 'error') && <Button quiet label={en.postJob.retry} onPress={onRetry} />}
+        {state.kind === 'locationError' && <NotAllowedState message={t.locationError} action={<Button quiet label={en.screenState.openSettings} onPress={() => void Linking.openSettings()} />} retry={onRetry} />}
+        {state.kind === 'error' && <RequestState error={state.failure ?? state.code} retry={onRetry} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
         {state.kind === 'ready' && !state.page.jobs.length && (
           <View accessibilityLiveRegion="polite"><Body>{t.empty}</Body></View>
         )}
@@ -188,8 +190,9 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
     return () => { active = false; };
   }, [token, locationAttempt]);
 
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token || !location) return;
+    if (!token || !location || !focused) return;
     let active = true;
     const { previous, q, filters } = request;
     browseOpenJobs({ baseUrl: apiBaseUrl, getToken: () => token }, {
@@ -203,11 +206,11 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
         } });
       },
       (error: unknown) => {
-        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', page: previous });
+        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', page: previous, failure: error instanceof ApiError ? error : undefined });
       },
     );
     return () => { active = false; };
-  }, [token, location, request]);
+  }, [token, location, request, focused]);
 
   const load = (next: FeedRequest) => {
     setState({ kind: 'loading', page: next.previous });

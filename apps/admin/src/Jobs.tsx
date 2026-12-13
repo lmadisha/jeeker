@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
 import { ApiError, decideJob, listJobsInReview, newIdempotencyKey } from '../../../packages/api-client/src';
 import { formatMoney, JOB_REVIEW_REASON_MAX_LENGTH, type JobReviewItem } from '../../../packages/shared/src';
 
@@ -24,7 +25,7 @@ export function Jobs({ options, onBack, onExit }: {
   options: Options; onBack: () => void; onExit: (message?: string) => void;
 }) {
   const [items, setItems] = useState<JobReviewItem[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<JobReviewItem>();
 
@@ -33,7 +34,10 @@ export function Jobs({ options, onBack, onExit }: {
     void listJobsInReview(options).then((result) => {
       if (active) setItems(result.jobs);
     }).catch((failure: unknown) => {
-      if (active) setError(failureText(failure, onExit, j.error));
+      if (active) {
+        setError(failure instanceof ApiError ? failure : { message: j.error });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
     });
     return () => { active = false; };
   }, [options, retry, onExit]);
@@ -53,7 +57,7 @@ export function Jobs({ options, onBack, onExit }: {
       <h1 id="jobs-title">{j.title}</h1>
       <button type="button" onClick={onBack}>{j.back}</button>
       {items ? (
-        items.length === 0 ? <p role="status">{j.empty}</p> : (
+        items.length === 0 ? <EmptyState message={j.empty} /> : (
           <ul className="console-list">
             {items.map((item) => (
               <li className="console-panel console-row" key={item.id}>
@@ -69,15 +73,8 @@ export function Jobs({ options, onBack, onExit }: {
             ))}
           </ul>
         )
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button className="console-primary" type="button" onClick={() => {
-            setError(undefined);
-            setRetry(retry + 1);
-          }}>{t.retry}</button>
-        </div>
-      ) : <p role="status">{j.loading}</p>}
+      ) : <RequestState error={error} loading={j.loading} onExit={onBack} exitLabel={j.back}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }
@@ -131,7 +128,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
           {item.area && <li>{j.area.replace('{area}', () => item.area!)}</li>}
         </ul>
       </div>
-      {closed ? (
+      {closed === 'forbidden' ? <NotAllowedState message={error ?? j.ownRecord} onExit={leave} exitLabel={j.backToList} /> : closed ? (
         <div className="console-panel">
           <p role="alert">{error}</p>
           <button className="console-primary" type="button" onClick={leave}>{j.backToList}</button>
@@ -154,7 +151,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
             </label>
           )}
           {error && <p role="alert">{error}</p>}
-          {busy && <p role="status">{j.deciding}</p>}
+          {busy && <LoadingState label={j.deciding} />}
           <div className="console-actions">
             <button className="console-primary" disabled={busy} type="button" onClick={() => void submit()}>
               {error ? t.retry : mode === 'release' ? j.confirmRelease : j.confirmRemove}

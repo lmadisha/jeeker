@@ -6,6 +6,7 @@ import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, detectCountry, formatNational, 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
+import { LoadingState } from '../components/ScreenState';
 import { Select } from '../components/Select';
 import { apiBaseUrl } from '../config';
 import { useSession } from '../session';
@@ -81,6 +82,7 @@ export default function Phone() {
         />
         <Body>{t.phoneHint}</Body>
         <ErrorText>{error}</ErrorText>
+        {busy && <LoadingState label={t.sending} rows={1} />}
         <Button submit label={busy ? t.sending : t.sendPin} disabled={busy} />
       </form>
     </Screen>

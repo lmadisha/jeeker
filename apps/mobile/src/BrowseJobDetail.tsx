@@ -6,6 +6,7 @@ import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { JobRequirements } from './JobRequirements';
@@ -17,7 +18,7 @@ const t = en.browseJobs;
 
 type State =
   | { kind: 'locating' | 'loading' | 'locationError' | 'notFound' }
-  | { kind: 'error'; code: string }
+  | { kind: 'error'; code: string; failure?: ApiError }
   | { kind: 'ready'; job: OpenJobDetail };
 
 function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () => void }) {
@@ -56,11 +57,11 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
           )}
         </>}
         {(state.kind === 'locating' || state.kind === 'loading') && (
-          <View accessibilityLiveRegion="polite"><Body>{state.kind === 'locating' ? t.locating : t.loadingDetail}</Body></View>
+          <LoadingState label={state.kind === 'locating' ? t.locating : t.loadingDetail} />
         )}
         {state.kind === 'notFound' && <View accessibilityLiveRegion="polite"><Body>{t.notOpen}</Body></View>}
         {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
-        {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
+        {state.kind === 'error' && <RequestState error={state.failure ?? state.code} />}
         {onRetry && (state.kind === 'locationError' || state.kind === 'error') && (
           <Button label={en.postJob.retry} onPress={onRetry} />
         )}
@@ -96,7 +97,7 @@ function JobDetails({ id, token }: { id: string; token: string | null | undefine
         (error: unknown) => {
           if (!active) return;
           const code = error instanceof ApiError ? error.code : 'unknown';
-          setState(code === 'not_found' ? { kind: 'notFound' } : { kind: 'error', code });
+          setState(code === 'not_found' ? { kind: 'notFound' } : { kind: 'error', code, failure: error instanceof ApiError ? error : undefined });
         },
       );
     });

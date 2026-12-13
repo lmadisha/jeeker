@@ -18,6 +18,7 @@ vi.mock('@jeeker/api-client', async (load) => ({
 }));
 vi.mock('expo-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
+  useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: 'charge-id' }),
 }));
 vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session' }) }));
@@ -59,7 +60,7 @@ async function mount(node: ReactNode) {
 test('shows loading, empty, offline and error states', async () => {
   expect((await mount(<PaymentsView />)).textContent).toContain('Loading payments');
   expect((await mount(<PaymentsView payments={[]} />)).textContent).toContain('No payments yet');
-  expect((await mount(<PaymentsView error="network_error" onRetry={() => {}} />)).textContent).toContain('You are offline');
+  expect((await mount(<PaymentsView error="network_error" onRetry={() => {}} />)).textContent).toContain('Could not connect. Check your connection and try again.');
   expect((await mount(<PaymentsView error="unknown" onRetry={() => {}} />)).textContent).toContain('Could not load your payments');
   expect((await mount(<ReceiptView error="not_found" />)).textContent).toContain('could not be found');
 });

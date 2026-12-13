@@ -21,7 +21,7 @@ test('shows loading, empty, offline and error states', () => {
   const render = (props: Parameters<typeof NotificationsView>[0]) => renderToStaticMarkup(<NotificationsView {...props} />);
   expect(render({})).toContain('Loading notifications');
   expect(render({ items: [] })).toContain('No notifications yet');
-  expect(render({ error: 'network_error', onRetry: () => {} })).toContain('You are offline');
+  expect(render({ error: 'network_error', onRetry: () => {} })).toContain('Could not connect. Check your connection and try again.');
   expect(render({ error: 'unknown', onRetry: () => {} })).toContain('Could not load notifications');
 });
 

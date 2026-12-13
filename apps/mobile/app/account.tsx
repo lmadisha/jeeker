@@ -4,6 +4,7 @@ import { PUSH_TEST_COOLDOWN_SECONDS } from '@jeeker/shared';
 import { Redirect, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 
+import { LoadingState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useSession } from '../src/session';
 import { Body, Button, ErrorText, Screen, Title } from '../src/signin/ui';
@@ -17,7 +18,7 @@ export default function Account() {
   const pending = useRef(false);
   const key = useRef<string | undefined>(undefined);
 
-  if (token === undefined) return <Screen><Body>{en.push.loading}</Body></Screen>;
+  if (token === undefined) return <Screen><LoadingState label={en.push.loading} /></Screen>;
   if (!token) return <Redirect href="/" />;
   const session = token;
 

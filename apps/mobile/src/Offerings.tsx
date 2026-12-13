@@ -7,7 +7,7 @@ import {
   type ClientOptions,
 } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { en } from '@jeeker/i18n';
 import {
   centsToRands,
   formatMoney,
@@ -19,10 +19,11 @@ import {
   type OfferingDraft,
   type OfferingWithMedia,
 } from '@jeeker/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { NumberField } from './components/NumberField';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
@@ -35,15 +36,15 @@ const t = en.offerings;
 const rateText = (offering: Offering) =>
   offering.rate_cents === null ? t.rateNotSet : formatMoney(offering.rate_cents, offering.currency);
 
-function problemFor(error: unknown): { message: string; field?: string } {
+function problemFor(error: unknown): { message: string; field?: string; error?: ApiError } {
   if (!(error instanceof ApiError) || error.code === 'network_error') return { message: t.offline };
   if (error.status === 422) {
     const field = String(error.details?.field ?? '');
     return { message: (t.invalidFields as Record<string, string>)[field] ?? t.invalid, field };
   }
-  if (error.status === 403) return { message: t.notAllowed };
+  if (error.status === 403) return { message: t.notAllowed, error };
   if (error.status === 404) return { message: t.notFound };
-  return { message: t.failed };
+  return { message: error.message };
 }
 
 function draftOf(offering?: Offering): OfferingDraft {
@@ -137,7 +138,7 @@ export function OfferingForm({
   const [draft, setDraft] = useState(() => draftOf(existing));
   const [locating, setLocating] = useState<'idle' | 'busy' | 'denied'>('idle');
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<{ message: string; field?: string }>();
+  const [problem, setProblem] = useState<{ message: string; field?: string; error?: ApiError }>();
   const key = useRef(newIdempotencyKey());
 
   const edit = (patch: Partial<OfferingDraft>) => {
@@ -244,7 +245,8 @@ export function OfferingForm({
           />
         </View>
         {existing && <OfferingMediaEditor client={client} categoryId={categoryId} initial={existing.media} />}
-        {problem && !problem.field && <ErrorText>{problem.message}</ErrorText>}
+        {problem && !problem.field && (problem.error ? <RequestState error={problem.error} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} /> : <ErrorText>{problem.message}</ErrorText>)}
+        {saving && <LoadingState label={t.saving} rows={1} />}
         <Button
           disabled={!input || saving}
           onPress={() => void submit()}
@@ -334,10 +336,11 @@ function Loaded({
   children(data: Data, client: ClientOptions): ReactNode;
 }) {
   const { token } = useSession();
-  const [result, setResult] = useState<Data | string>();
+  const [result, setResult] = useState<Data | string | ApiError>();
   const [attempt, setAttempt] = useState(0);
+  const focused = useIsFocused();
   useEffect(() => {
-    if (!token) return;
+    if (!token || !focused) return;
     let active = true;
     const client = { baseUrl: apiBaseUrl, getToken: () => token };
     Promise.all([listMyOfferings(client), listCategories(client)]).then(
@@ -345,31 +348,23 @@ function Loaded({
         if (active) setResult({ offerings, categories });
       },
       (error: unknown) => {
-        if (active) setResult(error instanceof ApiError ? error.code : 'unknown');
+        if (active) setResult(error instanceof ApiError ? error : 'unknown');
       },
     );
     return () => {
       active = false;
     };
-  }, [token, attempt]);
+  }, [token, attempt, focused]);
 
-  if (typeof result === 'object' && token)
+  if (typeof result === 'object' && !(result instanceof ApiError) && token)
     return <>{children(result, { baseUrl: apiBaseUrl, getToken: () => token })}</>;
   const error =
-    token === null ? 'unauthenticated' : typeof result === 'string' ? result : undefined;
+    token === null ? 'unauthenticated' : typeof result === 'string' || result instanceof ApiError ? result : undefined;
   return (
     <Screen>
       <Title>{title}</Title>
-      {error ? <ErrorText>{errorText(error)}</ErrorText> : <Body>{t.loading}</Body>}
-      {error && token && (
-        <Button
-          label={t.retry}
-          onPress={() => {
-            setResult(undefined);
-            setAttempt(attempt + 1);
-          }}
-        />
-      )}
+      <RequestState error={error} loading={!error} label={t.loading} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }}
+        retry={token ? () => { setResult(undefined); setAttempt((n) => n + 1); } : undefined} />
       <Button quiet label={t.home} onPress={onBack} />
     </Screen>
   );

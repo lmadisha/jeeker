@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
 import {
   ApiError, getAdminDispute, listAdminDisputes, newIdempotencyKey, resolveAdminDispute,
 } from '../../../packages/api-client/src';
@@ -25,15 +26,6 @@ function failureText(failure: unknown, onExit: Exit, fallback: string) {
   return fallback;
 }
 
-function LoadState({ error, loading, retry }: { error?: string; loading: string; retry: () => void }) {
-  return error ? (
-    <div className="console-panel">
-      <p role="alert">{error}</p>
-      <button className="console-primary" type="button" onClick={retry}>{t.retry}</button>
-    </div>
-  ) : <p role="status">{loading}</p>;
-}
-
 function dateText(value: string) {
   return new Date(value).toLocaleString();
 }
@@ -41,7 +33,7 @@ function dateText(value: string) {
 export function Disputes({ options, onBack, onExit }: { options: Options; onBack: () => void; onExit: Exit }) {
   const [disputes, setDisputes] = useState<AdminDisputeItem[]>();
   const [selected, setSelected] = useState<string>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const [saved, setSaved] = useState(false);
 
@@ -50,7 +42,10 @@ export function Disputes({ options, onBack, onExit }: { options: Options; onBack
     void listAdminDisputes(options).then(({ disputes }) => {
       if (active) setDisputes(disputes);
     }).catch((failure: unknown) => {
-      if (active) setError(failureText(failure, onExit, d.queueError));
+      if (active) {
+        setError(failure instanceof ApiError ? failure : { message: d.queueError });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
     });
     return () => { active = false; };
   }, [options, onExit, retry]);
@@ -69,7 +64,7 @@ export function Disputes({ options, onBack, onExit }: { options: Options; onBack
       <button type="button" onClick={onBack}>{d.back}</button>
       {saved && <p role="status">{d.saved}</p>}
       {disputes ? (
-        disputes.length === 0 ? <p role="status">{d.empty}</p> : (
+        disputes.length === 0 ? <EmptyState message={d.empty} /> : (
           <ul className="console-list">
             {disputes.map(({ id, title, createdAt }) => (
               <li className="console-panel console-row" key={id}>
@@ -82,7 +77,7 @@ export function Disputes({ options, onBack, onExit }: { options: Options; onBack
             ))}
           </ul>
         )
-      ) : <LoadState error={error} loading={d.loading} retry={() => { setError(undefined); setRetry(retry + 1); }} />}
+      ) : <RequestState error={error} onExit={onBack} exitLabel={d.back} loading={d.loading} retry={() => { setError(undefined); setRetry(retry + 1); }} />}
     </section>
   );
 }
@@ -91,7 +86,7 @@ function DisputeDetail({ id, options, onBack, onClosed, onExit }: {
   id: string; options: Options; onBack: () => void; onClosed: (saved: boolean) => void; onExit: Exit;
 }) {
   const [dispute, setDispute] = useState<AdminDisputeDetail>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -99,7 +94,10 @@ function DisputeDetail({ id, options, onBack, onClosed, onExit }: {
     void getAdminDispute(options, id).then(({ dispute }) => {
       if (active) setDispute(dispute);
     }).catch((failure: unknown) => {
-      if (active) setError(failureText(failure, onExit, d.detailError));
+      if (active) {
+        setError(failure instanceof ApiError ? failure : { message: d.detailError });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
     });
     return () => { active = false; };
   }, [options, id, onExit, retry]);
@@ -117,7 +115,7 @@ function DisputeDetail({ id, options, onBack, onClosed, onExit }: {
             <Amounts amounts={dispute.resolution} currency={dispute.booking.currency} />
           </section>
         ) : <DecisionForm dispute={dispute} options={options} onExit={onExit} onClosed={onClosed} />}
-      </> : <LoadState error={error} loading={d.loadingDetail} retry={() => { setError(undefined); setRetry(retry + 1); }} />}
+      </> : <RequestState error={error} onExit={onBack} exitLabel={d.back} loading={d.loadingDetail} retry={() => { setError(undefined); setRetry(retry + 1); }} />}
     </section>
   );
 }
@@ -240,16 +238,18 @@ function DecisionForm({ dispute, options, onClosed, onExit }: {
     }
   }
 
+  if (closed === 'forbidden') return <NotAllowedState message={error ?? d.forbidden}
+    onExit={() => onClosed(false)} exitLabel={d.backToList} />;
   if (closed) return <section className="console-panel">
     <p role="alert">{error}</p>
-    {closed === 'resolved' && <button type="button" onClick={() => onClosed(false)}>{d.backToList}</button>}
+    <button type="button" onClick={() => onClosed(false)}>{d.backToList}</button>
   </section>;
   if (confirm) return (
     <section className="console-panel console-dispute" aria-labelledby="dispute-confirm-title">
       <h2 id="dispute-confirm-title">{d.confirmTitle.replace('{decision}', d.decisions[confirm.input.decision])}</h2>
       <Amounts amounts={confirm.amounts} currency={booking.currency} />
       {error && <p role="alert">{error}</p>}
-      {busy && <p role="status">{d.saving}</p>}
+      {busy && <LoadingState label={d.saving} />}
       <div className="console-actions">
         <button className="console-primary" type="button" disabled={busy} onClick={() => void submit()}>{error ? t.retry : d.confirm}</button>
         <button type="button" disabled={busy} onClick={() => { setError(undefined); setConfirm(undefined); }}>{d.edit}</button>

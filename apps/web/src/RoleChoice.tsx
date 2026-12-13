@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingState } from './components/ScreenState';
 import { newIdempotencyKey, setRoles, ApiError, type ClientOptions } from '@jeeker/api-client';
 import { dark, fontFamily, light, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
@@ -74,6 +75,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
       <p role="alert" style={{ ...type.body, color: pair('error'), minHeight: type.body.lineHeight }}>
         {message}
       </p>
+      {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
       <button
         type="button"
         disabled={disabled}

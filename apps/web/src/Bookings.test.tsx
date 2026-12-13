@@ -128,7 +128,7 @@ test('S-11 shows offline feedback and retries the read', async () => {
     .mockRejectedValueOnce(new ApiError(0, 'network_error', 'Offline'))
     .mockResolvedValue(booking);
   await render(<BookingDetailPage />, async (container) => {
-    expect(container.textContent).toContain('You look offline');
+    expect(container.textContent).toContain('Could not connect. Check your connection and try again.');
     expect(container.querySelector('a[href="/bookings"]')?.textContent).toBe('My bookings');
     await choose(container, 'Try again');
     expect(container.textContent).toContain('Set up chairs');
@@ -432,7 +432,7 @@ test('S-12 explains the amounts from the worker’s perspective', async () => {
 });
 
 test.each([
-  [0, 'network_error', 'offline', true],
+  [0, 'network_error', 'Could not connect. Check your connection and try again.', true],
   [500, 'internal_error', 'Could not load the cancellation quote', true],
   [404, 'not_found', 'This booking is unavailable', false],
   [409, 'not_cancellable', 'This booking can no longer be cancelled', false],
@@ -575,7 +575,7 @@ test('S-14 picks a rating and retries offline without losing the selection or ke
     expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
     await act(async () => group.querySelector<HTMLInputElement>('input[value="5"]')!.click());
     await choose(container, 'Submit review');
-    expect(container.textContent).toContain(en.errors.network_error);
+    expect(container.textContent).toContain(en.screenState.offline);
     await choose(container, 'Submit review');
     expect(vi.mocked(submitBookingReview).mock.calls[0]?.slice(1)).toEqual(vi.mocked(submitBookingReview).mock.calls[1]?.slice(1));
     expect(container.textContent).toContain('Thanks. Your review appears when Lebo reviews you');

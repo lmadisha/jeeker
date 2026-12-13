@@ -34,7 +34,7 @@ test('shows the two totals and a row per booking with status and amounts', () =>
 test('shows loading, empty, offline and error states', () => {
   expect(render({})).toContain('Loading your earnings');
   expect(render({ earnings: { ...earnings, paid_cents: 0, held_cents: 0, bookings: [] } })).toContain('No earnings yet');
-  expect(render({ error: 'network_error', onRetry: () => {} })).toContain('You are offline');
+  expect(render({ error: 'network_error', onRetry: () => {} })).toContain('Could not connect. Check your connection and try again.');
   expect(render({ error: 'unknown', onRetry: () => {} })).toContain('Could not load your earnings');
 });
 
@@ -47,6 +47,6 @@ test('loads the earnings for the signed-in worker', async () => {
   expect(container.textContent).toContain('R2,500.00');
   vi.mocked(getEarnings).mockRejectedValueOnce(new ApiError(0, 'network_error', 'offline'));
   await act(async () => root.render(<Earnings key="again" />));
-  expect(container.textContent).toContain('You are offline');
+  expect(container.textContent).toContain('Could not connect. Check your connection and try again.');
   act(() => root.unmount());
 });

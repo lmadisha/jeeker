@@ -1,12 +1,13 @@
 import { ApiError, newIdempotencyKey, submitBookingReview } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
-import { en, errorText, reviewPending, reviewStars } from '@jeeker/i18n';
+import { en, reviewPending, reviewStars } from '@jeeker/i18n';
 import { bookingReviewState, formatJobStart, REVIEW_COMMENT_MAX_CHARS, type Booking } from '@jeeker/shared';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
-import { Body, Button, ErrorText, Field, Title, useTheme } from './signin/ui';
+import { Body, Button, Field, Title, useTheme } from './signin/ui';
 
 const t = en.bookingReview;
 
@@ -20,7 +21,7 @@ export function BookingReview({ booking, token, onChange, onRefresh }: {
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const sendingRef = useRef(false);
   const request = useRef<{ stars: number; comment: string; key: string }>(null);
   const state = bookingReviewState(booking, Date.now());
@@ -43,7 +44,7 @@ export function BookingReview({ booking, token, onChange, onRefresh }: {
       if (review.visible) onRefresh();
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : 'unknown';
-      setError(code);
+      setError(failure instanceof ApiError ? failure : code);
       if (code === 'already_reviewed' || code === 'not_reviewable') onRefresh();
     } finally {
       sendingRef.current = false;
@@ -54,8 +55,8 @@ export function BookingReview({ booking, token, onChange, onRefresh }: {
   return (
     <>
       <Title>{t.title}</Title>
-      {state === 'unavailable' && <Body>{t.unavailable}</Body>}
-      {state === 'closed' && <Body>{mine ? t.closedPrivate : t.closed}</Body>}
+      {state === 'unavailable' && <NotAllowedState message={t.unavailable} retry={onRefresh} />}
+      {state === 'closed' && <NotAllowedState message={mine ? t.closedPrivate : t.closed} href="/bookings" label={en.screenState.viewBookings} />}
       {state === 'pending' && window_ends_at && (
         <Body live>{reviewPending(booking.other_party.first_name, formatJobStart(window_ends_at))}</Body>
       )}
@@ -69,7 +70,8 @@ export function BookingReview({ booking, token, onChange, onRefresh }: {
           </View>
         ),
       )}
-      {error && <ErrorText>{errorText(error)}</ErrorText>}
+      {error && <RequestState error={error} retry={state === 'open' ? () => void submit() : onRefresh} />}
+      {sending && <LoadingState label={t.submitting} rows={1} />}
       {state === 'open' && (
         <>
           <Body secondary={false}>{t.rating}</Body>

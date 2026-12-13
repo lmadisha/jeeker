@@ -2,14 +2,15 @@ import { ApiError, getMyCertificates, uploadCertificate, type ClientOptions } fr
 import { fontFamily, radius, space, type } from '@jeeker/design-tokens';
 import { certificateErrorText, en } from '@jeeker/i18n';
 import type { CertificateRequirement } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { PrivateImageUpload } from './PrivateImageUpload';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.certificates;
 const actions = en.verifyId;
@@ -17,11 +18,13 @@ const actions = en.verifyId;
 function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: () => void }) {
   const { colours } = useTheme();
   const [requirements, setRequirements] = useState<CertificateRequirement[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const [loading, setLoading] = useState(true);
   const [check, setCheck] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    setLoading(true);
+    setError(undefined);
     let current = true;
     getMyCertificates(client).then(
       (result) => {
@@ -39,23 +42,21 @@ function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: 
         });
       },
       (failure: unknown) => {
-        if (current) setError(certificateErrorText(failure instanceof ApiError ? failure.code : '', false));
+        if (current) setError(failure instanceof ApiError ? failure : certificateErrorText('', false));
       },
     ).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [client, check]);
+  }, [client, check]));
 
   function refresh() {
-    setLoading(true);
-    setError(undefined);
     setCheck((value) => value + 1);
   }
 
   return (
     <Screen scroll>
       <Title>{t.title}</Title>
-      {loading && <Body live>{t.loading}</Body>}
-      <ErrorText>{error}</ErrorText>
+      {loading && <LoadingState label={t.loading} />}
+      {error && <RequestState error={error} fallback={certificateErrorText('', false)} retry={refresh} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
       {error && <Button label={actions.retry} onPress={refresh} />}
       {!loading && !error && requirements?.length === 0 && <Body>{t.empty}</Body>}
       {requirements?.map((requirement) => {

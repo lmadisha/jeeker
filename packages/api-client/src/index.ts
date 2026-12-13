@@ -1,3 +1,7 @@
+import { beginReachabilityCheck } from './request-state';
+
+export { accountPrerequisite, apiUnreachable, requestState, subscribeToApiReachability, type RequestError } from './request-state';
+
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
@@ -134,6 +138,7 @@ async function call<T>(
   rawBody?: ArrayBuffer,
 ): Promise<T> {
   const send = doFetch ?? (globalThis as unknown as { fetch: FetchLike }).fetch;
+  const reportReachability = beginReachabilityCheck();
   let response;
   try {
     response = await send(`${baseUrl}${path}`, {
@@ -144,8 +149,10 @@ async function call<T>(
         : body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
+    reportReachability(true);
     throw new ApiError(0, 'network_error', 'Could not reach the server.');
   }
+  reportReachability(false);
   const parsed = (await response.json().catch(() => null)) as T | ErrorBody | null;
   if (!response.ok) {
     const error =

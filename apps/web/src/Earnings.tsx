@@ -7,9 +7,10 @@ import { formatMoney, type EarningsResponse } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+import { Body, c, Screen, text, Title } from './signin/ui';
 
 const t = en.earnings;
 
@@ -24,23 +25,20 @@ function Total({ label, cents, currency }: { label: string; cents: number; curre
 
 export function EarningsView({ earnings, error, onRetry }: {
   earnings?: EarningsResponse;
-  error?: string;
+  error?: string | ApiError;
   onRetry?: () => void;
 }) {
   return (
     <Screen>
       <Title>{t.title}</Title>
-      {!earnings && !error && <div role="status"><Body>{t.loading}</Body></div>}
-      {error && <>
-        <ErrorText>{error === 'network_error' ? t.offline : t.error}</ErrorText>
-        {onRetry && <Button quiet label={t.retry} onClick={onRetry} />}
-      </>}
+      {!earnings && !error && <LoadingState label={t.loading} />}
+      {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
       {earnings && <>
         <div style={{ display: 'flex', gap: space[4] }}>
           <Total label={t.paidTotal} cents={earnings.paid_cents} currency={earnings.currency} />
           <Total label={t.heldTotal} cents={earnings.held_cents} currency={earnings.currency} />
         </div>
-        {earnings.bookings.length === 0 && <><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
+        {earnings.bookings.length === 0 && <EmptyState message={t.empty} action={<><Body>{t.emptyHint}</Body><Link href="/bookings" className="jk-btn" style={{ display: 'inline-grid', alignItems: 'center', minHeight: size.touchMin, color: c('link') }}>{en.screenState.viewBookings}</Link></>} />}
         {earnings.bookings.length > 0 && <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {earnings.bookings.map((row) => (
             <li key={row.booking_id} style={{ borderBottom: `1px solid ${c('border')}` }}>
@@ -74,7 +72,7 @@ export function EarningsView({ earnings, error, onRetry }: {
 export default function Earnings() {
   const { token } = useSession();
   const [earnings, setEarnings] = useState<EarningsResponse>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -83,7 +81,7 @@ export default function Earnings() {
     setError(undefined);
     getEarnings({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (result) => active && setEarnings(result),
-      (e) => active && setError(e instanceof ApiError ? e.code : 'unknown'),
+      (e) => active && setError(e instanceof ApiError ? e : 'unknown'),
     );
     return () => { active = false; };
   }, [token, attempt]);

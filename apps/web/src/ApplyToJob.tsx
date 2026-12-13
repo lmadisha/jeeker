@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { JobRequirements } from './JobRequirements';
@@ -66,9 +67,11 @@ export function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend
             <Body>{t.offeringJobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
             <Body>{offering.rating_avg === null ? t.noReviews : t.offeringRating.replace('{rating}', offering.rating_avg.toFixed(1))}</Body>
           </section>
-        ) : <ErrorText>{errorText('offering_missing')}</ErrorText>}
+        ) : <NotAllowedState message={errorText('offering_missing')} href="/offerings/add" label={en.forYou.addCategory} />}
         <JobRequirements requirements={job.requirements} />
         {unmet && <ErrorText>{errorText('requirement_missing')}</ErrorText>}
+        {ready.sending && <LoadingState label={t.sendingApplication} rows={1} />}
+        {draft === 'loading' && <LoadingState label={t.draftingNote} rows={1} />}
         {offering && !note && !ready.sending && !ready.failed &&
           <Button label={draft === 'loading' ? t.draftingNote : t.draftNote} compact disabled={draft === 'loading'} onClick={onDraft} />}
         <TextArea label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
@@ -80,7 +83,7 @@ export function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend
         <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
           disabled={!offering || unmet || ready.sending || draft === 'loading'} onClick={onSend} />
       </>}
-      {state.kind === 'loading' && <div role="status"><Body>{t.loadingDetail}</Body></div>}
+      {state.kind === 'loading' && <LoadingState label={t.loadingDetail} />}
       {state.kind === 'sent' && <div role="status"><Body>{t.applicationSent}</Body></div>}
       {state.kind === 'notFound' && <div role="status"><Body>{t.notOpen}</Body></div>}
       {(state.kind === 'alreadyApplied' || job?.applied) && <div role="status"><Body>{errorText('already_applied')}</Body></div>}
@@ -88,7 +91,10 @@ export function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend
         ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
       }}>{en.chat.message}</Link>}
       {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
-      {state.kind === 'blocked' && (state.code === 'id_not_verified' ? <NotVerified /> : <ErrorText>{applyErrors[state.code]}</ErrorText>)}
+      {state.kind === 'blocked' && (state.code === 'id_not_verified' ? <NotVerified /> : <RequestState error={state.code === 'permission_denied' ? state.code : { status: 403, code: state.code }}
+        fallback={applyErrors[state.code]} prerequisite={state.code === 'requirement_missing'
+          ? { href: '/certificates', label: en.certificates.title } : state.code === 'offering_missing'
+            ? { href: '/offerings/add', label: en.forYou.addCategory } : { href: '/browse', label: en.screenState.browseJobs }} />)}
       {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
       {onRetry && (state.kind === 'locationError' || state.kind === 'error') && (
         <Button label={en.postJob.retry} onClick={onRetry} />

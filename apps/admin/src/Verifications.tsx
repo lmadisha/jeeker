@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './ScreenState';
 import {
   ApiError, decideVerification, getVerificationImage, listVerifications, newIdempotencyKey,
 } from '../../../packages/api-client/src';
@@ -30,7 +31,7 @@ export function Verifications({ options, onBack, onExit }: {
   options: Options; onBack: () => void; onExit: (message?: string) => void;
 }) {
   const [items, setItems] = useState<VerificationItem[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<VerificationItem>();
 
@@ -39,7 +40,10 @@ export function Verifications({ options, onBack, onExit }: {
     void listVerifications(options).then((result) => {
       if (active) setItems(result.verifications);
     }).catch((failure: unknown) => {
-      if (active) setError(failureText(failure, onExit, v.error));
+      if (active) {
+        setError(failure instanceof ApiError ? failure : { message: v.error });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
     });
     return () => { active = false; };
   }, [options, retry, onExit]);
@@ -59,7 +63,7 @@ export function Verifications({ options, onBack, onExit }: {
       <h1 id="verifications-title">{v.title}</h1>
       <button type="button" onClick={onBack}>{v.back}</button>
       {items ? (
-        items.length === 0 ? <p role="status">{v.empty}</p> : (
+        items.length === 0 ? <EmptyState message={v.empty} /> : (
           <ul className="console-list">
             {items.map((item) => (
               <li className="console-panel console-row" key={item.id}>
@@ -77,15 +81,8 @@ export function Verifications({ options, onBack, onExit }: {
             ))}
           </ul>
         )
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button className="console-primary" type="button" onClick={() => {
-            setError(undefined);
-            setRetry(retry + 1);
-          }}>{t.retry}</button>
-        </div>
-      ) : <p role="status">{v.loading}</p>}
+      ) : <RequestState error={error} loading={v.loading} onExit={onBack} exitLabel={v.back}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }
@@ -149,7 +146,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
       <p>{kindLabel(item)}</p>
       <button type="button" onClick={onBack}>{v.backToList}</button>
       <div className="console-panel">
-        {imageError ? <p role="alert">{imageError}</p> : !loaded && <p role="status">{certificate ? v.certificateImageLoading : v.imageLoading}</p>}
+        {imageError ? <p role="alert">{imageError}</p> : !loaded && <LoadingState label={certificate ? v.certificateImageLoading : v.imageLoading} rows={1} />}
         {url && <img className="console-image" src={url} alt={certificate ? v.certificateImageAlt : v.imageAlt} hidden={!!imageError}
           onLoad={() => { autoReload.current = true; setLoaded(true); }}
           onError={() => {
@@ -178,7 +175,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
             </label>
           )}
           {error && <p role="alert">{error}</p>}
-          {busy && <p role="status">{v.deciding}</p>}
+          {busy && <LoadingState label={v.deciding} />}
           <div className="console-actions">
             <button className="console-primary" disabled={busy} type="button" onClick={() => void submit()}>
               {error ? t.retry : mode === 'approve' ? v.confirmApprove : v.confirmReject}

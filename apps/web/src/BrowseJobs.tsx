@@ -8,6 +8,7 @@ import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_K
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { OpenJobList } from './OpenJobList';
@@ -19,7 +20,7 @@ const t = en.browseJobs;
 type State =
   | { kind: 'locating' | 'locationError' | 'signedOut' }
   | { kind: 'loading'; page?: OpenJobsPage }
-  | { kind: 'error'; code: string; page?: OpenJobsPage }
+  | { kind: 'error'; code: string; failure?: ApiError; page?: OpenJobsPage }
   | { kind: 'ready'; page: OpenJobsPage };
 
 interface FilterProps {
@@ -62,7 +63,7 @@ export function BrowseFilters({ draft, categories, onChange, onApply, onClear, o
             : draft.category && <option value={draft.category}>{t.category}</option>}
         </select>
       </label>
-      {categories === 'loading' && <div role="status"><Body>{en.postJob.categoriesLoading}</Body></div>}
+      {categories === 'loading' && <LoadingState label={en.postJob.categoriesLoading} rows={1} />}
       {categories === 'error' && <>
         <ErrorText>{en.postJob.loadFailed}</ErrorText>
         <Button quiet label={en.postJob.retry} onClick={onRetryCategories} />
@@ -116,12 +117,11 @@ export function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMor
       )}
       {readyForSearch && filterPanel && <BrowseFilters {...filterPanel} />}
       {(state.kind === 'locating' || loading) && (
-        <div role="status"><Body>{loading ? t.loading : t.locating}</Body></div>
+        <LoadingState label={loading ? t.loading : t.locating} />
       )}
       {state.kind === 'signedOut' && <ErrorText>{errorText('unauthenticated')}</ErrorText>}
-      {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
-      {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
-      {(state.kind === 'locationError' || state.kind === 'error') && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
+      {state.kind === 'locationError' && <NotAllowedState message={t.locationError} retry={onRetry} />}
+      {state.kind === 'error' && <RequestState error={state.failure ?? state.code} retry={onRetry} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
       {state.kind === 'ready' && !state.page.jobs.length && <div role="status"><Body>{t.empty}</Body></div>}
       {!!page?.jobs.length && (
         <OpenJobList jobs={page.jobs} />
@@ -192,7 +192,7 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
         } });
       },
       (error: unknown) => {
-        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', page: previous });
+        if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', page: previous, failure: error instanceof ApiError ? error : undefined });
       },
     );
     return () => { active = false; };

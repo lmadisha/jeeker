@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
@@ -75,7 +76,9 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
         minHeight: size.touchMin, color: c('link'),
       }}>{en.bookings.backToBooking}</Link>
       <Title>{t.title}</Title>
-      {error ? <ErrorText>{cancellationQuoteErrorText(error)}</ErrorText> : quote ? (
+      {error ? (['not_cancellable', 'permission_denied'].includes(error)
+        ? <NotAllowedState message={cancellationQuoteErrorText(error)} href="/bookings" label={en.screenState.viewBookings} />
+        : <RequestState error={error} fallback={cancellationQuoteErrorText(error)} />) : quote ? (
         <>
           <Body>{cancellationSummary(t.bands[quote.band])}</Body>
           <dl style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gap: space[2] }}>
@@ -99,6 +102,7 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
                 <div role="group" aria-label={t.confirmTitle} style={{ display: 'grid', gap: space[3] }}>
                   <Body>{t.confirmTitle}</Body>
                   <Body>{(worker ? t.confirmWorker : t.confirmClient).replace('{amount}', formatMoney(quote.refund_cents, quote.currency))}</Body>
+                  {sending && <LoadingState label={t.sending} rows={1} />}
                   <ErrorText>{failure && cancelBookingErrorText(failure)}</ErrorText>
                   <Button label={sending ? t.sending : t.confirmYes} disabled={sending} onClick={confirm} />
                   <Button quiet label={t.keep} disabled={sending} onClick={() => setConfirming(false)} />
@@ -109,7 +113,7 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
             </>
           )}
         </>
-      ) : <div role="status"><Body>{t.loading}</Body></div>}
+      ) : <LoadingState label={t.loading} />}
       {retry && <Button label={en.bookings.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
     </Screen>
   );

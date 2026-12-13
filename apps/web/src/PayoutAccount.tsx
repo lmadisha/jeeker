@@ -13,6 +13,7 @@ import { parsePayoutAccountInput, type PayoutAccountStatus } from '@jeeker/share
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { Select } from './components/Select';
 import { apiBaseUrl } from './config';
 import { NotVerified } from './NotVerified';
@@ -35,7 +36,7 @@ export function PayoutAccountView({
   onBack?: () => void;
 }) {
   const [status, setStatus] = useState<PayoutAccountStatus>();
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<ApiError | string>();
   const [check, setCheck] = useState(0);
   const [replacing, setReplacing] = useState(false);
   const [values, setValues] = useState(empty);
@@ -54,8 +55,7 @@ export function PayoutAccountView({
       (result) => current && setStatus(result),
       (failure: unknown) => {
         if (!current) return;
-        const code = failure instanceof ApiError ? failure.code : 'network_error';
-        setLoadError(code === 'network_error' ? errorText(code) : t.loadFailed);
+        setLoadError(failure instanceof ApiError ? failure : t.loadFailed);
       },
     );
     return () => {
@@ -107,11 +107,9 @@ export function PayoutAccountView({
     <Screen>
       <Title>{t.title}</Title>
       {!status && !loadError && (
-        <div role="status">
-          <Body>{t.loading}</Body>
-        </div>
+        <LoadingState label={t.loading} />
       )}
-      <ErrorText>{loadError}</ErrorText>
+      {loadError && <RequestState error={loadError} fallback={t.loadFailed} />}
       {loadError && <Button label={t.retry} onClick={() => setCheck((value) => value + 1)} />}
       {status?.exists && !replacing && (
         <section

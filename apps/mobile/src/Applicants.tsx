@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, AppState, FlatList, Image, PanResponder, Pressable, Text, View } from 'react-native';
 
+import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
@@ -319,9 +320,7 @@ function Applicants({
       )}
       {!error &&
         (result === undefined ? (
-          <View accessibilityLiveRegion="polite">
-            <Body>{shortlist ? s.loading : t.loading}</Body>
-          </View>
+          <LoadingState label={shortlist ? s.loading : t.loading} />
         ) : (
           cards &&
           (cards.length === 0 ? (

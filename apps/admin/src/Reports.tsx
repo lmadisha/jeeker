@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
 import { ApiError, decideReport, listOpenReports, newIdempotencyKey } from '../../../packages/api-client/src';
 import { REPORT_NOTE_MAX_LENGTH, type ReportQueueItem } from '../../../packages/shared/src';
 
@@ -28,7 +29,7 @@ export function Reports({ options, onBack, onExit }: {
   options: Options; onBack: () => void; onExit: (message?: string) => void;
 }) {
   const [items, setItems] = useState<ReportQueueItem[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<ReportQueueItem>();
 
@@ -37,7 +38,10 @@ export function Reports({ options, onBack, onExit }: {
     void listOpenReports(options).then((result) => {
       if (active) setItems(result.reports);
     }).catch((failure: unknown) => {
-      if (active) setError(failureText(failure, onExit, r.error));
+      if (active) {
+        setError(failure instanceof ApiError ? failure : { message: r.error });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
     });
     return () => { active = false; };
   }, [options, retry, onExit]);
@@ -57,7 +61,7 @@ export function Reports({ options, onBack, onExit }: {
       <h1 id="reports-title">{r.title}</h1>
       <button type="button" onClick={onBack}>{r.back}</button>
       {items ? (
-        items.length === 0 ? <p role="status">{r.empty}</p> : (
+        items.length === 0 ? <EmptyState message={r.empty} /> : (
           <ul className="console-list">
             {items.map((item) => (
               <li className="console-panel console-row" key={item.id}>
@@ -75,15 +79,8 @@ export function Reports({ options, onBack, onExit }: {
             ))}
           </ul>
         )
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button className="console-primary" type="button" onClick={() => {
-            setError(undefined);
-            setRetry(retry + 1);
-          }}>{t.retry}</button>
-        </div>
-      ) : <p role="status">{r.loading}</p>}
+      ) : <RequestState error={error} loading={r.loading} onExit={onBack} exitLabel={r.back}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }
@@ -138,7 +135,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
         </ul>
         <p>{r.suspendHint}</p>
       </div>
-      {closed ? (
+      {closed === 'forbidden' ? <NotAllowedState message={error ?? r.ownRecord} onExit={leave} exitLabel={r.backToList} /> : closed ? (
         <div className="console-panel">
           <p role="alert">{error}</p>
           <button className="console-primary" type="button" onClick={leave}>{r.backToList}</button>
@@ -159,7 +156,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
             <small>{r.noteHint}</small>
           </label>
           {error && <p role="alert">{error}</p>}
-          {busy && <p role="status">{r.deciding}</p>}
+          {busy && <LoadingState label={r.deciding} />}
           <div className="console-actions">
             <button className="console-primary" disabled={busy} type="button" onClick={() => void submit()}>
               {error ? t.retry : mode === 'action' ? r.confirmAction : r.confirmDismiss}

@@ -4,6 +4,7 @@ import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, detectCountry, formatNational, 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+import { LoadingState } from '../components/ScreenState';
 import { Select } from '../components/Select';
 import { apiBaseUrl } from '../config';
 import { useSession } from '../session';
@@ -76,6 +77,7 @@ export default function Phone() {
       />
       <Body>{t.phoneHint}</Body>
       <ErrorText>{error}</ErrorText>
+      {busy && <LoadingState label={t.sending} rows={1} />}
       <Button label={busy ? t.sending : t.sendPin} onPress={submit} disabled={busy} />
     </Screen>
   );

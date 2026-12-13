@@ -30,7 +30,7 @@ test('shows an empty state once location and the feed have loaded', () => {
 test('shows a retry when location is denied or unavailable', () => {
   const html = renderToStaticMarkup(<BrowseJobsView {...props} state={{ kind: 'locationError' }} />);
   expect(html.replaceAll('&#x27;', "'")).toContain(en.browseJobs.locationError);
-  expect(html).toContain(en.postJob.retry);
+  expect(html).toContain(en.screenState.checkAgain);
   expect(html).not.toContain(en.browseJobs.searchLabel);
 });
 

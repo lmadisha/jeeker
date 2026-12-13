@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { LoadingState, EmptyState, ErrorState, RequestState } from './ScreenState';
 import {
   ApiError,
   listAuditLog,
@@ -96,7 +97,7 @@ function Log({ options, onExit }: { options: Options; onExit: Exit }) {
   const [filter, setFilter] = useState('');
   const [entries, setEntries] = useState<AuditLogItem[]>();
   const [cursor, setCursor] = useState<string | null>(null);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [more, setMore] = useState(false);
   const [retry, setRetry] = useState(0);
 
@@ -110,7 +111,10 @@ function Log({ options, onExit }: { options: Options; onExit: Exit }) {
         setCursor(result.nextCursor);
       })
       .catch((failure: unknown) => {
-        if (active) setError(failureText(failure, onExit, a.error));
+        if (active) {
+        setError(failure instanceof ApiError ? failure : { message: a.error });
+        if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
       });
     return () => {
       active = false;
@@ -126,7 +130,8 @@ function Log({ options, onExit }: { options: Options; onExit: Exit }) {
       setEntries((current) => [...(current ?? []), ...result.entries]);
       setCursor(result.nextCursor);
     } catch (failure) {
-      setError(failureText(failure, onExit, a.error));
+      setError(failure instanceof ApiError ? failure : { message: a.error });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
     } finally {
       setMore(false);
     }
@@ -153,7 +158,7 @@ function Log({ options, onExit }: { options: Options; onExit: Exit }) {
       </label>
       {entries ? (
         <>
-          {entries.length === 0 && <p role="status">{a.empty}</p>}
+          {entries.length === 0 && <EmptyState message={a.empty} />}
           <ul className="console-list">
             {entries.map((entry) => (
               <li className="console-panel" key={`${entry.kind}:${entry.id}`}>
@@ -164,8 +169,8 @@ function Log({ options, onExit }: { options: Options; onExit: Exit }) {
               </li>
             ))}
           </ul>
-          {error && <p role="alert">{error}</p>}
-          {more && <p role="status">{a.loadingMore}</p>}
+          {error && <ErrorState message={error.message} />}
+          {more && <LoadingState label={a.loadingMore} />}
           {cursor && (
             <button
               className="console-primary"
@@ -177,30 +182,15 @@ function Log({ options, onExit }: { options: Options; onExit: Exit }) {
             </button>
           )}
         </>
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button
-            className="console-primary"
-            type="button"
-            onClick={() => {
-              setError(undefined);
-              setRetry(retry + 1);
-            }}
-          >
-            {t.retry}
-          </button>
-        </div>
-      ) : (
-        <p role="status">{a.loading}</p>
-      )}
+      ) : <RequestState error={error} loading={a.loading}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }
 
 function Staff({ options, selfId, onExit }: { options: Options; selfId: string; onExit: Exit }) {
   const [staff, setStaff] = useState<StaffMember[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const [editing, setEditing] = useState<string>();
   const [level, setLevel] = useState<AdminLevel>('support');
@@ -217,7 +207,10 @@ function Staff({ options, selfId, onExit }: { options: Options; selfId: string; 
         if (active) setStaff(result.staff);
       })
       .catch((failure: unknown) => {
-        if (active) setError(failureText(failure, onExit, a.staffError));
+        if (active) {
+        setError(failure instanceof ApiError ? failure : { message: a.staffError });
+        if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
       });
     return () => {
       active = false;
@@ -271,7 +264,7 @@ function Staff({ options, selfId, onExit }: { options: Options; selfId: string; 
       <h2 id="staff-title">{a.staffTitle}</h2>
       {staff ? (
         <>
-          {staff.length === 0 && <p role="status">{a.staffEmpty}</p>}
+          {staff.length === 0 && <EmptyState message={a.staffEmpty} />}
           <ul className="console-list">
             {staff.map((member) => {
               const name = member.firstName ?? a.unnamed;
@@ -348,23 +341,8 @@ function Staff({ options, selfId, onExit }: { options: Options; selfId: string; 
           </form>
           {saveError && <p role="alert">{saveError}</p>}
         </>
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button
-            className="console-primary"
-            type="button"
-            onClick={() => {
-              setError(undefined);
-              setRetry(retry + 1);
-            }}
-          >
-            {t.retry}
-          </button>
-        </div>
-      ) : (
-        <p role="status">{a.staffLoading}</p>
-      )}
+      ) : <RequestState error={error} loading={a.staffLoading}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }

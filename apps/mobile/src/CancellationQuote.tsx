@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title } from './signin/ui';
@@ -74,7 +75,9 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
           onPress={() => router.dismissTo({ pathname: '/bookings/[id]', params: { id } })} />
       </View>
       <Title>{t.title}</Title>
-      {error ? <ErrorText>{cancellationQuoteErrorText(error)}</ErrorText> : quote ? (
+      {error ? (['not_cancellable', 'permission_denied'].includes(error)
+        ? <NotAllowedState message={cancellationQuoteErrorText(error)} href="/bookings" label={en.screenState.viewBookings} />
+        : <RequestState error={error} fallback={cancellationQuoteErrorText(error)} />) : quote ? (
         <>
           <Body>{cancellationSummary(t.bands[quote.band])}</Body>
           <View style={{ gap: space[2] }}>
@@ -100,6 +103,7 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
                 <View style={{ gap: space[3] }}>
                   <Body>{t.confirmTitle}</Body>
                   <Body>{(worker ? t.confirmWorker : t.confirmClient).replace('{amount}', formatMoney(quote.refund_cents, quote.currency))}</Body>
+                  {sending && <LoadingState label={t.sending} rows={1} />}
                   <ErrorText>{failure && cancelBookingErrorText(failure)}</ErrorText>
                   <Button label={sending ? t.sending : t.confirmYes} disabled={sending} onPress={confirm} />
                   <Button quiet label={t.keep} disabled={sending} onPress={() => setConfirming(false)} />
@@ -110,7 +114,7 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
             </>
           )}
         </>
-      ) : <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
+      ) : <LoadingState label={t.loading} />}
       {retry && <Button label={en.bookings.retry} onPress={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
     </Screen>
   );
