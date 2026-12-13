@@ -73,7 +73,7 @@ import { createOfferingRoutes } from './offerings/routes';
 import type { ReportRepository } from './reports/report.repository';
 import { createReportRoutes } from './reports/routes';
 import { PostgresLedgerRepository } from './ledger/ledger.repository.postgres';
-import { fundFromPaymentEvent } from './payments/funding.service';
+import { fundFromPaymentEvent, isBookingReference as isUuid } from './payments/funding.service';
 import type { ReconciliationRepository } from './reconciliation/reconciliation.repository';
 import { createLatestReconciliationRoute, createReconcileTask } from './reconciliation/routes';
 
@@ -139,7 +139,10 @@ function createPaymentWebhook(
     const { event } = result;
     const outcome = await fundFromPaymentEvent(funding.systemDb, funding.ledger, event, onNotice);
     if (outcome !== 'funded' && outcome !== 'replayed' && outcome !== 'ignored_charge_failed') {
-      console.error('Payment webhook alarm', outcome);
+      console.error('Payment webhook alarm', outcome, {
+        eventId: isUuid(event.id) ? event.id : undefined,
+        bookingId: isUuid(event.reference) ? event.reference : undefined,
+      });
     }
     response.writeHead(200).end();
   };

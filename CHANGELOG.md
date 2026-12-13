@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #158 restores opaque event and booking UUIDs in payment webhook alarms in `apps/api/src/server.ts` so operators can trace them. See `docs/security-review.md`.
+
 - #158 restricts worker access to exact addresses in booking detail, hides the completed worker's address row in `apps/*/src/Bookings.tsx`, standardises 429 responses and removes sensitive log fields in `apps/api/src`. See `docs/security-review.md`.
 
 - #152 audits loading, empty, offline, error and eligibility states across all 52 screens in `docs/five-states-audit.md` and links the audit from `docs/README.md`.
