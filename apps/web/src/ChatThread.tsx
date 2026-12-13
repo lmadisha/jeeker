@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
@@ -44,7 +45,7 @@ export function ChatThreadView({ me, otherId, messages, writable, pending, error
       </Link>
       <Title>{t.conversation}</Title>
       {otherId && <ReportLink targetType="user" targetId={otherId} />}
-      {!messages && !error && <div role="status"><Body>{t.loading}</Body></div>}
+      {!messages && !error && <LoadingState label={t.loading} />}
       {error && <>
         {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{error === 'not_found' ? t.notFound : errorText(error)}</ErrorText>}
         {onRetry && error !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onClick={onRetry} />}

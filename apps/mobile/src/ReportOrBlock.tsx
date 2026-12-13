@@ -6,6 +6,7 @@ import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 
+import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
@@ -69,7 +70,7 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
     setReadAttempt((attempt) => attempt + 1);
   }
 
-  if (blocked === undefined && !error) return <Body live>{t.loading}</Body>;
+  if (blocked === undefined && !error) return <LoadingState label={t.loading} rows={1} />;
   return (
     <View style={{ gap: space[2] }}>
       {blocked !== undefined && (
@@ -79,7 +80,7 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
           <Body>{t.label}</Body>
         </View>
       )}
-      {saving && <Body live>{t.saving}</Body>}
+      {saving && <LoadingState label={t.saving} rows={1} />}
       {error && <ErrorText>{blockErrorText(error, blocked === undefined ? 'read' : 'save')}</ErrorText>}
       {error && blocked === undefined && error !== 'not_found' && error !== 'cannot_block_self' &&
         <Button quiet label={t.retry} onPress={retryRead} />}
@@ -130,7 +131,7 @@ function ReportForm({ targetType, targetId, token }: {
     <>
       <Title>{targetType === 'job' ? t.jobTitle : t.userTitle}</Title>
       {token && target?.targetType === 'user' && <BlockSwitch token={token} userId={target.targetId} />}
-      {token === undefined ? <Body live>{t.loading}</Body>
+      {token === undefined ? <LoadingState label={t.loading} rows={1} />
         : token === null ? <ErrorText>{t.signedOut}</ErrorText>
         : !target || error === 'not_found' ? <ErrorText>{t.missing}</ErrorText>
         : sent ? <Body live>{t.thanks}</Body>

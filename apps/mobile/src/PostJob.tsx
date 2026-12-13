@@ -5,6 +5,7 @@ import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { DateField } from './components/DateField';
 import { NumberField } from './components/NumberField';
 import { Stepper } from './components/Stepper';
@@ -65,15 +66,15 @@ export function JobAmounts({ cents }: { cents: number }) {
   );
 }
 
-function problemFor(error: unknown): { message: string; field?: string; notVerified?: boolean } {
+function problemFor(error: unknown): { message: string; field?: string; notVerified?: boolean; error?: ApiError } {
   if (!(error instanceof ApiError) || error.code === 'network_error') return { message: t.offline };
   if (error.status === 422) {
     const field = String(error.details?.field ?? '');
     return { message: (t.invalidFields as Record<string, string>)[field] ?? t.invalid, field };
   }
   if (error.code === 'id_not_verified') return { message: en.notVerified.body, notVerified: true };
-  if (error.status === 403) return { message: t.notAllowed };
-  return { message: t.failed };
+  if (error.status === 403) return { message: t.notAllowed, error };
+  return { message: error.message };
 }
 
 /** C-02 on mobile: category, details, price, summary, then the posted state. Calls GET /v1/categories and POST /v1/jobs. */
@@ -96,7 +97,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   const [attempt, setAttempt] = useState(0);
   const [locating, setLocating] = useState<'idle' | 'busy' | 'denied'>('idle');
   const [posting, setPosting] = useState(false);
-  const [problem, setProblem] = useState<{ message: string; field?: string; notVerified?: boolean }>();
+  const [problem, setProblem] = useState<{ message: string; field?: string; notVerified?: boolean; error?: ApiError }>();
   const [posted, setPosted] = useState<Job>();
   const key = useRef(newIdempotencyKey());
 
@@ -199,20 +200,14 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
           <>
             <Title>{t.categoryTitle}</Title>
             <Body>{t.categoryHint}</Body>
-            {categories === 'loading' && (
-              <View accessibilityLabel={t.categoriesLoading} style={{ gap: space[3] }}>
-                {[0, 1, 2].map((i) => (
-                  <View key={i} style={{ height: size.touchMin, borderRadius: radius.md, backgroundColor: colours.surface }} />
-                ))}
-              </View>
-            )}
+            {categories === 'loading' && <LoadingState label={t.categoriesLoading} />}
             {!Array.isArray(categories) && categories !== 'loading' && (
               <>
                 <ErrorText>{categories.failed}</ErrorText>
                 <Button label={t.retry} onPress={() => setAttempt(attempt + 1)} />
               </>
             )}
-            {Array.isArray(categories) && categories.length === 0 && <Body>{t.categoriesEmpty}</Body>}
+            {Array.isArray(categories) && categories.length === 0 && <EmptyState message={t.categoriesEmpty} action={<Button quiet label={en.screenState.checkAgain} onPress={() => setAttempt(attempt + 1)} />} />}
             {Array.isArray(categories) &&
               categories.map((cat) => {
                 const selected = cat.id === draft.categoryId;
@@ -297,7 +292,10 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
         )}
 
         {problem?.notVerified && <NotVerified />}
-        {problem && !problem.notVerified && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
+        {problem?.error && <RequestState error={problem.error}
+          prerequisite={editing ? { href: '/jobs', label: en.myJobs.title } : { href: '/choose-role', label: en.screenState.chooseRole }} />}
+        {posting && <LoadingState label={editing ? en.myJobs.saving : t.posting} rows={1} />}
+        {problem && !problem.error && !problem.notVerified && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
           <ErrorText>{problem.message}</ErrorText>
         )}
         <Button

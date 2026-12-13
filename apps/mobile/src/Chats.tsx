@@ -1,16 +1,16 @@
 import { ApiError, listThreads, watchChat } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { en } from '@jeeker/i18n';
 import { CHAT_LIST_POLL_SECONDS, formatJobStart, type ChatThreadSummary } from '@jeeker/shared';
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { NotVerified } from './NotVerified';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Button, Screen, Title, useTheme } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
 const t = en.chat;
@@ -24,7 +24,7 @@ function ChatList({ token }: { token: string | null | undefined }) {
   const { colours } = useTheme();
   const visible = useChatVisible();
   const [threads, setThreads] = useState<ChatThreadSummary[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -40,7 +40,7 @@ function ChatList({ token }: { token: string | null | undefined }) {
         if (!active()) return;
         const code = error instanceof ApiError ? error.code : 'unknown';
         if (['unauthenticated', 'permission_denied', 'id_not_verified'].includes(code)) setThreads(undefined);
-        setError(code);
+        setError(error instanceof ApiError ? error : code);
       }
     }, CHAT_LIST_POLL_SECONDS);
   }, [token, visible, attempt]);
@@ -49,13 +49,10 @@ function ChatList({ token }: { token: string | null | undefined }) {
   return (
     <Screen>
       <Title>{t.messages}</Title>
-      {!threads && !failure && <View accessibilityLiveRegion="polite"><Body>{t.loading}</Body></View>}
-      {failure && <>
-        {failure === 'id_not_verified' ? <NotVerified /> : <ErrorText>{errorText(failure)}</ErrorText>}
-        {token && failure !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onPress={() => setAttempt((n) => n + 1)} />}
-      </>}
+      {!threads && !failure && <LoadingState label={t.loading} />}
+      {failure && <RequestState error={failure} retry={token ? () => setAttempt((n) => n + 1) : undefined} />}
       {threads && <FlatList data={threads} keyExtractor={(thread) => thread.application_id}
-        ListEmptyComponent={<Body>{t.emptyList}</Body>}
+        ListEmptyComponent={<EmptyState message={t.emptyList} action={<Link href="/bookings" asChild><Button quiet label={en.screenState.viewBookings} onPress={() => {}} /></Link>} />}
         renderItem={({ item: { application_id, job, other, last_message } }) => (
           <Link href={{ pathname: '/chats/[applicationId]', params: { applicationId: application_id } }} asChild>
             <Pressable accessibilityRole="link" style={{

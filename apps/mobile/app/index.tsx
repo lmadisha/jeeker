@@ -1,8 +1,9 @@
 import { en } from '@jeeker/i18n';
 
+import { LoadingState } from '../src/components/ScreenState';
 import { useSession } from '../src/session';
 import SignedIn from '../src/signin/SignedIn';
-import { Body, Screen } from '../src/signin/ui';
+import { Screen } from '../src/signin/ui';
 import Welcome from '../src/signin/Welcome';
 
 export default function Index() {
@@ -10,7 +11,7 @@ export default function Index() {
   if (token === undefined) {
     return (
       <Screen>
-        <Body>{en.signIn.loadingSession}</Body>
+        <LoadingState label={en.signIn.loadingSession} />
       </Screen>
     );
   }

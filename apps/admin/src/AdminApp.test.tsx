@@ -61,7 +61,7 @@ test.each([{ admin_level: null }, { suspended: true }])('discards the token and 
   await signIn();
   expect(api.mock.calls.map(([url]) => url)).toEqual(['/v1/auth/pin', '/v1/auth/session', '/v1/me']);
   expect(JSON.parse(String(api.mock.calls[0]?.[1]?.body))).toEqual({ phone: '+27000000003' });
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('This console is for Jeeker staff only');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('This console is for Jeeker staff only');
   expect(sessionStorage.getItem(storageKey)).toBeNull();
 });
 
@@ -91,9 +91,9 @@ test('revalidates a tab session and allows retry after both server and network e
   await act(async () => root.render(<AdminApp />));
   expect(container.textContent).toContain('Loading queues');
   await act(async () => complete(new Response(null, { status: 500 })));
-  expect(container.textContent).toContain('Could not load the queues');
+  expect(container.textContent).toContain('Request failed.');
   await click('Try again');
-  expect(container.textContent).toContain('You are offline');
+  expect(container.textContent).toContain('Could not connect. Check your connection and try again.');
   await click('Try again');
   expect(container.textContent).toContain('No items are waiting');
   expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['0', '0', '0', '0']);

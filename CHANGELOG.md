@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #153 adds shared screen states in web and mobile `src/components/ScreenState.tsx` and admin `src/ScreenState.tsx`, API reachability in `packages/api-client/src/request-state.ts`, and screen coverage in `docs/five-states-audit.md`.
+
 - #152 audits loading, empty, offline, error and eligibility states across all 52 screens in `docs/five-states-audit.md` and links the audit from `docs/README.md`.
 
 ### Added

@@ -6,20 +6,21 @@ import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 
+import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { compressPhoto } from './compressPhoto';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
-type Problem = { message: string; field?: string };
+type Problem = { message: string; field?: string; underAge?: boolean };
 
 function problemFor(error: unknown): Problem {
   if (!(error instanceof ApiError) || error.code === 'network_error') return { message: en.details.offline };
   if (error.status === 422) {
     const field = String(error.details?.field ?? '');
     return error.details?.reason === 'under_minimum_age'
-      ? { message: en.details.underMinimumAge.replace('{years}', String(MIN_AGE_YEARS)), field }
+      ? { message: en.details.underMinimumAge.replace('{years}', String(MIN_AGE_YEARS)), field, underAge: true }
       : { message: en.details.invalid, field };
   }
-  return { message: en.details.failed };
+  return { message: error.message };
 }
 
 /** S-05 on mobile. Saves the details and optional profile photo independently. */
@@ -114,9 +115,12 @@ export default function BasicDetails({ client, onDone }: { client: ClientOptions
           <Button quiet disabled={picking || saving} label={photo ? en.details.changePhoto : en.details.addPhoto}
             onPress={() => void pickPhoto()} />
         </View>
-        {uploading && <View accessibilityLiveRegion="polite"><Body>{en.details.photoUploading}</Body></View>}
+        {uploading && <LoadingState label={en.details.photoUploading} rows={1} />}
         <ErrorText>{photoError}</ErrorText>
-        <ErrorText>{problem?.message}</ErrorText>
+        {problem?.underAge
+          ? <NotAllowedState message={problem.message} retry={() => setProblem(undefined)} retryLabel={en.screenState.editDetails} />
+          : <ErrorText>{problem?.message}</ErrorText>}
+        {saving && <LoadingState label={en.details.saving} rows={1} />}
         <Button
           disabled={!complete || saving || picking}
           onPress={() => void submit()}

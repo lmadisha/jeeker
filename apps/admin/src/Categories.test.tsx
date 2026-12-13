@@ -70,7 +70,7 @@ test('shows loading, offline with retry, the empty state and then the list', asy
   ]);
   try {
     await click('Categories');
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('You are offline');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     expect(container.textContent).toContain('There are no categories yet');
     await click('Back to overview');

@@ -49,7 +49,7 @@ test('shows loading, handles offline status and retries', async () => {
     await show(fetch);
     expect(container.textContent).toContain(t.loading);
     await act(async () => reject(new Error('offline')));
-    expect(container.querySelector('[role=alert]')?.textContent).toContain(t.offline);
+    expect(container.textContent).toContain(en.screenState.offline);
     const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === t.retry)!;
     await act(async () => retry.click());
     expect(container.textContent).toContain(t.none);

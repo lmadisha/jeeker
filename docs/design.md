@@ -428,7 +428,7 @@ needs to repeat its state.
 | Popover and menu | Web only. `elevated`, `radius.md` (menus) or `radius.lg` (calendar), 1 dp `borderStrong`, the one shadow |
 | Toast | Bottom of the screen above the tab bar, `text` fill with `canvas` text, one line, optional "Undo" |
 | Banner | Full width, inline. Offline: `surface`. Error: `errorSurface` with `error` text and a "Try again" button |
-| Skeleton | Blocks of `surface` in the shape of the content, with a slow opacity pulse |
+| Skeleton | Labelled, static blocks that use `surface` and `borderStrong` in the shape of the content |
 
 ### 8.4 Controls drawn by Jeeker
 

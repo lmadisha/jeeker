@@ -2,6 +2,7 @@ import { dark, fontFamily, light, radius, size, space, type } from '@jeeker/desi
 import { en } from '@jeeker/i18n';
 import { createRoot } from 'react-dom/client';
 
+import { ConnectionNotice } from './ScreenState';
 import { AdminApp } from './AdminApp';
 import './admin.css';
 
@@ -52,4 +53,4 @@ const variables = {
 };
 for (const [name, value] of Object.entries(variables)) root.style.setProperty(`--${name}`, value);
 
-createRoot(root).render(<AdminApp />);
+createRoot(root).render(<><ConnectionNotice /><AdminApp /></>);

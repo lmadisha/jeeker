@@ -8,6 +8,10 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-13 — Offline feedback (#153)
+
+Jeeker uses connection events in the browser and API fetch failures to show offline feedback. The mobile app uses the existing API client to detect failures, which keeps this work free of new native dependencies. Last-loaded content and queued writes are tracked in #149 and #148.
+
 ## 2026-12-13 — AI request limits (#277)
 
 Repeated requests could trigger fresh AI calls each time. Per-user allowances

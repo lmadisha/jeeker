@@ -6,6 +6,7 @@ import { PIN_LENGTH, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import { LoadingState } from '../components/ScreenState';
 import { apiBaseUrl } from '../config';
 import { useSession } from '../session';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
@@ -75,6 +76,7 @@ export default function Pin() {
           error={!!error}
         />
         <ErrorText>{error}</ErrorText>
+        {busy && <LoadingState label={en.signIn.verifying} rows={1} />}
         <Button submit label={busy ? en.signIn.verifying : en.signIn.verify} disabled={busy} />
         <Button
           quiet

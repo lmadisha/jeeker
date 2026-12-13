@@ -2,34 +2,31 @@
 
 import { ApiError, listThreads, watchChat } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
+import { en } from '@jeeker/i18n';
 import { CHAT_LIST_POLL_SECONDS, formatJobStart, type ChatThreadSummary } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { NotVerified } from './NotVerified';
-import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+import { c, Screen, text, Title } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
 
 const t = en.chat;
 
 export function ChatsView({ threads, error, onRetry }: {
   threads?: ChatThreadSummary[];
-  error?: string;
+  error?: string | ApiError;
   onRetry?: () => void;
 }) {
   return (
     <Screen>
       <Title>{t.messages}</Title>
-      {!threads && !error && <div role="status"><Body>{t.loading}</Body></div>}
-      {error && <>
-        {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{errorText(error)}</ErrorText>}
-        {onRetry && error !== 'id_not_verified' && <Button quiet label={en.postJob.retry} onClick={onRetry} />}
-      </>}
-      {threads?.length === 0 && <Body>{t.emptyList}</Body>}
+      {!threads && !error && <LoadingState label={t.loading} />}
+      {error && <RequestState error={error} retry={onRetry} />}
+      {threads?.length === 0 && <EmptyState message={t.emptyList} action={<Link href="/bookings" className="jk-btn" style={{ display: 'inline-grid', alignItems: 'center', minHeight: size.touchMin, color: c('link') }}>{en.screenState.viewBookings}</Link>} />}
       {!!threads?.length && <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {threads.map(({ application_id, job, other, last_message }) => (
           <li key={application_id} style={{ borderBottom: `1px solid ${c('border')}` }}>
@@ -67,7 +64,7 @@ export default function Chats() {
 function ChatList({ token }: { token: string | null | undefined }) {
   const visible = useChatVisible();
   const [threads, setThreads] = useState<ChatThreadSummary[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | ApiError>();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -83,7 +80,7 @@ function ChatList({ token }: { token: string | null | undefined }) {
         if (!active()) return;
         const code = error instanceof ApiError ? error.code : 'unknown';
         if (['unauthenticated', 'permission_denied', 'id_not_verified'].includes(code)) setThreads(undefined);
-        setError(code);
+        setError(error instanceof ApiError ? error : code);
       }
     }, CHAT_LIST_POLL_SECONDS);
   }, [token, visible, attempt]);

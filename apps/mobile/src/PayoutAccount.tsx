@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { Select } from './components/Select';
 import { apiBaseUrl } from './config';
 import { NotVerified } from './NotVerified';
@@ -29,7 +30,7 @@ const typeOptions = [
 function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?: () => void }) {
   const { colours } = useTheme();
   const [status, setStatus] = useState<PayoutAccountStatus>();
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<ApiError | string>();
   const [check, setCheck] = useState(0);
   const [replacing, setReplacing] = useState(false);
   const [values, setValues] = useState(empty);
@@ -48,8 +49,7 @@ function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?:
       (result) => current && setStatus(result),
       (failure: unknown) => {
         if (!current) return;
-        const code = failure instanceof ApiError ? failure.code : 'network_error';
-        setLoadError(code === 'network_error' ? errorText(code) : t.loadFailed);
+        setLoadError(failure instanceof ApiError ? failure : t.loadFailed);
       },
     );
     return () => {
@@ -100,8 +100,8 @@ function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?:
   return (
     <Screen scroll>
       <Title>{t.title}</Title>
-      {!status && !loadError && <Body live>{t.loading}</Body>}
-      <ErrorText>{loadError}</ErrorText>
+      {!status && !loadError && <LoadingState label={t.loading} />}
+      {loadError && <RequestState error={loadError} fallback={t.loadFailed} />}
       {loadError && <Button label={t.retry} onPress={() => setCheck((value) => value + 1)} />}
       {status?.exists && !replacing && (
         <View

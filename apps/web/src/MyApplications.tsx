@@ -3,10 +3,11 @@
 import { ApiError, listMyApplications, newIdempotencyKey, withdrawApplication } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en, myApplicationsErrorText } from '@jeeker/i18n';
-import { APPLICATION_STATUSES, formatJobStart, type MyApplication, myApplicationHref } from '@jeeker/shared';
+import { APPLICATION_STATUSES, formatJobStart, myApplicationHref, type MyApplication } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
@@ -16,7 +17,7 @@ const t = en.myApplications;
 function Applications({ token }: { token: string }) {
   const [rows, setRows] = useState<MyApplication[]>();
   const [attempt, setAttempt] = useState(0);
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<string | ApiError>();
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const [selected, setSelected] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ function Applications({ token }: { token: string }) {
     listMyApplications({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (list) => { if (active) setRows(list); },
       (error: unknown) => {
-        if (active) setLoadError(myApplicationsErrorText(error instanceof ApiError ? error.code : '', t.loadFailed));
+        if (active) setLoadError(error instanceof ApiError ? error : t.loadFailed);
       },
     );
     return () => { active = false; };
@@ -59,7 +60,7 @@ function Applications({ token }: { token: string }) {
       setFeedback({ text: t.withdrawn });
     } catch (error) {
       const code = error instanceof ApiError ? error.code : '';
-      const message = myApplicationsErrorText(code, t.withdrawFailed);
+      const message = error instanceof ApiError && code !== 'network_error' ? error.message : myApplicationsErrorText(code, t.withdrawFailed);
       if (code === 'already_hired' || code === 'not_pending' || code === 'booking_pending') {
         keys.current.delete(id);
         setSelected(undefined);
@@ -76,11 +77,9 @@ function Applications({ token }: { token: string }) {
     <>
       {feedback?.error ? <ErrorText>{feedback.text}</ErrorText> : <div role="status">{feedback?.text}</div>}
       {loadError ? (
-        <>
-          <ErrorText>{loadError}</ErrorText>
-          <Button label={t.retry} onClick={reload} />
-        </>
-      ) : !rows ? <div role="status"><Body>{t.loading}</Body></div> : !rows.length ? <Body>{t.empty}</Body> :
+        <RequestState error={loadError} fallback={t.loadFailed} retry={reload}
+          prerequisite={{ href: '/choose-role', label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />
+      ) : !rows ? <LoadingState label={t.loading} /> : !rows.length ? <EmptyState message={t.empty} action={<Link href="/browse" className="jk-btn" style={{ display: 'inline-grid', alignItems: 'center', minHeight: size.touchMin, color: c('link') }}>{en.screenState.browseJobs}</Link>} /> :
         APPLICATION_STATUSES.map((status) => {
           const group = rows.filter((row) => row.status === status);
           if (!group.length) return null;
@@ -134,7 +133,7 @@ export default function MyApplications() {
     <Screen>
       <Link href="/" style={{ color: c('link') }}>{t.back}</Link>
       <Title>{t.title}</Title>
-      {token === undefined ? <Body>{en.signIn.loadingSession}</Body> :
+      {token === undefined ? <LoadingState label={en.signIn.loadingSession} /> :
         token ? <Applications key={token} token={token} /> : <Body>{en.errors.unauthenticated}</Body>}
     </Screen>
   );

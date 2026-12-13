@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './ScreenState';
 import {
   ApiError,
   listAdminCategories,
@@ -103,7 +104,7 @@ function CategoryForm({ options, category, onSaved, onCancel, onExit }: {
         {c.activeLabel}
       </label>
       {save.error && <p role="alert">{save.error}</p>}
-      {save.busy && <p role="status">{c.saving}</p>}
+      {save.busy && <LoadingState label={c.saving} />}
       <div className="console-actions">
         <button className="console-primary" disabled={save.busy} type="submit">{save.error ? t.retry : c.save}</button>
         <button disabled={save.busy} type="button" onClick={onCancel}>{c.cancel}</button>
@@ -185,7 +186,7 @@ function Requirement({ options, categoryId, requirement, onSaved, onExit }: {
 /** A-08: categories and what each one requires. Super admin only. */
 export function Categories({ options, onBack, onExit }: { options: Options; onBack: () => void; onExit: Exit }) {
   const [items, setItems] = useState<AdminCategory[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   // A category id, 'new', or nothing for the list.
   const [editing, setEditing] = useState<string>();
@@ -195,7 +196,10 @@ export function Categories({ options, onBack, onExit }: { options: Options; onBa
     void listAdminCategories(options).then((result) => {
       if (active) setItems(result.categories);
     }).catch((failure: unknown) => {
-      if (active) setError(failureText(failure, onExit, c.error));
+      if (active) {
+        setError(failure instanceof ApiError ? failure : { message: c.error });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
+      }
     });
     return () => { active = false; };
   }, [options, retry, onExit]);
@@ -214,7 +218,7 @@ export function Categories({ options, onBack, onExit }: { options: Options; onBa
         {selected && (
           <>
             <h2>{c.requirementsTitle}</h2>
-            {selected.requirements.length === 0 && <p role="status">{c.requirementsEmpty}</p>}
+            {selected.requirements.length === 0 && <EmptyState message={c.requirementsEmpty} />}
             <ul className="console-list">
               {selected.requirements.map((requirement) => (
                 <Requirement key={requirement.id} options={options} categoryId={selected.id}
@@ -236,7 +240,7 @@ export function Categories({ options, onBack, onExit }: { options: Options; onBa
       {items ? (
         <>
           <button className="console-primary" type="button" onClick={() => setEditing('new')}>{c.add}</button>
-          {items.length === 0 ? <p role="status">{c.empty}</p> : (
+          {items.length === 0 ? <EmptyState message={c.empty} /> : (
             <ul className="console-list">
               {items.map((item) => (
                 <li className="console-panel console-row" key={item.id}>
@@ -251,15 +255,8 @@ export function Categories({ options, onBack, onExit }: { options: Options; onBa
             </ul>
           )}
         </>
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button className="console-primary" type="button" onClick={() => {
-            setError(undefined);
-            reload();
-          }}>{t.retry}</button>
-        </div>
-      ) : <p role="status">{c.loading}</p>}
+      ) : <RequestState error={error} loading={c.loading} onExit={onBack} exitLabel={c.back}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }

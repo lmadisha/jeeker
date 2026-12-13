@@ -406,6 +406,8 @@ invokes the daily task once configured.
 
 ## apps/admin
 
+The screen-state components live in `apps/mobile/src/components/ScreenState.tsx`, `apps/web/src/components/ScreenState.tsx` and `apps/admin/src/ScreenState.tsx`. The web jsdom tests are in `apps/web/src/components/ScreenState.test.tsx`. The API client shares request-state classification and the reachability signal in `packages/api-client/src/request-state.ts`.
+
 ```
 apps/admin/
 ├── package.json

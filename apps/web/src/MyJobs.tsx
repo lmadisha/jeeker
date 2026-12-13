@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { JobAmounts, PostJobForm } from './PostJob';
 import { useSession } from './session';
@@ -85,14 +86,14 @@ export function MyJobsPage() {
 function JobList({ token, onOpen, onPost, onHome }: {
   token: string | null | undefined; onOpen(id: string): void; onPost(): void; onHome(): void;
 }) {
-  const [result, setResult] = useState<JobSummary[] | string>();
+  const [result, setResult] = useState<JobSummary[] | string | ApiError>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!token) return;
     let active = true;
     listMyJobs({ baseUrl: apiBaseUrl, getToken: () => token }).then(
       (jobs) => { if (active) setResult(jobs); },
-      (error: unknown) => { if (active) setResult(codeOf(error)); },
+      (error: unknown) => { if (active) setResult(error instanceof ApiError ? error : codeOf(error)); },
     );
     return () => { active = false; };
   }, [token, attempt]);
@@ -102,8 +103,8 @@ function JobList({ token, onOpen, onPost, onHome }: {
   return (
     <Screen>
       <Title>{t.title}</Title>
-      {error ? <ErrorText>{errorText(error)}</ErrorText> : <div role="status"><Body>{t.loading}</Body></div>}
-      {error && token && <Button label={en.postJob.retry} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }} />}
+      <RequestState error={error} loading={!error} label={t.loading} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.clientRoleRequired }}
+        retry={token ? () => { setResult(undefined); setAttempt((n) => n + 1); } : undefined} />
       <Button quiet label={t.home} onClick={onHome} />
     </Screen>
   );
@@ -117,7 +118,7 @@ export function JobDetailPage() {
 }
 
 function JobDetails({ id, token, onBack }: { id: string; token: string | null | undefined; onBack(): void }) {
-  const [result, setResult] = useState<JobDetail | string>();
+  const [result, setResult] = useState<JobDetail | string | ApiError>();
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState<string>();
   const [editing, setEditing] = useState(false);
@@ -130,7 +131,7 @@ function JobDetails({ id, token, onBack }: { id: string; token: string | null | 
     let active = true;
     getJob({ baseUrl: apiBaseUrl, getToken: () => token }, id).then(
       (job) => { if (active) setResult(job); },
-      (error: unknown) => { if (active) setResult(codeOf(error)); },
+      (error: unknown) => { if (active) setResult(error instanceof ApiError ? error : codeOf(error)); },
     );
     return () => { active = false; };
   }, [token, id, attempt]);
@@ -161,18 +162,21 @@ function JobDetails({ id, token, onBack }: { id: string; token: string | null | 
     }
   };
 
-  const job = typeof result === 'object' ? result : undefined;
-  const error = token === null ? 'unauthenticated' : typeof result === 'string' ? result : undefined;
+  const job = typeof result === 'object' && !(result instanceof ApiError) ? result : undefined;
+  const error = token === null ? 'unauthenticated' : typeof result === 'string' || result instanceof ApiError ? result : undefined;
   if (job && editing) return <PostJobForm client={client} onDone={() => setEditing(false)}
     editing={{ job, onSaved: () => reload(), onUnavailable: () => reload('job_not_open') }} />;
   return (
     <Screen>
-      {notice && notice !== error && <ErrorText>{errorText(notice)}</ErrorText>}
+      {notice && notice !== (error instanceof ApiError ? error.code : error) && (notice === 'job_not_open'
+        ? <NotAllowedState message={errorText(notice)} href="/jobs" label={t.backToJobs} />
+        : <ErrorText>{errorText(notice)}</ErrorText>)}
       {job ? <JobDetailView job={job} cancelling={cancelling} onEdit={() => setEditing(true)} onCancel={() => void cancel()} /> : (
         <>
           <Title>{t.detail}</Title>
-          {error ? <ErrorText>{errorText(error)}</ErrorText> : <div role="status"><Body>{t.loadingDetail}</Body></div>}
-          {error && error !== 'not_found' && token && <Button label={en.postJob.retry} onClick={() => reload()} />}
+          <RequestState error={error} loading={!error} label={t.loadingDetail}
+            prerequisite={{ href: '/jobs', label: t.title }}
+            retry={token && (error instanceof ApiError ? error.code : error) !== 'not_found' ? reload : undefined} />
         </>
       )}
       <Button quiet label={t.backToJobs} onClick={onBack} />

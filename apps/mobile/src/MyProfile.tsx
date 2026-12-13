@@ -1,4 +1,4 @@
-import { getMe } from '@jeeker/api-client';
+import { ApiError, getMe } from '@jeeker/api-client';
 import { space } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { WorkerProfile } from '@jeeker/shared';
@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 
+import { NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, Screen, Title } from './signin/ui';
@@ -52,7 +53,7 @@ export default function MyProfilePage() {
     return (
       <Screen>
         <Title>{t.title}</Title>
-        <Body>{t.notWorker}</Body>
+        <NotAllowedState message={t.notWorker} href="/choose-role" label={en.screenState.chooseRole} />
       </Screen>
     );
   }
@@ -65,7 +66,7 @@ export default function MyProfilePage() {
           result={token === null ? 'unauthenticated' : typeof me === 'string' ? me : result}
           onRetry={token ? (typeof me === 'string' ? retryMe : retry) : undefined}
         />
-        {typeof result === 'object' &&
+        {typeof result === 'object' && !(result instanceof ApiError) &&
           profilePrompts(result).map((prompt) => (
             <Button key={prompt.href} quiet label={prompt.text} onPress={() => router.push(prompt.href as never)} />
           ))}

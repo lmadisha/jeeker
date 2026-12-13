@@ -2,9 +2,10 @@
 
 import { en } from '@jeeker/i18n';
 
+import { LoadingState } from './components/ScreenState';
 import { useSession } from './session';
 import SignedIn from './signin/SignedIn';
-import { Body, Screen } from './signin/ui';
+import { Screen } from './signin/ui';
 import Welcome from './signin/Welcome';
 
 export default function Home() {
@@ -12,7 +13,7 @@ export default function Home() {
   if (token === undefined) {
     return (
       <Screen>
-        <Body>{en.signIn.loadingSession}</Body>
+        <LoadingState label={en.signIn.loadingSession} />
       </Screen>
     );
   }

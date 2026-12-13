@@ -1,3 +1,4 @@
+import { LoadingState } from './components/ScreenState';
 import { ApiError, newIdempotencyKey, setRoles, type ClientOptions } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
@@ -75,6 +76,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
           {message}
         </Text>
       )}
+      {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled }}

@@ -49,7 +49,7 @@ test('shows loading, handles offline and retries to the empty state', async () =
     await show(fetch);
     expect(container.textContent).toContain(t.loading);
     await act(async () => reject(new Error('offline')));
-    expect(container.querySelector('[role=alert]')?.textContent).toContain(upload.offline);
+    expect(container.textContent).toContain(en.screenState.offline);
     await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === upload.retry)!.click());
     expect(container.textContent).toContain(t.empty);
   });

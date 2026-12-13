@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { LoadingState, EmptyState, RequestState } from './ScreenState';
 import {
   ApiError,
   getAdminUser,
@@ -52,7 +53,7 @@ export function Users({
 }) {
   const [text, setText] = useState('');
   const [results, setResults] = useState<AdminUserSummary[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [lastQuery, setLastQuery] = useState('');
@@ -64,7 +65,8 @@ export function Users({
     try {
       setResults((await searchUsers(options, q)).users);
     } catch (failure) {
-      setError(failureText(failure, onExit, u.error));
+      setError(failure instanceof ApiError ? failure : { message: u.error });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
     } finally {
       setBusy(false);
     }
@@ -76,7 +78,7 @@ export function Users({
     if (busy) return;
     if (!E164_PATTERN.test(q) && [...q].length < USER_SEARCH_MIN_CHARS) {
       setResults(undefined);
-      return setError(u.tooShort);
+      return setError({ message: u.tooShort });
     }
     void search(q);
   }
@@ -108,18 +110,10 @@ export function Users({
           {busy ? u.searching : u.searchButton}
         </button>
       </form>
-      {busy && <p role="status">{u.searching}</p>}
-      {error && (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          {lastQuery && !results && (
-            <button className="console-primary" type="button" onClick={() => void search(lastQuery)}>
-              {t.retry}
-            </button>
-          )}
-        </div>
-      )}
-      {results && results.length === 0 && !busy && <p role="status">{u.empty}</p>}
+      {busy && <LoadingState label={u.searching} />}
+      {error && <RequestState error={error} loading={u.searching} onExit={onBack} exitLabel={u.back}
+        retry={lastQuery && !results ? () => void search(lastQuery) : undefined} />}
+      {results && results.length === 0 && !busy && <EmptyState message={u.empty} />}
       {results && results.length > 0 && (
         <ul className="console-list">
           {results.map((user) => (
@@ -155,7 +149,7 @@ function Detail({
   onExit: Exit;
 }) {
   const [user, setUser] = useState<AdminUserDetail>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -173,7 +167,8 @@ function Detail({
       .catch((failure: unknown) => {
         if (!active) return;
         setUser(undefined);
-        setError(failureText(failure, onExit, u.detailError));
+        setError(failure instanceof ApiError ? failure : { message: u.detailError });
+      if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
       });
     return () => {
       active = false;
@@ -275,23 +270,8 @@ function Detail({
             </div>
           )}
         </>
-      ) : error ? (
-        <div className="console-panel">
-          <p role="alert">{error}</p>
-          <button
-            className="console-primary"
-            type="button"
-            onClick={() => {
-              setError(undefined);
-              setRetry(retry + 1);
-            }}
-          >
-            {t.retry}
-          </button>
-        </div>
-      ) : (
-        <p role="status">{u.detailLoading}</p>
-      )}
+      ) : <RequestState error={error} loading={u.detailLoading} onExit={onBack} exitLabel={u.back}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );
 }

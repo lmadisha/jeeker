@@ -8,12 +8,13 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { LoadingState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
+import { Body, Button, c, Screen, text, Title } from './signin/ui';
 
 const t = en.payments;
-const code = (e: unknown) => (e instanceof ApiError ? e.code : 'unknown');
+const code = (e: unknown) => (e instanceof ApiError ? e : 'unknown');
 const kindText = (kind: PaymentItem['kind']) => (kind === 'charge' ? t.charge : t.refund);
 const linkStyle = {
   ...text(type.button), minHeight: size.touchMin, display: 'inline-flex', alignItems: 'center', color: c('link'),
@@ -29,16 +30,13 @@ function Badge({ kind }: { kind: PaymentItem['kind'] }) {
   );
 }
 
-export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentItem[]; error?: string; onRetry?: () => void }) {
+export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentItem[]; error?: string | ApiError; onRetry?: () => void }) {
   return (
     <Screen>
       <Link href="/bookings" className="jk-btn" style={{ ...linkStyle, alignSelf: 'flex-start' }}>{en.bookings.title}</Link>
       <Title>{t.title}</Title>
-      {!payments && !error && <div role="status"><Body>{t.loading}</Body></div>}
-      {error && <>
-        <ErrorText>{error === 'network_error' ? t.offline : t.error}</ErrorText>
-        {onRetry && <Button quiet label={t.retry} onClick={onRetry} />}
-      </>}
+      {!payments && !error && <LoadingState label={t.loading} />}
+      {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
       {payments?.length === 0 && <><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
       {!!payments?.length && <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {payments.map((p) => (
@@ -63,7 +61,7 @@ export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentI
 }
 
 export function ReceiptView({ receipt, error, onRetry, onPrint }: {
-  receipt?: PaymentReceipt; error?: string; onRetry?: () => void; onPrint?: () => void;
+  receipt?: PaymentReceipt; error?: string | ApiError; onRetry?: () => void; onPrint?: () => void;
 }) {
   const rows: [string, string][] = receipt ? [
     [t.receiptNumber, receipt.receiptNumber],
@@ -79,11 +77,8 @@ export function ReceiptView({ receipt, error, onRetry, onPrint }: {
       <style>{'@media print { .jk-no-print { display: none !important; } }'}</style>
       <Link href="/payments" className="jk-btn jk-no-print" style={{ ...linkStyle, alignSelf: 'flex-start' }}>{t.back}</Link>
       <Title>{t.receipt}</Title>
-      {!receipt && !error && <div role="status"><Body>{t.loadingReceipt}</Body></div>}
-      {error && <>
-        <ErrorText>{error === 'network_error' ? t.offline : error === 'not_found' ? t.receiptMissing : t.receiptError}</ErrorText>
-        {onRetry && error !== 'not_found' && <span className="jk-no-print"><Button quiet label={t.retry} onClick={onRetry} /></span>}
-      </>}
+      {!receipt && !error && <LoadingState label={t.loadingReceipt} />}
+      {error && <RequestState error={error} fallback={error === 'not_found' ? t.receiptMissing : t.receiptError} retry={onRetry} />}
       {receipt && <>
         <Badge kind={receipt.kind} />
         <dl style={{ margin: 0, display: 'grid', gap: space[3] }}>
@@ -102,7 +97,7 @@ export function ReceiptView({ receipt, error, onRetry, onPrint }: {
 
 function usePaymentRead<T>(read: (client: { baseUrl: string; getToken: () => string }) => Promise<T>, key: string) {
   const { token } = useSession();
-  const [result, setResult] = useState<{ value?: T; error?: string }>();
+  const [result, setResult] = useState<{ value?: T; error?: string | ApiError }>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!token) return;

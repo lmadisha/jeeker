@@ -1,12 +1,13 @@
 'use client';
 
-import { getMe } from '@jeeker/api-client';
+import { ApiError, getMe } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { WorkerProfile } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, c, Screen, text, Title } from './signin/ui';
@@ -53,7 +54,7 @@ export function profilePrompts({ photo_url, offerings }: WorkerProfile) {
 
 /** W-09: the worker's own public profile, what clients see, and what to fix. */
 export function MyProfileView({ result, onRetry }: { result: ProfileResult; onRetry?: () => void }) {
-  const profile = typeof result === 'object' ? result : undefined;
+  const profile = typeof result === 'object' && !(result instanceof ApiError) ? result : undefined;
   return (
     <Screen>
       <Title>{t.title}</Title>
@@ -96,7 +97,7 @@ export default function MyProfilePage() {
     return (
       <Screen>
         <Title>{t.title}</Title>
-        <Body>{t.notWorker}</Body>
+        <NotAllowedState message={t.notWorker} href="/choose-role" label={en.screenState.chooseRole} />
       </Screen>
     );
   }

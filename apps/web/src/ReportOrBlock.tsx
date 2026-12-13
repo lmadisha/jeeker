@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useId, useEffect, useRef, useState } from 'react';
 
+import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
@@ -67,7 +68,7 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
     setReadAttempt((attempt) => attempt + 1);
   }
 
-  if (blocked === undefined && !error) return <div role="status"><Body>{t.loading}</Body></div>;
+  if (blocked === undefined && !error) return <LoadingState label={t.loading} rows={1} />;
   return (
     <div style={{ display: 'grid', gap: space[2] }}>
       {blocked !== undefined && (
@@ -90,7 +91,7 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
           {t.label}
         </label>
       )}
-      {saving && <div role="status"><Body>{t.saving}</Body></div>}
+      {saving && <LoadingState label={t.saving} rows={1} />}
       {error && <ErrorText>{blockErrorText(error, blocked === undefined ? 'read' : 'save')}</ErrorText>}
       {error && blocked === undefined && error !== 'not_found' && error !== 'cannot_block_self' &&
         <Button quiet label={t.retry} onClick={retryRead} />}
@@ -141,7 +142,7 @@ export function ReportForm({ targetType, targetId, token }: {
     <>
       <Title>{targetType === 'job' ? t.jobTitle : t.userTitle}</Title>
       {token && target?.targetType === 'user' && <BlockSwitch token={token} userId={target.targetId} />}
-      {token === undefined ? <div role="status"><Body>{t.loading}</Body></div>
+      {token === undefined ? <LoadingState label={t.loading} rows={1} />
         : token === null ? <ErrorText>{t.signedOut}</ErrorText>
         : !target || error === 'not_found' ? <ErrorText>{t.missing}</ErrorText>
         : sent ? <div role="status"><Body>{t.thanks}</Body></div>
@@ -197,7 +198,7 @@ export default function ReportOrBlock() {
   return (
     <Screen>
       <Button quiet label={t.back} onClick={() => history.back()} />
-      <Suspense fallback={<div role="status"><Body>{t.loading}</Body></div>}>
+      <Suspense fallback={<LoadingState label={t.loading} rows={1} />}>
         <ReportRoute />
       </Suspense>
     </Screen>

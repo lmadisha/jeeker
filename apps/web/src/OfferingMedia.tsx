@@ -20,6 +20,7 @@ import {
 } from '@jeeker/shared';
 import { useRef, useState, type CSSProperties } from 'react';
 
+import { LoadingState } from './components/ScreenState';
 import { Body, Button, c, ErrorText, text } from './signin/ui';
 
 const t = en.offeringMedia;
@@ -213,7 +214,7 @@ export function OfferingMediaEditor({
         <Button quiet label={t.addPhoto} disabled={full || Boolean(busy)} onClick={() => photoInput.current?.click()} />
         <Button quiet label={t.addClip} disabled={full || Boolean(busy)} onClick={() => clipInput.current?.click()} />
       </div>
-      {busy && <div role="status"><Body>{t[busy]}</Body></div>}
+      {busy && <LoadingState label={t[busy]} rows={1} />}
       <ErrorText>{problem}</ErrorText>
       {pending && <Button quiet label={t.retry} disabled={full || Boolean(busy)} onClick={() => void upload(pending)} />}
     </section>

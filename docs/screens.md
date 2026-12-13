@@ -207,6 +207,8 @@ Marked-done bookings appear under **To confirm** for clients and **Awaiting conf
 
 Each screen, on web and mobile, needs five states designed, not only the one where everything works. On a weak connection users will see the other four often.
 
+Web, mobile and the staff console use shared presentation for loading, empty, offline, error and eligibility states. Screens provide the retry and the next action for their context. A read can expose the server message and use the refusal details to route someone to ID verification when it is required. Browsers use online and offline events as well as API reachability. Mobile uses API fetch failures. The offline notice ships in #153. Last-loaded content and queued writes are tracked in #149 and #148.
+
 | State           | What the user sees                                                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading         | Grey placeholders in the shape of the content, not a spinner on a blank page                                                                      |

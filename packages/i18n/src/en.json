@@ -1,4 +1,23 @@
 {
+  "screenState": {
+    "offline": "Could not connect. Check your connection and try again.",
+    "retry": "Try again",
+    "error": "Something went wrong. Please try again.",
+    "notAllowed": "Action unavailable",
+    "chooseRole": "Choose your role",
+    "workerRoleRequired": "Choose the worker role to use this screen.",
+    "clientRoleRequired": "Choose the client role to use this screen.",
+    "basicDetailsRequired": "Complete your basic details to continue.",
+    "basicDetails": "Complete your basic details",
+    "checkAgain": "Check again",
+    "staffAccess": "Ask your Jeeker administrator for the required staff access.",
+    "browseJobs": "Browse jobs",
+    "viewBookings": "View bookings",
+    "checkNotifications": "Check for notifications",
+    "editDetails": "Edit your details",
+    "openSettings": "Open device settings",
+    "waitingForCompletion": "The worker needs to mark the job done before you can confirm."
+  },
   "appName": "Jeeker",
   "startupLoading": "Loading Jeeker",
   "roleChoiceTitle": "How will you use Jeeker?",

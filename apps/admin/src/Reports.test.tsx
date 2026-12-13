@@ -15,7 +15,7 @@ const jobItem = {
   target: { type: 'job', id: 'job-1', title: 'Mow the lawn' }, createdAt: '2026-12-12T09:00:00.000Z',
 };
 const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
-const failure = (status: number, code: string) => new Response(JSON.stringify({ error: { code, message: 'No' } }), { status });
+const failure = (status: number, code: string) => new Response(JSON.stringify({ error: { code, message: status >= 500 ? 'Reports are temporarily unavailable.' : 'No' } }), { status });
 
 async function setup(responses: (Response | Error)[], level = 'moderator') {
   const container = document.createElement('div');
@@ -60,7 +60,7 @@ test('a moderator opens the queue from the tile, retries offline, and retries a 
   ]);
   try {
     await click('Open reports');
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('You are offline');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not connect. Check your connection and try again.');
     await click('Try again');
     expect(container.textContent).toContain('User Wen');
     expect(container.textContent).toContain('Job Mow the lawn');
@@ -109,7 +109,7 @@ test('shows an empty queue and a load error with retry', async () => {
   const { container, click, done } = await setup([failure(500, 'internal_error'), reply({ reports: [] })]);
   try {
     await click('Open reports');
-    expect(container.querySelector('[role=alert]')?.textContent).toContain('Could not load reports');
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Reports are temporarily unavailable.');
     await click('Try again');
     expect(container.textContent).toContain('No reports are waiting for review');
   } finally {
