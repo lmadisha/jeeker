@@ -90,6 +90,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #157 adds a pgTAP catalog check for public-table RLS and per-policy test coverage, plus stronger cross-user and system-role assertions.
+
 - #277 caps eligible drafts at 10 and AI list explanations at 60 calls per user per fixed hour on each API instance. Excess drafts return `429 rate_limited` with `Retry-After`. Lists return rules reasons after the allowance runs out.
 - #127: `apps/api/src/adapters/ai.guard.test.ts` proves AI endpoints write no application, booking or rejection and that write endpoints need a session. Test only, no migration.
 - #124: `POST /v1/jobs/{id}/draft-note` (reads only), `AiAdapter.draftNote`, `guardedNote`, `JobRepository.draftFacts`, `draftApplicationNote` in the API client and a Draft a note button on W-05 (web and mobile). No migration.

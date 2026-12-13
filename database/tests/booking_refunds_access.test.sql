@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(34);
 \ir core_access_fixture.sql
 
 -- funded-job-booking: funded, 11500 hold (10000 price + 1500 fee), job filled.
@@ -95,15 +95,25 @@ select throws_ok(
      values (md5('refunded-job-booking')::uuid, 1, 'ZAR', 'refund:' || md5('refunded-job-booking')::uuid, md5('client')::uuid, 'sent') $$,
   '42501', null, 'system cannot insert a refund that is already sent'
 );
+select results_eq(
+  $$ select amount_cents, status from booking_refunds
+     where booking_id = md5('funded-job-booking')::uuid $$,
+  $$ values (8625::bigint, 'pending'::text) $$,
+  'system sees the queued refund'
+);
 select throws_ok(
   $$ update booking_refunds set amount_cents = 1 $$, '42501', null, 'system cannot modify the refund amount'
 );
-select lives_ok(
-  $$ update booking_refunds set status = 'sent', attempts = attempts + 1, provider_operation_id = 'refund-1', updated_at = now() $$,
-  'system records the provider result'
+select results_eq(
+  $$ update booking_refunds
+     set status = 'sent', attempts = attempts + 1, provider_operation_id = 'refund-1', updated_at = now()
+     where booking_id = md5('funded-job-booking')::uuid returning status, attempts $$,
+  $$ values ('sent'::text, 1) $$,
+  'system records the provider result on the pending refund'
 );
 select is_empty(
-  $$ update booking_refunds set status = 'pending', provider_operation_id = null returning booking_id $$,
+  $$ update booking_refunds set status = 'pending', provider_operation_id = null
+     where booking_id = md5('funded-job-booking')::uuid returning booking_id $$,
   'a sent refund cannot be reopened'
 );
 
@@ -116,16 +126,23 @@ select throws_ok(
   $$ update jobs set status = 'cancelled' where id = md5('open-job')::uuid $$,
   '42501', null, 'system cannot cancel an open job'
 );
-select lives_ok(
-  $$ update jobs set status = 'open' where id = md5('funded-job')::uuid $$,
+select results_eq(
+  $$ update jobs set status = 'open' where id = md5('funded-job')::uuid returning status $$,
+  $$ values ('open'::job_status) $$,
   'system reopens the job of a refunded booking'
 );
 select lives_ok(
   $$ update applications set status = 'withdrawn' where id = md5('funded-job-application')::uuid $$,
   'system withdraws the application of a cancelled booking'
 );
-select lives_ok(
-  $$ update offerings set cancellations = cancellations + 1 where id = md5('worker-offering')::uuid $$,
+select is(
+  (select cancellations from offerings where id = md5('worker-offering')::uuid),
+  0, 'system reads the worker cancellation count'
+);
+select results_eq(
+  $$ update offerings set cancellations = cancellations + 1
+     where id = md5('worker-offering')::uuid returning cancellations $$,
+  $$ values (1) $$,
   'system counts the worker cancellation'
 );
 select throws_ok(

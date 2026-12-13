@@ -261,7 +261,7 @@ Payments and receipts (C-10) need no migration. The API lives in `apps/api/src/p
 
 Offering media uses `apps/web/src/OfferingMedia.tsx` and `apps/mobile/src/OfferingMedia.tsx`. The `20261211011837_create_offering_media.sql` migration is covered by `database/tests/offering_media_access.test.sql`.
 
-Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos.test.sql`.
+Mobile photo uploads share `apps/mobile/src/compressPhoto.ts`. Booking proof policies and the deadline trigger are tested in `database/tests/booking_proof_photos_access.test.sql`.
 
 `apps/web/src/PushDevices.test.tsx` checks the signed-in browser's push exception.
 
@@ -476,13 +476,14 @@ database/                        See docs/database-structure.md
 ├── seeds/                       reference/ and dev/
 │   └── dev/03_category_requirements.sql  Event setup certificate requirement
 ├── tests/
-│   ├── system_role.test.sql     Funding, currency and role access
+│   ├── rls_coverage.test.sql    Public RLS and policy test inventory
+│   ├── system_role_access.test.sql     Funding, currency and role access
 │   ├── booking_expiry.test.sql  Payment deadlines, expiry sweep and cron permissions
-│   ├── booking_release.test.sql  Confirmation, auto-release, scheduler and payout permissions
+│   ├── booking_release_access.test.sql  Confirmation, auto-release, scheduler and payout permissions
 │   ├── certificates_access.test.sql  Requirements and certificate grants, row policies and decision guard
 │   ├── resolve_dispute.test.sql  Staff access, replay, audit and balanced decisions
 │   ├── disputes_access.test.sql  Party, system and insert policies, plus overdue release skip
-│   ├── booking_refunds.test.sql  Refund queue, cancellation grants and job guard
+│   ├── booking_refunds_access.test.sql  Refund queue, cancellation grants and job guard
 │   ├── bookings_settlement.test.sql  Ledger checks on terminal booking statuses
 │   ├── messages_access.test.sql  Chat participant, status and grant checks
 │   ├── reports_access.test.sql   Reporter and admin visibility, insert rules and grants
