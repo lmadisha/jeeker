@@ -192,7 +192,7 @@ export interface ApiServerOptions {
   allowedOrigin?: string;
   /** Base for app return links, default jeeker:// (APP_RETURN_URL). */
   appReturnUrl?: string;
-  /** Clock for the PIN resend wait. Tests only. */
+  /** Override the API clock for tests. */
   now?: () => number;
 }
 
@@ -262,7 +262,7 @@ export function createApiHandler({
   const idDocumentRoute = createIdDocumentRoute({ service, storage }, idDocuments);
   const jobRoutes = createJobRoutes({
     accounts: service,
-    jobs: new JobService(jobs, ai),
+    jobs: new JobService(jobs, ai, now),
     storage,
     now,
   });

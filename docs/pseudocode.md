@@ -412,6 +412,8 @@ function explain(offering, job):
 function draftNote(workerId, jobId):                     // FR-25, reads only
     require can(users.get(workerId), "applications.create")
     facts = applyChecks(workerId, jobId)                 // same checks as applyToJob, up to the offering
+    retryAfterSeconds = draftAllowance.take(workerId)
+    if retryAfterSeconds is set: return 429 rate_limited with Retry-After
     facts = { category, jobTitle, jobsCompleted, rating } // no name, address, photo or client info
     try:   note = languageModel.write("A short, honest note for this job", facts)
            require note.trim() is not empty and at most 500 characters, within 2 s
@@ -419,5 +421,7 @@ function draftNote(workerId, jobId):                     // FR-25, reads only
     catch: return { template(facts), source: "template" }  // never an error because of the AI
                                                          // the worker edits and sends it (FR-27)
 ```
+
+Recommendations and applicant lists use the same AI reasons allowance for the caller. When it is exhausted, both lists use rules reasons. See [AI reasons allowance](api.md#ai-reasons-allowance).
 
 The four weights are starting points to tune once real hires exist. Nothing here applies, hires or rejects without a person tapping.

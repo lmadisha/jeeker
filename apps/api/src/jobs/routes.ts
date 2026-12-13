@@ -196,7 +196,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     if (!job || job.client_id !== me.id) return missing(response);
     response.setHeader('Cache-Control', 'no-store');
     const rows = rankApplicants(await jobs.applicants(me.id, id));
-    const reasons = await jobs.applicantReasons(rows);
+    const reasons = await jobs.applicantReasons(me.id, rows);
     const cards = await Promise.all(
       rows.map(async (row, index): Promise<JobApplicant> => {
         const { photo_path, ...worker } = row.worker;
@@ -249,8 +249,13 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
     const result = await jobs.draftNote(me.id, rawId.toLowerCase());
     response.setHeader('Cache-Control', 'no-store');
-    if (typeof result === 'object' && 'kind' in result)
+    if (typeof result === 'object' && 'kind' in result) {
+      if (result.kind === 'rate_limited') {
+        response.setHeader('Retry-After', String(result.retryAfterSeconds));
+        return sendError(response, 429, 'rate_limited', 'Too many draft requests.');
+      }
       return sendError(response, 409, 'requirement_missing', conflictMessages.requirement_missing, { requirements: result.names });
+    }
     if (typeof result !== 'string') return sendJson(response, 200, result);
     if (result === 'not_found') return missing(response);
     sendError(response, 409, result, conflictMessages[result]);

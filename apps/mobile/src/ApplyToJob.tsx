@@ -32,7 +32,7 @@ const applyErrors: Record<string, string> = {
 };
 
 /** Where the drafted note stands. `suggested` lasts until the worker edits the text. */
-type Draft = 'loading' | 'failed' | 'suggested';
+type Draft = 'loading' | 'failed' | 'suggested' | 'rate_limited';
 
 function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRetry }: {
   id: string;
@@ -76,6 +76,7 @@ function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRet
             onChangeText={onNote} editable={Boolean(offering) && !ready.sending && !ready.failed && draft !== 'loading'} />
           {draft === 'suggested' && note && <Body>{t.draftNoteSuggested}</Body>}
           {draft === 'failed' && <ErrorText>{t.draftNoteFailed}</ErrorText>}
+          {draft === 'rate_limited' && <ErrorText>{t.draftNoteRateLimited}</ErrorText>}
           {ready.failed && <ErrorText>{errorText('unknown')}</ErrorText>}
           <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
             disabled={!offering || unmet || ready.sending || draft === 'loading'} onPress={onSend} />
@@ -163,8 +164,8 @@ function Application({ id, token }: { id: string; token: string | null | undefin
       const drafted = await draftApplicationNote({ baseUrl: apiBaseUrl, getToken: () => token }, id);
       setNote(drafted.note);
       setDraft('suggested');
-    } catch {
-      setDraft('failed');
+    } catch (error) {
+      setDraft(error instanceof ApiError && error.status === 429 && error.code === 'rate_limited' ? 'rate_limited' : 'failed');
     }
   }
 

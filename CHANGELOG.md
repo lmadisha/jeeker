@@ -63,6 +63,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Changed
 
+- #277 adds per-user AI limits in `apps/api/src/jobs/job.service.ts` and `routes.ts`, with ceilings in `packages/shared/src/constants.ts`. Excess drafts return `429 rate_limited` with `Retry-After`. Job and applicant lists fall back to rules reasons. W-05 on web and mobile (`ApplyToJob.tsx`) shows the limit message from `packages/i18n/src/en.json`.
+
 - #125 ranks applicants by a plain score (FR-26). `apps/api/src/matching/score.ts` is new and pure. `apps/api/src/jobs/job.repository.postgres.ts` returns distance, availability, cancellations and the category average rating for scoring. `apps/api/src/jobs/routes.ts` orders `GET /v1/jobs/{id}/applicants` pending first by score, then hired, then rejected. Weights and the default rating are in `packages/shared/src/constants.ts`. The response shape is unchanged. Docs: `docs/api.md`, `docs/decisions.md`. Docs: `docs/api.md`, `docs/decisions.md`, `docs/business-decisions.md`, `docs/repo-map.md`, `docs/file-structure.md`, `RELEASES.md`.
 
 - #220 returns mobile users to the app after checkout. `POST /v1/applications/{id}/hire` and `POST /v1/bookings/{id}/checkout` accept `return_to: "app" | "web"` (`apps/api/src/bookings/`), the API builds the app URL from `APP_RETURN_URL` (default `jeeker://`), `packages/api-client` passes it, and `apps/mobile/src/ConfirmHire.tsx` and `Bookings.tsx` open checkout with `openAuthSessionAsync`, which replaces the Android `AppState` workaround. The dev checkout (`apps/api/src/dev.ts`) redirects to the app URL.

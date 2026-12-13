@@ -1,6 +1,9 @@
 import {
+  AI_DRAFT_LIMIT,
+  AI_LIMIT_WINDOW_MS,
   AI_REASON_APPLICANTS,
   AI_REASON_JOBS,
+  AI_REASONS_LIMIT,
   REASON_NEAR_M,
   RECOMMENDATIONS_LIMIT,
   type ApplicantReason,
@@ -19,6 +22,37 @@ import { applicantRulesReason, scoreMatch } from '../matching/score';
 
 import type { DraftFacts, DraftFactsResult, JobApplicantRow, JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
+// ponytail: counters live in process memory, so the ceilings are per container instance.
+// Move the counters to Postgres or Redis when the API scales out.
+class AiRequestLimit {
+  private readonly windows = new Map<string, { used: number; endsAt: number }>();
+  private nextSweep = 0;
+
+  constructor(private readonly limit: number) {}
+
+  /** Consumes one request or returns the number of seconds until the window resets. */
+  take(userId: string, now: number): number | undefined {
+    if (now >= this.nextSweep) {
+      for (const [id, window] of this.windows) {
+        if (window.endsAt <= now) this.windows.delete(id);
+      }
+      this.nextSweep = now + AI_LIMIT_WINDOW_MS;
+    }
+
+    const window = this.windows.get(userId);
+    if (!window || window.endsAt <= now) {
+      this.windows.set(userId, { used: 1, endsAt: now + AI_LIMIT_WINDOW_MS });
+    } else if (window.used >= this.limit) {
+      return Math.ceil((window.endsAt - now) / 1000);
+    } else {
+      window.used++;
+    }
+  }
+}
+
+type DraftNoteResult = ApplicationDraft | Exclude<DraftFactsResult, DraftFacts>
+  | { kind: 'rate_limited'; retryAfterSeconds: number };
+
 function rulesReason(job: OpenJob): JobReason {
   return job.distance_m <= REASON_NEAR_M
     ? { source: 'rules', code: 'near_you', params: { distance_m: job.distance_m } }
@@ -30,10 +64,14 @@ function rulesReason(job: OpenJob): JobReason {
  * Never log a job: the address and description are personal data.
  */
 export class JobService {
+  private readonly draftLimit = new AiRequestLimit(AI_DRAFT_LIMIT);
+  private readonly reasonsLimit = new AiRequestLimit(AI_REASONS_LIMIT);
+
   constructor(
     private readonly jobs?: JobRepository,
     /** Optional: without it, or when it fails, every reason is built from the rules. */
     private readonly ai?: AiAdapter,
+    private readonly now: () => number = Date.now,
   ) {}
 
   /** False in production until the database is wired in. */
@@ -81,7 +119,7 @@ export class JobService {
       .slice(0, RECOMMENDATIONS_LIMIT)
       .map(({ job }) => job);
     const aiReasons = await this.aiReasons(
-      jobs.slice(0, AI_REASON_JOBS), [...new Set(candidates.map(({ job }) => job.category_name))],
+      userId, jobs.slice(0, AI_REASON_JOBS), [...new Set(candidates.map(({ job }) => job.category_name))],
     );
     return {
       jobs: jobs.map((job): RecommendedJob => ({ ...job, reason: aiReasons[job.id] ?? rulesReason(job) })),
@@ -89,9 +127,9 @@ export class JobService {
   }
 
   /** Reasons for the given jobs that the AI supplied and that pass the checks. Never throws. */
-  private aiReasons(jobs: OpenJob[], categories: string[]): Promise<Record<string, JobReason>> {
+  private aiReasons(userId: string, jobs: OpenJob[], categories: string[]): Promise<Record<string, JobReason>> {
     const ai = this.ai;
-    if (!ai) return Promise.resolve({});
+    if (!ai || !jobs.length || this.reasonsLimit.take(userId, this.now()) !== undefined) return Promise.resolve({});
     return guardedReasons(jobs.map((job) => job.id), () => ai.jobReasons({
       jobs: jobs.map((job) => ({
         id: job.id, category: job.category_name, title: job.title,
@@ -105,19 +143,21 @@ export class JobService {
    * One reason per ranked applicant: AI text for the first AI_REASON_APPLICANTS that pass the
    * checks, otherwise a rules reason. Only pending applicants are sent. The order is already decided and is not touched here.
    */
-  async applicantReasons(rows: JobApplicantRow[]): Promise<ApplicantReason[]> {
+  async applicantReasons(userId: string, rows: JobApplicantRow[]): Promise<ApplicantReason[]> {
     const ai = this.ai;
     const top = rows.filter((row) => row.status === 'pending').slice(0, AI_REASON_APPLICANTS);
-    const aiReasons = ai ? await guardedReasons(top.map((row) => row.application_id), () => ai.applicantReasons({
-      applicants: top.map(({ application_id, category_name, match }) => ({
-        id: application_id,
-        category: category_name,
-        distance_m: match.distanceKm === null ? null : Math.round(match.distanceKm * 10) * 100,
-        rating: match.ratingAvg,
-        jobs_completed: match.jobsCompleted,
-        cancellations: match.cancellations,
-      })),
-    }), 'applicant reasons') : {};
+    const aiReasons = ai && top.length > 0 && this.reasonsLimit.take(userId, this.now()) === undefined
+      ? await guardedReasons(top.map((row) => row.application_id), () => ai.applicantReasons({
+        applicants: top.map(({ application_id, category_name, match }) => ({
+          id: application_id,
+          category: category_name,
+          distance_m: match.distanceKm === null ? null : Math.round(match.distanceKm * 10) * 100,
+          rating: match.ratingAvg,
+          jobs_completed: match.jobsCompleted,
+          cancellations: match.cancellations,
+        })),
+      }), 'applicant reasons')
+      : {};
     return rows.map((row) => aiReasons[row.application_id] ?? applicantRulesReason(row.match));
   }
 
@@ -132,9 +172,11 @@ export class JobService {
   }
 
   /** Reads only. The AI sees the job's category and title and the worker's own numbers, never a person. */
-  async draftNote(userId: string, id: string): Promise<ApplicationDraft | Exclude<DraftFactsResult, DraftFacts>> {
+  async draftNote(userId: string, id: string): Promise<DraftNoteResult> {
     const facts = await this.jobs!.draftFacts(userId, id);
     if (typeof facts === 'string' || 'kind' in facts) return facts;
+    const retryAfterSeconds = this.draftLimit.take(userId, this.now());
+    if (retryAfterSeconds !== undefined) return { kind: 'rate_limited', retryAfterSeconds };
     const { title, category_name: category, jobs_completed, rating_avg: rating } = facts;
     const ai = this.ai;
     const note = ai && await guardedNote(() => ai.draftNote({ category, title, jobs_completed, rating }));
