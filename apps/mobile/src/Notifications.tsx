@@ -1,4 +1,4 @@
-import { ApiError, listNotifications, markNotificationsRead, watchChat } from '@jeeker/api-client';
+import { ApiError, blocksOfflineAction, listNotifications, markNotificationsRead, watchChat } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, notificationText } from '@jeeker/i18n';
 import { formatJobStart, isAppPath, NOTIFICATIONS_POLL_SECONDS, type AppNotification } from '@jeeker/shared';
@@ -8,6 +8,7 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
 import { useSession } from './session';
 import { Body, Button, Screen, Title, useTheme } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
@@ -20,6 +21,7 @@ export default function Notifications() {
 }
 
 function NotificationList({ token }: { token: string | null | undefined }) {
+  const disableWrites = blocksOfflineAction(useOffline(), 'write');
   const { colours } = useTheme();
   const router = useRouter();
   const visible = useChatVisible();
@@ -71,7 +73,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   }, [token, cursor]);
 
   function open(item: AppNotification) {
-    if (item.read_at === null) {
+    if (!disableWrites && item.read_at === null) {
       const readAt = new Date().toISOString();
       const mark = (row: AppNotification) => row.id === item.id ? { ...row, read_at: readAt } : row;
       setFirst((f) => f && { ...f, unread: Math.max(0, f.unread - 1), notifications: f.notifications.map(mark) });
@@ -99,7 +101,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
       <Title>{t.title}</Title>
       {!items && !failure && <LoadingState label={t.loading} />}
       {failure && <RequestState error={failure} fallback={t.error} retry={token ? () => setAttempt((n) => n + 1) : undefined} />}
-      {!!first?.unread && <Button quiet label={t.markAll} onPress={() => void markAll()} />}
+      {!!first?.unread && <Button action="write" quiet label={t.markAll} onPress={() => void markAll()} />}
       {items && <FlatList data={items} keyExtractor={(item) => item.id}
         ListEmptyComponent={<EmptyState message={t.empty} action={<><Body>{t.emptyHint}</Body><Button quiet label={en.screenState.checkNotifications} onPress={() => setAttempt((n) => n + 1)} /></>} />}
         onEndReached={() => void loadMore()}

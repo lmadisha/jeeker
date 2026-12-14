@@ -1,11 +1,15 @@
-import { apiUnreachable, subscribeToApiReachability } from '@jeeker/api-client';
+import { getMe } from '@jeeker/api-client';
+import { en } from '@jeeker/i18n';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useState, useSyncExternalStore } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { OfflineState } from '../src/components/ScreenState';
+import { apiBaseUrl } from '../src/config';
+import { useOffline } from '../src/connectivity';
+import { OfflineWriteNotice } from '../src/offline-writes';
 import { SessionProvider, useSession } from '../src/session';
 import { usePushNavigation } from '../src/usePushNavigation';
 import { useTheme } from '../src/signin/ui';
@@ -21,8 +25,20 @@ function PushNavigation() {
 }
 
 function ConnectionNotice() {
-  const offline = useSyncExternalStore(subscribeToApiReachability, apiUnreachable);
-  return offline ? <SafeAreaView edges={['top']}><OfflineState /></SafeAreaView> : null;
+  const offline = useOffline();
+  const { token, offlineQueue } = useSession();
+  const retry = () => {
+    void getMe({ baseUrl: apiBaseUrl, getToken: () => token ?? null, liveOnly: true }).catch(() => {});
+  };
+  return <SafeAreaView edges={offline ? ['top'] : []}>
+    {offline && <OfflineState message={en.screenState.offlineBanner} retry={retry} />}
+    <OfflineWriteNotice queue={offlineQueue} />
+  </SafeAreaView>;
+}
+
+function SessionScreen({ children }: { children: ReactNode }) {
+  const { sessionKey } = useSession();
+  return <Fragment key={sessionKey}>{children}</Fragment>;
 }
 
 export default function RootLayout() {
@@ -46,7 +62,7 @@ export default function RootLayout() {
               accessibilityElementsHidden={!ready}
             >
               {ready && <ConnectionNotice />}
-              {children}
+              <SessionScreen>{children}</SessionScreen>
             </View>
           )}
         />

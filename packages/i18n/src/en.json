@@ -51,6 +51,8 @@
     }
   },
   "screenState": {
+    "offlineBanner": "You’re offline.",
+    "offlineWrite": "Reconnect to use this action.",
     "offline": "Could not connect. Check your connection and try again.",
     "retry": "Try again",
     "error": "Something went wrong. Please try again.",
@@ -875,6 +877,16 @@
     "title": "Your account is suspended",
     "body": "You cannot use Jeeker right now. If you think this is a mistake, contact Jeeker support."
   },
+  "offlineQueue": {
+    "applicationWaiting": "Application waiting to send",
+    "messageWaiting": "Waiting to send",
+    "completionWaiting": "Job completion waiting to send",
+    "apply": "Application could not be sent.",
+    "sendMessage": "Message could not be sent.",
+    "markDone": "Job completion could not be sent.",
+    "notStarted": "The job hasn’t started yet.",
+    "dismiss": "Dismiss"
+  },
   "errors": {
     "account_suspended": "Your account is suspended.",
     "blocked": "A block between you and this person prevents this action.",
@@ -891,6 +903,7 @@
     "idempotency_conflict": "Something went wrong. Try again.",
     "payment_window_closed": "Payment window ended. You can hire again from the applicant list.",
     "payment_provider_unavailable": "Checkout is temporarily unavailable. Your booking is awaiting payment.",
+    "offline_queue_unavailable": "Could not save this action on this device. Try again.",
     "network_error": "You look offline. Check your connection and try again.",
     "provider_unavailable": "Our payment provider is unavailable. Try again shortly.",
     "unknown": "Something went wrong. Try again.",
@@ -1208,6 +1221,7 @@
     "addressPending": "Shown once payment is confirmed",
     "contact": "Contact",
     "contactName": "Contact: {name}",
+    "contactOffline": "Reconnect to view contact details.",
     "contactPending": "Contact details appear once the booking is paid.",
     "contactCallError": "Could not open the phone app.",
     "jobUnavailable": "Job details unavailable",

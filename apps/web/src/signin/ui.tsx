@@ -1,7 +1,11 @@
 'use client';
 
+import { blocksOfflineAction, type OfflineAction } from '@jeeker/api-client';
 import { cssColour as c, fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
+import { en } from '@jeeker/i18n';
 import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+
+import { useOffline } from '../connectivity';
 
 export { c };
 export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
@@ -14,6 +18,13 @@ export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
 export function Screen({ children }: { children: ReactNode }) {
   return (
     <main
+      onSubmitCapture={(event) => {
+        const form = event.target;
+        if (form instanceof HTMLFormElement && form.querySelector('[data-offline-submit]')) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
       style={{
         minHeight: '100dvh',
         boxSizing: 'border-box',
@@ -45,6 +56,7 @@ export function Button({
   submit,
   compact,
   accessibleLabel,
+  action,
 }: {
   label: string;
   onClick?: () => void;
@@ -53,14 +65,21 @@ export function Button({
   submit?: boolean;
   compact?: boolean;
   accessibleLabel?: string;
+  action?: OfflineAction;
 }) {
-  return (
+  const reasonId = useId();
+  const blocked = blocksOfflineAction(useOffline(), action);
+  const inactive = disabled || blocked;
+  const button = (
     <button
       type={submit ? 'submit' : 'button'}
       className={compact ? 'jk-btn jk-btn-secondary' : quiet ? 'jk-btn' : 'jk-btn jk-btn-primary'}
       aria-label={accessibleLabel}
       onClick={onClick}
-      disabled={disabled}
+      aria-disabled={blocked || undefined}
+      aria-describedby={blocked ? reasonId : undefined}
+      data-offline-submit={blocked && submit ? '' : undefined}
+      disabled={inactive}
       style={{
         ...text(type.button),
         minHeight: compact ? size.touchMin : size.controlLg,
@@ -70,13 +89,17 @@ export function Button({
         '--jk-secondary-hover': c('surface'),
         padding: `${space[2]}px ${compact ? space[2] : space[6]}px`,
         overflowWrap: 'anywhere',
-        color: compact ? c(disabled ? 'textSecondary' : 'text') : quiet ? (disabled ? c('textSecondary') : c('link')) : disabled ? c('textSecondary') : c('onAction'),
-        backgroundColor: compact ? disabled ? c('surface') : c('clear') : quiet ? c('clear') : disabled ? c('surface') : c('action'),
+        color: compact ? c(inactive ? 'textSecondary' : 'text') : quiet ? (inactive ? c('textSecondary') : c('link')) : inactive ? c('textSecondary') : c('onAction'),
+        backgroundColor: compact ? inactive ? c('surface') : c('clear') : quiet ? c('clear') : inactive ? c('surface') : c('action'),
       } as CSSProperties}
     >
       {label}
     </button>
   );
+  return blocked ? <>
+    {button}
+    <span id={reasonId} style={{ ...text(type.caption), color: c('textSecondary') }}>{en.screenState.offlineWrite}</span>
+  </> : button;
 }
 
 export function FieldFrame({ id, label, hint, error, children }: {

@@ -105,11 +105,11 @@ function Applications({ token }: { token: string }) {
                         style={{ display: 'flex', flexDirection: 'column', gap: space[2], marginTop: space[3] }}>
                         <p id={`withdraw-${id}`} style={{ margin: 0 }}>{t.confirm.replace('{job}', job.title)}</p>
                         <ErrorText>{actionError}</ErrorText>
-                        <Button label={busy ? t.withdrawing : t.confirmWithdraw} disabled={busy} onClick={() => void confirm(id)} />
+                        <Button action="write" label={busy ? t.withdrawing : t.confirmWithdraw} disabled={busy} onClick={() => void confirm(id)} />
                         <Button quiet label={t.keep} disabled={busy} onClick={() => setSelected(undefined)} />
                       </div>
                     ) : (
-                      <Button quiet label={t.withdraw} accessibleLabel={t.withdrawJob.replace('{job}', job.title)}
+                      <Button action="write" quiet label={t.withdraw} accessibleLabel={t.withdrawJob.replace('{job}', job.title)}
                         disabled={selected !== undefined} onClick={() => {
                           setFeedback(undefined);
                           setActionError(undefined);

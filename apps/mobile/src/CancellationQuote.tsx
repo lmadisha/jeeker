@@ -105,11 +105,11 @@ function QuoteRead({ id, token }: { id: string; token: string | null | undefined
                   <Body>{(worker ? t.confirmWorker : t.confirmClient).replace('{amount}', formatMoney(quote.refund_cents, quote.currency))}</Body>
                   {sending && <LoadingState label={t.sending} rows={1} />}
                   <ErrorText>{failure && cancelBookingErrorText(failure)}</ErrorText>
-                  <Button label={sending ? t.sending : t.confirmYes} disabled={sending} onPress={confirm} />
+                  <Button action="write" label={sending ? t.sending : t.confirmYes} disabled={sending} onPress={confirm} />
                   <Button quiet label={t.keep} disabled={sending} onPress={() => setConfirming(false)} />
                 </View>
               ) : (
-                <Button label={t.action} onPress={() => { setChanged(false); setConfirming(true); }} />
+                <Button action="write" label={t.action} onPress={() => { setChanged(false); setConfirming(true); }} />
               )}
             </>
           )}

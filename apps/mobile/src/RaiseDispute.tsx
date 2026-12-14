@@ -117,7 +117,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
             <Body>{photoCount}</Body>
             <ErrorText>{error}</ErrorText>
             {busy && <LoadingState label={t.submitting} rows={1} />}
-          <Button label={busy ? t.submitting : t.submit} disabled={busy} onPress={() => void submit()} />
+          <Button action="write" label={busy ? t.submitting : t.submit} disabled={busy} onPress={() => void submit()} />
             <Button quiet label={t.edit} disabled={busy} onPress={() => { setSubmitKey(undefined); setError(undefined); }} />
           </>
         ) : (

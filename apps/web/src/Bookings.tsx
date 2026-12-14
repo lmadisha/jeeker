@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, confirmBooking, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto, watchPaymentWindow } from '@jeeker/api-client';
+import { ApiError, blocksOfflineAction, confirmBooking, getBooking, getMe, listBookings, markDone, newIdempotencyKey, resumeCheckout, uploadProofPhoto, watchPaymentWindow, type OfflineQueue } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { bookingCheckoutErrorText, bookingCompletionErrorText, bookingConfirmErrorText, bookingPaymentTime, bookingReleaseTime, en, errorText } from '@jeeker/i18n';
 import {
@@ -15,6 +15,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { LoadingState, EmptyState, RequestState, NotAllowedState } from './components/ScreenState';
 import { BookingReview } from './BookingReview';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
+import { useQueueSnapshot } from './offline-writes';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
@@ -42,12 +44,14 @@ type MarkDoneProps = {
   booking: Booking;
   token: string;
   completionKey: string;
+  queue?: OfflineQueue;
   onBack: () => void;
   onChange: (booking: Booking) => void;
   onDone: (booking: Booking) => void;
 };
 
-function MarkDone({ booking, token, completionKey, onBack, onChange, onDone }: MarkDoneProps) {
+function MarkDone({ booking, token, completionKey, queue, onBack, onChange, onDone }: MarkDoneProps) {
+  const disableProof = blocksOfflineAction(useOffline(), 'write');
   const [busy, setBusy] = useState<'upload' | 'confirm'>();
   const [error, setError] = useState<string>();
   const inFlight = useRef(false);
@@ -72,7 +76,12 @@ function MarkDone({ booking, token, completionKey, onBack, onChange, onDone }: M
   }
 
   function confirm() {
-    return run('confirm', async () => onDone(await markDone(client, booking.id, completionKey)));
+    return run('confirm', async () => {
+      const submit = () => markDone(client, booking.id, completionKey);
+      const updated = queue ? await queue.submit({ kind: 'markDone', target: booking.id, key: completionKey }, submit) : await submit();
+      if (updated) onDone(updated);
+      else onBack();
+    });
   }
 
   const inputId = useId();
@@ -98,7 +107,8 @@ function MarkDone({ booking, token, completionKey, onBack, onChange, onDone }: M
           <Body>{t.proofHint.replace('{count}', String(PROOF_PHOTO_MAX_COUNT))}</Body>
           <label htmlFor={inputId} style={text(type.label)}>{t.addProof}</label>
           <input id={inputId} className="jk-btn" type="file" accept="image/jpeg,image/png,image/webp"
-            capture="environment" disabled={!!busy} style={{ ...text(type.button), minHeight: size.touchMin, maxWidth: '100%' }}
+            capture="environment" disabled={!!busy || disableProof}
+            aria-disabled={disableProof || undefined} aria-describedby={disableProof ? `${inputId}-reason` : undefined} style={{ ...text(type.button), minHeight: size.touchMin, maxWidth: '100%' }}
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = '';
@@ -107,23 +117,26 @@ function MarkDone({ booking, token, completionKey, onBack, onChange, onDone }: M
               setPendingPhoto({ file, key });
               void upload(file, key);
             }} />
+          {disableProof && <span id={`${inputId}-reason`}>{en.screenState.offlineWrite}</span>}
           {pendingPhoto && error && (
-            <Button quiet label={t.retry} disabled={!!busy} onClick={() => void upload(pendingPhoto.file, pendingPhoto.key)} />
+            <Button action="write" quiet label={t.retry} disabled={!!busy} onClick={() => void upload(pendingPhoto.file, pendingPhoto.key)} />
           )}
         </>
       )}
       {busy === 'confirm' && <LoadingState label={t.confirmingDone} rows={1} />}
       {busy === 'upload' && <LoadingState label={t.proofUploading} />}
       {error && <ErrorText>{error}</ErrorText>}
-      <Button label={busy === 'confirm' ? t.confirmingDone : t.confirmDone} disabled={!!busy} onClick={() => void confirm()} />
+      <Button action="markDone" label={busy === 'confirm' ? t.confirmingDone : t.confirmDone} disabled={!!busy} onClick={() => void confirm()} />
       <Button quiet label={t.backToBooking} disabled={!!busy} onClick={onBack} />
     </>
   );
 }
 
-function BookingDetail({ booking, token, onChange }: {
+function BookingDetail({ booking, token, queue, waiting, onChange }: {
   booking: Booking; token: string; onChange: (booking: Booking) => void;
+  queue?: OfflineQueue; waiting: boolean;
 }) {
+  const offline = useOffline();
   const [completing, setCompleting] = useState(false);
   const [completionKey] = useState(newIdempotencyKey);
   const [, updateTime] = useState(0);
@@ -223,8 +236,8 @@ function BookingDetail({ booking, token, onChange }: {
     }
   }
 
-  if (completing && booking.role === 'worker' && booking.status === 'funded') {
-    return <MarkDone booking={booking} token={token} completionKey={completionKey}
+  if (completing && !waiting && booking.role === 'worker' && booking.status === 'funded') {
+    return <MarkDone booking={booking} token={token} completionKey={completionKey} queue={queue}
       onBack={() => setCompleting(false)}
       onChange={onChange}
       onDone={(updated) => { setCompleting(false); onChange(updated); }} />;
@@ -254,14 +267,14 @@ function BookingDetail({ booking, token, onChange }: {
         ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
       }}>{en.chat.message}</Link>}
       {address && !(role === 'worker' && status === 'completed') && <Body>{`${t.address}: ${address}`}</Body>}
-      {contact ? (
+      {!offline && contact ? (
         <div>
           <Body>{contact.first_name ? t.contactName.replace('{name}', contact.first_name) : t.contact}</Body>
           <a className="jk-btn" href={`tel:${contact.phone}`} style={{
             ...text(type.bodyLg), color: c('link'), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin,
           }}>{contact.phone}</a>
         </div>
-      ) : <Body>{t.contactPending}</Body>}
+      ) : <Body>{offline ? t.contactOffline : t.contactPending}</Body>}
       {paid ? <Body>{t.paid.replace('{amount}', formatMoney(booking.price_cents, currency))}</Body> : (
         <dl style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gap: space[2] }}>
           {amounts.map(([label, cents]) => (
@@ -296,27 +309,28 @@ function BookingDetail({ booking, token, onChange }: {
               .replace('{worker}', other_party.first_name || t.workerFallback)}</Body></div>
             {releasing && <LoadingState label={t.releasingPayment} rows={1} />}
             {releaseError && <ErrorText>{releaseError}</ErrorText>}
-            <Button label={releasing ? t.releasingPayment : t.releasePayment}
+            <Button action="write" label={releasing ? t.releasingPayment : t.releasePayment}
               disabled={releasing} onClick={() => void releasePayment()} />
             <Button quiet label={t.backToBooking} disabled={releasing}
               onClick={() => { setConfirming(false); setReleaseError(undefined); }} />
           </>
-        : <Button label={t.confirmDone} onClick={() => setConfirming(true)} />)}
+        : <Button action="write" label={t.confirmDone} onClick={() => setConfirming(true)} />)}
       {canQuoteCancellation && (
         <Link className="jk-btn" href={`/bookings/${booking.id}/cancel`} style={{
           ...text(type.button), display: 'inline-flex', alignItems: 'center',
           minHeight: size.touchMin, color: c('link'), alignSelf: 'flex-start',
         }}>{en.cancellationQuote.action}</Link>
       )}
-      {role === 'worker' && status === 'funded' && (started
-        ? <Button label={t.markDone} onClick={() => setCompleting(true)} />
+      {waiting && <div role="status"><Body>{en.offlineQueue.completionWaiting}</Body></div>}
+      {role === 'worker' && status === 'funded' && !waiting && (started
+        ? <Button action="markDone" label={t.markDone} onClick={() => setCompleting(true)} />
         : <NotAllowedState message={t.notStarted.replace('{time}', formatJobStart(job.starts_at))} retry={() => void refreshBooking()} />)}
       {paymentClosed && <Body>{errorText('payment_window_closed')}</Body>}
       {role === 'client' && status === 'awaiting_payment' && !paymentClosed && (
         <>
           {paymentDeadline && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
           {checkoutError && <ErrorText>{bookingCheckoutErrorText(checkoutError)}</ErrorText>}
-          <Button
+          <Button action="write"
             label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
             disabled={sending}
             onClick={() => void continuePayment()}
@@ -404,9 +418,12 @@ function choiceStyle(selected: boolean) {
 
 type Result = { booking: Booking } | { bookings: BookingListItem[]; availableRoles: BookingRole[] } | { error: string; failure?: ApiError };
 
-function BookingRead({ token, id, reviewing = false }: {
-  token: string | null | undefined; id?: string; reviewing?: boolean;
+function BookingRead({ token, id, queue, reviewing = false }: {
+  token: string | null | undefined; id?: string; reviewing?: boolean; queue?: OfflineQueue;
 }) {
+  const offline = useQueueSnapshot(queue);
+  const waiting = offline.waiting.some((entry) => entry.kind === 'markDone' && entry.target === id);
+  const sent = offline.sent.find((entry) => entry.kind === 'markDone' && entry.target === id);
   const [result, setResult] = useState<Result>();
   const [attempt, setAttempt] = useState(0);
 
@@ -427,6 +444,10 @@ function BookingRead({ token, id, reviewing = false }: {
     );
     return () => { active = false; };
   }, [id, token, attempt]);
+
+  useEffect(() => {
+    if (sent?.kind === 'markDone') setResult({ booking: sent.booking });
+  }, [sent]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
   const reviewDeadline = displayed?.status === 'completed' ? displayed.review?.window_ends_at : null;
@@ -479,7 +500,7 @@ function BookingRead({ token, id, reviewing = false }: {
       ) : 'booking' in result && token ? (reviewing
           ? <BookingReview booking={result.booking} token={token} onChange={(booking) => setResult({ booking })}
               onRefresh={() => setAttempt((current) => current + 1)} />
-          : <BookingDetail booking={result.booking} token={token} onChange={(booking) => setResult({ booking })} />)
+          : <BookingDetail booking={result.booking} token={token} queue={queue} waiting={waiting} onChange={(booking) => setResult({ booking })} />)
         : 'bookings' in result && <BookingList bookings={result.bookings} availableRoles={result.availableRoles} />}
     </Screen>
   );
@@ -491,9 +512,9 @@ export function MyBookingsPage() {
 }
 
 export function BookingDetailPage() {
-  const { token } = useSession();
+  const { token, offlineQueue } = useSession();
   const { id } = useParams<{ id: string }>();
-  return <BookingRead key={`${id}:${token}`} id={id} token={token} />;
+  return <BookingRead key={`${id}:${token}`} id={id} token={token} queue={offlineQueue} />;
 }
 
 export function BookingReviewPage() {

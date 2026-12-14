@@ -6,6 +6,9 @@ Jeeker has 52 screens: 43 for clients and workers, and 9 in the admin console. E
 
 Web, mobile and admin screens follow the device or browser colour preference. See [the dark mode rules](design.md#26-dark-mode-rules).
 
+
+Web and mobile share the [offline content](design.md#offline-content-149) and [queued action](design.md#queued-actions-148) patterns.
+
 ## Shared screens
 
 Seventeen screens are used by clients and workers alike. Building them once is the biggest saving in the app.
@@ -47,8 +50,9 @@ S-08 opens at `/chats` from Messages on signed-in home. Each row shows the
 other person's first name and photo or initial, the job title, and the most
 recent message and time. S-09 opens at `/chats/[applicationId]` from a row
 or the Message action in C-04, W-04/W-05 or the worker's S-11. The thread
-shows messages oldest first, with your messages on the right. Failed sends
-stay visible with a retry. Rejected and withdrawn threads show a read-only
+shows messages oldest first, with your messages on the right. Offline messages
+show as waiting in the thread and send on reconnect. A refused queued send
+shows the reason above the screen. Rejected and withdrawn threads show a read-only
 notice. Both screens refresh on focus and poll while visible.
 
 ## Worker screens
@@ -61,10 +65,10 @@ Fifteen screens take a worker from finding a job to being paid. All are in the f
 | W-02 | Browse jobs     | Workers open `/browse` from signed-in home on web and mobile. The screen requests location and shows open jobs ordered urgent first and then nearest. Each row shows title, category, local start, pay, rounded distance and any Urgent label. Search by title or description and use Load more to continue. Loading, no results, location unavailable and request failures have distinct states, with retry for failures. Select a row to open W-04                                                                                                           | FR-06        |
 | W-03 | Filters         | The Filters toggle below search shows the active count. Choose one category or All, Any distance or 5/10/25/50 km, Any date, Today or Next 7 days, and an optional minimum in whole rand. Apply or Clear starts again at the first page and keeps the search text                                                                                                                                                                                                                                                                                              | FR-06        |
 | W-04 | Job detail      | `/browse/{id}` shows title, category, urgency, description, local start, suburb when available, approximate distance, pay, workers needed and the client rating placeholder. It has loading, location and request retry states, an unavailable message for jobs that are no longer open, and a link back to Browse. Below the rating, Apply opens W-05. If the worker has applied, the screen shows Already applied. When the category has active requirements, a Certificates this job needs block lists each as Approved, Pending or Needed, with a link to W-12 (#72)                                                                                                                                            | FR-06, FR-08 |
-| W-05 | Apply           | `/browse/{id}/apply` shows the job title and pay, then the worker’s first name, offering rate, completed jobs and rating (or No reviews yet). An optional note accepts up to 500 characters. Send is unavailable without a matching active offering, while any requirement is not approved (the same block as W-04 and a message explain why), or while the request is sending. The screen reports an existing application, confirms a successful send, and offers retry for location and transient request failures. The back link returns to job detail. After success or if the job is missing, it returns to Browse. While the note is empty, Draft a note fills it with a suggestion (AI, or a template when the AI is unavailable) marked Suggested until the worker edits it; it shows loading and failure states. When the worker reaches the draft limit, a message asks them to try again later and they can still write a note. Nothing is sent until the worker taps Send | FR-08, FR-25 |
+| W-05 | Apply           | `/browse/{id}/apply` shows the job title and pay, then the worker’s first name, offering rate, completed jobs and rating (or No reviews yet). An optional note accepts up to 500 characters. Send is unavailable without a matching active offering, while any requirement is not approved (the same block as W-04 and a message explain why), or while the request is sending. The screen reports an existing application, confirms a successful send, and offers retry for location and transient request failures. The back link returns to job detail. After success or if the job is missing, it returns to Browse. While the note is empty, Draft a note fills it with a suggestion (AI, or a template when the AI is unavailable) marked Suggested until the worker edits it; it shows loading and failure states. When the worker reaches the draft limit, a message asks them to try again later and they can still write a note. The worker taps Send to confirm. An offline application shows as waiting and sends on reconnect. | FR-08, FR-25, NFR-03 |
 | W-06 | My applications | Worker home links to `/applications`. Shows Pending, Hired, Rejected and Withdrawn, hiding empty sections. Rows open job detail or the booking for a hired application with a booking. Confirming withdrawal moves the row to Withdrawn. Covers loading, empty, offline and error states with retry. | FR-08 |
 | W-07 | My bookings | Upcoming, Awaiting confirmation, Completed and Disputed tabs. Unpaid bookings are hidden. Rows show the job price and link to S-11. | FR-15 |
-| W-08 | Mark job done   | The assigned worker can upload optional proof photos and confirm. Returns to S-11 with the release countdown, date and time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | FR-15, FR-16 |
+| W-08 | Mark job done   | The assigned worker can upload optional proof photos and confirm. Offline confirmation waits for a connection. After acceptance, S-11 shows the release countdown, date and time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | FR-15, FR-16 |
 | W-09 | My profile      | The worker's own profile with edit buttons and prompts for what is missing. Workers can retry a failed load. On mobile, the prompts and actions scroll with the profile, and the profile refreshes when workers return from editing.                                                                                                                                                                                                                                                                                                                                                                                   | FR-03        |
 | W-10 | Add a category  | The worker picks a category and sees what it requires                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | FR-03, FR-04 |
 | W-11 | Edit offering   | Rate, area served and availability for one category. After saving the offering, workers can add or remove photos and short clips                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | FR-03        |
@@ -75,7 +79,7 @@ Fifteen screens take a worker from finding a job to being paid. All are in the f
 
 W-01 uses a compact list that works with a handful of jobs. Distances come from the offering’s base location, so the feed can load without asking for device location.
 
-W-01 and W-02 request just the fields visible in each job card. Job descriptions load when the worker opens W-04. Job posts have no photo or clip attachments, so their cards show text only. W-11 accepts offering clips up to 30 seconds.
+W-01 and W-02 request just the fields visible in each job card. Browse reopens the last loaded cards offline and hides Load more. W-04 loads the full description separately and can reopen offline once the worker has viewed it. Job posts have no photo or clip attachments, so their cards show text only. W-11 accepts offering clips up to 30 seconds.
 
 ## Client screens
 
@@ -177,13 +181,12 @@ once that time arrives. W-08 is a separate view within the booking route on
 web and mobile. Before confirming, the worker can add up to five optional
 photos and see each upload as a thumbnail. Web uses a file picker with camera
 capture where supported. Mobile offers the camera and the photo library.
-Confirm is disabled during an upload or confirmation, and the view shows a
-message when an operation fails or the device is offline. On success it
-returns to S-11 with **Marked done**, **Releases automatically in {time left}**
+Confirm is disabled during an upload or confirmation. Offline, photo upload
+requires reconnecting and the confirmed completion shows as waiting in S-11.
+After the API accepts the completion, S-11 updates with **Marked done**, **Releases automatically in {time left}**
 and the payment release date and time (#102). The client sees **Marked done**, the proof photos and **Releases automatically
 in {time left}**. **Confirm** opens the question **Release {amount} to
-{first name}?**. **Release payment** is disabled while sending and an offline
-retry reuses the same request key.
+{first name}?**. **Release payment** is disabled while sending or offline.
 
 On S-11 and C-09, **Raise a dispute** opens S-13 at `/bookings/[id]/dispute`
 on web and mobile while the booking is funded or marked done. Enter a reason,
@@ -213,7 +216,7 @@ Marked-done bookings appear under **To confirm** for clients and **Awaiting conf
 
 Each screen, on web and mobile, needs five states designed, not only the one where everything works. On a weak connection users will see the other four often.
 
-Web, mobile and the staff console use shared presentation for loading, empty, offline, error and eligibility states. Screens provide the retry and the next action for their context. A read can expose the server message and use the refusal details to route someone to ID verification when it is required. Browsers use online and offline events as well as API reachability. Mobile uses API fetch failures. The offline notice ships in #153. Last-loaded content and queued writes are tracked in #149 and #148.
+Web, mobile and the staff console use shared presentation for loading, empty, offline, error and eligibility states. Screens provide the retry and the next action for their context. A read can expose the server message and use the refusal details to route someone to ID verification when it is required. Browsers use online and offline events as well as API reachability. Mobile uses API fetch failures. The offline notice (#153) accompanies [last-loaded content](design.md#offline-content-149) and [queued actions](design.md#queued-actions-148).
 
 Mobile screens recheck eligible actions when the user returns from a prerequisite screen. Apply refreshes the category and certificate status while keeping the worker's note. Earnings reloads after the worker returns from ID verification (#153).
 

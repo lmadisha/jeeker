@@ -111,11 +111,11 @@ function Applications({ token }: { token: string }) {
                   <View style={{ gap: space[2], marginTop: space[3] }}>
                     <Body live>{t.confirm.replace('{job}', job.title)}</Body>
                     <ErrorText>{actionError}</ErrorText>
-                    <Button label={busy ? t.withdrawing : t.confirmWithdraw} disabled={busy} onPress={() => void confirm(id)} />
+                    <Button action="write" label={busy ? t.withdrawing : t.confirmWithdraw} disabled={busy} onPress={() => void confirm(id)} />
                     <Button quiet label={t.keep} disabled={busy} onPress={() => setSelected(undefined)} />
                   </View>
                 ) : (
-                  <Button quiet label={t.withdraw} accessibleLabel={t.withdrawJob.replace('{job}', job.title)}
+                  <Button action="write" quiet label={t.withdraw} accessibleLabel={t.withdrawJob.replace('{job}', job.title)}
                     disabled={selected !== undefined} onPress={() => {
                       setFeedback(undefined);
                       setActionError(undefined);

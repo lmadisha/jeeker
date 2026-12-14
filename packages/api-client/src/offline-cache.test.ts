@@ -1,0 +1,184 @@
+import { afterEach, expect, test, vi } from 'vitest';
+
+import type { OpenJobCard } from '@jeeker/shared';
+
+import { apiUnreachable, browseJobsFeed, getBooking, getEarnings, getOpenJob, getPayoutAccount, listBookings, listCategories, listNotifications, getIdDocument, requestPin, setOfflineSession, type FetchLike } from './index';
+
+const baseUrl = 'https://api.example.test';
+const session = { token: 'session-a', scope: 'scope-a' };
+let disk: string | null = null;
+const storage = {
+  read: () => disk,
+  write: (value: string) => { disk = value; },
+  clear: () => { disk = null; },
+};
+const result = { currency: 'ZAR', paid_cents: 0, held_cents: 0, bookings: [] };
+const response = (value: unknown, status = 200) => ({ ok: status === 200, status, json: async () => value });
+const client = (fetch: FetchLike, token = session.token) => ({ baseUrl, getToken: () => token, fetch });
+const unreachable: FetchLike = async () => { throw new TypeError('Network down'); };
+
+test('shows the outage when a write is the first request to lose its connection', async () => {
+  await getEarnings(client(async () => response(result)));
+  expect(apiUnreachable()).toBe(false);
+  await expect(requestPin({ baseUrl, fetch: unreachable }, '+27820000000')).rejects.toMatchObject({ code: 'network_error' });
+  expect(apiUnreachable()).toBe(true);
+  await getEarnings(client(async () => response(result)));
+  expect(apiUnreachable()).toBe(false);
+});
+
+afterEach(() => {
+  setOfflineSession(null, storage);
+  vi.restoreAllMocks();
+});
+
+test('reads the previous successful list on a network failure, including after reload', async () => {
+  setOfflineSession(session, storage);
+  await expect(getEarnings(client(async () => response(result)))).resolves.toEqual(result);
+  expect(disk).toContain('scope-a');
+  expect(disk).not.toContain('session-a');
+  setOfflineSession(session, storage);
+  await expect(getEarnings(client(unreachable))).resolves.toEqual(result);
+  await expect(listBookings(client(unreachable))).rejects.toMatchObject({ code: 'network_error' });
+});
+
+test('isolates accounts and clears stored data and late responses on sign-out', async () => {
+  setOfflineSession(session, storage);
+  await getEarnings(client(async () => response(result)));
+  await expect(getEarnings(client(unreachable, 'session-b'))).rejects.toMatchObject({ code: 'network_error' });
+  let complete!: (value: ReturnType<typeof response>) => void;
+  const pending = getEarnings(client(() => new Promise((resolve) => { complete = resolve; })));
+  await Promise.resolve();
+  setOfflineSession(null, storage);
+  complete(response(result));
+  await pending;
+  expect(disk).toBeNull();
+  setOfflineSession({ token: 'session-b', scope: 'scope-b' }, storage);
+  await expect(getEarnings(client(unreachable, 'session-b'))).rejects.toMatchObject({ code: 'network_error' });
+});
+
+test('leaves sensitive and explicitly uncached reads out of device storage', async () => {
+  setOfflineSession(session, storage);
+  const online = client(async () => response({ idDocument: { rejectionReason: 'private' }, saved: true }));
+  await getIdDocument(online);
+  await getPayoutAccount(online);
+  await listCategories(online);
+  expect(disk).toBeNull();
+  for (const read of [getIdDocument, getPayoutAccount, listCategories]) {
+    await expect(read(client(unreachable))).rejects.toMatchObject({ code: 'network_error' });
+  }
+});
+
+test('expires old entries and drops a snapshot when the server denies access', async () => {
+  setOfflineSession(session, storage);
+  await getEarnings(client(async () => response(result)));
+  await expect(getEarnings(client(async () => response({}, 403)))).rejects.toMatchObject({ status: 403 });
+  await expect(getEarnings(client(unreachable))).rejects.toMatchObject({ code: 'network_error' });
+  await getEarnings(client(async () => response(result)));
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 24 * 60 * 60 * 1000);
+  await expect(getEarnings(client(unreachable))).rejects.toMatchObject({ code: 'network_error' });
+  expect(disk).toBeNull();
+});
+
+test('does not restore a snapshot from a read that finishes after session revocation', async () => {
+  setOfflineSession(session, storage);
+  let complete!: (value: ReturnType<typeof response>) => void;
+  const pending = getEarnings(client(() => new Promise((resolve) => { complete = resolve; })));
+  await expect(listBookings(client(async () => response({}, 401)))).rejects.toMatchObject({ status: 401 });
+  complete(response(result));
+  await pending;
+  expect(disk).toBeNull();
+});
+
+test('keeps the newer response when reads finish out of order', async () => {
+  setOfflineSession(session, storage);
+  let complete!: (value: ReturnType<typeof response>) => void;
+  const pending = getEarnings(client(() => new Promise((resolve) => { complete = resolve; })));
+  const updated = { ...result, held_cents: 30000 };
+  await getEarnings(client(async () => response(updated)));
+  complete(response(result));
+  await pending;
+
+  await expect(getEarnings(client(unreachable))).resolves.toEqual(updated);
+});
+
+
+test('redacts private booking fields and still requires a live payment check', async () => {
+  setOfflineSession(session, storage);
+  const booking = {
+    id: 'booking',
+    status: 'funded',
+    job: { title: 'Event setup', address: 'Private booking address' },
+    contact: { first_name: 'Demo', phone: 'Private booking phone' },
+    proof_photos: [{ id: 'proof', url: 'Private proof link' }],
+    dispute: { reason: 'Private dispute reason' },
+  };
+  await expect(getBooking(client(async () => response({ booking })), 'booking')).resolves.toEqual(booking);
+  expect(disk).not.toContain('Private');
+  await expect(getBooking(client(unreachable), 'booking')).resolves.toMatchObject({
+    job: { title: 'Event setup', address: null }, contact: null, proof_photos: [], dispute: null,
+  });
+  await expect(getBooking({ ...client(unreachable), liveOnly: true }, 'booking')).rejects.toMatchObject({ code: 'network_error' });
+});
+
+test('reopens all previously loaded notification pages, without claiming more are available offline', async () => {
+  setOfflineSession(session, storage);
+  const first = { notifications: [{ id: 'newer' }], next_cursor: 'next', unread: 2 };
+  const older = { notifications: [{ id: 'older' }], next_cursor: 'never-loaded', unread: 2 };
+  await listNotifications(client(async () => response(first)));
+  await listNotifications(client(async () => response(older)), 'next');
+  await expect(listNotifications(client(unreachable))).resolves.toEqual({
+    notifications: [{ id: 'newer' }, { id: 'older' }], next_cursor: null, unread: 2,
+  });
+});
+
+test('reopens compact Browse results while keeping full job details in their own snapshot', async () => {
+  setOfflineSession(session, storage);
+  const point = { lat: -26.2041, lng: 28.0473 };
+  const filters = { min_price_cents: 20000, q: 'table setup' };
+  const card: OpenJobCard = {
+    id: 'tables', category_name: 'Events', title: 'Set out tables',
+    starts_at: '2026-12-20T12:00:00Z', currency: 'ZAR', price_cents: 25000,
+    urgent: false, distance_m: 1200,
+  };
+  const second = { ...card, id: 'chairs', title: 'Set out chairs' };
+  const detail = { ...card, description: 'Set out twenty numbered tables.' };
+  const fetch = vi.fn<FetchLike>(async (url) => {
+    if (url.includes('/v1/jobs/open/tables?')) return response({ job: detail });
+    if (url.includes('cursor=page-2')) {
+      return response({ jobs: [card, second], next_cursor: 'page-3' });
+    }
+    return response({ jobs: [card], next_cursor: 'page-2' });
+  });
+
+  const first = await browseJobsFeed(client(fetch), point, filters);
+  expect(first).toEqual({ jobs: [card], next_cursor: 'page-2' });
+  await expect(browseJobsFeed(client(fetch), point, filters, first)).resolves.toEqual({
+    jobs: [card, second], next_cursor: 'page-3',
+  });
+  const cardRequests = fetch.mock.calls.map(([url]) => url);
+  expect(cardRequests).toHaveLength(2);
+  for (const url of cardRequests) {
+    expect(url).toContain('/v1/jobs/open?');
+    expect(url).toMatch(/[?&]view=card(&|$)/);
+    expect(url).toMatch(/[?&]q=table%20setup(&|$)/);
+    expect(url).toMatch(/[?&]min_price_cents=20000(&|$)/);
+  }
+  expect(cardRequests[0]).not.toContain('cursor=');
+  expect(cardRequests[1]).toMatch(/[?&]cursor=page-2(&|$)/);
+  expect(disk).not.toContain(String(point.lat));
+  expect(disk).not.toContain(detail.description);
+  await expect(getOpenJob(client(fetch), card.id, point)).resolves.toEqual(detail);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch.mock.calls[2]?.[0]).not.toContain('view=');
+
+  setOfflineSession(session, storage);
+  await expect(browseJobsFeed(client(unreachable), null, {})).resolves.toEqual({
+    jobs: [card, second], next_cursor: null,
+  });
+  await expect(getOpenJob(client(unreachable), card.id, null)).resolves.toEqual(detail);
+  await expect(getOpenJob(client(unreachable), second.id, null)).rejects.toMatchObject({ code: 'network_error' });
+  await expect(browseJobsFeed({ ...client(unreachable), liveOnly: true }, null, {}))
+    .rejects.toMatchObject({ code: 'network_error' });
+  await expect(getOpenJob({ ...client(unreachable), liveOnly: true }, card.id, null))
+    .rejects.toMatchObject({ code: 'network_error' });
+});

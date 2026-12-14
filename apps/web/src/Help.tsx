@@ -8,10 +8,11 @@ import {
   type SupportCategory, validSupportMessage,
 } from '@jeeker/shared';
 import Link from 'next/link';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 
 import { ErrorState, LoadingState, NotAllowedState, OfflineState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
 import { useSession } from './session';
 import { Body, Button, c, fieldSurface, Screen, text, TextArea, Title } from './signin/ui';
 
@@ -20,17 +21,8 @@ const faq = supportFaq({ ...CANCELLATION, feePercent: FEE_RATE_BPS / 100, autoRe
 const messageError = t.messageError.replace('{max}', String(SUPPORT_MESSAGE_MAX_LENGTH));
 const headingStyle = { ...text(type.title2), margin: 0 };
 
-function subscribeToBrowserNetwork(listener: () => void) {
-  window.addEventListener('online', listener);
-  window.addEventListener('offline', listener);
-  return () => {
-    window.removeEventListener('online', listener);
-    window.removeEventListener('offline', listener);
-  };
-}
-
 function SupportForm({ token }: { token: string }) {
-  const offline = useSyncExternalStore(subscribeToBrowserNetwork, () => !navigator.onLine, () => false);
+  const offline = useOffline();
   const [category, setCategory] = useState<SupportCategory | ''>('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -96,7 +88,7 @@ function SupportForm({ token }: { token: string }) {
       {!offline && error && (error.code === 'network_error' ? <OfflineState message={t.offline} />
         : <RequestState error={{ code: error.code, status: 'status' in error ? error.status : undefined }}
           fallback={t.sendError} />)}
-      <Button submit disabled={sending || offline} label={sending ? t.sending : error ? en.screenState.retry : t.submit} />
+      <Button action="write" submit disabled={sending || offline} label={sending ? t.sending : error ? en.screenState.retry : t.submit} />
     </form>
   </>;
 }

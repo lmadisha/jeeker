@@ -36,7 +36,7 @@ export interface ChatThreadState {
 interface ChatThreadActions {
   identify(): Promise<string>;
   list(after?: string): Promise<ChatMessages>;
-  send(body: string, key: string): Promise<ChatMessage>;
+  send(body: string, key: string): Promise<ChatMessage | undefined>;
   newKey(): string;
   errorCode(error: unknown): string;
   update(state: ChatThreadState): void;
@@ -80,6 +80,7 @@ export function createChatThread({ identify, list, send, newKey, errorCode, upda
     } catch (error) {
       if (!active()) return;
       const code = errorCode(error);
+      if (code === 'network_error' && state.messages) return;
       if (!clearForAccessError(code)) publish({ error: code });
     }
   }
@@ -88,7 +89,9 @@ export function createChatThread({ identify, list, send, newKey, errorCode, upda
     publish({ pending: { ...pending, error: undefined } });
     try {
       const message = await send(pending.body, pending.key);
-      if (state.pending?.key === pending.key) publish({ messages: merge([message]), pending: undefined });
+      if (state.pending?.key === pending.key) {
+        publish({ ...(message && { messages: merge([message]) }), pending: undefined });
+      }
     } catch (error) {
       if (state.pending?.key !== pending.key) return;
       const code = errorCode(error);
@@ -101,6 +104,9 @@ export function createChatThread({ identify, list, send, newKey, errorCode, upda
 
   return {
     refresh,
+    accept(message: ChatMessage) {
+      if (state.messages && !received.has(message.id)) publish({ messages: merge([message]) });
+    },
     send(value: string) {
       const body = value.trim();
       if (!state.writable || state.pending || !body || [...body].length > CHAT_MESSAGE_MAX_CHARS) return false;

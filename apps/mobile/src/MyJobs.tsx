@@ -68,7 +68,7 @@ function JobDetailView({ job, onEdit, onCancel, onApplicants, cancelling }: {
       <Button quiet label={en.applicants.count.replace('{count}', String(job.applicant_count))} onPress={onApplicants} />
       <JobAmounts cents={job.price_cents} />
       {editable && <Button label={t.edit} disabled={cancelling} onPress={onEdit} />}
-      {cancellable && <Button quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onPress={onCancel} />}
+      {cancellable && <Button action="write" quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onPress={onCancel} />}
     </>
   );
 }

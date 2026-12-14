@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { FetchLike } from '@jeeker/api-client';
+import { getMe, type FetchLike } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -70,7 +70,10 @@ test('retries the selected image with the same key and shows pending on the matc
     Object.defineProperty(input, 'files', { value: [new File(['source'], 'fixture.png', { type: 'image/png' })] });
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
     expect(container.querySelector('[role=alert]')?.textContent).toContain(upload.offline);
-    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === upload.retry)!.click());
+    const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === upload.retry)!;
+    expect(retry.disabled).toBe(true);
+    await act(async () => { await getMe({ baseUrl: '', getToken: () => null, fetch: async () => Response.json({}) }); });
+    await act(async () => retry.click());
     expect(fetch.mock.calls[1]).toEqual(fetch.mock.calls[2]);
     expect(fetch.mock.calls[2]?.[0]).toBe('/v1/me/certificates/requirement-1');
     expect(container.textContent).toContain(t.pending);

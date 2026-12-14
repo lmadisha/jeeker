@@ -1,4 +1,4 @@
-import { ApiError, apiUnreachable, newIdempotencyKey, submitSupportRequest, subscribeToApiReachability } from '@jeeker/api-client';
+import { ApiError, newIdempotencyKey, submitSupportRequest } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, supportFaq } from '@jeeker/i18n';
 import {
@@ -6,11 +6,12 @@ import {
   type SupportCategory, validSupportMessage,
 } from '@jeeker/shared';
 import { useRouter } from 'expo-router';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ErrorState, LoadingState, NotAllowedState, OfflineState, RequestState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
+import { useOffline } from '../src/connectivity';
 import { useSession } from '../src/session';
 import { Body, Button, Field, Screen, Title, useTheme } from '../src/signin/ui';
 
@@ -38,7 +39,7 @@ function Questions() {
 
 function SupportForm({ token }: { token: string }) {
   const { colours } = useTheme();
-  const offline = useSyncExternalStore(subscribeToApiReachability, apiUnreachable);
+  const offline = useOffline();
   const [category, setCategory] = useState<SupportCategory>();
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -107,7 +108,7 @@ function SupportForm({ token }: { token: string }) {
     {sending && <LoadingState label={t.sending} rows={1} />}
     {error && !offline && <RequestState error={{ code: error.code, status: 'status' in error ? error.status : undefined }}
       fallback={t.sendError} />}
-    <Button disabled={sending} label={sending ? t.sending : offline || error ? en.screenState.retry : t.submit}
+    <Button action="write" disabled={sending} label={sending ? t.sending : offline || error ? en.screenState.retry : t.submit}
       onPress={() => void submit()} />
   </>;
 }

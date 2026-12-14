@@ -363,7 +363,7 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
         {problem && !problem.error && !problem.notVerified && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
           <ErrorText>{problem.message}</ErrorText>
         )}
-        <Button
+        <Button action={step === finalStep ? "write" : undefined}
           submit
           disabled={!valid[step] || posting || (step === finalStep && !canSubmit)}
           label={step < finalStep ? t.next : posting ? (editing ? en.myJobs.saving : t.posting) : problem ? t.retry : editing ? en.myJobs.save : t.post}

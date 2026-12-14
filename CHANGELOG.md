@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #148 queues applications, text messages and worker completion on web and mobile in `packages/api-client/src/offline-queue.ts`. The apply, chat and booking screens show waiting states and the signed-in layout shows refused actions with their reasons. Replay uses existing typed endpoints and request keys.
+
+- #149 adds last-loaded snapshots and offline write eligibility in `packages/api-client/src/offline-cache.ts`, wires them into the mobile and web session providers, and reuses screen states and shared controls to show offline content and explain disabled actions.
+
 - #151 cuts worker job-list downloads to the card fields, disables web detail prefetch and virtualizes mobile rows in `ForYou.tsx`, `BrowseJobs.tsx` and the shared list components. `apps/api/src/image-upload.ts` validates offering clip durations. `scripts/measure-job-list.mjs` measures the first real job on throttled Chromium.
 
 - #155 adds native Shortlist and Reject accessibility actions in `apps/mobile/src/Applicants.tsx`, improves control labels and text scaling in the web and mobile `src/signin/ui.tsx` components and form controls, moves focus between steps in `apps/web/src/PostJob.tsx`, and spaces the overview actions in `apps/admin/src/AdminApp.tsx`. `apps/web/src/Accessibility.test.tsx` guards control names.

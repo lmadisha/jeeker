@@ -123,6 +123,11 @@ vi.mock('react', async (load) => {
   const react = await load<typeof import('react')>();
   return {
     ...react,
+    useSyncExternalStore: <T,>(
+      subscribe: (listener: () => void) => () => void,
+      snapshot: () => T,
+      serverSnapshot?: () => T,
+    ) => hooks && serverSnapshot ? serverSnapshot() : react.useSyncExternalStore(subscribe, snapshot, serverSnapshot),
     useState: <T,>(initial: T | (() => T)) => {
       if (!hooks) return react.useState(initial);
       const { slots } = hooks;

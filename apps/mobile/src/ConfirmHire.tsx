@@ -97,7 +97,7 @@ function ConfirmHire({
       {sending && <LoadingState label={t.openingCheckout} rows={1} />}
       {error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
-        <Button
+        <Button action="write"
           label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay}
           disabled={sending}
           onPress={() => void send()}
