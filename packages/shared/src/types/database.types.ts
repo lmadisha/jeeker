@@ -128,6 +128,13 @@ export interface Database {
           "updated_at": string;
         };
       };
+      "user_settings": {
+        Row: {
+          "user_id": string;
+          "language": string;
+          "notifications": Json;
+        };
+      };
       "users": {
         Row: {
           "id": string;

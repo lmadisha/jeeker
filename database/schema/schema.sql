@@ -1261,6 +1261,27 @@ $$;
 
 
 --
+-- Name: notice_enabled(uuid, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.notice_enabled(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select case
+    when p_kind in ('payment', 'cancellation') then true
+    when coalesce(nullif(current_setting('role', true), 'none'), session_user::text) = 'jeeker_system'
+      or public.can_notify(p_user, p_kind, p_path)
+      or public.can_notify_id_document(p_user, p_kind, p_path, p_params)
+      or public.can_notify_certificate(p_user, p_kind, p_path, p_params)
+      or public.can_notify_job_review(p_user, p_kind, p_path, p_params)
+    then coalesce((select (s.notifications ->> p_kind)::boolean from public.user_settings s where s.user_id = p_user), true)
+    else true
+  end
+$$;
+
+
+--
 -- Name: publish_reviews(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2567,6 +2588,23 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: user_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_settings (
+    user_id uuid NOT NULL,
+    language text DEFAULT 'en'::text NOT NULL,
+    notifications jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT user_settings_language_supported CHECK ((language = 'en'::text)),
+    CONSTRAINT user_settings_notifications_known_booleans CHECK (
+CASE
+    WHEN (jsonb_typeof(notifications) = 'object'::text) THEN (((notifications - ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text, 'cancellation'::text, 'id_document_approved'::text, 'id_document_rejected'::text, 'certificate_approved'::text, 'certificate_rejected'::text, 'job_released'::text, 'job_removed'::text]) = '{}'::jsonb) AND (NOT jsonb_path_exists(notifications, '$.*?(@.type() != "boolean")'::jsonpath)))
+    ELSE false
+END)
+);
+
+
+--
 -- Name: applications applications_job_id_worker_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2884,6 +2922,14 @@ ALTER TABLE ONLY public.support_requests
 
 ALTER TABLE ONLY public.support_requests
     ADD CONSTRAINT support_requests_user_id_request_key_key UNIQUE (user_id, request_key);
+
+
+--
+-- Name: user_settings user_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_settings
+    ADD CONSTRAINT user_settings_pkey PRIMARY KEY (user_id);
 
 
 --
@@ -3724,6 +3770,14 @@ ALTER TABLE ONLY public.support_requests
 
 ALTER TABLE ONLY public.support_requests
     ADD CONSTRAINT support_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
+
+
+--
+-- Name: user_settings user_settings_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_settings
+    ADD CONSTRAINT user_settings_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -4577,6 +4631,33 @@ CREATE POLICY support_requests_staff_select ON public.support_requests FOR SELEC
 
 
 --
+-- Name: user_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.user_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: user_settings user_settings_owner_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY user_settings_owner_insert ON public.user_settings FOR INSERT TO jeeker_app WITH CHECK ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: user_settings user_settings_owner_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY user_settings_owner_select ON public.user_settings FOR SELECT TO jeeker_app USING ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: user_settings user_settings_owner_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY user_settings_owner_update ON public.user_settings FOR UPDATE TO jeeker_app USING ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)) WITH CHECK ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4657,4 +4738,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212202000'),
     ('20261212203000'),
     ('20261212204000'),
-    ('20261213205437');
+    ('20261213205437'),
+    ('20261213224338');
