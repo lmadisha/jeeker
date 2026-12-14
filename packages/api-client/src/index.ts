@@ -1,9 +1,13 @@
 import type { CreateSupportRequest, SupportRequestResponse, SupportRequestsResponse } from '@jeeker/shared';
+import { accountDeletion, type AccountDeletionStorage } from './account-deletion';
+import { settingsEditor } from './settings-editor';
 import { offlineRead, offlineReadKey, offlineSnapshot } from './offline-cache';
 import { createOfflineQueue, type OfflineQueue, type OfflineQueueStorage } from './offline-queue';
 import { apiUnreachable, beginReachabilityCheck, browserOffline } from './request-state';
 
-export { blocksOfflineAction, decodeOfflineSession, setOfflineSession, type OfflineAction, type OfflineSession, type OfflineStorage } from './offline-cache';
+export { isAccountDeletionSession } from './account-deletion';
+
+export { blocksOfflineAction, decodeOfflineSession, setOfflineSession, suspendOfflineSession, type OfflineAction, type OfflineSession, type OfflineStorage } from './offline-cache';
 
 export { emptyOfflineQueue, type OfflineQueue, type OfflineQueueStorage } from './offline-queue';
 
@@ -12,6 +16,7 @@ export { accountPrerequisite, apiUnreachable, requestState, subscribeToApiReacha
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
+  SettingsPatch,
   AdminCategoriesResponse,
   AdminCategoryRequest,
   AdminCategoryResponse,
@@ -104,6 +109,7 @@ import type {
 import { createChatThread, type ChatThreadState } from './chat-session';
 
 export { watchChat, type ChatThreadState } from './chat-session';
+export type { AccountDeletionState } from './account-deletion';
 
 // The browser's File/Blob shape, without making the shared client depend on DOM types.
 type PhotoBody = ArrayBuffer | { size?: number; arrayBuffer(): Promise<ArrayBuffer> };
@@ -545,6 +551,46 @@ export async function updateDetails(
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
     { first_name: details.firstName, surname: details.surname, date_of_birth: details.dateOfBirth },
   );
+}
+
+/** PATCH /v1/me: merge only the supplied settings. */
+export async function updateSettings(options: ClientOptions, settings: SettingsPatch, idempotencyKey: string) {
+  const token = await options.getToken();
+  return call<AccountResponse>(
+    options, 'PATCH', '/v1/me',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    { settings },
+  );
+}
+
+export function createSettingsEditor(options: ClientOptions) {
+  return settingsEditor({
+    read: () => getMe(options),
+    write: (patch, key) => updateSettings(options, patch, key),
+    newKey: newIdempotencyKey,
+    requestError: (error) => error instanceof ApiError ? { status: error.status, code: error.code } : { code: 'unknown' },
+  });
+}
+
+/** POST /v1/me/delete. Retries use the original confirmed request and its key. */
+export async function deleteAccount(options: ClientOptions, idempotencyKey: string): Promise<{ deleted: true }> {
+  const token = await options.getToken();
+  const result = await call<{ deleted: true }>(
+    options, 'POST', '/v1/me/delete',
+    { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
+    { confirm: true },
+  );
+  if (result?.deleted !== true) throw new ApiError(0, 'unknown', 'Account deletion could not be verified.');
+  return result;
+}
+
+export function createAccountDeletion(options: PublicClientOptions, storage: AccountDeletionStorage) {
+  return accountDeletion({
+    ...storage,
+    send: async ({ token, key }) => { await deleteAccount({ ...options, getToken: () => token }, key); },
+    newKey: newIdempotencyKey,
+    errorCode: (error) => error instanceof ApiError ? error.code : 'unknown',
+  });
 }
 
 /** GET /v1/categories: the active categories, for step 1 of C-02. */

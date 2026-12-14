@@ -6,6 +6,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import AccountDeletionGate from '../src/AccountDeletionGate';
 import { OfflineState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useOffline } from '../src/connectivity';
@@ -61,8 +62,12 @@ export default function RootLayout() {
               importantForAccessibility={ready ? 'auto' : 'no-hide-descendants'}
               accessibilityElementsHidden={!ready}
             >
-              {ready && <ConnectionNotice />}
-              <SessionScreen>{children}</SessionScreen>
+              <SessionScreen>
+                <AccountDeletionGate>
+                  {ready && <ConnectionNotice />}
+                  {children}
+                </AccountDeletionGate>
+              </SessionScreen>
             </View>
           )}
         />

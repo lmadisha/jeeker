@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import {
@@ -6,8 +6,10 @@ import {
   can,
   E164_PATTERN,
   getLevel,
+  isRequiredNotice,
   MAX_NAME_LENGTH,
   MIN_AGE_YEARS,
+  NOTIFICATION_KINDS,
   parseIsoDate,
   PIN_LENGTH,
   permissionsFor,
@@ -15,14 +17,18 @@ import {
   USER_TYPES,
   type AccountResponse,
   type MeResponse,
+  type NotificationKind,
+  type SettingsPatch,
   type UserType,
 } from '@jeeker/shared';
 
+import messages from '../../../../packages/i18n/src/en.json';
 import { bearerToken } from '../adapters/auth';
 import type { StorageAdapter } from '../adapters/storage';
 import { readJson, sendError, sendJson, sendRateLimited } from '../http';
+import { createMutationReplay, mutationKey } from '../mutate';
 import type { AccountService } from './account.service';
-import type { UserAccount } from './user.repository';
+import type { UserAccount, UserDetails } from './user.repository';
 
 export interface AuthDeps {
   service: AccountService;
@@ -42,6 +48,7 @@ interface Stored {
 export function createAuthRoutes({ service }: AuthDeps) {
   // ponytail: in-memory, per process. Replace with the database when the real provider lands.
   const replays = new Map<string, Stored>();
+  const replaySecret = randomBytes(32);
 
   return async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
     if (request.method !== 'POST') {
@@ -64,11 +71,15 @@ export function createAuthRoutes({ service }: AuthDeps) {
 
     const key = request.headers['idempotency-key'];
     const replayKey = typeof key === 'string' && key ? `${path}\n${key}` : undefined;
-    const fingerprint = JSON.stringify(body);
+    const fingerprint = createHmac('sha256', replaySecret).update(JSON.stringify(body)).digest('hex');
     const prior = replayKey && replays.get(replayKey);
     if (prior) {
       if (prior.fingerprint !== fingerprint) {
         return sendError(response, 409, 'idempotency_conflict', 'This Idempotency-Key was used for a different request.');
+      }
+      if (!isPin) {
+        const user = await service.authenticate((prior.body as { token: string }).token);
+        if (!user || user === 'unavailable') return sendError(response, 401, 'invalid_pin', 'Request a new PIN.');
       }
       response.setHeader('Idempotency-Replayed', 'true');
       return reply(prior.status, prior.body);
@@ -105,6 +116,7 @@ export interface MeDeps {
   /** Replies already sent to POST /v1/me/roles, by user and Idempotency-Key. */
   replays?: Map<string, { body: string; response: AccountResponse }>;
   storage?: StorageAdapter;
+  policyUrls?: MeResponse['policy_urls'];
   /** Clock in ms, so tests can pin today's date. */
   now?: () => number;
 }
@@ -155,6 +167,10 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
     ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS).catch(() => null)
     : null;
   const body: MeResponse = { ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl };
+  if (can(user, 'account.manage', { ownerId: user.id })) {
+    body.settings = settingsBody(await deps.service.readSettings(user.id));
+    if (deps.policyUrls && Object.keys(deps.policyUrls).length) body.policy_urls = deps.policyUrls;
+  }
   sendJson(response, 200, body);
 }
 
@@ -202,7 +218,13 @@ const invalid = (response: ServerResponse, field: string, reason?: string) =>
   // Never echo the submitted value: names and dates of birth are personal data.
   sendError(response, 422, 'validation_failed', 'Check the details and try again.', { field, ...(reason && { reason }) });
 
-export async function handlePatchMe(request: IncomingMessage, response: ServerResponse, deps: MeDeps) {
+export const mePatchReplay = () => createMutationReplay<AccountResponse | 'dob_locked' | null>(
+  (result) => result !== null && result !== 'dob_locked',
+);
+
+export async function handlePatchMe(
+  request: IncomingMessage, response: ServerResponse, deps: MeDeps & { patchReplay: ReturnType<typeof mePatchReplay> },
+) {
   const user = await signedIn(request, response, deps);
   if (!user) return;
 
@@ -214,35 +236,77 @@ export async function handlePatchMe(request: IncomingMessage, response: ServerRe
   }
 
   const input = ((await readJson(request)) ?? {}) as Record<string, unknown>;
-  const names: string[] = [];
-  for (const field of ['first_name', 'surname']) {
-    const value = typeof input[field] === 'string' ? input[field].trim() : '';
-    if (!value || value.length > MAX_NAME_LENGTH) return invalid(response, field);
-    names.push(value);
+  let settings: SettingsPatch | undefined;
+  if (Object.hasOwn(input, 'settings')) {
+    const parsed = parseSettings(input.settings);
+    if (typeof parsed === 'string') return invalid(response, parsed);
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    settings = parsed;
   }
-  const born = parseIsoDate(input.date_of_birth);
-  const today = new Date((deps.now ?? Date.now)());
-  if (!born || Date.UTC(born.year, born.month - 1, born.day) > today.getTime()) return invalid(response, 'date_of_birth');
-  if (ageInYears(born, today) < MIN_AGE_YEARS) return invalid(response, 'date_of_birth', 'under_minimum_age');
 
-  const [firstName, surname] = names as [string, string];
-  const dateOfBirth = input.date_of_birth as string;
-  const key = request.headers['idempotency-key'];
-  const replayId = typeof key === 'string' && deps.replays ? `${user.id}:details:${key}` : null;
-  // Hashed so the replay store never holds a date of birth in the clear.
-  const body = createHash('sha256').update(JSON.stringify([firstName, surname, dateOfBirth])).digest('hex');
-  const earlier = replayId ? deps.replays?.get(replayId) : undefined;
-  if (earlier) {
-    if (earlier.body !== body) {
-      return sendError(response, 409, 'idempotency_conflict', 'This key was already used with a different request.');
+  let details: UserDetails | undefined;
+  if (!settings || ['first_name', 'surname', 'date_of_birth'].some((field) => Object.hasOwn(input, field))) {
+    const firstName = typeof input.first_name === 'string' ? input.first_name.trim() : '';
+    const surname = typeof input.surname === 'string' ? input.surname.trim() : '';
+    if (!firstName || firstName.length > MAX_NAME_LENGTH) return invalid(response, 'first_name');
+    if (!surname || surname.length > MAX_NAME_LENGTH) return invalid(response, 'surname');
+    const born = parseIsoDate(input.date_of_birth);
+    const today = new Date((deps.now ?? Date.now)());
+    if (!born || Date.UTC(born.year, born.month - 1, born.day) > today.getTime()) return invalid(response, 'date_of_birth');
+    if (ageInYears(born, today) < MIN_AGE_YEARS) return invalid(response, 'date_of_birth', 'under_minimum_age');
+    details = { firstName, surname, dateOfBirth: input.date_of_birth as string };
+  }
+
+  async function save(account: UserAccount) {
+    if (details) {
+      const updated = await deps.service.updateDetails(account.id, details, settings);
+      if (!updated || updated === 'dob_locked') return updated;
+      return { ...meBody(updated), ...(settings && { settings: settingsBody(updated.settings ?? {}) }) };
     }
-    return sendJson(response, 200, earlier.response);
+    const saved = await deps.service.updateSettings(account.id, settings!);
+    return { ...meBody(account), settings: settingsBody(saved) };
   }
 
-  const updated = await deps.service.updateDetails(user.id, { firstName, surname, dateOfBirth });
-  if (updated === 'dob_locked') return invalid(response, 'date_of_birth', 'locked');
-  if (!updated) return sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
-  const reply = meBody(updated);
-  if (replayId) deps.replays?.set(replayId, { body, response: reply });
-  sendJson(response, 200, reply);
+  // The replay helper hashes the canonical body, keeping personal details out of memory.
+  return deps.patchReplay(request, response, user.id, 'me.patch', () => ({ run: () => save(user) }), (updated) => {
+    if (updated === 'dob_locked') return invalid(response, 'date_of_birth', 'locked');
+    if (!updated) return sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
+    sendJson(response, 200, updated);
+  }, { body: { details, settings } });
+}
+
+function settingsBody(settings: SettingsPatch) {
+  return {
+    language: settings.language ?? messages.settings.defaultLanguage,
+    notifications: Object.fromEntries(
+      NOTIFICATION_KINDS.map((kind) => [kind, isRequiredNotice(kind) || (settings.notifications?.[kind] ?? true)]),
+    ) as Record<NotificationKind, boolean>,
+  };
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseSettings(value: unknown): SettingsPatch | string {
+  if (!object(value) || Object.keys(value).some((key) => key !== 'language' && key !== 'notifications')) return 'settings';
+
+  const settings: SettingsPatch = {};
+  if (Object.hasOwn(value, 'language')) {
+    const language = Object.keys(messages.settings.languages).find((language) => language === value.language);
+    if (!language) return 'settings.language';
+    settings.language = language;
+  }
+  if (Object.hasOwn(value, 'notifications')) {
+    const choices = value.notifications;
+    if (!object(choices) || Object.entries(choices).some(([key, enabled]) => {
+      const kind = NOTIFICATION_KINDS.find((candidate) => candidate === key);
+      return !kind || typeof enabled !== 'boolean' || (isRequiredNotice(kind) && !enabled);
+    })) return 'settings.notifications';
+    settings.notifications = {};
+    for (const kind of NOTIFICATION_KINDS) {
+      if (Object.hasOwn(choices, kind)) settings.notifications[kind] = choices[kind] as boolean;
+    }
+  }
+  return settings.language || Object.keys(settings.notifications ?? {}).length ? settings : 'settings';
 }

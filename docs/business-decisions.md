@@ -8,6 +8,28 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-14 — Account deletion (#160)
+
+Previously, account access followed the verified phone number. The owner chose
+to revoke old sessions at erasure and permit a clean registration after a fresh
+PIN. The signed-in account can request erasure from Settings once bookings and
+settlement are clear. The ledger and immutable audit records stay, with
+[exceptions for retained content](database.md#account-erasure). The existing
+API and database handle cleanup retries. The owner still needs to verify the
+deployed auth provider and private-bucket retention settings before enabling
+deletion in a hosted environment.
+
+## 2026-12-14 — Settings and notification choices (#159)
+
+Jeeker previously delivered every supported type of notice by default. Users
+can now mute optional types for both push and the in-app list. The coordinator
+decided on 2026-12-14 to keep payment and cancellation notices always enabled
+so users hear about these events even if they mute other notices. Settings saves English
+now and allows more options as translations are added. This uses the existing
+API and database. The owner still needs to approve the terms, privacy and
+cancellation policy URLs. Until then, terms and privacy stay hidden and
+Settings offers the existing cancellation summary.
+
 ## 2026-12-14 — Offline actions (#148)
 
 With [offline content](#2026-12-14--offline-content-149) in place, a signed-in

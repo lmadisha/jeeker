@@ -2,6 +2,10 @@ export const NOTIFICATION_KINDS = ['application', 'hire', 'payment', 'message', 
   'id_document_approved', 'id_document_rejected', 'certificate_approved', 'certificate_rejected', 'job_released', 'job_removed'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
+export function isRequiredNotice(kind: NotificationKind): boolean {
+  return kind === 'payment' || kind === 'cancellation';
+}
+
 export interface AppNotification {
   id: string;
   kind: NotificationKind;

@@ -18,6 +18,10 @@ export class FakeStorageAdapter implements StorageAdapter {
     this.objects.delete(path);
   }
 
+  async list(prefix: string) {
+    return [...this.objects.keys()].filter((path) => path.startsWith(prefix));
+  }
+
   async signedReadUrl(path: string, ttlSeconds: number) {
     const id = createHash('sha256').update(path).digest('hex');
     return `https://fake-storage.invalid/${id}?ttl=${ttlSeconds}`;

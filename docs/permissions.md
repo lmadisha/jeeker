@@ -44,7 +44,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 
 | Permission          | What it allows                               | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
 | ------------------- | -------------------------------------------- | --------- | --------- | --------- | --------- | --------- |
-| `account.manage`    | Edit own profile, profile photo and settings, and manage own devices | Own       | Own       | Own       | Own       | Own       |
+| `account.manage`    | Edit own profile, profile photo and settings, request account deletion, and manage own devices | Own       | Own       | Own       | Own       | Own       |
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `reports.create` | Report a user or job | Yes | Yes | Yes | Yes | Yes |
@@ -84,6 +84,16 @@ a suspended user, remove their own device only. A suspended user is otherwise re
 S-07 (#115) also uses `account.manage` on the caller's own account: reading the
 notification list is read access, so a suspended user can still read it, and
 marking notifications read is a write. No new permission was added.
+
+S-16 settings reads and writes (#159) reuse `account.manage` on the caller’s
+own account. `GET /v1/me` includes preferences only when the caller can manage
+them. Role changes continue to use `roles.switch`. During delivery, the system
+can check one notification decision and has no access to settings rows.
+
+S-16 account deletion (#160) checks `account.manage` on the caller’s own active
+account. After account access is revoked, only the original bearer and request
+key together can resume cleanup or read the completion receipt. The deletion
+receipt gives no access to other endpoints.
 
 A worker at level 2 can be hired and can mark a job done. A real payout requires
 level 3. Payout-account onboarding (#100) saves the provider's token, but the dispatcher

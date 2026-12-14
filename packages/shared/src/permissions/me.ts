@@ -1,5 +1,16 @@
 import type { AdminLevel, Permission, Scope, UserType } from './matrix';
+import type { NotificationKind } from '../notifications';
 import type { AppLevel } from './can';
+
+export interface SettingsPatch {
+  language?: string;
+  notifications?: Partial<Record<NotificationKind, boolean>>;
+}
+
+export interface AccountSettings {
+  language: string;
+  notifications: Record<NotificationKind, boolean>;
+}
 
 /** Account fields shared by the read and write endpoints. */
 export interface AccountResponse {
@@ -11,13 +22,17 @@ export interface AccountResponse {
   suspended: boolean;
   /** True once S-05 is saved. The date of birth itself is never returned. */
   details_complete: boolean;
+  settings?: AccountSettings;
   permissions: Partial<Record<Permission, Scope>>;
 }
 
 /** Body of GET /v1/me. */
 export interface MeResponse extends AccountResponse {
   photo_url: string | null;
+  policy_urls?: Partial<Record<'terms' | 'privacy' | 'cancellation', string>>;
 }
+
+export type AccountDeletionResponse = { deleted: true };
 
 /** Body of PUT /v1/me/photo. */
 export interface ProfilePhotoResponse {

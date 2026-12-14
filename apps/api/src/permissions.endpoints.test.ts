@@ -261,12 +261,36 @@ interface EndpointCase {
 
 const accountsAndDevices: EndpointCase[] = [
   { endpoint: 'GET /v1/me', actor: 'visitor', scoped: async (request) => {
-    await assertJson(await request('GET', '/v1/me', 'visitor'), { id: actorIds.visitor });
-    await assertJson(await request('GET', '/v1/me', 'otherClient'), { id: actorIds.otherClient });
+    const changed = await request('PATCH', '/v1/me', 'visitor', { settings: { notifications: { message: false } } });
+    await assertStatus(changed, 200, 'visitor sets own message preference');
+    await assertJson(await request('GET', '/v1/me', 'visitor'), {
+      id: actorIds.visitor, settings: { notifications: { message: false } },
+    });
+    await assertJson(await request('GET', '/v1/me', 'otherClient'), {
+      id: actorIds.otherClient, settings: { notifications: { message: true } },
+    });
   } },
   { endpoint: 'PATCH /v1/me', actor: 'visitor', denied: 'support',
     payload: { first_name: 'Alex', surname: 'Fixture', date_of_birth: '2000-01-01' },
-    foreign: 'n/a: profile updates target the session account' },
+    scoped: async (request) => {
+      const settings = { settings: { notifications: { message: false } } };
+      await assertStatus(await request('PATCH', '/v1/me', 'support', settings), 403, 'staff-only settings write');
+      await assertStatus(await request('PATCH', '/v1/me', 'suspended', settings), 403, 'suspended settings write');
+      await assertJson(await request('PATCH', '/v1/me', 'visitor', settings), {
+        id: actorIds.visitor, settings: { notifications: { message: false } },
+      });
+      await assertJson(await request('GET', '/v1/me', 'otherClient'), {
+        id: actorIds.otherClient, settings: { notifications: { message: true } },
+      });
+    } },
+  { endpoint: 'POST /v1/me/delete', actor: 'visitor', denied: 'support', status: 422, payload: { confirm: false },
+    scoped: async (request) => {
+      const session = await request('POST', '/v1/auth/session', undefined, { phone, pin });
+      const { token } = await session.json() as { token: string };
+      await assertJson(await request('POST', '/v1/me/delete', token, { confirm: true, user_id: actorIds.otherClient }), { deleted: true });
+      await assertStatus(await request('GET', '/v1/me', token), 401, 'erased caller');
+      await assertStatus(await request('GET', '/v1/me', 'otherClient'), 200, 'other account remains active');
+    } },
   { endpoint: 'POST /v1/me/roles', actor: 'visitor', denied: 'support', payload: { types: ['client'] },
     foreign: 'n/a: role selection targets the session account' },
   { endpoint: 'PUT /v1/me/photo', actor: 'visitor', denied: 'support', payload: image,

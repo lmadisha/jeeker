@@ -1,8 +1,8 @@
-import { apiUnreachable, createApiOfflineQueue, decodeOfflineSession, getMe, newIdempotencyKey, setOfflineSession, subscribeToApiReachability, type OfflineQueue, type OfflineQueueStorage, type OfflineSession, type OfflineStorage } from '@jeeker/api-client';
+import { apiUnreachable, createAccountDeletion, createApiOfflineQueue, decodeOfflineSession, getMe, newIdempotencyKey, setOfflineSession, subscribeToApiReachability, suspendOfflineSession, type AccountDeletionState, type OfflineQueue, type OfflineQueueStorage, type OfflineSession, type OfflineStorage } from '@jeeker/api-client';
 import { PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { apiBaseUrl } from './config';
@@ -66,6 +66,10 @@ interface Session {
   signOut(): Promise<void>;
   pushPending: boolean;
   sessionKey?: string;
+  deletionState: AccountDeletionState | null;
+  confirmDeletion(): void;
+  retryDeletion(): Promise<void>;
+  dismissDeletion(): Promise<boolean>;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -73,24 +77,56 @@ const Ctx = createContext<Session | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<OfflineSession | null>();
   const previousSession = useRef<OfflineSession | null>(null);
+  const activeQueue = useRef<OfflineQueue | undefined>(undefined);
   const queue = useMemo(() => session?.scope
     ? createApiOfflineQueue({ baseUrl: apiBaseUrl, getToken: () => session.token }, session.scope, offlineQueueStorage)
     : undefined, [session]);
   const token = session === undefined ? undefined : session?.token ?? null;
   const [signedInNow, setSignedInNow] = useState(false);
-  const { pushPending, removePushDevices } = usePushDevices(token, signedInNow);
   const [flow, setFlow] = useState({ phone: '', resendWait: PIN_RESEND_WAIT_SECONDS });
 
+  useEffect(() => { activeQueue.current = queue; }, [queue]);
+
+  const clearQueue = useCallback((scope: string) => {
+    if (previousSession.current?.scope === scope && activeQueue.current) {
+      activeQueue.current.clear();
+    } else {
+      try { offlineQueueStorage.clear(scope); } catch { /* Storage is unavailable. */ }
+    }
+  }, []);
+
   const updateSession = useCallback((next: OfflineSession | null) => {
+    const previous = previousSession.current;
+    if (previous?.scope && previous.scope !== next?.scope) clearQueue(previous.scope);
     previousSession.current = next;
     setOfflineSession(next, offlineStorage);
     setSession(next);
-  }, []);
+  }, [clearQueue]);
+
+  const [deletion] = useState(() => createAccountDeletion({ baseUrl: apiBaseUrl }, {
+    save: (value) => SecureStore.setItemAsync(TOKEN_KEY, value),
+    forget: async (_previous, scope) => {
+      if (scope && scope !== previousSession.current?.scope) clearQueue(scope);
+      updateSession(null);
+      setSignedInNow(false);
+      setFlow({ phone: '', resendWait: PIN_RESEND_WAIT_SECONDS });
+      await SecureStore.deleteItemAsync(TOKEN_KEY);
+    },
+  }));
+  const deletionState = useSyncExternalStore(deletion.subscribe, deletion.snapshot);
+  const activeToken = deletionState ? null : token;
+  const { pushPending, removePushDevices } = usePushDevices(activeToken, signedInNow);
 
   useEffect(() => {
     let active = true;
     void SecureStore.getItemAsync(TOKEN_KEY).then(async (value) => {
-      const session = decodeOfflineSession(value);
+      if (!active) return;
+      const session = decodeOfflineSession(deletion.restore(value));
+      if (deletion.snapshot()) {
+        suspendOfflineSession();
+        setSession(null);
+        return;
+      }
       if (session && !session.scope) {
         const upgraded = { ...session, scope: newIdempotencyKey() };
         await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(upgraded)).then(
@@ -104,12 +140,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (active) updateSession(null);
     });
     return () => { active = false; };
-  }, [updateSession]);
+  }, [deletion, updateSession]);
 
   useEffect(() => {
     let active = true;
     let checking = false;
-    const foreground = () => active && previousSession.current === session && AppState.currentState === 'active';
+    const foreground = () => active && previousSession.current === session && !deletion.snapshot() && AppState.currentState === 'active';
     const reconnect = (probe = false) => {
       if (!foreground()) return;
       if (!apiUnreachable()) void queue?.drain(foreground);
@@ -138,30 +174,41 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       onFocus.remove();
       clearInterval(retry);
     };
-  }, [queue, session, token]);
+  }, [deletion, queue, session, token]);
 
   const signIn = useCallback(async (next: string) => {
+    if (deletion.snapshot()) return;
     const session = { token: next, scope: newIdempotencyKey() };
     await SecureStore.setItemAsync(TOKEN_KEY, JSON.stringify(session));
-    queue?.clear();
     updateSession(session);
     setSignedInNow(true);
-  }, [queue, updateSession]);
+  }, [deletion, updateSession]);
   const signOut = useCallback(async () => {
-    if (!(await removePushDevices())) return;
-    queue?.clear();
+    if (deletion.snapshot() || !(await removePushDevices()) || deletion.snapshot()) return;
     await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
     updateSession(null);
     setSignedInNow(false);
-  }, [queue, removePushDevices, updateSession]);
+  }, [deletion, removePushDevices, updateSession]);
+  const confirmDeletion = useCallback(() => {
+    if (!session || deletion.snapshot()) return;
+    suspendOfflineSession();
+    void deletion.confirm(session.token, session.scope);
+  }, [deletion, session]);
+  const dismissDeletion = useCallback(() => deletion.dismiss(
+    (restored) => updateSession(decodeOfflineSession(restored)),
+  ), [deletion, updateSession]);
   const startPin = useCallback(
     (phone: string, resendWait = PIN_RESEND_WAIT_SECONDS) => setFlow({ phone, resendWait }),
     [],
   );
 
   const value = useMemo(
-    () => ({ token, sessionKey: session?.scope, offlineQueue: queue, ...flow, startPin, signIn, signOut, pushPending }),
-    [token, session?.scope, queue, flow, startPin, signIn, signOut, pushPending],
+    () => ({
+      token: activeToken, sessionKey: session?.scope, offlineQueue: deletionState ? undefined : queue,
+      ...flow, startPin, signIn, signOut, pushPending,
+      deletionState, confirmDeletion, retryDeletion: deletion.retry, dismissDeletion,
+    }),
+    [activeToken, session?.scope, queue, flow, startPin, signIn, signOut, pushPending, deletion, deletionState, confirmDeletion, dismissDeletion],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

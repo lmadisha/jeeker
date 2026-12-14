@@ -1,5 +1,3 @@
-import { randomBytes } from 'node:crypto';
-
 import type { AuthAdapter } from './auth';
 
 /** Fake for tests and local development. Never imported by the production entry (index.ts, vercel.ts). */
@@ -10,18 +8,15 @@ export class FakeAuthAdapter implements AuthAdapter {
     private readonly options: { pin?: string } = {},
   ) {}
 
-  async authenticate(token: string) {
-    return this.tokens[token] ?? null;
+  async fixturePhone(token: string) {
+    return Object.hasOwn(this.tokens, token) ? this.tokens[token]! : null;
   }
 
   async requestPin() {
     // Nothing to send: the PIN is fixed.
   }
 
-  async verifyPin(phone: string, pin: string) {
-    if (this.options.pin === undefined || pin !== this.options.pin) return null;
-    const token = randomBytes(24).toString('hex');
-    this.tokens[token] = phone;
-    return { token };
+  async verifyPin(_phone: string, pin: string) {
+    return this.options.pin !== undefined && pin === this.options.pin;
   }
 }

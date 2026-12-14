@@ -1,0 +1,151 @@
+'use client';
+
+import { createSettingsEditor, type ClientOptions } from '@jeeker/api-client';
+import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
+import { en, SUPPORTED_LANGUAGES, supportFaq } from '@jeeker/i18n';
+import { CANCELLATION, isPermitted, isRequiredNotice, NOTIFICATION_KINDS } from '@jeeker/shared';
+import { useRouter } from 'next/navigation';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+
+import { BasicDetailsForm } from './BasicDetails';
+import { LoadingState, NotAllowedState, RequestState } from './components/ScreenState';
+import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
+import RoleChoice from './RoleChoice';
+import { useSession } from './session';
+import { Body, Button, c, fieldSurface, Screen, text, Title } from './signin/ui';
+
+const t = en.settings;
+const cancellation = supportFaq(CANCELLATION, 'cancellation');
+const policyKinds = ['terms', 'privacy', 'cancellation'] as const;
+
+function Section({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} style={{ display: 'grid', gap: space[3], padding: space[4], background: c('surface'), borderRadius: radius.md }}>
+      <h2 style={{ ...text(type.title3), margin: 0 }}>{label}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function SettingsForm({ client, confirmDeletion }: { client: ClientOptions; confirmDeletion: () => void }) {
+  const router = useRouter();
+  const offline = useOffline();
+  const editor = useMemo(() => createSettingsEditor(client), [client]);
+  const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
+  const [view, setView] = useState<'details' | 'roles' | 'delete'>();
+  const [language, setLanguage] = useState<string>();
+  const requiredNoticesId = useId();
+  const offlineReasonId = useId();
+  const deletionHeading = useRef<HTMLHeadingElement>(null);
+  const deletionTrigger = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef(false);
+
+  useEffect(() => {
+    if (view === 'delete') deletionHeading.current?.focus();
+    else if (returnFocus.current) {
+      deletionTrigger.current?.querySelector('button')?.focus();
+      returnFocus.current = false;
+    }
+  }, [view]);
+
+  useEffect(() => { void editor.load(); }, [editor]);
+  const me = state.me;
+  const settings = me?.settings;
+  const blocked = offline || state.saving || !!state.error;
+  const closeForm = () => setView(undefined);
+  const finishForm = () => { closeForm(); void editor.load(); };
+
+  if (me && view === 'details') return <BasicDetailsForm client={client} firstName={me.first_name ?? ''} onDone={finishForm} onBack={closeForm} />;
+  if (me && view === 'roles') return <RoleChoice client={client} initialTypes={me.types} onDone={finishForm} onBack={closeForm} />;
+
+  const allowed = me && !me.suspended && isPermitted(me, 'account.manage');
+  if (allowed && view === 'delete') return <Screen>
+    <h1 ref={deletionHeading} tabIndex={-1} style={{ ...text(type.title1), fontFamily: fontFamily.displayWeb, margin: 0 }}>
+      {t.deletion.confirmTitle}
+    </h1>
+    <Body>{t.deletion.irreversible}</Body>
+    <Body>{t.deletion.retained}</Body>
+    <Button action="write" destructive label={t.deletion.confirm} disabled={offline}
+      onClick={() => { if (!offline) confirmDeletion(); }} />
+    <Button quiet label={t.deletion.cancel} onClick={() => { returnFocus.current = true; closeForm(); }} />
+  </Screen>;
+  const urls = me?.policy_urls;
+  const showPolicies = policyKinds.some((kind) => urls?.[kind]) || cancellation.length > 0;
+  return <Screen>
+    <Title>{t.title}</Title>
+    {state.error?.status === 401
+      ? <NotAllowedState message={en.errors.unauthenticated} href="/phone" label={en.signIn.start} />
+      : <RequestState error={state.error} loading={state.loading} label={t.loading} retry={editor.retry}
+        fallback={me ? t.saveFailed : t.loadFailed} empty={allowed && !settings ? t.empty : undefined} />}
+    {me && !allowed && <NotAllowedState message={me.suspended ? en.accountSuspended.body : en.screenState.notAllowed} />}
+    {allowed && settings && <>
+      {state.saving && <LoadingState label={t.saving} rows={1} />}
+      {state.saved && <div role="status">{t.saved}</div>}
+      {offline && <div id={offlineReasonId} role="status"><Body>{en.screenState.offlineWrite}</Body></div>}
+      <Section label={t.account}>
+        {me.first_name && <Body>{me.first_name}</Body>}
+        <Button quiet label={t.editDetails} disabled={blocked} onClick={() => setView('details')} />
+      </Section>
+      {isPermitted(me, 'roles.switch') && <Section label={t.roles}>
+        <Body>{me.types.map((role) => role === 'client' ? en.roleClient : en.roleWorker).join(', ') || t.noRoles}</Body>
+        <Button quiet label={t.changeRoles} disabled={blocked} onClick={() => setView('roles')} />
+      </Section>}
+      <Section label={t.language}>
+        <select aria-label={t.language} aria-describedby={offline ? offlineReasonId : undefined}
+          value={language ?? settings.language} disabled={blocked}
+          onChange={(event) => setLanguage(event.target.value)} style={fieldSurface(undefined, blocked)}>
+          {SUPPORTED_LANGUAGES.map((code) => <option key={code} value={code}>{t.languages[code]}</option>)}
+        </select>
+        <Button quiet label={t.saveLanguage} disabled={blocked} onClick={() => editor.save({ language: language ?? settings.language })} />
+      </Section>
+      <Section label={en.notifications.title}>
+        <Body>{t.notificationsHint}</Body>
+        <div id={requiredNoticesId}><Body>{t.requiredNotices}</Body></div>
+        {NOTIFICATION_KINDS.map((kind) => {
+          const locked = isRequiredNotice(kind);
+          const enabled = locked || settings.notifications[kind];
+          const disabled = blocked || locked;
+          return <label key={kind} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space[3], minHeight: size.touchMin, cursor: disabled ? undefined : 'pointer' }}>
+            <span>{en.notifications[kind].title}</span>
+            <span style={{ display: 'flex', position: 'relative', flexShrink: 0 }}>
+              <input className="jk-input" type="checkbox" role="switch" checked={enabled} disabled={disabled}
+                aria-describedby={locked ? requiredNoticesId : offline ? offlineReasonId : undefined}
+                style={{ appearance: 'none', margin: 0, width: size.controlSm, height: size.icon, borderRadius: radius.full,
+                  background: c(enabled ? 'action' : 'textSecondary'), cursor: 'inherit' }}
+                onChange={(event) => editor.save({ notifications: { [kind]: event.target.checked } })} />
+              <span aria-hidden style={{ position: 'absolute', pointerEvents: 'none', top: space[1],
+                insetInlineStart: enabled ? undefined : space[1], insetInlineEnd: enabled ? space[1] : undefined,
+                width: space[4], height: space[4], borderRadius: radius.full,
+                background: c(enabled ? 'onAction' : 'canvas') }} />
+            </span>
+          </label>;
+        })}
+      </Section>
+      {showPolicies && <Section label={t.policies}>
+        {policyKinds.map((kind) => urls?.[kind] ? (
+          <a key={kind} href={urls[kind]} style={{ color: c('link'), minHeight: size.touchMin, display: 'grid', alignItems: 'center' }}>{t[kind]}</a>
+        ) : kind === 'cancellation' && cancellation.length > 0 ? (
+          <details key={kind}>
+            <summary style={{ minHeight: size.touchMin, lineHeight: `${size.touchMin}px`, color: c('link'), cursor: 'pointer' }}>{t.cancellation}</summary>
+            {cancellation.map(({ question, answer }) => <div key={question}>
+              <h3 style={text(type.label)}>{question}</h3><Body>{answer}</Body>
+            </div>)}
+          </details>
+        ) : null)}
+      </Section>}
+      <div ref={deletionTrigger} style={{ display: 'grid' }}>
+        <Button quiet label={t.deletion.title} disabled={blocked} onClick={() => setView('delete')} />
+      </div>
+    </>}
+    <Button quiet label={en.signIn.back} onClick={() => router.replace('/')} />
+  </Screen>;
+}
+
+export default function Settings() {
+  const { token, confirmDeletion } = useSession();
+  const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
+  if (token === undefined) return <Screen><LoadingState label={t.loading} /></Screen>;
+  if (!token) return <Screen><Title>{t.title}</Title><NotAllowedState message={en.errors.unauthenticated} href="/phone" label={en.signIn.start} /></Screen>;
+  return <SettingsForm key={token} client={client} confirmDeletion={confirmDeletion} />;
+}

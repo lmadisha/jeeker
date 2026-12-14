@@ -1,13 +1,64 @@
 import { randomUUID } from 'node:crypto';
 
 import { Client } from 'pg';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createDb, sanitize, type Db } from '../db';
 import { PostgresUserRepository } from './user.repository.postgres';
 
 // Needs a migrated database and the jeeker_app login. Skipped when the variable is not set.
 const url = process.env.TEST_APP_DATABASE_URL;
+const adminUrl = process.env.TEST_DATABASE_URL;
+
+test.skipIf(!url || !adminUrl)('erasure waits for an in-flight profile upload and refuses later writes', async () => {
+  const db = createDb(url!);
+  const admin = new Client({ connectionString: adminUrl });
+  const repo = new PostgresUserRepository(db);
+  const { id } = await repo.findOrCreateByPhone(`test:${randomUUID()}`);
+  const digest = randomUUID().replaceAll('-', '').repeat(2);
+  const request = randomUUID().replaceAll('-', '').repeat(2);
+  const path = `profile-photos/${id}/fixture.jpg`;
+  let entered!: () => void;
+  let release!: () => void;
+  const uploading = new Promise<void>((resolve) => { entered = resolve; });
+  const held = new Promise<void>((resolve) => { release = resolve; });
+
+  try {
+    await admin.connect();
+    expect(await repo.createSession(id, digest)).toBe(true);
+    const upload = repo.updatePhotoPath(id, path, async () => {
+      entered();
+      await held;
+    });
+    await uploading;
+    const erasure = repo.beginErasure(digest, request, true);
+    try {
+      await vi.waitFor(async () => {
+        const { rows: [result] } = await admin.query<{ waiting: boolean }>(
+          `select exists (select 1 from pg_locks where locktype = 'advisory' and not granted
+             and classid::bigint = ((hashtextextended($1, 160) >> 32) & 4294967295)
+             and objid::bigint = (hashtextextended($1, 160) & 4294967295)) as waiting`,
+          [id],
+        );
+        expect(result?.waiting).toBe(true);
+      });
+    } finally {
+      release();
+    }
+    expect(await upload).toBe(true);
+    expect(await erasure).toMatchObject({ state: 'pending', task: { id, paths: [path] } });
+    const staleUpload = vi.fn<() => Promise<void>>();
+    expect(await repo.updatePhotoPath(id, path, staleUpload)).toBe(false);
+    expect(staleUpload).not.toHaveBeenCalled();
+    expect(await repo.updateDetails(id, { firstName: 'Late', surname: 'Write', dateOfBirth: '1990-01-01' })).toBeNull();
+    expect(await repo.findBySession(digest)).toBeNull();
+  } finally {
+    release();
+    await db.end();
+    await admin.query('delete from public.users where id = $1', [id]);
+    await admin.end();
+  }
+});
 
 describe.skipIf(!url)('PostgresUserRepository (jeeker_app, row-level security on)', () => {
   const client = new Client({ connectionString: url });
@@ -70,6 +121,18 @@ describe.skipIf(!url)('PostgresUserRepository (jeeker_app, row-level security on
     const changed = await db.asUser(other.id, (tx) => tx.query('update public.users set photo_path = $1 where id = $2', ['x', id]));
     expect(changed.rowCount).toBe(0);
     expect((await repo.findById(id))?.photoPath).toBe(secondPath);
+  });
+
+  test('saves settings with the first details update and keeps them on a rejected DOB change', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    const details = { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' };
+    const settings = { language: 'en', notifications: { message: false } };
+
+    expect(await repo.updateDetails(id, details, settings)).toMatchObject({ detailsComplete: true, settings });
+    expect(await repo.updateDetails(id, { ...details, dateOfBirth: '2000-05-18' }, {
+      notifications: { message: true },
+    })).toBe('dob_locked');
+    expect(await repo.readSettings(id)).toEqual(settings);
   });
 
   test('updateDetails sets detailsComplete and keeps the date of birth out of the account', async () => {

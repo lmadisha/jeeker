@@ -1,0 +1,85 @@
+begin;
+select plan(22);
+\ir core_access_fixture.sql
+
+insert into public.users (id, phone, first_name, surname, date_of_birth, is_worker, id_verified)
+values (md5('erasable')::uuid, 'test:erasable', 'Private', 'Name', '1990-04-25', true, true);
+insert into public.id_documents (user_id, storage_path)
+values (md5('erasable')::uuid, 'id-documents/' || md5('erasable')::uuid || '/private-file');
+insert into public.offerings (id, worker_id, category_id, base_location)
+values (md5('erasable-offering')::uuid, md5('erasable')::uuid, md5('category')::uuid, 'SRID=4326;POINT(18.42 -33.92)');
+insert into public.jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
+select md5(scenario)::uuid, md5('stranger')::uuid, md5('category')::uuid, scenario, 'Counterparty job', now(),
+  'SRID=4326;POINT(18.42 -33.92)', 'Counterparty address', 10000, 'filled'
+from unnest(array['own-dispute', 'other-dispute']) scenario;
+insert into public.applications (id, job_id, worker_id, offering_id, note, status)
+select md5(scenario || '-application')::uuid, md5(scenario)::uuid, md5('erasable')::uuid,
+  md5('erasable-offering')::uuid, 'Private note', 'hired' from unnest(array['own-dispute', 'other-dispute']) scenario;
+insert into public.bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+select md5(scenario || '-booking')::uuid, md5(scenario)::uuid, md5(scenario || '-application')::uuid,
+  md5('stranger')::uuid, md5('erasable')::uuid, 10000, 1500, 'ZAR', now()
+from unnest(array['own-dispute', 'other-dispute']) scenario;
+insert into public.ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+select md5(scenario || '-booking')::uuid, 'hold', 11500, 'ZAR', scenario || '-hold'
+from unnest(array['own-dispute', 'other-dispute']) scenario;
+update public.bookings set status = 'funded', funded_at = now() where worker_id = md5('erasable')::uuid;
+insert into public.disputes (booking_id, raised_by, reason, evidence)
+values (md5('own-dispute-booking')::uuid, md5('erasable')::uuid, 'Personal reason', '["old-proof"]'),
+  (md5('other-dispute-booking')::uuid, md5('stranger')::uuid, 'Counterparty reason', '["other-proof"]');
+insert into public.ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+select md5(scenario || '-booking')::uuid, 'refund', 11500, 'ZAR', scenario || '-refund'
+from unnest(array['own-dispute', 'other-dispute']) scenario;
+update public.bookings set status = 'refunded' where worker_id = md5('erasable')::uuid;
+insert into messages (application_id, sender_id, body) values
+  (md5('own-dispute-application')::uuid, md5('erasable')::uuid, 'Owned private message'),
+  (md5('own-dispute-application')::uuid, md5('stranger')::uuid, 'Counterparty message');
+
+set local role jeeker_app;
+set local app.system = 'off';
+select set_config('app.user_id', md5('erasable')::uuid::text, true);
+
+select throws_ok($$ select * from public.account_sessions $$, '42501', null, 'account sessions are private');
+select throws_ok($$ select * from public.account_erasures $$, '42501', null, 'account erasure records are private');
+select is(public.account_session_user(repeat('a', 64)), null::uuid, 'normal actor cannot read a session digest');
+
+set local app.system = 'on';
+set local app.user_id = '';
+select ok(public.create_account_session(md5('client')::uuid, repeat('a', 64)), 'can issue a client session');
+select is((select state from public.begin_account_erasure(repeat('a', 64), repeat('1', 64))), 'blocked', 'an active client booking blocks erasure');
+select is(public.account_session_user(repeat('a', 64)), md5('client')::uuid, 'a refused erasure leaves the session valid');
+select ok(public.create_account_session(md5('erasable')::uuid, repeat('b', 64)), 'can issue a worker session');
+select is((select state from public.begin_account_erasure(repeat('b', 64), repeat('2', 64))), 'pending', 'settled disputed bookings do not prevent erasure');
+select is(public.account_session_user(repeat('b', 64)), null::uuid, 'starting erasure revokes sign-in');
+select is((select state from public.begin_account_erasure(repeat('b', 64), repeat('3', 64))), 'signed_out', 'a different request key cannot use a revoked token');
+
+reset role;
+select is_empty($$ select user_id from id_documents where user_id = md5('erasable')::uuid $$, 'document metadata is removed');
+select is_empty($$ select id from users where id = md5('erasable')::uuid and (first_name is not null or phone = 'test:erasable') $$, 'the tombstone retains no name or sign-in identifier');
+select is((select count(*) from ledger_entries where id = md5('hold')::uuid), 1::bigint, 'the ledger is preserved');
+select is((select count(*) from ledger_entries where booking_id = md5('own-dispute-booking')::uuid), 2::bigint, 'settled ledger tied to erased account remains');
+select results_eq($$ select reason, evidence from disputes where booking_id = md5('own-dispute-booking')::uuid $$,
+  $$ values ('Account data erased'::text, '[]'::jsonb) $$, 'the erasing actor’s dispute content is scrubbed');
+select results_eq($$ select reason, evidence from disputes where booking_id = md5('other-dispute-booking')::uuid $$,
+  $$ values ('Counterparty reason'::text, '["other-proof"]'::jsonb) $$, 'counterparty dispute content remains');
+select results_eq($$ select body from messages where application_id = md5('own-dispute-application')::uuid $$,
+  $$ values ('Counterparty message'::text) $$, 'remove authored messages only');
+select is_empty($$ select note from applications where worker_id = md5('erasable')::uuid and note is not null $$,
+  'application notes authored by the actor are scrubbed');
+insert into users (id, phone)
+select md5('queue' || n)::uuid, 'test:queue' || n from generate_series(1, 26) n;
+insert into account_erasures (user_id, session_digest, request_digest, started_at)
+select md5('queue' || n)::uuid, md5('queue' || n) || md5('session' || n), repeat('f', 64),
+  now() - interval '1 hour' + make_interval(secs => n) from generate_series(1, 26) n;
+
+set local role jeeker_app;
+set local app.system = 'on';
+set local app.user_id = '';
+select is((select count(*) from pending_account_erasures()), 25::bigint, 'recovery claims a bounded batch');
+select ok(exists (select 1 from pending_account_erasures() where account_id = md5('queue26')::uuid),
+  'an unattempted account is visited despite an older retained batch');
+select lives_ok($$ select finish_account_erasure(md5('erasable')::uuid) $$, 'successful storage verification can complete the receipt');
+select is((select state from begin_account_erasure(repeat('b', 64), repeat('2', 64), false)), 'deleted',
+  'the old bearer and original key can only replay confirmed deletion');
+
+select * from finish();
+rollback;

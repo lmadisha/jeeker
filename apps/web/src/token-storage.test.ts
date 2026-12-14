@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { clearToken, readToken, writeToken } from './token-storage';
+import { clearToken, readSessionSlot, readToken, writeDeletionSession, writeToken } from './token-storage';
 
 beforeEach(() => {
   const data = new Map<string, string>();
@@ -35,4 +35,23 @@ test('survives blocked storage', () => {
   expect(readToken()).toBeNull();
   expect(() => writeToken('abc')).not.toThrow();
   expect(() => clearToken()).not.toThrow();
+});
+
+test('a stale ordinary sign-out preserves a confirmed deletion receipt', () => {
+  writeToken('old-session');
+  const receipt = 'jeeker-account-deletion:{"token":"old-session","key":"request-key"}';
+  writeDeletionSession(receipt, readSessionSlot()!);
+  clearToken('old-session');
+  expect(readToken()).toBeNull();
+  expect(readSessionSlot()).toBe(receipt);
+  clearToken(receipt);
+  expect(readToken()).toBeNull();
+  expect(readSessionSlot()).toBeNull();
+});
+
+test('late deletion responses cannot replace or clear a newer browser session', () => {
+  writeToken('new-session');
+  expect(() => writeDeletionSession('cleanup-pending', 'confirmed-deletion')).toThrow();
+  clearToken('confirmed-deletion');
+  expect(readToken()).toBe('new-session');
 });

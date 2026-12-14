@@ -8,6 +8,10 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- You can ask to delete your account in Settings. Finish open bookings first. Once private-file cleanup is complete, Jeeker signs you out (#160).
+
+- Open Settings to edit your account, change roles, save your language and choose which optional notifications you receive. Payment and cancellation notices are always sent (#159).
+
 - Apply for a job, send a message or mark a job done while offline. Jeeker saves the action on this device, sends it when you reconnect, and explains if it could not go through (#148).
 
 - Keep reading your recently loaded lists when you lose your connection, with an explanation when an action needs you to reconnect (#149).
@@ -105,6 +109,10 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #160 adds `POST /v1/me/delete` and migration `20261214111629_erase_accounts.sql` for account-bound sessions, booking safeguards and durable private-file cleanup receipts.
+
+- #159 extends `GET/PATCH /v1/me` and adds migration `20261213224338_create_user_settings.sql` to constrain supported languages and notification choices and keep payment and cancellation notices enabled.
 
 - #148 adds durable, sign-in-scoped storage for the three offline writes and foreground replay through the existing idempotent endpoints. Financial actions and uploads require a connection.
 

@@ -239,9 +239,11 @@ export class PostgresBookingRepository implements BookingRepository {
     });
   }
 
-  async addProofPhoto(userId: string, id: string, photo: ProofUpload) {
+  async addProofPhoto(userId: string, id: string, photo: ProofUpload, store?: () => Promise<void>) {
     try {
       return await this.db.asUser(userId, async (tx) => {
+        // The account fence spans storage. The insert alone locks the booking row.
+        await store?.();
         const { rows: [stored] } = await tx.query<StoredProofPhoto>(
           `insert into public.booking_proof_photos (booking_id, uploaded_by, object_path, content_type, size_bytes)
            values ($1, $2, $3, $4, $5) returning id, object_path as "objectPath"`,
@@ -256,6 +258,10 @@ export class PostgresBookingRepository implements BookingRepository {
       }
       throw error;
     }
+  }
+
+  storeDisputePhoto(userId: string, store: () => Promise<void>) {
+    return this.db.asUser(userId, store);
   }
 
   async list(userId: string): Promise<BookingListItem[]> {

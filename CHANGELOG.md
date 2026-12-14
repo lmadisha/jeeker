@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #160 adds account deletion in Settings. `apps/api/src/accounts/erasure.ts` revokes account sessions, retries verified private-file cleanup and guards against active bookings. `20261214111629_erase_accounts.sql` scrubs personal content and preserves the ledger and immutable audit history.
+
+- #159 adds Settings (S-16) in `apps/mobile/app/settings.tsx` and `apps/web/src/Settings.tsx`. The account API saves supported language and notice preferences, and the shared notification insert respects optional choices for push and the in-app list. Payment and cancellation switches stay on. See `20261213224338_create_user_settings.sql`.
+
 - #148 queues applications, text messages and worker completion on web and mobile in `packages/api-client/src/offline-queue.ts`. The apply, chat and booking screens show waiting states and the signed-in layout shows refused actions with their reasons. Replay uses existing typed endpoints and request keys.
 
 - #149 adds last-loaded snapshots and offline write eligibility in `packages/api-client/src/offline-cache.ts`, wires them into the mobile and web session providers, and reuses screen states and shared controls to show offline content and explain disabled actions.
