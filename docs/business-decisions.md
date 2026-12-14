@@ -8,6 +8,10 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-14 — Job list delivery (#151)
+
+The apps now request only the fields they show in the worker job lists. Selecting a job loads its description. The web app no longer prefetches each job detail, and native lists render a limited window of rows to reduce work on low-memory phones. The API checks that offering clips fit the existing 30-second limit. The changes add no service costs or dependencies. The mobile maintainer owns the remaining [Android performance check](job-list-performance.md#android-floor-device-check-150).
+
 ## 2026-12-13 — System appearance (#154)
 
 Web and admin share browser colour resolution, and mobile applies its theme

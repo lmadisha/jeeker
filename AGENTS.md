@@ -53,6 +53,7 @@ workspace symlinks at runtime.
 - Run API: `pnpm --filter api dev`
 - Test one file: `pnpm test path/to/file.test.ts`
 - Test everything: `pnpm test`
+- Measure job-list speed: see [the 3G benchmark](docs/job-list-performance.md)
 - Types: `pnpm typecheck`
 - Lint: `pnpm lint`
 - New migration: `dbmate new <verb>_<object>`

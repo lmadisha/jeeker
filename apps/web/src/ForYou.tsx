@@ -3,7 +3,7 @@
 import { ApiError, getRecommendedJobs } from '@jeeker/api-client';
 import { size, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import type { RecommendedJob } from '@jeeker/shared';
+import type { RecommendedJobCard } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
@@ -16,7 +16,7 @@ import { c, ErrorText, Screen, text, Title } from './signin/ui';
 type State =
   | { kind: 'loading' | 'signedOut' }
   | { kind: 'error'; code: string; failure?: ApiError }
-  | { kind: 'ready'; jobs: RecommendedJob[] };
+  | { kind: 'ready'; jobs: RecommendedJobCard[] };
 
 const t = en.forYou;
 const actionStyle = {
@@ -57,7 +57,7 @@ function Recommendations({ token }: { token: string | null | undefined }) {
   useEffect(() => {
     if (!token) return;
     let active = true;
-    getRecommendedJobs({ baseUrl: apiBaseUrl, getToken: () => token }).then(
+    getRecommendedJobs({ baseUrl: apiBaseUrl, getToken: () => token }, 'card').then(
       (jobs) => { if (active) setState({ kind: 'ready', jobs }); },
       (error: unknown) => {
         if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', failure: error instanceof ApiError ? error : undefined });

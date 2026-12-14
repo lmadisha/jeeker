@@ -13,6 +13,7 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `features.md` | Here |
 | `brand/` | Here. Logo files |
 | `requirements.md` | Here |
+| `job-list-performance.md` | [3G benchmark and Android floor-device checks](job-list-performance.md) |
 | `security-review.md` | [Sprint 11 security review (#158)](security-review.md) |
 | `api.md` | Here. Flagged: still assumes Supabase |
 | `permissions.md` | Here |

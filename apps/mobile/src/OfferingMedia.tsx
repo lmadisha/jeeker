@@ -88,6 +88,9 @@ function problemFor(error: unknown) {
   if (!(error instanceof ApiError)) return t.failed;
   if (error.code === 'network_error') return t.offline;
   if (error.code === 'media_limit_reached') return t.limit;
+  if (error.details?.field === 'clip_duration') {
+    return t.tooLong.replace('{seconds}', String(OFFERING_CLIP_MAX_SECONDS));
+  }
   if (error.status === 413) return t.tooLarge;
   if (error.status === 415) return t.wrongType;
   return t.failed;

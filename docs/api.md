@@ -127,6 +127,7 @@ Idempotency-Key: 0b9d6c1e-...
 - `starts_after` is inclusive and `starts_before` is exclusive. Supply ISO 8601 timestamps with a zone. When both are present, the later bound must follow the earlier one. An invalid range reports `starts_before`. The device chooses local day boundaries.
 - Only future open jobs from other clients appear. Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. Omitting the distance filter leaves the radius unrestricted.
 - The response is `{ jobs: [...], next_cursor: string | null }`. Each job includes `id`, `category_id`, `category_name`, `title`, `description`, `starts_at`, `price_cents`, `currency`, `workers_needed`, `urgent`, nullable `area` and `distance_m` rounded to the nearest 100 metres. Only the API talks to the database. Its projection leaves out the address, coordinates and client ID.
+- The apps request `view=card` for list rows. This returns `id`, `title`, `category_name`, `starts_at`, `price_cents`, `currency`, `distance_m` and `urgent` with the same sort order, page size and cursor. The detail route supplies the description, area and worker count on selection. Job records have no image or clip attachments.
 - Send `next_cursor` unchanged with the same location, search and filters to fetch another page. A null cursor means the end. The cursor is opaque; it carries only the distance rounded to 100 m, never the exact one. A job that crosses the 24-hour threshold between requests may appear twice or be skipped.
 
 ### Viewing an open job
@@ -255,7 +256,7 @@ A worker holds one offering per category, each with its own rate. FR-03.
 
 ### Offering media
 
-- `POST /v1/me/offerings/{categoryId}/media` takes a raw JPEG, PNG, WebP, MP4 or QuickTime file and its matching `Content-Type`. It returns `201 { media: { id, kind, url } }`. Photos have a 4 MiB limit and clips have a 12 MiB limit. The apps check the 30-second clip limit before upload. Each offering holds up to eight items.
+- `POST /v1/me/offerings/{categoryId}/media` takes a raw JPEG, PNG, WebP, MP4 or QuickTime file and its matching `Content-Type`. It returns `201 { media: { id, kind, url } }`. Photos have a 4 MiB limit and clips have a 12 MiB limit. The apps check the 30-second clip limit before upload. The API reads the uploaded movie and track presentation durations before saving. Clips must have readable durations in a self-contained, non-fragmented file. Each offering holds up to eight items.
 - `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` returns `204` after removing the row. The object stays in storage.
 - Both writes require `offerings.manage` and an `Idempotency-Key`. Successful writes replay within the handling API process. Upload replays sign a fresh URL.
 - The offering list and public profile include `media: [{ id, kind, url }]` per category, oldest first, with read links valid for 10 minutes. A signing failure omits that item.
@@ -265,7 +266,8 @@ A worker holds one offering per category, each with its own rate. FR-03.
 | 404 | `not_found` | The caller has no offering in that category or the item is outside that offering |
 | 409 | `media_limit_reached` | The offering already holds eight items |
 | 413 | `payload_too_large` | The file exceeds its byte limit |
-| 415 | `unsupported_media_type` | The file format is unsupported or differs from its Content-Type |
+| 415 | `unsupported_media_type` | The file format differs from Content-Type, is unsupported, or has no readable clip duration |
+| 422 | `validation_failed` | The clip exceeds 30 seconds (`details.field: "clip_duration"`) or the idempotency key is invalid |
 | 503 | `storage_unavailable` | Upload storage is unavailable |
 
 ### Certificates (FR-04, W-12)
@@ -891,7 +893,7 @@ and existing bookings remain accessible under their existing permissions.
 
 ### Recommended jobs (FR-24)
 
-`GET /v1/recommendations/jobs` requires a signed-in worker with `recommendations.view` and takes no parameters. It returns `200 { "jobs": [] }` when there are no matches. Each job uses the same public `OpenJob` fields as browse. Its `distance_m` is measured from the matching offering’s base and rounded to 100 m.
+`GET /v1/recommendations/jobs` requires a signed-in worker with `recommendations.view`. It returns `200 { "jobs": [] }` when there are no matches. Each job uses the same public `OpenJob` fields as browse. The apps request `view=card` to get the same compact fields as browsing plus the recommendation reason. The `distance_m` is measured from the matching offering’s base and rounded to 100 m.
 
 The feed covers future open jobs accepting applications in categories where the worker has an active offering. It excludes the worker’s own jobs, all jobs they have already applied to, and jobs with a zero fit score. The API returns up to 20 jobs, ordered by descending score, then by earliest start time and job ID. Scores and exact locations are private.
 

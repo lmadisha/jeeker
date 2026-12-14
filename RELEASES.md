@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- For you and Browse jobs download less data. Open a job to load its full description. Offering clips can be up to 30 seconds (#151).
+
 - Screen readers can shortlist or reject applicants from the mobile card, larger text fits more controls, and staff overview buttons have room to wrap (#155).
 
 - Help is now on the home screen. It answers common questions, even offline, and lets you send a message to the support team. Staff see your message in the admin console (#161).
@@ -99,6 +101,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #151 adds a compact job-list response, virtualized mobile results and API enforcement of the offering clip duration cap. See the [job-list performance check](docs/job-list-performance.md).
 
 - #155 adds native applicant actions, scalable web form controls and posting-step focus, and tests accessible names and card actions.
 

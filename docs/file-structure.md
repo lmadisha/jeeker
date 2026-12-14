@@ -512,6 +512,7 @@ docs/
 └── brand/                       Logo files, logo animations and the error logo. List in brand/README.md
 
 scripts/
+├── measure-job-list.mjs         Chrome 3G timing against apps/api/src/jobs/job-list-perf.fixture.ts
 ├── raw-colour.test.ts           Rejects raw colours in app source and stylesheets
 ├── gen-types.sh                 Regenerates database.types.ts
 └── check-migrations.sh          Fails if a merged migration was edited

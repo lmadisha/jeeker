@@ -108,6 +108,9 @@ export type ApplicantReason =
   | { source: 'rules'; code: 'new_worker'; params: Record<string, never> };
 
 export type RecommendedJob = OpenJob & { reason: JobReason };
+export type OpenJobCard = Pick<OpenJob, 'id' | 'title' | 'category_name' | 'starts_at'
+  | 'price_cents' | 'currency' | 'distance_m' | 'urgent'>;
+export type RecommendedJobCard = OpenJobCard & Pick<RecommendedJob, 'reason'>;
 
 export interface JobApplication {
   id: string;
@@ -210,8 +213,8 @@ export function openJobsFilters(draft: OpenJobsFilterDraft, now = new Date()): O
   return filters;
 }
 
-export interface OpenJobsPage {
-  jobs: OpenJob[];
+export interface OpenJobsPage<JobRow = OpenJob> {
+  jobs: JobRow[];
   next_cursor: string | null;
 }
 

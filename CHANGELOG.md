@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #151 cuts worker job-list downloads to the card fields, disables web detail prefetch and virtualizes mobile rows in `ForYou.tsx`, `BrowseJobs.tsx` and the shared list components. `apps/api/src/image-upload.ts` validates offering clip durations. `scripts/measure-job-list.mjs` measures the first real job on throttled Chromium.
+
 - #155 adds native Shortlist and Reject accessibility actions in `apps/mobile/src/Applicants.tsx`, improves control labels and text scaling in the web and mobile `src/signin/ui.tsx` components and form controls, moves focus between steps in `apps/web/src/PostJob.tsx`, and spaces the overview actions in `apps/admin/src/AdminApp.tsx`. `apps/web/src/Accessibility.test.tsx` guards control names.
 
 - #161 adds Help (S-17): ten common questions in `packages/i18n` (`help.faq`), a Contact support form in `apps/web/src/Help.tsx` and `apps/mobile/app/help.tsx`, support requests in the new `support_requests` table (migration `20261213205437_create_support_requests.sql`) with `POST /v1/support-requests`, `GET /v1/support-requests/mine`, `GET /v1/admin/support-requests` and `POST /v1/admin/support-requests/{id}/close` in `apps/api/src/support-requests/`, permissions `support.requests.create`, `.read` and `.manage` in `packages/shared`, and a Support requests list in `apps/admin/src/SupportRequests.tsx`.

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can, PROFILE_PHOTO_READ_TTL_SECONDS, type JobApplicant, type Permission, type PermissionUser } from '@jeeker/shared';
+import { can, PROFILE_PHOTO_READ_TTL_SECONDS, type JobApplicant, type OpenJob, type OpenJobCard, type Permission, type PermissionUser } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
@@ -47,6 +47,10 @@ const denied = (response: ServerResponse, me: PermissionUser, permission: Permis
 
 const missing = (response: ServerResponse) =>
   sendError(response, 404, 'not_found', 'Job not found.');
+
+function jobCard({ id, title, category_name, starts_at, price_cents, currency, distance_m, urgent }: OpenJob): OpenJobCard {
+  return { id, title, category_name, starts_at, price_cents, currency, distance_m, urgent };
+}
 
 export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: JobDeps) {
   const replay = createMutationReplay<Result>((result) => typeof result !== 'string' && !('kind' in result));
@@ -96,7 +100,10 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
     }
     const query = parseOpenJobsQuery(params, now());
     if ('field' in query) return invalid(response, query.field);
-    sendJson(response, 200, await jobs.browse(me.id, query.input));
+    const page = await jobs.browse(me.id, query.input);
+    sendJson(response, 200, params.get('view') === 'card'
+      ? { ...page, jobs: page.jobs.map(jobCard) }
+      : page);
   }
 
   async function recommend(request: IncomingMessage, response: ServerResponse) {
@@ -107,7 +114,11 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       return sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
     response.setHeader('Cache-Control', 'no-store');
     try {
-      sendJson(response, 200, await jobs.recommend(me.id, now()));
+      const result = await jobs.recommend(me.id, now());
+      const params = new URL(request.url ?? '', 'http://localhost').searchParams;
+      sendJson(response, 200, params.get('view') === 'card'
+        ? { jobs: result.jobs.map((job) => ({ ...jobCard(job), reason: job.reason })) }
+        : result);
     } catch {
       if (!response.destroyed) sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');
     }

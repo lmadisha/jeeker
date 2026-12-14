@@ -2,27 +2,27 @@ import { ApiError, browseOpenJobs, listCategories } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
-  OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
+  OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobCard, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
-import { OpenJobRow } from './OpenJobRow';
+import { OpenJobListSeparator, OpenJobRow } from './OpenJobRow';
 import { useSession } from './session';
-import { Linking } from 'react-native';
 
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.browseJobs;
+type JobCardsPage = OpenJobsPage<OpenJobCard>;
 
 type State =
   | { kind: 'locating' | 'locationError' | 'signedOut' }
-  | { kind: 'loading'; page?: OpenJobsPage }
-  | { kind: 'error'; code: string; failure?: ApiError; page?: OpenJobsPage }
-  | { kind: 'ready'; page: OpenJobsPage };
+  | { kind: 'loading'; page?: JobCardsPage }
+  | { kind: 'error'; code: string; failure?: ApiError; page?: JobCardsPage }
+  | { kind: 'ready'; page: JobCardsPage };
 
 interface FilterProps {
   draft: OpenJobsFilterDraft;
@@ -112,42 +112,53 @@ function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, onHo
   const readyForSearch = loading || state.kind === 'ready' || state.kind === 'error';
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
-        <Title>{t.title}</Title>
-        {readyForSearch && (
-          <View style={{ gap: space[2] }}>
-            <Field label={t.searchLabel} value={query} maxLength={OPEN_JOBS_MAX_QUERY_LENGTH}
-              onChangeText={onQuery} returnKeyType="search" onSubmitEditing={() => { if (!loading) onSearch(); }} />
-            <Button label={t.search} onPress={onSearch} disabled={loading} />
-          </View>
-        )}
-        {readyForSearch && <Pressable accessibilityRole="button" accessibilityState={{ expanded: Boolean(filterPanel) }}
-          onPress={onToggleFilters} style={{ minHeight: size.touchMin, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ ...type.button, color: colours.link }}>
-            {filterCount ? t.filtersCount.replace('{count}', String(filterCount)) : t.filters}
-          </Text>
-        </Pressable>}
-        {readyForSearch && filterPanel && <BrowseFilters {...filterPanel} />}
-        {(state.kind === 'locating' || loading) && (
-          <LoadingState label={loading ? t.loading : t.locating} />
-        )}
-        {state.kind === 'signedOut' && <ErrorText>{errorText('unauthenticated')}</ErrorText>}
-        {state.kind === 'locationError' && <NotAllowedState message={t.locationError} action={<Button quiet label={en.screenState.openSettings} onPress={() => void Linking.openSettings()} />} retry={onRetry} />}
-        {state.kind === 'error' && <RequestState error={state.failure ?? state.code} retry={onRetry} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
-        {state.kind === 'ready' && !state.page.jobs.length && (
-          <View accessibilityLiveRegion="polite"><Body>{t.empty}</Body></View>
-        )}
-        {page?.jobs.map((job) => <OpenJobRow key={job.id} job={job} />)}
-        {state.kind === 'ready' && state.page.next_cursor !== null && <Button quiet label={t.loadMore} onPress={onMore} />}
-        <Button quiet label={en.myJobs.home} onPress={onHome} />
-      </ScrollView>
+      <FlatList
+        data={page?.jobs}
+        keyExtractor={(job) => job.id}
+        renderItem={({ item }) => <OpenJobRow job={item} />}
+        initialNumToRender={6}
+        windowSize={7}
+        ItemSeparatorComponent={OpenJobListSeparator}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: space[6] }}
+        ListHeaderComponent={<View style={{ gap: space[4], paddingBottom: space[4] }}>
+          <Title>{t.title}</Title>
+          {readyForSearch && (
+            <View style={{ gap: space[2] }}>
+              <Field label={t.searchLabel} value={query} maxLength={OPEN_JOBS_MAX_QUERY_LENGTH}
+                onChangeText={onQuery} returnKeyType="search" onSubmitEditing={() => { if (!loading) onSearch(); }} />
+              <Button label={t.search} onPress={onSearch} disabled={loading} />
+            </View>
+          )}
+          {readyForSearch && <Pressable accessibilityRole="button" accessibilityState={{ expanded: Boolean(filterPanel) }}
+            onPress={onToggleFilters} style={{ minHeight: size.touchMin, justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={{ ...type.button, color: colours.link }}>
+              {filterCount ? t.filtersCount.replace('{count}', String(filterCount)) : t.filters}
+            </Text>
+          </Pressable>}
+          {readyForSearch && filterPanel && <BrowseFilters {...filterPanel} />}
+          {(state.kind === 'locating' || loading) && (
+            <LoadingState label={loading ? t.loading : t.locating} />
+          )}
+          {state.kind === 'signedOut' && <ErrorText>{errorText('unauthenticated')}</ErrorText>}
+          {state.kind === 'locationError' && <NotAllowedState message={t.locationError} action={<Button quiet label={en.screenState.openSettings} onPress={() => void Linking.openSettings()} />} retry={onRetry} />}
+          {state.kind === 'error' && <RequestState error={state.failure ?? state.code} retry={onRetry} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
+          {state.kind === 'ready' && !state.page.jobs.length && (
+            <View accessibilityLiveRegion="polite"><Body>{t.empty}</Body></View>
+          )}
+        </View>}
+        ListFooterComponent={<View style={{ gap: space[4], paddingTop: page?.jobs.length ? space[4] : 0 }}>
+          {state.kind === 'ready' && state.page.next_cursor !== null && <Button quiet label={t.loadMore} onPress={onMore} />}
+          <Button quiet label={en.myJobs.home} onPress={onHome} />
+        </View>}
+      />
     </Screen>
   );
 }
 
 interface FeedRequest {
   q: string;
-  previous?: OpenJobsPage;
+  previous?: JobCardsPage;
   filters?: OpenJobsFilters;
 }
 
@@ -196,7 +207,7 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
     let active = true;
     const { previous, q, filters } = request;
     browseOpenJobs({ baseUrl: apiBaseUrl, getToken: () => token }, {
-      ...location, ...filters, q, cursor: previous?.next_cursor ?? undefined,
+      ...location, ...filters, q, cursor: previous?.next_cursor ?? undefined, view: 'card',
     }).then(
       (page) => {
         if (!active) return;
