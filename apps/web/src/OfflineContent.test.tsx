@@ -10,13 +10,14 @@ import BrowseJobDetail from './BrowseJobDetail';
 import BrowseJobs from './BrowseJobs';
 import { ConnectionNotice } from './components/ScreenState';
 import ForYou from './ForYou';
+import { getDeviceLocation } from './location';
 import { MyOfferingsPage } from './Offerings';
 import { SessionProvider } from './session';
 import { Button } from './signin/ui';
 import { clearToken, offlineStorage, writeToken } from './token-storage';
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'tables' }), useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('./location', () => ({ getDeviceLocation: (load: (point: { lat: number; lng: number }) => void) => load({ lat: 1, lng: 2 }) }));
+vi.mock('./location', () => ({ getDeviceLocation: vi.fn((load: (point: { lat: number; lng: number } | null) => void) => load({ lat: 1, lng: 2 })) }));
 
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
 
@@ -135,6 +136,62 @@ test('reopens the Browse cards and the visited job detail independently while of
     expect(fetch).toHaveBeenCalledTimes(2);
   } finally {
     await act(() => root.unmount());
+    online.mockRestore();
+    vi.unstubAllGlobals();
+    clearToken();
+    offlineStorage.clear();
+  }
+});
+
+test('rechecks repeated location denials and then loads live or saved Browse cards', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  const locate = vi.mocked(getDeviceLocation);
+  locate.mockImplementationOnce((done) => done(null))
+    .mockImplementationOnce((done) => done(null))
+    .mockImplementationOnce((done) => done({ lat: -26, lng: 28 }))
+    .mockImplementationOnce((done) => done(null));
+  const card = {
+    id: 'tables', category_name: 'Events', title: 'Set out tables',
+    starts_at: '2026-12-20T12:00:00Z', currency: 'ZAR', price_cents: 25000,
+    urgent: false, distance_m: 1200,
+  };
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(
+    url.endsWith('/v1/me') ? {} : { jobs: [card], next_cursor: 'another-page' },
+  )));
+  vi.stubGlobal('fetch', fetch);
+  writeToken('worker-session');
+
+  const render = (showBrowse: boolean) => act(() => root.render(
+    <SessionProvider>{showBrowse && <BrowseJobs />}</SessionProvider>,
+  ));
+  const retry = () => act(async () => [...container.querySelectorAll('button')]
+    .find((button) => button.textContent === en.screenState.checkAgain)!.click());
+
+  try {
+    await render(true);
+    expect(container.textContent).toContain(en.browseJobs.locationError);
+    await retry();
+    expect(container.textContent).toContain(en.browseJobs.locationError);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await retry();
+    expect(container.textContent).toContain(card.title);
+    expect(container.textContent).toContain(en.browseJobs.loadMore);
+
+    await render(false);
+    await render(true);
+    expect(container.textContent).toContain(en.browseJobs.locationError);
+    online.mockReturnValue(false);
+    await act(() => window.dispatchEvent(new Event('offline')));
+    await retry();
+    expect(container.textContent).toContain(card.title);
+    expect(container.textContent).not.toContain(en.browseJobs.loadMore);
+    expect(locate).toHaveBeenCalledTimes(4);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  } finally {
+    await act(() => root.unmount());
+    locate.mockReset();
     online.mockRestore();
     vi.unstubAllGlobals();
     clearToken();

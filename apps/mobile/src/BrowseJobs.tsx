@@ -217,9 +217,14 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
     return () => { active = false; };
   }, [token, location, request, focused]);
 
+  const retryLocation = () => {
+    setLocation(undefined);
+    setLocationAttempt((count) => count + 1);
+  };
+
   const load = (next: FeedRequest) => {
     setState({ kind: 'loading', page: next.previous });
-    if (!location) setLocationAttempt((count) => count + 1);
+    if (!location) retryLocation();
     setRequest(next);
   };
 
@@ -248,7 +253,7 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
       onRetry={() => {
         if (state.kind === 'locationError') {
           setState({ kind: 'locating' });
-          setLocationAttempt(locationAttempt + 1);
+          retryLocation();
         } else load({ ...request });
       }}
       onHome={onHome}
