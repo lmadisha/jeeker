@@ -18,7 +18,27 @@ const other = '33333333-3333-4333-8333-333333333333';
 const client = '44444444-4444-4444-8444-444444444444';
 const mediaPath = `/v1/me/offerings/${category}/media`;
 const photo = Uint8Array.of(0xff, 0xd8, 0xff);
-const clip = new TextEncoder().encode('\x00\x00\x00\x10ftypmp42\x00\x00\x00\x00');
+const mp4Header = Buffer.from('\x00\x00\x00\x10ftypmp42\x00\x00\x00\x00', 'latin1');
+
+function box(type: string, contents: Buffer) {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(header.length + contents.length);
+  header.write(type, 4, 'ascii');
+  return Buffer.concat([header, contents]);
+}
+
+function timedClip(movieMilliseconds: number, trackMilliseconds = movieMilliseconds) {
+  const movie = Buffer.alloc(100);
+  movie.writeUInt32BE(1000, 12);
+  movie.writeUInt32BE(movieMilliseconds, 16);
+  const track = Buffer.alloc(84);
+  track.writeUInt32BE(trackMilliseconds, 20);
+  return Uint8Array.from(Buffer.concat([mp4Header, box('moov', Buffer.concat([
+    box('mvhd', movie), box('trak', box('tkhd', track)),
+  ])), box('mdat', Buffer.of(0))]));
+}
+
+const clip = timedClip(12_000);
 
 interface Body {
   media: OfferingMedia;
@@ -84,6 +104,24 @@ test('enforces the byte limits and rejects unknown bytes and mismatched Content-
     expect(response.status).toBe(415);
     expect((await json(response)).error.code).toBe('unsupported_media_type');
   }
+});
+
+test('enforces 30 seconds on movie and track durations before persisting the clip', async ({ onTestFinished }) => {
+  const { upload, storage } = await setup(onTestFinished);
+  const put = vi.spyOn(storage, 'put');
+  for (const file of [timedClip(30_001), timedClip(30_000, 30_001)]) {
+    const response = await upload(file, 'video/mp4');
+    expect(response.status).toBe(422);
+    expect((await json(response)).error).toMatchObject({
+      code: 'validation_failed', details: { field: 'clip_duration' },
+    });
+  }
+  expect((await upload(Uint8Array.from(mp4Header), 'video/mp4')).status).toBe(415);
+  const fragmented = Uint8Array.from(Buffer.concat([timedClip(12_000), box('moof', Buffer.alloc(0))]));
+  expect((await upload(fragmented, 'video/mp4')).status).toBe(415);
+  expect(put).not.toHaveBeenCalled();
+  expect((await upload(timedClip(30_000), 'video/mp4')).status).toBe(201);
+  expect(put).toHaveBeenCalledOnce();
 });
 
 test('uploads and replays, lists signed media in order, and removes only the owner’s row', async ({ onTestFinished }) => {

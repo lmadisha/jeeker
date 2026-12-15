@@ -61,6 +61,81 @@ function clipFormat(bytes: Buffer) {
   }
 }
 
+interface ClipBox {
+  type: string;
+  contents: Buffer;
+}
+
+function* clipBoxes(bytes: Buffer): Generator<ClipBox> {
+  for (let offset = 0; offset < bytes.length;) {
+    const remaining = bytes.length - offset;
+    if (remaining < 8) throw new Error('Truncated box header');
+    const shortSize = bytes.readUInt32BE(offset);
+    const headerSize = shortSize === 1 ? 16 : 8;
+    if (remaining < headerSize) throw new Error('Truncated box size');
+    const boxSize = shortSize === 1 ? Number(bytes.readBigUInt64BE(offset + 8)) : shortSize || remaining;
+    if (boxSize < headerSize || boxSize > remaining) throw new Error('Invalid box size');
+    yield { type: bytes.toString('latin1', offset + 4, offset + 8), contents: bytes.subarray(offset + headerSize, offset + boxSize) };
+    offset += boxSize;
+  }
+}
+
+function duration(header: Buffer, offset: number) {
+  let value: bigint;
+  if (header[0] === 0) value = BigInt(header.readUInt32BE(offset));
+  else if (header[0] === 1) value = header.readBigUInt64BE(offset + 8);
+  else throw new Error('Unsupported duration version');
+  const unknown = header[0] === 0 ? 0xffff_ffffn : 0xffff_ffff_ffff_ffffn;
+  if (value === 0n || value === unknown) throw new Error('Unknown duration');
+  return value;
+}
+
+/** MP4 and QuickTime store movie and track presentation durations in the movie timescale. */
+export function clipDurationWithin(bytes: Buffer, seconds: number): boolean | undefined {
+  try {
+    let movie: Buffer | undefined;
+    let hasMediaData = false;
+    for (const box of clipBoxes(bytes)) {
+      // Fragmented uploads can extend playback beyond the duration in the movie header.
+      if (box.type === 'moof') return;
+      if (box.type === 'mdat') hasMediaData ||= box.contents.length > 0;
+      if (box.type !== 'moov') continue;
+      if (movie) return;
+      movie = box.contents;
+    }
+    if (!movie || !hasMediaData) return;
+
+    let movieHeader: Buffer | undefined;
+    let longestTrack = 0n;
+    for (const box of clipBoxes(movie)) {
+      if (box.type === 'mvex') return;
+      if (box.type === 'mvhd') {
+        if (movieHeader) return;
+        movieHeader = box.contents;
+      }
+      if (box.type !== 'trak') continue;
+
+      let trackDuration: bigint | undefined;
+      for (const child of clipBoxes(box.contents)) {
+        if (child.type !== 'tkhd') continue;
+        if (trackDuration !== undefined) return;
+        trackDuration = duration(child.contents, 20);
+      }
+      if (trackDuration === undefined) return;
+      if (trackDuration > longestTrack) longestTrack = trackDuration;
+    }
+    if (!movieHeader || longestTrack === 0n) return;
+    const movieDuration = duration(movieHeader, 16);
+    const ticksPerSecond = movieHeader.readUInt32BE(movieHeader[0] === 0 ? 12 : 20);
+    if (ticksPerSecond === 0) return;
+    const maxTicks = BigInt(seconds) * BigInt(ticksPerSecond);
+    return movieDuration <= maxTicks && longestTrack <= maxTicks;
+  } catch {
+    // Invalid box sizes and truncated numeric fields are unsupported media.
+    return undefined;
+  }
+}
+
 export async function readClip(
   request: IncomingMessage, response: ServerResponse, maxBytes: number, sizeError: string,
 ) {

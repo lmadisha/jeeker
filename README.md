@@ -26,6 +26,8 @@ The visual direction is defined in [DESIGN.md](DESIGN.md): a modern white-and-bl
 
 The requirements distinguish the original brief from proposed first-release decisions. Diagrams include both viewable SVGs and editable PlantUML sources. This pack describes a proposed system.
 
+Run the [job-list performance check](docs/job-list-performance.md) with a production web build and the local synthetic API fixture.
+
 ## Working with coding agents
 
 [AGENTS.md](AGENTS.md) defines shared project context, workflow, Git rules and verification. [CLAUDE.md](CLAUDE.md) imports it for Claude Code. See [skills and hook recommendations](docs/engineering/agent-workflow.md) and the [history-based friction review](docs/engineering/friction-review-2026-11-13.md). Hooks are not activated.

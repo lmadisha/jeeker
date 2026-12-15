@@ -1,12 +1,17 @@
 import { fontFamily, space, type } from '@jeeker/design-tokens';
 import { browseDistance, en, jobReasonText } from '@jeeker/i18n';
-import { formatJobStart, formatMoney, type OpenJob, type RecommendedJob } from '@jeeker/shared';
+import { formatJobStart, formatMoney, type OpenJobCard, type RecommendedJobCard } from '@jeeker/shared';
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { memo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Body, useTheme } from './signin/ui';
 
-export function OpenJobRow({ job }: { job: OpenJob | RecommendedJob }) {
+export function OpenJobListSeparator() {
+  return <View style={{ height: space[4] }} />;
+}
+
+export const OpenJobRow = memo(function OpenJobRow({ job }: { job: OpenJobCard | RecommendedJobCard }) {
   const { colours } = useTheme();
   return (
     <Link href={{ pathname: '/browse/[id]', params: { id: job.id } }} asChild>
@@ -21,4 +26,4 @@ export function OpenJobRow({ job }: { job: OpenJob | RecommendedJob }) {
       </Pressable>
     </Link>
   );
-}
+});

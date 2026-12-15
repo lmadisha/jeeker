@@ -101,10 +101,10 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 
 | ID | Area | Requirement |
 | --- | --- | --- |
-| NFR-01 | Devices | Runs smoothly on entry-level Android phones. Proposed floor: Android 8 with 2 GB of RAM |
+| NFR-01 | Devices | Runs smoothly on entry-level Android phones. Proposed floor: Android 8 with 2 GB of RAM. See [floor-device checks](job-list-performance.md#android-floor-device-check-150) |
 | NFR-02 | Data use | Images are compressed on the phone or in the browser before upload, clips are capped at 30 seconds, and lists load thumbnails first |
 | NFR-03 | Connectivity | Apply, send message and mark done are queued when offline and retried when the connection returns |
-| NFR-04 | Performance | The job list shows its first screen within 3 seconds on a 3G connection |
+| NFR-04 | Performance | The job list shows its first screen within 3 seconds on a 3G connection. See the [measurement procedure](job-list-performance.md) |
 | NFR-05 | Access control | A user reads only their own applications, chats and payments. The rule is enforced in the database, not only in the app |
 | NFR-06 | Money | Every money movement is recorded in a ledger and is safe to retry. Escrow status changes only on a verified message from the payment provider |
 | NFR-07 | Privacy | Personal information is handled under POPIA: collect the minimum, get consent, delete on request, and keep ID documents in private storage |

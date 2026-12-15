@@ -4,7 +4,7 @@ import { ApiError, browseOpenJobs, listCategories } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
-  OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
+  OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobCard, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -16,12 +16,13 @@ import { useSession } from './session';
 import { Body, Button, c, ErrorText, Field, fieldSurface, Screen, text, Title } from './signin/ui';
 
 const t = en.browseJobs;
+type JobCardsPage = OpenJobsPage<OpenJobCard>;
 
 type State =
   | { kind: 'locating' | 'locationError' | 'signedOut' }
-  | { kind: 'loading'; page?: OpenJobsPage }
-  | { kind: 'error'; code: string; failure?: ApiError; page?: OpenJobsPage }
-  | { kind: 'ready'; page: OpenJobsPage };
+  | { kind: 'loading'; page?: JobCardsPage }
+  | { kind: 'error'; code: string; failure?: ApiError; page?: JobCardsPage }
+  | { kind: 'ready'; page: JobCardsPage };
 
 interface FilterProps {
   draft: OpenJobsFilterDraft;
@@ -134,7 +135,7 @@ export function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMor
 
 interface FeedRequest {
   q: string;
-  previous?: OpenJobsPage;
+  previous?: JobCardsPage;
   filters?: OpenJobsFilters;
 }
 
@@ -182,7 +183,7 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
     let active = true;
     const { previous, q, filters } = request;
     browseOpenJobs({ baseUrl: apiBaseUrl, getToken: () => token }, {
-      ...location, ...filters, q, cursor: previous?.next_cursor ?? undefined,
+      ...location, ...filters, q, cursor: previous?.next_cursor ?? undefined, view: 'card',
     }).then(
       (page) => {
         if (!active) return;

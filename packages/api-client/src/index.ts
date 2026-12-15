@@ -79,6 +79,7 @@ import type {
   OfferingInput,
   OfferingMedia,
   OfferingWithMedia,
+  OpenJobCard,
   OpenJobDetail,
   OpenJobsFilters,
   OpenJobsPage,
@@ -89,6 +90,7 @@ import type {
   ProfilePhotoResponse,
   RaiseDisputeResponse,
   RecommendedJob,
+  RecommendedJobCard,
   UserType,
   WorkerProfile,
 } from '@jeeker/shared';
@@ -926,6 +928,10 @@ export async function listMyJobs(options: ClientOptions): Promise<JobSummary[]> 
   return result.jobs;
 }
 
+type BrowseJobQuery = JobInput['location'] & OpenJobsFilters & { q?: string; cursor?: string; limit?: number };
+
+export function browseOpenJobs(options: ClientOptions, query: BrowseJobQuery & { view: 'card' }): Promise<OpenJobsPage<OpenJobCard>>;
+export function browseOpenJobs(options: ClientOptions, query: BrowseJobQuery): Promise<OpenJobsPage>;
 export async function browseOpenJobs(
   options: ClientOptions,
   {
@@ -939,8 +945,9 @@ export async function browseOpenJobs(
     starts_after,
     starts_before,
     min_price_cents,
-  }: JobInput['location'] & OpenJobsFilters & { q?: string; cursor?: string; limit?: number },
-): Promise<OpenJobsPage> {
+    view,
+  }: BrowseJobQuery & { view?: 'card' },
+): Promise<OpenJobsPage<OpenJobCard>> {
   const token = await options.getToken();
   const params = [`lat=${lat}`, `lng=${lng}`];
   for (const [key, value] of Object.entries({
@@ -952,10 +959,11 @@ export async function browseOpenJobs(
     starts_after,
     starts_before,
     min_price_cents,
+    view,
   })) {
     if (value !== undefined) params.push(`${key}=${encodeURIComponent(value)}`);
   }
-  return call<OpenJobsPage>(
+  return call<OpenJobsPage<OpenJobCard>>(
     options,
     'GET',
     `/v1/jobs/open?${params.join('&')}`,
@@ -963,12 +971,14 @@ export async function browseOpenJobs(
   );
 }
 
-export async function getRecommendedJobs(options: ClientOptions): Promise<RecommendedJob[]> {
+export function getRecommendedJobs(options: ClientOptions, view: 'card'): Promise<RecommendedJobCard[]>;
+export function getRecommendedJobs(options: ClientOptions): Promise<RecommendedJob[]>;
+export async function getRecommendedJobs(options: ClientOptions, view?: 'card'): Promise<RecommendedJobCard[]> {
   const token = await options.getToken();
-  const result = await call<{ jobs: RecommendedJob[] }>(
+  const result = await call<{ jobs: RecommendedJobCard[] }>(
     options,
     'GET',
-    '/v1/recommendations/jobs',
+    view === 'card' ? '/v1/recommendations/jobs?view=card' : '/v1/recommendations/jobs',
     token ? { Authorization: `Bearer ${token}` } : {},
   );
   return result.jobs;

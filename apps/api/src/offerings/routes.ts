@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { can, OFFERING_CLIP_MAX_BYTES, OFFERING_PHOTO_MAX_BYTES } from '@jeeker/shared';
+import { can, OFFERING_CLIP_MAX_BYTES, OFFERING_CLIP_MAX_SECONDS, OFFERING_PHOTO_MAX_BYTES } from '@jeeker/shared';
 
 import type { AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import type { StorageAdapter } from '../adapters/storage';
 import { sendError, sendJson } from '../http';
-import { readClip, readImage, uploadContentType } from '../image-upload';
+import { clipDurationWithin, readClip, readImage, uploadContentType } from '../image-upload';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
 import { signMediaByCategory, signOfferingMedia } from './media';
 import { isCategoryId, parseOfferingInput } from './offering.input';
@@ -95,6 +95,15 @@ export function createOfferingRoutes({ accounts, offerings, storage }: OfferingD
     if (!file) return;
 
     const kind = file.format.type.startsWith('video/') ? 'clip' : 'photo';
+    if (kind === 'clip') {
+      const fits = clipDurationWithin(file.bytes, OFFERING_CLIP_MAX_SECONDS);
+      if (fits === undefined) {
+        return sendError(response, 415, 'unsupported_media_type', 'Send a clip with a readable duration.');
+      }
+      if (!fits) {
+        return sendError(response, 422, 'validation_failed', `Clips can be at most ${OFFERING_CLIP_MAX_SECONDS} seconds.`, { field: 'clip_duration' });
+      }
+    }
     const fingerprint = createHash('sha256').update(file.bytes).digest('hex');
     await mediaReplay(request, response, me.id, `${offeringId}:upload`,
       () => ({ run: () => offerings!.addMedia(me.id, offeringId, kind, async () => {

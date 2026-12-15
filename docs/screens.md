@@ -75,6 +75,8 @@ Fifteen screens take a worker from finding a job to being paid. All are in the f
 
 W-01 uses a compact list that works with a handful of jobs. Distances come from the offering’s base location, so the feed can load without asking for device location.
 
+W-01 and W-02 request just the fields visible in each job card. Job descriptions load when the worker opens W-04. Job posts have no photo or clip attachments, so their cards show text only. W-11 accepts offering clips up to 30 seconds.
+
 ## Client screens
 
 Eleven screens take a client from posting a job to confirming it was done. All are in the first release except C-11.
