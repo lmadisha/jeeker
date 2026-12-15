@@ -332,6 +332,10 @@ removes profile data, verification documents, certificates, payout destinations,
 devices, settings, private media and content authored by the account. Eligible
 job and offering records are made inactive and their identifying fields scrubbed.
 The account UUID remains as a non-sign-in reference for linked financial records.
+Erasing published worker reviews refreshes the affected offering ratings in the
+same transaction. Erasure and review publication lock the same offering rows.
+Each affected category uses its remaining published worker reviews, with a null
+rating when none remain.
 
 Ledger and immutable audit entries remain. Booking, offer, job and application
 identifiers required by financial foreign keys remain. Counterparty-authored

@@ -355,6 +355,7 @@ declare
   receipt public.account_erasures;
   objects text[];
   scoped_bookings jsonb;
+  rated_offerings uuid[];
 begin
   if (select is_system from public.current_api_actor()) is not true then
     return query select 'signed_out'::text, null::uuid, null::text[], null::jsonb;
@@ -422,7 +423,37 @@ begin
   delete from public.certificates where worker_id = actor;
   delete from public.booking_proof_photos where uploaded_by = actor;
   delete from public.offering_media m using public.offerings o where o.id = m.offering_id and o.worker_id = actor;
-  delete from public.reviews where author_id = actor;
+
+  -- Lock before deleting, as in publish_reviews(). Hidden reviews can be published while we wait.
+  -- Include offerings we will deactivate so concurrent erasures take the locks in the same order.
+  perform 1 from public.offerings o
+  where o.id in (
+    select owned.id from public.offerings owned where owned.worker_id = actor
+    union all
+    select rated.id from public.reviews r
+    join public.bookings b on b.id = r.booking_id and r.subject_id = b.worker_id
+    join public.offerings rated on rated.worker_id = r.subject_id and rated.category_id = r.category_id
+    where r.author_id = actor
+  )
+  order by o.id for update;
+
+  with removed as (
+    delete from public.reviews r where r.author_id = actor
+    returning r.booking_id, r.subject_id, r.category_id, r.visible
+  )
+  select array(
+    select distinct o.id from removed r
+    join public.bookings b on b.id = r.booking_id and r.subject_id = b.worker_id
+    join public.offerings o on o.worker_id = r.subject_id and o.category_id = r.category_id
+    where r.visible
+  ) into rated_offerings;
+
+  update public.offerings o set rating_avg = (
+    select avg(r.stars) from public.reviews r join public.bookings b on b.id = r.booking_id
+    where r.visible and r.subject_id = o.worker_id and r.category_id = o.category_id and r.subject_id = b.worker_id
+  )
+  where o.id = any(rated_offerings);
+
   delete from public.messages where sender_id = actor;
   delete from public.notifications n where n.user_id = actor
     or exists (select 1 from public.jobs j where j.client_id = actor and n.path in ('/jobs/' || j.id, '/jobs/' || j.id || '/applicants'))

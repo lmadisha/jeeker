@@ -1,9 +1,9 @@
 begin;
-select plan(22);
+select plan(28);
 \ir core_access_fixture.sql
 
-insert into public.users (id, phone, first_name, surname, date_of_birth, is_worker, id_verified)
-values (md5('erasable')::uuid, 'test:erasable', 'Private', 'Name', '1990-04-25', true, true);
+insert into public.users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
+values (md5('erasable')::uuid, 'test:erasable', 'Private', 'Name', '1990-04-25', true, true, true);
 insert into public.id_documents (user_id, storage_path)
 values (md5('erasable')::uuid, 'id-documents/' || md5('erasable')::uuid || '/private-file');
 insert into public.offerings (id, worker_id, category_id, base_location)
@@ -34,6 +34,45 @@ insert into messages (application_id, sender_id, body) values
   (md5('own-dispute-application')::uuid, md5('erasable')::uuid, 'Owned private message'),
   (md5('own-dispute-application')::uuid, md5('stranger')::uuid, 'Counterparty message');
 
+insert into public.offerings (id, worker_id, category_id, base_location)
+values (md5('worker-extra-offering')::uuid, md5('worker')::uuid, md5('extra-category')::uuid, 'SRID=4326;POINT(18.42 -33.92)');
+with review_jobs as (
+  insert into public.jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
+  select md5(scenario)::uuid, md5(client)::uuid, md5(category)::uuid, scenario, 'Review fixture', now(),
+    'SRID=4326;POINT(18.42 -33.92)', 'Fixture address', 10000, 'filled'
+  from (values
+    ('rated-erased', 'erasable', 'category'), ('rated-retained', 'stranger', 'category'),
+    ('rated-hidden', 'stranger', 'category'), ('rated-sole', 'erasable', 'extra-category')
+  ) as fixtures(scenario, client, category)
+  returning id, title, client_id, category_id
+), applications as (
+  insert into public.applications (id, job_id, worker_id, offering_id, status)
+  select md5(j.title || '-application')::uuid, j.id, o.worker_id, o.id, 'hired'
+  from review_jobs j join public.offerings o on o.worker_id = md5('worker')::uuid and o.category_id = j.category_id
+  returning id, job_id, worker_id
+), bookings as (
+  insert into public.bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents,
+    currency, status, original_starts_at, review_window_ends_at)
+  select md5(j.title || '-booking')::uuid, j.id, a.id, j.client_id, a.worker_id, 10000, 1500,
+    'ZAR', 'completed', now(), now() + interval '14 days'
+  from review_jobs j join applications a on a.job_id = j.id
+  returning id, job_id, client_id, worker_id
+)
+insert into public.reviews (booking_id, author_id, subject_id, category_id, stars)
+select b.id, b.client_id, b.worker_id, j.category_id, case j.title
+    when 'rated-retained' then 2 when 'rated-hidden' then 1 else 5 end
+from bookings b join review_jobs j on j.id = b.job_id
+union all
+select b.id, b.worker_id, b.client_id, j.category_id, 4
+from bookings b join review_jobs j on j.id = b.job_id where j.title = 'rated-erased';
+
+select public.publish_reviews(md5(scenario || '-booking')::uuid)
+from unnest(array['rated-erased', 'rated-retained', 'rated-sole']) as scenario;
+select is((select rating_avg from offerings where id = md5('worker-offering')::uuid), 3.50::numeric,
+  'the offering rating initially includes both published worker reviews');
+select is((select rating_avg from offerings where id = md5('worker-extra-offering')::uuid), 5.00::numeric,
+  'the other category initially has a sole published worker review');
+
 set local role jeeker_app;
 set local app.system = 'off';
 select set_config('app.user_id', md5('erasable')::uuid::text, true);
@@ -57,6 +96,13 @@ select is_empty($$ select user_id from id_documents where user_id = md5('erasabl
 select is_empty($$ select id from users where id = md5('erasable')::uuid and (first_name is not null or phone = 'test:erasable') $$, 'the tombstone retains no name or sign-in identifier');
 select is((select count(*) from ledger_entries where id = md5('hold')::uuid), 1::bigint, 'the ledger is preserved');
 select is((select count(*) from ledger_entries where booking_id = md5('own-dispute-booking')::uuid), 2::bigint, 'settled ledger tied to erased account remains');
+select is_empty($$ select id from reviews where author_id = md5('erasable')::uuid $$, 'remove reviews authored by the erased account');
+select is((select count(*) from reviews where visible and subject_id = md5('erasable')::uuid), 1::bigint,
+  'retain the published review authored by the counterparty');
+select is((select rating_avg from offerings where id = md5('worker-offering')::uuid), 2.00::numeric,
+  'recompute the offering rating from remaining published worker reviews');
+select is((select rating_avg from offerings where id = md5('worker-extra-offering')::uuid), null::numeric,
+  'clear the category rating when erasing its sole published worker review');
 select results_eq($$ select reason, evidence from disputes where booking_id = md5('own-dispute-booking')::uuid $$,
   $$ values ('Account data erased'::text, '[]'::jsonb) $$, 'the erasing actor’s dispute content is scrubbed');
 select results_eq($$ select reason, evidence from disputes where booking_id = md5('other-dispute-booking')::uuid $$,
