@@ -3,15 +3,17 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, applyToJob, getEarnings, getJobApplicants, getMe, getOpenJob, rejectApplication, setShortlisted } from '@jeeker/api-client';
+import { ApiError, applyToJob, getEarnings, getJobApplicants, getMe, getOpenJob, rejectApplication, setOfflineSession, setShortlisted } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import type { JobApplicant, MeResponse, OpenJobDetail } from '@jeeker/shared';
+import type { JobApplicant, JobInput, MeResponse, OpenJobDetail } from '@jeeker/shared';
 import { act, useEffect, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 
 import Applicants from './src/Applicants';
 import ApplyToJob from './src/ApplyToJob';
+import BrowseJobs from './src/BrowseJobs';
 import Earnings from './src/Earnings';
+import { getDeviceLocation } from './src/location';
 
 const { createRoot } = createRequire(resolve('apps/web/package.json'))('react-dom/client') as typeof import('react-dom/client');
 const navigation = vi.hoisted(() => ({ focused: true, push: vi.fn() }));
@@ -33,6 +35,7 @@ vi.mock('expo-router', () => ({
   useFocusEffect: (callback: () => void | (() => void)) => {
     useEffect(() => navigation.focused ? callback() : undefined, [callback, navigation.focused]);
   },
+  useIsFocused: () => navigation.focused,
   useLocalSearchParams: () => ({ id: 'job' }),
   useRouter: () => ({ push: navigation.push }),
 }));
@@ -46,15 +49,16 @@ vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
   PanResponder: { create: () => ({ panHandlers: {} }) },
   Platform: { OS: 'ios' },
-  FlatList: ({ data, ListHeaderComponent, ListEmptyComponent, ListFooterComponent, renderItem }: {
-    data?: JobApplicant[];
+  FlatList: <Item,>({ data, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent, renderItem }: {
+    data?: Item[];
+    keyExtractor: (item: Item) => string;
     ListHeaderComponent: ReactNode;
     ListEmptyComponent: ReactNode;
     ListFooterComponent: ReactNode;
-    renderItem: (info: { item: JobApplicant }) => ReactNode;
+    renderItem: (info: { item: Item }) => ReactNode;
   }) => <div>
     {ListHeaderComponent}
-    {data?.length ? data.map((item) => <div key={item.application_id}>{renderItem({ item })}</div>) : ListEmptyComponent}
+    {data?.length ? data.map((item) => <div key={keyExtractor(item)}>{renderItem({ item })}</div>) : ListEmptyComponent}
     {ListFooterComponent}
   </div>,
   Pressable: ({ children, accessibilityActions, onAccessibilityAction }: {
@@ -68,11 +72,12 @@ vi.mock('react-native', () => ({
     )}
   </div>,
   ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  StyleSheet: { hairlineWidth: 1 },
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
-vi.mock('./src/location', () => ({ getDeviceLocation: async () => ({ lat: -26, lng: 28 }) }));
+vi.mock('./src/location', () => ({ getDeviceLocation: vi.fn(async (): Promise<JobInput['location'] | null> => ({ lat: -26, lng: 28 })) }));
 vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session' }) }));
 vi.mock('./src/signin/ui', () => ({
   Body: ({ children }: { children: ReactNode }) => <p>{children}</p>,
@@ -118,6 +123,60 @@ async function withScreen(Screen: () => ReactNode, verify: (
 
 const button = (view: HTMLElement, label: string) =>
   Array.from(view.querySelectorAll('button')).find((item) => item.textContent === label)!;
+
+test('Browse rechecks repeated location denials and then loads live or saved cards', async () => {
+  const locate = vi.mocked(getDeviceLocation);
+  locate.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce({ lat: -26, lng: 28 });
+  const card = {
+    id: 'tables', category_name: 'Events', title: 'Set out tables',
+    starts_at: '2026-12-20T12:00:00Z', currency: 'ZAR', price_cents: 25000,
+    urgent: false, distance_m: 1200,
+  };
+  let reachable = true;
+  const fetch = vi.fn(async (url: string) => {
+    if (!reachable) throw new TypeError('Network down');
+    return new Response(JSON.stringify(url.endsWith('/v1/me') ? {} : { jobs: [card], next_cursor: 'another-page' }));
+  });
+  let snapshot: string | null = null;
+  const storage = {
+    read: () => snapshot,
+    write: (value: string) => { snapshot = value; },
+    clear: () => { snapshot = null; },
+  };
+  setOfflineSession({ token: 'session', scope: 'worker' }, storage);
+  vi.stubGlobal('fetch', fetch);
+
+  try {
+    await withScreen(BrowseJobs, async (view) => {
+      expect(view.textContent).toContain(en.browseJobs.locationError);
+      await act(async () => button(view, en.screenState.checkAgain).click());
+      expect(view.textContent).toContain(en.browseJobs.locationError);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      await act(async () => button(view, en.screenState.checkAgain).click());
+      expect(view.textContent).toContain(card.title);
+      expect(view.textContent).toContain(en.browseJobs.loadMore);
+    });
+
+    locate.mockResolvedValue(null);
+    vi.stubGlobal('fetch', fetch);
+    await withScreen(BrowseJobs, async (view, setFocused) => {
+      expect(view.textContent).toContain(en.browseJobs.locationError);
+      reachable = false;
+      await act(async () => button(view, en.screenState.checkAgain).click());
+      expect(view.textContent).toContain(card.title);
+      expect(view.textContent).not.toContain(en.browseJobs.loadMore);
+      expect(locate).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      reachable = true;
+      await setFocused(false);
+      await setFocused(true);
+      expect(view.textContent).toContain(en.browseJobs.locationError);
+    });
+  } finally {
+    setOfflineSession(null, storage);
+  }
+});
 
 test('Apply reloads the job when returning from adding a category', async () => {
   vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
