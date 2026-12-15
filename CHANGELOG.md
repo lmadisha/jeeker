@@ -115,6 +115,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Noted
 
+- #160 records two owner decisions in `docs/decisions.md`: TradeSafe keeps the payout recipient after erasure, and suspended or staff accounts erase through support.
 - `docs/decisions.md`, `docs/business-decisions.md`, `AGENTS.md`: TradeSafe is the escrow and payment provider, still behind `packages/payments`. The open questions for TradeSafe are listed under Open; the adapter is #225 (#224).
 - `docs/requirements.md`: NFR-15 records that client and worker flows have the same features on web and mobile at launch, with the admin console web only. `docs/features.md`, `docs/permissions.md`, `docs/screens.md` and `docs/decisions.md` reference it, list where the two platforms differ and add three open decisions (parity exceptions, browser floor, public pages) (#204).
 - `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).

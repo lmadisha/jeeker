@@ -8,6 +8,17 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-16 — Account deletion limits (#160)
+
+Review found two gaps the deletion design had left open. Erasure removed the
+payout destination from Jeeker, but the recipient stays registered at TradeSafe.
+Suspended and staff accounts got a refusal with no stated reason. The owner
+decided to accept TradeSafe's own retention of the recipient rather than add a
+provider call, and to keep self-service deletion closed to suspended and staff
+accounts, which go through support instead. No new cost. Open: support needs a
+written process for these erasure requests (owner: lmadisha; default until
+then: handled case by case).
+
 ## 2026-12-14 — Account deletion (#160)
 
 Previously, account access followed the verified phone number. The owner chose
