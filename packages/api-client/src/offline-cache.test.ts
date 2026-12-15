@@ -182,3 +182,12 @@ test('reopens compact Browse results while keeping full job details in their own
   await expect(getOpenJob({ ...client(unreachable), liveOnly: true }, card.id, null))
     .rejects.toMatchObject({ code: 'network_error' });
 });
+
+test('falls back to the saved read when the connection drops mid-body', async () => {
+  setOfflineSession(session, storage);
+  await getEarnings(client(async () => response(result)));
+  const cut: FetchLike = async () => ({ ok: true, status: 200, json: async () => { throw new TypeError('Body stream aborted'); } });
+  await expect(getEarnings(client(cut))).resolves.toEqual(result);
+  expect(apiUnreachable()).toBe(true);
+  await expect(listBookings(client(cut))).rejects.toMatchObject({ code: 'network_error' });
+});

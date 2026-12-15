@@ -175,8 +175,19 @@ async function call<T>(
     if (cached !== undefined) return cached;
     throw new ApiError(0, 'network_error', 'Could not reach the server.');
   }
+  let parsed: T | ErrorBody | null = null;
+  try {
+    parsed = (await response.json()) as T | ErrorBody;
+  } catch (error) {
+    // An empty or malformed body is a SyntaxError. Anything else means the connection dropped mid-body.
+    if (!(error instanceof SyntaxError)) {
+      reportReachability(true);
+      const cached = readCached();
+      if (cached !== undefined) return cached;
+      throw new ApiError(0, 'network_error', 'Could not reach the server.');
+    }
+  }
   reportReachability(false);
-  const parsed = (await response.json().catch(() => null)) as T | ErrorBody | null;
   if (!response.ok) {
     const error =
       parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : undefined;
