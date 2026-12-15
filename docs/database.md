@@ -331,6 +331,8 @@ done or disputed, or while settlement dispatch is unresolved. On acceptance it
 removes profile data, verification documents, certificates, payout destinations,
 devices, settings, private media and content authored by the account. Eligible
 job and offering records are made inactive and their identifying fields scrubbed.
+Only open and in-review jobs become cancelled. Filled, completed and other
+settled jobs keep their status, so job history agrees with the ledger.
 The account UUID remains as a non-sign-in reference for linked financial records.
 Erasing published worker reviews refreshes the affected offering ratings in the
 same transaction. Erasure and review publication lock the same offering rows.

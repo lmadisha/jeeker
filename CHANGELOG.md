@@ -100,6 +100,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #160 account erasure no longer rewrites settled jobs to `cancelled`. `20261214111629_erase_accounts.sql` cancels only `open` and `in_review` jobs and scrubs every owned job. `database/tests/account_erasure_access.test.sql` covers both.
 - #153 clears the job detail error after a successful retry in web and mobile `src/MyJobs.tsx`. The web, mobile and admin `ScreenState.tsx` components call retry callbacks without UI events. `apps/web/src/MyJobs.test.tsx` verifies recovery.
 - #153 refreshes prerequisite-dependent reads on mobile when screens regain focus. This covers `ApplyToJob.tsx`, `BrowseJobs.tsx`, `Certificates.tsx`, `Earnings.tsx`, `MyApplications.tsx`, `MyJobs.tsx`, `MyProfile.tsx`, `Offerings.tsx`, `PaymentWaiting.tsx`, `Payments.tsx` and `PayoutAccount.tsx` in `apps/mobile/src/`.
 - #84 disables C-04 shortlist navigation in `apps/*/src/Applicants.tsx` while a shortlist write is pending.

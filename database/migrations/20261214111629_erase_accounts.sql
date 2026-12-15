@@ -189,7 +189,10 @@ begin
     status = case when a.status = 'pending' then 'withdrawn'::public.application_status else a.status end
     from public.jobs j where a.job_id = j.id and (a.worker_id = actor or j.client_id = actor);
   update public.jobs set title = 'Erased', description = '', address = '', area = null, location = 'SRID=4326;POINT(0 0)',
-    accepting_applications = false, status = 'cancelled' where client_id = actor;
+    accepting_applications = false,
+    -- Settled jobs keep their status so job history agrees with the ledger.
+    status = case when status in ('open', 'in_review') then 'cancelled'::public.job_status else status end
+    where client_id = actor;
   update public.offerings set base_location = 'SRID=4326;POINT(0 0)', availability = '{}', is_active = false
     where worker_id = actor;
   update public.users set phone = 'erased:' || actor, first_name = null, surname = null, date_of_birth = null,
