@@ -106,8 +106,8 @@ select is((select rating_avg from offerings where id = md5('worker-offering')::u
   'recompute the offering rating from remaining published worker reviews');
 select is((select rating_avg from offerings where id = md5('worker-extra-offering')::uuid), null::numeric,
   'clear the category rating when erasing its sole published worker review');
-select results_eq($$ select title, status::text from jobs where client_id = md5('erasable')::uuid order by status, id $$,
-  $$ values ('Erased'::text, 'filled'::text), ('Erased', 'filled'), ('Erased', 'cancelled') $$,
+select results_eq($$ select title, status::text from jobs where client_id = md5('erasable')::uuid order by status::text $$,
+  $$ values ('Erased'::text, 'cancelled'::text), ('Erased', 'filled'), ('Erased', 'filled') $$,
   'erasure scrubs every owned job and cancels only open ones');
 select is_empty($$ select id from jobs where client_id = md5('erasable')::uuid and (address <> '' or description <> '') $$,
   'owned job text and address are scrubbed');
