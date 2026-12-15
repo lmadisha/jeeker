@@ -14,7 +14,7 @@ The running developer log is `CHANGELOG.md`.
 
 - Apply for a job, send a message or mark a job done while offline. Jeeker saves the action on this device, sends it when you reconnect, and explains if it could not go through (#148).
 
-- Keep reading your recently loaded lists when you lose your connection, with an explanation when an action needs you to reconnect (#149).
+- Keep reading your recently loaded lists when you lose your connection, with an explanation when an action needs you to reconnect (#149). If Browse still cannot get your location after a retry, it shows the location message again or opens saved jobs when you are offline.
 
 - For you and Browse jobs download less data. Open a job to load its full description. Offering clips can be up to 30 seconds (#151).
 
@@ -116,7 +116,7 @@ The running developer log is `CHANGELOG.md`.
 
 - #148 adds durable, sign-in-scoped storage for the three offline writes and foreground replay through the existing idempotent endpoints. Financial actions and uploads require a connection.
 
-- #149 adds a session-scoped read cache to the shared API client and applies one offline write policy across web and mobile.
+- #149 adds a session-scoped read cache to the shared API client and applies one offline write policy across web and mobile. Browse refreshes after each location attempt, including repeated failures.
 
 - #151 adds a compact job-list response, virtualized mobile results and API enforcement of the offering clip duration cap. See the [job-list performance check](docs/job-list-performance.md).
 
