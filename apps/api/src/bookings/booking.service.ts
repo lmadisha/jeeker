@@ -144,19 +144,21 @@ export class BookingService {
   ): Promise<StoredProofPhoto | CompletionError> {
     const storage = this.storage!;
     const objectPath = `bookings/${id}/proof/${randomUUID()}.${format.ext}`;
-    await storage.put(objectPath, bytes, format.type);
-
+    let uploading = false;
     let stored = false;
     try {
       const result = await this.bookings!.addProofPhoto(userId, id, {
         objectPath,
         contentType: format.type,
         sizeBytes: bytes.byteLength,
+      }, async () => {
+        uploading = true;
+        await storage.put(objectPath, bytes, format.type);
       });
       stored = typeof result !== 'string';
       return result;
     } finally {
-      if (!stored) {
+      if (uploading && !stored) {
         try {
           await storage.delete(objectPath);
         } catch {
@@ -168,7 +170,7 @@ export class BookingService {
 
   async uploadDisputePhoto(userId: string, id: string, bytes: Uint8Array, format: { ext: string; type: string }) {
     const key = `${disputePhotoPrefix(userId, id)}${randomUUID()}.${format.ext}`;
-    await this.storage!.put(key, bytes, format.type);
+    await this.bookings!.storeDisputePhoto(userId, () => this.storage!.put(key, bytes, format.type));
     return { key };
   }
 

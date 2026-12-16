@@ -1,7 +1,7 @@
-import type { UserType } from '@jeeker/shared';
+import type { SettingsPatch, UserType } from '@jeeker/shared';
 
-import type { Db, Tx } from '../db';
-import type { UserAccount, UserDetails, UserRepository } from './user.repository';
+import { DbError, type Db, type Tx } from '../db';
+import type { ErasureResult, ErasureTask, UserAccount, UserDetails, UserRepository } from './user.repository';
 
 interface Row {
   id: string;
@@ -15,6 +15,16 @@ interface Row {
   has_payout: boolean;
   details_complete: boolean;
 }
+
+interface ErasureRow {
+  account_id: string;
+  object_paths: string[];
+  booking_scopes: ErasureTask['bookings'];
+}
+
+const erasureTask = (row: ErasureRow): ErasureTask => ({
+  id: row.account_id, paths: row.object_paths, bookings: row.booking_scopes,
+});
 
 // date_of_birth and payout_recipient have no column grant: they come from the SECURITY DEFINER
 // functions, as booleans only. current_user_private_fields() answers for the signed-in user;
@@ -50,12 +60,25 @@ async function one(tx: Tx, sql: string, params: unknown[]) {
   return rows[0] ? toAccount(rows[0]) : null;
 }
 
+async function saveSettings(tx: Tx, id: string, patch: SettingsPatch) {
+  const { rows } = await tx.query<SettingsPatch>(
+    `insert into public.user_settings as s (user_id, language, notifications)
+     values ($1, coalesce($2, 'en'), $3)
+     on conflict (user_id) do update set
+       language = coalesce($2, s.language),
+       notifications = s.notifications || excluded.notifications
+     returning language, notifications`,
+    [id, patch.language ?? null, JSON.stringify(patch.notifications ?? {})],
+  );
+  return rows[0]!;
+}
+
 /** Identity is the phone number until the sign-in provider and identities table land (#61, #165). */
 export class PostgresUserRepository implements UserRepository {
   constructor(private readonly db: Db) {}
 
   findById(id: string) {
-    return this.db.asUser(id, (tx) => one(tx, `${ownSelect} where u.id = $1`, [id]));
+    return this.db.asUser(id, (tx) => one(tx, `${ownSelect} where u.id = $1`, [id])).catch(erased(null));
   }
 
   /** System context: nobody is signed in to this account's id yet. */
@@ -81,11 +104,59 @@ export class PostgresUserRepository implements UserRepository {
     });
   }
 
-  updatePhotoPath(id: string, path: string) {
+  createSession(id: string, digest: string) {
+    return this.db.asSystem(async (tx) => {
+      const { rows: [row] } = await tx.query<{ created: boolean }>(
+        'select public.create_account_session($1, $2) as created', [id, digest],
+      );
+      return row?.created ?? false;
+    });
+  }
+
+  findBySession(digest: string) {
+    return this.db.asSystem((tx) => one(tx, `${anySelect} where u.id = public.account_session_user($1)`, [digest]));
+  }
+
+  beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult> {
+    return this.db.asSystem(async (tx) => {
+      const { rows: [row] } = await tx.query<ErasureRow & { state: ErasureResult['state'] }>(
+        'select * from public.begin_account_erasure($1, $2, $3)', [session, request, allowStart],
+      );
+      if (!row) return { state: 'signed_out' };
+      return row.state === 'pending' ? { state: 'pending', task: erasureTask(row) } : { state: row.state };
+    });
+  }
+
+  listErasures() {
+    return this.db.asSystem(async (tx) => {
+      const { rows } = await tx.query<ErasureRow>('select * from public.pending_account_erasures()');
+      return rows.map(erasureTask);
+    });
+  }
+
+  async finishErasure(id: string) {
+    await this.db.asSystem((tx) => tx.query('select public.finish_account_erasure($1)', [id]));
+  }
+
+  readSettings(id: string) {
     return this.db.asUser(id, async (tx) => {
+      const { rows } = await tx.query<SettingsPatch>(
+        'select language, notifications from public.user_settings where user_id = $1', [id],
+      );
+      return rows[0] ?? {};
+    });
+  }
+
+  updateSettings(id: string, settings: SettingsPatch) {
+    return this.db.asUser(id, (tx) => saveSettings(tx, id, settings));
+  }
+
+  updatePhotoPath(id: string, path: string, store?: () => Promise<void>) {
+    return this.db.asUser(id, async (tx) => {
+      await store?.();
       const { rowCount } = await tx.query('update public.users set photo_path = $2 where id = $1', [id, path]);
       return rowCount === 1;
-    });
+    }).catch(erased(false));
   }
 
   /**
@@ -94,13 +165,24 @@ export class PostgresUserRepository implements UserRepository {
    * (users_details_all_or_none), and the date column has no select grant. Afterwards the names
    * change as the user, and a different date is refused.
    */
-  async updateDetails(id: string, details: UserDetails) {
+  async updateDetails(id: string, details: UserDetails, settings?: SettingsPatch) {
     const first = await this.db.asSystem(async (tx) => {
+      const { rows: [account] } = await tx.query<{ ready: boolean }>('select public.account_data_open($1) as ready', [id]);
+      if (!account?.ready) return null;
       const { rowCount } = await tx.query(
         'update public.users set first_name = $2, surname = $3, date_of_birth = $4 where id = $1 and first_name is null',
         [id, details.firstName, details.surname, details.dateOfBirth],
       );
-      if (rowCount) return one(tx, `${anySelect} where u.id = $1`, [id]);
+      if (rowCount) {
+        const user = await one(tx, `${anySelect} where u.id = $1`, [id]);
+        if (settings && user) {
+          // After the first DOB save, return to the owner context for the settings
+          // write while keeping both updates in the same transaction.
+          await tx.query("select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)", [id]);
+          user.settings = await saveSettings(tx, id, settings);
+        }
+        return user;
+      }
       const { rows } = await tx.query<{ dob: string }>('select date_of_birth::text as dob from public.user_private_fields($1)', [id]);
       if (!rows[0]) return null;
       return rows[0].dob === details.dateOfBirth ? 'same_dob' : 'dob_locked';
@@ -108,7 +190,16 @@ export class PostgresUserRepository implements UserRepository {
     if (first !== 'same_dob') return first;
     return this.db.asUser(id, async (tx) => {
       await tx.query('update public.users set first_name = $2, surname = $3 where id = $1', [id, details.firstName, details.surname]);
-      return one(tx, `${ownSelect} where u.id = $1`, [id]);
-    });
+      const user = await one(tx, `${ownSelect} where u.id = $1`, [id]);
+      if (settings && user) user.settings = await saveSettings(tx, id, settings);
+      return user;
+    }).catch(erased(null));
   }
+}
+
+function erased<T>(result: T) {
+  return (error: unknown): T => {
+    if (error instanceof DbError && error.constraint === 'erased_account') return result;
+    throw error;
+  };
 }

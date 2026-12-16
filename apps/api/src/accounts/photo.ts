@@ -41,8 +41,17 @@ export function createPhotoRoute(deps: MeDeps) {
 
     const pending = earlier?.pending ?? (async () => {
       const path = `profile-photos/${user.id}/${randomUUID()}.${format.ext}`;
-      await storage.put(path, bytes, format.type);
-      return (await service.updatePhotoPath(user.id, path)) ? path : null;
+      let uploaded = false;
+      let saved = false;
+      try {
+        saved = await service.updatePhotoPath(user.id, path, async () => {
+          uploaded = true;
+          await storage.put(path, bytes, format.type);
+        });
+        return saved ? path : null;
+      } finally {
+        if (uploaded && !saved) await storage.delete(path).catch(() => undefined);
+      }
     })();
     if (!earlier) replays.set(replayId, { fingerprint, pending });
     let path: string | null;

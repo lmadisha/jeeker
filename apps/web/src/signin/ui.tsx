@@ -57,6 +57,7 @@ export function Button({
   compact,
   accessibleLabel,
   action,
+  destructive,
 }: {
   label: string;
   onClick?: () => void;
@@ -66,6 +67,7 @@ export function Button({
   compact?: boolean;
   accessibleLabel?: string;
   action?: OfflineAction;
+  destructive?: boolean;
 }) {
   const reasonId = useId();
   const blocked = blocksOfflineAction(useOffline(), action);
@@ -73,7 +75,7 @@ export function Button({
   const button = (
     <button
       type={submit ? 'submit' : 'button'}
-      className={compact ? 'jk-btn jk-btn-secondary' : quiet ? 'jk-btn' : 'jk-btn jk-btn-primary'}
+      className={compact ? 'jk-btn jk-btn-secondary' : quiet || destructive ? 'jk-btn' : 'jk-btn jk-btn-primary'}
       aria-label={accessibleLabel}
       onClick={onClick}
       aria-disabled={blocked || undefined}
@@ -90,7 +92,7 @@ export function Button({
         padding: `${space[2]}px ${compact ? space[2] : space[6]}px`,
         overflowWrap: 'anywhere',
         color: compact ? c(inactive ? 'textSecondary' : 'text') : quiet ? (inactive ? c('textSecondary') : c('link')) : inactive ? c('textSecondary') : c('onAction'),
-        backgroundColor: compact ? inactive ? c('surface') : c('clear') : quiet ? c('clear') : inactive ? c('surface') : c('action'),
+        backgroundColor: compact ? inactive ? c('surface') : c('clear') : quiet ? c('clear') : inactive ? c('surface') : c(destructive ? 'errorFill' : 'action'),
       } as CSSProperties}
     >
       {label}

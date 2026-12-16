@@ -233,6 +233,39 @@ CREATE TYPE public.report_status AS ENUM (
 
 
 --
+-- Name: account_data_open(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.account_data_open(p_id uuid) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if (select is_system from public.current_api_actor()) is not true
+    and p_id::text is distinct from current_setting('app.user_id', true) then
+    return false;
+  end if;
+  perform pg_advisory_xact_lock_shared(hashtextextended(p_id::text, 160));
+  return not exists (select 1 from public.users where id = p_id and erased_at is not null);
+end
+$$;
+
+
+--
+-- Name: account_session_user(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.account_session_user(p_digest text) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select s.user_id from public.account_sessions s join public.users u on u.id = s.user_id
+  where (select is_system from public.current_api_actor())
+    and s.digest = p_digest and s.expires_at > now() and u.erased_at is null
+$$;
+
+
+--
 -- Name: admin_open_reports(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -306,6 +339,148 @@ CREATE FUNCTION public.admin_user_history(p_target uuid) RETURNS TABLE(jobs_post
   where exists (
     select 1 from public.current_api_actor() a where a.is_active and a.admin_level is not null
   )
+$$;
+
+
+--
+-- Name: begin_account_erasure(text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.begin_account_erasure(p_session text, p_request text, p_allow_start boolean DEFAULT true) RETURNS TABLE(state text, account_id uuid, object_paths text[], booking_scopes jsonb)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  actor uuid;
+  receipt public.account_erasures;
+  objects text[];
+  scoped_bookings jsonb;
+  rated_offerings uuid[];
+begin
+  if (select is_system from public.current_api_actor()) is not true then
+    return query select 'signed_out'::text, null::uuid, null::text[], null::jsonb;
+    return;
+  end if;
+
+  select * into receipt from public.account_erasures
+    where session_digest = p_session and request_digest = p_request;
+  if found then
+    return query select case when receipt.finished_at is null then 'pending' else 'deleted' end,
+      receipt.user_id, receipt.paths, receipt.bookings;
+    return;
+  end if;
+
+  if p_allow_start then actor := public.account_session_user(p_session); end if;
+  if actor is null then
+    return query select 'signed_out'::text, null::uuid, null::text[], null::jsonb;
+    return;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(actor::text, 160));
+
+  if public.account_session_user(p_session) is distinct from actor then
+    select * into receipt from public.account_erasures
+      where session_digest = p_session and request_digest = p_request;
+    if found then
+      return query select case when receipt.finished_at is null then 'pending' else 'deleted' end,
+        receipt.user_id, receipt.paths, receipt.bookings;
+    else
+      return query select 'signed_out'::text, null::uuid, null::text[], null::jsonb;
+    end if;
+    return;
+  end if;
+  if exists (select 1 from public.users where id = actor and (admin_level is not null or suspended_at is not null)) then
+    return query select 'forbidden'::text, null::uuid, null::text[], null::jsonb;
+    return;
+  end if;
+  if exists (select 1 from public.bookings
+       where (client_id = actor or worker_id = actor) and status in ('awaiting_payment','funded','marked_done','disputed'))
+    or exists (select 1 from public.bookings b
+       where (b.client_id = actor or b.worker_id = actor)
+       and (exists (select 1 from public.payouts p where p.booking_id = b.id and p.status <> 'sent')
+         or exists (select 1 from public.booking_refunds r where r.booking_id = b.id and r.status <> 'sent'))) then
+    return query select 'blocked'::text, null::uuid, null::text[], null::jsonb;
+    return;
+  end if;
+
+  select coalesce(array_agg(path), '{}') into objects
+  from (
+    select photo_path as path from public.users where id = actor
+    union select storage_path from public.id_documents where user_id = actor
+    union select storage_path from public.certificates where worker_id = actor
+    union select object_path from public.booking_proof_photos where uploaded_by = actor
+    union select m.file_path from public.offering_media m join public.offerings o on o.id = m.offering_id where o.worker_id = actor
+    union select m.thumb_path from public.offering_media m join public.offerings o on o.id = m.offering_id where o.worker_id = actor
+  ) files where path is not null;
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'worker', worker_id = actor)), '[]') into scoped_bookings
+    from public.bookings where client_id = actor or worker_id = actor;
+
+  delete from public.account_sessions where user_id = actor;
+  delete from public.device_tokens where user_id = actor;
+  delete from public.user_settings where user_id = actor;
+  delete from public.payout_accounts where user_id = actor;
+  delete from public.blocks where blocker_id = actor or blocked_id = actor;
+  delete from public.id_documents where user_id = actor;
+  delete from public.certificates where worker_id = actor;
+  delete from public.booking_proof_photos where uploaded_by = actor;
+  delete from public.offering_media m using public.offerings o where o.id = m.offering_id and o.worker_id = actor;
+
+  -- Lock before deleting, as in publish_reviews(). Hidden reviews can be published while we wait.
+  -- Include offerings we will deactivate so concurrent erasures take the locks in the same order.
+  perform 1 from public.offerings o
+  where o.id in (
+    select owned.id from public.offerings owned where owned.worker_id = actor
+    union all
+    select rated.id from public.reviews r
+    join public.bookings b on b.id = r.booking_id and r.subject_id = b.worker_id
+    join public.offerings rated on rated.worker_id = r.subject_id and rated.category_id = r.category_id
+    where r.author_id = actor
+  )
+  order by o.id for update;
+
+  with removed as (
+    delete from public.reviews r where r.author_id = actor
+    returning r.booking_id, r.subject_id, r.category_id, r.visible
+  )
+  select array(
+    select distinct o.id from removed r
+    join public.bookings b on b.id = r.booking_id and r.subject_id = b.worker_id
+    join public.offerings o on o.worker_id = r.subject_id and o.category_id = r.category_id
+    where r.visible
+  ) into rated_offerings;
+
+  update public.offerings o set rating_avg = (
+    select avg(r.stars) from public.reviews r join public.bookings b on b.id = r.booking_id
+    where r.visible and r.subject_id = o.worker_id and r.category_id = o.category_id and r.subject_id = b.worker_id
+  )
+  where o.id = any(rated_offerings);
+
+  delete from public.messages where sender_id = actor;
+  delete from public.notifications n where n.user_id = actor
+    or exists (select 1 from public.jobs j where j.client_id = actor and n.path in ('/jobs/' || j.id, '/jobs/' || j.id || '/applicants'))
+    or exists (select 1 from public.bookings b where b.client_id = actor and n.path = '/bookings/' || b.id)
+    or exists (select 1 from public.applications a join public.jobs j on j.id = a.job_id
+      where (a.worker_id = actor or j.client_id = actor) and n.path = '/chats/' || a.id);
+  delete from public.reports where reporter_id = actor;
+  delete from public.support_requests where user_id = actor;
+  update public.disputes set reason = 'Account data erased', evidence = '[]' where raised_by = actor;
+  update public.applications a set note = case when a.worker_id = actor then null else a.note end, shortlisted = false,
+    status = case when a.status = 'pending' then 'withdrawn'::public.application_status else a.status end
+    from public.jobs j where a.job_id = j.id and (a.worker_id = actor or j.client_id = actor);
+  update public.jobs set title = 'Erased', description = '', address = '', area = null, location = 'SRID=4326;POINT(0 0)',
+    accepting_applications = false,
+    -- Settled jobs keep their status so job history agrees with the ledger.
+    status = case when status in ('open', 'in_review') then 'cancelled'::public.job_status else status end
+    where client_id = actor;
+  update public.offerings set base_location = 'SRID=4326;POINT(0 0)', availability = '{}', is_active = false
+    where worker_id = actor;
+  update public.users set phone = 'erased:' || actor, first_name = null, surname = null, date_of_birth = null,
+    photo_path = null, is_client = false, is_worker = false, id_verified = false, payout_recipient = null,
+    suspended_at = statement_timestamp(), erased_at = statement_timestamp() where id = actor;
+
+  insert into public.account_erasures (user_id, session_digest, request_digest, paths, bookings)
+  values (actor, p_session, p_request, objects, scoped_bookings);
+  return query select 'pending'::text, actor, objects, scoped_bookings;
+end
 $$;
 
 
@@ -657,6 +832,25 @@ $$;
 
 
 --
+-- Name: create_account_session(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.create_account_session(p_id uuid, p_digest text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if (select is_system from public.current_api_actor()) is not true
+    or not public.account_data_open(p_id) then return false; end if;
+  delete from public.account_sessions where user_id = p_id and expires_at <= now();
+  insert into public.account_sessions (digest, user_id, expires_at)
+  values (p_digest, p_id, statement_timestamp() + interval '30 days');
+  return true;
+end
+$$;
+
+
+--
 -- Name: current_api_actor(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -779,6 +973,19 @@ $$;
 
 
 --
+-- Name: finish_account_erasure(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.finish_account_erasure(p_id uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  update public.account_erasures set paths = '{}', bookings = '[]', finished_at = statement_timestamp()
+  where user_id = p_id and finished_at is null and (select is_system from public.current_api_actor())
+$$;
+
+
+--
 -- Name: freeze_disputed_booking(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -840,6 +1047,25 @@ CREATE FUNCTION public.guard_audit_log() RETURNS trigger
     AS $$
 begin
   raise exception 'The audit log is append-only' using errcode = '42501';
+end
+$$;
+
+
+--
+-- Name: guard_booking_erasure(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_booking_erasure() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  perform pg_advisory_xact_lock_shared(hashtextextended(least(new.client_id, new.worker_id)::text, 160));
+  perform pg_advisory_xact_lock_shared(hashtextextended(greatest(new.client_id, new.worker_id)::text, 160));
+  if exists (select 1 from public.users where id in (new.client_id, new.worker_id) and erased_at is not null) then
+    raise exception 'booking participant is unavailable' using errcode = '42501';
+  end if;
+  return new;
 end
 $$;
 
@@ -1257,6 +1483,48 @@ CREATE FUNCTION public.job_decided_by_actor(p_job uuid, p_action text) RETURNS b
     where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
       and l.target_type = 'job' and l.target_id = p_job and l.action = p_action
   )
+$$;
+
+
+--
+-- Name: notice_enabled(uuid, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.notice_enabled(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select case
+    when p_kind in ('payment', 'cancellation') then true
+    when coalesce(nullif(current_setting('role', true), 'none'), session_user::text) = 'jeeker_system'
+      or public.can_notify(p_user, p_kind, p_path)
+      or public.can_notify_id_document(p_user, p_kind, p_path, p_params)
+      or public.can_notify_certificate(p_user, p_kind, p_path, p_params)
+      or public.can_notify_job_review(p_user, p_kind, p_path, p_params)
+    then coalesce((select (s.notifications ->> p_kind)::boolean from public.user_settings s where s.user_id = p_user), true)
+    else true
+  end
+$$;
+
+
+--
+-- Name: pending_account_erasures(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.pending_account_erasures() RETURNS TABLE(account_id uuid, object_paths text[], booking_scopes jsonb)
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  delete from public.account_erasures where finished_at < now() - interval '1 day'
+    and (select is_system from public.current_api_actor());
+  with batch as (
+    select user_id from public.account_erasures where finished_at is null
+      and (select is_system from public.current_api_actor())
+    order by attempted_at nulls first, started_at, user_id limit 25 for update skip locked
+  )
+  update public.account_erasures e set attempted_at = statement_timestamp()
+    from batch where e.user_id = batch.user_id
+  returning e.user_id, e.paths, e.bookings
 $$;
 
 
@@ -2022,6 +2290,34 @@ $$;
 
 
 --
+-- Name: account_erasures; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.account_erasures (
+    user_id uuid NOT NULL,
+    session_digest text NOT NULL,
+    request_digest text NOT NULL,
+    paths text[] DEFAULT '{}'::text[] NOT NULL,
+    bookings jsonb DEFAULT '[]'::jsonb NOT NULL,
+    started_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    attempted_at timestamp with time zone,
+    finished_at timestamp with time zone
+);
+
+
+--
+-- Name: account_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.account_sessions (
+    digest text NOT NULL,
+    user_id uuid NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT account_sessions_digest_check CHECK ((digest ~ '^[a-f0-9]{64}$'::text))
+);
+
+
+--
 -- Name: applications; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2458,6 +2754,7 @@ CREATE TABLE public.users (
     admin_level public.admin_level,
     suspended_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    erased_at timestamp with time zone,
     CONSTRAINT users_check CHECK (((admin_level IS NULL) OR (NOT (is_client OR is_worker)))),
     CONSTRAINT users_details_all_or_none CHECK ((((first_name IS NULL) AND (surname IS NULL) AND (date_of_birth IS NULL)) OR ((first_name IS NOT NULL) AND (surname IS NOT NULL) AND (date_of_birth IS NOT NULL))))
 );
@@ -2564,6 +2861,47 @@ CREATE TABLE public.reports (
 CREATE TABLE public.schema_migrations (
     version character varying NOT NULL
 );
+
+
+--
+-- Name: user_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_settings (
+    user_id uuid NOT NULL,
+    language text DEFAULT 'en'::text NOT NULL,
+    notifications jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT user_settings_language_supported CHECK ((language = 'en'::text)),
+    CONSTRAINT user_settings_notifications_known_booleans CHECK (
+CASE
+    WHEN (jsonb_typeof(notifications) = 'object'::text) THEN (((notifications - ARRAY['application'::text, 'hire'::text, 'payment'::text, 'message'::text, 'cancellation'::text, 'id_document_approved'::text, 'id_document_rejected'::text, 'certificate_approved'::text, 'certificate_rejected'::text, 'job_released'::text, 'job_removed'::text]) = '{}'::jsonb) AND (NOT jsonb_path_exists(notifications, '$.*?(@.type() != "boolean")'::jsonpath)))
+    ELSE false
+END)
+);
+
+
+--
+-- Name: account_erasures account_erasures_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.account_erasures
+    ADD CONSTRAINT account_erasures_pkey PRIMARY KEY (user_id);
+
+
+--
+-- Name: account_erasures account_erasures_session_digest_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.account_erasures
+    ADD CONSTRAINT account_erasures_session_digest_key UNIQUE (session_digest);
+
+
+--
+-- Name: account_sessions account_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.account_sessions
+    ADD CONSTRAINT account_sessions_pkey PRIMARY KEY (digest);
 
 
 --
@@ -2887,6 +3225,14 @@ ALTER TABLE ONLY public.support_requests
 
 
 --
+-- Name: user_settings user_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_settings
+    ADD CONSTRAINT user_settings_pkey PRIMARY KEY (user_id);
+
+
+--
 -- Name: users users_phone_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2900,6 +3246,13 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: account_sessions_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX account_sessions_user ON public.account_sessions USING btree (user_id);
 
 
 --
@@ -3239,6 +3592,13 @@ CREATE TRIGGER booking_proof_photos_guard_insert BEFORE INSERT ON public.booking
 
 
 --
+-- Name: bookings bookings_guard_erasure; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER bookings_guard_erasure BEFORE INSERT ON public.bookings FOR EACH ROW WHEN ((CURRENT_USER = 'jeeker_app'::name)) EXECUTE FUNCTION public.guard_booking_erasure();
+
+
+--
 -- Name: bookings bookings_guard_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3348,6 +3708,22 @@ CREATE TRIGGER offerings_guard_update BEFORE UPDATE ON public.offerings FOR EACH
 --
 
 CREATE TRIGGER users_guard_update BEFORE UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.guard_user_update();
+
+
+--
+-- Name: account_erasures account_erasures_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.account_erasures
+    ADD CONSTRAINT account_erasures_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: account_sessions account_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.account_sessions
+    ADD CONSTRAINT account_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -3725,6 +4101,26 @@ ALTER TABLE ONLY public.support_requests
 ALTER TABLE ONLY public.support_requests
     ADD CONSTRAINT support_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
 
+
+--
+-- Name: user_settings user_settings_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_settings
+    ADD CONSTRAINT user_settings_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: account_erasures; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.account_erasures ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: account_sessions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.account_sessions ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: applications; Type: ROW SECURITY; Schema: public; Owner: -
@@ -4577,6 +4973,33 @@ CREATE POLICY support_requests_staff_select ON public.support_requests FOR SELEC
 
 
 --
+-- Name: user_settings; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.user_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: user_settings user_settings_owner_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY user_settings_owner_insert ON public.user_settings FOR INSERT TO jeeker_app WITH CHECK ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: user_settings user_settings_owner_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY user_settings_owner_select ON public.user_settings FOR SELECT TO jeeker_app USING ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: user_settings user_settings_owner_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY user_settings_owner_update ON public.user_settings FOR UPDATE TO jeeker_app USING ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)) WITH CHECK ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+
+
+--
 -- Name: users; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4657,4 +5080,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212202000'),
     ('20261212203000'),
     ('20261212204000'),
-    ('20261213205437');
+    ('20261213205437'),
+    ('20261213224338'),
+    ('20261214111629');

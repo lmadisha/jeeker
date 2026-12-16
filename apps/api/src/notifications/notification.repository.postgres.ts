@@ -31,7 +31,8 @@ export async function safely<T>(tx: Tx, work: () => Promise<T>, fallback: T): Pr
 export function insertNotice(tx: Tx, { userId, kind, path, params }: Notice): Promise<boolean> {
   return safely(tx, async () => {
     const result = await tx.query(
-      `insert into public.notifications (user_id, kind, path, params) values ($1, $2, $3, $4)
+      `insert into public.notifications (user_id, kind, path, params) select $1, $2, $3, $4
+       where public.notice_enabled($1, $2, $3, $4)
        on conflict do nothing`,
       [userId, kind, path, JSON.stringify(params)],
     );

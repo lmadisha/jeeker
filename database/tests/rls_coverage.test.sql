@@ -24,7 +24,7 @@ select set_eq(
        and c.relkind in ('r', 'p', 'f')
        and c.relrowsecurity
        and not exists (select 1 from pg_policy p where p.polrelid = c.oid) $$,
-  $$ values ('money_config'::text) $$, -- Deny all runtime roles; owner-defined helpers read it.
+  $$ values ('money_config'::text), ('account_sessions'), ('account_erasures') $$,
   'each RLS table has a policy or is explicitly deny-all'
 );
 
@@ -104,6 +104,10 @@ select bag_eq(
        -- messages_access.test.sql
        ('messages', 'messages_api_insert'),
        ('messages', 'messages_api_select'),
+       -- user_settings_access.test.sql
+       ('user_settings', 'user_settings_owner_select'),
+       ('user_settings', 'user_settings_owner_insert'),
+       ('user_settings', 'user_settings_owner_update'),
        -- notifications_access.test.sql
        ('notifications', 'notifications_api_insert'),
        ('notifications', 'notifications_api_select'),

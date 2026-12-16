@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { expect, test, vi } from 'vitest';
 
+import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { PostgresBookingRepository } from '../bookings/booking.repository.postgres';
 import { PostgresChatRepository } from '../chat/chat.repository.postgres';
 import { createDb, createSystemDb } from '../db';
@@ -83,6 +84,14 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
       expect.objectContaining({ id: messages[0]!.id, read_at: expect.any(String) }),
       expect.objectContaining({ kind: 'hire', read_at: null }),
     ]));
+    const accounts = new PostgresUserRepository(db);
+    await accounts.updateSettings(worker, { notifications: { message: false } });
+    const listBefore = await notices.list(worker, null);
+    expect(await chats.sendMessage(client, application.id, 'Muted', 'muted')).toMatchObject({ body: 'Muted' });
+    expect(await notices.list(worker, null)).toEqual(listBefore);
+    expect(sink.mock.calls.filter(([n]) => n.kind === 'message')).toHaveLength(1);
+
+    await accounts.updateSettings(worker, { notifications: { message: true } });
     await chats.sendMessage(client, application.id, 'Third', 'three');
     const updated = (await notices.list(worker, null)).notifications.filter((n) => n.kind === 'message');
     expect(updated).toMatchObject([{ read_at: null, path: `/chats/${application.id}` }, { id: messages[0]!.id }]);
@@ -90,6 +99,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
     expect(sink.mock.calls.filter(([n]) => n.kind === 'message')).toHaveLength(2);
 
     // Payment: the verified provider message tells both sides, once.
+    await accounts.updateSettings(worker, { notifications: { payment: false } });
     const event = {
       id: `evt-${randomUUID()}`, type: 'CHARGE_SUCCEEDED' as const, reference: booking.id,
       amount: { cents: booking.total_cents, currency: 'ZAR' },

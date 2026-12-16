@@ -6,6 +6,10 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #160 adds account deletion in Settings. `apps/api/src/accounts/erasure.ts` revokes account sessions, retries verified private-file cleanup and guards against active bookings. `20261214111629_erase_accounts.sql` scrubs personal content and preserves the ledger and immutable audit history.
+
+- #159 adds Settings (S-16) in `apps/mobile/app/settings.tsx` and `apps/web/src/Settings.tsx`. The account API saves supported language and notice preferences, and the shared notification insert respects optional choices for push and the in-app list. Payment and cancellation switches stay on. See `20261213224338_create_user_settings.sql`.
+
 - #148 queues applications, text messages and worker completion on web and mobile in `packages/api-client/src/offline-queue.ts`. The apply, chat and booking screens show waiting states and the signed-in layout shows refused actions with their reasons. Replay uses existing typed endpoints and request keys.
 
 - #149 adds last-loaded snapshots and offline write eligibility in `packages/api-client/src/offline-cache.ts`, wires them into the mobile and web session providers, and reuses screen states and shared controls to show offline content and explain disabled actions. Both `BrowseJobs.tsx` screens recheck availability after each location retry, even when location is still unavailable.
@@ -26,6 +30,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #136 adds EAS Android profiles in `apps/mobile/eas.json`, version and release identifier checks in `apps/mobile/app.config.ts`, and the release runbook in `docs/environments.md`.
 - #137 adds the Sprint 12 beta, payments, store, launch and support pack in `docs/launch.md` and indexes it in `AGENTS.md` and `docs/README.md`.
 
 - #156 adds HTTP permission coverage in `apps/api/src/permissions.endpoints.test.ts` and checks that the access table matches registered routes. Earnings and payment reads enforce their documented roles with structured permission denials and tests for users with both roles. Cancellation quotes check permission before lookup, and unsupported verification paths return 404.
@@ -100,6 +105,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 - #296 preserves read-only chat state from offline polling snapshots in `packages/api-client/src/offline-cache.ts` and saves delivered messages in `packages/api-client/src/index.ts` so they reappear after an offline restart.
 
+- #160 account erasure no longer rewrites settled jobs to `cancelled`. `20261214111629_erase_accounts.sql` cancels only `open` and `in_review` jobs and scrubs every owned job. `database/tests/account_erasure_access.test.sql` covers both.
 - #148/#149 refresh the cached booking in `packages/api-client/src/index.ts` when queued completion succeeds, so reopening or polling offline shows the updated booking on web and mobile.
 
 - #148 #149 offline review fixes in `packages/api-client`: a read whose body download is cut off falls back to its saved copy (`index.ts`), a replayed chat message accepted before the thread loads is kept (`chat-session.ts`), and a new message waits behind queued messages for the same thread so order is kept (`offline-queue.ts`). Each has a test.
@@ -117,6 +123,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Noted
 
+- #160 records two owner decisions in `docs/decisions.md`: TradeSafe keeps the payout recipient after erasure, and suspended or staff accounts erase through support.
 - `docs/decisions.md`, `docs/business-decisions.md`, `AGENTS.md`: TradeSafe is the escrow and payment provider, still behind `packages/payments`. The open questions for TradeSafe are listed under Open; the adapter is #225 (#224).
 - `docs/requirements.md`: NFR-15 records that client and worker flows have the same features on web and mobile at launch, with the admin console web only. `docs/features.md`, `docs/permissions.md`, `docs/screens.md` and `docs/decisions.md` reference it, list where the two platforms differ and add three open decisions (parity exceptions, browser floor, public pages) (#204).
 - `AGENTS.md`, `CLAUDE.md`: every pull request carries walk-through evidence (screenshots or request output) from going through the changed flow (#195).

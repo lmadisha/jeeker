@@ -1,18 +1,32 @@
 import type { ExpoConfig } from 'expo/config';
 
+import { version } from '../../package.json';
 import messages from '../../packages/i18n/src/en.json';
+
+const androidPackage = process.env.EXPO_ANDROID_PACKAGE;
+const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
+
+if (process.env.EAS_BUILD_PROFILE === 'production') {
+  if (!androidPackage?.trim()) {
+    throw new Error('EXPO_ANDROID_PACKAGE is required for the production EAS build.');
+  }
+  if (!projectId?.trim()) {
+    throw new Error('EXPO_PUBLIC_EAS_PROJECT_ID is required for the production EAS build.');
+  }
+}
 
 // Expo loads this file with plain Node, which cannot import the TypeScript token package.
 // app.config.test.ts asserts these values equal the design tokens.
 const config: ExpoConfig = {
   name: 'Jeeker',
   slug: 'jeeker',
+  version,
   scheme: 'jeeker',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
-  extra: { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } },
+  extra: { eas: { projectId } },
   android: {
-    package: process.env.EXPO_ANDROID_PACKAGE,
+    package: androidPackage,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
   },
   plugins: [

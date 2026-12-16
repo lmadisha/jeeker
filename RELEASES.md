@@ -10,6 +10,11 @@ The running developer log is `CHANGELOG.md`.
 
 - Previously loaded chats stay read-only offline if Jeeker saw them close, and messages sent after reconnecting still appear after an offline restart (#296).
 
+- You can ask to delete your account in Settings. Finish open bookings first. Once private-file cleanup is complete, Jeeker signs you out (#160).
+
+- Open Settings to edit your account, change roles, save your language and choose which optional notifications you receive. Payment and cancellation notices are always sent (#159).
+
+- Android beta testers can install a preview build or test the store build through Google Play's internal testing track (#136).
 - Apply for a job, send a message or mark a job done while offline. Jeeker saves the action on this device, sends it when you reconnect, and explains if it could not go through (#148).
 - After Jeeker sends your queued completion, you can reopen the booking offline and see that the job was marked done (#148/#149).
 
@@ -111,6 +116,10 @@ The running developer log is `CHANGELOG.md`.
 
 - #296 uses the latest cached chat metadata and merges durable send receipts with cached messages on web and mobile.
 
+- #160 adds `POST /v1/me/delete` and migration `20261214111629_erase_accounts.sql` for account-bound sessions, booking safeguards and durable private-file cleanup receipts.
+
+- #159 extends `GET/PATCH /v1/me` and adds migration `20261213224338_create_user_settings.sql` to constrain supported languages and notification choices and keep payment and cancellation notices enabled.
+- #136 adds EAS-managed Android signing, remote build numbers and an internal-first submission profile. [Android release build runbook](docs/environments.md#android-release-build)
 - #148/#149 update the shared booking detail snapshot after a successful mark-done request and preserve newer live reads.
 
 - #148 adds durable, sign-in-scoped storage for the three offline writes and foreground replay through the existing idempotent endpoints. Financial actions and uploads require a connection.

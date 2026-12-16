@@ -36,8 +36,24 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 For #114, **Account** on the signed-in mobile home opens the test notification
 control at `/account`. It shows device registration and sending states, the
 accepted device count, no accepted notifications, cooldown and connection
-errors. The S-16 notification preferences and the web notification list follow
-in #115.
+errors. It also links to S-16. On web, the signed-in home links directly to
+Settings at `/settings`.
+
+S-16 (#159, NFR-10) reuses S-04 for roles and S-05 for account details. The
+language picker lists the available translations and saves English today.
+Optional switches control new in-app and push notices of that type. The
+payment and cancellation switches are locked on with a shared explanation.
+The screen shows save progress, confirmation, offline retry and access errors.
+Configured policies open their URLs. When the cancellation URL is unset,
+the Help cancellation summary opens within Settings. Unconfigured terms and
+privacy links stay hidden.
+
+S-16 account deletion (#160, NFR-07) requires a connection and asks the user to
+confirm before sending the request. It shows an explanation for open bookings
+and keeps the original request key for retries after a lost response or pending
+cleanup. While deletion is unresolved, the apps show recovery status and pause
+ordinary screens and queued writes. Once cleanup is verified, the apps clear
+the session, saved reads and queued writes and show that deletion is complete.
 
 On S-07, a successful refresh shows the latest first page. Load more fetches
 older notifications from the refreshed list.

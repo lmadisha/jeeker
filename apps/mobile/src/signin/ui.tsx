@@ -50,6 +50,7 @@ export function Button({
   compact,
   accessibleLabel,
   action,
+  destructive,
 }: {
   label: string;
   onPress: () => void;
@@ -58,6 +59,7 @@ export function Button({
   compact?: boolean;
   accessibleLabel?: string;
   action?: OfflineAction;
+  destructive?: boolean;
 }) {
   const blocked = blocksOfflineAction(useOffline(), action);
   const inactive = disabled || blocked;
@@ -80,7 +82,7 @@ export function Button({
         justifyContent: 'center',
         paddingHorizontal: compact ? space[2] : space[6],
         paddingVertical: space[2],
-        backgroundColor: compact ? inactive || pressed ? colours.surface : colours.clear : quiet ? colours.clear : inactive ? colours.surface : pressed ? colours.actionPressed : colours.action,
+        backgroundColor: compact ? inactive || pressed ? colours.surface : colours.clear : quiet ? colours.clear : inactive ? colours.surface : destructive ? colours.errorFill : pressed ? colours.actionPressed : colours.action,
       })}
     >
       <Text

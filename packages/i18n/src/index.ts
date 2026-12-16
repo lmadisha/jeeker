@@ -1,6 +1,7 @@
 import en from './en.json';
 
 export { en };
+export const SUPPORTED_LANGUAGES = Object.keys(en.settings.languages) as (keyof typeof en.settings.languages)[];
 
 /** One line saying why a recommended job suits the worker (FR-24). AI text is shown as sent, under a Suggested label. */
 export function jobReasonText(
@@ -186,8 +187,8 @@ export function blockErrorText(code: string, action: 'read' | 'save') {
 }
 
 /** Fill language-file placeholders with the current marketplace settings. */
-export function supportFaq(params: Readonly<Record<string, number>>) {
-  return en.help.faq.map(({ question, answer }) => ({
+export function supportFaq(params: Readonly<Record<string, number>>, topic?: string) {
+  return en.help.faq.filter((entry) => !topic || ('topic' in entry && entry.topic === topic)).map(({ question, answer }) => ({
     question,
     answer: answer.replace(/\{(\w+)\}/g, (placeholder, name: string) => Object.hasOwn(params, name)
       ? String(params[name]) : placeholder),

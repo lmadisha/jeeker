@@ -5,6 +5,25 @@ export type Json = string | number | boolean | null | Json[] | { [key: string]: 
 export interface Database {
   public: {
     Tables: {
+      "account_erasures": {
+        Row: {
+          "user_id": string;
+          "session_digest": string;
+          "request_digest": string;
+          "paths": string[];
+          "bookings": Json;
+          "started_at": string;
+          "attempted_at": string | null;
+          "finished_at": string | null;
+        };
+      };
+      "account_sessions": {
+        Row: {
+          "digest": string;
+          "user_id": string;
+          "expires_at": string;
+        };
+      };
       "applications": {
         Row: {
           "id": string;
@@ -128,6 +147,13 @@ export interface Database {
           "updated_at": string;
         };
       };
+      "user_settings": {
+        Row: {
+          "user_id": string;
+          "language": string;
+          "notifications": Json;
+        };
+      };
       "users": {
         Row: {
           "id": string;
@@ -144,6 +170,7 @@ export interface Database {
           "admin_level": Database['public']['Enums']["admin_level"] | null;
           "suspended_at": string | null;
           "created_at": string;
+          "erased_at": string | null;
         };
       };
     };

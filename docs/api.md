@@ -1073,7 +1073,7 @@ These endpoints let users see and update their own account and let admins manage
 
 | Endpoint                               | Who                                                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Requirement   |
 | -------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `GET /v1/me`                           | Any signed-in user                                         | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show                                                                                                                                                                                                                                                                                                                                                                                                                                                               | FR-01         |
+| `GET /v1/me`                           | Any signed-in user                                         | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show. Accounts that can manage their own settings also receive the S-16 preferences                                                                                                                                                                                                                                                                                                                                                                                                                                                               | FR-01         |
 | `POST /v1/me/roles`                    | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change types                                                                                                                                                                                                                                                                                                                                                  | FR-01         |
 | `PATCH /v1/me`                         | Any signed-in user, a user with no type yet included       | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change details | FR-02         |
 | `PUT /v1/me/photo`                     | Client or worker, including a user with no type yet        | Uploads or replaces the caller's profile photo on S-05                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | FR-02, NFR-02 |
@@ -1128,16 +1128,57 @@ The app hides what this list refuses, but the API checks again on every request.
 | 403    | `permission_denied` | The account may not read itself. `details` names the permission and the level required        |
 | 503    | `users_unavailable` | The API has no account store configured                                                       |
 
+#### Account settings (S-16)
+
+For an account that can manage its own settings, `GET /v1/me` includes
+`settings: { language, notifications }`. The notification map includes every
+kind in `NOTIFICATION_KINDS` and defaults each missing choice to `true`. The
+`payment` and `cancellation` choices always return `true`.
+The current language default is `en`. The optional `policy_urls` map includes
+configured `terms`, `privacy` and `cancellation` destinations.
+
+Send `PATCH /v1/me` with `Idempotency-Key` (1–255 characters) and a non-empty
+settings change, for example `{"settings":{"notifications":{"message":false}}}`.
+The API merges the supplied choices and returns the effective settings with the
+account response. A settings change can be sent with the complete S-05 details
+payload in one transaction. Language codes come from the i18n catalogue, and
+notification kinds accept JSON booleans. Setting `payment` or `cancellation`
+to `false` returns 422 `validation_failed` with `details.field` set to
+`settings.notifications`. Successful replays use the existing per-process
+replay store and return the original response.
+
 `PATCH /v1/me` errors:
 
 | Status | Code                   | When                                                                                                                                                                   |
 | ------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 401    | `unauthenticated`      | As for `GET /v1/me`                                                                                                                                                    |
 | 403    | `permission_denied`    | An admin-only account. `details` names `account.manage`                                                                                                                |
-| 409    | `idempotency_conflict` | The key was used with different details                                                                                                                                |
-| 422    | `validation_failed`    | `details.field` is `first_name`, `surname` or `date_of_birth`. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
+| 409    | `idempotency_conflict` | The key was used with different details or settings                                                                                                                                |
+| 422    | `validation_failed`    | `details.field` identifies invalid account details, settings or the settings idempotency key. An under-age date adds `details.reason: "under_minimum_age"`. The body never repeats what was submitted |
 
 A user who has not chosen a type yet gets `200` with `types: []`, and the app shows S-04. An admin-only account gets `200` with its `admin_level` and `no` on every app permission. A suspended user still gets `200` from `GET /v1/me` with `suspended: true`, so the app can show "Your account is suspended". Every other signed-in route refuses a suspended user with `403 account_suspended` (see Admin users above), except removing their own push device.
+
+### Account deletion (NFR-07, S-16)
+
+`POST /v1/me/delete` checks `account.manage` on the caller's own active
+account. Send `Idempotency-Key` and `{ "confirm": true }`. `200 { "deleted":
+true }` means erasure and private-storage verification finished. All responses
+are `Cache-Control: no-store`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | The bearer cannot start or resume this request. |
+| 403 | `permission_denied` | The caller cannot manage their own account. |
+| 409 | `account_deletion_bookings_open` | A booking is active or a payout or refund still needs settlement. The account and sessions remain active. |
+| 422 | `validation_failed` | `details.field` identifies `confirm` or `idempotency_key`. |
+| 503 | `account_deletion_unavailable` | An account store or private-storage adapter is unavailable. Retry with the original key if one is already in use. |
+| 503 | `account_deletion_cleanup_pending` | The profile and normal sign-in sessions are gone. Private object removal has yet to pass verification. |
+
+During cleanup, retry the same request with the original bearer and key. That
+pair can only resume account cleanup and replay the deletion result. The API
+keeps completed receipts for one day. A new successful PIN can start a new
+account. Previous sessions and replays from successful PIN verification never
+attach to it. See [data retained after erasure](database.md#account-erasure).
 
 ### Profile photo
 
@@ -1258,7 +1299,8 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `DELETE /v1/blocks/{userId}` | Any active signed-in user | Signed in | `users.block` on the caller’s blocks |
 | `GET /v1/me`                                 | Any signed-in user, admins and users with no type yet included       | 1 Registered     | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
-| `PATCH /v1/me`                               | Client or worker. A user with no type yet may save their details     | 1 Registered     | `account.manage`                                                                                                                      |
+| `PATCH /v1/me`                               | Client or worker, including a user with no type yet (S-05 details and S-16 settings) | 1 Registered     | `account.manage`                                                                                                                      |
+| `POST /v1/me/delete` | Active app account, including a user with no type yet | 1 Registered | `account.manage` on the caller's own account, or a matching deletion receipt for retry |
 | `PUT /v1/me/photo`                           | Client or worker. A user with no type yet may upload their photo     | 1 Registered     | `account.manage` on the caller's own account                                                                                          |
 | `GET /v1/me/id-document` | Client or worker | 1 Registered | `account.verify_id` on the caller’s own submission |
 | `PUT /v1/me/id-document` | Client or worker | 1 Registered | `account.verify_id` on the caller’s own submission |

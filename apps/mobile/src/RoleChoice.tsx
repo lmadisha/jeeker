@@ -1,4 +1,3 @@
-import { LoadingState } from './components/ScreenState';
 import { ApiError, newIdempotencyKey, setRoles, type ClientOptions } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
@@ -6,6 +5,7 @@ import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { LoadingState } from './components/ScreenState';
 import { Button, Screen, useTheme } from './signin/ui';
 
 const options: { type: UserType; label: string; hint: string }[] = [
@@ -14,9 +14,14 @@ const options: { type: UserType; label: string; hint: string }[] = [
 ];
 
 /** S-04 on mobile. Calls POST /v1/me/roles and hands the updated account to `onDone`. */
-export default function RoleChoice({ client, onDone }: { client: ClientOptions; onDone: (me: AccountResponse) => void }) {
+export default function RoleChoice({ client, onDone, initialTypes = [], onBack }: {
+  client: ClientOptions;
+  onDone: (me: AccountResponse) => void;
+  initialTypes?: UserType[];
+  onBack?: () => void;
+}) {
   const { colours: c } = useTheme();
-  const [chosen, setChosen] = useState<UserType[]>([]);
+  const [chosen, setChosen] = useState<UserType[]>(initialTypes);
   const [status, setStatus] = useState<'idle' | 'saving' | 'offline' | 'failed'>('idle');
   const key = useRef(newIdempotencyKey());
 
@@ -52,7 +57,8 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
             <Pressable
               key={t}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
+              accessibilityState={{ checked: on, disabled: status === 'saving' }}
+              disabled={status === 'saving'}
               onPress={() => toggle(t)}
               style={{
                 minHeight: size.touchMin,
@@ -78,6 +84,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
       )}
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
       <Button action="write" label={submitLabel} disabled={disabled} onPress={save} />
+      {onBack && <Button quiet label={en.settings.back} onPress={onBack} disabled={status === 'saving'} />}
     </Screen>
   );
 }

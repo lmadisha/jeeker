@@ -158,7 +158,8 @@ export class InMemoryBookingRepository implements BookingRepository {
     return count >= PROOF_PHOTO_MAX_COUNT ? 'photo_limit' : null;
   }
 
-  async addProofPhoto(userId: string, id: string, photo: ProofUpload) {
+  async addProofPhoto(userId: string, id: string, photo: ProofUpload, store?: () => Promise<void>) {
+    await store?.();
     const record = this.forUser(id, userId);
     if (!record || record.row.workerId !== userId || record.row.booking.status !== 'funded')
       return 'invalid_state' as const;
@@ -167,6 +168,10 @@ export class InMemoryBookingRepository implements BookingRepository {
     const stored = { id: randomUUID(), objectPath: photo.objectPath };
     this.photos.set(id, [...photos, stored]);
     return stored;
+  }
+
+  storeDisputePhoto(_userId: string, store: () => Promise<void>) {
+    return store();
   }
 
   async list(userId: string): Promise<BookingListItem[]> {

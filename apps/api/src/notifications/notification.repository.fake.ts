@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { NOTIFICATIONS_PAGE_SIZE, type AppNotification } from '@jeeker/shared';
+import { isRequiredNotice, NOTIFICATIONS_PAGE_SIZE, type AppNotification } from '@jeeker/shared';
 
 import { emitNotices, noticeCursor, type Notice, type NoticeSink, type NotificationRepository } from './notification.repository';
 
@@ -9,10 +9,14 @@ export class InMemoryNotificationRepository implements NotificationRepository {
   readonly rows: (AppNotification & { user_id: string })[] = [];
   private tick = Date.now();
 
-  constructor(private readonly sink?: NoticeSink) {}
+  constructor(
+    private readonly sink?: NoticeSink,
+    private readonly enabled?: (notice: Notice) => Promise<boolean>,
+  ) {}
 
   async add(notice: Notice): Promise<boolean> {
     const { userId, kind, path, params } = notice;
+    if (!isRequiredNotice(kind) && this.enabled && !(await this.enabled(notice))) return false;
     // Same rule as the unique index in the database: one unread chat notification per thread.
     if (kind === 'message' && this.rows.some((row) => row.user_id === userId && row.path === path
       && row.kind === 'message' && row.read_at === null)) return false;

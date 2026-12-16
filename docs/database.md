@@ -316,6 +316,41 @@ limits against the shared constants. See [proof upload inputs and responses](api
 
 The daily payment check is pending.
 
+## Account erasure
+
+For #160, `account_sessions` stores a digest of each app-issued bearer against
+the immutable account UUID. Sessions expire after 30 days and all of the
+account's sessions are removed when erasure starts. `account_erasures` holds
+only a hashed retry receipt, object references and the cleanup state. Cleanup
+references are discarded on success. The remaining receipt expires after one
+day. Both tables use deny-all RLS and have no direct runtime grants.
+
+The deletion helper serializes against new bookings and in-flight actor
+writes. It refuses erasure while a booking is awaiting payment, funded, marked
+done or disputed, or while settlement dispatch is unresolved. On acceptance it
+removes profile data, verification documents, certificates, payout destinations,
+devices, settings, private media and content authored by the account. Eligible
+job and offering records are made inactive and their identifying fields scrubbed.
+Only open and in-review jobs become cancelled. Filled, completed and other
+settled jobs keep their status, so job history agrees with the ledger.
+The account UUID remains as a non-sign-in reference for linked financial records.
+Erasing published worker reviews refreshes the affected offering ratings in the
+same transaction. Erasure and review publication lock the same offering rows.
+Each affected category uses its remaining published worker reviews, with a null
+rating when none remain.
+
+Ledger and immutable audit entries remain. Booking, offer, job and application
+identifiers required by financial foreign keys remain. Counterparty-authored
+messages, reviews, reports, support requests and dispute evidence remain under
+their existing access rules, as do provider records and operational backups
+subject to their own retention. Free-text content in these retained records may
+contain personal details. Cleanup retries until the storage adapter verifies
+the relevant objects and versions are absent. Google Cloud Storage must allow
+listing of soft-deleted versions. An unsupported listing stops a new deletion
+request before erasure starts. Retained versions keep an accepted request
+pending through the provider’s retention period. See the [object listing contract](https://docs.cloud.google.com/storage/docs/json_api/v1/objects/list)
+and [API results](api.md#account-deletion-nfr-07-s-16).
+
 ## Messaging and safety
 
 A chat thread belongs to one application, so only that applicant and that client can ever be in it.
@@ -357,6 +392,16 @@ written only by `jeeker_system` (insert only), in the funding and cancel
 transactions. A unique partial index
 keeps one unread `message` row per user and thread. Event code writes a notice
 inside a savepoint, so a failed notice never fails the event.
+
+`user_settings` (#159) holds one optional row per user with an owner-only
+`user_id` foreign key, a `language` constrained to the supported i18n codes
+(currently `en`), and a `notifications` JSON object of boolean overrides
+keyed by known notice kinds. Changes merge by kind and missing kinds default
+to enabled. Payment and cancellation are always enabled, regardless of stored
+values. The API checks the decision through
+`public.notice_enabled()` before the shared notification insert. Authorized
+event writers and the system role can check one delivery decision. The system
+role has no table grant.
 
 Job review notices (`job_released`, `job_removed`, path `/jobs/{id}`) have their own insert policy through `public.can_notify_job_review()`. It lets an active moderator or super admin notify only the job's client, once, when the job status and the actor's own `audit_log` row match the decision. `public.job_decided_by_actor(job, action)` tells a moderator, who cannot read the audit log, whether they made a decision, so a retry succeeds.
 

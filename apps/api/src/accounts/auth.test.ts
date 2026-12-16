@@ -5,6 +5,7 @@ import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { InMemoryUserRepository } from './user.repository.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
 
@@ -57,6 +58,80 @@ test('tokens differ per sign-in and are random', async () => {
   const a = await verify(phone, PIN);
   const b = await verify(phone, PIN);
   expect(a.body.token).not.toBe(b.body.token);
+});
+
+test('erases private media, invalidates every old session and allows a fresh account after PIN', async () => {
+  const storage = new FakeStorageAdapter();
+  const { base, users, verify } = await start({ storage });
+  const first = (await verify(phone, PIN, 'first-pin')).body.token;
+  const second = (await verify(phone, PIN, 'second-pin')).body.token;
+  const me = (token: string) => fetch(`${base}/v1/me`, { headers: { Authorization: `Bearer ${token}` } });
+  const { id } = await (await me(first)).json() as { id: string };
+  const photo = `profile-photos/${id}/superseded.jpg`;
+  const document = `id-documents/${id}/document`;
+  for (const path of [photo, document]) await storage.put(path, new Uint8Array([1]), 'image/jpeg');
+  await users.updateDetails(id, { firstName: 'Old', surname: 'Account', dateOfBirth: '1990-04-25' });
+  const erase = (confirm: boolean) => fetch(`${base}/v1/me/delete`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${first}`, 'Idempotency-Key': 'erase', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirm }),
+  });
+
+  expect((await erase(false)).status).toBe(422);
+  expect((await me(first)).status).toBe(200);
+  expect(await (await erase(true)).json()).toEqual({ deleted: true });
+  expect(await (await erase(true)).json()).toEqual({ deleted: true });
+  for (const path of [photo, document]) expect(await storage.exists(path)).toBe(false);
+  expect(await users.findById(id)).toBeNull();
+  expect(await users.updatePhotoPath(id, photo)).toBe(false);
+  expect(await users.updateDetails(id, { firstName: 'Late', surname: 'Change', dateOfBirth: '1990-04-25' })).toBeNull();
+
+  expect((await me(first)).status).toBe(401);
+  expect((await me(second)).status).toBe(401);
+  expect((await verify(phone, PIN, 'first-pin')).status).toBe(401);
+  const renewed = (await verify(phone, PIN, 'fresh-pin')).body.token;
+  expect(await (await me(renewed)).json()).toMatchObject({ id: expect.not.stringMatching(id), first_name: null });
+  expect((await me(first)).status).toBe(401);
+  expect((await me(second)).status).toBe(401);
+});
+
+test('does not report success when storage cleanup fails and resumes with the same key', async () => {
+  const storage = new FakeStorageAdapter();
+  const { base, verify } = await start({ storage });
+  const token = (await verify(phone, PIN)).body.token;
+  const headers = { Authorization: `Bearer ${token}`, 'Idempotency-Key': 'erase', 'Content-Type': 'application/json' };
+  const { id } = await (await fetch(`${base}/v1/me`, { headers })).json() as { id: string };
+  const path = `id-documents/${id}/document`;
+  const anotherPath = `id-documents/${id}/another-document`;
+  await storage.put(path, new Uint8Array([1]), 'image/jpeg');
+  await storage.put(anotherPath, new Uint8Array([1]), 'image/jpeg');
+  const drop = vi.spyOn(storage, 'delete').mockRejectedValueOnce(new Error('unavailable'));
+  const erase = () => fetch(`${base}/v1/me/delete`, { method: 'POST', headers, body: '{"confirm":true}' });
+  try {
+    const pending = await erase();
+    expect(pending.status).toBe(503);
+    expect(await pending.json()).toMatchObject({ error: { code: 'account_deletion_cleanup_pending' } });
+    expect((await fetch(`${base}/v1/me`, { headers })).status).toBe(401);
+    expect(await storage.exists(path)).toBe(true);
+    expect(await storage.exists(anotherPath)).toBe(false);
+    expect(await (await erase()).json()).toEqual({ deleted: true });
+    expect(await storage.exists(path)).toBe(false);
+  } finally {
+    drop.mockRestore();
+  }
+});
+
+test('unavailable erasure verification leaves the account and bearer active', async () => {
+  const storage = Object.assign(new FakeStorageAdapter(), {
+    checkErasureAvailable: vi.fn().mockRejectedValue(new Error('cannot list retained versions')),
+  });
+  const { base, verify } = await start({ storage });
+  const token = (await verify(phone, PIN)).body.token;
+  const headers = { Authorization: `Bearer ${token}`, 'Idempotency-Key': 'erase', 'Content-Type': 'application/json' };
+  const result = await fetch(`${base}/v1/me/delete`, { method: 'POST', headers, body: '{"confirm":true}' });
+  expect(result.status).toBe(503);
+  expect(await result.json()).toMatchObject({ error: { code: 'account_deletion_unavailable' } });
+  expect((await fetch(`${base}/v1/me`, { headers })).status).toBe(200);
 });
 
 test.each(['0821234567', '+0123456789', '+27 82 123 4567', '', 42, null])('422 validation_failed for phone %j', async (bad) => {

@@ -1,6 +1,6 @@
 import { ApiError, getMe, newIdempotencyKey, updateDetails, uploadProfilePhoto, type ClientOptions } from '@jeeker/api-client';
 import { radius, size, space } from '@jeeker/design-tokens';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import { MIN_AGE_YEARS, PROFILE_PHOTO_MAX_BYTES, type AccountResponse } from '@jeeker/shared';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
@@ -16,16 +16,22 @@ function problemFor(error: unknown): Problem {
   if (!(error instanceof ApiError) || error.code === 'network_error') return { message: en.details.offline };
   if (error.status === 422) {
     const field = String(error.details?.field ?? '');
+    if (error.details?.reason === 'locked') return { message: en.details.dateOfBirthLocked, field };
     return error.details?.reason === 'under_minimum_age'
       ? { message: en.details.underMinimumAge.replace('{years}', String(MIN_AGE_YEARS)), field, underAge: true }
       : { message: en.details.invalid, field };
   }
-  return { message: error.message };
+  return { message: errorText(error.code) };
 }
 
 /** S-05 on mobile. Saves the details and optional profile photo independently. */
-export default function BasicDetails({ client, onDone }: { client: ClientOptions; onDone: (me: AccountResponse) => void }) {
-  const [values, setValues] = useState({ firstName: '', surname: '', dateOfBirth: '' });
+export default function BasicDetails({ client, onDone, firstName = '', onBack }: {
+  client: ClientOptions;
+  onDone: (me: AccountResponse) => void;
+  firstName?: string;
+  onBack?: () => void;
+}) {
+  const [values, setValues] = useState({ firstName, surname: '', dateOfBirth: '' });
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const key = useRef(newIdempotencyKey());
@@ -126,6 +132,7 @@ export default function BasicDetails({ client, onDone }: { client: ClientOptions
           onPress={() => void submit()}
           label={saving ? en.details.saving : problem ? en.details.retry : en.details.save}
         />
+        {onBack && <Button quiet label={en.settings.back} onPress={onBack} disabled={saving} />}
       </ScrollView>
     </Screen>
   );

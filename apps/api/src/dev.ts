@@ -6,6 +6,7 @@ import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
 
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
+import { startAccountErasure } from './accounts/erasure';
 import { InMemoryCertificateRepository } from './certificates/certificate.repository.fake';
 import { InMemoryIdDocumentRepository } from './id-documents/id-document.repository.fake';
 import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
@@ -98,7 +99,8 @@ const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
 const push = configuredPush() ?? new FakePushAdapter();
 const devices = db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository();
 const onNotice = createNoticePush(devices, push);
-const fakeNotifications = new InMemoryNotificationRepository(onNotice);
+const fakeNotifications = new InMemoryNotificationRepository(onNotice, async ({ userId, kind }) =>
+  (await fakeUsers.readSettings(userId)).notifications?.[kind] !== false);
 const fakeBlocks = new InMemoryBlockRepository(fakeUsers);
 const fakeCertificateRequirements = [
   { id: '50000000-0000-4000-8000-000000000070', categoryId: fakeCategories[0]!.id, name: 'Event safety certificate', isActive: true },
@@ -135,6 +137,7 @@ const api = createApiHandler({
   refunds,
   auth: new FakeAuthAdapter({}, { pin }),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
+  accountErasureEnabled: !!db,
   push,
   // No AI provider is chosen yet. AI_PROVIDER=fake gives canned reasons; unset uses the rules.
   ai: process.env.AI_PROVIDER === 'fake' ? new FakeAiAdapter() : undefined,
@@ -301,4 +304,5 @@ if (payouts && process.env.SYSTEM_DATABASE_URL) {
 if (refunds && process.env.SYSTEM_DATABASE_URL) {
   server.once('close', refunds.start());
 }
+if (db) server.once('close', startAccountErasure(api.erasure));
 console.log(`Dev API on :${port} with fake sign-in and checkout`);

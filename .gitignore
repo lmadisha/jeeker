@@ -10,6 +10,7 @@ coverage/
 .next/
 .expo/
 /apps/mobile/expo-env.d.ts
+/apps/mobile/.secrets/
 /apps/web/next-env.d.ts
 *.tsbuildinfo
 .turbo/

@@ -1075,14 +1075,16 @@ test.each(['returned rejection', 'thrown rejection', 'cleanup failure'] as const
     const { id, proof, put, sign, storage, bookings } = await completionSetup();
     const deleted = vi.spyOn(storage, 'delete');
     if (failure === 'cleanup failure') deleted.mockRejectedValueOnce(new Error('Cleanup failed'));
-    const insert = vi.spyOn(bookings, 'addProofPhoto');
-    if (failure === 'thrown rejection') insert.mockRejectedValueOnce(new Error('Insert failed'));
-    else insert.mockResolvedValueOnce('invalid_state');
+    vi.spyOn(bookings, 'addProofPhoto').mockImplementationOnce(async (_user, _id, _photo, store) => {
+      await store?.();
+      if (failure === 'thrown rejection') throw new Error('Insert failed');
+      return 'invalid_state';
+    });
 
     const result = await proof(id);
     expect(result.status).toBe(failure === 'thrown rejection' ? 500 : 409);
     expect(put).toHaveBeenCalledTimes(1);
-    expect(put.mock.invocationCallOrder[0]).toBeLessThan(insert.mock.invocationCallOrder[0]!);
+    expect(put.mock.invocationCallOrder[0]).toBeLessThan(deleted.mock.invocationCallOrder[0]!);
     expect(deleted).toHaveBeenCalledExactlyOnceWith(put.mock.calls[0]![0]);
     expect(sign).not.toHaveBeenCalled();
   },

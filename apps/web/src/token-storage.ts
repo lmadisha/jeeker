@@ -1,4 +1,4 @@
-import { decodeOfflineSession, newIdempotencyKey, type OfflineQueueStorage, type OfflineStorage } from '@jeeker/api-client';
+import { decodeOfflineSession, isAccountDeletionSession, newIdempotencyKey, type OfflineQueueStorage, type OfflineStorage } from '@jeeker/api-client';
 
 // The one place the web app keeps the session token.
 // Open decision (docs/decisions.md): move to an httpOnly cookie once the API and web share a domain.
@@ -32,12 +32,17 @@ export const offlineStorage: OfflineStorage = {
   clear: () => globalThis.sessionStorage?.removeItem(OFFLINE_KEY),
 };
 
-export function readStoredSession() {
+export function readSessionSlot(): string | null {
   try {
-    return decodeOfflineSession(globalThis.localStorage?.getItem(SESSION_TOKEN_KEY) ?? null);
+    return globalThis.localStorage?.getItem(SESSION_TOKEN_KEY) ?? null;
   } catch {
     return null; // storage blocked (private mode, policy)
   }
+}
+
+export function readStoredSession() {
+  const stored = readSessionSlot();
+  return isAccountDeletionSession(stored) ? null : decodeOfflineSession(stored);
 }
 
 export function readToken(): string | null {
@@ -54,10 +59,22 @@ export function writeToken(token: string) {
   return session;
 }
 
-export function clearToken(): void {
+/** Deletion is sent only after its retry credential is stored. */
+export function writeDeletionSession(value: string, previous: string): void {
+  const storage = globalThis.localStorage;
+  const current = storage.getItem(SESSION_TOKEN_KEY);
+  if (current !== null && current !== previous) throw new Error('Session changed in another tab.');
+  storage.setItem(SESSION_TOKEN_KEY, value);
+}
+
+export function clearToken(expected?: string): boolean {
   try {
+    const stored = readSessionSlot();
+    if (expected !== undefined && stored !== expected && readStoredSession()?.token !== expected) return false;
     globalThis.localStorage?.removeItem(SESSION_TOKEN_KEY);
+    return true;
   } catch {
     // nothing stored
+    return false;
   }
 }

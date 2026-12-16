@@ -2,6 +2,8 @@
 
 Placeholder. Created in the sprint listed in docs/roadmap.md. Layout: docs/file-structure.md.
 
+[Android release build runbook](../../docs/environments.md#android-release-build)
+
 ## Verify push on Android (FR-22)
 
 1. Create the project in the Expo dashboard or run `eas init` from
