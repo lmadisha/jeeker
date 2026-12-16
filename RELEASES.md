@@ -13,6 +13,7 @@ The running developer log is `CHANGELOG.md`.
 - Open Settings to edit your account, change roles, save your language and choose which optional notifications you receive. Payment and cancellation notices are always sent (#159).
 
 - Apply for a job, send a message or mark a job done while offline. Jeeker saves the action on this device, sends it when you reconnect, and explains if it could not go through (#148).
+- After Jeeker sends your queued completion, you can reopen the booking offline and see that the job was marked done (#148/#149).
 
 - Keep reading your recently loaded lists when you lose your connection, with an explanation when an action needs you to reconnect (#149). If Browse still cannot get your location after a retry, it shows the location message again or opens saved jobs when you are offline.
 
@@ -113,6 +114,7 @@ The running developer log is `CHANGELOG.md`.
 - #160 adds `POST /v1/me/delete` and migration `20261214111629_erase_accounts.sql` for account-bound sessions, booking safeguards and durable private-file cleanup receipts.
 
 - #159 extends `GET/PATCH /v1/me` and adds migration `20261213224338_create_user_settings.sql` to constrain supported languages and notification choices and keep payment and cancellation notices enabled.
+- #148/#149 update the shared booking detail snapshot after a successful mark-done request and preserve newer live reads.
 
 - #148 adds durable, sign-in-scoped storage for the three offline writes and foreground replay through the existing idempotent endpoints. Financial actions and uploads require a connection.
 
