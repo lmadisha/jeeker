@@ -22,6 +22,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #137 adds the Sprint 12 beta, payments, store, launch and support pack in `docs/launch.md` and indexes it in `AGENTS.md` and `docs/README.md`.
+
 - #156 adds HTTP permission coverage in `apps/api/src/permissions.endpoints.test.ts` and checks that the access table matches registered routes. Earnings and payment reads enforce their documented roles with structured permission denials and tests for users with both roles. Cancellation quotes check permission before lookup, and unsupported verification paths return 404.
 - #157 adds `database/tests/rls_coverage.test.sql` to check public-table RLS and track a behavioural test for every policy, with stronger cross-user reads and refund and cancellation assertions.
 
