@@ -702,11 +702,16 @@ export async function markDone(
   options: ClientOptions, id: string, idempotencyKey = newIdempotencyKey(),
 ): Promise<Booking> {
   const token = await options.getToken();
+  const path = `/v1/bookings/${encodeURIComponent(id)}`;
+  // Capture the snapshot before sending so a delayed receipt cannot replace a newer read.
+  const snapshot = offlineSnapshot<BookingDetailResponse>(options.baseUrl, token ?? undefined, path);
   const result = await call<BookingDetailResponse>(
-    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/mark-done`,
+    options, 'POST', `${path}/mark-done`,
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
   );
-  return offlineWriteReceipt(result?.booking);
+  const booking = offlineWriteReceipt(result?.booking);
+  snapshot?.write({ booking });
+  return booking;
 }
 
 export async function uploadProofPhoto(
