@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import type { ChatMessage, OpenJobCard } from '@jeeker/shared';
 
-import { apiUnreachable, browseJobsFeed, createApiOfflineQueue, getBooking, getEarnings, getOpenJob, getPayoutAccount, listBookings, listCategories, listMessages, listNotifications, getIdDocument, markDone, requestPin, sendMessage, setOfflineSession, type FetchLike } from './index';
+import { apiUnreachable, browseJobsFeed, createApiOfflineQueue, getBooking, getEarnings, getMe, getOpenJob, getPayoutAccount, listBookings, listCategories, listMessages, listNotifications, getIdDocument, markDone, openChatThread, requestPin, sendMessage, setOfflineSession, type ChatThreadState, type FetchLike } from './index';
 
 const baseUrl = 'https://api.example.test';
 const session = { token: 'session-a', scope: 'scope-a' };
@@ -201,7 +201,7 @@ test('reopens a read-only chat after an empty poll updates its metadata', async 
   await expect(listMessages(client(unreachable), 'application')).resolves.toEqual(closedThread);
 });
 
-test('reopens a delivered queued message from disk after its waiting record is removed', async () => {
+test('reopens a delivered queued message from disk and polls for the reply that preceded it', async () => {
   setOfflineSession(session, storage);
   const id = 'application/id';
   await listMessages(client(async () => response(thread)), id);
@@ -220,13 +220,24 @@ test('reopens a delivered queued message from disk after its waiting record is r
   await queue.drain();
   expect(queued.size).toBe(0);
 
-  setOfflineSession(session, storage);
-  await expect(listMessages(client(unreachable), id)).resolves.toEqual({
-    ...thread, messages: [firstMessage, sentMessage],
-  });
-
   const reply = { ...firstMessage, id: 'reply', created_at: '2026-12-16T09:01:00Z' };
-  await listMessages(client(async () => response({ ...thread, messages: [reply, sentMessage] })), id, firstMessage.id);
+  await getMe(client(async () => response({ id: 'me' })));
+  setOfflineSession(session, storage);
+  offline = true;
+  const pollUrl = `${baseUrl}/v1/threads/${encodeURIComponent(id)}/messages?after=${firstMessage.id}`;
+  const fetch = vi.fn<FetchLike>(async (url, init) => {
+    if (offline) return unreachable(url, init);
+    return response({ ...thread, messages: url === pollUrl ? [reply, sentMessage] : [] });
+  });
+  let state: ChatThreadState = {};
+  const reopened = openChatThread(client(fetch), id, (next) => { state = next; });
+  await reopened.refresh(() => true);
+  expect(state.messages).toEqual([firstMessage, sentMessage]);
+
+  offline = false;
+  await reopened.refresh(() => true);
+  expect(fetch.mock.lastCall?.[0]).toBe(pollUrl);
+  expect(state.messages).toEqual([firstMessage, reply, sentMessage]);
   await expect(listMessages(client(unreachable), id)).resolves.toEqual({
     ...thread, messages: [firstMessage, reply, sentMessage],
   });

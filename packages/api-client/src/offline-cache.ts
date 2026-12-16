@@ -187,6 +187,10 @@ export function chatReceipts(baseUrl: string, token: string | undefined, path: s
   return offlineSnapshot<ChatMessage[]>(baseUrl, token, `${path}#sent`);
 }
 
+// Client-only metadata. Null means the cached GET chain contains no messages.
+export const cachedChatCursor = Symbol('cachedChatCursor');
+export type ChatPage = ChatMessages & { [cachedChatCursor]?: string | null };
+
 /** A reopened paginated list can follow only the cursors that were loaded before. */
 export function offlineRead<T>(baseUrl: string, token: string | undefined, key: string, saved: T | undefined): T | undefined {
   if (saved === undefined) return;
@@ -228,6 +232,7 @@ export function offlineRead<T>(baseUrl: string, token: string | undefined, key: 
       after = last;
     }
     const receipts = chatReceipts(baseUrl, token, key)?.read() ?? [];
+    const fetchedCount = items.size;
     for (const message of receipts) {
       if (!items.has(message.id)) items.set(message.id, message);
     }
@@ -235,7 +240,10 @@ export function offlineRead<T>(baseUrl: string, token: string | undefined, key: 
     if (receipts.length) {
       messages.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
     }
-    return { ...metadata, messages } as T;
+    return {
+      ...metadata, messages,
+      ...(items.size > fetchedCount && { [cachedChatCursor]: after ?? null }),
+    } as T;
   }
   return saved;
 }
