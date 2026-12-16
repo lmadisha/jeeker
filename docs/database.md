@@ -358,6 +358,16 @@ transactions. A unique partial index
 keeps one unread `message` row per user and thread. Event code writes a notice
 inside a savepoint, so a failed notice never fails the event.
 
+`user_settings` (#159) holds one optional row per user with an owner-only
+`user_id` foreign key, a `language` constrained to the supported i18n codes
+(currently `en`), and a `notifications` JSON object of boolean overrides
+keyed by known notice kinds. Changes merge by kind and missing kinds default
+to enabled. Payment and cancellation are always enabled, regardless of stored
+values. The API checks the decision through
+`public.notice_enabled()` before the shared notification insert. Authorized
+event writers and the system role can check one delivery decision. The system
+role has no table grant.
+
 Job review notices (`job_released`, `job_removed`, path `/jobs/{id}`) have their own insert policy through `public.can_notify_job_review()`. It lets an active moderator or super admin notify only the job's client, once, when the job status and the actor's own `audit_log` row match the decision. `public.job_decided_by_actor(job, action)` tells a moderator, who cannot read the audit log, whether they made a decision, so a retry succeeds.
 
 A unique index on `token` gives each installation one owner. The registration
