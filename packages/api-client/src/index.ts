@@ -175,8 +175,19 @@ async function call<T>(
     if (cached !== undefined) return cached;
     throw new ApiError(0, 'network_error', 'Could not reach the server.');
   }
+  let parsed: T | ErrorBody | null = null;
+  try {
+    parsed = (await response.json()) as T | ErrorBody;
+  } catch (error) {
+    // An empty or malformed body is a SyntaxError. Anything else means the connection dropped mid-body.
+    if (!(error instanceof SyntaxError)) {
+      reportReachability(true);
+      const cached = readCached();
+      if (cached !== undefined) return cached;
+      throw new ApiError(0, 'network_error', 'Could not reach the server.');
+    }
+  }
   reportReachability(false);
-  const parsed = (await response.json().catch(() => null)) as T | ErrorBody | null;
   if (!response.ok) {
     const error =
       parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : undefined;
@@ -691,11 +702,16 @@ export async function markDone(
   options: ClientOptions, id: string, idempotencyKey = newIdempotencyKey(),
 ): Promise<Booking> {
   const token = await options.getToken();
+  const path = `/v1/bookings/${encodeURIComponent(id)}`;
+  // Capture the snapshot before sending so a delayed receipt cannot replace a newer read.
+  const snapshot = offlineSnapshot<BookingDetailResponse>(options.baseUrl, token ?? undefined, path);
   const result = await call<BookingDetailResponse>(
-    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/mark-done`,
+    options, 'POST', `${path}/mark-done`,
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
   );
-  return offlineWriteReceipt(result?.booking);
+  const booking = offlineWriteReceipt(result?.booking);
+  snapshot?.write({ booking });
+  return booking;
 }
 
 export async function uploadProofPhoto(

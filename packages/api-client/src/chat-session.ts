@@ -105,7 +105,10 @@ export function createChatThread({ identify, list, send, newKey, errorCode, upda
   return {
     refresh,
     accept(message: ChatMessage) {
-      if (state.messages && !received.has(message.id)) publish({ messages: merge([message]) });
+      if (received.has(message.id)) return;
+      // Before the first load, keep it for refresh() to merge into the initial page.
+      if (!state.messages) received.set(message.id, message);
+      else publish({ messages: merge([message]) });
     },
     send(value: string) {
       const body = value.trim();

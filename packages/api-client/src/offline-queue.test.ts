@@ -133,3 +133,16 @@ test('isolates sessions and cannot restore or continue after sign-out during rep
   expect(open().getSnapshot().waiting).toEqual([]);
   expect(old.getSnapshot().sent).toEqual([]);
 });
+
+test('queues a new message behind waiting messages for the same thread', async () => {
+  const { open, fetch, reconnect } = setup();
+  const queue = open();
+  await queue.submit(message, vi.fn());
+  reconnect();
+  const online = vi.fn();
+  await expect(queue.submit({ ...message, key: 'later-key', body: 'Second' }, online)).resolves.toBeUndefined();
+  await queue.submit({ ...message, target: 'other-thread', key: 'other-key' }, online);
+  expect(online).toHaveBeenCalledOnce();
+  await queue.drain();
+  expect(fetch.mock.calls.map(([, init]) => init.headers['Idempotency-Key'])).toEqual([message.key, 'later-key']);
+});

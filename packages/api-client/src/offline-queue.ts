@@ -159,7 +159,10 @@ export function createOfflineQueue({ storage, scope, offline, send, failure, una
       if (closed || !isWrite(action)) throw unavailable();
       refresh();
       if (findWaiting(action)) return;
-      if (!offline()) {
+      // A new message joins the queue while older ones for its thread wait, so the server keeps composition order.
+      const behindQueuedMessages = action.kind === 'sendMessage'
+        && snapshot.waiting.some((entry) => entry.kind === 'sendMessage' && entry.target === action.target);
+      if (!offline() && !behindQueuedMessages) {
         try {
           return await online();
         } catch (error) {

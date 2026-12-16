@@ -96,6 +96,9 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #148/#149 refresh the cached booking in `packages/api-client/src/index.ts` when queued completion succeeds, so reopening or polling offline shows the updated booking on web and mobile.
+
+- #148 #149 offline review fixes in `packages/api-client`: a read whose body download is cut off falls back to its saved copy (`index.ts`), a replayed chat message accepted before the thread loads is kept (`chat-session.ts`), and a new message waits behind queued messages for the same thread so order is kept (`offline-queue.ts`). Each has a test.
 - #153 clears the job detail error after a successful retry in web and mobile `src/MyJobs.tsx`. The web, mobile and admin `ScreenState.tsx` components call retry callbacks without UI events. `apps/web/src/MyJobs.test.tsx` verifies recovery.
 - #153 refreshes prerequisite-dependent reads on mobile when screens regain focus. This covers `ApplyToJob.tsx`, `BrowseJobs.tsx`, `Certificates.tsx`, `Earnings.tsx`, `MyApplications.tsx`, `MyJobs.tsx`, `MyProfile.tsx`, `Offerings.tsx`, `PaymentWaiting.tsx`, `Payments.tsx` and `PayoutAccount.tsx` in `apps/mobile/src/`.
 - #84 disables C-04 shortlist navigation in `apps/*/src/Applicants.tsx` while a shortlist write is pending.

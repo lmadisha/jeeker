@@ -54,3 +54,15 @@ test('polls without overlapping and stops scheduling after blur', async () => {
     vi.useRealTimers();
   }
 });
+
+test('keeps a replayed message accepted before the first load', async () => {
+  let state: ChatThreadState = {};
+  const replayed = { ...message, id: 'replayed', created_at: '2026-12-11T12:00:00Z' };
+  const thread = createChatThread({
+    identify: async () => 'me', list: async () => ({ messages: [message], writable: true }),
+    send: vi.fn(), newKey: () => 'key', errorCode: String, update: (next) => { state = next; },
+  });
+  thread.accept(replayed);
+  await thread.refresh(() => true);
+  expect(state.messages).toEqual([message, replayed]);
+});

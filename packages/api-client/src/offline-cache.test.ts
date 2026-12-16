@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import type { OpenJobCard } from '@jeeker/shared';
 
-import { apiUnreachable, browseJobsFeed, getBooking, getEarnings, getOpenJob, getPayoutAccount, listBookings, listCategories, listNotifications, getIdDocument, requestPin, setOfflineSession, type FetchLike } from './index';
+import { apiUnreachable, browseJobsFeed, createApiOfflineQueue, getBooking, getEarnings, getOpenJob, getPayoutAccount, listBookings, listCategories, listNotifications, getIdDocument, markDone, requestPin, setOfflineSession, type FetchLike } from './index';
 
 const baseUrl = 'https://api.example.test';
 const session = { token: 'session-a', scope: 'scope-a' };
@@ -39,6 +39,50 @@ test('reads the previous successful list on a network failure, including after r
   setOfflineSession(session, storage);
   await expect(getEarnings(client(unreachable))).resolves.toEqual(result);
   await expect(listBookings(client(unreachable))).rejects.toMatchObject({ code: 'network_error' });
+});
+
+test('reopening and polling offline use the booking saved by queued mark-done replay', async () => {
+  setOfflineSession(session, storage);
+  const id = 'booking/id';
+  const funded = { id, status: 'funded' };
+  const markedDone = { id, status: 'marked_done' };
+  await getBooking(client(async () => response({ booking: funded })), id);
+
+  const queued = new Map<string, string>();
+  let offline = true;
+  const queue = createApiOfflineQueue(client(async () => response({ booking: markedDone })), session.scope, {
+    list: () => [...queued.values()],
+    write: (_scope, key, value) => { queued.set(key, value); },
+    remove: (_scope, key) => { queued.delete(key); },
+    clear: () => { queued.clear(); },
+  }, () => offline);
+  await queue.submit({ kind: 'markDone', target: id, key: 'completion-key' }, vi.fn());
+  offline = false;
+  await queue.drain();
+  expect(queue.getSnapshot().sent).toMatchObject([{ kind: 'markDone', booking: markedDone }]);
+
+  setOfflineSession(session, storage);
+  await expect(getBooking(client(unreachable), id)).resolves.toEqual(markedDone);
+  await expect(getBooking(client(unreachable), id)).resolves.toEqual(markedDone);
+
+  const completed = { id, status: 'completed' };
+  await expect(getBooking(client(async () => response({ booking: completed })), id)).resolves.toEqual(completed);
+  await expect(getBooking(client(unreachable), id)).resolves.toEqual(completed);
+});
+
+test('a delayed mark-done response cannot overwrite a newer live booking read', async () => {
+  setOfflineSession(session, storage);
+  const id = 'booking';
+  let finishMarkDone!: (value: ReturnType<typeof response>) => void;
+  const fetch = vi.fn<FetchLike>(() => new Promise((resolve) => { finishMarkDone = resolve; }));
+  const pending = markDone(client(fetch), id, 'completion-key');
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+  const completed = { id, status: 'completed' };
+  await getBooking(client(async () => response({ booking: completed })), id);
+  finishMarkDone(response({ booking: { id, status: 'marked_done' } }));
+  await pending;
+  await expect(getBooking(client(unreachable), id)).resolves.toEqual(completed);
 });
 
 test('isolates accounts and clears stored data and late responses on sign-out', async () => {
@@ -181,4 +225,13 @@ test('reopens compact Browse results while keeping full job details in their own
     .rejects.toMatchObject({ code: 'network_error' });
   await expect(getOpenJob({ ...client(unreachable), liveOnly: true }, card.id, null))
     .rejects.toMatchObject({ code: 'network_error' });
+});
+
+test('falls back to the saved read when the connection drops mid-body', async () => {
+  setOfflineSession(session, storage);
+  await getEarnings(client(async () => response(result)));
+  const cut: FetchLike = async () => ({ ok: true, status: 200, json: async () => { throw new TypeError('Body stream aborted'); } });
+  await expect(getEarnings(client(cut))).resolves.toEqual(result);
+  expect(apiUnreachable()).toBe(true);
+  await expect(listBookings(client(cut))).rejects.toMatchObject({ code: 'network_error' });
 });
