@@ -49,6 +49,7 @@ workspace symlinks at runtime.
 - Install: `pnpm install`
 - Start the local database: `docker compose up -d db`
 - Run mobile: `pnpm --filter mobile start`
+- Build Android: see the [Android release build runbook](docs/environments.md#android-release-build)
 - Run web: `pnpm --filter web dev`
 - Run API: `pnpm --filter api dev`
 - Test one file: `pnpm test path/to/file.test.ts`

@@ -41,6 +41,9 @@ API and database. The owner still needs to approve the terms, privacy and
 cancellation policy URLs. Until then, terms and privacy stay hidden and
 Settings offers the existing cancellation summary.
 
+## 2026-12-16 — Android release builds (#136)
+
+EAS now provides dedicated preview and store builds and holds the upload keystore, saving maintainers from distributing it locally. Internal testing lets testers install the store bundle before public review. The mobile maintainer and Play Console release owner will run the first build and submission. [Android release build runbook](environments.md#android-release-build)
 ## 2026-12-14 — Offline actions (#148)
 
 With [offline content](#2026-12-14--offline-content-149) in place, a signed-in
