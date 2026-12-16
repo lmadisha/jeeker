@@ -1,9 +1,41 @@
 import { existsSync } from 'node:fs';
 
 import { dark, light, size } from '@jeeker/design-tokens';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
+import { version } from '../../package.json';
 import config from './app.config';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
+
+test('uses the root release version', () => {
+  expect(config.version).toBe(version);
+});
+
+test.each(['EXPO_ANDROID_PACKAGE', 'EXPO_PUBLIC_EAS_PROJECT_ID'])(
+  'requires %s for the production profile',
+  async (missingVariable) => {
+    vi.stubEnv('EAS_BUILD_PROFILE', 'production');
+    vi.stubEnv('EXPO_ANDROID_PACKAGE', 'com.example.jeeker');
+    vi.stubEnv('EXPO_PUBLIC_EAS_PROJECT_ID', '00000000-0000-4000-8000-000000000000');
+    vi.stubEnv(missingVariable, undefined);
+    vi.resetModules();
+
+    await expect(import('./app.config')).rejects.toThrow(missingVariable);
+  },
+);
+
+test('allows preview configuration without production identifiers', async () => {
+  vi.stubEnv('EAS_BUILD_PROFILE', 'preview');
+  vi.stubEnv('EXPO_ANDROID_PACKAGE', undefined);
+  vi.stubEnv('EXPO_PUBLIC_EAS_PROJECT_ID', undefined);
+  vi.resetModules();
+
+  await expect(import('./app.config')).resolves.toHaveProperty('default.version', version);
+});
 
 test('configures native splash marks and token canvas colours for both appearances', () => {
   const plugin = config.plugins?.find(

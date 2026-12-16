@@ -36,6 +36,7 @@ jeeker/
 ```
 apps/mobile/
 ├── app.config.ts                Expo configuration and native splash
+├── eas.json                     Android preview, store build and internal submission profiles
 ├── app.config.test.ts           Checks native splash assets and theme configuration
 ├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
 ├── PrerequisiteRecovery.test.tsx Checks category, certificate and ID recovery on mobile focus

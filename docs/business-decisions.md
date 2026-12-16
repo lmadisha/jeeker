@@ -8,6 +8,9 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-16 — Android release builds (#136)
+
+EAS now provides dedicated preview and store builds and holds the upload keystore, saving maintainers from distributing it locally. Internal testing lets testers install the store bundle before public review. The mobile maintainer and Play Console release owner will run the first build and submission. [Android release build runbook](environments.md#android-release-build)
 ## 2026-12-14 — Offline actions (#148)
 
 With [offline content](#2026-12-14--offline-content-149) in place, a signed-in

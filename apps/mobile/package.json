@@ -35,6 +35,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "start": "expo start"
+    "start": "expo start",
+    "build:android": "eas build -p android --profile production",
+    "build:android:preview": "eas build -p android --profile preview"
   }
 }

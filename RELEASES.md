@@ -8,6 +8,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Android beta testers can install a preview build or test the store build through Google Play's internal testing track (#136).
 - Apply for a job, send a message or mark a job done while offline. Jeeker saves the action on this device, sends it when you reconnect, and explains if it could not go through (#148).
 - After Jeeker sends your queued completion, you can reopen the booking offline and see that the job was marked done (#148/#149).
 
@@ -107,6 +108,7 @@ The running developer log is `CHANGELOG.md`.
 
 ### Technical changes
 
+- #136 adds EAS-managed Android signing, remote build numbers and an internal-first submission profile. [Android release build runbook](docs/environments.md#android-release-build)
 - #148/#149 update the shared booking detail snapshot after a successful mark-done request and preserve newer live reads.
 
 - #148 adds durable, sign-in-scoped storage for the three offline writes and foreground replay through the existing idempotent endpoints. Financial actions and uploads require a connection.

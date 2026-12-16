@@ -26,6 +26,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Added
 
+- #136 adds EAS Android profiles in `apps/mobile/eas.json`, version and release identifier checks in `apps/mobile/app.config.ts`, and the release runbook in `docs/environments.md`.
 - #137 adds the Sprint 12 beta, payments, store, launch and support pack in `docs/launch.md` and indexes it in `AGENTS.md` and `docs/README.md`.
 
 - #156 adds HTTP permission coverage in `apps/api/src/permissions.endpoints.test.ts` and checks that the access table matches registered routes. Earnings and payment reads enforce their documented roles with structured permission denials and tests for users with both roles. Cancellation quotes check permission before lookup, and unsupported verification paths return 404.
