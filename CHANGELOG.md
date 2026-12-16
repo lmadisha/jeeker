@@ -98,6 +98,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #296 preserves read-only chat state from offline polling snapshots in `packages/api-client/src/offline-cache.ts` and saves delivered messages in `packages/api-client/src/index.ts` so they reappear after an offline restart.
+
 - #148/#149 refresh the cached booking in `packages/api-client/src/index.ts` when queued completion succeeds, so reopening or polling offline shows the updated booking on web and mobile.
 
 - #148 #149 offline review fixes in `packages/api-client`: a read whose body download is cut off falls back to its saved copy (`index.ts`), a replayed chat message accepted before the thread loads is kept (`chat-session.ts`), and a new message waits behind queued messages for the same thread so order is kept (`offline-queue.ts`). Each has a test.

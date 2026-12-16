@@ -1,5 +1,5 @@
 import type { CreateSupportRequest, SupportRequestResponse, SupportRequestsResponse } from '@jeeker/shared';
-import { offlineRead, offlineReadKey, offlineSnapshot } from './offline-cache';
+import { chatReceipts, offlineRead, offlineReadKey, offlineSnapshot } from './offline-cache';
 import { createOfflineQueue, type OfflineQueue, type OfflineQueueStorage } from './offline-queue';
 import { apiUnreachable, beginReachabilityCheck, browserOffline } from './request-state';
 
@@ -1302,11 +1302,16 @@ export async function sendMessage(
   options: ClientOptions, applicationId: string, body: string, key = newIdempotencyKey(),
 ): Promise<ChatMessage> {
   const token = await options.getToken();
+  const path = `/v1/threads/${encodeURIComponent(applicationId)}/messages`;
+  // Keep receipts alongside the GET pages so sends cannot replace live reads or change their cursors.
+  const receipts = chatReceipts(options.baseUrl, token ?? undefined, path);
   const result = await call<{ message: ChatMessage }>(
-    options, 'POST', `/v1/threads/${encodeURIComponent(applicationId)}/messages`,
+    options, 'POST', path,
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': key }, { body },
   );
-  return offlineWriteReceipt(result?.message);
+  const message = offlineWriteReceipt(result?.message);
+  receipts?.update((saved = []) => saved.some((item) => item.id === message.id) ? saved : [...saved, message]);
+  return message;
 }
 
 /** Replay just the three offline actions via their ordinary authenticated API calls. */

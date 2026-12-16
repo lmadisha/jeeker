@@ -1,4 +1,4 @@
-import type { ChatMessages, NotificationsPage } from '@jeeker/shared';
+import type { ChatMessage, ChatMessages, NotificationsPage } from '@jeeker/shared';
 
 import { queueableOfflineAction } from './offline-queue';
 
@@ -85,7 +85,7 @@ export function setOfflineSession(session: OfflineSession | null, storage: Offli
         if (saved.scope === session.scope) {
           const now = Date.now();
           for (const [key, entry] of saved.entries) {
-            if (isFresh(entry, now)) entries.set(key, { ...entry, request: 0 });
+            if (isFresh(entry, now)) entries.set(key, entry);
           }
         }
       }
@@ -93,7 +93,9 @@ export function setOfflineSession(session: OfflineSession | null, storage: Offli
       entries.clear();
     }
   }
-  active = { ...session, storage, entries, generation: 0, requests: 0 };
+  // Keep the relative order of the initial GET and its polls across restarts.
+  const requests = Math.max(0, ...[...entries.values()].map((entry) => entry.request));
+  active = { ...session, storage, entries, generation: 0, requests };
   if (session.scope) persist(active);
   else {
     try { storage.clear(); } catch { /* Memory is already cleared. */ }
@@ -160,6 +162,14 @@ export function offlineSnapshot<T>(baseUrl: string, token: string | undefined, p
       if (JSON.stringify(entry).length <= MAX_LENGTH) remember(entry);
       else remember({ savedAt: entry.savedAt, request });
     },
+    update(merge: (saved: T | undefined) => T) {
+      if (!stillActive()) return;
+      const current = offlineSnapshot<T>(baseUrl, token, path);
+      current?.write(merge(current.read()));
+    },
+    revision() {
+      return stillActive() ? cache.entries.get(key)?.request ?? 0 : 0;
+    },
     forget(all = false) {
       if (!stillActive()) return;
       if (all) {
@@ -171,6 +181,10 @@ export function offlineSnapshot<T>(baseUrl: string, token: string | undefined, p
       }
     },
   };
+}
+
+export function chatReceipts(baseUrl: string, token: string | undefined, path: string) {
+  return offlineSnapshot<ChatMessage[]>(baseUrl, token, `${path}#sent`);
 }
 
 /** A reopened paginated list can follow only the cursors that were loaded before. */
@@ -195,15 +209,33 @@ export function offlineRead<T>(baseUrl: string, token: string | undefined, key: 
   if (/^\/v1\/threads\/[^/]+\/messages$/.test(key)) {
     const first = saved as ChatMessages;
     const items = new Map(first.messages.map((item) => [item.id, item]));
+    let metadata = first;
+    let revision = offlineSnapshot(baseUrl, token, key)?.revision() ?? 0;
     let after = first.messages.at(-1)?.id;
     while (after) {
-      const page = offlineSnapshot<ChatMessages>(baseUrl, token, `${key}?after=${encodeURIComponent(after)}`)?.read();
-      const last = page?.messages.at(-1)?.id;
-      if (!page || !last || items.has(last)) break;
+      const poll = offlineSnapshot<ChatMessages>(baseUrl, token, `${key}?after=${encodeURIComponent(after)}`);
+      if (!poll) break;
+      const page = poll.read();
+      if (!page) break;
+      const pollRevision = poll.revision();
+      if (pollRevision >= revision) {
+        metadata = page;
+        revision = pollRevision;
+      }
+      const last = page.messages.at(-1)?.id;
+      if (!last || items.has(last)) break;
       for (const item of page.messages) items.set(item.id, item);
       after = last;
     }
-    return { ...first, messages: [...items.values()] } as T;
+    const receipts = chatReceipts(baseUrl, token, key)?.read() ?? [];
+    for (const message of receipts) {
+      if (!items.has(message.id)) items.set(message.id, message);
+    }
+    const messages = [...items.values()];
+    if (receipts.length) {
+      messages.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+    }
+    return { ...metadata, messages } as T;
   }
   return saved;
 }

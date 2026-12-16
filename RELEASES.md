@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Previously loaded chats stay read-only offline if Jeeker saw them close, and messages sent after reconnecting still appear after an offline restart (#296).
+
 - Apply for a job, send a message or mark a job done while offline. Jeeker saves the action on this device, sends it when you reconnect, and explains if it could not go through (#148).
 - After Jeeker sends your queued completion, you can reopen the booking offline and see that the job was marked done (#148/#149).
 
@@ -106,6 +108,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #296 uses the latest cached chat metadata and merges durable send receipts with cached messages on web and mobile.
 
 - #148/#149 update the shared booking detail snapshot after a successful mark-done request and preserve newer live reads.
 

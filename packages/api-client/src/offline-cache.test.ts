@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import type { OpenJobCard } from '@jeeker/shared';
+import type { ChatMessage, OpenJobCard } from '@jeeker/shared';
 
-import { apiUnreachable, browseJobsFeed, createApiOfflineQueue, getBooking, getEarnings, getOpenJob, getPayoutAccount, listBookings, listCategories, listNotifications, getIdDocument, markDone, requestPin, setOfflineSession, type FetchLike } from './index';
+import { apiUnreachable, browseJobsFeed, createApiOfflineQueue, getBooking, getEarnings, getOpenJob, getPayoutAccount, listBookings, listCategories, listMessages, listNotifications, getIdDocument, markDone, requestPin, sendMessage, setOfflineSession, type FetchLike } from './index';
 
 const baseUrl = 'https://api.example.test';
 const session = { token: 'session-a', scope: 'scope-a' };
@@ -173,6 +173,79 @@ test('reopens all previously loaded notification pages, without claiming more ar
   await expect(listNotifications(client(unreachable))).resolves.toEqual({
     notifications: [{ id: 'newer' }, { id: 'older' }], next_cursor: null, unread: 2,
   });
+});
+
+const firstMessage: ChatMessage = {
+  id: 'first', sender_id: 'other', body: 'Are you available?', created_at: '2026-12-16T09:00:00Z',
+};
+const sentMessage: ChatMessage = {
+  id: 'sent', sender_id: 'me', body: 'Yes', created_at: '2026-12-16T09:02:00Z',
+};
+const thread = { messages: [firstMessage], writable: true, other_id: 'other' };
+
+test('reopens a read-only chat after an empty poll updates its metadata', async () => {
+  setOfflineSession(session, storage);
+  const closed = { ...thread, messages: [], writable: false };
+  await listMessages(client(async () => response(thread)), 'application');
+  await listMessages(client(async () => response(closed)), 'application', firstMessage.id);
+
+  setOfflineSession(session, storage);
+  await expect(listMessages(client(unreachable), 'application')).resolves.toEqual({
+    ...closed, messages: [firstMessage],
+  });
+
+  await listMessages(client(async () => response(thread)), 'application', firstMessage.id);
+  const closedThread = { ...thread, writable: false };
+  await listMessages(client(async () => response(closedThread)), 'application');
+  setOfflineSession(session, storage);
+  await expect(listMessages(client(unreachable), 'application')).resolves.toEqual(closedThread);
+});
+
+test('reopens a delivered queued message from disk after its waiting record is removed', async () => {
+  setOfflineSession(session, storage);
+  const id = 'application/id';
+  await listMessages(client(async () => response(thread)), id);
+
+  const queued = new Map<string, string>();
+  let offline = true;
+  const queue = createApiOfflineQueue(client(async () => response({ message: sentMessage })), session.scope, {
+    list: () => [...queued.values()],
+    write: (_scope, key, value) => { queued.set(key, value); },
+    remove: (_scope, key) => { queued.delete(key); },
+    clear: () => { queued.clear(); },
+  }, () => offline);
+  await queue.submit({ kind: 'sendMessage', target: id, key: 'chat-key', body: sentMessage.body }, vi.fn());
+  expect(queued.size).toBe(1);
+  offline = false;
+  await queue.drain();
+  expect(queued.size).toBe(0);
+
+  setOfflineSession(session, storage);
+  await expect(listMessages(client(unreachable), id)).resolves.toEqual({
+    ...thread, messages: [firstMessage, sentMessage],
+  });
+
+  const reply = { ...firstMessage, id: 'reply', created_at: '2026-12-16T09:01:00Z' };
+  await listMessages(client(async () => response({ ...thread, messages: [reply, sentMessage] })), id, firstMessage.id);
+  await expect(listMessages(client(unreachable), id)).resolves.toEqual({
+    ...thread, messages: [firstMessage, reply, sentMessage],
+  });
+});
+
+test('keeps a newer live conversation read when a send receipt arrives late', async () => {
+  setOfflineSession(session, storage);
+  const id = 'application';
+  await listMessages(client(async () => response(thread)), id);
+  let finishSend!: (value: ReturnType<typeof response>) => void;
+  const fetch = vi.fn<FetchLike>(() => new Promise((resolve) => { finishSend = resolve; }));
+  const pending = sendMessage(client(fetch), id, sentMessage.body, 'chat-key');
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+  const closed = { ...thread, messages: [firstMessage, sentMessage], writable: false };
+  await listMessages(client(async () => response(closed)), id);
+  finishSend(response({ message: sentMessage }));
+  await pending;
+  await expect(listMessages(client(unreachable), id)).resolves.toEqual(closed);
 });
 
 test('reopens compact Browse results while keeping full job details in their own snapshot', async () => {
