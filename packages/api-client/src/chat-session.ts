@@ -1,4 +1,6 @@
-import { CHAT_MESSAGE_MAX_CHARS, CHAT_MESSAGES_LIMIT, type ChatMessage, type ChatMessages } from '@jeeker/shared';
+import { CHAT_MESSAGE_MAX_CHARS, CHAT_MESSAGES_LIMIT, type ChatMessage } from '@jeeker/shared';
+
+import { cachedChatCursor, type ChatPage } from './offline-cache';
 
 const timers = globalThis as unknown as {
   setTimeout(fn: () => void, ms: number): unknown;
@@ -35,7 +37,7 @@ export interface ChatThreadState {
 
 interface ChatThreadActions {
   identify(): Promise<string>;
-  list(after?: string): Promise<ChatMessages>;
+  list(after?: string): Promise<ChatPage>;
   send(body: string, key: string): Promise<ChatMessage | undefined>;
   newKey(): string;
   errorCode(error: unknown): string;
@@ -71,12 +73,13 @@ export function createChatThread({ identify, list, send, newKey, errorCode, upda
       if (!active()) return;
       const page = await list(cursor);
       if (!active()) return;
-      cursor = page.messages.at(-1)?.id ?? cursor;
+      const cachedCursor = page[cachedChatCursor];
+      cursor = (cachedCursor === undefined ? page.messages.at(-1)?.id : cachedCursor) ?? cursor;
       const messages = page.messages.length || !state.messages ? merge(page.messages) : state.messages;
       if (messages !== state.messages || page.writable !== state.writable || page.other_id !== state.otherId || state.error) {
         publish({ me, otherId: page.other_id, messages, writable: page.writable, error: undefined });
       }
-      return page.messages.length === CHAT_MESSAGES_LIMIT;
+      return cachedCursor === undefined && page.messages.length === CHAT_MESSAGES_LIMIT;
     } catch (error) {
       if (!active()) return;
       const code = errorCode(error);

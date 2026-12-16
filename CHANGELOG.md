@@ -103,6 +103,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ### Fixed
 
+- #296 preserves read-only chat state from offline polling snapshots in `packages/api-client/src/offline-cache.ts` and saves delivered messages in `packages/api-client/src/index.ts` so they reappear after an offline restart.
+
 - #160 account erasure no longer rewrites settled jobs to `cancelled`. `20261214111629_erase_accounts.sql` cancels only `open` and `in_review` jobs and scrubs every owned job. `database/tests/account_erasure_access.test.sql` covers both.
 - #148/#149 refresh the cached booking in `packages/api-client/src/index.ts` when queued completion succeeds, so reopening or polling offline shows the updated booking on web and mobile.
 
