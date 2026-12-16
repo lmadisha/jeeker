@@ -429,6 +429,15 @@ apps/admin/
     └── admin.css                Shared console layout and controls
 ```
 
+The mobile and web `src/connectivity.ts` hooks expose the platform's
+offline signal to banners and write controls. The read snapshot lives in
+`packages/api-client/src/offline-cache.ts` and its fallback is exercised in
+`offline-cache.test.ts`. The durable replay store and its tests are
+`packages/api-client/src/offline-queue.ts` and `offline-queue.test.ts`.
+Both apps use `src/offline-writes.tsx` for queue state and refusal notices.
+`apps/web/src/OfflineContent.test.tsx` covers reopening a list offline,
+disabled write feedback and sending an offline application on reconnect.
+
 ## packages
 
 ```

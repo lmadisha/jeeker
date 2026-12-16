@@ -95,7 +95,7 @@ export function BookingReview({ booking, token, onChange, onRefresh }: {
           <TextArea label={t.comment} value={comment} disabled={sending} aria-describedby={counterId}
             onChange={(event) => setComment([...event.target.value].slice(0, REVIEW_COMMENT_MAX_CHARS).join(''))} />
           <div id={counterId}><Body>{t.counter.replace('{count}', String(count)).replace('{max}', String(REVIEW_COMMENT_MAX_CHARS))}</Body></div>
-          <Button submit label={sending ? t.submitting : t.submit} disabled={sending || !stars} />
+          <Button action="write" submit label={sending ? t.submitting : t.submit} disabled={sending || !stars} />
         </form>
       )}
     </>

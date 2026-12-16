@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, listNotifications, markNotificationsRead, watchChat } from '@jeeker/api-client';
+import { ApiError, blocksOfflineAction, listNotifications, markNotificationsRead, watchChat } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, notificationText } from '@jeeker/i18n';
 import { formatJobStart, NOTIFICATIONS_POLL_SECONDS, type AppNotification } from '@jeeker/shared';
@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
 import { useSession } from './session';
 import { Body, Button, c, Screen, text, Title } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
@@ -31,7 +32,7 @@ export function NotificationsView({ items, unread = 0, error, hasMore, loadingMo
       <Title>{t.title}</Title>
       {!items && !error && <LoadingState label={t.loading} />}
       {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
-      {items && unread > 0 && <Button quiet label={t.markAll} onClick={onMarkAll} />}
+      {items && unread > 0 && <Button action="write" quiet label={t.markAll} onClick={onMarkAll} />}
       {items?.length === 0 && <EmptyState message={t.empty} action={<><Body>{t.emptyHint}</Body>{onRetry && <Button quiet label={en.screenState.checkNotifications} onClick={onRetry} />}</>} />}
       {!!items?.length && <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {items.map((item) => {
@@ -126,12 +127,13 @@ export default function Notifications() {
 }
 
 function NotificationList({ token }: { token: string | null | undefined }) {
+  const disableWrites = blocksOfflineAction(useOffline(), 'write');
   const { first, older, cursor, error, loadingMore, loadMore, refresh, setFirst, setOlder, setError } = useNotifications(token);
   const items = first && [...first.notifications, ...(older?.items ?? [])];
   const client = { baseUrl: apiBaseUrl, getToken: () => token ?? null };
 
   function open(item: AppNotification) {
-    if (item.read_at !== null) return;
+    if (disableWrites || item.read_at !== null) return;
     const readAt = new Date().toISOString();
     const mark = (row: AppNotification) => row.id === item.id ? { ...row, read_at: readAt } : row;
     setFirst((f) => f && { ...f, unread: Math.max(0, f.unread - 1), notifications: f.notifications.map(mark) });

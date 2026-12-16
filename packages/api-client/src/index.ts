@@ -1,5 +1,11 @@
 import type { CreateSupportRequest, SupportRequestResponse, SupportRequestsResponse } from '@jeeker/shared';
-import { beginReachabilityCheck } from './request-state';
+import { offlineRead, offlineReadKey, offlineSnapshot } from './offline-cache';
+import { createOfflineQueue, type OfflineQueue, type OfflineQueueStorage } from './offline-queue';
+import { apiUnreachable, beginReachabilityCheck, browserOffline } from './request-state';
+
+export { blocksOfflineAction, decodeOfflineSession, setOfflineSession, type OfflineAction, type OfflineSession, type OfflineStorage } from './offline-cache';
+
+export { emptyOfflineQueue, type OfflineQueue, type OfflineQueueStorage } from './offline-queue';
 
 export { accountPrerequisite, apiUnreachable, requestState, subscribeToApiReachability, type RequestError } from './request-state';
 
@@ -111,6 +117,8 @@ export type FetchLike = (
 export interface PublicClientOptions {
   baseUrl: string;
   fetch?: FetchLike;
+  /** Require a live response where stale data would drive a state transition. */
+  liveOnly?: boolean;
 }
 
 export interface ClientOptions extends PublicClientOptions {
@@ -133,13 +141,23 @@ export class ApiError extends Error {
 type ErrorBody = { error?: { code?: string; message?: string; details?: Record<string, unknown> } };
 
 async function call<T>(
-  { baseUrl, fetch: doFetch }: PublicClientOptions,
+  { baseUrl, fetch: doFetch, liveOnly }: PublicClientOptions,
   method: string,
   path: string,
   headers: Record<string, string>,
   body?: unknown,
   rawBody?: ArrayBuffer,
 ): Promise<T> {
+  const readKey = method === 'GET' && offlineReadKey(path);
+  const token = headers.Authorization?.slice('Bearer '.length);
+  const snapshot = readKey ? offlineSnapshot<T>(baseUrl, token, readKey) : undefined;
+  const sessionSnapshot = offlineSnapshot(baseUrl, token, path);
+  const readCached = () => !liveOnly && readKey ? offlineRead(baseUrl, token, readKey, snapshot?.read()) : undefined;
+  if (browserOffline()) {
+    const cached = readCached();
+    if (cached !== undefined) return cached;
+    throw new ApiError(0, 'network_error', 'Could not reach the server.');
+  }
   const send = doFetch ?? (globalThis as unknown as { fetch: FetchLike }).fetch;
   const reportReachability = beginReachabilityCheck();
   let response;
@@ -153,19 +171,42 @@ async function call<T>(
     });
   } catch {
     reportReachability(true);
+    const cached = readCached();
+    if (cached !== undefined) return cached;
     throw new ApiError(0, 'network_error', 'Could not reach the server.');
   }
+  let parsed: T | ErrorBody | null = null;
+  try {
+    parsed = (await response.json()) as T | ErrorBody;
+  } catch (error) {
+    // An empty or malformed body is a SyntaxError. Anything else means the connection dropped mid-body.
+    if (!(error instanceof SyntaxError)) {
+      reportReachability(true);
+      const cached = readCached();
+      if (cached !== undefined) return cached;
+      throw new ApiError(0, 'network_error', 'Could not reach the server.');
+    }
+  }
   reportReachability(false);
-  const parsed = (await response.json().catch(() => null)) as T | ErrorBody | null;
   if (!response.ok) {
     const error =
       parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : undefined;
+    if (response.status === 401 || error?.code === 'account_suspended') {
+      sessionSnapshot?.forget(true);
+    } else if (response.status === 403 || response.status === 404) {
+      snapshot?.forget();
+    }
     throw new ApiError(
       response.status,
       error?.code ?? 'unknown',
       error?.message ?? 'Request failed.',
       error?.details,
     );
+  }
+  if (path === '/v1/me' && parsed && typeof parsed === 'object' && 'suspended' in parsed && parsed.suspended) {
+    sessionSnapshot?.forget(true);
+  } else {
+    snapshot?.write(parsed as T);
   }
   return parsed as T;
 }
@@ -545,6 +586,13 @@ export async function postJob(
   );
 }
 
+// A response can be interrupted after the server commits. Retry these writes
+// with their original keys when the success receipt could not be read.
+function offlineWriteReceipt<T>(value: T | null | undefined): T {
+  if (value == null) throw new ApiError(0, 'network_error', 'Could not read the server response.');
+  return value;
+}
+
 export async function applyToJob(
   options: ClientOptions,
   jobId: string,
@@ -559,7 +607,7 @@ export async function applyToJob(
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
     input,
   );
-  return result.application;
+  return offlineWriteReceipt(result?.application);
 }
 
 /** POST /v1/jobs/{id}/draft-note (W-05). Reads only: a suggested note the worker edits before applying. */
@@ -654,10 +702,15 @@ export async function markDone(
   options: ClientOptions, id: string, idempotencyKey = newIdempotencyKey(),
 ): Promise<Booking> {
   const token = await options.getToken();
-  const { booking } = await call<BookingDetailResponse>(
-    options, 'POST', `/v1/bookings/${encodeURIComponent(id)}/mark-done`,
+  const path = `/v1/bookings/${encodeURIComponent(id)}`;
+  // Capture the snapshot before sending so a delayed receipt cannot replace a newer read.
+  const snapshot = offlineSnapshot<BookingDetailResponse>(options.baseUrl, token ?? undefined, path);
+  const result = await call<BookingDetailResponse>(
+    options, 'POST', `${path}/mark-done`,
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey },
   );
+  const booking = offlineWriteReceipt(result?.booking);
+  snapshot?.write({ booking });
   return booking;
 }
 
@@ -971,6 +1024,54 @@ export async function browseOpenJobs(
   );
 }
 
+async function offlineWithoutLocation(options: ClientOptions) {
+  // Preserve the location error when GPS permissions fail on a working connection.
+  if (browserOffline()) return true;
+  await getMe({ ...options, liveOnly: true }).catch(() => {});
+  return apiUnreachable();
+}
+
+const BROWSE_SNAPSHOT = '/v1/jobs/open?view=card';
+
+/** Last displayed Browse cards, independent of the device's GPS or search terms. */
+export async function browseJobsFeed(
+  options: ClientOptions,
+  location: JobInput['location'] | null,
+  filters: OpenJobsFilters & { q?: string },
+  previous?: OpenJobsPage<OpenJobCard>,
+): Promise<OpenJobsPage<OpenJobCard> | undefined> {
+  const token = await options.getToken();
+  const snapshot = offlineSnapshot<OpenJobsPage<OpenJobCard>>(options.baseUrl, token ?? undefined, BROWSE_SNAPSHOT);
+  const cachedPage = () => {
+    const saved = options.liveOnly ? undefined : snapshot?.read();
+    return saved && { ...saved, next_cursor: null };
+  };
+  if (!location) {
+    if (!await offlineWithoutLocation(options)) return;
+    const cached = cachedPage();
+    if (cached) return cached;
+    throw new ApiError(0, 'network_error', 'Could not reach the server.');
+  }
+  try {
+    const page = await browseOpenJobs(options, {
+      ...location, ...filters, cursor: previous?.next_cursor ?? undefined, view: 'card',
+    });
+    const jobs = [...(previous?.jobs ?? []), ...page.jobs];
+    const merged = { ...page, jobs: Array.from(new Map(jobs.map((job) => [job.id, job])).values()) };
+    snapshot?.write(merged);
+    return merged;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.code === 'network_error') {
+        const cached = cachedPage();
+        if (cached) return cached;
+      }
+      if ([403, 404].includes(error.status)) snapshot?.forget();
+    }
+    throw error;
+  }
+}
+
 export function getRecommendedJobs(options: ClientOptions, view: 'card'): Promise<RecommendedJobCard[]>;
 export function getRecommendedJobs(options: ClientOptions): Promise<RecommendedJob[]>;
 export async function getRecommendedJobs(options: ClientOptions, view?: 'card'): Promise<RecommendedJobCard[]> {
@@ -984,16 +1085,27 @@ export async function getRecommendedJobs(options: ClientOptions, view?: 'card'):
   return result.jobs;
 }
 
+export function getOpenJob(options: ClientOptions, id: string, location: JobInput['location']): Promise<OpenJobDetail>;
+export function getOpenJob(options: ClientOptions, id: string, location: JobInput['location'] | null): Promise<OpenJobDetail | undefined>;
 export async function getOpenJob(
   options: ClientOptions,
   id: string,
-  { lat, lng }: JobInput['location'],
-): Promise<OpenJobDetail> {
+  location: JobInput['location'] | null,
+): Promise<OpenJobDetail | undefined> {
   const token = await options.getToken();
+  const path = `/v1/jobs/open/${encodeURIComponent(id)}`;
+  if (!location) {
+    if (!await offlineWithoutLocation(options)) return;
+    const cached = options.liveOnly ? undefined
+      : offlineSnapshot<{ job: OpenJobDetail }>(options.baseUrl, token ?? undefined, path)?.read();
+    if (cached) return cached.job;
+    throw new ApiError(0, 'network_error', 'Could not reach the server.');
+  }
+  const { lat, lng } = location;
   const result = await call<{ job: OpenJobDetail }>(
     options,
     'GET',
-    `/v1/jobs/open/${encodeURIComponent(id)}?lat=${lat}&lng=${lng}`,
+    `${path}?lat=${lat}&lng=${lng}`,
     token ? { Authorization: `Bearer ${token}` } : {},
   );
   return result.job;
@@ -1194,7 +1306,34 @@ export async function sendMessage(
     options, 'POST', `/v1/threads/${encodeURIComponent(applicationId)}/messages`,
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': key }, { body },
   );
-  return result.message;
+  return offlineWriteReceipt(result?.message);
+}
+
+/** Replay just the three offline actions via their ordinary authenticated API calls. */
+export function createApiOfflineQueue(
+  options: ClientOptions, scope: string, storage: OfflineQueueStorage,
+  offline = () => browserOffline() || apiUnreachable(),
+): OfflineQueue {
+  return createOfflineQueue({
+    storage, scope, offline,
+    async send(action) {
+      const { kind, key, target } = action;
+      switch (kind) {
+        case 'apply': {
+          const application = await applyToJob(options, target, { note: action.note }, key);
+          return { kind, key, target, applicationId: application.id };
+        }
+        case 'sendMessage':
+          return { kind, key, target, message: await sendMessage(options, target, action.body, key) };
+        case 'markDone':
+          return { kind, key, target, booking: await markDone(options, target, key) };
+      }
+    },
+    failure: (error) => error instanceof ApiError
+      ? { status: error.status, code: error.code, reason: typeof error.details?.reason === 'string' ? error.details.reason : undefined }
+      : { status: 0, code: 'unknown' },
+    unavailable: () => new ApiError(0, 'offline_queue_unavailable', 'Could not save the action on this device.'),
+  });
 }
 
 export async function listNotifications(options: ClientOptions, before?: string): Promise<NotificationsPage> {
@@ -1211,11 +1350,16 @@ export async function markNotificationsRead(
     { ...(token && { Authorization: `Bearer ${token}` }), 'Idempotency-Key': idempotencyKey }, input);
 }
 
-export function openChatThread(options: ClientOptions, applicationId: string, update: (state: ChatThreadState) => void) {
+export function openChatThread(
+  options: ClientOptions, applicationId: string, update: (state: ChatThreadState) => void, queue?: OfflineQueue,
+) {
   return createChatThread({
     identify: async () => (await getMe(options)).id,
     list: (after) => listMessages(options, applicationId, after),
-    send: (body, key) => sendMessage(options, applicationId, body, key),
+    send: (body, key) => {
+      const send = () => sendMessage(options, applicationId, body, key);
+      return queue ? queue.submit({ kind: 'sendMessage', target: applicationId, body, key }, send) : send();
+    },
     newKey: newIdempotencyKey,
     errorCode: (error) => error instanceof ApiError ? error.code : 'unknown',
     update,

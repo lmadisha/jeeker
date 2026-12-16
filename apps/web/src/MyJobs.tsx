@@ -71,7 +71,7 @@ export function JobDetailView({ job, onEdit, onCancel, cancelling }: {
       }}>{en.applicants.count.replace('{count}', String(job.applicant_count))}</Link>
       <JobAmounts cents={job.price_cents} />
       {editable && <Button label={t.edit} disabled={cancelling} onClick={onEdit} />}
-      {cancellable && <Button quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onClick={onCancel} />}
+      {cancellable && <Button action="write" quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onClick={onCancel} />}
     </>
   );
 }

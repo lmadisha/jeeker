@@ -112,7 +112,7 @@ export default function BasicDetails({ client, onDone }: { client: ClientOptions
             <Image source={{ uri: photo }} accessible accessibilityRole="image" accessibilityLabel={en.details.photoLabel} onError={() => setPhoto(null)}
               style={{ width: size.controlLg, height: size.controlLg, borderRadius: radius.full, backgroundColor: colours.surface }} />
           ) : <Body>{en.details.photoPlaceholder}</Body>}
-          <Button quiet disabled={picking || saving} label={photo ? en.details.changePhoto : en.details.addPhoto}
+          <Button action="write" quiet disabled={picking || saving} label={photo ? en.details.changePhoto : en.details.addPhoto}
             onPress={() => void pickPhoto()} />
         </View>
         {uploading && <LoadingState label={en.details.photoUploading} rows={1} />}
@@ -121,7 +121,7 @@ export default function BasicDetails({ client, onDone }: { client: ClientOptions
           ? <NotAllowedState message={problem.message} retry={() => setProblem(undefined)} retryLabel={en.screenState.editDetails} />
           : <ErrorText>{problem?.message}</ErrorText>}
         {saving && <LoadingState label={en.details.saving} rows={1} />}
-        <Button
+        <Button action="write"
           disabled={!complete || saving || picking}
           onPress={() => void submit()}
           label={saving ? en.details.saving : problem ? en.details.retry : en.details.save}

@@ -1,4 +1,4 @@
-import { ApiError, browseOpenJobs, listCategories } from '@jeeker/api-client';
+import { ApiError, browseJobsFeed, listCategories } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
@@ -196,25 +196,19 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
     void getDeviceLocation().then((point) => {
       if (!active) return;
       setLocation(point);
-      setState(point ? { kind: 'loading' } : { kind: 'locationError' });
+      setState({ kind: 'loading' });
     });
     return () => { active = false; };
   }, [token, locationAttempt]);
 
   const focused = useIsFocused();
   useEffect(() => {
-    if (!token || !location || !focused) return;
+    if (!token || location === undefined || !focused) return;
     let active = true;
     const { previous, q, filters } = request;
-    browseOpenJobs({ baseUrl: apiBaseUrl, getToken: () => token }, {
-      ...location, ...filters, q, cursor: previous?.next_cursor ?? undefined, view: 'card',
-    }).then(
+    browseJobsFeed({ baseUrl: apiBaseUrl, getToken: () => token }, location, { ...filters, q }, previous).then(
       (page) => {
-        if (!active) return;
-        const jobs = [...(previous?.jobs ?? []), ...page.jobs];
-        setState({ kind: 'ready', page: {
-          ...page, jobs: Array.from(new Map(jobs.map((job) => [job.id, job])).values()),
-        } });
+        if (active) setState(page ? { kind: 'ready', page } : { kind: 'locationError' });
       },
       (error: unknown) => {
         if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', page: previous, failure: error instanceof ApiError ? error : undefined });
@@ -223,8 +217,14 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
     return () => { active = false; };
   }, [token, location, request, focused]);
 
+  const retryLocation = () => {
+    setLocation(undefined);
+    setLocationAttempt((count) => count + 1);
+  };
+
   const load = (next: FeedRequest) => {
     setState({ kind: 'loading', page: next.previous });
+    if (!location) retryLocation();
     setRequest(next);
   };
 
@@ -253,7 +253,7 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
       onRetry={() => {
         if (state.kind === 'locationError') {
           setState({ kind: 'locating' });
-          setLocationAttempt(locationAttempt + 1);
+          retryLocation();
         } else load({ ...request });
       }}
       onHome={onHome}

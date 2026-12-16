@@ -57,7 +57,7 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
   useEffect(() => {
     if (!token) return;
     return pollBooking(
-      () => getBooking({ baseUrl: apiBaseUrl, getToken: () => token }, id),
+      () => getBooking({ baseUrl: apiBaseUrl, getToken: () => token, liveOnly: true }, id),
       (next) => setSnapshot((previous) => ({ ...next, booking: next.booking ?? previous.booking })),
     );
   }, [token, id, attempt]);

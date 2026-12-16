@@ -142,7 +142,7 @@ export function BasicDetailsForm({ client, onDone }: { client: ClientOptions; on
               if (file && !uploading && !saving) void pickPhoto(file);
             }}
           />
-          <Button quiet disabled={uploading || saving} label={photo ? en.details.changePhoto : en.details.addPhoto}
+          <Button action="write" quiet disabled={uploading || saving} label={photo ? en.details.changePhoto : en.details.addPhoto}
             onClick={() => photoInput.current?.click()} />
         </div>
         {uploading && <LoadingState label={en.details.photoUploading} rows={1} />}
@@ -151,7 +151,7 @@ export function BasicDetailsForm({ client, onDone }: { client: ClientOptions; on
           ? <NotAllowedState message={problem.message} retry={() => setProblem(undefined)} retryLabel={en.screenState.editDetails} />
           : <ErrorText>{problem?.message}</ErrorText>}
         {saving && <LoadingState label={en.details.saving} rows={1} />}
-        <Button
+        <Button action="write"
           submit
           disabled={!complete || saving || uploading}
           label={saving ? en.details.saving : problem ? en.details.retry : en.details.save}

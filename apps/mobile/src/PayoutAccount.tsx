@@ -167,7 +167,7 @@ function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?:
           ) : (
             <ErrorText>{problem?.field ? undefined : problem?.message}</ErrorText>
           )}
-          <Button
+          <Button action="write"
             label={saving ? t.saving : t.save}
             disabled={saving}
             onPress={() => void submit()}

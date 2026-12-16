@@ -11,6 +11,46 @@ Format per entry: had → have → why → cost or saving → open.
 ## 2026-12-16 — Android release builds (#136)
 
 EAS now provides dedicated preview and store builds and holds the upload keystore, saving maintainers from distributing it locally. Internal testing lets testers install the store bundle before public review. The mobile maintainer and Play Console release owner will run the first build and submission. [Android release build runbook](environments.md#android-release-build)
+## 2026-12-14 — Offline actions (#148)
+
+With [offline content](#2026-12-14--offline-content-149) in place, a signed-in
+person can now confirm an application, send a text message or mark their work
+done offline. Web uses browser local storage and mobile uses the app's
+document directory. The store is scoped to the current sign-in and clears on
+sign-out. It holds up to 50 waiting actions and undismissed refusals combined.
+A waiting record keeps its request key, target and any application note or
+message text until the API accepts or refuses it. A refusal keeps only the
+record identifiers and error codes until dismissal.
+
+The open app retries eligible actions after it can reach the API. Each retry
+uses the original key and the existing server checks. The user confirms each
+queued action when they enter it. Checkout, release payment, other financial
+actions and uploads still require a connection. This uses existing device
+storage and API endpoints.
+
+## 2026-12-14 — Offline content (#149)
+
+Previously a failed read could replace the last loaded content. The shared
+API client now keeps snapshots of signed-in marketplace reads, including jobs,
+applications, applicants, bookings, earnings, payment summaries, conversations,
+notifications and the account context those screens use. It keeps up to 64
+entries and limits the serialized snapshot to 262,144 UTF-16 code units.
+The web stores it for the life of the tab and mobile uses Expo’s app cache
+directory. Entries expire after 24 hours and are pruned when the store is used.
+A new sign-in replaces the previous scope and sign-out clears its snapshots.
+Browse remembers the displayed results across loaded pages without recording
+the search terms or device GPS coordinates in its cache key.
+
+Bank details, ID documents, certificate and payout-account reads, private
+photo and media links, booking addresses and contact details, dispute
+summaries, receipts, cancellation quotes, and staff reads stay out of the
+snapshots. The category catalogue still requires a live read (#119), as does
+payment confirmation. The cache adds no storage dependency or backend cost.
+The browser needs an already loaded app page to read its local data when
+offline. Mobile checks the API when the app returns to the foreground.
+
+Background sync is outside this slice. [#148](#2026-12-14--offline-actions-148)
+records the three writes that can wait on the device.
 
 ## 2026-12-14 — Job list delivery (#151)
 

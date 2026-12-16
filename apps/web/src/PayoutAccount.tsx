@@ -176,7 +176,7 @@ export function PayoutAccountView({
           ) : (
             <ErrorText>{problem?.field ? undefined : problem?.message}</ErrorText>
           )}
-          <Button submit label={saving ? t.saving : t.save} disabled={saving} />
+          <Button action="write" submit label={saving ? t.saving : t.save} disabled={saving} />
           {replacing && (
             <Button
               quiet

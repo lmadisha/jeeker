@@ -30,6 +30,7 @@ let nextRequest = 0;
 const listeners = new Set<() => void>();
 
 export const apiUnreachable = () => unreachable;
+export const browserOffline = () => (globalThis as { navigator?: { onLine?: boolean } }).navigator?.onLine === false;
 
 export function subscribeToApiReachability(listener: () => void) {
   listeners.add(listener);
