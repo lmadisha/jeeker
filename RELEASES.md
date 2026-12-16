@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Android beta testers can install a preview build or test the store build through Google Play's internal testing track (#136).
+
 - For you and Browse jobs download less data. Open a job to load its full description. Offering clips can be up to 30 seconds (#151).
 
 - Screen readers can shortlist or reject applicants from the mobile card, larger text fits more controls, and staff overview buttons have room to wrap (#155).
@@ -101,6 +103,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #136 adds EAS-managed Android signing, remote build numbers and an internal-first submission profile. [Android release build runbook](docs/environments.md#android-release-build)
 
 - #151 adds a compact job-list response, virtualized mobile results and API enforcement of the offering clip duration cap. See the [job-list performance check](docs/job-list-performance.md).
 

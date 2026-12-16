@@ -8,6 +8,10 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-16 — Android release builds (#136)
+
+EAS now provides dedicated preview and store builds and holds the upload keystore, saving maintainers from distributing it locally. Internal testing lets testers install the store bundle before public review. The mobile maintainer and Play Console release owner will run the first build and submission. [Android release build runbook](environments.md#android-release-build)
+
 ## 2026-12-14 — Job list delivery (#151)
 
 The apps now request only the fields they show in the worker job lists. Selecting a job loads its description. The web app no longer prefetches each job detail, and native lists render a limited window of rows to reduce work on low-memory phones. The API checks that offering clips fit the existing 30-second limit. The changes add no service costs or dependencies. The mobile maintainer owns the remaining [Android performance check](job-list-performance.md#android-floor-device-check-150).

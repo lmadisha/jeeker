@@ -38,6 +38,34 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.
 
+## Android release build
+
+The mobile maintainer signs in to EAS CLI with access to the Jeeker Expo
+project. In the EAS `preview` and `production` environments, set
+`EXPO_ANDROID_PACKAGE` to the Android application ID, `EXPO_PUBLIC_EAS_PROJECT_ID`
+to the Expo project UUID, and `EXPO_PUBLIC_API_URL` to the HTTPS API for that
+environment. Use values readable by EAS CLI. Export the package and project ID
+locally when linking the project. For Android push, supply
+`GOOGLE_SERVICES_JSON` as an EAS file variable and
+[configure FCM credentials](../apps/mobile/README.md#verify-push-on-android-fr-22).
+
+From the repo root, the mobile maintainer runs:
+
+- `pnpm --filter mobile build:android:preview` to build an internal APK and
+  share the EAS install link with beta testers.
+- `pnpm --filter mobile build:android` to build a signed Android App Bundle
+  (AAB). EAS holds the upload keystore and increments Android's build number.
+  The app version comes from the root `package.json`.
+
+The Play Console release owner creates the app with the matching package and
+grants the Google Play service account access to it. Retrieve the JSON key
+from the secret store into the git-ignored
+`apps/mobile/.secrets/google-play-service-account.json`. From `apps/mobile`,
+run `eas submit -p android --profile production` and select the intended AAB.
+The bundle goes to Google Play's **internal testing** track first. Confirm the
+release and tester access in Play Console before promoting it for store review.
+[Expo Submit for Android](https://docs.expo.dev/submit/android/)
+
 ## Scheduled booking release
 
 Enable the hosted provider's pg_cron flag and preload `pg_cron` in
