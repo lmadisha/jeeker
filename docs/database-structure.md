@@ -16,6 +16,11 @@ definitions themselves are described in `docs/database.md`.
 | No vendor schemas or functions         | No `auth.uid()`, no storage or realtime tables, no provider roles    |
 | Four database roles defined by us      | `jeeker_migrator`, `jeeker_app`, `jeeker_system`, `jeeker_readonly`  |
 
+Settings (#159) stores owner-only preferences in `public.user_settings`.
+`database/tests/user_settings_access.test.sql` checks each owner policy, the
+language and notification constraints, and the limited delivery function.
+See [Settings storage](database.md#messaging-and-safety) for the access boundary.
+
 The migration runner is `dbmate`, a single program that reads plain SQL files
 and works with any PostgreSQL. It can be swapped for another runner without
 rewriting the migrations, because the files are ordinary SQL.
