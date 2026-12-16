@@ -80,6 +80,7 @@ Read only the file the task needs. Do not load them all.
 | `docs/design.md` | Any visual work. Use its tokens, never raw colours or sizes |
 | `docs/environments.md` | Deploying, the test environment, hosting accounts, secret and env var names |
 | `docs/roadmap.md` | Checking what the current sprint's goal is |
+| `docs/launch.md` | Preparing beta, store submission or launch |
 
 ## Rules that are never broken
 
