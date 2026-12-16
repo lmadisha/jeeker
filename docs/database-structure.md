@@ -134,6 +134,13 @@ creates the extension, then runs `psql` through Perl's TAP harness.
 This connection can set the database roles while
 the tests check privileges as the API, system role, readonly role and table owner.
 
+## Account erasure
+
+`20261214111629_erase_accounts.sql` creates the private session and erasure
+tables and adds the deletion fence. `database/tests/account_erasure_access.test.sql`
+checks both booking outcomes, the ledger, the erasure-owned records and
+counterparty data. See [Account erasure](database.md#account-erasure).
+
 ## Seeding a local database
 
 Run `dbmate up`, then `pnpm db:seed` with `psql` on the path. The seed command

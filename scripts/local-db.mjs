@@ -45,6 +45,7 @@ const columnTypes = {
   float8: 'number',
   numeric: 'string',
   text: 'string',
+  _text: 'string[]',
   varchar: 'string',
   bpchar: 'string',
   uuid: 'string',

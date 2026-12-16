@@ -1,4 +1,4 @@
-import type { AdminLevel, UserType } from '@jeeker/shared';
+import type { AdminLevel, SettingsPatch, UserType } from '@jeeker/shared';
 
 /**
  * The account fields GET /v1/me needs. Booleans stand in for the payout token,
@@ -8,6 +8,7 @@ export interface UserAccount {
   id: string;
   firstName?: string | null;
   photoPath?: string | null;
+  settings?: SettingsPatch;
   types: UserType[];
   idVerified: boolean;
   hasPayoutAccount: boolean;
@@ -25,6 +26,10 @@ export interface UserDetails {
   dateOfBirth: string;
 }
 
+export type ErasureTask = { id: string; paths: string[]; bookings?: { id: string; worker: boolean }[] };
+export type ErasureResult = { state: 'pending'; task: ErasureTask } |
+  { state: 'blocked' | 'forbidden' | 'signed_out' | 'deleted' };
+
 /**
  * The Postgres version (user.repository.postgres.ts) runs each call in a transaction that sets
  * app.user_id or app.system. Callers pass only the authenticated user's own id: the system-context
@@ -40,11 +45,18 @@ export interface UserRepository {
    * names may change but a different date returns 'dob_locked' and the same date is a no-op.
    * Sign-in creates the user before details exist, so the three columns are all set or all null.
    */
-  updateDetails(id: string, details: UserDetails): Promise<UserAccount | 'dob_locked' | null>;
+  updateDetails(id: string, details: UserDetails, settings?: SettingsPatch): Promise<UserAccount | 'dob_locked' | null>;
+  readSettings(id: string): Promise<SettingsPatch>;
+  updateSettings(id: string, settings: SettingsPatch): Promise<SettingsPatch>;
   /** Saves the private object path. Returns false if the account no longer exists. */
-  updatePhotoPath(id: string, path: string): Promise<boolean>;
+  updatePhotoPath(id: string, path: string, store?: () => Promise<void>): Promise<boolean>;
   /** The account for a phone number (E.164), or null. Never log the phone. */
   findByPhone(phone: string): Promise<UserAccount | null>;
   /** Returns the account for a phone number, creating a type-less one the first time. */
   findOrCreateByPhone(phone: string): Promise<UserAccount>;
+  createSession(id: string, digest: string): Promise<boolean>;
+  findBySession(digest: string): Promise<UserAccount | null>;
+  beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult>;
+  listErasures(): Promise<ErasureTask[]>;
+  finishErasure(id: string): Promise<void>;
 }

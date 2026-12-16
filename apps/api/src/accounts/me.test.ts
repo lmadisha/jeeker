@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
+import { NOTIFICATION_KINDS, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
@@ -56,6 +56,7 @@ function portFor(options: ApiServerOptions) {
 afterEach(() => {
   for (const s of servers.splice(0)) s.close();
   ports.clear();
+  vi.unstubAllEnvs();
 });
 
 async function get(options: ApiServerOptions, token?: string, method = 'GET', path = '/v1/me') {
@@ -78,7 +79,7 @@ test('returns types, level, admin level and permissions', async () => {
 
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'first_name', 'id', 'level', 'permissions', 'photo_url', 'suspended', 'types']);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'first_name', 'id', 'level', 'permissions', 'photo_url', 'settings', 'suspended', 'types']);
 });
 
 test.each([
@@ -320,6 +321,122 @@ describe('PATCH /v1/me', () => {
     expect((await patch(options, 't5', valid, 'k1')).status).toBe(200);
   });
 
+  describe('settings', () => {
+    const defaults = Object.fromEntries(NOTIFICATION_KINDS.map((kind) => [kind, true]));
+    const disableMessages = { settings: { notifications: { message: false } } };
+
+    test('includes configured web policy URLs and omits an unsupported scheme', async () => {
+      vi.stubEnv('TERMS_URL', 'https://policies.example.test/terms');
+      vi.stubEnv('PRIVACY_URL', 'mailto:privacy@example.test');
+      vi.stubEnv('CANCELLATION_POLICY_URL', 'https://policies.example.test/cancellations');
+
+      const { status, body } = await get(withClock(), 't1');
+      expect(status).toBe(200);
+      expect(body).toHaveProperty('policy_urls', {
+        terms: 'https://policies.example.test/terms',
+        cancellation: 'https://policies.example.test/cancellations',
+      });
+    });
+
+    test('defaults include all existing kinds, and updates only the caller and supplied kinds', async () => {
+      const options = withClock();
+      expect((await get(options, 't1')).body).toHaveProperty('settings', {
+        language: 'en', notifications: defaults,
+      });
+      const saved = await patch(options, 't1', disableMessages, 'disable-messages');
+      expect(saved.status).toBe(200);
+      expect(saved.body).toMatchObject({
+        settings: { language: 'en', notifications: { ...defaults, message: false } },
+      });
+      expect((await patch(options, 't1', {
+        settings: { language: 'en', notifications: { hire: false } },
+      }, 'disable-hire')).status).toBe(200);
+      expect((await get(options, 't1')).body).toMatchObject({
+        settings: { language: 'en', notifications: { ...defaults, message: false, hire: false } },
+      });
+      expect((await get(options, 't5')).body).toMatchObject({
+        settings: { language: 'en', notifications: defaults },
+      });
+      expect(options.users.details.size).toBe(0);
+    });
+
+    test.each([
+      ['unsupported language', { language: 'fr' }],
+      ['null settings', null],
+      ['list of preferences', { notifications: ['message'] }],
+      ['unknown kind', { notifications: { unknown: false } }],
+      ['non-boolean choice', { notifications: { message: 'false' } }],
+    ])('rejects %s without changing preferences', async (_label, settings) => {
+      const options = withClock();
+      const rejected = await patch(options, 't1', { settings }, 'invalid-settings');
+      expect(rejected.status).toBe(422);
+      expect(rejected.body.error.code).toBe('validation_failed');
+      expect((await get(options, 't1')).body).toMatchObject({ settings: { notifications: defaults } });
+    });
+
+    test.each(['payment', 'cancellation'] as const)('rejects turning off %s without saving other changes', async (kind) => {
+      const options = withClock();
+      const rejected = await patch(options, 't1', {
+        settings: { notifications: { [kind]: false, message: false } },
+      }, 'locked-notice');
+      expect(rejected.status).toBe(422);
+      expect(rejected.body.error).toMatchObject({
+        code: 'validation_failed', details: { field: 'settings.notifications' },
+      });
+      expect((await get(options, 't1')).body).toMatchObject({ settings: { notifications: defaults } });
+    });
+
+    test('reports required notices as enabled even when stored choices are false', async () => {
+      const options = withClock();
+      await options.users.updateSettings(verifiedBoth.id, {
+        notifications: { payment: false, cancellation: false, message: false },
+      });
+      expect((await get(options, 't1')).body).toMatchObject({
+        settings: { notifications: { ...defaults, message: false } },
+      });
+    });
+
+    test('requires an idempotency key for settings writes', async () => {
+      const options = withClock();
+      const rejected = await patch(options, 't1', disableMessages);
+      expect(rejected.status).toBe(422);
+      expect(rejected.body.error.code).toBe('validation_failed');
+      expect((await get(options, 't1')).body).toMatchObject({ settings: { notifications: defaults } });
+    });
+
+    test('replays the original response without reapplying settings and scopes keys to the caller', async () => {
+      const options = withClock();
+      const enableMessages = { settings: { notifications: { message: true } } };
+      const first = await patch(options, 't1', disableMessages, 'first');
+      expect(first.status).toBe(200);
+      expect((await patch(options, 't1', enableMessages, 'second')).status).toBe(200);
+      expect(await patch(options, 't1', disableMessages, 'first')).toEqual(first);
+      expect((await get(options, 't1')).body).toMatchObject({ settings: { notifications: defaults } });
+      const conflict = await patch(options, 't1', enableMessages, 'first');
+      expect(conflict.status).toBe(409);
+      expect(conflict.body.error.code).toBe('idempotency_conflict');
+      expect((await patch(options, 't5', enableMessages, 'first')).status).toBe(200);
+    });
+
+    test('saves details and settings together and leaves both unchanged if the birth date is locked', async () => {
+      const options = withClock();
+      const first = await patch(options, 't5', { ...valid, ...disableMessages }, 'first');
+      expect(first.status).toBe(200);
+      const locked = await patch(options, 't5', {
+        ...valid,
+        first_name: 'Thandiwe',
+        date_of_birth: '1999-01-01',
+        settings: { notifications: { message: true } },
+      }, 'locked');
+      expect(locked.status).toBe(422);
+      expect(locked.body.error).toMatchObject({ details: { field: 'date_of_birth', reason: 'locked' } });
+      expect((await get(options, 't5')).body).toMatchObject({
+        first_name: valid.first_name,
+        settings: { notifications: { ...defaults, message: false } },
+      });
+    });
+  });
+
   test('nothing is logged', async () => {
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m));
     await patch(withClock(), 't5', valid);
@@ -484,12 +601,17 @@ describe('PUT /v1/me/photo', () => {
 
   test('returns an error when saving the path fails after upload', async () => {
     const options = setup();
-    vi.spyOn(options.users, 'updatePhotoPath').mockRejectedValueOnce(new Error('database failure'));
+    const cleanup = vi.spyOn(options.storage, 'delete');
+    vi.spyOn(options.users, 'updatePhotoPath').mockImplementationOnce(async (_id, _path, store) => {
+      await store?.();
+      throw new Error('database failure');
+    });
     const { status, body } = await upload(options, 't1');
     expect(status).toBe(500);
     expect(body.error.code).toBe('internal_error');
     expect(body).not.toHaveProperty('photo_url');
     expect(options.put).toHaveBeenCalledTimes(1);
+    expect(cleanup).toHaveBeenCalledExactlyOnceWith(options.put.mock.calls[0]![0]);
     expect((await get(options, 't1')).body).toMatchObject({ photo_url: null });
   });
 

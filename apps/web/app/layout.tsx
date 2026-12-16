@@ -3,6 +3,7 @@ import { en } from '@jeeker/i18n';
 import type { Metadata } from 'next';
 import type { CSSProperties, ReactNode } from 'react';
 
+import AccountDeletionGate from '../src/AccountDeletionGate';
 import { ConnectionNotice } from '../src/components/ScreenState';
 import { SessionProvider } from '../src/session';
 import StartupScreen from '../src/StartupScreen';
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body style={{ margin: 'unset' }}>
         <StartupScreen />
-        <SessionProvider><ConnectionNotice />{children}</SessionProvider>
+        <SessionProvider><AccountDeletionGate><ConnectionNotice />{children}</AccountDeletionGate></SessionProvider>
       </body>
     </html>
   );

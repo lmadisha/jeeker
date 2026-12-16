@@ -528,6 +528,18 @@ scripts/
 └── check-migrations.sh          Fails if a merged migration was edited
 ```
 
+### Settings (#159)
+
+- `apps/mobile/app/settings.tsx` and `apps/web/app/settings/page.tsx` expose S-16. `apps/web/src/Settings.tsx` renders the web screen and `apps/web/src/Settings.test.tsx` tests switch and offline-retry behaviour.
+- `packages/api-client/src/settings-editor.ts` shares the read, write and retry state between both screens.
+- `database/migrations/20261213224338_create_user_settings.sql` adds settings storage and the delivery check. `database/tests/user_settings_access.test.sql` covers row access and the delivery function.
+
+### Account erasure (#160)
+
+- `apps/api/src/accounts/erasure.ts` verifies authorized requests and retries private-storage cleanup.
+- `packages/api-client/src/account-deletion.ts` keeps the confirmed request key across restarts. The web and mobile `AccountDeletionGate.tsx` components show its recovery state. The platform `Settings.test.tsx` files cover clearing queued writes and cached reads after deletion completes. `apps/web/src/token-storage.test.ts` checks stale browser writes during erasure.
+- `database/migrations/20261214111629_erase_accounts.sql` adds private session and erasure storage. `database/tests/account_erasure_access.test.sql` checks session, booking and retention boundaries.
+
 ## Naming
 
 | Thing                  | Convention                                     | Example                  |

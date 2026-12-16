@@ -55,6 +55,7 @@ export default function Account() {
       {pushPending && <Body>{en.push.registering}</Body>}
       {message && <Body live>{message}</Body>}
       <ErrorText>{problem}</ErrorText>
+      <Button quiet label={en.settings.title} onPress={() => router.push('/settings')} />
       <Button quiet label={en.help.title} onPress={() => router.push('/help')} />
       <Button quiet label={en.push.back} onPress={() => router.replace('/')} />
     </Screen>

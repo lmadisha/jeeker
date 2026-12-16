@@ -74,7 +74,11 @@ function createTransactionPool(connectionString: string) {
 export function createDb(connectionString: string): Db & { end(): Promise<void> } {
   const { run, end } = createTransactionPool(connectionString);
   return {
-    asUser: (userId, fn) => run(userId, 'off', fn),
+    asUser: (userId, fn) => run(userId, 'off', async (tx) => {
+      const { rows: [account] } = await tx.query<{ ready: boolean }>('select public.account_data_open($1) as ready', [userId]);
+      if (!account?.ready) throw new DbError('42501', 'erased_account');
+      return fn(tx);
+    }),
     asSystem: (fn) => run('', 'on', fn),
     end,
   };

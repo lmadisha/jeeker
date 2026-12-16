@@ -32,6 +32,7 @@ import type { AdminCategoryRepository } from './admin-categories/category.reposi
 import { createAdminCategoryRoute } from './admin-categories/routes';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
+import { accountErasure, startAccountErasure } from './accounts/erasure';
 import { createPhotoRoute } from './accounts/photo';
 import type { IdDocumentRepository } from './id-documents/id-document.repository';
 import { createIdDocumentRoute } from './id-documents/routes';
@@ -41,6 +42,7 @@ import {
   createAuthRoutes,
   handleGetMe,
   handlePatchMe,
+  mePatchReplay,
   handlePostRoles,
   type MeDeps,
 } from './accounts/routes';
@@ -169,6 +171,7 @@ export interface ApiServerOptions {
   /** Optional. Without it, job reasons come from the rules. */
   ai?: AiAdapter;
   users?: UserRepository;
+  accountErasureEnabled?: boolean;
   idDocuments?: IdDocumentRepository;
   certificates?: CertificateRepository;
   jobs?: JobRepository;
@@ -229,6 +232,7 @@ export function createApiHandler({
     systemDb, new PostgresLedgerRepository(systemDb), devices && createNoticePush(devices, push),
   ),
   users,
+  accountErasureEnabled = true,
   idDocuments,
   certificates,
   jobs,
@@ -256,7 +260,20 @@ export function createApiHandler({
 }: ApiServerOptions = {}) {
   // ponytail: in-memory, per process. Replace with a table once the database repository lands.
   const replays: MeDeps['replays'] = new Map();
+  const patchReplay = mePatchReplay();
+  const policyUrls = Object.fromEntries(
+    Object.entries({
+      terms: process.env.TERMS_URL,
+      privacy: process.env.PRIVACY_URL,
+      cancellation: process.env.CANCELLATION_POLICY_URL,
+    }).filter(([, value]) => {
+      if (!value) return false;
+      const protocol = URL.parse(value)?.protocol;
+      return protocol === 'https:' || protocol === 'http:';
+    }),
+  );
   const service = new AccountService(users, auth, now);
+  const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
   const authRoutes = createAuthRoutes({ service });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const payoutAccountRoute = createPayoutAccountRoute(service, payoutAccounts, paymentProvider);
@@ -301,7 +318,7 @@ export function createApiHandler({
   const handlePaymentWebhook = createPaymentWebhook(
     paymentProvider, systemDb, devices && createNoticePush(devices, push),
   );
-  return (request: IncomingMessage, response: ServerResponse) => {
+  const handler = (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
       response.setHeader('Access-Control-Allow-Origin', allowedOrigin);
@@ -419,12 +436,20 @@ export function createApiHandler({
       }
       void (patch ? handlePatchMe : handleGetMe)(request, response, {
         service,
-        replays,
+        patchReplay,
+        policyUrls,
         now,
         storage,
       }).catch(() => {
         if (!response.destroyed)
           sendError(response, 500, 'internal_error', 'Could not load the account.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/delete') {
+      void erasure.handle(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process account deletion.');
       });
       return;
     }
@@ -799,12 +824,17 @@ export function createApiHandler({
 
     response.writeHead(404).end();
   };
+  return Object.assign(handler, { erasure });
 }
 
 export function createApiServer(options: ApiServerOptions = {}) {
   const payouts = options.payouts ?? createLiveDispatcher(options.systemDb, options.paymentProvider);
   const refunds = options.refunds ?? createRefundDispatcher(options.systemDb, options.paymentProvider);
-  const server = createServer(createApiHandler({ ...options, payouts, refunds }));
+  const handler = createApiHandler({ ...options, payouts, refunds });
+  const server = createServer(handler);
+  if (options.users && options.storage && options.accountErasureEnabled !== false) {
+    server.once('listening', () => server.once('close', startAccountErasure(handler.erasure)));
+  }
   const { payoutListenUrl } = options;
   if (payouts && payoutListenUrl) {
     server.once('listening', () => server.once('close', payouts.start(payoutListenUrl)));

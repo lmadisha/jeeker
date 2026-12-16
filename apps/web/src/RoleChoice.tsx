@@ -15,8 +15,13 @@ const options: { type: UserType; label: string; hint: string }[] = [
 ];
 
 /** S-04 on web. Calls POST /v1/me/roles and hands the updated account to `onDone`. */
-export default function RoleChoice({ client, onDone }: { client: ClientOptions; onDone: (me: AccountResponse) => void }) {
-  const [chosen, setChosen] = useState<UserType[]>([]);
+export default function RoleChoice({ client, onDone, initialTypes = [], onBack }: {
+  client: ClientOptions;
+  onDone: (me: AccountResponse) => void;
+  initialTypes?: UserType[];
+  onBack?: () => void;
+}) {
+  const [chosen, setChosen] = useState<UserType[]>(initialTypes);
   const [status, setStatus] = useState<'idle' | 'saving' | 'offline' | 'failed'>('idle');
   const key = useRef(newIdempotencyKey());
 
@@ -55,6 +60,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
               type="button"
               className="jk-btn"
               aria-pressed={on}
+              disabled={status === 'saving'}
               onClick={() => toggle(t)}
               style={{
                 textAlign: 'left',
@@ -79,6 +85,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
       <Button action="write" label={status === 'saving' ? en.roleSaving : message ? en.roleRetry : en.roleContinue}
         disabled={disabled} onClick={save} />
+      {onBack && <Button quiet label={en.settings.back} onClick={onBack} disabled={status === 'saving'} />}
     </main>
   );
 }

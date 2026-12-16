@@ -33,6 +33,9 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | Vercel, API project | `PAYMENT_WEBHOOK_SECRET` | Reserved until the payment provider is chosen |
 | API and GitHub Actions secret | `TASKS_SECRET` | Matching secret used by the daily reconciliation scheduler and API |
 | GitHub Actions repository variable | `RECONCILIATION_API_URL` | HTTPS origin of the API to reconcile |
+| API | `TERMS_URL` | Optional terms link in Settings |
+| API | `PRIVACY_URL` | Optional privacy link in Settings |
+| API | `CANCELLATION_POLICY_URL` | Optional cancellation policy link in Settings |
 | Local API (`dev.ts`) | `AI_PROVIDER` | `fake` gives canned job reasons. Unset (and in every deployment, as no AI provider is chosen yet), job reasons come from the rules |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 

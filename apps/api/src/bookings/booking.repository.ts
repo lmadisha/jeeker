@@ -44,7 +44,8 @@ export interface BookingRepository {
   list(userId: string): Promise<BookingListItem[]>;
   markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'>;
   checkProofUpload(userId: string, id: string): Promise<CompletionError | null>;
-  addProofPhoto(userId: string, id: string, photo: ProofUpload): Promise<StoredProofPhoto | 'photo_limit' | 'invalid_state'>;
+  addProofPhoto(userId: string, id: string, photo: ProofUpload, store?: () => Promise<void>): Promise<StoredProofPhoto | 'photo_limit' | 'invalid_state'>;
+  storeDisputePhoto(userId: string, store: () => Promise<void>): Promise<void>;
   raiseDispute(userId: string, id: string, reason: string, photos: string[]): Promise<BookingDispute | DisputeError>;
   hire(clientId: string, applicationId: string): Promise<HireResult>;
 }
@@ -78,7 +79,7 @@ export function bookingPrivateDetails(
   const addressVisible = visible && (role === 'client' || booking.status !== 'completed');
   return {
     job: { ...job, address: addressVisible ? job.address : null },
-    contact: visible && phone ? { first_name, phone } : null,
+    contact: visible && phone && !phone.startsWith('erased:') ? { first_name, phone } : null,
   };
 }
 

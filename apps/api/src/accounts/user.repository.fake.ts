@@ -1,14 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
-import type { UserType } from '@jeeker/shared';
+import type { SettingsPatch, UserType } from '@jeeker/shared';
 
-import type { UserAccount, UserDetails, UserRepository } from './user.repository';
+import type { ErasureResult, ErasureTask, UserAccount, UserDetails, UserRepository } from './user.repository';
 
 /** Fake for tests and local development. Never imported by the production entry. */
 export class InMemoryUserRepository implements UserRepository {
   /** Full details are kept here so tests can check what was saved. */
   readonly details = new Map<string, UserDetails>();
+  private readonly settings = new Map<string, SettingsPatch>();
   private readonly usersByPhone = new Map<string, UserAccount>();
+  private readonly sessions = new Map<string, string>();
+  private readonly erasures = new Map<string, { request: string; task: ErasureTask; finished: boolean }>();
 
   constructor(readonly users: UserAccount[]) {}
 
@@ -17,25 +20,38 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   async updateTypes(id: string, types: UserType[]) {
-    const user = await this.findById(id);
+    const user = this.users.find((user) => user.id === id) ?? null;
     if (user) user.types = [...types];
     return user;
   }
 
-  async updateDetails(id: string, details: UserDetails) {
-    const user = await this.findById(id);
+  async updateDetails(id: string, details: UserDetails, settings?: SettingsPatch) {
+    const user = this.users.find((user) => user.id === id);
     if (!user) return null;
     const saved = this.details.get(id);
     if (saved && saved.dateOfBirth !== details.dateOfBirth) return 'dob_locked' as const;
     this.details.set(id, details);
     user.detailsComplete = true;
     user.firstName = details.firstName;
-    return user;
+    return settings ? { ...user, settings: await this.updateSettings(id, settings) } : user;
   }
 
-  async updatePhotoPath(id: string, path: string) {
-    const user = await this.findById(id);
+  async readSettings(id: string) {
+    return this.settings.get(id) ?? {};
+  }
+
+  async updateSettings(id: string, patch: SettingsPatch) {
+    const saved = this.settings.get(id);
+    const settings = { ...saved, ...patch, notifications: { ...saved?.notifications, ...patch.notifications } };
+    if (this.users.some((user) => user.id === id)) this.settings.set(id, settings);
+    return settings;
+  }
+
+  async updatePhotoPath(id: string, path: string, store?: () => Promise<void>) {
+    const user = this.users.find((user) => user.id === id);
     if (!user) return false;
+    await store?.();
+    if (!this.users.includes(user)) return false;
     user.photoPath = path;
     return true;
   }
@@ -57,6 +73,46 @@ export class InMemoryUserRepository implements UserRepository {
       this.users.push(user);
     }
     return user;
+  }
+
+  async createSession(id: string, digest: string) {
+    if (!this.users.some((user) => user.id === id)) return false;
+    this.sessions.set(digest, id);
+    return true;
+  }
+
+  async findBySession(digest: string) {
+    const id = this.sessions.get(digest);
+    return id ? this.findById(id) : null;
+  }
+
+  async beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult> {
+    const earlier = this.erasures.get(session);
+    if (earlier?.request === request) return earlier.finished ? { state: 'deleted' } : { state: 'pending', task: earlier.task };
+    const id = this.sessions.get(session);
+    const index = this.users.findIndex((user) => user.id === id);
+    if (!allowStart || !id || index < 0) return { state: 'signed_out' };
+    const [user] = this.users.splice(index, 1);
+    for (const [phone, account] of this.usersByPhone) if (account.id === id) this.usersByPhone.delete(phone);
+    for (const [key, userId] of this.sessions) if (userId === id) this.sessions.delete(key);
+    this.settings.delete(id);
+    this.details.delete(id);
+    const task = { id, paths: user?.photoPath ? [user.photoPath] : [] };
+    this.erasures.set(session, { request, task, finished: false });
+    return { state: 'pending', task };
+  }
+
+  async listErasures() {
+    return [...this.erasures.values()].filter((entry) => !entry.finished).map((entry) => entry.task);
+  }
+
+  async finishErasure(id: string) {
+    for (const item of this.erasures.values()) {
+      if (item.task.id !== id) continue;
+      item.task = { id, paths: [] };
+      item.finished = true;
+      return;
+    }
   }
 
   count() {
