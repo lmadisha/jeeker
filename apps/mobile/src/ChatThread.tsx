@@ -1,4 +1,4 @@
-import { openChatThread, watchChat, type ChatThreadState } from '@jeeker/api-client';
+import { openChatThread, watchChat, type ChatThreadState, type OfflineQueue } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { CHAT_MESSAGE_MAX_CHARS, CHAT_POLL_SECONDS, formatJobStart } from '@jeeker/shared';
@@ -9,6 +9,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { ReportLink } from './ReportOrBlock';
+import { useQueueSnapshot } from './offline-writes';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
@@ -17,20 +18,28 @@ import { useChatVisible } from './useChatVisible';
 const t = en.chat;
 
 export default function ChatThread() {
-  const { token } = useSession();
+  const { token, offlineQueue } = useSession();
   const { applicationId } = useLocalSearchParams<{ applicationId: string }>();
-  return <Thread key={`${applicationId}:${token}`} applicationId={applicationId} token={token} />;
+  return <Thread key={`${applicationId}:${token}`} applicationId={applicationId} token={token} queue={offlineQueue} />;
 }
 
-function Thread({ applicationId, token }: { applicationId: string; token: string | null | undefined }) {
+function Thread({ applicationId, token, queue }: { applicationId: string; token: string | null | undefined; queue?: OfflineQueue }) {
+  const offline = useQueueSnapshot(queue);
+  const waiting = offline.waiting.flatMap((entry) => entry.kind === 'sendMessage' && entry.target === applicationId ? [entry] : []);
   const { colours } = useTheme();
   const visible = useChatVisible();
   const [state, setState] = useState<ChatThreadState>({});
   const [value, setValue] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [thread] = useState(() => openChatThread({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, applicationId, setState));
+  const [thread] = useState(() => openChatThread({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, applicationId, setState, queue));
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const nearEnd = useRef(true);
+
+  useEffect(() => {
+    for (const entry of offline.sent) {
+      if (entry.kind === 'sendMessage' && entry.target === applicationId) thread.accept(entry.message);
+    }
+  }, [offline.sent, thread, applicationId]);
 
   useEffect(() => {
     if (visible && token) return watchChat(thread.refresh, CHAT_POLL_SECONDS);
@@ -65,18 +74,22 @@ function Thread({ applicationId, token }: { applicationId: string; token: string
             nearEnd.current = contentSize.height - contentOffset.y - layoutMeasurement.height <= size.touchMin;
           }}
           onContentSizeChange={() => { if (nearEnd.current) scroll.current?.scrollToEnd(); }}>
-          {messages?.length === 0 && !pending && <Body>{t.emptyThread}</Body>}
+          {messages?.length === 0 && !pending && !waiting.length && <Body>{t.emptyThread}</Body>}
           {messages?.map((message) => (
             <View key={message.id} style={bubble(message.sender_id === me)}>
               <Body secondary={false}>{message.body}</Body>
               <Text style={{ ...type.caption, color: colours.textSecondary }}>{formatJobStart(message.created_at)}</Text>
             </View>
           ))}
+          {waiting.filter(({ key }) => key !== pending?.key).map(({ key, body }) => <View key={key} style={bubble(true)}>
+            <Body secondary={false}>{body}</Body>
+            <Body live>{en.offlineQueue.messageWaiting}</Body>
+          </View>)}
           {pending && <View style={bubble(true)}>
             <Body secondary={false}>{pending.body}</Body>
             {pending.error ? <>
-              <ErrorText>{['network_error', 'blocked'].includes(pending.error) ? errorText(pending.error) : t.sendFailed}</ErrorText>
-              {writable && <Button quiet label={t.retrySend} onPress={thread.retry} />}
+              <ErrorText>{['network_error', 'blocked', 'offline_queue_unavailable'].includes(pending.error) ? errorText(pending.error) : t.sendFailed}</ErrorText>
+              {writable && <Button action="sendMessage" quiet label={t.retrySend} onPress={thread.retry} />}
             </> : <Body>{t.sending}</Body>}
           </View>}
         </ScrollView>
@@ -85,7 +98,7 @@ function Thread({ applicationId, token }: { applicationId: string; token: string
           <Field label={t.composer} value={value} onChangeText={setValue} multiline
             style={{ maxHeight: size.controlLg * 2 }}
             error={tooLong ? t.tooLong.replace('{max}', String(CHAT_MESSAGE_MAX_CHARS)) : undefined} />
-          <Button label={t.send} disabled={!value.trim() || !!pending || tooLong} onPress={() => {
+          <Button action="sendMessage" label={t.send} disabled={!value.trim() || !!pending || tooLong} onPress={() => {
             nearEnd.current = true;
             if (thread.send(value)) setValue('');
           }} />

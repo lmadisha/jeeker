@@ -1,12 +1,17 @@
 'use client';
 
-import { accountPrerequisite, apiUnreachable, requestState, subscribeToApiReachability, type RequestError } from '@jeeker/api-client';
+import { accountPrerequisite, getMe, requestState, type RequestError } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import Link from 'next/link';
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 
+import { apiBaseUrl } from '../config';
+import { useConnectionState } from '../connectivity';
 import { Body, Button, c, ErrorText, text } from '../signin/ui';
+
+import { OfflineWriteNotice } from '../offline-writes';
+import { useOptionalOfflineQueue } from '../session';
 
 const t = en.screenState;
 
@@ -91,18 +96,14 @@ export function RequestState({ error: failure, loading, empty, retry, label, emp
   }
 }
 
-function subscribe(listener: () => void) {
-  const unsubscribe = subscribeToApiReachability(listener);
-  window.addEventListener('online', listener);
-  window.addEventListener('offline', listener);
-  return () => {
-    unsubscribe();
-    window.removeEventListener('online', listener);
-    window.removeEventListener('offline', listener);
-  };
-}
-
 export function ConnectionNotice() {
-  const offline = useSyncExternalStore(subscribe, () => !navigator.onLine || apiUnreachable(), () => false);
-  return offline ? <OfflineState /> : null;
+  const connection = useConnectionState();
+  const offlineQueue = useOptionalOfflineQueue();
+  const retry = connection === 'unreachable' ? () => {
+    void getMe({ baseUrl: apiBaseUrl, getToken: () => null, liveOnly: true }).catch(() => {});
+  } : undefined;
+  return <>
+    {connection !== 'online' && <OfflineState message={t.offlineBanner} retry={retry} />}
+    <OfflineWriteNotice queue={offlineQueue} />
+  </>;
 }

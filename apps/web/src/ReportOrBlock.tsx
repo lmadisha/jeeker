@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, blockUser, createReport, getBlock, newIdempotencyKey, unblockUser } from '@jeeker/api-client';
+import { ApiError, blocksOfflineAction, blockUser, createReport, getBlock, newIdempotencyKey, unblockUser } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { blockErrorText, en, reportErrorText } from '@jeeker/i18n';
 import { parseReportTarget, REPORT_DETAILS_MAX_CHARS, REPORT_REASONS, type ReportReason, type ReportTarget } from '@jeeker/shared';
@@ -10,6 +10,7 @@ import { Suspense, useId, useEffect, useRef, useState } from 'react';
 
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
 
@@ -23,6 +24,8 @@ export function ReportLink({ targetType, targetId }: ReportTarget) {
 }
 
 function BlockSwitch({ token, userId }: { token: string; userId: string }) {
+  const reasonId = useId();
+  const disableWrite = blocksOfflineAction(useOffline(), 'write');
   const [blocked, setBlocked] = useState<boolean>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -76,7 +79,8 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
           ...text(type.body), display: 'flex', alignItems: 'center', gap: space[3],
           minHeight: size.touchMin, position: 'relative',
         }}>
-          <input type="checkbox" role="switch" className="jk-input" checked={blocked} disabled={saving}
+          <input type="checkbox" role="switch" className="jk-input" checked={blocked} disabled={saving || disableWrite}
+            aria-disabled={disableWrite || undefined} aria-describedby={disableWrite ? reasonId : undefined}
             onChange={() => void toggle()}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', margin: 0, appearance: 'none' }} />
           <span aria-hidden="true" style={{
@@ -91,6 +95,7 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
           {t.label}
         </label>
       )}
+      {disableWrite && blocked !== undefined && <span id={reasonId}>{en.screenState.offlineWrite}</span>}
       {saving && <LoadingState label={t.saving} rows={1} />}
       {error && <ErrorText>{blockErrorText(error, blocked === undefined ? 'read' : 'save')}</ErrorText>}
       {error && blocked === undefined && error !== 'not_found' && error !== 'cannot_block_self' &&
@@ -178,7 +183,7 @@ export function ReportForm({ targetType, targetId, token }: {
             <div id={counter}><Body>{t.detailsLimit.replace('{count}', String([...details].length))
               .replace('{max}', String(REPORT_DETAILS_MAX_CHARS))}</Body></div>
             {error && <ErrorText>{reportErrorText(error)}</ErrorText>}
-            <Button submit disabled={sending || !valid} label={sending ? t.sending : error ? t.retry : t.send} />
+            <Button action="write" submit disabled={sending || !valid} label={sending ? t.sending : error ? t.retry : t.send} />
           </form>
         )}
     </>

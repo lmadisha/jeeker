@@ -1,4 +1,4 @@
-import { ApiError, getJobApplicants, rejectApplication, setShortlisted } from '@jeeker/api-client';
+import { ApiError, blocksOfflineAction, getJobApplicants, rejectApplication, setShortlisted } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { applicantReasonText, en, errorText } from '@jeeker/i18n';
 import { createUndoWindow, formatMoney, type JobApplicant } from '@jeeker/shared';
@@ -9,6 +9,7 @@ import { AccessibilityInfo, Animated, AppState, FlatList, Image, PanResponder, P
 
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
@@ -140,6 +141,7 @@ function Applicants({
   onProfile(workerId: string): void;
 }) {
   const { colours } = useTheme();
+  const disableWrites = blocksOfflineAction(useOffline(), 'write');
   const [result, setResult] = useState<JobApplicant[] | string>();
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState<string>();
@@ -195,7 +197,7 @@ function Applicants({
   }
 
   function updateShortlist(applicationId: string, shortlisted: boolean, reviewedName?: string) {
-    if (!token || pending.current) return;
+    if (disableWrites || !token || pending.current) return;
     setSaving(applicationId);
     setSaveError(undefined);
     pending.current = setShortlisted({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, shortlisted)
@@ -263,7 +265,7 @@ function Applicants({
   const cards = visible ? isDeck ? (card ? [card] : []) : shortlist ? selected : visible : undefined;
 
   function reject(card: JobApplicant) {
-    if (pending.current) return;
+    if (disableWrites || pending.current) return;
     setSaveError(undefined);
     undoWindow.stage(card);
     if (Platform.OS === 'ios') {
@@ -343,8 +345,8 @@ function Applicants({
     <View style={{ gap: space[4] }}>
       {isDeck && card && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          <Button quiet label={t.reject} disabled={saving !== undefined} onPress={() => reject(card)} />
-          <Button
+          <Button action="write" quiet label={t.reject} disabled={saving !== undefined} onPress={() => reject(card)} />
+          <Button action="write"
             label={saving === undefined ? s.add : s.saving}
             disabled={saving !== undefined}
             onPress={() => updateShortlist(card.application_id, true, card.worker.first_name ?? t.fallbackName)}
@@ -384,7 +386,7 @@ function Applicants({
                   '{name}',
                   worker.first_name ?? t.fallbackName,
                 )}
-                accessibilityActions={isDeck && saving === undefined ? [
+                accessibilityActions={isDeck && !disableWrites && saving === undefined ? [
                   { name: 'shortlist', label: s.add },
                   { name: 'reject', label: t.reject },
                 ] : undefined}
@@ -425,7 +427,7 @@ function Applicants({
               <Body>{t.statuses[status]}</Body>
               <Button quiet label={en.chat.message} onPress={() => onMessage(application_id)} />
               {!isDeck && status === 'pending' && (
-                <Button
+                <Button action="write"
                   quiet
                   label={saving === application_id ? s.saving : shortlist ? s.remove : shortlisted ? s.onShortlist : s.add}
                   disabled={saving !== undefined}
@@ -447,7 +449,7 @@ function Applicants({
           return isDeck ? (
             <DraggableCard
               key={application_id}
-              disabled={saving !== undefined}
+              disabled={disableWrites || saving !== undefined}
               onReject={rejectCard}
               onShortlist={shortlistCard}
             >

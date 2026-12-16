@@ -218,7 +218,7 @@ export function OfferingForm({
         {existing && <OfferingMediaEditor client={client} categoryId={categoryId} initial={existing.media} />}
         {problem && !problem.field && (problem.error ? <RequestState error={problem.error} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} /> : <ErrorText>{problem.message}</ErrorText>)}
         {saving && <LoadingState label={t.saving} rows={1} />}
-        <Button
+        <Button action="write"
           submit
           disabled={!input || saving}
           label={saving ? t.saving : problem ? t.retry : t.save}
@@ -312,13 +312,15 @@ interface Data {
   categories: Category[];
 }
 
-/** Loads both lists, shows the loading and error states, then hands the data to `children`. */
+/** Loads saved offerings and looks up the live catalogue only when the screen needs it. */
 function Loaded({
   title,
+  catalogueFor,
   onBack,
   children,
 }: {
   title: string;
+  catalogueFor?: true | string;
   onBack(): void;
   children(data: Data, client: ClientOptions): ReactNode;
 }) {
@@ -329,7 +331,10 @@ function Loaded({
     if (!token) return;
     let active = true;
     const client = { baseUrl: apiBaseUrl, getToken: () => token };
-    Promise.all([listMyOfferings(client), listCategories(client)]).then(
+    const offerings = listMyOfferings(client);
+    const categories = catalogueFor === true ? listCategories(client) : offerings.then((saved) =>
+      catalogueFor && !saved.some((offering) => offering.category_id === catalogueFor) ? listCategories(client) : []);
+    Promise.all([offerings, categories]).then(
       ([offerings, categories]) => {
         if (active) setResult({ offerings, categories });
       },
@@ -340,7 +345,7 @@ function Loaded({
     return () => {
       active = false;
     };
-  }, [token, attempt]);
+  }, [token, attempt, catalogueFor]);
 
   if (typeof result === 'object' && !(result instanceof ApiError) && token)
     return <>{children(result, { baseUrl: apiBaseUrl, getToken: () => token })}</>;
@@ -376,7 +381,7 @@ export function MyOfferingsPage() {
 export function AddCategoryPage() {
   const router = useRouter();
   return (
-    <Loaded title={t.addTitle} onBack={() => router.push('/offerings')}>
+    <Loaded title={t.addTitle} catalogueFor onBack={() => router.push('/offerings')}>
       {({ offerings, categories }) => (
         <AddCategoryView
           categories={categories.filter((x) => !offerings.some((o) => o.category_id === x.id))}
@@ -392,7 +397,7 @@ export function EditOfferingPage() {
   const router = useRouter();
   const { categoryId } = useParams<{ categoryId: string }>();
   return (
-    <Loaded title={t.editTitle} onBack={() => router.push('/offerings')}>
+    <Loaded title={t.editTitle} catalogueFor={categoryId} onBack={() => router.push('/offerings')}>
       {({ offerings, categories }, client) => {
         const existing = offerings.find((o) => o.category_id === categoryId);
         const name = existing?.category_name ?? categories.find((x) => x.id === categoryId)?.name;

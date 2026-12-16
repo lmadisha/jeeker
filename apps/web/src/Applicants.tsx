@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, getJobApplicants, rejectApplication, setShortlisted } from '@jeeker/api-client';
+import { ApiError, blocksOfflineAction, getJobApplicants, rejectApplication, setShortlisted } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { applicantReasonText, en, errorText } from '@jeeker/i18n';
 import { createUndoWindow, formatMoney, type JobApplicant } from '@jeeker/shared';
@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
@@ -286,7 +287,7 @@ export function ApplicantsView({
                   ...text(type.button), display: 'inline-flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
                 }}>{en.chat.message}</Link>
                 {!isDeck && status === 'pending' && onShortlist && (
-                  <Button
+                  <Button action="write"
                     quiet
                     label={saving === application_id ? s.saving : shortlist ? s.remove : shortlisted ? s.onShortlist : s.add}
                     disabled={saving !== undefined}
@@ -320,13 +321,13 @@ export function ApplicantsView({
         ))}
       {isDeck && deck.card && (
         <div style={{ display: 'flex', gap: space[2], flexWrap: 'wrap' }}>
-          <Button
+          <Button action="write"
             quiet
             label={t.reject}
             disabled={saving !== undefined}
             onClick={() => { deckRegion.current?.focus(); deck.onReject(deck.card!); }}
           />
-          <Button
+          <Button action="write"
             label={saving === undefined ? s.add : s.saving}
             disabled={saving !== undefined}
             onClick={() => { deckRegion.current?.focus(); deck.onShortlist(deck.card!); }}
@@ -363,6 +364,7 @@ export function ApplicantScreen({ shortlist = false }: { shortlist?: boolean }) 
 
 function Applicants({ id, token, shortlist }: { id: string; token: string | null | undefined; shortlist: boolean }) {
   const router = useRouter();
+  const disableWrites = blocksOfflineAction(useOffline(), 'write');
   const [result, setResult] = useState<JobApplicant[] | string>();
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState<string>();
@@ -427,7 +429,7 @@ function Applicants({ id, token, shortlist }: { id: string; token: string | null
   }
 
   function updateShortlist(applicationId: string, shortlisted: boolean, card?: JobApplicant) {
-    if (!token || pending.current) return;
+    if (disableWrites || !token || pending.current) return;
     setSaving(applicationId);
     setSaveError(undefined);
     pending.current = setShortlisted({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, shortlisted)
@@ -486,7 +488,7 @@ function Applicants({ id, token, shortlist }: { id: string; token: string | null
         onLayout: chooseLayout,
         onShortlist: (card) => updateShortlist(card.application_id, true, card),
         onReject: (card) => {
-          if (pending.current) return;
+          if (disableWrites || pending.current) return;
           setSaveError(undefined);
           setAnnouncement('');
           undoWindow.stage(card);

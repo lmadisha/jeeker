@@ -8,7 +8,7 @@ import Phone from './Phone';
 
 const { push, startPin } = vi.hoisted(() => ({ push: vi.fn(), startPin: vi.fn() }));
 
-vi.mock('@jeeker/api-client', () => ({ requestPin: vi.fn() }));
+vi.mock('@jeeker/api-client', async (load) => ({ ...await load<typeof import('@jeeker/api-client')>(), requestPin: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('../session', () => ({ useSession: () => ({ startPin }) }));
 
@@ -28,6 +28,7 @@ vi.mock('react', async (load) => ({
     return [slots[index], (value: T) => { slots[index] = value; }];
   },
   useId: () => path,
+  useSyncExternalStore: () => 'online',
   useRef: (current: unknown) => ({ current }),
   useEffect: noop,
   useLayoutEffect: noop,

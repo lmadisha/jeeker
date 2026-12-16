@@ -72,8 +72,8 @@ export default function Pin() {
       />
       <ErrorText>{error}</ErrorText>
       {busy && <LoadingState label={en.signIn.verifying} rows={1} />}
-      <Button label={busy ? en.signIn.verifying : en.signIn.verify} onPress={verify} disabled={busy} />
-      <Button
+      <Button action="write" label={busy ? en.signIn.verifying : en.signIn.verify} onPress={verify} disabled={busy} />
+      <Button action="write"
         quiet
         label={wait > 0 ? en.signIn.resendIn.replace('{seconds}', String(wait)) : en.signIn.resend}
         onPress={resend}

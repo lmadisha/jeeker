@@ -1,7 +1,11 @@
+import { blocksOfflineAction, type OfflineAction } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
+import { en } from '@jeeker/i18n';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Switch, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useOffline } from '../connectivity';
 
 export function useTheme() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -45,6 +49,7 @@ export function Button({
   quiet,
   compact,
   accessibleLabel,
+  action,
 }: {
   label: string;
   onPress: () => void;
@@ -52,14 +57,18 @@ export function Button({
   quiet?: boolean;
   compact?: boolean;
   accessibleLabel?: string;
+  action?: OfflineAction;
 }) {
+  const blocked = blocksOfflineAction(useOffline(), action);
+  const inactive = disabled || blocked;
   const { colours } = useTheme();
-  return (
+  const button = (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={blocked ? en.screenState.offlineWrite : undefined}
       accessibilityLabel={accessibleLabel ?? label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: !!inactive }}
+      disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: compact ? size.touchMin : size.controlLg,
@@ -71,20 +80,24 @@ export function Button({
         justifyContent: 'center',
         paddingHorizontal: compact ? space[2] : space[6],
         paddingVertical: space[2],
-        backgroundColor: compact ? disabled || pressed ? colours.surface : colours.clear : quiet ? colours.clear : disabled ? colours.surface : pressed ? colours.actionPressed : colours.action,
+        backgroundColor: compact ? inactive || pressed ? colours.surface : colours.clear : quiet ? colours.clear : inactive ? colours.surface : pressed ? colours.actionPressed : colours.action,
       })}
     >
       <Text
         style={{
           ...type.button,
           fontFamily: fontFamily.text,
-          color: compact ? disabled ? colours.textSecondary : colours.text : quiet ? (disabled ? colours.textSecondary : colours.link) : disabled ? colours.textSecondary : colours.onAction,
+          color: compact ? inactive ? colours.textSecondary : colours.text : quiet ? (inactive ? colours.textSecondary : colours.link) : inactive ? colours.textSecondary : colours.onAction,
         }}
       >
         {label}
       </Text>
     </Pressable>
   );
+  return blocked ? <>
+    {button}
+    <Text style={{ ...type.caption, fontFamily: fontFamily.text, color: colours.textSecondary }}>{en.screenState.offlineWrite}</Text>
+  </> : button;
 }
 
 export function FieldFrame({ label, error, hint, children }: {
@@ -162,15 +175,16 @@ export function Field({ label, error, hint, prefix, inlineError, style, ...input
   );
 }
 
-export function ThemedSwitch({ accessibilityLabel, value, disabled, onValueChange }: {
+export function ThemedSwitch({ accessibilityLabel, accessibilityHint, value, disabled, onValueChange }: {
   accessibilityLabel: string;
+  accessibilityHint?: string;
   value: boolean;
   disabled?: boolean;
   onValueChange: (value: boolean) => void;
 }) {
   const { colours } = useTheme();
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel}
+    <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
       accessibilityState={{ checked: value, disabled }} disabled={disabled}
       onPress={() => onValueChange(!value)}
       style={{ minWidth: size.touchMin, minHeight: size.touchMin, alignSelf: 'flex-start', justifyContent: 'center' }}>

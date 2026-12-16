@@ -78,7 +78,7 @@ export default function Phone() {
       <Body>{t.phoneHint}</Body>
       <ErrorText>{error}</ErrorText>
       {busy && <LoadingState label={t.sending} rows={1} />}
-      <Button label={busy ? t.sending : t.sendPin} onPress={submit} disabled={busy} />
+      <Button action="write" label={busy ? t.sending : t.sendPin} onPress={submit} disabled={busy} />
     </Screen>
   );
 }

@@ -65,7 +65,7 @@ export function OfferingMediaGrid({
           <li key={item.id}>
             <Preview key={item.url} item={item} label={label} />
             {onRemove && (
-              <Button quiet label={t.remove} accessibleLabel={t.removeLabel.replace('{item}', label)}
+              <Button action="write" quiet label={t.remove} accessibleLabel={t.removeLabel.replace('{item}', label)}
                 disabled={busy} onClick={() => onRemove(item.id)} />
             )}
           </li>
@@ -214,12 +214,12 @@ export function OfferingMediaEditor({
       <input ref={clipInput} type="file" accept={clipTypes.join(',')} hidden
         onChange={(event) => void prepare(event.currentTarget, 'clip')} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: space[2] }}>
-        <Button quiet label={t.addPhoto} disabled={full || Boolean(busy)} onClick={() => photoInput.current?.click()} />
-        <Button quiet label={t.addClip} disabled={full || Boolean(busy)} onClick={() => clipInput.current?.click()} />
+        <Button action="write" quiet label={t.addPhoto} disabled={full || Boolean(busy)} onClick={() => photoInput.current?.click()} />
+        <Button action="write" quiet label={t.addClip} disabled={full || Boolean(busy)} onClick={() => clipInput.current?.click()} />
       </div>
       {busy && <LoadingState label={t[busy]} rows={1} />}
       <ErrorText>{problem}</ErrorText>
-      {pending && <Button quiet label={t.retry} disabled={full || Boolean(busy)} onClick={() => void upload(pending)} />}
+      {pending && <Button action="write" quiet label={t.retry} disabled={full || Boolean(busy)} onClick={() => void upload(pending)} />}
     </section>
   );
 }

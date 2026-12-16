@@ -95,7 +95,7 @@ export function BookingReview({ booking, token, onChange, onRefresh }: {
             hint={t.counter.replace('{count}', String(count)).replace('{max}', String(REVIEW_COMMENT_MAX_CHARS))}
             onChangeText={(value) => setComment([...value].slice(0, REVIEW_COMMENT_MAX_CHARS).join(''))}
             style={{ minHeight: size.controlLg * 2, paddingVertical: space[3], textAlignVertical: 'top' }} />
-          <Button label={sending ? t.submitting : t.submit} disabled={sending || !stars} onPress={() => void submit()} />
+          <Button action="write" label={sending ? t.submitting : t.submit} disabled={sending || !stars} onPress={() => void submit()} />
         </>
       )}
     </>

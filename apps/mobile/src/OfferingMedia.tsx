@@ -72,7 +72,7 @@ export function OfferingMediaGrid({
         <View key={item.id} style={{ width: '47%' }}>
           <Preview key={item.url} item={item} index={index} />
           {onRemove && (
-            <Button quiet label={t.remove} disabled={busy}
+            <Button action="write" quiet label={t.remove} disabled={busy}
               accessibleLabel={t.removeLabel.replace('{item}', t[item.kind].replace('{number}', String(index + 1)))}
               onPress={() => onRemove(item.id)} />
           )}
@@ -198,8 +198,8 @@ export function OfferingMediaEditor({
       {items.length === 0 && <Body>{t.empty}</Body>}
       <OfferingMediaGrid items={items} busy={Boolean(busy)} onRemove={confirmRemove} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-        <Button quiet label={t.addPhoto} disabled={full || Boolean(busy)} onPress={() => void pick('photo')} />
-        <Button quiet label={t.addClip} disabled={full || Boolean(busy)} onPress={() => void pick('clip')} />
+        <Button action="write" quiet label={t.addPhoto} disabled={full || Boolean(busy)} onPress={() => void pick('photo')} />
+        <Button action="write" quiet label={t.addClip} disabled={full || Boolean(busy)} onPress={() => void pick('clip')} />
       </View>
       {busy && (
         <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: space[2] }}>
@@ -208,7 +208,7 @@ export function OfferingMediaEditor({
         </View>
       )}
       <ErrorText>{problem}</ErrorText>
-      {pending && <Button quiet label={t.retry} disabled={full || Boolean(busy)} onPress={() => void upload(pending)} />}
+      {pending && <Button action="write" quiet label={t.retry} disabled={full || Boolean(busy)} onPress={() => void upload(pending)} />}
     </View>
   );
 }

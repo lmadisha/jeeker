@@ -1,11 +1,13 @@
 'use client';
 
-import { LoadingState } from './components/ScreenState';
 import { newIdempotencyKey, setRoles, ApiError, type ClientOptions } from '@jeeker/api-client';
 import { cssColour as c, fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
+
+import { LoadingState } from './components/ScreenState';
+import { Button } from './signin/ui';
 
 const options: { type: UserType; label: string; hint: string }[] = [
   { type: 'client', label: en.roleClient, hint: en.roleClientHint },
@@ -75,23 +77,8 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
         {message}
       </p>
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
-      <button
-        type="button"
-        className="jk-btn"
-        disabled={disabled}
-        onClick={save}
-        style={{
-          ...type.button,
-          width: '100%',
-          minHeight: size.controlLg,
-          borderRadius: radius.full,
-          border: 'unset',
-          backgroundColor: disabled ? c('surface') : c('action'),
-          color: disabled ? c('textSecondary') : c('onAction'),
-        }}
-      >
-        {status === 'saving' ? en.roleSaving : message ? en.roleRetry : en.roleContinue}
-      </button>
+      <Button action="write" label={status === 'saving' ? en.roleSaving : message ? en.roleRetry : en.roleContinue}
+        disabled={disabled} onClick={save} />
     </main>
   );
 }

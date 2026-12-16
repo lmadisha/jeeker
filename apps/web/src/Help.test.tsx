@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { getMe } from '@jeeker/api-client';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -52,6 +53,8 @@ test('validates, sends the request and retries with the same key after a failure
     type(container.querySelector('textarea')!, ' Where is my refund? ', HTMLTextAreaElement.prototype, 'input');
     await act(async () => send().click());
     expect(container.textContent).toContain('You’re offline');
+    expect(send().disabled).toBe(true);
+    await act(async () => { await getMe({ baseUrl: '', getToken: () => null, fetch: async () => Response.json({}) }); });
     await act(async () => send().click());
     expect(container.textContent).toContain('Your request was sent to the support team.');
     expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toEqual({ category: 'payment', message: 'Where is my refund?' });

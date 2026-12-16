@@ -59,7 +59,7 @@ test('responds to browser offline and online events', async () => {
   expect(container.textContent).toBe('');
   online.mockReturnValue(false);
   await act(() => window.dispatchEvent(new Event('offline')));
-  expect(container.textContent).toContain(en.screenState.offline);
+  expect(container.textContent).toContain(en.screenState.offlineBanner);
   online.mockReturnValue(true);
   await act(() => window.dispatchEvent(new Event('online')));
   expect(container.textContent).toBe('');
@@ -78,7 +78,7 @@ test('shows an API connection failure and clears it after an HTTP response', asy
   await act(async () => {
     await expect(getMe(client)).rejects.toMatchObject({ status: 0 });
   });
-  expect(container.textContent).toContain(en.screenState.offline);
+  expect(container.textContent).toContain(en.screenState.offlineBanner);
   await act(async () => {
     await expect(getMe(client)).rejects.toMatchObject({ status: 503 });
   });

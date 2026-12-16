@@ -431,6 +431,24 @@ needs to repeat its state.
 | Banner | Full width, inline. Offline: `surface`. Error: `errorSurface` with `error` text and a "Try again" button |
 | Skeleton | Labelled, static blocks that use `surface` and `borderStrong` in the shape of the content |
 
+### Offline content (#149)
+
+Keep the last loaded list or read view visible without a connection. Place
+the compact “You’re offline.” status banner above the screen and announce it to
+assistive technology. Use the existing offline state and retry when there is no
+saved content. Disable actions that require a live connection and show “Reconnect to use this action.”
+beside each control. Keep navigation and read retries available. The
+[offline content decision](business-decisions.md#2026-12-14--offline-content-149)
+describes which device snapshots are eligible.
+
+### Queued actions (#148)
+
+Show a waiting status for an offline application or worker completion. In a
+chat, show the text in a waiting bubble and keep the composer available for
+another message. Replace the waiting status with the server-confirmed result
+when the device can send the action. When the server refuses a queued action,
+place its explanation and a Dismiss button above the current screen.
+
 ### 8.4 Controls drawn by Jeeker
 
 No control uses the browser's or the phone's default look. Each one is a real

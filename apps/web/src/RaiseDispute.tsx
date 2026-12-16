@@ -108,7 +108,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
           <Body>{t.photoCount.replace('{count}', String(photos.length)).replace('{max}', String(DISPUTE_PHOTO_MAX_COUNT))}</Body>
           <ErrorText>{error}</ErrorText>
           {busy && <LoadingState label={t.submitting} rows={1} />}
-          <Button label={busy ? t.submitting : t.submit} disabled={busy} onClick={() => void submit()} />
+          <Button action="write" label={busy ? t.submitting : t.submit} disabled={busy} onClick={() => void submit()} />
           <Button quiet label={t.edit} disabled={busy} onClick={() => { setSubmitKey(undefined); setError(undefined); }} />
         </>
       ) : (

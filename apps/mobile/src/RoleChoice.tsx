@@ -4,9 +4,9 @@ import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { Screen, useTheme } from './signin/ui';
+import { Button, Screen, useTheme } from './signin/ui';
 
 const options: { type: UserType; label: string; hint: string }[] = [
   { type: 'client', label: en.roleClient, hint: en.roleClientHint },
@@ -77,28 +77,7 @@ export default function RoleChoice({ client, onDone }: { client: ClientOptions; 
         </Text>
       )}
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={submitLabel}
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={save}
-        style={{
-          minHeight: size.controlLg,
-          borderRadius: radius.full,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: disabled ? c.surface : c.action,
-        }}
-      >
-        {status === 'saving' ? (
-          <ActivityIndicator color={c.textSecondary} accessibilityLabel={en.roleSaving} />
-        ) : (
-          <Text style={{ ...type.button, color: disabled ? c.textSecondary : c.onAction }}>
-            {submitLabel}
-          </Text>
-        )}
-      </Pressable>
+      <Button action="write" label={submitLabel} disabled={disabled} onPress={save} />
     </Screen>
   );
 }

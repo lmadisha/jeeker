@@ -90,9 +90,9 @@ export function PrivateImageUpload({ copy, rejected, onUpload, onConflict, error
           }}
         />
       ))}
-      {retryUpload && <Button label={t.retry} disabled={!!busy} onClick={() => void upload(retryUpload)} />}
-      <Button label={rejected ? t.uploadAgain : copy.upload} disabled={!!busy} onClick={() => picker.current?.click()} />
-      <Button quiet label={t.camera} disabled={!!busy} onClick={() => camera.current?.click()} />
+      {retryUpload && <Button action="write" label={t.retry} disabled={!!busy} onClick={() => void upload(retryUpload)} />}
+      <Button action="write" label={rejected ? t.uploadAgain : copy.upload} disabled={!!busy} onClick={() => picker.current?.click()} />
+      <Button action="write" quiet label={t.camera} disabled={!!busy} onClick={() => camera.current?.click()} />
     </>
   );
 }

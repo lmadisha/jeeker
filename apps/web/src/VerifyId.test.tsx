@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { getMe } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -72,6 +73,8 @@ test('retries the same selected image and idempotency key after a network failur
     await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
     expect(container.querySelector('[role=alert]')?.textContent).toContain(t.offline);
     const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === t.retry)!;
+    expect(retry.disabled).toBe(true);
+    await act(async () => { await getMe({ baseUrl: '', getToken: () => null, fetch: async () => Response.json({}) }); });
     await act(async () => retry.click());
     expect(fetch.mock.calls[1]).toEqual(fetch.mock.calls[2]);
     expect(fetch.mock.calls[2]?.[0]).toBe('/v1/me/id-document');

@@ -1,4 +1,4 @@
-import { ApiError, applyToJob, draftApplicationNote, getMe, getOpenJob, newIdempotencyKey } from '@jeeker/api-client';
+import { ApiError, applyToJob, draftApplicationNote, getMe, getOpenJob, newIdempotencyKey, type OfflineQueue } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
@@ -10,6 +10,7 @@ import { LoadingState, RequestState, NotAllowedState } from './components/Screen
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { JobRequirements } from './JobRequirements';
+import { useQueueSnapshot } from './offline-writes';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
@@ -20,7 +21,7 @@ type State =
   | { kind: 'loading' | 'locationError' | 'notFound' | 'alreadyApplied' }
   | { kind: 'sent'; applicationId: string }
   | { kind: 'error' | 'blocked'; code: string }
-  | { kind: 'ready'; job: OpenJobDetail; firstName: string | null; sending?: boolean; failed?: boolean };
+  | { kind: 'ready'; job: OpenJobDetail; firstName: string | null; sending?: boolean; failed?: boolean; failureCode?: string };
 
 const applyErrors: Record<string, string> = {
   blocked: en.errors.blocked,
@@ -35,11 +36,12 @@ const applyErrors: Record<string, string> = {
 /** Where the drafted note stands. `suggested` lasts until the worker edits the text. */
 type Draft = 'loading' | 'failed' | 'suggested' | 'rate_limited';
 
-function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRetry }: {
+function ApplyToJobView({ id, state, note, draft, queued, onNote, onDraft, onSend, onRetry }: {
   id: string;
   state: State;
   note: string;
   draft?: Draft;
+  queued?: boolean;
   onNote?: (note: string) => void;
   onDraft: () => void;
   onSend: () => void;
@@ -57,7 +59,8 @@ function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRet
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
         <Title>{t.apply}</Title>
         {job && <Body>{`${job.title} · ${formatMoney(job.price_cents, job.currency)}`}</Body>}
-        {ready && job && !job.applied && <>
+        {queued && <Body live>{en.offlineQueue.applicationWaiting}</Body>}
+        {ready && job && !job.applied && !queued && <>
           {offering ? (
             // ponytail: preview is name and offering numbers only. Photos, clips and badges arrive with the profile tasks.
             <View style={{ gap: space[2] }}>
@@ -73,15 +76,15 @@ function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRet
           {ready.sending && <LoadingState label={t.sendingApplication} rows={1} />}
           {draft === 'loading' && <LoadingState label={t.draftingNote} rows={1} />}
           {offering && !note && !ready.sending && !ready.failed &&
-            <Button label={draft === 'loading' ? t.draftingNote : t.draftNote} compact disabled={draft === 'loading'} onPress={onDraft} />}
+            <Button action="write" label={draft === 'loading' ? t.draftingNote : t.draftNote} compact disabled={draft === 'loading'} onPress={onDraft} />}
           <Field label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
             multiline textAlignVertical="top" style={{ minHeight: size.controlLg * 2, paddingVertical: space[3] }}
             onChangeText={onNote} editable={Boolean(offering) && !ready.sending && !ready.failed && draft !== 'loading'} />
           {draft === 'suggested' && note && <Body>{t.draftNoteSuggested}</Body>}
           {draft === 'failed' && <ErrorText>{t.draftNoteFailed}</ErrorText>}
           {draft === 'rate_limited' && <ErrorText>{t.draftNoteRateLimited}</ErrorText>}
-          {ready.failed && <ErrorText>{errorText('unknown')}</ErrorText>}
-          <Button label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
+          {ready.failed && <ErrorText>{errorText(ready.failureCode ?? 'unknown')}</ErrorText>}
+          <Button action="apply" label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
             disabled={!offering || unmet || ready.sending || draft === 'loading'} onPress={onSend} />
         </>}
         {state.kind === 'loading' && <LoadingState label={t.loadingDetail} />}
@@ -113,19 +116,22 @@ function ApplyToJobView({ id, state, note, draft, onNote, onDraft, onSend, onRet
 }
 
 export default function ApplyToJob() {
-  const { token } = useSession();
+  const { token, offlineQueue } = useSession();
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <Application key={`${id}:${token}`} id={id} token={token} />;
+  return <Application key={`${id}:${token}`} id={id} token={token} queue={offlineQueue} />;
 }
 
-function Application({ id, token }: { id: string; token: string | null | undefined }) {
+function Application({ id, token, queue }: { id: string; token: string | null | undefined; queue?: OfflineQueue }) {
+  const offline = useQueueSnapshot(queue);
+  const queued = offline.waiting.some((entry) => entry.kind === 'apply' && entry.target === id);
+  const accepted = offline.sent.find((entry) => entry.kind === 'apply' && entry.target === id);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [note, setNote] = useState('');
   const [draft, setDraft] = useState<Draft>();
   const [key] = useState(newIdempotencyKey);
   const inFlight = useRef(false);
-  const sent = state.kind === 'sent';
+  const sent = state.kind === 'sent' || !!accepted;
 
   useFocusEffect(useCallback(() => {
     if (!token || sent || inFlight.current) return;
@@ -133,10 +139,9 @@ function Application({ id, token }: { id: string; token: string | null | undefin
     let active = true;
     void getDeviceLocation().then((point) => {
       if (!active) return;
-      if (!point) return setState({ kind: 'locationError' });
       const options = { baseUrl: apiBaseUrl, getToken: () => token };
       Promise.all([getOpenJob(options, id, point), getMe(options)]).then(
-        ([job, me]) => { if (active) setState({ kind: 'ready', job, firstName: me.first_name ?? null }); },
+        ([job, me]) => { if (active) setState(job ? { kind: 'ready', job, firstName: me.first_name ?? null } : { kind: 'locationError' }); },
         (error: unknown) => {
           if (!active) return;
           const code = error instanceof ApiError ? error.code : 'unknown';
@@ -148,18 +153,19 @@ function Application({ id, token }: { id: string; token: string | null | undefin
   }, [id, token, attempt, sent]));
 
   async function send() {
-    if (!token || state.kind !== 'ready' || state.job.applied || !state.job.my_offering || inFlight.current || draft === 'loading') return;
+    if (!token || state.kind !== 'ready' || state.job.applied || queued || !state.job.my_offering || inFlight.current || draft === 'loading') return;
     inFlight.current = true;
     setState({ ...state, sending: true });
     try {
-      const application = await applyToJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, { note }, key);
-      setState({ kind: 'sent', applicationId: application.id });
+      const submit = () => applyToJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, { note }, key);
+      const application = queue ? await queue.submit({ key, target: id, kind: 'apply', note }, submit) : await submit();
+      setState(application ? { kind: 'sent', applicationId: application.id } : { ...state, sending: false });
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 'unknown';
       if (code === 'not_found') setState({ kind: 'notFound' });
       else if (code === 'already_applied') setState({ kind: 'alreadyApplied' });
       else if (Object.hasOwn(applyErrors, code)) setState({ kind: 'blocked', code });
-      else setState({ ...state, sending: false, failed: true });
+      else setState({ ...state, sending: false, failed: true, failureCode: code === 'offline_queue_unavailable' ? code : undefined });
     } finally {
       inFlight.current = false;
     }
@@ -177,8 +183,9 @@ function Application({ id, token }: { id: string; token: string | null | undefin
     }
   }
 
-  return <ApplyToJobView id={id} note={note} draft={draft} onDraft={() => void draftNote()}
+  return <ApplyToJobView id={id} note={note} draft={draft} queued={queued} onDraft={() => void draftNote()}
     onNote={(value) => { setNote(value); setDraft(undefined); }} onSend={() => void send()}
-    state={token === null ? { kind: 'error', code: 'unauthenticated' } : state}
+    state={accepted?.kind === 'apply' ? { kind: 'sent', applicationId: accepted.applicationId }
+      : token === null ? { kind: 'error', code: 'unauthenticated' } : state}
     onRetry={token ? () => setAttempt((previous) => previous + 1) : undefined} />;
 }

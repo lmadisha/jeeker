@@ -1,4 +1,4 @@
-import { ApiError, blockUser, createReport, getBlock, newIdempotencyKey, unblockUser } from '@jeeker/api-client';
+import { ApiError, blocksOfflineAction, blockUser, createReport, getBlock, newIdempotencyKey, unblockUser } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { blockErrorText, en, reportErrorText } from '@jeeker/i18n';
 import { parseReportTarget, REPORT_DETAILS_MAX_CHARS, REPORT_REASONS, type ReportReason, type ReportTarget } from '@jeeker/shared';
@@ -8,6 +8,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useOffline } from './connectivity';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Field, Screen, ThemedSwitch, Title, useTheme } from './signin/ui';
 
@@ -25,6 +26,7 @@ export function ReportLink(params: ReportTarget) {
 }
 
 function BlockSwitch({ token, userId }: { token: string; userId: string }) {
+  const disableWrite = blocksOfflineAction(useOffline(), 'write');
   const [blocked, setBlocked] = useState<boolean>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -75,11 +77,13 @@ function BlockSwitch({ token, userId }: { token: string; userId: string }) {
     <View style={{ gap: space[2] }}>
       {blocked !== undefined && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: size.touchMin }}>
-          <ThemedSwitch accessibilityLabel={t.label} value={blocked} disabled={saving}
+          <ThemedSwitch accessibilityLabel={t.label} value={blocked} disabled={saving || disableWrite}
+            accessibilityHint={disableWrite ? en.screenState.offlineWrite : undefined}
             onValueChange={() => void toggle()} />
           <Body>{t.label}</Body>
         </View>
       )}
+      {disableWrite && blocked !== undefined && <Body>{en.screenState.offlineWrite}</Body>}
       {saving && <LoadingState label={t.saving} rows={1} />}
       {error && <ErrorText>{blockErrorText(error, blocked === undefined ? 'read' : 'save')}</ErrorText>}
       {error && blocked === undefined && error !== 'not_found' && error !== 'cannot_block_self' &&
@@ -167,7 +171,7 @@ function ReportForm({ targetType, targetId, token }: {
                 edited();
               }} />
             {error && <ErrorText>{reportErrorText(error)}</ErrorText>}
-            <Button disabled={sending || !valid} label={sending ? t.sending : error ? t.retry : t.send}
+            <Button action="write" disabled={sending || !valid} label={sending ? t.sending : error ? t.retry : t.send}
               onPress={() => void submit()} />
           </>
         )}

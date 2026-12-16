@@ -90,10 +90,9 @@ function JobDetails({ id, token }: { id: string; token: string | null | undefine
     let active = true;
     void getDeviceLocation().then((point) => {
       if (!active) return;
-      if (!point) return setState({ kind: 'locationError' });
       setState({ kind: 'loading' });
       getOpenJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, point).then(
-        (job) => { if (active) setState({ kind: 'ready', job }); },
+        (job) => { if (active) setState(job ? { kind: 'ready', job } : { kind: 'locationError' }); },
         (error: unknown) => {
           if (!active) return;
           const code = error instanceof ApiError ? error.code : 'unknown';

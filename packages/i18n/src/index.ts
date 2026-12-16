@@ -47,6 +47,17 @@ export function errorText(code: string): string {
   return (en.errors as Record<string, string>)[code] ?? en.errors.unknown;
 }
 
+export function offlineRefusalText(kind: 'apply' | 'sendMessage' | 'markDone', code: string, reason?: string) {
+  let detail = errorText(code);
+  if (kind === 'apply' && code === 'job_not_open') detail = en.browseJobs.notOpen;
+  if (kind === 'sendMessage' && code === 'not_found') detail = en.chat.notFound;
+  if (kind === 'markDone') {
+    if (code === 'not_found') detail = en.bookings.missing;
+    if (code === 'invalid_state') detail = reason === 'not_started' ? en.offlineQueue.notStarted : en.bookings.completionChanged;
+  }
+  return `${en.offlineQueue[kind]} ${detail}`;
+}
+
 export function myApplicationsErrorText(code: string, fallback: string): string {
   if (['network_error', 'unauthenticated', 'permission_denied', 'already_hired', 'not_pending', 'booking_pending'].includes(code))
     return errorText(code);
@@ -84,7 +95,7 @@ export function browseDistance(metres: number): string {
 
 
 export function bookingCompletionErrorText(code: string, reason: unknown, startsAt: string, photo: boolean, count: number) {
-  if (code === 'network_error') return errorText(code);
+  if (code === 'network_error' || code === 'offline_queue_unavailable') return errorText(code);
   if (code === 'not_found') return en.bookings.missing;
   if (code === 'invalid_state') {
     if (reason === 'not_started') return en.bookings.notStarted.replace('{time}', startsAt);

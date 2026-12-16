@@ -51,7 +51,7 @@ export default function Account() {
   return (
     <Screen scroll>
       <Title>{en.push.account}</Title>
-      <Button label={sending ? en.push.sending : en.push.sendTest} disabled={sending || pushPending} onPress={() => void send()} />
+      <Button action="write" label={sending ? en.push.sending : en.push.sendTest} disabled={sending || pushPending} onPress={() => void send()} />
       {pushPending && <Body>{en.push.registering}</Body>}
       {message && <Body live>{message}</Body>}
       <ErrorText>{problem}</ErrorText>

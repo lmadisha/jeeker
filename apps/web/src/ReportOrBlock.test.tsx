@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { getMe } from '@jeeker/api-client';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -60,6 +61,8 @@ test('shows sending and offline states, and retries without changing the idempot
     await act(async () => reject());
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/offline/i);
     expect(send().textContent).toBe('Try again');
+    expect(send().disabled).toBe(true);
+    await act(async () => { await getMe({ baseUrl: '', getToken: () => null, fetch: async () => Response.json({}) }); });
     await act(async () => send().click());
     expect(container.textContent).toContain('Thanks, our team will look at this');
     expect(fetcher.mock.calls[0]![1].headers['Idempotency-Key']).toBe(fetcher.mock.calls[1]![1].headers['Idempotency-Key']);
@@ -105,6 +108,8 @@ test('loads a user block, rolls back an offline toggle, then retries it and can 
     await act(async () => reject());
     expect(control().checked).toBe(false);
     expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/offline/i);
+    expect(control().disabled).toBe(true);
+    await act(async () => { await getMe({ baseUrl: '', getToken: () => null, fetch: async () => Response.json({}) }); });
     await act(async () => control().click());
     expect(control().checked).toBe(true);
     await act(async () => control().click());
