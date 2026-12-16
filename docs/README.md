@@ -23,6 +23,7 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `screens.md` | Here |
 | `five-states-audit.md` | Five-state coverage by screen and platform (#152) |
 | `roadmap.md` | Here |
+| [`launch.md`](launch.md) | Preparing beta, store submission or launch |
 | `environments.md` | Here. Test environment setup and secret names |
 | `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |
 
