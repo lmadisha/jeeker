@@ -35,6 +35,11 @@ function jobFixture() {
   const users = new PostgresUserRepository(db);
   const repo = new PostgresJobRepository(db);
   const phone = () => `test:${randomUUID()}`;
+  const verifyWorkerAddress = (worker: string) => db.asUser(worker, async (tx) => {
+    const address = `${worker}@example.net`;
+    await tx.query('update users set email = $1 where id = $2', [address, worker]);
+    await tx.query('select public.confirm_own_email($1)', [address]);
+  });
   const newClient = async () => {
     const { id } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(id, ['client']);
@@ -72,7 +77,7 @@ function jobFixture() {
     });
   }
 
-  return { client, db, users, repo, phone, newClient, categories, rawInsert, apply };
+  return { client, db, users, repo, phone, newClient, categories, rawInsert, apply, verifyWorkerAddress };
 }
 
 const jobTest = test.extend<{ fixture: ReturnType<typeof jobFixture> }>({
@@ -226,12 +231,13 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(title.rows[0]).toEqual({ title: 'Set out tables' });
   });
 
-  jobTest('FR-10 joins the applicant card for the job owner using the offering the worker applied with', async ({ fixture: { newClient, users, phone, categories, repo, db, apply } }) => {
+  jobTest('FR-10 joins the applicant card for the job owner using the offering the worker applied with', async ({ fixture: { newClient, users, phone, categories, repo, db, apply, verifyWorkerAddress } }) => {
     const owner = await newClient();
     const other = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(worker, ['worker']);
     await users.updateDetails(worker, { firstName: 'Sam', surname: 'Test', dateOfBirth: '2000-01-01' });
+    await verifyWorkerAddress(worker);
     const photoPath = `profile-photos/${worker}/example.jpg`;
     expect(await users.updatePhotoPath(worker, photoPath)).toBe(true);
     const { plain } = await categories(owner);
@@ -310,7 +316,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
   });
 
   jobTest('refuses applications without an offering or when the job is paused, past or closed', async ({
-    fixture: { newClient, users, phone, categories, repo, db },
+    fixture: { newClient, users, phone, categories, repo, db, verifyWorkerAddress },
   }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
@@ -319,6 +325,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     const open = await repo.create(owner, job(plain.id));
     const point = { ...open.location, now: Date.now() };
     expect(await repo.findOpen(worker, open.id, point)).toMatchObject({ applied: false, my_offering: null });
+    await verifyWorkerAddress(worker);
     expect(await repo.apply(worker, open.id, null)).toBe('offering_missing');
 
     await db.asUser(worker, (tx) => tx.query(
@@ -440,7 +447,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
       }
     }
   });
-  jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { newClient, users, phone, repo, db } }) => {
+  jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { newClient, users, phone, repo, db, verifyWorkerAddress } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(worker, ['worker']);
@@ -462,6 +469,7 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
       title: 'Set out tables', category_name: plain.name, jobs_completed: 3, rating_avg: 4.75,
     });
     expect(await count()).toBe(0);
+    await verifyWorkerAddress(worker);
     expect(await repo.apply(worker, saved.id, null)).toMatchObject({ status: 'pending' });
     expect(await repo.draftFacts(worker, saved.id)).toBe('already_applied');
     expect(await count()).toBe(1);

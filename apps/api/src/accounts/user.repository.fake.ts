@@ -19,6 +19,38 @@ export class InMemoryUserRepository implements UserRepository {
     return this.users.find((user) => user.id === id) ?? null;
   }
 
+  async readEmail(id: string) {
+    const user = await this.findById(id);
+    return { email: user?.email ?? null, emailVerified: user?.emailVerified ?? false };
+  }
+
+  async saveEmail(id: string, email: string, send: () => Promise<void>) {
+    const user = this.users.find((account) => account.id === id);
+    if (!user) return false;
+    const previous = { email: user.email, emailVerified: user.emailVerified };
+    if (user.email !== email) {
+      user.email = email;
+      user.emailVerified = false;
+    }
+    try {
+      await send();
+    } catch (error) {
+      Object.assign(user, previous);
+      throw error;
+    }
+    return true;
+  }
+
+  async confirmEmail(id: string, email: string) {
+    const user = this.users.find((account) => account.id === id && account.email === email);
+    if (!user || user.suspended) return 'stale' as const;
+    if (this.users.some((account) => account.id !== id && account.email === email && account.emailVerified)) {
+      return 'taken' as const;
+    }
+    user.emailVerified = true;
+    return 'verified' as const;
+  }
+
   async updateTypes(id: string, types: UserType[]) {
     const user = this.users.find((user) => user.id === id) ?? null;
     if (user) user.types = [...types];
@@ -68,7 +100,7 @@ export class InMemoryUserRepository implements UserRepository {
   async findOrCreateByPhone(phone: string) {
     let user = this.userByPhone(phone);
     if (!user) {
-      user = { id: randomUUID(), types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
+      user = { id: randomUUID(), emailVerified: false, types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
       this.usersByPhone.set(phone, user);
       this.users.push(user);
     }

@@ -23,7 +23,7 @@ const TOTAL = 115000;
 
 const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id, types: ['client'], idVerified: true, hasPayoutAccount: false, adminLevel: null,
-  suspended: false, detailsComplete: true, ...over,
+  suspended: false, detailsComplete: true, emailVerified: true, ...over,
 });
 
 const application = {
@@ -50,7 +50,11 @@ interface Body {
 /** A funded booking starting 2030-01-01 08:00, with the clock `hoursBefore` hours ahead of the start. */
 async function setup({ hoursBefore = 400, fundedAt = FUNDED_AT } = {}) {
   let now = Date.parse(STARTS_AT) - hoursBefore * 3_600_000;
-  const bookings = new InMemoryBookingRepository([application]);
+  const users = new InMemoryUserRepository([
+    user('c1'), user('c2'), user('w1', { types: ['worker'] }), user('w2', { types: ['worker'] }),
+    user('c3', { idVerified: false }),
+  ]);
+  const bookings = new InMemoryBookingRepository([application], users);
   const hired = await bookings.hire('c1', APPLICATION);
   if (typeof hired === 'string') throw new Error(hired);
   const stored = bookings.bookings.get(hired.id)!.booking;
@@ -63,10 +67,7 @@ async function setup({ hoursBefore = 400, fundedAt = FUNDED_AT } = {}) {
   const refunds = { dispatch: vi.fn(async () => {}), start: vi.fn() };
   const payouts = { dispatch: vi.fn(async () => {}), start: vi.fn() };
   const server = createApiServer({
-    users: new InMemoryUserRepository([
-      user('c1'), user('c2'), user('w1', { types: ['worker'] }), user('w2', { types: ['worker'] }),
-      user('c3', { idVerified: false }),
-    ]),
+    users,
     auth: new FakeAuthAdapter({ client: 'c1', other: 'c2', worker: 'w1', stranger: 'w2', unverified: 'c3' }),
     bookings, cancellations, notifications,
     refunds: refunds as unknown as RefundDispatcher,

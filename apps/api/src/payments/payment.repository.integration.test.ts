@@ -54,8 +54,8 @@ describe.skipIf(!url || !appUrl || !systemUrl)('payments and receipts (jeeker_ap
     await owner.connect();
     for (const [id, first, isWorker] of [[clientId, 'Cleo', false], [otherClientId, 'Olga', false], [workerId, 'Wade', true]] as const) {
       await owner.query(
-        `insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
-         values ($1, $2, $3, 'Private', '1990-01-01', true, $4, true)`,
+        `insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified, email, email_verified_at)
+         values ($1, $2, $3, 'Private', '1990-01-01', true, $4, true, $1::uuid::text || '@example.net', now())`,
         [id, `test:${id}`, first, isWorker],
       );
     }

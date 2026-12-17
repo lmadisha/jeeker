@@ -22,11 +22,15 @@ afterEach(() => {
   for (const server of open.splice(0)) server.close();
 });
 
-async function setup() {
-  const users = new InMemoryUserRepository(['client', 'worker', 'stranger', 'suspended'].map((id) => ({
+function fixtureUsers() {
+  return new InMemoryUserRepository(['client', 'worker', 'stranger', 'suspended'].map((id) => ({
     id, firstName: id, types: [id === 'worker' ? 'worker' : 'client'], idVerified: true,
-    suspended: id === 'suspended', detailsComplete: true, hasPayoutAccount: false, adminLevel: null,
+    suspended: id === 'suspended', detailsComplete: true, hasPayoutAccount: false, adminLevel: null, emailVerified: true,
   })));
+}
+
+async function setup() {
+  const users = fixtureUsers();
   const push = new FakePushAdapter();
   const devices = new InMemoryDeviceRepository();
   await devices.register('client', { token: 'ExponentPushToken[client]', platform: 'android' });
@@ -84,7 +88,7 @@ test('hiring tells the worker with the booking path', async () => {
     applicationId: 'app1', jobId: 'job1', clientId: 'client', workerId: 'worker', jobStatus: 'open',
     applicationStatus: 'pending', priceCents: 1000, currency: 'ZAR', startsAt: '2030-01-01T12:00:00Z',
     job: { title: 'Paint a fence', starts_at: '2030-01-01T12:00:00.000Z', area: null, address: null },
-  }], notifications);
+  }], fixtureUsers(), notifications);
   const booking = await bookings.hire('client', 'app1');
   if (typeof booking === 'string') throw new Error(booking);
   expect((await notifications.list('worker', null)).notifications).toMatchObject([

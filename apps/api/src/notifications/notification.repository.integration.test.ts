@@ -25,7 +25,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
   try {
     const [client, worker, stranger, category, offering, job] = Array.from({ length: 6 }, () => randomUUID()) as [string, string, string, string, string, string];
     for (const [id, column] of [[client, 'is_client'], [worker, 'is_worker'], [stranger, 'is_client']] as const) {
-      await admin.query(`insert into users (id, phone, ${column}) values ($1, $2, true)`, [id, `test:${id}`]);
+      await admin.query(`insert into users (id, phone, ${column}, email, email_verified_at) values ($1, $2, true, $3, now())`, [id, `test:${id}`, `${id}@example.net`]);
     }
     await admin.query('insert into categories (id, name) values ($1, $2)', [category, `Notice test ${category}`]);
     await admin.query(
@@ -137,7 +137,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('a notice that cannot be saved neve
   try {
     const [client, worker, category, offering, job] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string];
     for (const [id, column] of [[client, 'is_client'], [worker, 'is_worker']] as const) {
-      await admin.query(`insert into users (id, phone, ${column}) values ($1, $2, true)`, [id, `test:${id}`]);
+      await admin.query(`insert into users (id, phone, ${column}, email, email_verified_at) values ($1, $2, true, $3, now())`, [id, `test:${id}`, `${id}@example.net`]);
     }
     await admin.query('insert into categories (id, name) values ($1, $2)', [category, `Notice fail ${category}`]);
     await admin.query(

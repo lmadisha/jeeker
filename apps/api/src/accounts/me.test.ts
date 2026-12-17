@@ -79,7 +79,7 @@ test('returns types, level, admin level and permissions', async () => {
 
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'first_name', 'id', 'level', 'permissions', 'photo_url', 'settings', 'suspended', 'types']);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'email', 'email_verified', 'first_name', 'id', 'level', 'permissions', 'photo_url', 'settings', 'suspended', 'types']);
 });
 
 test.each([

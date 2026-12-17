@@ -61,7 +61,7 @@ const jobInput = {
   price_cents: 25000, currency: 'ZAR', workers_needed: 2,
 } as const;
 const actorOptions = {
-  visitor: {}, suspended: { types: ['client'], suspended: true },
+  visitor: { emailVerified: false }, suspended: { types: ['client'], suspended: true },
   client: { types: ['client'] }, otherClient: { types: ['client'] },
   clientL1: { types: ['client'], idVerified: false },
   worker: { types: ['worker'] }, otherWorker: { types: ['worker'] },
@@ -77,6 +77,7 @@ const actorIds = Object.fromEntries(Object.keys(actorOptions).map((actor) => [ac
 function accounts() {
   const users = new InMemoryUserRepository(Object.entries(actorOptions).map(([actor, options]) => ({
     id: actorIds[actor as Actor], types: [], idVerified: true, hasPayoutAccount: false,
+    emailVerified: true,
     adminLevel: null, suspended: false, detailsComplete: true, firstName: actor, ...options,
   })));
   return { users, auth: new FakeAuthAdapter({ ...actorIds }, { pin }) };
@@ -111,7 +112,7 @@ async function fixture(bookingStatus?: BookingStatus) {
     applicationId: application.id, jobId: posted.id, clientId: client, workerId: worker, jobStatus: 'open',
     applicationStatus: 'pending', priceCents: 25000, currency: 'ZAR', startsAt: start,
   } as const;
-  const bookings = new InMemoryBookingRepository([bookingApplication]);
+  const bookings = new InMemoryBookingRepository([bookingApplication], users);
   let bookingId = posted.id;
   if (bookingStatus) {
     const hired = await bookings.hire(client, application.id);
@@ -282,6 +283,16 @@ const accountsAndDevices: EndpointCase[] = [
       await assertJson(await request('GET', '/v1/me', 'otherClient'), {
         id: actorIds.otherClient, settings: { notifications: { message: true } },
       });
+    } },
+  { endpoint: 'POST /v1/me/email', actor: 'visitor', denied: 'support',
+    payload: { email: 'fixture@example.net', user_id: actorIds.otherClient },
+    foreign: 'n/a: saving email targets the session account' },
+  { endpoint: 'POST /v1/me/email/verify', actor: 'visitor', denied: 'support', payload: { pin },
+    scoped: async (request) => {
+      await assertJson(await request('POST', '/v1/me/email', 'visitor', { email: 'fixture@example.net' }), {
+        id: actorIds.visitor, email_verified: false,
+      });
+      await assertJson(await request('GET', '/v1/me', 'otherClient'), { email: null });
     } },
   { endpoint: 'POST /v1/me/delete', actor: 'visitor', denied: 'support', status: 422, payload: { confirm: false },
     scoped: async (request) => {

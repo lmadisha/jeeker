@@ -8,7 +8,7 @@ export function requestState({ error, loading, empty }: {
 }) {
   if (error) {
     if (error.code === 'network_error' || error.status === 0) return 'offline';
-    if (error.status === 403 || ['id_not_verified', 'permission_denied', 'forbidden'].includes(error.code ?? '')) return 'notAllowed';
+    if (error.status === 403 || ['id_not_verified', 'email_unverified', 'permission_denied', 'forbidden'].includes(error.code ?? '')) return 'notAllowed';
     return 'error';
   }
   if (loading) return 'loading';
@@ -17,6 +17,7 @@ export function requestState({ error, loading, empty }: {
 
 /** A permission denial can also mean a wrong role or record, even for a level-2 action. */
 export function accountPrerequisite(error: RequestError) {
+  if (error.code === 'email_unverified') return error.details?.party === 'worker' ? 'workerEmail' : 'email';
   if (error.code === 'id_not_verified') return 'verifyId';
   if (error.code === 'permission_denied' || !error.details?.permission) return undefined;
   if (error.details.level_required === 1) return 'basicDetails';

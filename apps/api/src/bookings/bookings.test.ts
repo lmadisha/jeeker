@@ -24,6 +24,7 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id,
   types: ['client'],
   idVerified: true,
+  emailVerified: true,
   hasPayoutAccount: false,
   adminLevel: null,
   suspended: false,
@@ -220,15 +221,47 @@ function setup(
   changes: Partial<ConstructorParameters<typeof InMemoryBookingRepository>[0][number]> = {},
   allowedOrigin?: string,
   appReturnUrl?: string,
+  users = accounts.users,
 ) {
   const bookings = new InMemoryBookingRepository([
     { ...application, ...changes },
     { ...application, applicationId: SECOND, workerId: 'w2' },
-  ]);
+  ], users);
   const paymentProvider = new FakePaymentProvider('test-only-secret');
   const checkout = vi.spyOn(paymentProvider, 'createCheckout');
-  return { bookings, checkout, ...start({ bookings, paymentProvider, allowedOrigin, appReturnUrl }) };
+  return { bookings, checkout, ...start({ bookings, paymentProvider, allowedOrigin, appReturnUrl, users }) };
 }
+
+test.each(['client', 'worker'] as const)('hire requires a verified address for the %s', async (party) => {
+  const users = new InMemoryUserRepository([
+    user('c1', { emailVerified: party !== 'client' }),
+    user('w1', { types: ['worker'], emailVerified: party !== 'worker' }),
+  ]);
+  const { hire, checkout, bookings } = setup({}, undefined, undefined, users);
+  const result = await hire();
+  expect(result.status).toBe(403);
+  expect(result.body.error).toMatchObject({
+    code: 'email_unverified',
+    ...(party === 'worker' && { details: { party: 'worker' } }),
+  });
+  expect(bookings.bookings.size).toBe(0);
+  expect(checkout).not.toHaveBeenCalled();
+});
+
+test('a hire replay refuses a worker who changed their address', async () => {
+  const users = new InMemoryUserRepository([
+    user('c1', { emailVerified: true }),
+    user('w1', { types: ['worker'], emailVerified: true }),
+  ]);
+  const { hire, checkout, bookings } = setup({}, undefined, undefined, users);
+  expect((await hire()).status).toBe(201);
+  expect(await users.saveEmail('w1', 'changed@example.net', async () => {})).toBe(true);
+  const response = await hire();
+  expect(response.status).toBe(403);
+  expect(response.body.error).toMatchObject({ code: 'email_unverified', details: { party: 'worker' } });
+  expect(bookings.bookings.size).toBe(1);
+  expect(checkout).toHaveBeenCalledOnce();
+});
 
 test('requires an Idempotency-Key before creating a booking', async () => {
   const { hire, bookings, checkout } = setup();
@@ -397,7 +430,7 @@ test('the same hire key replays a checkout failure without repeating the charge 
 });
 
 test('without a payment provider hire is refused before any booking is written', async () => {
-  const bookings = new InMemoryBookingRepository([application]);
+  const bookings = new InMemoryBookingRepository([application], accounts.users);
   const { hire } = start({ bookings });
   const result = await hire();
   expect(result.status).toBe(503);
@@ -514,7 +547,7 @@ test.each(['client', 'worker'])(
 test.each(['awaiting_payment', 'cancelled'] as const)(
   'the fake repository hides the address for %s bookings',
   async (status) => {
-    const bookings = new InMemoryBookingRepository([application]);
+    const bookings = new InMemoryBookingRepository([application], accounts.users);
     const hired = await bookings.hire(application.clientId, application.applicationId);
     if (typeof hired === 'string') throw new Error(hired);
     const row = bookings.bookings.get(hired.id)!;
@@ -679,7 +712,7 @@ test('lists the caller’s bookings by job start with roles and no addresses', a
       startsAt: laterStart,
       job: laterJob,
     },
-  ]);
+  ], accounts.users);
   const { hire, listBookings } = start({
     bookings,
     paymentProvider: new FakePaymentProvider('test-only-secret'),
@@ -788,7 +821,7 @@ test('checkout requires a key before reading the booking', async () => {
 });
 
 test('checkout is unavailable without a provider', async () => {
-  const { resume } = start({ bookings: new InMemoryBookingRepository([application]) });
+  const { resume } = start({ bookings: new InMemoryBookingRepository([application], accounts.users) });
   const response = await resume(UNKNOWN);
   expect(response.status).toBe(503);
   expect(response.body.error.code).toBe('bookings_unavailable');
@@ -881,7 +914,7 @@ async function completionSetup({
 } = {}) {
   const bookings = new InMemoryBookingRepository([
     { ...application, clientId, workerId, startsAt, job: { ...application.job, starts_at: startsAt } },
-  ]);
+  ], accounts.users);
   const hired = await bookings.hire(clientId, FIRST);
   if (typeof hired === 'string') throw new Error(hired);
   bookings.bookings.get(hired.id)!.booking.status = status;
@@ -1248,7 +1281,7 @@ test('FR-17 quotes the authenticated party without touching payment or booking s
   let now = Date.parse('2029-12-31T12:00:00Z');
   const bookings = new InMemoryBookingRepository([{
     ...application, job: { ...application.job, starts_at: '2030-01-02T08:00:00Z' },
-  }]);
+  }], accounts.users);
   const hired = await bookings.hire('c1', FIRST);
   if (typeof hired === 'string') throw new Error(hired);
   const stored = bookings.bookings.get(hired.id)!.booking;
@@ -1296,7 +1329,7 @@ test('FR-17 quotes the authenticated party without touching payment or booking s
 });
 
 test('FR-17 requires bookings.cancel before quoting an assigned party', async () => {
-  const bookings = new InMemoryBookingRepository([{ ...application, clientId: 'c3' }]);
+  const bookings = new InMemoryBookingRepository([{ ...application, clientId: 'c3' }], accounts.users);
   const hired = await bookings.hire('c3', FIRST);
   if (typeof hired === 'string') throw new Error(hired);
   const result = await start({ bookings }).cancellationQuote(hired.id, 'unverified');

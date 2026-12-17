@@ -20,6 +20,7 @@ test('block status is private and either direction prevents apply, chat, shortli
   const suspended = randomUUID();
   const users = new InMemoryUserRepository([client, worker, stranger, suspended].map((id) => ({
     id, types: id === worker ? ['worker'] : ['client'], idVerified: true,
+    emailVerified: true,
     suspended: id === suspended, detailsComplete: true, hasPayoutAccount: true, adminLevel: null,
   })));
   const blocks = new InMemoryBlockRepository(users);
@@ -40,7 +41,7 @@ test('block status is private and either direction prevents apply, chat, shortli
   const bookings = new InMemoryBookingRepository([{
     applicationId: application.id, jobId: existingJob.id, clientId: client, workerId: worker,
     startsAt: input.starts_at, jobStatus: 'open', applicationStatus: 'pending', priceCents: 1000, currency: 'ZAR',
-  }], undefined, blocks);
+  }], users, undefined, blocks);
   const server = createApiServer({
     users, blocks, jobs, chats, bookings, paymentProvider: new FakePaymentProvider(randomUUID()),
     auth: new FakeAuthAdapter({ client, worker, stranger, suspended }),

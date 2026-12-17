@@ -28,6 +28,8 @@ export interface AccountResponse {
 
 /** Body of GET /v1/me. */
 export interface MeResponse extends AccountResponse {
+  email: string | null;
+  email_verified: boolean;
   photo_url: string | null;
   policy_urls?: Partial<Record<'terms' | 'privacy' | 'cancellation', string>>;
 }

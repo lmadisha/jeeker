@@ -1,7 +1,7 @@
 import type { SettingsPatch, UserType } from '@jeeker/shared';
 
 import { DbError, type Db, type Tx } from '../db';
-import type { ErasureResult, ErasureTask, UserAccount, UserDetails, UserRepository } from './user.repository';
+import type { ConfirmEmailResult, ErasureResult, ErasureTask, UserAccount, UserDetails, UserRepository } from './user.repository';
 
 interface Row {
   id: string;
@@ -76,6 +76,33 @@ async function saveSettings(tx: Tx, id: string, patch: SettingsPatch) {
 /** Identity is the phone number until the sign-in provider and identities table land (#61, #165). */
 export class PostgresUserRepository implements UserRepository {
   constructor(private readonly db: Db) {}
+
+  readEmail(id: string) {
+    return this.db.asUser(id, async (tx) => {
+      const { rows: [row] } = await tx.query<{ email: string | null; email_verified: boolean }>(
+        'select * from public.current_user_email()',
+      );
+      return { email: row?.email ?? null, emailVerified: row?.email_verified ?? false };
+    }).catch(erased({ email: null, emailVerified: false }));
+  }
+
+  saveEmail(id: string, email: string, send: () => Promise<void>) {
+    return this.db.asUser(id, async (tx) => {
+      const { rowCount } = await tx.query('update public.users set email = $2 where id = $1', [id, email]);
+      if (!rowCount) return false;
+      await send();
+      return true;
+    }).catch(erased(false));
+  }
+
+  confirmEmail(id: string, email: string) {
+    return this.db.asUser(id, async (tx) => {
+      const { rows: [row] } = await tx.query<{ confirmed: ConfirmEmailResult }>(
+        'select public.confirm_own_email($1) as confirmed', [email],
+      );
+      return row?.confirmed ?? 'stale';
+    }).catch(erased<ConfirmEmailResult>('stale'));
+  }
 
   findById(id: string) {
     return this.db.asUser(id, (tx) => one(tx, `${ownSelect} where u.id = $1`, [id])).catch(erased(null));

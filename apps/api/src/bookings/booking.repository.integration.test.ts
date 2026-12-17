@@ -77,9 +77,9 @@ describe.skipIf(!url || !appUrl)(
       await owner.query('begin');
       try {
         await owner.query(
-          `insert into users (id, phone, first_name, surname, date_of_birth, is_client, id_verified)
-           values ($1, $2, 'Cleo', 'Private', '1990-01-01', true, true)`,
-          [clientId, `test:${clientId}`],
+          `insert into users (id, phone, first_name, surname, date_of_birth, is_client, id_verified, email, email_verified_at)
+           values ($1, $2, 'Cleo', 'Private', '1990-01-01', true, true, $3, now())`,
+          [clientId, `test:${clientId}`, `${clientId}@example.net`],
         );
         await owner.query('insert into categories (id, name) values ($1, $2)', [
           categoryId,
@@ -95,9 +95,9 @@ describe.skipIf(!url || !appUrl)(
         );
         for (const { workerId, offeringId, applicationId } of applicants) {
           await owner.query(
-            `insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
-             values ($1, $2, 'Wade', 'Private', '1990-01-01', true, true, true)`,
-            [workerId, `test:${workerId}`],
+            `insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified, email, email_verified_at)
+             values ($1, $2, 'Wade', 'Private', '1990-01-01', true, true, true, $3, now())`,
+            [workerId, `test:${workerId}`, `${workerId}@example.net`],
           );
           await owner.query(
             `insert into offerings (id, worker_id, category_id, base_location)

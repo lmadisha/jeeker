@@ -6,6 +6,8 @@ import type { AdminLevel, SettingsPatch, UserType } from '@jeeker/shared';
  */
 export interface UserAccount {
   id: string;
+  email?: string | null;
+  emailVerified?: boolean;
   firstName?: string | null;
   photoPath?: string | null;
   settings?: SettingsPatch;
@@ -35,7 +37,12 @@ export type ErasureResult = { state: 'pending'; task: ErasureTask } |
  * app.user_id or app.system. Callers pass only the authenticated user's own id: the system-context
  * writes below trust it. Errors never carry a phone, name or date of birth.
  */
+export type ConfirmEmailResult = 'verified' | 'taken' | 'stale';
+
 export interface UserRepository {
+  readEmail(id: string): Promise<{ email: string | null; emailVerified: boolean }>;
+  saveEmail(id: string, email: string, send: () => Promise<void>): Promise<boolean>;
+  confirmEmail(id: string, email: string): Promise<ConfirmEmailResult>;
   findById(id: string): Promise<UserAccount | null>;
   /** Replaces the user's types and returns the updated account, or null when there is none. */
   updateTypes(id: string, types: UserType[]): Promise<UserAccount | null>;

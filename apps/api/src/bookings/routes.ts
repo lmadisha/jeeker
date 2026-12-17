@@ -1,3 +1,4 @@
+import { sendEmailRefusal } from '../accounts/email-gate';
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -402,8 +403,12 @@ export function createBookingRoutes({
           return sendError(response, 409, result, 'This application can no longer be hired.');
         if (result === 'payment_provider_unavailable')
           return sendError(response, 502, result, 'Checkout is temporarily unavailable.');
-        if (replayed && typeof (await bookings.payableBooking(me.id, result.booking.id)) === 'string')
-          return sendError(response, 409, 'payment_window_closed', 'The payment window has ended.');
+        if (result === 'email_unverified' || result === 'worker_email_unverified') return sendEmailRefusal(response, result);
+        if (replayed) {
+          const current = await bookings.payableBooking(me.id, result.booking.id, true);
+          if (current === 'email_unverified' || current === 'worker_email_unverified') return sendEmailRefusal(response, current);
+          if (typeof current === 'string') return sendError(response, 409, 'payment_window_closed', 'The payment window has ended.');
+        }
         sendJson(response, 201, result);
       },
       { requireKey: true },
@@ -422,6 +427,7 @@ export function createBookingRoutes({
 
     // Check the current state before replaying a previously issued provider link.
     const booking = await bookings.payableBooking(me.id, id);
+    if (booking === 'email_unverified' || booking === 'worker_email_unverified') return sendEmailRefusal(response, booking);
     if (booking === 'not_found') return missingBooking(response);
     if (booking === 'forbidden')
       return sendError(response, 403, booking, 'Only the client can pay for this booking.');

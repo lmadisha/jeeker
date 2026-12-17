@@ -43,6 +43,13 @@ test.skipIf(!appUrl || !fixtureUrl)('only the blocker can see or remove their ro
         return work(conn);
       },
     };
+    for (const id of [first, second]) {
+      await db.asUser(id, async (tx) => {
+        const address = `${id}@example.net`;
+        await tx.query('update users set email = $1 where id = $2', [address, id]);
+        await tx.query('select public.confirm_own_email($1)', [address]);
+      });
+    }
     const repo = new PostgresBlockRepository(db);
     const blockedBetween = (actor: string, peer: string) =>
       db.asUser(actor, (tx) => isBlockedBetween(tx, actor, peer));

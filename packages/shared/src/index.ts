@@ -158,6 +158,7 @@ export * from './permissions';
 export * from './jobs';
 export * from './calendar';
 export * from './phone';
+export * from './email';
 export * from './ledger';
 export * from './earnings';
 export * from './bookings';

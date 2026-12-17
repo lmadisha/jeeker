@@ -9,6 +9,7 @@ import {
   isRequiredNotice,
   MAX_NAME_LENGTH,
   MIN_AGE_YEARS,
+  normaliseEmail,
   NOTIFICATION_KINDS,
   parseIsoDate,
   PIN_LENGTH,
@@ -162,16 +163,89 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
     });
   }
   response.setHeader('Cache-Control', 'no-store');
+  sendJson(response, 200, await fullMeBody(user, deps));
+}
+
+async function fullMeBody(user: UserAccount, deps: MeDeps): Promise<MeResponse> {
   // /v1/me is the app's first call: a storage fault must cost the photo, not the sign-in.
   const photoUrl = user.photoPath && deps.storage
     ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS).catch(() => null)
     : null;
-  const body: MeResponse = { ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl };
+  const { email, emailVerified } = await deps.service.readEmail(user.id);
+  const body: MeResponse = {
+    ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl, email, email_verified: emailVerified,
+  };
   if (can(user, 'account.manage', { ownerId: user.id })) {
     body.settings = settingsBody(await deps.service.readSettings(user.id));
     if (deps.policyUrls && Object.keys(deps.policyUrls).length) body.policy_urls = deps.policyUrls;
   }
-  sendJson(response, 200, body);
+  return body;
+}
+
+type EmailResult = MeResponse | 'email_taken' | 'invalid_pin' | false | { retryAfterSeconds: number };
+
+export function createEmailRoutes(deps: MeDeps) {
+  const replaySecret = randomBytes(32);
+  const mutate = createMutationReplay<EmailResult>(
+    (result) => typeof result === 'object' && !('retryAfterSeconds' in result),
+  );
+  const pending = new Map<string, Promise<EmailResult>>();
+
+  // Different keys may be submitted concurrently. Count attempts and change addresses in actor order.
+  async function inOrder(id: string, work: () => Promise<EmailResult>) {
+    const earlier = pending.get(id);
+    const next = earlier ? earlier.catch(() => {}).then(work) : work();
+    pending.set(id, next);
+    try {
+      return await next;
+    } finally {
+      if (pending.get(id) === next) pending.delete(id);
+    }
+  }
+  return async (request: IncomingMessage, response: ServerResponse, verify: boolean) => {
+    if (request.method !== 'POST') {
+      response.setHeader('Allow', 'POST');
+      return sendError(response, 405, 'method_not_allowed', 'Use POST for this request.');
+    }
+    const user = await signedIn(request, response, deps);
+    if (!user) return;
+    if (!can(user, 'account.manage', { ownerId: user.id })) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', {
+        permission: 'account.manage', level_required: 1,
+      });
+    }
+    if (!deps.service.signInAvailable) {
+      return sendError(response, 503, 'sign_in_unavailable', 'Sign-in is unavailable.');
+    }
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    const input = await readJson(request);
+    const field = verify ? 'pin' : 'email';
+    const value = object(input) ? input[field] : null;
+    const email = verify ? null : normaliseEmail(value);
+    const pin = verify && typeof value === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(value) ? value : null;
+    if (!email && !verify) return invalid(response, field);
+    if (!pin && verify) return sendError(response, 401, 'invalid_pin', 'That PIN is not right.');
+
+    response.setHeader('Cache-Control', 'no-store');
+    return mutate(request, response, user.id, `me.email.${field}`, () => ({
+      run: () => inOrder(user.id, async () => {
+        const result = email
+          ? await deps.service.saveEmail(user.id, email)
+          : await deps.service.verifyEmail(user.id, pin!);
+        return result === true ? fullMeBody(user, deps) : result;
+      }),
+    }), (result) => {
+      if (result === 'email_taken') return sendError(response, 409, result, 'That address is already in use.');
+      if (result === 'invalid_pin') return sendError(response, 401, result, 'That PIN is not right.');
+      if (!result) return sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
+      if ('retryAfterSeconds' in result) {
+        return sendRateLimited(response, result.retryAfterSeconds,
+          verify ? 'Too many wrong PINs. Ask for a new PIN.' : 'Wait before asking for another PIN.',
+          verify ? 'new_pin_required' : undefined);
+      }
+      sendJson(response, 200, result);
+    }, { body: email ?? createHmac('sha256', replaySecret).update(pin!).digest('hex') });
+  };
 }
 
 export async function handlePostRoles(request: IncomingMessage, response: ServerResponse, deps: MeDeps) {
