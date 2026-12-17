@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #306 adds email collection and code verification on web and mobile in `EmailForm.tsx` and Settings. `add_user_email` adds private account email storage. The API requires verified email for applications, hiring and checkout.
+
 - #160 adds account deletion in Settings. `apps/api/src/accounts/erasure.ts` revokes account sessions, retries verified private-file cleanup and guards against active bookings. `20261214111629_erase_accounts.sql` scrubs personal content and preserves the ledger and immutable audit history.
 
 - #159 adds Settings (S-16) in `apps/mobile/app/settings.tsx` and `apps/web/src/Settings.tsx`. The account API saves supported language and notice preferences, and the shared notification insert respects optional choices for push and the in-app list. Payment and cancellation switches stay on. See `20261213224338_create_user_settings.sql`.

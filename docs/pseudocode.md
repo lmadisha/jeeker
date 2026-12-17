@@ -41,6 +41,7 @@ function applyToJob(workerId, jobId, note):
     require not applications.exists(jobId, workerId)  // withdrawn still counts
     offering = offerings.getActive(workerId, job.categoryId)
     require offering exists
+    require verified email for workerId  // in the application transaction
 
     return applications.create({ jobId, workerId, offeringId: offering.id, note, status: PENDING })
 ```
@@ -62,6 +63,7 @@ function hireWorker(client, applicationId):
         require no block between client.id and application.workerId  // 409 blocked
         require job.status == OPEN
         require application.status == PENDING
+        require verified email for client.id and application.workerId
 
         fee = feeCents(job.priceCents)
         insert booking with job, application, parties, price, fee, currency and original start
@@ -83,7 +85,7 @@ stays pending until verified funding. After the sweep cancels the expired bookin
 the client can hire the same pending application with a fresh key. The cancelled
 booking remains in history. See the [hire contract](api.md#hiring-payment-and-completion).
 
-S-11 opens the existing checkout for a verified client who owns an
+S-11 opens the existing checkout for a client with a verified ID and email who owns an
 awaiting-payment booking before its deadline. Hire and resume call the same checkout helper with
 the booking’s stored total, currency and deadline, the return URL for the caller's `return_to` (app or web) and `checkout:<booking id>`
 key. Only the webhook changes funding state or writes a hold to the ledger.
