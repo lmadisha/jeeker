@@ -336,7 +336,8 @@ function BookingDetail({ booking, token, queue, waiting, onChange }: {
       {role === 'client' && status === 'awaiting_payment' && !paymentClosed && (
         <>
           {paymentDeadline && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
-          {checkoutError && <ErrorText>{bookingCheckoutErrorText(checkoutError)}</ErrorText>}
+          {checkoutError === 'email_unverified' ? <RequestState error={checkoutError} />
+            : checkoutError && <ErrorText>{bookingCheckoutErrorText(checkoutError)}</ErrorText>}
           <Button action="write"
             label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
             disabled={sending}

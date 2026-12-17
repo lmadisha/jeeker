@@ -29,13 +29,13 @@ export default function SignedIn({ token }: { token: string }) {
         // A suspended account still gets GET /v1/me, so the app can say why everything else is refused.
         setSuspended(me.suspended);
         if (me.suspended) return;
+        // Complete each onboarding step before showing the role's actions.
+        if (me.types.length === 0) return router.replace('/choose-role');
+        if (!me.details_complete) return router.replace('/basic-details');
+        if (me.email === null) return router.replace('/email');
         setIsClient(me.types.includes('client'));
         setIsWorker(me.types.includes('worker'));
         setCanVerifyId(me.level === 1 && isPermitted(me, 'account.verify_id'));
-        // No type yet: pick a role first (S-04).
-        if (me.types.length === 0) router.replace('/choose-role');
-        // Then basic details (S-05).
-        else if (!me.details_complete) router.replace('/basic-details');
       },
       (e: unknown) => {
         if (e instanceof ApiError && e.status === 401) signOut();

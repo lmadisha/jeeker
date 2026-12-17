@@ -14,7 +14,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { LoadingState } from './components/ScreenState';
+import { LoadingState, RequestState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -43,6 +43,7 @@ export function ConfirmHire({
   const [key] = useState(newIdempotencyKey);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
+  const [workerEmail, setWorkerEmail] = useState(false);
   const inFlight = useRef(false);
   const { worker, price_cents, currency } = preview;
   const name = worker.first_name ?? en.applicants.fallbackName;
@@ -57,6 +58,7 @@ export function ConfirmHire({
       const { checkout_url } = await onHire(key);
       await onCheckout(checkout_url);
     } catch (failure) {
+      setWorkerEmail(failure instanceof ApiError && failure.details?.party === 'worker');
       setError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
       inFlight.current = false;
@@ -64,7 +66,7 @@ export function ConfirmHire({
     }
   }
 
-  const retry = error && !blocked.includes(error) && error !== 'payment_provider_unavailable';
+  const retry = error && !workerEmail && !blocked.includes(error) && error !== 'payment_provider_unavailable';
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: space[2] }}>
@@ -89,7 +91,9 @@ export function ConfirmHire({
       </dl>
       <Body>{cancellationSummary(t.cancellation)}</Body>
       {sending && <LoadingState label={t.openingCheckout} rows={1} />}
-      {error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
+      {error === 'email_unverified'
+        ? <RequestState error={{ code: error, details: { party: workerEmail ? 'worker' : undefined } }} />
+        : error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
         <Button action="write"
           label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay}

@@ -31,6 +31,7 @@ const applyErrors: Record<string, string> = {
   requirement_missing: errorText('requirement_missing'),
   permission_denied: t.applyNotAllowed,
   id_not_verified: errorText('id_not_verified'),
+  email_unverified: errorText('email_unverified'),
 };
 
 /** Where the drafted note stands. `suggested` lasts until the worker edits the text. */

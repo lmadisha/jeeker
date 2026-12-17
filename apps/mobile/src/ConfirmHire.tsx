@@ -15,7 +15,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { LoadingState } from './components/ScreenState';
+import { LoadingState, RequestState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -43,6 +43,7 @@ function ConfirmHire({
   const [key] = useState(newIdempotencyKey);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
+  const [workerEmail, setWorkerEmail] = useState(false);
   const inFlight = useRef(false);
   const { worker, price_cents, currency } = preview;
   const name = worker.first_name ?? en.applicants.fallbackName;
@@ -58,6 +59,7 @@ function ConfirmHire({
       router.replace({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
       await WebBrowser.openAuthSessionAsync(checkout_url, Linking.createURL(`bookings/${booking.id}/payment`));
     } catch (failure) {
+      setWorkerEmail(failure instanceof ApiError && failure.details?.party === 'worker');
       setError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
       inFlight.current = false;
@@ -65,7 +67,7 @@ function ConfirmHire({
     }
   }
 
-  const retry = error && !blocked.includes(error) && error !== 'payment_provider_unavailable';
+  const retry = error && !workerEmail && !blocked.includes(error) && error !== 'payment_provider_unavailable';
   const amounts = [
     [t.price, price_cents],
     [t.fee.replace('{rate}', String(FEE_RATE_BPS / 100)), fee],
@@ -95,7 +97,9 @@ function ConfirmHire({
       ))}
       <Body>{cancellationSummary(t.cancellation)}</Body>
       {sending && <LoadingState label={t.openingCheckout} rows={1} />}
-      {error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
+      {error === 'email_unverified'
+        ? <RequestState error={{ code: error, details: { party: workerEmail ? 'worker' : undefined } }} />
+        : error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
         <Button action="write"
           label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay}

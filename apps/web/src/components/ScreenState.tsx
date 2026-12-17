@@ -86,9 +86,13 @@ export function RequestState({ error: failure, loading, empty, retry, label, emp
     case 'notAllowed': {
       const account = error && accountPrerequisite(error);
       const action = account === 'verifyId' ? { href: '/verify-id', label: en.notVerified.action }
-        : account === 'basicDetails' ? { href: '/basic-details', label: t.basicDetails } : error?.code === 'account_suspended' ? undefined : prerequisite;
+        : account === 'basicDetails' ? { href: '/basic-details', label: t.basicDetails }
+        : account === 'email' ? { href: '/email?from=action', label: en.email.verify }
+        : account === 'workerEmail' || error?.code === 'account_suspended' ? undefined : prerequisite;
       const message = account === 'verifyId' ? en.notVerified.body
         : account === 'basicDetails' ? t.basicDetailsRequired
+          : account === 'email' ? en.errors.email_unverified
+          : account === 'workerEmail' ? en.email.workerUnverified
           : (action && 'message' in action ? action.message : undefined) || error?.message || fallback || t.notAllowed;
       return <NotAllowedState message={message} title={account === 'verifyId' ? en.notVerified.title : undefined} {...action} retry={retry} />;
     }
