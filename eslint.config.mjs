@@ -8,7 +8,7 @@ const clientPackages = ['shared', 'api-client', 'design-tokens', 'i18n'];
 const hexColour = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![\w-])/;
 const allowedImports = {
   'apps/admin': clientPackages,
-  'apps/api': ['shared', 'payments'],
+  'apps/api': ['shared', 'payments', 'design-tokens'],
   'apps/mobile': clientPackages,
   'apps/web': clientPackages,
   'packages/api-client': ['shared'],
@@ -66,7 +66,7 @@ const boundaries = Object.entries(allowedImports).map(([directory, allowed]) => 
                 ? forbidden.filter((workspace) => workspace !== 'packages/i18n')
                 : [...forbidden, 'database'],
             },
-            // The API reads localized push copy from the bundled catalog.
+            // The API reads localized copy from the bundled catalog.
             ...(directory === 'apps/api' ? [{
               target: directory,
               from: 'packages/i18n',
@@ -87,6 +87,7 @@ export default tseslint.config(
       '**/build/**',
       '**/coverage/**',
       '**/dist/**',
+      'apps/api/api/index.js',
       '**/*-env.d.ts',
     ],
   },

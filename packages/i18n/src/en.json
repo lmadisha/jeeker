@@ -71,6 +71,113 @@
     "openSettings": "Open device settings",
     "waitingForCompletion": "The worker needs to mark the job done before you can confirm."
   },
+  "emails": {
+    "email_code": {
+      "subject": "Verify your email address",
+      "preheader": "Use this code to verify your address in Jeeker.",
+      "heading": "Verify your email address",
+      "body": "Enter {code} in Jeeker to verify your email address. If you did not ask for a code, you can ignore this email.",
+      "cta": ""
+    },
+    "info": {
+      "subject": "A message from Jeeker",
+      "preheader": "There is an update from Jeeker.",
+      "heading": "A message from Jeeker",
+      "body": "{message}",
+      "cta": "Open Jeeker"
+    },
+    "account_deleted": {
+      "subject": "Your Jeeker account was deleted",
+      "preheader": "Your account deletion is complete.",
+      "heading": "Account deleted",
+      "body": "Your Jeeker account has been deleted.",
+      "cta": ""
+    },
+    "account_suspended": {
+      "subject": "Your Jeeker account was suspended",
+      "preheader": "Your access to Jeeker has changed.",
+      "heading": "Account suspended",
+      "body": "Your account has been suspended. Open Jeeker for information about your account.",
+      "cta": "Open Jeeker"
+    },
+    "account_restored": {
+      "subject": "Your Jeeker account was restored",
+      "preheader": "You can use your Jeeker account again.",
+      "heading": "Account restored",
+      "body": "Your access to Jeeker has been restored.",
+      "cta": "Open Jeeker"
+    },
+    "hired": {
+      "subject": "You were hired for {jobTitle}",
+      "preheader": "Your booking is ready to view.",
+      "heading": "You were hired",
+      "body": "You were hired for {jobTitle}. Open Jeeker to see the booking details.",
+      "cta": "View in Jeeker"
+    },
+    "booking_cancelled": {
+      "subject": "Booking cancelled for {jobTitle}",
+      "preheader": "Your booking status has changed.",
+      "heading": "Booking cancelled",
+      "body": "The booking for {jobTitle} was cancelled.",
+      "cta": "View in Jeeker"
+    },
+    "job_marked_done": {
+      "subject": "{jobTitle} was marked done",
+      "preheader": "Review the work in Jeeker.",
+      "heading": "Job marked done",
+      "body": "The worker marked {jobTitle} as done. Open Jeeker to review the work.",
+      "cta": "View in Jeeker"
+    },
+    "job_completed": {
+      "subject": "{jobTitle} is complete",
+      "preheader": "The booking is now complete.",
+      "heading": "Job completed",
+      "body": "The booking for {jobTitle} is complete.",
+      "cta": "View in Jeeker"
+    },
+    "payment_received": {
+      "subject": "Payment received for {jobTitle}",
+      "preheader": "Payment was received for your booking.",
+      "heading": "Payment received",
+      "body": "We received {amount} for {jobTitle}.",
+      "cta": "View in Jeeker"
+    },
+    "payout_released": {
+      "subject": "Payout released for {jobTitle}",
+      "preheader": "A payout was released for your booking.",
+      "heading": "Payout released",
+      "body": "A payout of {amount} was released for {jobTitle}.",
+      "cta": "View in Jeeker"
+    },
+    "refund_issued": {
+      "subject": "Refund issued for {jobTitle}",
+      "preheader": "A refund was issued for your booking.",
+      "heading": "Refund issued",
+      "body": "A refund of {amount} was issued for {jobTitle}.",
+      "cta": "View in Jeeker"
+    },
+    "dispute_opened": {
+      "subject": "A dispute was opened for {jobTitle}",
+      "preheader": "There is an update on your booking.",
+      "heading": "Dispute opened",
+      "body": "A dispute was opened for {jobTitle}. Open Jeeker for details.",
+      "cta": "View in Jeeker"
+    },
+    "dispute_decided": {
+      "subject": "A decision was made for {jobTitle}",
+      "preheader": "Your dispute has an outcome.",
+      "heading": "Dispute decided",
+      "body": "The dispute for {jobTitle} was decided. {outcome}",
+      "cta": "View in Jeeker"
+    },
+    "report_outcome": {
+      "subject": "An update on your report",
+      "preheader": "Jeeker has reviewed your report.",
+      "heading": "Report outcome",
+      "body": "{outcome}",
+      "cta": "View in Jeeker"
+    }
+  },
   "appName": "Jeeker",
   "startupLoading": "Loading Jeeker",
   "roleChoiceTitle": "How will you use Jeeker?",
@@ -168,7 +275,7 @@
     "sending": "Sending code",
     "verifying": "Checking code",
     "invalidAddress": "Enter a valid email address.",
-    "newCodeRequired": "Too many wrong codes. Request a new one.",
+    "newCodeRequired": "Too many wrong codes. Wait 10 minutes, then request a new code.",
     "workerUnverified": "The worker needs to verify their email before you can hire them."
   },
   "details": {
@@ -973,6 +1080,7 @@
     "thread_closed": "This conversation is read-only.",
     "validation_failed": "Check the details and try again.",
     "too_many_attempts": "Too many wrong PINs. Send a new PIN and try again.",
+    "email_unavailable": "Email verification is temporarily unavailable. Try again later.",
     "email_taken": "That email address is already in use.",
     "email_unverified": "Verify your email to continue.",
     "rate_limited": "Wait a moment before trying again.",

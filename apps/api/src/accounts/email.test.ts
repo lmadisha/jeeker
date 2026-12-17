@@ -6,6 +6,8 @@ import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakeEmailAdapter } from '../adapters/email.fake';
+import { EmailCodes } from '../email/codes';
 import { createApiServer, type ApiServerOptions } from '../server';
 import { InMemoryUserRepository } from './user.repository.fake';
 import type { UserAccount } from './user.repository';
@@ -66,16 +68,20 @@ async function setup() {
     user('suspended', { suspended: true }),
   ]);
   const auth = new FakeAuthAdapter({ owner: 'owner', other: 'other', admin: 'admin', suspended: 'suspended' }, { pin: validPin });
-  const send = vi.spyOn(auth, 'requestEmailPin');
-  const verify = vi.spyOn(auth, 'verifyEmailPin');
+  const adapter = new FakeEmailAdapter(() => {});
+  const send = vi.spyOn(adapter, 'send');
   let time = Date.parse('2026-12-17T10:00:00Z');
-  const call = await serve({ users, auth, now: () => time });
+  const emailCodes = new EmailCodes(adapter, 'fixture-key-for-email-test-only-123', { fixedCode: validPin, now: () => time });
+  const verify = vi.spyOn(emailCodes, 'check');
+  const call = await serve({ users, auth, emailCodes, now: () => time });
   return {
     call,
     users,
     send,
+    adapter,
     verify,
     resendReady: () => { time += PIN_RESEND_WAIT_SECONDS * 1000; },
+    nextWindow: () => { time += 10 * 60 * 1000; },
     save: (email: unknown, key = 'save') => call(emailPath, 'owner', { email }, key),
     confirm: (pin: string, key = 'confirm') => call(verifyPath, 'owner', { pin }, key),
   };
@@ -139,7 +145,7 @@ test('a code accepted after the saved address changes returns invalid_pin', asyn
 });
 
 test('normalises the address, returns only the signed-in account data, and replays writes', async () => {
-  const { call, confirm, save, send, verify } = await setup();
+  const { adapter, call, confirm, save, send, verify } = await setup();
   const saved = await save(`  ${address.toUpperCase()}  `);
   expect(saved.status).toBe(200);
   expect(saved.body).toMatchObject({ id: 'owner', email: address, email_verified: false });
@@ -157,7 +163,9 @@ test('normalises the address, returns only the signed-in account data, and repla
   expect(wrong.body.error.code).toBe('invalid_pin');
   expect(JSON.stringify(wrong.body)).not.toContain(wrongPin);
 
-  const confirmed = await confirm(validPin);
+  expect(send.mock.calls[0]?.[1]).toBe('email_code');
+  const deliveredPin = adapter.sent[0]!.text.match(/\b\d{6}\b/)![0];
+  const confirmed = await confirm(deliveredPin);
   expect(confirmed.status).toBe(200);
   expect(confirmed.body).toMatchObject({ id: 'owner', email: address, email_verified: true });
   const replay = await confirm(validPin);
@@ -177,7 +185,7 @@ test('normalises the address, returns only the signed-in account data, and repla
 });
 
 test('enforces the resend wait and limits attempts until a new code is sent', async () => {
-  const { confirm, save, resendReady, send, verify } = await setup();
+  const { confirm, save, resendReady, nextWindow, send, verify } = await setup();
   expect((await save(address)).status).toBe(200);
   const resend = await save(address, 'early');
   expect(resend.status).toBe(429);
@@ -192,11 +200,16 @@ test('enforces the resend wait and limits attempts until a new code is sent', as
   expect(locked.body.error.code).toBe('rate_limited');
   expect(verify).toHaveBeenCalledTimes(MAX_PIN_ATTEMPTS);
 
+  // A resend in the same window repeats the code, so it must not reset the count.
   resendReady();
   const retried = await save(address, 'early');
   expect(retried.status).toBe(200);
   expect(retried.headers.get('idempotency-replayed')).toBeNull();
   expect(send).toHaveBeenCalledTimes(2);
+  expect((await confirm(validPin, 'same-window')).status).toBe(429);
+
+  nextWindow();
+  expect((await save(address, 'next-window')).status).toBe(200);
   expect((await confirm(validPin)).status).toBe(200);
 });
 
@@ -220,7 +233,33 @@ test('without a provider a persisted session can read but cannot send or verify 
   for (const [path, body] of [[emailPath, { email: address }], [verifyPath, { pin: validPin }]] as const) {
     const unavailable = await call(path, token, body, 'write');
     expect(unavailable.status).toBe(503);
-    expect(unavailable.body.error.code).toBe('sign_in_unavailable');
+    expect(unavailable.body.error.code).toBe('email_unavailable');
   }
   expect((await call('/v1/me', token)).body).toMatchObject({ email: null, email_verified: false });
+});
+
+test('a persisted session verifies a delivered code on another instance without phone auth', async () => {
+  const users = new InMemoryUserRepository([user('owner')]);
+  const token = 'jk_fixture';
+  await users.createSession('owner', createHash('sha256').update(token).digest('hex'));
+  const adapter = new FakeEmailAdapter(() => {});
+  const secret = 'fixture-key-for-email-test-only-123';
+  const options = { now: () => 1_200_000 };
+  const send = await serve({ users, emailCodes: new EmailCodes(adapter, secret, options) });
+  const verify = await serve({ users, emailCodes: new EmailCodes(adapter, secret, options) });
+  expect((await send(emailPath, token, { email: address }, 'save')).status).toBe(200);
+  const pin = adapter.sent[0]!.text.match(/\b\d{6}\b/)![0];
+  const result = await verify(verifyPath, token, { pin }, 'verify');
+  expect(result.status).toBe(200);
+  expect(result.body).toMatchObject({ email_verified: true });
+});
+
+test('a failed delivery leaves the address unchanged and lets the same write retry', async () => {
+  const { call, save, send } = await setup();
+  send.mockRejectedValueOnce(new Error('fixture transport failure'));
+  const failed = await save(address);
+  expect(failed.status).toBe(503);
+  expect(failed.body.error.code).toBe('email_unavailable');
+  expect((await call('/v1/me', 'owner')).body).toMatchObject({ email: null });
+  expect((await save(address)).status).toBe(200);
 });

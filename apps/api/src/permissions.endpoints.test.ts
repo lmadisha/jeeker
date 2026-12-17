@@ -11,6 +11,8 @@ import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
 import type { UserAccount } from './accounts/user.repository';
 import { FakeAuthAdapter } from './adapters/auth.fake';
+import { FakeEmailAdapter } from './adapters/email.fake';
+import { EmailCodes } from './email/codes';
 import { FakeStorageAdapter } from './adapters/storage.fake';
 import { InMemoryAdminAuditRepository } from './admin-audit/audit.repository.fake';
 import { InMemoryAdminCategoryRepository } from './admin-categories/category.repository.fake';
@@ -80,11 +82,15 @@ function accounts() {
     emailVerified: true,
     adminLevel: null, suspended: false, detailsComplete: true, firstName: actor, ...options,
   })));
-  return { users, auth: new FakeAuthAdapter({ ...actorIds }, { pin }) };
+  return {
+    users,
+    auth: new FakeAuthAdapter({ ...actorIds }, { pin }),
+    emailCodes: new EmailCodes(new FakeEmailAdapter(() => {}), 'fixture-key-for-email-test-only-123', { fixedCode: pin }),
+  };
 }
 
 async function fixture(bookingStatus?: BookingStatus) {
-  const { users, auth } = accounts();
+  const { users, auth, emailCodes } = accounts();
   const storage = new FakeStorageAdapter();
   const ledger = new InMemoryLedgerRepository();
   const paymentProvider = new FakePaymentProvider(randomUUID());
@@ -187,7 +193,7 @@ async function fixture(bookingStatus?: BookingStatus) {
   };
   const adminVerifications = new InMemoryAdminVerificationRepository(documents, users, notifications, certificates);
   const options = {
-    users, auth, storage, jobs, offerings, bookings, certificates, notifications, devices, reports, supportRequests,
+    users, auth, emailCodes, storage, jobs, offerings, bookings, certificates, notifications, devices, reports, supportRequests,
     idDocuments: documents, paymentProvider, tasksSecret, now: () => now,
     systemDb: { transaction: (run) => run(tx) },
     cancellations: new InMemoryCancellationRepository(bookings, ledger),

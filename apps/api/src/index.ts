@@ -1,3 +1,5 @@
+import { createEmailAdapter } from './adapters/email';
+import { createEmailCodes } from './email/codes';
 import { createDb, createSystemDb } from './db';
 import { createNoticePush } from './notifications/notification.repository';
 import { PostgresReconciliationRepository } from './reconciliation/reconciliation.repository.postgres';
@@ -41,6 +43,9 @@ const push = configuredPush() ?? new FakePushAdapter();
 const devices = db && new PostgresDeviceRepository(db);
 const onNotice = devices && createNoticePush(devices, push);
 createApiServer({
+  emailCodes: createEmailCodes(createEmailAdapter(process.env), process.env.EMAIL_CODE_SECRET, {
+    publicUrl: process.env.APP_PUBLIC_URL,
+  }),
   systemDb,
   tasksSecret: process.env.TASKS_SECRET,
   reconciliation: db && systemDb && new PostgresReconciliationRepository(db, systemDb),

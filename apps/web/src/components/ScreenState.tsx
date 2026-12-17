@@ -82,7 +82,8 @@ export function RequestState({ error: failure, loading, empty, retry, label, emp
     case 'loading': return <LoadingState label={label ?? en.startupLoading} />;
     case 'empty': return <EmptyState message={empty!} action={emptyAction} />;
     case 'offline': return <OfflineState retry={retry} />;
-    case 'error': return <ErrorState message={error?.message || fallback || (error?.code ? errorText(error.code) : t.error)} retry={retry} />;
+    case 'error': return <ErrorState message={error?.code === 'email_unavailable' ? en.errors.email_unavailable
+      : error?.message || fallback || (error?.code ? errorText(error.code) : t.error)} retry={retry} />;
     case 'notAllowed': {
       const account = error && accountPrerequisite(error);
       const action = account === 'verifyId' ? { href: '/verify-id', label: en.notVerified.action }

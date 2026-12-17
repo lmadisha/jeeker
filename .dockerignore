@@ -10,6 +10,8 @@
 !packages/shared/src/**
 !packages/payments/package.json
 !packages/payments/src/**
+!packages/design-tokens/package.json
+!packages/design-tokens/src/**
 !packages/i18n/src/en.json
 **/*.test.ts
 **/.env*
