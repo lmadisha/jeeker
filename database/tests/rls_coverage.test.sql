@@ -145,7 +145,10 @@ select bag_eq(
        -- users_access.test.sql
        ('users', 'users_api_insert'),
        ('users', 'users_api_select'),
-       ('users', 'users_api_update')
+       ('users', 'users_api_update'),
+
+       -- users_email_access.test.sql
+       ('users', 'users_system_select')
   $$,
   'the public policy catalog matches the behavioural test inventory'
 );

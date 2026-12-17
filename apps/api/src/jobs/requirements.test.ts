@@ -26,6 +26,7 @@ afterEach(() => servers.splice(0).forEach((server) => server.close()));
 async function fixture(requirements = [requirement, inactive]) {
   const account = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
     id, types: ['client'], adminLevel: null, idVerified: true, hasPayoutAccount: false,
+    emailVerified: true,
     suspended: false, detailsComplete: true, ...over,
   });
   const users = new InMemoryUserRepository([

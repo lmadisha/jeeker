@@ -1,3 +1,4 @@
+import { requireVerifiedEmail, verifyEmailIn } from '../accounts/email-gate';
 import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import { isBlockedBetween } from '../blocks/block.repository.postgres';
@@ -254,6 +255,7 @@ export class PostgresJobRepository implements JobRepository {
         // In the transaction that inserts the application. A pending or rejected certificate does not count.
         const names = await missingRequirements(tx, userId, job.category_id);
         if (names.length) return { kind: 'requirement_missing', names };
+        if (await requireVerifiedEmail(verifyEmailIn(tx), userId)) return 'email_unverified';
         const { rows: [application] } = await tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date }>(
           `insert into public.applications (job_id, worker_id, offering_id, note)
            values ($1, $2, $3, $4)

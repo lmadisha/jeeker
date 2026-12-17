@@ -17,7 +17,7 @@ import { FakeAuthAdapter } from './auth.fake';
 const NOW = Date.parse('2026-12-08T10:00:00Z');
 const CATEGORY = '11111111-1111-4111-8111-111111111111';
 const user = (id: string, types: ('client' | 'worker')[]): UserAccount => ({
-  id, types, idVerified: true, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: true,
+  id, types, idVerified: true, emailVerified: true, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: true,
 });
 
 const orders = 'hire now, apply, reject every applicant, book';

@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
+import { EmailForm } from '../src/EmailForm';
 import BasicDetails from '../src/BasicDetails';
 import { LoadingState, NotAllowedState, RequestState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
@@ -33,7 +34,7 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token }), [token]);
   const editor = useMemo(() => createSettingsEditor(client), [client]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
-  const [view, setView] = useState<'details' | 'roles' | 'delete'>();
+  const [view, setView] = useState<'details' | 'roles' | 'delete' | 'emailChange' | 'emailVerify'>();
   const [language, setLanguage] = useState<string>();
   const [cancellationOpen, setCancellationOpen] = useState(false);
   const [linkFailed, setLinkFailed] = useState(false);
@@ -49,6 +50,8 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
   if (me && view === 'roles') return <RoleChoice client={client} initialTypes={me.types} onDone={finishForm} onBack={closeForm} />;
 
   const allowed = me && !me.suspended && isPermitted(me, 'account.manage');
+  if (allowed && (view === 'emailChange' || view === 'emailVerify')) return <EmailForm client={client} initial={me}
+    mode={view === 'emailChange' ? 'change' : 'verify'} onDone={finishForm} onBack={finishForm} />;
   if (allowed && view === 'delete') return <Screen scroll>
     <Title>{t.deletion.confirmTitle}</Title>
     <Body>{t.deletion.irreversible}</Body>
@@ -74,6 +77,12 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
       <Section label={t.account}>
         {me.first_name && <Body>{me.first_name}</Body>}
         <Button quiet label={t.editDetails} disabled={blocked} onPress={() => setView('details')} />
+      </Section>
+      <Section label={en.email.title}>
+        <Body>{me.email ?? en.email.missing}</Body>
+        {me.email && <Body>{me.email_verified ? en.email.verified : en.email.unverified}</Body>}
+        <Button quiet label={en.email.change} disabled={blocked} onPress={() => setView('emailChange')} />
+        {!me.email_verified && <Button quiet label={en.email.verify} disabled={blocked} onPress={() => setView('emailVerify')} />}
       </Section>
       {isPermitted(me, 'roles.switch') && <Section label={t.roles}>
         <Body>{me.types.map((role) => role === 'client' ? en.roleClient : en.roleWorker).join(', ') || t.noRoles}</Body>

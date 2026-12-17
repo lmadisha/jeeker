@@ -1,5 +1,6 @@
 import type { CreateSupportRequest, SupportRequestResponse, SupportRequestsResponse } from '@jeeker/shared';
 import { accountDeletion, type AccountDeletionStorage } from './account-deletion';
+import { emailEditor, type EmailAccount, type EmailMode } from './email-editor';
 import { settingsEditor } from './settings-editor';
 import { chatReceipts, offlineRead, offlineReadKey, offlineSnapshot } from './offline-cache';
 import { createOfflineQueue, type OfflineQueue, type OfflineQueueStorage } from './offline-queue';
@@ -225,6 +226,30 @@ export async function getMe(options: ClientOptions): Promise<MeResponse> {
     '/v1/me',
     token ? { Authorization: `Bearer ${token}` } : {},
   );
+}
+
+export async function saveEmail(options: ClientOptions, email: string, idempotencyKey = newIdempotencyKey()) {
+  return call<MeResponse>(options, 'POST', '/v1/me/email', {
+    ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey,
+  }, { email });
+}
+
+export async function verifyEmail(options: ClientOptions, pin: string, idempotencyKey = newIdempotencyKey()) {
+  return call<MeResponse>(options, 'POST', '/v1/me/email/verify', {
+    ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey,
+  }, { pin });
+}
+
+export function createEmailEditor(options: ClientOptions, mode: EmailMode, initial?: EmailAccount) {
+  return emailEditor({
+    mode,
+    initial,
+    read: () => getMe({ ...options, liveOnly: true }),
+    save: (email, key) => saveEmail(options, email, key),
+    verify: (pin, key) => verifyEmail(options, pin, key),
+    newKey: newIdempotencyKey,
+    requestError: (error) => error instanceof ApiError ? error : { code: 'unknown' },
+  });
 }
 
 export async function getAdminOverview(options: ClientOptions): Promise<AdminOverviewResponse> {

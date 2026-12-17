@@ -1,3 +1,5 @@
+import { requireVerifiedEmail } from '../accounts/email-gate';
+import type { UserRepository } from '../accounts/user.repository';
 import { randomUUID } from 'node:crypto';
 
 import { AUTO_RELEASE_HOURS, feeCents, isBookingDisputable, PAYMENT_WINDOW_MINUTES, paymentWindowClosed, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type HireApplicationResponse, type BookingReview } from '@jeeker/shared';
@@ -39,9 +41,12 @@ export class InMemoryBookingRepository implements BookingRepository {
 
   constructor(
     private readonly applications: HireApplication[],
+    private readonly users: Pick<UserRepository, 'readEmail'>,
     private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
     private readonly blocks?: Pick<InMemoryBlockRepository, 'isBlockedBetween'>,
   ) {}
+
+  private emailVerified = async (id: string) => (await this.users.readEmail(id)).emailVerified;
 
   private forUser(id: string, userId: string) {
     const row = this.bookings.get(id);
@@ -54,6 +59,13 @@ export class InMemoryBookingRepository implements BookingRepository {
     };
     const first_name = (role === 'client' ? application.workerFirstName : application.clientFirstName) ?? null;
     return { row, role, job, first_name, application } as const;
+  }
+
+  async findForCheckout(userId: string, id: string, requireWorker = false) {
+    const record = await this.find(userId, id);
+    if (record?.clientId !== userId) return record;
+    const refusal = await requireVerifiedEmail(this.emailVerified, userId, requireWorker ? record.workerId : undefined);
+    return refusal ?? record;
   }
 
   async find(userId: string, id: string): Promise<BookingRecord | null> {
@@ -202,6 +214,8 @@ export class InMemoryBookingRepository implements BookingRepository {
         return 'invalid_state';
     }
 
+    const refusal = await requireVerifiedEmail(this.emailVerified, clientId, application.workerId);
+    if (refusal) return refusal;
     const { jobId, priceCents, currency } = application;
     const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60_000).toISOString();
     const booking = unpaidBooking(randomUUID(), jobId, priceCents, feeCents(priceCents), currency, expiresAt);

@@ -171,6 +171,8 @@ export interface Database {
           "suspended_at": string | null;
           "created_at": string;
           "erased_at": string | null;
+          "email": string | null;
+          "email_verified_at": string | null;
         };
       };
     };

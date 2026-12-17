@@ -171,6 +171,7 @@ export class InMemoryJobRepository implements JobRepository {
     if (!offering) return 'offering_missing';
     const names = await this.missingRequirements(userId, job.category_id);
     if (names.length) return { kind: 'requirement_missing', names };
+    if (!(await this.users?.findById(userId))?.emailVerified) return 'email_unverified';
     const application: JobApplication = {
       id: randomUUID(), job_id: jobId, status: 'pending', note, created_at: new Date(this.now()).toISOString(),
     };

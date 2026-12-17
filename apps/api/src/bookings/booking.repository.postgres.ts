@@ -1,3 +1,4 @@
+import { requireVerifiedEmail, verifyEmailIn } from '../accounts/email-gate';
 import { feeCents, isBookingDisputable, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type BookingReview } from '@jeeker/shared';
 
 import { isBlockedBetween } from '../blocks/block.repository.postgres';
@@ -84,6 +85,15 @@ export class PostgresBookingRepository implements BookingRepository {
 
   find(userId: string, id: string): Promise<BookingRecord | null> {
     return this.db.asUser(userId, (tx) => this.read(tx, userId, id));
+  }
+
+  findForCheckout(userId: string, id: string, requireWorker = false) {
+    return this.db.asUser(userId, async (tx) => {
+      const record = await this.read(tx, userId, id);
+      if (record?.clientId !== userId) return record;
+      const refusal = await requireVerifiedEmail(verifyEmailIn(tx), userId, requireWorker ? record.workerId : undefined);
+      return refusal ?? record;
+    });
   }
 
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
@@ -294,6 +304,8 @@ export class PostgresBookingRepository implements BookingRepository {
         if (application.jobStatus !== 'open' || application.applicationStatus !== 'pending')
           return 'invalid_state';
 
+        const refusal = await requireVerifiedEmail(verifyEmailIn(tx), clientId, application.workerId);
+        if (refusal) return refusal;
         const price = Number(application.priceCents);
         const fee = feeCents(price);
         // Pass the original timestamp through SQL without losing its PostgreSQL microseconds in a JS Date.

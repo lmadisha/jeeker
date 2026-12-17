@@ -45,15 +45,18 @@ select is_empty(
 select is_empty(
   $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications', 'bookings', 'ledger_entries']) relation
      where not has_any_column_privilege('jeeker_app', relation, 'SELECT')
-        or has_table_privilege('jeeker_app', relation, 'INSERT') <> (relation <> 'ledger_entries')
+        or has_any_column_privilege('jeeker_app', relation, 'INSERT') <> (relation <> 'ledger_entries')
         or has_table_privilege('jeeker_app', relation, 'UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER') $$,
   'app has sensitive-table reads, inserts outside the ledger, and no table-wide update or removal grants'
 );
 select ok(not has_table_privilege('jeeker_app', 'users', 'SELECT')
       and has_column_privilege('jeeker_app', 'users', 'id', 'SELECT')
       and not has_column_privilege('jeeker_app', 'users', 'date_of_birth', 'SELECT')
-      and not has_column_privilege('jeeker_app', 'users', 'payout_recipient', 'SELECT'),
-          'app reads users through column grants that exclude both private fields');
+      and not has_column_privilege('jeeker_app', 'users', 'payout_recipient', 'SELECT')
+      and not has_column_privilege('jeeker_app', 'users', 'email', 'SELECT, INSERT')
+      and has_column_privilege('jeeker_app', 'users', 'email', 'UPDATE')
+      and not has_column_privilege('jeeker_app', 'users', 'email_verified_at', 'SELECT, INSERT, UPDATE'),
+          'app privileges on private columns are limited to updating the address');
 select ok(has_function_privilege('jeeker_app', 'public.current_user_private_fields()', 'EXECUTE')
       and not has_function_privilege('jeeker_readonly', 'public.current_user_private_fields()', 'EXECUTE'),
           'only the API runtime role can execute the private fields function');
@@ -81,8 +84,8 @@ select set_eq(
   $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications',
                                          'bookings', 'ledger_entries', 'categories']) relation
      where has_any_column_privilege('jeeker_system', relation, 'SELECT') $$,
-  $$ values ('jobs'), ('applications'), ('bookings'), ('ledger_entries'), ('offerings') $$,
-  'system reads only the workflow tables and the offering cancellation count'
+  $$ values ('jobs'), ('applications'), ('bookings'), ('ledger_entries'), ('offerings'), ('users') $$,
+  'system reads the workflow tables and selected user and offering columns'
 );
 select set_eq(
   $$ select table_name::text, column_name::text from information_schema.columns

@@ -8,6 +8,21 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-17 — User email and email sign-up (#306, #307)
+
+Jeeker knew users only by phone number. TradeSafe, the escrow provider, needs a
+full name, email and mobile number for every buyer and seller, so payments could
+not be built without an email. The owner chose to collect each user's real
+address, so TradeSafe's receipts reach them directly, and to confirm it with a
+6-digit code. People can still browse with an unconfirmed address but must
+confirm it before applying, hiring or paying. The owner also asked for sign-up
+by email instead of phone; that is a separate piece of work (#307), and anyone
+who signs up by email will have to add and confirm a mobile number before money
+moves. No new cost yet: codes go through the same sign-in provider slot as the
+phone PIN, which is still unchosen. Open: the sign-in provider must be able to
+send email codes as well as SMS (owner: lmadisha; default until chosen: codes
+work only in local development).
+
 ## 2026-12-16 — Account deletion limits (#160)
 
 Review found two gaps the deletion design had left open. Erasure removed the

@@ -144,7 +144,7 @@ The exact address, coordinates and client ID remain private.
 
 ### Applying for a job
 
-`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher). Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. An `Idempotency-Key` is required. Send the same key and body to replay a successful request.
+`POST /v1/jobs/{id}/applications` serves W-05. The caller must be a signed-in worker with `applications.create` (level 2 or higher) and a verified email. Send a JSON object `{ "note": "I can help." }` or `{}`. A missing, malformed or oversized body returns `422 validation_failed` with field `body`. The optional note must be a string. The API trims whitespace, accepts up to 500 characters and saves omitted or blank notes as null. An `Idempotency-Key` is required. Send the same key and body to replay a successful request.
 
 ```json
 {
@@ -164,6 +164,7 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 401    | `unauthenticated`                       | The session is missing or invalid                                                                                                                    |
 | 403    | `permission_denied`                     | The caller cannot apply. Details include `permission: applications.create` and `level_required: 2`                                                   |
+| 403 | `email_unverified` | The worker has no verified email |
 | 404    | `not_found`                             | The ID is malformed, missing, owned by the caller or hidden by the jobs access policy. The policy normally hides non-open jobs from ordinary workers |
 | 405    | `method_not_allowed`                    | The request method is other than POST                                                                                                                |
 | 409    | `job_not_open`                          | A visible job has closed or its start time has passed                                                                                                |
@@ -461,7 +462,7 @@ Idempotency-Key: 0b9d6c1e-...
 }
 ```
 
-The request requires an `Idempotency-Key`. The optional JSON body `{ "return_to": "app" | "web" }` picks where checkout returns (default `web`); see [Checkout return URL](#checkout-return-url). The application stays
+The client and applicant both need verified emails. The request requires an `Idempotency-Key`. The optional JSON body `{ "return_to": "app" | "web" }` picks where checkout returns (default `web`); see [Checkout return URL](#checkout-return-url). The application stays
 pending. The booking is committed as `awaiting_payment` and PostgreSQL sets
 `expires_at` from the configured 30-minute window. The API creates checkout with
 `checkout:<booking id>` and the booking deadline, then returns the URL.
@@ -474,6 +475,7 @@ booking, a fresh key can hire the same pending application.
 | ------ | ------------------------------ | -------------------------------------------------------------------------------------------- |
 | 401    | `unauthenticated`              | The session is missing or invalid                                                            |
 | 403    | `permission_denied`            | The caller lacks `bookings.hire` at level 2                                                  |
+| 403 | `email_unverified` | The client or applicant has no verified email. `details.party` is `worker` for the applicant |
 | 403    | `forbidden`                    | The caller can see the application and another client owns the job                           |
 | 404    | `not_found`                    | The application ID is malformed, missing or hidden by the access policy                      |
 | 409    | `invalid_state`                | The job is closed, the application is no longer pending or a booking conflicts with the hire |
@@ -496,7 +498,9 @@ Known limit: the provider key stays `checkout:<booking id>` and the provider rem
 
 ### Resume checkout
 
-`POST /v1/bookings/{id}/checkout` requires a signed-in verified client and
+A client without a verified email receives `403 email_unverified`.
+
+`POST /v1/bookings/{id}/checkout` requires a signed-in verified client with a verified email and
 an `Idempotency-Key` header. The optional body `{ "return_to": "app" | "web" }` works as for hire. On success
 the API returns `200 { "checkout_url": "https://..." }` with
 `Cache-Control: no-store`. It reads the booking under the caller's row-level
@@ -1074,8 +1078,10 @@ These endpoints let users see and update their own account and let admins manage
 | Endpoint                               | Who                                                        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Requirement   |
 | -------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | `GET /v1/me`                           | Any signed-in user                                         | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show. Accounts that can manage their own settings also receive the S-16 preferences                                                                                                                                                                                                                                                                                                                                                                                                                                                               | FR-01         |
-| `POST /v1/me/roles`                    | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change types                                                                                                                                                                                                                                                                                                                                                  | FR-01         |
-| `PATCH /v1/me`                         | Any signed-in user, a user with no type yet included       | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name` and `photo_url`. A suspended user cannot change details | FR-02         |
+| `POST /v1/me/email` | Own account | Saves the email and requests a code (S-05a) | FR-01 |
+| `POST /v1/me/email/verify` | Own account | Confirms the saved email (S-05a) | FR-01 |
+| `POST /v1/me/roles`                    | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name`, `photo_url`, `email` and `email_verified`. A suspended user cannot change types                                                                                                                                                                                                                                                                                                                                                  | FR-01         |
+| `PATCH /v1/me`                         | Any signed-in user, a user with no type yet included       | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name`, `photo_url`, `email` and `email_verified`. A suspended user cannot change details | FR-02         |
 | `PUT /v1/me/photo`                     | Client or worker, including a user with no type yet        | Uploads or replaces the caller's profile photo on S-05                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | FR-02, NFR-02 |
 | `GET /v1/me/id-document` | `account.verify_id` | Reads the caller's latest ID submission status (S-06) | FR-02 |
 | `PUT /v1/me/id-document` | Client or worker with permission to submit | Submits an ID photo for review (S-06) | FR-02 |
@@ -1107,6 +1113,8 @@ GET /v1/me
   "details_complete": true,
   "first_name": "Thandi",
   "photo_url": null,
+  "email": "fixture@example.net",
+  "email_verified": true,
   "permissions": {
     "jobs.post": "own",
     "bookings.hire": "own",
@@ -1127,6 +1135,31 @@ The app hides what this list refuses, but the API checks again on every request.
 | 401    | `unauthenticated`   | No token, a bad or expired token, no sign-in provider configured, or no account for the token |
 | 403    | `permission_denied` | The account may not read itself. `details` names the permission and the level required        |
 | 503    | `users_unavailable` | The API has no account store configured                                                       |
+
+#### Account email (S-05a)
+
+`GET /v1/me` returns the caller's `email` (null before saving an address) and
+`email_verified` (false before confirmation or after an address change).
+Other account and profile reads do not expose these fields.
+
+`POST /v1/me/email` takes `{ "email": "fixture@example.net" }`. The API saves
+the canonical address and requests a code. Accounts can save the same address
+and only one can verify it. Resend submits the current address with a fresh key
+after a successful send. `POST /v1/me/email/verify` takes a JSON object with a six-digit
+string in `pin` and confirms the currently saved address. Both endpoints
+require `account.manage` on the caller's account and an `Idempotency-Key`.
+The same key and input replay a successful response. A different input using
+a key from a successful write returns `409 idempotency_conflict`. Failed
+requests can be retried with the same key. Success returns `200` with the
+GET /v1/me response.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `invalid_pin` | The code is wrong, invalid or stale |
+| 409 | `email_taken` | Verification only. Another account already verified the address |
+| 422 | `validation_failed` | `details.field` identifies an invalid `email` or `idempotency_key` |
+| 429 | `rate_limited` | A resend is too soon, or the attempt limit was reached. The latter sets `details.reason` to `new_pin_required` |
+| 503 | `sign_in_unavailable` | No authentication provider is wired for codes |
 
 #### Account settings (S-16)
 
@@ -1300,6 +1333,8 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `GET /v1/me`                                 | Any signed-in user, admins and users with no type yet included       | 1 Registered     | `account.manage` for app users. An admin-only account is admitted by its admin level, and a user with no type reads their own account |
 | `POST /v1/me/roles`                          | Client or worker. A user with no type yet may pick their first types | 1 Registered     | `roles.switch`                                                                                                                        |
 | `PATCH /v1/me`                               | Client or worker, including a user with no type yet (S-05 details and S-16 settings) | 1 Registered     | `account.manage`                                                                                                                      |
+| `POST /v1/me/email` | Active app account, including a user with no type yet | 1 Registered | `account.manage` on the caller's own account |
+| `POST /v1/me/email/verify` | Active app account, including a user with no type yet | 1 Registered | `account.manage` on the caller's own account |
 | `POST /v1/me/delete` | Active app account, including a user with no type yet | 1 Registered | `account.manage` on the caller's own account, or a matching deletion receipt for retry |
 | `PUT /v1/me/photo`                           | Client or worker. A user with no type yet may upload their photo     | 1 Registered     | `account.manage` on the caller's own account                                                                                          |
 | `GET /v1/me/id-document` | Client or worker | 1 Registered | `account.verify_id` on the caller’s own submission |
@@ -1343,6 +1378,8 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `unauthenticated`              | 401      | The token is missing or expired                                                                                                    |
 | `forbidden`                    | 403      | The job, application or booking belongs to someone else                                                                            |
 | `id_not_verified`              | 403      | The caller is at level 1 and would be allowed once ID verified. `details` carry `permission` and `level_required`. The app shows "Not allowed yet" and links to S-06 |
+| `email_unverified` | 403 | The actor must verify their email, or the worker must verify before being hired when `details.party` is `worker` |
+| `email_taken` | 409 | Another account already verified the address |
 | `blocked`                      | 409      | One of the two users has blocked the other                                                                                         |
 | `account_suspended`            | 403      | The account is suspended                                                                                                           |
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |

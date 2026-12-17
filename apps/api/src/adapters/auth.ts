@@ -4,6 +4,8 @@ export interface AuthAdapter {
   requestPin(phone: string): Promise<void>;
   /** Consumes a valid PIN. Returns false for a wrong, expired or already used PIN. */
   verifyPin(phone: string, pin: string): Promise<boolean>;
+  requestEmailPin(email: string): Promise<void>;
+  verifyEmailPin(email: string, pin: string): Promise<boolean>;
   /** Fake adapter only: seeded test credentials predate the normal PIN flow. */
   fixturePhone?(token: string): Promise<string | null>;
 }

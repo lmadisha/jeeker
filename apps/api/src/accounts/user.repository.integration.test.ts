@@ -3,12 +3,53 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { createDb, sanitize, type Db } from '../db';
+import { createDb, createSystemDb, sanitize, type Db } from '../db';
 import { PostgresUserRepository } from './user.repository.postgres';
 
 // Needs a migrated database and the jeeker_app login. Skipped when the variable is not set.
 const url = process.env.TEST_APP_DATABASE_URL;
 const adminUrl = process.env.TEST_DATABASE_URL;
+const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
+
+test.skipIf(!url || !adminUrl || !systemUrl)('private account contact data is scoped to the owner and the money system', async () => {
+  const db = createDb(url!);
+  const systemDb = createSystemDb(systemUrl!);
+  const admin = new Client({ connectionString: adminUrl });
+  const repo = new PostgresUserRepository(db);
+  const ownerId = randomUUID();
+  const otherId = randomUUID();
+  const address = `${ownerId}@example.net`;
+
+  await admin.connect();
+  try {
+    await admin.query('insert into users (id, phone) values ($1, $2), ($3, $4)', [
+      ownerId, `test:${ownerId}`, otherId, `test:${otherId}`,
+    ]);
+    const send = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    expect(await repo.saveEmail(ownerId, address, send)).toBe(true);
+    expect(await repo.saveEmail(otherId, address, send)).toBe(true);
+    expect(await repo.confirmEmail(ownerId, address)).toBe('verified');
+    expect(await repo.readEmail(ownerId)).toEqual({ email: address, emailVerified: true });
+    expect(await repo.confirmEmail(otherId, address)).toBe('taken');
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await repo.readEmail(otherId)).toEqual({ email: address, emailVerified: false });
+
+    await expect(db.asUser(otherId, (tx) => tx.query('select email from users where id = $1', [ownerId])))
+      .rejects.toMatchObject({ code: '42501' });
+    const system = await systemDb.transaction((tx) => tx.query('select email from users where id = $1', [ownerId]));
+    expect(system.rows).toEqual([{ email: address }]);
+    const otherAddress = `${otherId}@example.net`;
+    await expect(repo.saveEmail(ownerId, otherAddress, async () => {
+      throw new Error('Provider unavailable');
+    })).rejects.toThrow('Provider unavailable');
+    expect(await repo.readEmail(ownerId)).toEqual({ email: address, emailVerified: true });
+  } finally {
+    await db.end();
+    await systemDb.end();
+    await admin.query('delete from users where id in ($1, $2)', [ownerId, otherId]);
+    await admin.end();
+  }
+});
 
 test.skipIf(!url || !adminUrl)('erasure waits for an in-flight profile upload and refuses later writes', async () => {
   const db = createDb(url!);

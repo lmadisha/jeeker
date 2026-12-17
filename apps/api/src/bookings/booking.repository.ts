@@ -1,7 +1,8 @@
+import type { EmailRefusal } from '../accounts/email-gate';
 import { BOOKING_PRIVATE_DETAIL_STATUSES, type Booking, type BookingDispute, type BookingListItem, type BookingRole, type BookingReview, type HireApplicationResponse, type Job, type JobApplication } from '@jeeker/shared';
 
 export type HireResult =
-  HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state' | 'blocked';
+  HireApplicationResponse['booking'] | 'not_found' | 'forbidden' | 'invalid_state' | 'blocked' | EmailRefusal;
 
 export type DisputeError = 'not_found' | 'not_disputable' | 'already_disputed';
 export type ReviewResult = BookingReview | 'not_found' | 'permission_denied' | 'not_reviewable' | 'already_reviewed';
@@ -40,6 +41,7 @@ export interface CancellationRecord {
 export interface BookingRepository {
   findCancellation(userId: string, id: string): Promise<CancellationRecord | null>;
   find(userId: string, id: string): Promise<BookingRecord | null>;
+  findForCheckout(userId: string, id: string, requireWorker?: boolean): Promise<BookingRecord | EmailRefusal | null>;
   submitReview(userId: string, id: string, stars: number, comment: string | null): Promise<ReviewResult>;
   list(userId: string): Promise<BookingListItem[]>;
   markDone(userId: string, id: string): Promise<{ id: string } | 'invalid_state'>;

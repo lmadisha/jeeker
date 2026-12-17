@@ -40,6 +40,7 @@ import type { CertificateRepository } from './certificates/certificate.repositor
 import { createCertificateRoutes } from './certificates/routes';
 import {
   createAuthRoutes,
+  createEmailRoutes,
   handleGetMe,
   handlePatchMe,
   mePatchReplay,
@@ -275,6 +276,7 @@ export function createApiHandler({
   const service = new AccountService(users, auth, now);
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
   const authRoutes = createAuthRoutes({ service });
+  const emailRoutes = createEmailRoutes({ service, policyUrls, storage });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const payoutAccountRoute = createPayoutAccountRoute(service, payoutAccounts, paymentProvider);
   const uploadPhoto = createPhotoRoute({ service, storage });
@@ -423,6 +425,13 @@ export function createApiHandler({
     if (path && /^\/v1\/admin\/categories(\/|$)/.test(path)) {
       void adminCategoryRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the category request.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/email' || path === '/v1/me/email/verify') {
+      void emailRoutes(request, response, path.endsWith('/verify')).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the email request.');
       });
       return;
     }

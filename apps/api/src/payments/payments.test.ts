@@ -1,11 +1,13 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import type { PaymentReceiptResponse, PaymentsResponse } from '@jeeker/shared';
-import { afterEach, expect, test } from 'vitest';
+import { FakePaymentProvider } from '@jeeker/payments/testing';
+import type { HireApplicationResponse, PaymentReceiptResponse, PaymentsResponse } from '@jeeker/shared';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { InMemoryBookingRepository } from '../bookings/booking.repository.fake';
 import { createApiServer } from '../server';
 import { InMemoryPaymentRepository, type FakePayment } from './payment.repository.fake';
 
@@ -98,4 +100,44 @@ test('sign-in and permission are checked first', async () => {
 test('without a repository the endpoint is unavailable', async () => {
   const call = await setup();
   expect((await call('/v1/me/payments', 'client')).status).toBe(503);
+});
+
+test('checkout refuses an awaiting-payment booking after the client changes their address', async () => {
+  const client = { ...account('client', ['client']), email: 'first@example.net', emailVerified: true };
+  const worker = { ...account('worker', ['worker']), email: 'worker@example.net', emailVerified: true };
+  const users = new InMemoryUserRepository([client, worker]);
+  const applicationId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const bookings = new InMemoryBookingRepository([{
+    applicationId,
+    jobId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    clientId: client.id,
+    workerId: worker.id,
+    jobStatus: 'open',
+    applicationStatus: 'pending',
+    priceCents: 10000,
+    currency: 'ZAR',
+    startsAt: '2030-01-01T08:00:00.000Z',
+  }], users);
+  const paymentProvider = new FakePaymentProvider('test-only-secret');
+  const checkout = vi.spyOn(paymentProvider, 'createCheckout');
+  const server = createApiServer({
+    users, bookings, paymentProvider,
+    auth: new FakeAuthAdapter({ client: 'client' }),
+  }).listen(0, '127.0.0.1');
+  open.push(server);
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (path: string, key: string) => fetch(`${base}${path}`, {
+    method: 'POST', headers: { Authorization: 'Bearer client', 'Idempotency-Key': key },
+  });
+
+  const hired = await post(`/v1/applications/${applicationId}/hire`, 'hire');
+  expect(hired.status).toBe(201);
+  const { booking: { id } } = await hired.json() as HireApplicationResponse;
+  client.email = 'changed@example.net';
+  client.emailVerified = false;
+  const refused = await post(`/v1/bookings/${id}/checkout`, 'checkout');
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({ error: { code: 'email_unverified' } });
+  expect(checkout).toHaveBeenCalledTimes(1);
 });

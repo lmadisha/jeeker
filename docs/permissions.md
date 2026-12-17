@@ -44,7 +44,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 
 | Permission          | What it allows                               | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
 | ------------------- | -------------------------------------------- | --------- | --------- | --------- | --------- | --------- |
-| `account.manage`    | Edit own profile, profile photo and settings, request account deletion, and manage own devices | Own       | Own       | Own       | Own       | Own       |
+| `account.manage`    | Edit own profile, profile photo, email and settings, request account deletion, and manage own devices | Own       | Own       | Own       | Own       | Own       |
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `reports.create` | Report a user or job | Yes | Yes | Yes | Yes | Yes |
@@ -89,6 +89,11 @@ S-16 settings reads and writes (#159) reuse `account.manage` on the caller’s
 own account. `GET /v1/me` includes preferences only when the caller can manage
 them. Role changes continue to use `roles.switch`. During delivery, the system
 can check one notification decision and has no access to settings rows.
+
+An eligible worker must verify their email before applying. Hiring requires
+verified emails for the client and the applicant, and resuming checkout
+requires a verified client email. The API checks these prerequisites alongside
+the existing permissions without changing account levels.
 
 S-16 account deletion (#160) checks `account.manage` on the caller’s own active
 account. After account access is revoked, only the original bearer and request

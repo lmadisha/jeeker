@@ -28,6 +28,7 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id,
   types: ['client'],
   idVerified: true,
+  emailVerified: true,
   hasPayoutAccount: false,
   adminLevel: null,
   suspended: false,
@@ -46,6 +47,9 @@ function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW) {
     user('c2'),
     user('w1', { types: ['worker'], firstName: 'Sam', photoPath: samPhotoPath }),
     user('w2', { types: ['worker'], idVerified: false }),
+    user('w3', { types: ['worker'] }),
+    user('w4', { types: ['worker'] }),
+    user('worker-without-verification', { types: ['worker'], emailVerified: false }),
     user('c3', { idVerified: false }),
     user('b1', { types: ['client', 'worker'], photoPath: secondPhotoPath }),
     user('s1', { suspended: true }),
@@ -58,7 +62,7 @@ function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW) {
   const offerings = new InMemoryOfferingRepository(categories);
   const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings);
   const server = createApiServer({
-    auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
+    auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', workerWithoutVerification: 'worker-without-verification', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
     users,
     jobs,
     chats: new InMemoryChatRepository(jobs, users),
@@ -549,7 +553,7 @@ test('FR-21 account, applicant, public profile and job reads omit the other user
   const client = await env.users.findOrCreateByPhone(clientPhone);
   Object.assign(client, { types: ['client'], detailsComplete: true, idVerified: true });
   const worker = await env.users.findOrCreateByPhone(applicantPhone);
-  Object.assign(worker, { types: ['worker'], detailsComplete: true, idVerified: true });
+  Object.assign(worker, { types: ['worker'], detailsComplete: true, idVerified: true, emailVerified: true });
   const job = await env.jobs.create(client.id, { ...valid, currency: 'ZAR', status: 'open' });
   env.jobs.seedOffering(worker.id, OPEN, offeringPreview);
   expect(await env.jobs.apply(worker.id, job.id, null)).toMatchObject({ status: 'pending' });
@@ -658,6 +662,15 @@ async function applicationFixture() {
   const seedOffering = (categoryId = OPEN, active = true) => env.jobs.seedOffering('w1', categoryId, offeringPreview, active);
   return { env, job, apply, detail, seedOffering };
 }
+
+test('applying requires a verified address before an application is created', async () => {
+  const { env, apply } = await applicationFixture();
+  env.jobs.seedOffering('worker-without-verification', OPEN, offeringPreview);
+  const result = await apply({}, 'unverified', 'workerWithoutVerification');
+  expect(result.status).toBe(403);
+  expect(result.body.error.code).toBe('email_unverified');
+  expect(env.jobs.applications).toHaveLength(0);
+});
 
 test('a saved worker offering appears on job detail and allows applying', async () => {
   const { env, apply, detail } = await applicationFixture();

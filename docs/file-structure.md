@@ -88,6 +88,7 @@ apps/mobile/
 │   ├── chats/                   S-08 and S-09
 │   ├── notifications/           S-07
 │   ├── report.tsx              S-15 report form route
+│   ├── email.tsx                S-05a
 │   ├── settings.tsx             S-16
 │   └── help.tsx                 S-17
 ├── src/
@@ -241,6 +242,11 @@ The server's `apps/api/src/id-documents/` contains `routes.ts`, `routes.test.ts`
 `id-document.repository.ts`, `id-document.repository.fake.ts`, `id-document.repository.postgres.ts`
 and `id-document.repository.integration.test.ts`. The migration is
 `database/migrations/20261212140000_create_id_documents.sql`, covered by `database/tests/id_documents_access.test.sql`.
+
+Account email (#306) is added by `database/migrations/20261217174221_add_user_email.sql`
+and covered by `database/tests/users_email_access.test.sql`. The API is `apps/api/src/accounts/`
+(`email-gate.ts`, `email.test.ts`), S-05a is `apps/*/app/email` with `apps/web/src/EmailForm.tsx`
+(tested by `EmailForm.test.tsx`) and `apps/mobile/src/EmailForm.tsx`, and the shared rule is `packages/shared/src/email.ts`.
 
 Push storage is added by `database/migrations/20261211100000_create_device_tokens.sql`
 and covered by `database/tests/device_tokens_access.test.sql`.

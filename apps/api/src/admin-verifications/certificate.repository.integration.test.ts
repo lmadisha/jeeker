@@ -55,6 +55,11 @@ test.skipIf(!appUrl || !ownerUrl)('a worker without the certificate cannot apply
              ($3::uuid, 'test:' || $3::text, 'Admin', 'Fixture', '1990-01-01', false, false, 'super_admin'),
              ($4::uuid, 'test:' || $4::text, 'Client', 'Fixture', '1990-01-01', false, true, null)
     `, [worker, moderator, admin, owner]);
+    const workerAddress = `${worker}@example.net`;
+    await db.asUser(worker, async (tx) => {
+      await tx.query('update users set email = $1 where id = $2', [workerAddress, worker]);
+      await tx.query('select public.confirm_own_email($1)', [workerAddress]);
+    });
     await client.query('insert into public.category_requirements (id, category_id, name) values ($1, $2, $3)', [requirement, category!.id, 'Fixture certificate']);
     await client.query(
       `insert into public.offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18 -33)')`,

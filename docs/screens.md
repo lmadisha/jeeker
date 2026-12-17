@@ -20,6 +20,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-03 | One-time PIN    | The user enters the PIN, with a resend option after a short wait                                                                                                                                                                                                                                                                                                       | FR-01          |
 | S-04 | Role choice     | Client, worker or both. It can be changed later in settings                                                                                                                                                                                                                                                                                                            | FR-01          |
 | S-05 | Basic details   | First name, surname, date of birth and optional profile photo. Web and mobile show the current photo or a placeholder and resize a selected image to a JPEG of at most 1,024 px on its longest side. The screen shows upload progress and explains size, format or upload errors. Mobile opens the system photo picker without requesting library access. Stops anyone under the minimum age | FR-02, NFR-02  |
+| S-05a | Email | After S-04 and S-05, users with a role save an email address. On the code step, they can enter the six-digit code, request another one, or choose Do this later. TradeSafe sends payment receipts to this address. Apply, hire and checkout require verification. | FR-01, FR-08, FR-14 |
 | S-06 | ID verification | From the signed-in home on web and mobile, take or choose a clear ID photo. Shows no submission, pending, approved or rejected with the reason and Upload again. Pending submissions can be refreshed. The screen supports retry after connection or upload errors. Any screen whose API call returns `id_not_verified` (Post job, Apply, Applicants, Shortlist, Confirm hire, Chats, Bookings) shows a shared "Not allowed yet" state, "Verify your ID to do this", with a button to S-06. | FR-02 |
 | S-07 | Notifications   | A list of events such as a new applicant, a hire, a payment or a message. Tapping one opens the right screen                                                                                                                                                                                                                                                           | FR-22          |
 | S-08 | Chats           | Every chat thread, labelled with the job it belongs to                                                                                                                                                                                                                                                                                                                 | FR-21          |
@@ -47,6 +48,10 @@ The screen shows save progress, confirmation, offline retry and access errors.
 Configured policies open their URLs. When the cancellation URL is unset,
 the Help cancellation summary opens within Settings. Unconfigured terms and
 privacy links stay hidden.
+
+S-16 shows the email address and its verification status. Change email opens the
+address step of S-05a. Verify email opens the code step for a saved unverified
+address, or the address step when none is saved.
 
 S-16 account deletion (#160, NFR-07) requires a connection and asks the user to
 confirm before sending the request. It shows an explanation for open bookings

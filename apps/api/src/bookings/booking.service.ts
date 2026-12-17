@@ -195,8 +195,9 @@ export class BookingService {
       : { booking, ...checkout } satisfies HireApplicationResponse;
   }
 
-  async payableBooking(clientId: string, bookingId: string) {
-    const record = await this.find(clientId, bookingId);
+  async payableBooking(clientId: string, bookingId: string, requireWorker = false) {
+    const record = await this.bookings!.findForCheckout(clientId, bookingId, requireWorker);
+    if (typeof record === 'string') return record;
     if (!record) return 'not_found' as const;
     const { booking } = record;
     if (record.clientId !== clientId || booking.role !== 'client') return 'forbidden' as const;

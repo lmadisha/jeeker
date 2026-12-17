@@ -316,6 +316,26 @@ limits against the shared constants. See [proof upload inputs and responses](api
 
 The daily payment check is pending.
 
+## Account email
+
+The `users.email` column is nullable, trimmed and lower-case. It accepts
+addresses of up to 254 characters. `email_verified_at` is nullable and requires
+an address. The `users_verified_email_unique` partial index enforces uniqueness
+only for verified rows, so accounts can share an unverified address. Changing the address clears verification and setting
+`erased_at` clears both fields via `users_reset_email_verification`.
+
+The app role can update its actor's email under `users_api_update` and the user
+update guard. It has no direct read grant on either field and no update grant on
+the verification timestamp. `current_user_email()` returns the actor's address
+and verification boolean. `confirm_own_email(text)` returns `verified` after
+confirmation or when already verified, `taken` if another account verified
+the address first, and `stale` if the active, unerased actor no longer holds
+the submitted address or the actor is inactive or erased.
+`user_email_verified(uuid)` can return true in the API system context, for the
+active actor's own account, or when the target is a worker who applied to a
+job owned by the active actor. The `jeeker_system` role reads `id` and
+`email` through `users_system_select`.
+
 ## Account erasure
 
 For #160, `account_sessions` stores a digest of each app-issued bearer against

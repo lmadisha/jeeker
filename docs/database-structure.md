@@ -80,6 +80,7 @@ database/
 │   ├── ledger_balance.test.sql
 │   ├── reconciliation_access.test.sql
 │   ├── rls_coverage.test.sql    Public RLS and policy test inventory
+│   ├── users_email_access.test.sql  Owner and system access to account email
 │   ├── system_role_access.test.sql
 │   ├── perf/current_api_actor.sql  Manual actor-query plan check
 │   └── core_access_fixture.sql  Shared synthetic policy fixtures

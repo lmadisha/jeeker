@@ -1,3 +1,4 @@
+import { sendEmailRefusal } from '../accounts/email-gate';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { can, PROFILE_PHOTO_READ_TTL_SECONDS, type JobApplicant, type OpenJob, type OpenJobCard, type Permission, type PermissionUser } from '@jeeker/shared';
@@ -148,6 +149,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
         if (typeof result === 'string') {
           if (result === 'unknown_category') return invalid(response, 'category_id');
           if (result === 'not_found') return missing(response);
+          if (result === 'email_unverified') return sendEmailRefusal(response, result);
           return sendError(response, 409, result, conflictMessages[result]);
         }
         sendJson(response, successStatus, result);
