@@ -15,7 +15,9 @@ provider, so nobody knew how a real model behaved. A Gemini adapter, modelled on
 MaidServSA's, now runs in the local API when `AI_PROVIDER=gemini`. Live calls on
 2026-12-16 took 1 to 2.4 s, and Gemini sometimes answered 503, so about half
 missed the 2 s limit and fell back to rules. The limit is now 4 s: on
-2026-12-17, 7 of 9 live calls landed. Cost: a worker or client may wait up to
+2026-12-17, 7 of 9 direct live calls landed, and 8 of 12 through the API
+server once items were numbered instead of sent as UUIDs. The misses came in
+slow spells on Gemini's side, which the rules fallback covers. Cost: a worker or client may wait up to
 4 s instead of 2 s for reasons when AI is on; no money cost until a provider is
 deployed. Rejected: adding the `@google/genai` SDK (a new dependency for one
 POST). Open: whether Gemini becomes the deployed provider, and its key in the

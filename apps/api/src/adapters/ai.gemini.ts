@@ -45,15 +45,22 @@ export class GeminiAiAdapter implements AiAdapter {
     return body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
   }
 
-  private async reasons(prompt: string): Promise<Record<string, string>> {
+  /**
+   * Gemini sees items numbered 1..n, not their UUIDs: echoing 36-character ids back roughly
+   * doubled reply time (about 4.9 s for two applicants). Numbers are mapped back to ids here.
+   */
+  private async reasons(ids: string[], prompt: string): Promise<Record<string, string>> {
     const rows = JSON.parse(await this.generate(prompt, reasonsSchema)) as { id: string; reason: string }[];
-    return Object.fromEntries(rows.map((r) => [r.id, r.reason]));
+    return Object.fromEntries(rows.flatMap((r) => {
+      const id = ids[Number(r.id) - 1];
+      return id ? [[id, r.reason]] : [];
+    }));
   }
 
   jobReasons({ jobs, worker }: { jobs: AiJobFacts[]; worker: { categories: string[] } }) {
-    const list = jobs.map((j) =>
-      `- id ${j.id}: ${JSON.stringify(j.title)} (${j.category}), pays ${rand(j.price_cents, j.currency)}, ${j.distance_m} m away`);
-    return this.reasons(`A young worker on a jobs app does ${worker.categories.join(', ') || 'general'} work.
+    const list = jobs.map((j, i) =>
+      `- id ${i + 1}: ${JSON.stringify(j.title)} (${j.category}), pays ${rand(j.price_cents, j.currency)}, ${j.distance_m} m away`);
+    return this.reasons(jobs.map((j) => j.id), `A young worker on a jobs app does ${worker.categories.join(', ') || 'general'} work.
 For each job, say in one short line why it suits them. Return [{id, reason}] for every id.
 ${RULES}
 Jobs:
@@ -61,10 +68,10 @@ ${list.join('\n')}`);
   }
 
   applicantReasons({ applicants }: { applicants: AiApplicantFacts[] }) {
-    const list = applicants.map((a) =>
-      `- id ${a.id}: ${a.jobs_completed} ${a.category} jobs done, rating ${a.rating ?? 'none yet'}, ` +
+    const list = applicants.map((a, i) =>
+      `- id ${i + 1}: ${a.jobs_completed} ${a.category} jobs done, rating ${a.rating ?? 'none yet'}, ` +
       `${a.cancellations} cancellations, ${a.distance_m ?? 'unknown'} m away`);
-    return this.reasons(`A client is comparing applicants, already ranked. For each, say in one short
+    return this.reasons(applicants.map((a) => a.id), `A client is comparing applicants, already ranked. For each, say in one short
 neutral line what stands out in their record. Do not reorder or pick one. Return [{id, reason}] for every id.
 ${RULES}
 Applicants:
