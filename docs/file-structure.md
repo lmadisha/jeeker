@@ -398,6 +398,8 @@ apps/api/
 │   │   ├── storage.fake.test.ts Verifies that the fake refuses overwrites
 │   │   ├── ai.ts               AI provider interface (job reasons)
 │   │   ├── ai.fake.ts          Canned AI replies for development and tests
+│   │   ├── ai.gemini.ts        Gemini trial adapter, local API only (#304)
+│   │   ├── ai.gemini.test.ts   Key in header, 5xx retry, reply mapping
 │   │   ├── push.ts             Push provider interface
 │   │   ├── push.fake.ts        In-memory push delivery for development and tests
 │   │   ├── push.expo.ts        Expo Push Service adapter

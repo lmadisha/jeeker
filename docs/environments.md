@@ -36,7 +36,8 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | API | `TERMS_URL` | Optional terms link in Settings |
 | API | `PRIVACY_URL` | Optional privacy link in Settings |
 | API | `CANCELLATION_POLICY_URL` | Optional cancellation policy link in Settings |
-| Local API (`dev.ts`) | `AI_PROVIDER` | `fake` gives canned job reasons. Unset (and in every deployment, as no AI provider is chosen yet), job reasons come from the rules |
+| Local API (`dev.ts`) | `AI_PROVIDER` | `fake` gives canned job reasons. `gemini` uses Gemini when `GEMINI_API_KEY` is set (as of 2026-12-17 a local trial, #304). Unset (and in every deployment, as no AI provider is chosen yet), job reasons come from the rules |
+| Local API (`dev.ts`) | `GEMINI_API_KEY` | Gemini key for `AI_PROVIDER=gemini`. Local `.env` only; `dev.ts` does not read `.env` itself, so start it with `tsx --env-file` |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.

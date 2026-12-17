@@ -18,6 +18,7 @@ import { configuredStorage } from './adapters/storage.gcs';
 import { InMemoryChatRepository } from './chat/chat.repository.fake';
 import { PostgresChatRepository } from './chat/chat.repository.postgres';
 import { FakeAiAdapter } from './adapters/ai.fake';
+import { GeminiAiAdapter } from './adapters/ai.gemini';
 import { configuredPush } from './adapters/push.expo';
 import { FakePushAdapter } from './adapters/push.fake';
 import { createNoticePush } from './notifications/notification.repository';
@@ -139,8 +140,11 @@ const api = createApiHandler({
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   accountErasureEnabled: !!db,
   push,
-  // No AI provider is chosen yet. AI_PROVIDER=fake gives canned reasons; unset uses the rules.
-  ai: process.env.AI_PROVIDER === 'fake' ? new FakeAiAdapter() : undefined,
+  // AI_PROVIDER=fake gives canned reasons, =gemini (with GEMINI_API_KEY) is the trial provider;
+  // unset uses the rules.
+  ai: process.env.AI_PROVIDER === 'fake' ? new FakeAiAdapter()
+    : process.env.AI_PROVIDER === 'gemini' && process.env.GEMINI_API_KEY ? new GeminiAiAdapter(process.env.GEMINI_API_KEY)
+    : undefined,
   devices,
   payoutAccounts: db ? new PostgresPayoutAccountRepository(db) : new InMemoryPayoutAccountRepository(),
   adminOverview: db ? new PostgresAdminOverviewRepository(db) : new InMemoryAdminOverviewRepository(

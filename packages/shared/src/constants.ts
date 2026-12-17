@@ -163,7 +163,7 @@ export const AI_REASON_JOBS = 5;
 /** Only this many top-ranked applicants on a job are sent to the AI for a reason. */
 export const AI_REASON_APPLICANTS = 10;
 /** The AI reason call is abandoned after this long and the rules reasons are used. */
-export const AI_REASON_TIMEOUT_MS = 2000;
+export const AI_REASON_TIMEOUT_MS = 4000;
 /** An AI reason longer than this is discarded. */
 export const AI_REASON_MAX_CHARS = 120;
 /** Per-user ceilings in a fixed one-hour window. */

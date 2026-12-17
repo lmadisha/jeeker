@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #304 adds `apps/api/src/adapters/ai.gemini.ts`, a Gemini (`gemini-2.5-flash`, thinking off) `AiAdapter` for the local API behind `AI_PROVIDER=gemini` and `GEMINI_API_KEY`, using `fetch` with the key in a header and one retry on 5xx. `AI_REASON_TIMEOUT_MS` in `packages/shared` goes from 2000 to 4000 ms. Deployments still have no AI provider.
+
 - #160 adds account deletion in Settings. `apps/api/src/accounts/erasure.ts` revokes account sessions, retries verified private-file cleanup and guards against active bookings. `20261214111629_erase_accounts.sql` scrubs personal content and preserves the ledger and immutable audit history.
 
 - #159 adds Settings (S-16) in `apps/mobile/app/settings.tsx` and `apps/web/src/Settings.tsx`. The account API saves supported language and notice preferences, and the shared notification insert respects optional choices for push and the in-app list. Payment and cancellation switches stay on. See `20261213224338_create_user_settings.sql`.

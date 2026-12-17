@@ -290,7 +290,7 @@ The response is `200 OK` with `{ "applicants": [] }` when no applications are vi
 
 Each card includes the stored `shortlisted` boolean and a `reason`, one line saying why the applicant is where they are. The response carries no score. The reason never changes the order.
 
-- `{ "source": "ai", "text": "..." }`: written by the AI adapter for the first `AI_REASON_APPLICANTS` (10) pending applicants. The text is untrusted: it must be one trimmed line of at most `AI_REASON_MAX_CHARS` (120) characters, or it is dropped. The call is abandoned after `AI_REASON_TIMEOUT_MS` (2 s).
+- `{ "source": "ai", "text": "..." }`: written by the AI adapter for the first `AI_REASON_APPLICANTS` (10) pending applicants. The text is untrusted: it must be one trimmed line of at most `AI_REASON_MAX_CHARS` (120) characters, or it is dropped. The call is abandoned after `AI_REASON_TIMEOUT_MS` (4 s).
 - `{ "source": "rules", "code", "params" }`: used for everyone else, and for every card when the AI is off, slow, failing, returns junk or the caller has used the [AI reasons allowance](#ai-reasons-allowance). The code comes from the strongest weighted score component: `new_worker` (no completed jobs, `{}`), `close_by` (`distance_m`), `well_rated` (`rating`, only from `REASON_WELL_RATED` up) or `experienced` (`count`). The client turns it into text from `packages/i18n`.
 
 The AI sees only an opaque application ID, the job's category name, distance rounded to 100 m, rating (or null), completed jobs and cancellations. Never a name, photo, gender, age, phone, note or ID data (NFR-12). The offering is the one attached to the application.
