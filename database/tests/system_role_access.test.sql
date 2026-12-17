@@ -167,7 +167,7 @@ select isnt_empty(
   $$ select id from ledger_entries where provider_event_id = 'verified-hold' $$,
   'the system role can read the ledger'
 );
-select throws_ok($$ select id from users $$, '42501', null, 'system cannot read users');
+select throws_ok($$ select phone from users $$, '42501', null, 'system cannot read the phone column');
 select throws_ok(
   $$ update bookings set price_cents = 1 where id = md5('open-job-booking')::uuid $$,
   '42501', null, 'system cannot edit booking prices'

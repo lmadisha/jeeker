@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(32);
 \ir core_access_fixture.sql
 
 insert into public.users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
@@ -90,11 +90,19 @@ select ok(public.create_account_session(md5('client')::uuid, repeat('a', 64)), '
 select is((select state from public.begin_account_erasure(repeat('a', 64), repeat('1', 64))), 'blocked', 'an active client booking blocks erasure');
 select is(public.account_session_user(repeat('a', 64)), md5('client')::uuid, 'a refused erasure leaves the session valid');
 select ok(public.create_account_session(md5('erasable')::uuid, repeat('b', 64)), 'can issue a worker session');
+select set_config('app.user_id', md5('erasable')::uuid::text, true);
+set local app.system = 'off';
+update users set email = 'erasable@example.net' where id = md5('erasable')::uuid;
+select is(public.confirm_own_email('erasable@example.net'), 'verified', 'the account has a verified address before erasure');
+set local app.user_id = '';
+set local app.system = 'on';
 select is((select state from public.begin_account_erasure(repeat('b', 64), repeat('2', 64))), 'pending', 'settled disputed bookings do not prevent erasure');
 select is(public.account_session_user(repeat('b', 64)), null::uuid, 'starting erasure revokes sign-in');
 select is((select state from public.begin_account_erasure(repeat('b', 64), repeat('3', 64))), 'signed_out', 'a different request key cannot use a revoked token');
 
 reset role;
+select is_empty($$ select id from users where id = md5('erasable')::uuid
+  and (email is not null or email_verified_at is not null) $$, 'erasure removes the address and verification');
 select is_empty($$ select user_id from id_documents where user_id = md5('erasable')::uuid $$, 'document metadata is removed');
 select is_empty($$ select id from users where id = md5('erasable')::uuid and (first_name is not null or phone = 'test:erasable') $$, 'the tombstone retains no name or sign-in identifier');
 select is((select count(*) from ledger_entries where id = md5('hold')::uuid), 1::bigint, 'the ledger is preserved');

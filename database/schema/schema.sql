@@ -732,6 +732,26 @@ $$;
 
 
 --
+-- Name: clear_user_email_verification(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.clear_user_email_verification() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if new.erased_at is not null then
+    new.email := null;
+    new.email_verified_at := null;
+  elsif new.email is distinct from old.email then
+    new.email_verified_at := null;
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: close_review_windows(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -832,6 +852,31 @@ $$;
 
 
 --
+-- Name: confirm_own_email(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.confirm_own_email(p_email text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  update public.users u
+  set email_verified_at = coalesce(u.email_verified_at, now())
+  from public.current_api_actor() a
+  where a.actor_id = u.id and a.is_active and u.erased_at is null and u.email = p_email;
+
+  if found then
+    return 'verified';
+  end if;
+  return 'stale';
+exception
+  when unique_violation then
+    return 'taken';
+end
+$$;
+
+
+--
 -- Name: create_account_session(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -872,6 +917,21 @@ CREATE FUNCTION public.current_api_actor() RETURNS TABLE(actor_id uuid, is_clien
   select null, false, false, null, false, true
   from context where system_mode = 'on' and user_id is null
 $_$;
+
+
+--
+-- Name: current_user_email(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_user_email() RETURNS TABLE(email text, email_verified boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select u.email, u.email_verified_at is not null
+  from public.current_api_actor() a
+  join public.users u on u.id = a.actor_id
+  where u.erased_at is null
+$$;
 
 
 --
@@ -2275,6 +2335,31 @@ $_$;
 
 
 --
+-- Name: user_email_verified(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.user_email_verified(p_user_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select exists (
+    select 1
+    from public.current_api_actor() a
+    join public.users u on u.id = p_user_id
+    where u.erased_at is null and u.email_verified_at is not null
+      and (a.is_system or (a.is_active and exists (
+        select 1 from public.users actor where actor.id = a.actor_id and actor.erased_at is null
+      ) and (u.id = a.actor_id or (u.is_worker and exists (
+        select 1
+        from public.applications application
+        join public.jobs job on job.id = application.job_id
+        where application.worker_id = u.id and job.client_id = a.actor_id
+      )))))
+  )
+$$;
+
+
+--
 -- Name: user_private_fields(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2755,8 +2840,12 @@ CREATE TABLE public.users (
     suspended_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     erased_at timestamp with time zone,
+    email text,
+    email_verified_at timestamp with time zone,
     CONSTRAINT users_check CHECK (((admin_level IS NULL) OR (NOT (is_client OR is_worker)))),
-    CONSTRAINT users_details_all_or_none CHECK ((((first_name IS NULL) AND (surname IS NULL) AND (date_of_birth IS NULL)) OR ((first_name IS NOT NULL) AND (surname IS NOT NULL) AND (date_of_birth IS NOT NULL))))
+    CONSTRAINT users_details_all_or_none CHECK ((((first_name IS NULL) AND (surname IS NULL) AND (date_of_birth IS NULL)) OR ((first_name IS NOT NULL) AND (surname IS NOT NULL) AND (date_of_birth IS NOT NULL)))),
+    CONSTRAINT users_email_shape CHECK (((email IS NULL) OR ((length(email) <= 254) AND (email = lower(btrim(email))) AND (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text)))),
+    CONSTRAINT users_email_verification_has_address CHECK (((email_verified_at IS NULL) OR (email IS NOT NULL)))
 );
 
 
@@ -3564,6 +3653,13 @@ CREATE INDEX support_requests_user_created_idx ON public.support_requests USING 
 
 
 --
+-- Name: users_verified_email_unique; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX users_verified_email_unique ON public.users USING btree (email) WHERE (email_verified_at IS NOT NULL);
+
+
+--
 -- Name: applications applications_guard_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3708,6 +3804,13 @@ CREATE TRIGGER offerings_guard_update BEFORE UPDATE ON public.offerings FOR EACH
 --
 
 CREATE TRIGGER users_guard_update BEFORE UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.guard_user_update();
+
+
+--
+-- Name: users users_reset_email_verification; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER users_reset_email_verification BEFORE UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.clear_user_email_verification();
 
 
 --
@@ -5034,6 +5137,13 @@ CREATE POLICY users_api_update ON public.users FOR UPDATE TO jeeker_app USING ((
 
 
 --
+-- Name: users users_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY users_system_select ON public.users FOR SELECT TO jeeker_system USING (true);
+
+
+--
 -- PostgreSQL database dump complete
 --
 
@@ -5082,4 +5192,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261212204000'),
     ('20261213205437'),
     ('20261213224338'),
-    ('20261214111629');
+    ('20261214111629'),
+    ('20261217174221');
