@@ -1153,13 +1153,18 @@ a key from a successful write returns `409 idempotency_conflict`. Failed
 requests can be retried with the same key. Success returns `200` with the
 GET /v1/me response.
 
+Codes are scoped to the user and saved address. The current and previous
+10-minute windows are accepted, so a code lasts 10–20 minutes from sending.
+Any API instance with the shared secret can verify it. The resend wait
+and wrong-code cap are process-local.
+
 | Status | Code | When |
 | --- | --- | --- |
 | 401 | `invalid_pin` | The code is wrong, invalid or stale |
 | 409 | `email_taken` | Verification only. Another account already verified the address |
 | 422 | `validation_failed` | `details.field` identifies an invalid `email` or `idempotency_key` |
 | 429 | `rate_limited` | A resend is too soon, or the attempt limit was reached. The latter sets `details.reason` to `new_pin_required` |
-| 503 | `sign_in_unavailable` | No authentication provider is wired for codes |
+| 503 | `email_unavailable` | Email verification is unconfigured, or SMTP delivery failed |
 
 #### Account settings (S-16)
 
@@ -1379,6 +1384,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `forbidden`                    | 403      | The job, application or booking belongs to someone else                                                                            |
 | `id_not_verified`              | 403      | The caller is at level 1 and would be allowed once ID verified. `details` carry `permission` and `level_required`. The app shows "Not allowed yet" and links to S-06 |
 | `email_unverified` | 403 | The actor must verify their email, or the worker must verify before being hired when `details.party` is `worker` |
+| `email_unavailable` | 503 | Email verification is unconfigured, or SMTP delivery failed |
 | `email_taken` | 409 | Another account already verified the address |
 | `blocked`                      | 409      | One of the two users has blocked the other                                                                                         |
 | `account_suspended`            | 403      | The account is suspended                                                                                                           |

@@ -31,3 +31,6 @@ Run the [job-list performance check](docs/job-list-performance.md) with a produc
 ## Working with coding agents
 
 [AGENTS.md](AGENTS.md) defines shared project context, workflow, Git rules and verification. [CLAUDE.md](CLAUDE.md) imports it for Claude Code. See [skills and hook recommendations](docs/engineering/agent-workflow.md) and the [history-based friction review](docs/engineering/friction-review-2026-11-13.md). Hooks are not activated.
+
+Preview the transactional emails with `pnpm --filter api email:preview`. Open
+`apps/api/.email-preview/index.html` to see the synthetic examples.

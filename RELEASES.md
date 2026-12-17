@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Jeeker emails you a code to confirm your address when email delivery is available (#309).
+
 - Add and verify an email in Settings to apply for jobs, hire or pay. TradeSafe sends payment receipts to that address.
 
 - Previously loaded chats stay read-only offline if Jeeker saw them close, and messages sent after reconnecting still appear after an offline restart (#296).
@@ -115,6 +117,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #309 adds Nodemailer SMTP, stateless verification codes and 15 local email previews. Event delivery follows in #310.
 
 - #306 adds private user email storage, authenticated code endpoints and verification checks for apply, hire and checkout.
 

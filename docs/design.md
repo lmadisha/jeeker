@@ -15,6 +15,8 @@ Every colour pair is checked against WCAG 2.2 AA by
 
 ---
 
+Transactional emails use the light semantic colour roles for readable HTML in email clients. The plain-text part includes the same message and destination.
+
 ## 1. Design approach
 
 ### 1.1 The idea: the work is the colour
