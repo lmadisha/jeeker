@@ -1,10 +1,13 @@
 import { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
 
+import { createEmailAdapter } from './adapters/email';
+import { FakeEmailAdapter } from './adapters/email.fake';
+import { createEmailCodes } from './email/codes';
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
 import { startAccountErasure } from './accounts/erasure';
 import { InMemoryCertificateRepository } from './certificates/certificate.repository.fake';
@@ -127,7 +130,16 @@ const fakeAdminUsers = new InMemoryAdminUserRepository(fakeUsers, { '+2700000000
 const fakeAdminCategories = new InMemoryAdminCategoryRepository(fakeUsers, fakeCategories, fakeCertificateRequirements);
 const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
 const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUsers, fakeJobs);
+const emailProvider = process.env.EMAIL_PROVIDER || 'fake';
+const emailAdapter = createEmailAdapter({ ...process.env, EMAIL_PROVIDER: emailProvider }, () => new FakeEmailAdapter());
+const emailSecret = process.env.EMAIL_CODE_SECRET || (emailProvider === 'fake' ? randomBytes(32).toString('hex') : undefined);
+const emailCodes = createEmailCodes(emailAdapter, emailSecret, {
+  fixedCode: emailProvider === 'fake' ? pin : undefined,
+  publicUrl: process.env.APP_PUBLIC_URL || webOrigin,
+});
+
 const api = createApiHandler({
+  emailCodes,
   systemDb,
   tasksSecret: process.env.TASKS_SECRET,
   reconciliation: db

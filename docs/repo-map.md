@@ -36,7 +36,7 @@ Dependencies point one way.
 apps/mobile ─┐
 apps/web    ─┼─►  packages/api-client, design-tokens, i18n, shared
 apps/admin  ─┘
-apps/api    ──►  packages/shared, packages/payments
+apps/api    ──►  packages/shared, packages/payments, packages/design-tokens
 packages/api-client ──► packages/shared
 packages/payments   ──► packages/shared
 packages/shared, design-tokens, i18n ──► nothing in this repo
@@ -55,6 +55,7 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - Push delivery uses `apps/api/src/adapters/push.ts` with Expo and fake adapters. Device routes, storage and `notifyUser` live in `apps/api/src/devices/`. The API bundles the push copy from `packages/i18n/src/en.json`. Mobile registers from `apps/mobile/src/pushDevices.ts` and uses the typed client in `apps/mobile/app/account.tsx`. See the [Android verification steps](../apps/mobile/README.md#verify-push-on-android-fr-22).
 - Android build and submission profiles live in `apps/mobile/eas.json`. [Android release build runbook](environments.md#android-release-build)
 - Payout accounts (FR-15, W-14): `apps/api/src/payout-accounts/` calls `PaymentProvider.registerPayoutAccount` and stores only the returned token in `payout_accounts`. Bank details are never stored or logged, and the replay store holds a keyed hash. Web and mobile screens are `PayoutAccount.tsx`.
+- Email delivery uses `apps/api/src/adapters/email.ts` with SMTP and development-only fake implementations. `apps/api/src/email/` contains `codes.ts`, `layout.ts`, `templates.ts`, `examples.ts` and `preview.ts` with tests. It bundles English copy from `packages/i18n/src/en.json` and light semantic colours from `packages/design-tokens`.
 - Email (S-05a) uses `apps/mobile/app/email.tsx` and `apps/web/app/email/page.tsx`. Each app shares its `src/EmailForm.tsx` with Settings. The cross-platform editor lives in `packages/api-client/src/email-editor.ts` and the API in `apps/api/src/accounts/`.
 - Settings (S-16, NFR-10): both apps reuse their account details and role forms. `packages/api-client/src/settings-editor.ts` shares the settings request state. The account repository owns preference storage and the notification repository checks it before delivery.
 - Account erasure (S-16, NFR-07): `apps/api/src/accounts/erasure.ts` handles self-service deletion and storage recovery. The account repository issues and revokes sessions and persists cleanup receipts in PostgreSQL.

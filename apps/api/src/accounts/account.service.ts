@@ -3,12 +3,13 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, type SettingsPatch, type UserType } from '@jeeker/shared';
 
 import type { AuthAdapter } from '../adapters/auth';
+import type { EmailCodes } from '../email/codes';
 import type { UserAccount, UserDetails, UserRepository } from './user.repository';
 
 /**
  * Account business rules, with no HTTP in it: sign-in with its resend wait and wrong-PIN cap, then
  * roles and details. Routes check can() first. Nothing here logs a phone number, PIN or token.
- * Both dependencies are optional because production has no sign-in provider yet (#61).
+ * Phone sign-in and email verification have independent providers.
  */
 export class AccountService {
   // ponytail: in-memory, per process. Replace with the database when the real provider lands.
@@ -21,10 +22,15 @@ export class AccountService {
     private readonly users?: UserRepository,
     private readonly auth?: AuthAdapter,
     private readonly now: () => number = Date.now,
+    private readonly emailCodes?: EmailCodes,
   ) {}
 
   get signInAvailable() {
     return Boolean(this.users && this.auth);
+  }
+
+  get emailAvailable() {
+    return Boolean(this.users && this.emailCodes);
   }
 
   private phoneDigest(phone: string) {
@@ -121,16 +127,17 @@ export class AccountService {
   saveEmail(userId: string, email: string) {
     const key = this.phoneDigest(`email:${userId}:${email}`);
     return this.sendPin(key, () => this.users!.saveEmail(userId, email, async () => {
-      await this.auth!.requestEmailPin(email);
+      await this.emailCodes!.send(userId, email);
     }), (result) => result === true);
   }
 
   async verifyEmail(userId: string, pin: string) {
     const { email } = await this.readEmail(userId);
     if (!email) return 'invalid_pin';
-    const key = this.phoneDigest(`email:${userId}:${email}`);
-    if (!this.nextPinAt.has(key)) return 'invalid_pin';
-    const failure = await this.checkPin(key, () => this.auth!.verifyEmailPin(email, pin));
+    // Not cleared by a resend: a resend in the same window sends the same code.
+    // ponytail: per-process count, like phone sign-in; move to the database with #310's outbox if instances multiply.
+    const key = this.phoneDigest(`email:${userId}:${email}:${this.emailCodes!.window()}`);
+    const failure = await this.checkPin(key, () => this.emailCodes!.check(userId, email, pin));
     if (failure) return failure;
     const confirmed = await this.users!.confirmEmail(userId, email);
     if (confirmed === 'taken') return 'email_taken';

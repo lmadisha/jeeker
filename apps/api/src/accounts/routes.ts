@@ -28,6 +28,7 @@ import { bearerToken } from '../adapters/auth';
 import type { StorageAdapter } from '../adapters/storage';
 import { readJson, sendError, sendJson, sendRateLimited } from '../http';
 import { createMutationReplay, mutationKey } from '../mutate';
+import { EmailDeliveryError } from '../email/codes';
 import type { AccountService } from './account.service';
 import type { UserAccount, UserDetails } from './user.repository';
 
@@ -182,7 +183,7 @@ async function fullMeBody(user: UserAccount, deps: MeDeps): Promise<MeResponse> 
   return body;
 }
 
-type EmailResult = MeResponse | 'email_taken' | 'invalid_pin' | false | { retryAfterSeconds: number };
+type EmailResult = MeResponse | 'email_unavailable' | 'email_taken' | 'invalid_pin' | false | { retryAfterSeconds: number };
 
 export function createEmailRoutes(deps: MeDeps) {
   const replaySecret = randomBytes(32);
@@ -214,8 +215,8 @@ export function createEmailRoutes(deps: MeDeps) {
         permission: 'account.manage', level_required: 1,
       });
     }
-    if (!deps.service.signInAvailable) {
-      return sendError(response, 503, 'sign_in_unavailable', 'Sign-in is unavailable.');
+    if (!deps.service.emailAvailable) {
+      return sendError(response, 503, 'email_unavailable', 'Email verification is unavailable.');
     }
     if (!mutationKey(request)) return invalid(response, 'idempotency_key');
     const input = await readJson(request);
@@ -229,12 +230,18 @@ export function createEmailRoutes(deps: MeDeps) {
     response.setHeader('Cache-Control', 'no-store');
     return mutate(request, response, user.id, `me.email.${field}`, () => ({
       run: () => inOrder(user.id, async () => {
-        const result = email
-          ? await deps.service.saveEmail(user.id, email)
-          : await deps.service.verifyEmail(user.id, pin!);
-        return result === true ? fullMeBody(user, deps) : result;
+        try {
+          const result = email
+            ? await deps.service.saveEmail(user.id, email)
+            : await deps.service.verifyEmail(user.id, pin!);
+          return result === true ? fullMeBody(user, deps) : result;
+        } catch (error) {
+          if (error instanceof EmailDeliveryError) return 'email_unavailable';
+          throw error;
+        }
       }),
     }), (result) => {
+      if (result === 'email_unavailable') return sendError(response, 503, result, 'Email verification is unavailable.');
       if (result === 'email_taken') return sendError(response, 409, result, 'That address is already in use.');
       if (result === 'invalid_pin') return sendError(response, 401, result, 'That PIN is not right.');
       if (!result) return sendError(response, 401, 'unauthenticated', 'Sign in to continue.');

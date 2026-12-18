@@ -37,9 +37,22 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | API | `PRIVACY_URL` | Optional privacy link in Settings |
 | API | `CANCELLATION_POLICY_URL` | Optional cancellation policy link in Settings |
 | Local API (`dev.ts`) | `AI_PROVIDER` | `fake` gives canned job reasons. Unset (and in every deployment, as no AI provider is chosen yet), job reasons come from the rules |
+| API | `EMAIL_PROVIDER` | Set to `smtp` to enable SMTP. Local dev defaults to `fake` and uses `DEV_SIGN_IN_PIN` for the fake code |
+| API | `SMTP_HOST` | SMTP relay hostname |
+| API | `SMTP_PORT` | SMTP relay port |
+| API | `SMTP_SECURE` | `true` for implicit TLS or `false` for STARTTLS |
+| API | `SMTP_USER` | SMTP relay username |
+| API secret | `SMTP_PASS` | SMTP relay password |
+| API | `EMAIL_FROM` | Sender address authorised by the relay |
+| API secret | `EMAIL_CODE_SECRET` | At least 32 bytes. Share the same value across instances. The local fake can use a generated process-local key |
+| API | `APP_PUBLIC_URL` | Public HTTP(S) web URL for email footer and action links |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.
+
+With SMTP selected, the verification endpoints require the relay settings and
+code secret above. See [the email API](api.md#account-email-s-05a) for failure
+responses. Run `pnpm --filter api email:preview` to inspect synthetic examples.
 
 ## Android release build
 

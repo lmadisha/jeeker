@@ -23,3 +23,6 @@ __pycache__/
 # Graphify output (local only)
 graphify-out/
 /apps/api/api/
+
+# Generated local email previews
+apps/api/.email-preview/

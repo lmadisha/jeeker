@@ -8,6 +8,20 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-18 — Sending email (#309)
+
+Email codes previously went through the development sign-in fake. Jeeker now
+uses a separate SMTP adapter, as in MaidServSA, and derives verification codes
+that any API instance can check. This supersedes the #306 email code provider
+decision below. The 15 templates share translated copy and only the verification
+code is sent in this issue. Lifecycle email delivery follows in #310.
+
+**Cost.** The owner will choose an SMTP relay account. As of 2026-12-18,
+there is no account or relay cost.
+
+**Open.** lmadisha owns the mail host decision. The current defaults are
+fake delivery in development and `503 email_unavailable` in production.
+
 ## 2026-12-17 — User email and email sign-up (#306, #307)
 
 Jeeker knew users only by phone number. TradeSafe, the escrow provider, needs a

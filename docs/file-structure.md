@@ -398,6 +398,9 @@ apps/api/
 │   │   └── errors.ts            The one error shape
 │   ├── adapters/                Outside services behind interfaces
 │   │   ├── auth/                Sign-in and one-time PINs
+│   │   ├── email.ts             Email adapter interface and provider selection
+│   │   ├── email.smtp.ts        Nodemailer transport and configuration
+│   │   ├── email.fake.ts        In-memory email delivery for dev and tests
 │   │   ├── storage.ts           Object creation and signed reads
 │   │   ├── storage.gcs.ts       Private Google Cloud Storage adapter
 │   │   ├── storage.fake.ts      In-memory object storage for dev and tests
@@ -410,6 +413,15 @@ apps/api/
 │   │   ├── push.expo.test.ts   Expo ticket and batch behaviour
 │   │   ├── realtime/            Live chat delivery
 │   │   └── llm/                 The AI model
+│   ├── email/                   Verification codes and transactional email
+│   │   ├── codes.ts             Stateless verification codes
+│   │   ├── layout.ts            Shared inline-styled table layout
+│   │   ├── templates.ts         Typed HTML and plain-text rendering
+│   │   ├── examples.ts          Synthetic entries for every template kind
+│   │   ├── preview.ts           Writes to the ignored .email-preview/ directory
+│   │   ├── codes.test.ts        Code binding and expiration tests
+│   │   ├── email.smtp.test.ts   Transport selection and delivery tests
+│   │   └── templates.test.ts    Rendering, escaping and currency tests
 │   └── lib/                     config.ts, logger.ts
 └── tests/                       Mirrors src/: routes/, services/
 ```

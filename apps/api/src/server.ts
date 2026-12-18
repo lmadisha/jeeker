@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 
 import type { PaymentProvider } from '@jeeker/payments';
 
+import type { EmailCodes } from './email/codes';
 import type { AuthAdapter } from './adapters/auth';
 import type { AiAdapter } from './adapters/ai';
 import type { PushAdapter } from './adapters/push';
@@ -165,6 +166,7 @@ export interface ApiServerOptions {
   /** Direct or session-pooled URL for LISTEN in a long-lived API process. */
   payoutListenUrl?: string;
   auth?: AuthAdapter;
+  emailCodes?: EmailCodes;
   storage?: StorageAdapter;
   devices?: DeviceRepository;
   payoutAccounts?: PayoutAccountRepository;
@@ -224,6 +226,7 @@ export function createApiHandler({
   payouts = createLiveDispatcher(systemDb, paymentProvider),
   refunds = createRefundDispatcher(systemDb, paymentProvider),
   auth,
+  emailCodes,
   storage,
   devices,
   payoutAccounts,
@@ -273,7 +276,7 @@ export function createApiHandler({
       return protocol === 'https:' || protocol === 'http:';
     }),
   );
-  const service = new AccountService(users, auth, now);
+  const service = new AccountService(users, auth, now, emailCodes);
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
   const authRoutes = createAuthRoutes({ service });
   const emailRoutes = createEmailRoutes({ service, policyUrls, storage });

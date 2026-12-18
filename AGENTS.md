@@ -52,6 +52,7 @@ workspace symlinks at runtime.
 - Build Android: see the [Android release build runbook](docs/environments.md#android-release-build)
 - Run web: `pnpm --filter web dev`
 - Run API: `pnpm --filter api dev`
+- Preview transactional emails: `pnpm --filter api email:preview`
 - Test one file: `pnpm test path/to/file.test.ts`
 - Test everything: `pnpm test`
 - Measure job-list speed: see [the 3G benchmark](docs/job-list-performance.md)

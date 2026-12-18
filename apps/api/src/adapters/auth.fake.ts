@@ -16,14 +16,6 @@ export class FakeAuthAdapter implements AuthAdapter {
     // Nothing to send: the PIN is fixed.
   }
 
-  async requestEmailPin() {
-    await this.requestPin();
-  }
-
-  async verifyEmailPin(email: string, pin: string) {
-    return this.verifyPin(email, pin);
-  }
-
   async verifyPin(_phone: string, pin: string) {
     return this.options.pin !== undefined && pin === this.options.pin;
   }
