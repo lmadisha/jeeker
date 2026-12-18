@@ -6,6 +6,8 @@ import type { AdminLevel, SettingsPatch, UserType } from '@jeeker/shared';
  */
 export interface UserAccount {
   id: string;
+  phone?: string | null;
+  pendingEmail?: string | null;
   email?: string | null;
   emailVerified?: boolean;
   firstName?: string | null;
@@ -40,7 +42,7 @@ export type ErasureResult = { state: 'pending'; task: ErasureTask } |
 export type ConfirmEmailResult = 'verified' | 'taken' | 'stale';
 
 export interface UserRepository {
-  readEmail(id: string): Promise<{ email: string | null; emailVerified: boolean }>;
+  readEmail(id: string): Promise<{ email: string | null; emailVerified: boolean; pendingEmail: string | null }>;
   saveEmail(id: string, email: string, send: () => Promise<void>): Promise<boolean>;
   confirmEmail(id: string, email: string): Promise<ConfirmEmailResult>;
   findById(id: string): Promise<UserAccount | null>;
@@ -61,6 +63,8 @@ export interface UserRepository {
   findByPhone(phone: string): Promise<UserAccount | null>;
   /** Returns the account for a phone number, creating a type-less one the first time. */
   findOrCreateByPhone(phone: string): Promise<UserAccount>;
+  findOrCreateByEmail(email: string): Promise<UserAccount>;
+  confirmPhone(id: string, phone: string): Promise<ConfirmEmailResult>;
   createSession(id: string, digest: string): Promise<boolean>;
   findBySession(digest: string): Promise<UserAccount | null>;
   beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult>;

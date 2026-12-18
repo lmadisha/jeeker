@@ -2,7 +2,7 @@ import { normaliseEmail, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, type MeResponse } 
 
 import type { RequestError } from './request-state';
 
-export type EmailAccount = Pick<MeResponse, 'email' | 'email_verified' | 'suspended'>;
+export type EmailAccount = Pick<MeResponse, 'email' | 'email_verified' | 'suspended'> & Pick<Partial<MeResponse>, 'pendingEmail'>;
 export type EmailMode = 'change' | 'verify';
 type Operation = 'save' | 'verify';
 
@@ -26,14 +26,14 @@ export function emailEditor({ mode, initial, read, save, verify, newKey, request
   requestError: (error: unknown) => RequestError;
 }) {
   let state: State = {
-    account: initial, step: stepFor(initial), email: initial?.email ?? '',
+    account: initial, step: stepFor(initial), email: initial?.pendingEmail ?? initial?.email ?? '',
     pin: '', busy: false, resendAt: 0,
   };
   const listeners = new Set<() => void>();
   let retry: { operation: Operation; value: string; key: string } | undefined;
 
   function stepFor(account?: EmailAccount) {
-    return mode === 'verify' && account?.email && !account.email_verified ? 'code' : 'address';
+    return account?.pendingEmail || (mode === 'verify' && account?.email && !account.email_verified) ? 'code' : 'address';
   }
 
   function update(patch: Partial<State>) {
@@ -46,7 +46,7 @@ export function emailEditor({ mode, initial, read, save, verify, newKey, request
     update({ busy: true, error: undefined });
     try {
       const account = await read();
-      update({ account, step: stepFor(account), email: account.email ?? '' });
+      update({ account, step: stepFor(account), email: account.pendingEmail ?? account.email ?? '' });
     } catch (failure) {
       update({ error: requestError(failure).code });
     } finally {
@@ -62,10 +62,10 @@ export function emailEditor({ mode, initial, read, save, verify, newKey, request
       const account = operation === 'save' ? await save(value, key) : await verify(value, key);
       retry = undefined;
       update({
-        account, email: account.email ?? '', pin: '', step: 'code',
+        account, email: account.pendingEmail ?? account.email ?? '', pin: '', step: 'code',
         ...(operation === 'save' && { resendAt: Date.now() + PIN_RESEND_WAIT_SECONDS * 1000 }),
       });
-      return account.email_verified;
+      return operation === 'verify' && account.email_verified && !account.pendingEmail;
     } catch (failure) {
       const error = requestError(failure);
       retry = error.status === 0 || (error.status ?? 0) >= 500 ? { operation, value, key } : undefined;

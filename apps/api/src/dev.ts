@@ -144,6 +144,8 @@ const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUser
 const api = createApiHandler({
   emailCodes,
   emailOutbox,
+  signInAttemptSecret: emailSecret,
+  requireDurableSignInAttempts: Boolean(db),
   systemDb,
   tasksSecret: process.env.TASKS_SECRET,
   reconciliation: db

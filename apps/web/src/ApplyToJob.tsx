@@ -5,7 +5,7 @@ import { size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { formatMoney, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
@@ -117,6 +117,7 @@ export default function ApplyToJob() {
 }
 
 function Application({ id, token, queue }: { id: string; token: string | null | undefined; queue?: OfflineQueue }) {
+  const router = useRouter();
   const offline = useQueueSnapshot(queue);
   const queued = offline.waiting.some((entry) => entry.kind === 'apply' && entry.target === id);
   const accepted = offline.sent.find((entry) => entry.kind === 'apply' && entry.target === id);
@@ -157,7 +158,10 @@ function Application({ id, token, queue }: { id: string; token: string | null | 
       setState(application ? { kind: 'sent', applicationId: application.id } : { ...state, sending: false });
     } catch (error) {
       const code = error instanceof ApiError ? error.code : 'unknown';
-      if (code === 'not_found') setState({ kind: 'notFound' });
+      if (code === 'phone_required') {
+        setState({ ...state, sending: false });
+        router.push('/add-phone');
+      } else if (code === 'not_found') setState({ kind: 'notFound' });
       else if (code === 'already_applied') setState({ kind: 'alreadyApplied' });
       else if (Object.hasOwn(applyErrors, code)) setState({ kind: 'blocked', code });
       else setState({ ...state, sending: false, failed: true, failureCode: code === 'offline_queue_unavailable' ? code : undefined });

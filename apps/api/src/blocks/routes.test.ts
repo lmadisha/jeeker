@@ -20,6 +20,7 @@ test('block status is private and either direction prevents apply, chat, shortli
   const suspended = randomUUID();
   const users = new InMemoryUserRepository([client, worker, stranger, suspended].map((id) => ({
     id, types: id === worker ? ['worker'] : ['client'], idVerified: true,
+    phone: `fixture:${id}`,
     emailVerified: true,
     suspended: id === suspended, detailsComplete: true, hasPayoutAccount: true, adminLevel: null,
   })));

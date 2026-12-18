@@ -79,7 +79,7 @@ test('returns types, level, admin level and permissions', async () => {
 
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'email', 'email_verified', 'first_name', 'id', 'level', 'permissions', 'photo_url', 'settings', 'suspended', 'types']);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'email', 'email_verified', 'first_name', 'id', 'level', 'pendingEmail', 'permissions', 'phone', 'photo_url', 'settings', 'suspended', 'types']);
 });
 
 test.each([
@@ -105,7 +105,7 @@ test('a suspended user can still read their account', async () => {
   expect(body.permissions['jobs.post']).toBe('no');
 });
 
-test('admin-only account gets 200 with admin permissions only', async () => {
+test('admin-only account can read its own account and link a phone', async () => {
   const { status, body } = await get(full, 't3');
   expect(status).toBe(200);
   expect(body).toMatchObject({ id: 'u3', types: [], admin_level: 'moderator' });
@@ -113,6 +113,7 @@ test('admin-only account gets 200 with admin permissions only', async () => {
   expect(body.permissions['admin.ledger.view']).toBe('no');
   expect(body.permissions['jobs.post']).toBe('no');
   expect(body.permissions['account.manage']).toBe('no');
+  expect(body.permissions['account.phone']).toBe('own');
 });
 
 test('suspended admin can read /v1/me and holds only own reads', async () => {

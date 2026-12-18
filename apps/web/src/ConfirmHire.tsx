@@ -11,7 +11,7 @@ import {
   cancellationSummary,
 } from '@jeeker/shared';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { LoadingState, RequestState } from './components/ScreenState';
@@ -35,8 +35,10 @@ export function ConfirmHire({
   preview,
   onHire,
   onCheckout,
+  onPhoneRequired,
 }: {
   preview: HirePreview;
+  onPhoneRequired?: () => void;
   onHire: (key: string) => Promise<{ checkout_url: string }>;
   onCheckout: (url: string) => void | Promise<void>;
 }) {
@@ -58,6 +60,11 @@ export function ConfirmHire({
       const { checkout_url } = await onHire(key);
       await onCheckout(checkout_url);
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'phone_required' && failure.details?.party !== 'worker'
+        && onPhoneRequired) {
+        onPhoneRequired();
+        return;
+      }
       setWorkerEmail(failure instanceof ApiError && failure.details?.party === 'worker');
       setError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
@@ -93,6 +100,7 @@ export function ConfirmHire({
       {sending && <LoadingState label={t.openingCheckout} rows={1} />}
       {error === 'email_unverified'
         ? <RequestState error={{ code: error, details: { party: workerEmail ? 'worker' : undefined } }} />
+        : error === 'phone_required' && workerEmail ? <ErrorText>{en.signIn.workerPhoneRequired}</ErrorText>
         : error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
         <Button action="write"
@@ -127,6 +135,7 @@ function HirePage({
   applicationId: string;
   token: string | null | undefined;
 }) {
+  const router = useRouter();
   const [result, setResult] = useState<HirePreview | string>();
   const [attempt, setAttempt] = useState(0);
   const error =
@@ -171,6 +180,7 @@ function HirePage({
         typeof result !== 'string' && (
           <ConfirmHire
             preview={result}
+            onPhoneRequired={() => router.push('/add-phone')}
             onHire={(key) =>
               hireApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, key)
             }

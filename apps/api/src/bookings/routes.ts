@@ -1,3 +1,4 @@
+import { sendPhoneRefusal } from '../accounts/phone-gate';
 import { sendEmailRefusal } from '../accounts/email-gate';
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -403,9 +404,11 @@ export function createBookingRoutes({
           return sendError(response, 409, result, 'This application can no longer be hired.');
         if (result === 'payment_provider_unavailable')
           return sendError(response, 502, result, 'Checkout is temporarily unavailable.');
+        if (result === 'phone_required' || result === 'worker_phone_required') return sendPhoneRefusal(response, result);
         if (result === 'email_unverified' || result === 'worker_email_unverified') return sendEmailRefusal(response, result);
         if (replayed) {
           const current = await bookings.payableBooking(me.id, result.booking.id, true);
+          if (current === 'phone_required' || current === 'worker_phone_required') return sendPhoneRefusal(response, current);
           if (current === 'email_unverified' || current === 'worker_email_unverified') return sendEmailRefusal(response, current);
           if (typeof current === 'string') return sendError(response, 409, 'payment_window_closed', 'The payment window has ended.');
         }
@@ -427,6 +430,7 @@ export function createBookingRoutes({
 
     // Check the current state before replaying a previously issued provider link.
     const booking = await bookings.payableBooking(me.id, id);
+    if (booking === 'phone_required' || booking === 'worker_phone_required') return sendPhoneRefusal(response, booking);
     if (booking === 'email_unverified' || booking === 'worker_email_unverified') return sendEmailRefusal(response, booking);
     if (booking === 'not_found') return missingBooking(response);
     if (booking === 'forbidden')

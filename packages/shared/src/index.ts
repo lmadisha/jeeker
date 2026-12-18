@@ -115,7 +115,7 @@ export interface AdminUserSummary {
   id: string;
   firstName: string | null;
   lastInitial: string | null;
-  maskedPhone: string;
+  maskedPhone: string | null;
   roles: ('client' | 'worker')[];
   adminLevel: AdminLevel | null;
   suspended: boolean;

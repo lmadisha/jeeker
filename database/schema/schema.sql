@@ -758,8 +758,14 @@ CREATE FUNCTION public.clear_user_email_verification() RETURNS trigger
 begin
   if new.erased_at is not null then
     new.email := null;
+    new.pending_email := null;
     new.email_verified_at := null;
-  elsif new.email is distinct from old.email then
+  -- confirm_own_email must be owned by jeeker_migrator for this exemption.
+  elsif new.email is distinct from old.email and not (
+    current_user = 'jeeker_migrator' and old.pending_email is not null
+    and new.email = old.pending_email and new.pending_email is null
+    and new.email_verified_at is not null
+  ) then
     new.email_verified_at := null;
   end if;
   return new;
@@ -868,6 +874,25 @@ $$;
 
 
 --
+-- Name: confirm_account_phone(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.confirm_account_phone(p_id uuid, p_phone text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  update public.users u set phone = p_phone from public.current_api_actor() a
+  where a.actor_id = p_id and a.is_active and u.id = p_id and u.erased_at is null and u.phone is null;
+  if found then return 'verified'; end if;
+  return 'stale';
+exception when unique_violation then
+  return 'taken';
+end
+$$;
+
+
+--
 -- Name: confirm_own_email(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -877,9 +902,10 @@ CREATE FUNCTION public.confirm_own_email(p_email text) RETURNS text
     AS $$
 begin
   update public.users u
-  set email_verified_at = coalesce(u.email_verified_at, now())
+  set email = coalesce(u.pending_email, u.email), pending_email = null,
+      email_verified_at = case when u.pending_email is null then coalesce(u.email_verified_at, now()) else now() end
   from public.current_api_actor() a
-  where a.actor_id = u.id and a.is_active and u.erased_at is null and u.email = p_email;
+  where a.actor_id = u.id and a.is_active and u.erased_at is null and coalesce(u.pending_email, u.email) = p_email;
 
   if found then
     return 'verified';
@@ -947,6 +973,19 @@ CREATE FUNCTION public.current_user_email() RETURNS TABLE(email text, email_veri
   from public.current_api_actor() a
   join public.users u on u.id = a.actor_id
   where u.erased_at is null
+$$;
+
+
+--
+-- Name: current_user_pending_email(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_user_pending_email() RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select u.pending_email from public.current_api_actor() a
+  join public.users u on u.id = a.actor_id where u.erased_at is null
 $$;
 
 
@@ -2464,6 +2503,26 @@ $$;
 
 
 --
+-- Name: sign_in_by_email(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.sign_in_by_email(p_email text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  account_id uuid;
+begin
+  if (select is_system from public.current_api_actor()) is not true then return null; end if;
+  insert into public.users (email, email_verified_at) values (p_email, now())
+    on conflict (email) where email_verified_at is not null
+    do update set email = excluded.email returning id into account_id;
+  return account_id;
+end
+$$;
+
+
+--
 -- Name: reviews; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2547,6 +2606,31 @@ CREATE FUNCTION public.user_email_verified(p_user_id uuid) RETURNS boolean
     from public.current_api_actor() a
     join public.users u on u.id = p_user_id
     where u.erased_at is null and u.email_verified_at is not null
+      and (a.is_system or (a.is_active and exists (
+        select 1 from public.users actor where actor.id = a.actor_id and actor.erased_at is null
+      ) and (u.id = a.actor_id or (u.is_worker and exists (
+        select 1
+        from public.applications application
+        join public.jobs job on job.id = application.job_id
+        where application.worker_id = u.id and job.client_id = a.actor_id
+      )))))
+  )
+$$;
+
+
+--
+-- Name: user_has_phone(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.user_has_phone(p_user_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select exists (
+    select 1
+    from public.current_api_actor() a
+    join public.users u on u.id = p_user_id
+    where u.erased_at is null and u.phone is not null
       and (a.is_system or (a.is_active and exists (
         select 1 from public.users actor where actor.id = a.actor_id and actor.erased_at is null
       ) and (u.id = a.actor_id or (u.is_worker and exists (
@@ -3054,7 +3138,7 @@ END),
 
 CREATE TABLE public.users (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    phone text NOT NULL,
+    phone text,
     first_name text,
     surname text,
     photo_path text,
@@ -3070,10 +3154,13 @@ CREATE TABLE public.users (
     erased_at timestamp with time zone,
     email text,
     email_verified_at timestamp with time zone,
+    pending_email text,
     CONSTRAINT users_check CHECK (((admin_level IS NULL) OR (NOT (is_client OR is_worker)))),
     CONSTRAINT users_details_all_or_none CHECK ((((first_name IS NULL) AND (surname IS NULL) AND (date_of_birth IS NULL)) OR ((first_name IS NOT NULL) AND (surname IS NOT NULL) AND (date_of_birth IS NOT NULL)))),
     CONSTRAINT users_email_shape CHECK (((email IS NULL) OR ((length(email) <= 254) AND (email = lower(btrim(email))) AND (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text)))),
-    CONSTRAINT users_email_verification_has_address CHECK (((email_verified_at IS NULL) OR (email IS NOT NULL)))
+    CONSTRAINT users_email_verification_has_address CHECK (((email_verified_at IS NULL) OR (email IS NOT NULL))),
+    CONSTRAINT users_pending_email_shape CHECK (((pending_email IS NULL) OR ((length(pending_email) <= 254) AND (pending_email = lower(btrim(pending_email))) AND (pending_email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text)))),
+    CONSTRAINT users_sign_in_identity CHECK (((phone IS NOT NULL) OR (email_verified_at IS NOT NULL)))
 );
 
 
@@ -3177,6 +3264,20 @@ CREATE TABLE public.reports (
 
 CREATE TABLE public.schema_migrations (
     version character varying NOT NULL
+);
+
+
+--
+-- Name: sign_in_attempts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sign_in_attempts (
+    key text NOT NULL,
+    next_send_at timestamp with time zone NOT NULL,
+    wrong_count integer NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT sign_in_attempts_key_check CHECK ((key ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT sign_in_attempts_wrong_count_check CHECK ((wrong_count >= 0))
 );
 
 
@@ -3531,6 +3632,14 @@ ALTER TABLE ONLY public.reviews
 
 ALTER TABLE ONLY public.schema_migrations
     ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
+
+
+--
+-- Name: sign_in_attempts sign_in_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sign_in_attempts
+    ADD CONSTRAINT sign_in_attempts_pkey PRIMARY KEY (key);
 
 
 --
@@ -3894,6 +4003,13 @@ CREATE INDEX reviews_hidden ON public.reviews USING btree (booking_id) WHERE (NO
 --
 
 CREATE INDEX reviews_subject ON public.reviews USING btree (subject_id, category_id, created_at DESC) WHERE visible;
+
+
+--
+-- Name: sign_in_attempts_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sign_in_attempts_expires_at ON public.sign_in_attempts USING btree (expires_at);
 
 
 --
@@ -5391,6 +5507,19 @@ CREATE POLICY reviews_select ON public.reviews FOR SELECT TO jeeker_app USING ((
 
 
 --
+-- Name: sign_in_attempts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.sign_in_attempts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: sign_in_attempts sign_in_attempts_system; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY sign_in_attempts_system ON public.sign_in_attempts TO jeeker_system USING (true) WITH CHECK (true);
+
+
+--
 -- Name: support_requests; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5543,4 +5672,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261213224338'),
     ('20261214111629'),
     ('20261217174221'),
-    ('20261218054241');
+    ('20261218054241'),
+    ('20261218114103');

@@ -29,10 +29,10 @@ test.skipIf(!url || !adminUrl || !systemUrl)('private account contact data is sc
     expect(await repo.saveEmail(ownerId, address, send)).toBe(true);
     expect(await repo.saveEmail(otherId, address, send)).toBe(true);
     expect(await repo.confirmEmail(ownerId, address)).toBe('verified');
-    expect(await repo.readEmail(ownerId)).toEqual({ email: address, emailVerified: true });
+    expect(await repo.readEmail(ownerId)).toMatchObject({ email: address, emailVerified: true });
     expect(await repo.confirmEmail(otherId, address)).toBe('taken');
     expect(send).toHaveBeenCalledTimes(2);
-    expect(await repo.readEmail(otherId)).toEqual({ email: address, emailVerified: false });
+    expect(await repo.readEmail(otherId)).toMatchObject({ email: address, emailVerified: false });
 
     await expect(db.asUser(otherId, (tx) => tx.query('select email from users where id = $1', [ownerId])))
       .rejects.toMatchObject({ code: '42501' });
@@ -42,7 +42,7 @@ test.skipIf(!url || !adminUrl || !systemUrl)('private account contact data is sc
     await expect(repo.saveEmail(ownerId, otherAddress, async () => {
       throw new Error('Provider unavailable');
     })).rejects.toThrow('Provider unavailable');
-    expect(await repo.readEmail(ownerId)).toEqual({ email: address, emailVerified: true });
+    expect(await repo.readEmail(ownerId)).toMatchObject({ email: address, emailVerified: true });
   } finally {
     await db.end();
     await systemDb.end();
@@ -66,6 +66,9 @@ test.skipIf(!url || !adminUrl)('erasure waits for an in-flight profile upload an
 
   try {
     await admin.connect();
+    await admin.query('update users set email = $2, email_verified_at = now(), pending_email = $3 where id = $1', [
+      id, `${id}@example.net`, `pending-${id}@example.net`,
+    ]);
     expect(await repo.createSession(id, digest)).toBe(true);
     const upload = repo.updatePhotoPath(id, path, async () => {
       entered();
@@ -93,6 +96,8 @@ test.skipIf(!url || !adminUrl)('erasure waits for an in-flight profile upload an
     expect(staleUpload).not.toHaveBeenCalled();
     expect(await repo.updateDetails(id, { firstName: 'Late', surname: 'Write', dateOfBirth: '1990-01-01' })).toBeNull();
     expect(await repo.findBySession(digest)).toBeNull();
+    const erased = await admin.query('select phone, email, pending_email, email_verified_at from users where id = $1', [id]);
+    expect(erased.rows).toEqual([{ phone: `erased:${id}`, email: null, pending_email: null, email_verified_at: null }]);
   } finally {
     release();
     await db.end();

@@ -60,6 +60,8 @@ export default createApiHandler({
   emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,
   }),
+  signInAttemptSecret: process.env.EMAIL_CODE_SECRET,
+  requireDurableSignInAttempts: true,
   systemDb,
   emailOutbox,
   kickEmailOutbox,

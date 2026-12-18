@@ -36,6 +36,24 @@ export interface Database {
           "created_at": string;
         };
       };
+      "audit_log": {
+        Row: {
+          "id": string;
+          "actor_id": string;
+          "action": string;
+          "target_type": string;
+          "target_id": string;
+          "details": Json;
+          "created_at": string;
+        };
+      };
+      "blocks": {
+        Row: {
+          "blocker_id": string;
+          "blocked_id": string;
+          "created_at": string;
+        };
+      };
       "booking_proof_photos": {
         Row: {
           "id": string;
@@ -45,6 +63,22 @@ export interface Database {
           "content_type": string;
           "size_bytes": number;
           "created_at": string;
+        };
+      };
+      "booking_refunds": {
+        Row: {
+          "booking_id": string;
+          "amount_cents": number;
+          "currency": string;
+          "idempotency_key": string;
+          "requested_by": string;
+          "status": string;
+          "attempts": number;
+          "next_attempt_at": string;
+          "provider_operation_id": string | null;
+          "last_error": string | null;
+          "created_at": string;
+          "updated_at": string;
         };
       };
       "bookings": {
@@ -75,6 +109,52 @@ export interface Database {
           "is_active": boolean;
         };
       };
+      "category_requirements": {
+        Row: {
+          "id": string;
+          "category_id": string;
+          "name": string;
+          "is_active": boolean;
+          "created_at": string;
+        };
+      };
+      "certificates": {
+        Row: {
+          "id": string;
+          "worker_id": string;
+          "requirement_id": string;
+          "storage_path": string;
+          "status": Database['public']['Enums']["certificate_status"];
+          "rejection_reason": string | null;
+          "created_at": string;
+          "decided_at": string | null;
+          "decided_by": string | null;
+        };
+      };
+      "device_tokens": {
+        Row: {
+          "user_id": string;
+          "token": string;
+          "platform": string;
+          "updated_at": string;
+        };
+      };
+      "disputes": {
+        Row: {
+          "id": string;
+          "booking_id": string;
+          "raised_by": string;
+          "reason": string;
+          "evidence": Json;
+          "status": Database['public']['Enums']["dispute_status"];
+          "decision": Database['public']['Enums']["dispute_decision"] | null;
+          "client_refund_cents": number | null;
+          "worker_payout_cents": number | null;
+          "decided_by": string | null;
+          "decided_at": string | null;
+          "created_at": string;
+        };
+      };
       "email_outbox": {
         Row: {
           "id": string;
@@ -89,6 +169,18 @@ export interface Database {
           "failed_at": string | null;
           "last_error": string | null;
           "created_at": string;
+        };
+      };
+      "id_documents": {
+        Row: {
+          "id": string;
+          "user_id": string;
+          "storage_path": string;
+          "status": Database['public']['Enums']["id_document_status"];
+          "rejection_reason": string | null;
+          "created_at": string;
+          "decided_at": string | null;
+          "decided_by": string | null;
         };
       };
       "jobs": {
@@ -123,12 +215,43 @@ export interface Database {
           "created_at": string;
         };
       };
+      "messages": {
+        Row: {
+          "id": string;
+          "application_id": string;
+          "sender_id": string;
+          "body": string;
+          "created_at": string;
+        };
+      };
       "money_config": {
         Row: {
           "id": boolean;
           "fee_rate_bps": number;
           "auto_release_hours": number;
           "payment_window_minutes": number;
+          "review_window_days": number;
+        };
+      };
+      "notifications": {
+        Row: {
+          "id": string;
+          "user_id": string;
+          "kind": string;
+          "path": string;
+          "params": Json;
+          "read_at": string | null;
+          "created_at": string;
+        };
+      };
+      "offering_media": {
+        Row: {
+          "id": string;
+          "offering_id": string;
+          "file_path": string;
+          "thumb_path": string | null;
+          "kind": string;
+          "created_at": string;
         };
       };
       "offerings": {
@@ -148,6 +271,14 @@ export interface Database {
           "created_at": string;
         };
       };
+      "payout_accounts": {
+        Row: {
+          "user_id": string;
+          "provider_token": string;
+          "created_at": string;
+          "updated_at": string;
+        };
+      };
       "payouts": {
         Row: {
           "booking_id": string;
@@ -163,6 +294,81 @@ export interface Database {
           "updated_at": string;
         };
       };
+      "reconciliation_differences": {
+        Row: {
+          "id": string;
+          "run_id": string;
+          "kind": string;
+          "reference": string;
+          "ledger_cents": number | null;
+          "provider_cents": number | null;
+          "currency": string;
+          "created_at": string;
+        };
+      };
+      "reconciliation_runs": {
+        Row: {
+          "id": string;
+          "period_from": string;
+          "period_to": string;
+          "started_at": string;
+          "finished_at": string;
+          "status": string;
+          "checked_count": number;
+          "difference_count": number;
+        };
+      };
+      "reports": {
+        Row: {
+          "id": string;
+          "reporter_id": string;
+          "target_user_id": string | null;
+          "target_job_id": string | null;
+          "reason": Database['public']['Enums']["report_reason"];
+          "details": string | null;
+          "status": Database['public']['Enums']["report_status"];
+          "created_at": string;
+          "decided_by": string | null;
+          "decided_at": string | null;
+          "decision_note": string | null;
+        };
+      };
+      "reviews": {
+        Row: {
+          "id": string;
+          "booking_id": string;
+          "author_id": string;
+          "subject_id": string;
+          "category_id": string;
+          "stars": number;
+          "comment": string | null;
+          "visible": boolean;
+          "created_at": string;
+        };
+      };
+      "sign_in_attempts": {
+        Row: {
+          "key": string;
+          "next_send_at": string;
+          "wrong_count": number;
+          "expires_at": string;
+        };
+      };
+      "support_requests": {
+        Row: {
+          "id": string;
+          "user_id": string;
+          "category": string;
+          "message": string;
+          "booking_id": string | null;
+          "status": string;
+          "created_at": string;
+          "closed_at": string | null;
+          "closed_by": string | null;
+          "request_key": string;
+          "close_key": string | null;
+        };
+      };
       "user_settings": {
         Row: {
           "user_id": string;
@@ -173,7 +379,7 @@ export interface Database {
       "users": {
         Row: {
           "id": string;
-          "phone": string;
+          "phone": string | null;
           "first_name": string | null;
           "surname": string | null;
           "photo_path": string | null;
@@ -189,6 +395,7 @@ export interface Database {
           "erased_at": string | null;
           "email": string | null;
           "email_verified_at": string | null;
+          "pending_email": string | null;
         };
       };
     };
@@ -196,8 +403,14 @@ export interface Database {
       "admin_level": "support" | "moderator" | "finance" | "super_admin";
       "application_status": "pending" | "hired" | "rejected" | "withdrawn";
       "booking_status": "awaiting_payment" | "funded" | "marked_done" | "completed" | "disputed" | "refunded" | "cancelled";
+      "certificate_status": "pending" | "approved" | "rejected";
+      "dispute_decision": "release" | "refund" | "split";
+      "dispute_status": "open" | "resolved";
+      "id_document_status": "pending" | "approved" | "rejected";
       "job_status": "in_review" | "open" | "filled" | "completed" | "cancelled" | "expired";
       "ledger_type": "hold" | "release" | "fee" | "refund";
+      "report_reason": "harassment" | "scam_or_fraud" | "unsafe" | "inappropriate_content" | "no_show" | "other";
+      "report_status": "open" | "closed" | "actioned" | "dismissed";
     };
   };
 }

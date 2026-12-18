@@ -36,82 +36,70 @@ export interface AuthDeps {
   service: AccountService;
 }
 
-interface Stored {
-  fingerprint: string;
-  status: number;
-  body: unknown;
-}
-
-/**
- * POST /v1/auth/pin and POST /v1/auth/session. The only routes that run with no signed-in
- * user, so no can() applies: there is no user or record to check, and docs/permissions.md
- * has no public sign-in permission. Nothing here logs a phone number, PIN or token.
- */
+/** A visitor can request a challenge and exchange a correct code for a session. */
 export function createAuthRoutes({ service }: AuthDeps) {
-  // ponytail: in-memory, per process. Replace with the database when the real provider lands.
-  const replays = new Map<string, Stored>();
+  type Result = Awaited<ReturnType<AccountService['signIn']>> | 'sign_in_unavailable' | null;
+  const mutate = createMutationReplay<Result>((result) => result === null || (typeof result === 'object' && 'token' in result));
   const replaySecret = randomBytes(32);
 
   return async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
+    if (!can({ service: 'visitor' }, 'auth.sign_in')) {
+      return sendError(response, 403, 'permission_denied', 'You cannot sign in.');
+    }
     if (request.method !== 'POST') {
       response.setHeader('Allow', 'POST');
       return sendError(response, 405, 'method_not_allowed', `Use POST for ${path}.`);
     }
-    if (!service.signInAvailable) return sendError(response, 503, 'sign_in_unavailable', 'Sign-in is unavailable.');
 
-    const invalid = (message: string) => sendError(response, 422, 'validation_failed', message);
-    const body = (await readJson(request)) as { phone?: unknown; pin?: unknown } | null | undefined;
-    if (!body || typeof body !== 'object') return invalid('Send a JSON object.');
-    if (typeof body.phone !== 'string' || !E164_PATTERN.test(body.phone)) {
-      return invalid('phone must be in E.164 international format: + then the country code and number.');
+    const input = await readJson(request);
+    if (!object(input) || ('phone' in input) === ('email' in input)) {
+      return invalid(response, 'identity');
     }
-    const phone = body.phone;
+    const phone = typeof input.phone === 'string' && E164_PATTERN.test(input.phone) ? input.phone : null;
+    const email = normaliseEmail(input.email);
+    if (!phone && !email) return invalid(response, 'email' in input ? 'email' : 'phone');
     const isPin = path === '/v1/auth/pin';
-    if (!isPin && !(typeof body.pin === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(body.pin))) {
-      return invalid(`pin must be ${PIN_LENGTH} digits.`);
-    }
+    const pin = readPin(input.pin);
+    if (!isPin && !pin) return invalid(response, 'pin');
+    if (email ? !service.emailAvailable : !service.signInAvailable) return signInUnavailable(response);
 
-    const key = request.headers['idempotency-key'];
-    const replayKey = typeof key === 'string' && key ? `${path}\n${key}` : undefined;
-    const fingerprint = createHmac('sha256', replaySecret).update(JSON.stringify(body)).digest('hex');
-    const prior = replayKey && replays.get(replayKey);
-    if (prior) {
-      if (prior.fingerprint !== fingerprint) {
-        return sendError(response, 409, 'idempotency_conflict', 'This Idempotency-Key was used for a different request.');
+    response.setHeader('Cache-Control', 'no-store');
+    const fingerprint = createHmac('sha256', replaySecret).update(JSON.stringify([phone, email, pin])).digest('hex');
+    return mutate(request, response, `visitor:${path}`, path, () => ({
+      run: async () => {
+        try {
+          if (isPin) return email ? await service.requestEmailPin(email) : await service.requestPin(phone!);
+          return email ? await service.signInByEmail(email, pin!) : await service.signIn(phone!, pin!);
+        } catch (error) {
+          if (error instanceof EmailDeliveryError) return 'sign_in_unavailable';
+          throw error;
+        }
+      },
+    }), async (result, replayed) => {
+      if (result === null) { response.writeHead(202).end(); return; }
+      if (result === 'sign_in_unavailable') return signInUnavailable(response);
+      if (result === 'invalid_pin') return invalidPin(response);
+      if ('retryAfterSeconds' in result) return pinWait(response, result.retryAfterSeconds, !isPin);
+      if (replayed) {
+        const account = await service.authenticate(result.token);
+        if (!account || account === 'unavailable') return invalidPin(response);
       }
-      if (!isPin) {
-        const user = await service.authenticate((prior.body as { token: string }).token);
-        if (!user || user === 'unavailable') return sendError(response, 401, 'invalid_pin', 'Request a new PIN.');
-      }
-      response.setHeader('Idempotency-Replayed', 'true');
-      return reply(prior.status, prior.body);
-    }
-
-    function reply(status: number, result: unknown) {
-      if (status === 202) response.writeHead(202).end();
-      else sendJson(response, status, result);
-    }
-    const succeed = (status: number, result?: unknown) => {
-      if (replayKey) replays.set(replayKey, { fingerprint, status, body: result });
-      reply(status, result);
-    };
-
-    if (isPin) {
-      const tooSoon = await service.requestPin(phone);
-      if (tooSoon) {
-        return sendRateLimited(response, tooSoon.retryAfterSeconds, 'Wait before asking for another PIN.');
-      }
-      return succeed(202);
-    }
-
-    const session = await service.signIn(phone, body.pin as string);
-    if (session === 'invalid_pin') return sendError(response, 401, 'invalid_pin', 'That PIN is not right.');
-    if ('retryAfterSeconds' in session) {
-      return sendRateLimited(response, session.retryAfterSeconds, 'Too many wrong PINs. Ask for a new PIN.', 'new_pin_required');
-    }
-    succeed(200, { token: session.token });
+      sendJson(response, 200, result);
+    }, { body: fingerprint });
   };
 }
+
+const readPin = (value: unknown) =>
+  typeof value === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(value) ? value : undefined;
+
+const invalidPin = (response: ServerResponse) => sendError(response, 401, 'invalid_pin', 'That PIN is not right.');
+
+const signInUnavailable = (response: ServerResponse) =>
+  sendError(response, 503, 'sign_in_unavailable', 'Sign-in is unavailable.');
+
+const pinWait = (response: ServerResponse, wait: number, verify: boolean) =>
+  sendRateLimited(response, wait, verify ? 'Too many wrong PINs. Ask for a new PIN.' : 'Wait before asking for another PIN.',
+    verify ? 'new_pin_required' : undefined);
 
 export interface MeDeps {
   service: AccountService;
@@ -172,9 +160,9 @@ async function fullMeBody(user: UserAccount, deps: MeDeps): Promise<MeResponse> 
   const photoUrl = user.photoPath && deps.storage
     ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS).catch(() => null)
     : null;
-  const { email, emailVerified } = await deps.service.readEmail(user.id);
+  const { email, emailVerified, pendingEmail } = await deps.service.readEmail(user.id);
   const body: MeResponse = {
-    ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl, email, email_verified: emailVerified,
+    ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl, email, email_verified: emailVerified, pendingEmail, phone: user.phone ?? null,
   };
   if (can(user, 'account.manage', { ownerId: user.id })) {
     body.settings = settingsBody(await deps.service.readSettings(user.id));
@@ -252,6 +240,53 @@ export function createEmailRoutes(deps: MeDeps) {
       }
       sendJson(response, 200, result);
     }, { body: email ?? createHmac('sha256', replaySecret).update(pin!).digest('hex') });
+  };
+}
+
+export function createPhoneRoutes(deps: MeDeps) {
+  type Result = MeResponse | { retryAfterSeconds: number } | 'invalid_pin' | 'phone_taken' | 'phone_exists' | null;
+  const secret = randomBytes(32);
+  const mutate = createMutationReplay<Result>((result) => result === null
+    || result === 'phone_taken' || result === 'phone_exists' || (typeof result === 'object' && !('retryAfterSeconds' in result)));
+
+  return async (request: IncomingMessage, response: ServerResponse, verify: boolean) => {
+    if (request.method !== 'POST') {
+      response.setHeader('Allow', 'POST');
+      return sendError(response, 405, 'method_not_allowed', 'Use POST for this request.');
+    }
+    const user = await signedIn(request, response, deps);
+    if (!user) return;
+    if (!can(user, 'account.phone', { ownerId: user.id })) {
+      return sendError(response, 403, 'permission_denied', 'Your account may not do this.', { permission: 'account.phone' });
+    }
+    if (!deps.service.signInAvailable) return signInUnavailable(response);
+    if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    const input = await readJson(request);
+    if (!object(input) || typeof input.phone !== 'string' || !E164_PATTERN.test(input.phone)) {
+      return invalid(response, 'phone');
+    }
+    const phone = input.phone;
+    const pin = readPin(input.pin);
+    if (verify && !pin) return invalidPin(response);
+    const fingerprint = createHmac('sha256', secret).update(JSON.stringify([phone, pin])).digest('hex');
+    response.setHeader('Cache-Control', 'no-store');
+    return mutate(request, response, user.id, verify ? 'me.phone.verify' : 'me.phone', () => ({
+      run: async () => {
+        if (!verify) {
+          if (user.phone) return 'phone_exists';
+          return deps.service.requestPin(phone, user.id);
+        }
+        const result = await deps.service.verifyPhone(user.id, phone, pin!);
+        return result === true ? fullMeBody({ ...user, phone }, deps) : result;
+      },
+    }), (result) => {
+      if (result === null) { response.writeHead(202).end(); return; }
+      if (result === 'invalid_pin') return invalidPin(response);
+      if (result === 'phone_exists') return sendError(response, 409, result, 'Your account already has a phone.');
+      if (result === 'phone_taken') return sendError(response, 409, result, 'That phone is already in use.');
+      if ('retryAfterSeconds' in result) return pinWait(response, result.retryAfterSeconds, verify);
+      sendJson(response, 200, result);
+    }, { body: fingerprint });
   };
 }
 

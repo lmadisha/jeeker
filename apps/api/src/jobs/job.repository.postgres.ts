@@ -1,3 +1,4 @@
+import { hasPhoneIn, requirePhone } from '../accounts/phone-gate';
 import { requireVerifiedEmail, verifyEmailIn } from '../accounts/email-gate';
 import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
@@ -256,6 +257,7 @@ export class PostgresJobRepository implements JobRepository {
         const names = await missingRequirements(tx, userId, job.category_id);
         if (names.length) return { kind: 'requirement_missing', names };
         if (await requireVerifiedEmail(verifyEmailIn(tx), userId)) return 'email_unverified';
+        if (await requirePhone(hasPhoneIn(tx), userId)) return 'phone_required';
         const { rows: [application] } = await tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date }>(
           `insert into public.applications (job_id, worker_id, offering_id, note)
            values ($1, $2, $3, $4)

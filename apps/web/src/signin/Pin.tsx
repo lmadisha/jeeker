@@ -1,6 +1,6 @@
 'use client';
 
-import { createSession, requestPin } from '@jeeker/api-client';
+import { createSession, me, requestPin } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
 import { PIN_LENGTH, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
@@ -12,9 +12,12 @@ import { useSession } from '../session';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 
 /** S-03 */
-export default function Pin() {
+export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void } = {}) {
   const router = useRouter();
-  const { phone, resendWait, signIn, startPin } = useSession();
+  const { phone, pinMethod, resendWait, signIn, startPin, token: sessionToken } = useSession();
+  const email = !onPhoneVerified && pinMethod === 'email';
+  const identity = email ? { email: phone } : phone;
+  const client = { baseUrl: apiBaseUrl, getToken: () => sessionToken ?? null };
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -38,12 +41,19 @@ export default function Pin() {
     setBusy(true);
     setError(undefined);
     try {
-      const { token } = await createSession({ baseUrl: apiBaseUrl }, phone, pin);
+      if (onPhoneVerified) {
+        await me.phone.verify(client, phone, pin);
+        onPhoneVerified();
+        return;
+      }
+      const { token } = await createSession(client, identity, pin);
       signIn(token);
       router.replace('/');
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
-      setError(errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
+      setError(email && code === 'invalid_pin' ? en.signIn.emailCodeInvalid
+        : email && code === 'rate_limited' ? en.email.newCodeRequired
+        : errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
       setBusy(false);
     }
   }
@@ -51,24 +61,26 @@ export default function Pin() {
   async function resend() {
     setError(undefined);
     try {
-      await requestPin({ baseUrl: apiBaseUrl }, phone);
-      startPin(phone);
+      if (onPhoneVerified) await me.phone.request(client, phone);
+      else await requestPin(client, identity);
+      startPin(phone, PIN_RESEND_WAIT_SECONDS, pinMethod);
       setWait(PIN_RESEND_WAIT_SECONDS);
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const left = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
       if (code === 'rate_limited' && left) setWait(left);
-      setError(errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
+      setError(email && code === 'rate_limited' ? en.signIn.emailCodeResendTooSoon
+        : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
     }
   }
 
   return (
     <Screen>
       <form onSubmit={verify} style={{ display: 'contents' }}>
-        <Title>{en.signIn.pinTitle}</Title>
-        <Body>{en.signIn.pinBody}</Body>
+        <Title>{email ? en.signIn.emailCodeTitle : en.signIn.pinTitle}</Title>
+        <Body>{email ? en.signIn.emailPinBody : en.signIn.pinBody}</Body>
         <Field
-          label={en.signIn.pinLabel}
+          label={email ? en.signIn.emailCodeLabel : en.signIn.pinLabel}
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))}
           inputMode="numeric"
@@ -81,7 +93,9 @@ export default function Pin() {
         <Button action="write" submit label={busy ? en.signIn.verifying : en.signIn.verify} disabled={busy} />
         <Button action="write"
           quiet
-          label={wait > 0 ? en.signIn.resendIn.replace('{seconds}', String(wait)) : en.signIn.resend}
+          label={wait > 0
+            ? (email ? en.signIn.emailCodeResendIn : en.signIn.resendIn).replace('{seconds}', String(wait))
+            : email ? en.signIn.emailCodeResend : en.signIn.resend}
           onClick={resend}
           disabled={wait > 0 || busy}
         />

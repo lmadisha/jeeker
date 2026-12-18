@@ -12,7 +12,8 @@ export default function Welcome() {
     <Screen>
       <Title>{en.signIn.welcomeTitle}</Title>
       <Body>{en.signIn.welcomeBody}</Body>
-      <Button label={en.signIn.start} onClick={() => router.push('/phone')} />
+      <Button label={en.signIn.continuePhone} onClick={() => router.push('/phone')} />
+      <Button quiet label={en.signIn.continueEmail} onClick={() => router.push('/sign-in-email')} />
     </Screen>
   );
 }

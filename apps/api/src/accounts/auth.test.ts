@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
@@ -5,6 +6,9 @@ import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakeEmailAdapter } from '../adapters/email.fake';
+import { createSystemDb } from '../db';
+import { EMAIL_CODE_WINDOW_MS, EmailCodes } from '../email/codes';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { InMemoryUserRepository } from './user.repository.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
@@ -30,10 +34,14 @@ async function start(options?: Partial<ApiServerOptions>) {
   servers.push(server);
   await once(server, 'listening');
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const post = async (path: string, body: unknown, key?: string) => {
+  const post = async (path: string, body: unknown, key?: string, token?: string) => {
     const response = await fetch(base + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key }) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(key && { 'Idempotency-Key': key }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
       body: typeof body === 'string' ? body : JSON.stringify(body),
     });
     const text = await response.text();
@@ -274,4 +282,233 @@ test('wrong PINs for one number do not lock another', async () => {
   const { verify } = await start();
   for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) await verify(phone, '111111');
   expect((await verify('+27821230000', PIN)).status).toBe(200);
+});
+
+const email = 'owner@example.net';
+const phonePath = '/v1/me/phone';
+const verifyPhonePath = '/v1/me/phone/verify';
+
+async function startWithEmail(options?: Partial<ApiServerOptions>) {
+  const emailAdapter = new FakeEmailAdapter(() => {});
+  const emailCodes = new EmailCodes(emailAdapter, 'fixture-key-for-email-test-only-123');
+  const env = await start({ emailCodes, ...options });
+  const send = (address: string, key: string) => env.post('/v1/auth/pin', { email: address }, key);
+  const verifyEmail = (address: string, pin: string, key: string) =>
+    env.post('/v1/auth/session', { email: address, pin }, key);
+  const deliveredCode = () => emailAdapter.sent.at(-1)!.text.match(/\b\d{6}\b/)![0];
+  const me = async (token: string) => {
+    const response = await fetch(`${env.base}/v1/me`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(response.status).toBe(200);
+    return response.json() as Promise<{ id: string }>;
+  };
+  return { ...env, send, verifyEmail, deliveredCode, me };
+}
+
+test('email sign-up creates a verified account and both verified identities reach it', async () => {
+  const { send, verifyEmail, deliveredCode, me, post, verify, users } = await startWithEmail();
+  const requested = await send(`  ${email.toUpperCase()}  `, 'send-email');
+  expect(requested.status).toBe(202);
+  expect(users.count()).toBe(0);
+
+  const firstCode = deliveredCode();
+  const signedIn = await verifyEmail(email, firstCode, 'session');
+  expect(signedIn.status).toBe(200);
+  const token = signedIn.body.token;
+  const account = await me(token);
+  expect(account).toMatchObject({ email, email_verified: true, phone: null, pendingEmail: null });
+
+  expect((await post(phonePath, { phone }, 'send-phone', token)).status).toBe(202);
+  const attached = await post(verifyPhonePath, { phone, pin: PIN }, 'verify-phone', token);
+  expect(attached.status).toBe(200);
+  expect(await me(token)).toMatchObject({ id: account.id, phone });
+  expect((await post(verifyPhonePath, { phone, pin: PIN }, 'verify-phone', token)).body).toEqual(attached.body);
+
+  const signedInByPhone = await verify(phone, PIN, 'phone-session');
+  expect(signedInByPhone.status).toBe(200);
+  expect(await me(signedInByPhone.body.token)).toMatchObject({ id: account.id });
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const requestedAgain = await send(email, 'resend-email');
+  expect({ status: requestedAgain.status, body: requestedAgain.body }).toEqual({ status: requested.status, body: requested.body });
+  expect(deliveredCode()).not.toBe(firstCode);
+  expect((await verifyEmail(email, firstCode, 'old-code')).status).toBe(401);
+  const signedInByEmail = await verifyEmail(email, deliveredCode(), 'email-session');
+  expect(signedInByEmail.status).toBe(200);
+  expect(await me(signedInByEmail.body.token)).toMatchObject({ id: account.id });
+  expect(users.count()).toBe(1);
+});
+
+test('an email sign-in code only authorizes one session across distinct requests', async () => {
+  const { send, verifyEmail, deliveredCode } = await startWithEmail();
+  expect((await send(email, 'send-email')).status).toBe(202);
+  const code = deliveredCode();
+  const results = await Promise.all([
+    verifyEmail(email, code, 'session-one'),
+    verifyEmail(email, code, 'session-two'),
+  ]);
+  expect(results.map(({ status }) => status).sort()).toEqual([200, 429]);
+  expect((await send(email, 'early-resend')).status).toBe(429);
+});
+
+test('an account with a phone cannot send a linking PIN', async () => {
+  const auth = new FakeAuthAdapter({}, { pin: PIN });
+  const send = vi.spyOn(auth, 'requestPin');
+  const { post, verify } = await start({ auth });
+  const { body: { token } } = await verify(phone, PIN, 'session');
+  const result = await post(phonePath, { phone: '+27821230000' }, 'link', token);
+  expect(result.status).toBe(409);
+  expect(result.body.error.code).toBe('phone_exists');
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('phone linking throttles one account across different destination numbers', async () => {
+  const auth = new FakeAuthAdapter({}, { pin: PIN });
+  const sms = vi.spyOn(auth, 'requestPin');
+  const { post, send, verifyEmail, deliveredCode } = await startWithEmail({ auth });
+  expect((await send(email, 'send-email')).status).toBe(202);
+  const { body: { token } } = await verifyEmail(email, deliveredCode(), 'session');
+  const otherPhone = '+27821230000';
+  expect((await post(phonePath, { phone }, 'first', token)).status).toBe(202);
+  const limited = await post(phonePath, { phone: otherPhone }, 'second', token);
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get('retry-after'))).toBe(PIN_RESEND_WAIT_SECONDS);
+  expect(sms).toHaveBeenCalledTimes(1);
+
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  expect((await post(phonePath, { phone: otherPhone }, 'second', token)).status).toBe(202);
+  expect(sms).toHaveBeenCalledTimes(2);
+});
+
+test('phone linking exposes a conflict only after a correct PIN', async () => {
+  const { post, send, verifyEmail, deliveredCode, verify, me } = await startWithEmail();
+  expect((await verify(phone, PIN, 'existing-phone')).status).toBe(200);
+  expect((await send(email, 'send-email')).status).toBe(202);
+  const { body: { token } } = await verifyEmail(email, deliveredCode(), 'session');
+
+  for (const [path, body] of [[phonePath, { phone }], [verifyPhonePath, { phone, pin: PIN }]] as const) {
+    expect((await post(path, body, 'write')).status).toBe(401);
+    expect((await post(path, body, undefined, token)).body.error).toMatchObject({
+      code: 'validation_failed', details: { field: 'idempotency_key' },
+    });
+  }
+  const requested = await post(phonePath, { phone }, 'send-phone', token);
+  expect(requested.status).toBe(202);
+  const wrong = await post(verifyPhonePath, { phone, pin: '999999' }, 'wrong', token);
+  expect(wrong.status).toBe(401);
+  expect(wrong.body.error.code).toBe('invalid_pin');
+  const taken = await post(verifyPhonePath, { phone, pin: PIN }, 'valid', token);
+  expect(taken.status).toBe(409);
+  expect(taken.body.error.code).toBe('phone_taken');
+  expect(taken.text).not.toContain(phone);
+  expect(taken.text).not.toContain(PIN);
+  expect(await me(token)).toMatchObject({ phone: null });
+});
+
+test.each(['/v1/auth/pin', '/v1/auth/session'])('%s requires exactly one sign-in identity', async (path) => {
+  const { post } = await startWithEmail();
+  for (const identity of [{}, { phone, email }, { phone, email: null }]) {
+    const result = await post(path, { ...identity, ...(path.endsWith('session') && { pin: PIN }) }, 'bad-identity');
+    expect(result.status).toBe(422);
+    expect(result.body.error.code).toBe('validation_failed');
+  }
+});
+
+test('a delivered email code retains its attempt count over the window boundary', async () => {
+  clock = 2 * EMAIL_CODE_WINDOW_MS - 5_000;
+  const { send, verifyEmail, deliveredCode } = await startWithEmail();
+  expect((await send(email, 'send-email')).status).toBe(202);
+  const code = deliveredCode();
+  const wrong = code === '000000' ? '000001' : '000000';
+  for (let index = 0; index < MAX_PIN_ATTEMPTS - 1; index += 1) {
+    expect((await verifyEmail(email, wrong, `wrong-${index}`)).status).toBe(401);
+  }
+  clock += 10_000;
+  expect((await verifyEmail(email, wrong, 'last-wrong')).status).toBe(401);
+  expect((await verifyEmail(email, code, 'locked')).status).toBe(429);
+});
+
+test('an email code delivered just before a window boundary remains valid after it', async () => {
+  clock = 2 * EMAIL_CODE_WINDOW_MS - 5_000;
+  const { send, verifyEmail, deliveredCode } = await startWithEmail();
+  expect((await send(email, 'send-email')).status).toBe(202);
+  clock += 10_000;
+  expect((await verifyEmail(email, deliveredCode(), 'verify')).status).toBe(200);
+});
+
+test('an email sign-in resend keeps the wrong-attempt cap for the issue window', async () => {
+  const { send, verifyEmail, deliveredCode } = await startWithEmail();
+  expect((await send(email, 'send')).status).toBe(202);
+  const wrong = deliveredCode() === '000000' ? '000001' : '000000';
+  for (let index = 0; index < MAX_PIN_ATTEMPTS; index += 1) {
+    expect((await verifyEmail(email, wrong, `wrong-${index}`)).status).toBe(401);
+  }
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  expect((await send(email, 'resend')).status).toBe(202);
+  expect((await verifyEmail(email, deliveredCode(), 'locked')).status).toBe(429);
+});
+
+test('an email sign-in code expires exactly ten minutes after sending', async () => {
+  const { send, verifyEmail, deliveredCode } = await startWithEmail();
+  expect((await send(email, 'send')).status).toBe(202);
+  clock += EMAIL_CODE_WINDOW_MS;
+  expect((await verifyEmail(email, deliveredCode(), 'expired')).status).toBe(401);
+});
+
+const systemDatabaseUrl = process.env.TEST_SYSTEM_DATABASE_URL;
+
+test.skipIf(!systemDatabaseUrl)('Postgres shares code consumption and resend limits across API instances', async () => {
+  const databaseA = createSystemDb(systemDatabaseUrl!);
+  const databaseB = createSystemDb(systemDatabaseUrl!);
+  const signInAttemptSecret = randomUUID();
+  const secret = randomUUID();
+  const adapter = new FakeEmailAdapter(() => {});
+  let instant = Math.floor(Date.now() / EMAIL_CODE_WINDOW_MS) * EMAIL_CODE_WINDOW_MS + 60_000;
+  const now = () => instant;
+  try {
+    const users = new InMemoryUserRepository([]);
+    const shared = { users, signInAttemptSecret, now, emailCodes: new EmailCodes(adapter, secret) };
+    const first = await start({ ...shared, systemDb: databaseA });
+    const second = await start({ ...shared, systemDb: databaseB });
+    const address = `${randomUUID()}@example.net`;
+    expect((await first.post('/v1/auth/pin', { email: address }, 'send')).status).toBe(202);
+    expect((await second.post('/v1/auth/pin', { email: address }, 'early')).status).toBe(429);
+
+    const valid = adapter.sent[0]!.text.match(/\b\d{6}\b/)![0];
+    const wrong = valid === '000000' ? '000001' : '000000';
+    for (let index = 0; index < MAX_PIN_ATTEMPTS; index += 1) {
+      const instance = index % 2 === 0 ? first : second;
+      const attempt = await instance.post('/v1/auth/session', { email: address, pin: wrong }, `try-${index}`);
+      expect(attempt.status).toBe(401);
+    }
+    for (const instance of [first, second]) {
+      const locked = await instance.post('/v1/auth/session', { email: address, pin: valid }, 'locked');
+      expect(locked.status).toBe(429);
+      expect(locked.body.error).toMatchObject({ code: 'rate_limited', details: { reason: 'new_pin_required' } });
+    }
+
+    const usable = `${randomUUID()}@example.net`;
+    expect((await first.post('/v1/auth/pin', { email: usable }, 'send-usable')).status).toBe(202);
+    const pin = adapter.sent.at(-1)!.text.match(/\b\d{6}\b/)![0];
+    const sessions = await Promise.all([
+      first.post('/v1/auth/session', { email: usable, pin }, 'first-session'),
+      second.post('/v1/auth/session', { email: usable, pin }, 'second-session'),
+    ]);
+    expect(sessions.map(({ status }) => status).sort()).toEqual([200, 429]);
+    expect((await second.post('/v1/auth/pin', { email: usable }, 'early-resend')).status).toBe(429);
+
+    instant += PIN_RESEND_WAIT_SECONDS * 1000;
+    expect((await first.post('/v1/auth/session', { email: usable, pin }, 'replay-after-wait')).status).toBe(429);
+    expect((await second.post('/v1/auth/pin', { email: usable }, 'resend-usable')).status).toBe(202);
+    const freshPin = adapter.sent.at(-1)!.text.match(/\b\d{6}\b/)![0];
+    expect((await first.post('/v1/auth/session', { email: usable, pin: freshPin }, 'fresh-session')).status).toBe(200);
+
+    const token = sessions.find(({ status }) => status === 200)!.body.token;
+    const sends = await Promise.all([
+      first.post(phonePath, { phone }, 'first-link', token),
+      second.post(phonePath, { phone: '+27821230000' }, 'second-link', token),
+    ]);
+    expect(sends.map(({ status }) => status).sort()).toEqual([202, 429]);
+  } finally {
+    await databaseA.end();
+    await databaseB.end();
+  }
 });

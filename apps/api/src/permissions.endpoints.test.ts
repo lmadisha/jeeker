@@ -80,7 +80,7 @@ const actorIds = Object.fromEntries(Object.keys(actorOptions).map((actor) => [ac
 function accounts() {
   const users = new InMemoryUserRepository(Object.entries(actorOptions).map(([actor, options]) => ({
     id: actorIds[actor as Actor], types: [], idVerified: true, hasPayoutAccount: false,
-    emailVerified: true,
+    phone: actor === 'visitor' ? null : `fixture:${actor}`, emailVerified: true,
     adminLevel: null, suspended: false, detailsComplete: true, firstName: actor, ...options,
   })));
   return {
@@ -306,6 +306,15 @@ const accountsAndDevices: EndpointCase[] = [
         id: actorIds.visitor, email_verified: false,
       });
       await assertJson(await request('GET', '/v1/me', 'otherClient'), { email: null });
+    } },
+  { endpoint: 'POST /v1/me/phone', actor: 'visitor', denied: 'suspended', status: 202,
+    payload: { phone, user_id: actorIds.otherClient },
+    foreign: 'n/a: requesting a phone PIN targets the session account' },
+  { endpoint: 'POST /v1/me/phone/verify', actor: 'visitor', denied: 'suspended',
+    payload: { phone, pin, user_id: actorIds.otherClient },
+    foreign: 'n/a: verification writes to the session account',
+    scoped: async (request) => {
+      await assertStatus(await request('POST', '/v1/me/phone', 'visitor', { phone }), 202, 'request phone PIN');
     } },
   { endpoint: 'POST /v1/me/delete', actor: 'visitor', denied: 'support', status: 422, payload: { confirm: false },
     scoped: async (request) => {

@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 const account = (id: string, types: ('client' | 'worker')[], idVerified = true) => ({
-  id, types, idVerified, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: true,
+  id, phone: `fixture:${id}`, types, idVerified, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: true,
 });
 
 const payment = (over: Partial<FakePayment>): FakePayment => ({

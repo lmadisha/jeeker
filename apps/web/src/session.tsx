@@ -14,7 +14,8 @@ interface Session {
   /** The number being signed in, kept in memory only (never in the URL). */
   phone: string;
   resendWait: number;
-  startPin(phone: string, resendWait?: number): void;
+  pinMethod: 'phone' | 'email';
+  startPin(phone: string, resendWait?: number, pinMethod?: 'phone' | 'email'): void;
   signIn(token: string): void;
   signOut(): void;
   deletionState: AccountDeletionState | null;
@@ -33,7 +34,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ? createApiOfflineQueue({ baseUrl: apiBaseUrl, getToken: () => session.token }, session.scope, offlineQueueStorage)
     : undefined, [session]);
   const token = session === undefined ? undefined : session?.token ?? null;
-  const [flow, setFlow] = useState({ phone: '', resendWait: PIN_RESEND_WAIT_SECONDS });
+  const [flow, setFlow] = useState<{ phone: string; resendWait: number; pinMethod: 'phone' | 'email' }>({ phone: '', pinMethod: 'phone' as const, resendWait: PIN_RESEND_WAIT_SECONDS });
 
   useEffect(() => { activeQueue.current = queue; }, [queue]);
 
@@ -61,7 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (scope) clearQueue(scope);
       if (!clearToken(previous) && readSessionSlot() !== null) return;
       updateSession(null);
-      setFlow({ phone: '', resendWait: PIN_RESEND_WAIT_SECONDS });
+      setFlow({ phone: '', pinMethod: 'phone' as const, resendWait: PIN_RESEND_WAIT_SECONDS });
     },
   }));
   const deletionState = useSyncExternalStore(deletion.subscribe, deletion.snapshot, () => null);
@@ -145,7 +146,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (restored) => updateSession(decodeOfflineSession(restored)),
   ), [deletion, updateSession]);
   const startPin = useCallback(
-    (phone: string, resendWait = PIN_RESEND_WAIT_SECONDS) => setFlow({ phone, resendWait }),
+    (phone: string, resendWait = PIN_RESEND_WAIT_SECONDS, pinMethod: 'phone' | 'email' = 'phone') => setFlow({ phone, resendWait, pinMethod }),
     [],
   );
 

@@ -5,25 +5,17 @@ import { EmailCodes } from './codes';
 
 const secret = 'fixture-key-for-email-test-only-123';
 const email = 'owner@example.net';
-const windowMs = 600_000;
 
-test('codes are deterministic, bound to user and address, and valid for two windows', async () => {
-  let now = 2 * windowMs;
+test('codes are bound to the subject, address and send instant across instances', async () => {
+  const sentAt = 1_200_000;
   const fake = new FakeEmailAdapter(() => {});
-  const codes = new EmailCodes(fake, secret, { now: () => now });
-  await codes.send('owner', email);
-  await codes.send('owner', email);
-  expect(fake.sent[1]).toEqual(fake.sent[0]);
+  const codes = new EmailCodes(fake, secret);
+  await codes.send('owner', email, sentAt);
   const code = fake.sent[0]!.text.match(/\b\d{6}\b/)![0];
-  const otherInstance = new EmailCodes(fake, secret, { now: () => now });
-  expect(await otherInstance.check('owner', email, code)).toBe(true);
-  expect(await otherInstance.check('other', email, code)).toBe(false);
-  expect(await otherInstance.check('owner', 'other@example.net', code)).toBe(false);
-  expect(await otherInstance.check('owner', email, code.slice(1))).toBe(false);
-  now -= windowMs;
-  expect(await otherInstance.check('owner', email, code)).toBe(false);
-  now += 2 * windowMs;
-  expect(await otherInstance.check('owner', email, code)).toBe(true);
-  now += windowMs;
-  expect(await otherInstance.check('owner', email, code)).toBe(false);
+  const otherInstance = new EmailCodes(fake, secret);
+  expect(await otherInstance.check('owner', email, code, sentAt)).toBe(true);
+  expect(await otherInstance.check('other', email, code, sentAt)).toBe(false);
+  expect(await otherInstance.check('owner', 'other@example.net', code, sentAt)).toBe(false);
+  expect(await otherInstance.check('owner', email, code.slice(1), sentAt)).toBe(false);
+  expect(await otherInstance.check('owner', email, code, sentAt + 30_000)).toBe(false);
 });

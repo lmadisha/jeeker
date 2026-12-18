@@ -1,3 +1,4 @@
+import { postgresSignInAttempts, type SignInAttempts } from './accounts/sign-in-attempts';
 import type { SupportRequestRepository } from './support-requests/support-request.repository';
 import { createSupportRequestRoutes } from './support-requests/routes';
 import { Buffer } from 'node:buffer';
@@ -44,6 +45,7 @@ import { createCertificateRoutes } from './certificates/routes';
 import {
   createAuthRoutes,
   createEmailRoutes,
+  createPhoneRoutes,
   handleGetMe,
   handlePatchMe,
   mePatchReplay,
@@ -161,6 +163,9 @@ export interface ApiServerOptions {
   tasksSecret?: string;
   reconciliation?: ReconciliationRepository;
   systemDb?: SystemDb;
+  signInAttemptSecret?: string;
+  signInAttempts?: SignInAttempts;
+  requireDurableSignInAttempts?: boolean;
   payouts?: PayoutDispatcher;
   refunds?: RefundDispatcher;
   /** Applies a cancellation. Defaults to the Postgres repository when systemDb is set. */
@@ -231,6 +236,9 @@ export function createApiHandler({
   refunds = createRefundDispatcher(systemDb, paymentProvider),
   auth,
   emailCodes,
+  signInAttemptSecret,
+  signInAttempts,
+  requireDurableSignInAttempts,
   emailOutbox,
   kickEmailOutbox = emailOutbox?.kick,
   storage,
@@ -282,9 +290,12 @@ export function createApiHandler({
       return protocol === 'https:' || protocol === 'http:';
     }),
   );
-  const service = new AccountService(users, auth, now, emailCodes);
+  const attemptStore = signInAttempts ?? (systemDb && signInAttemptSecret && Buffer.byteLength(signInAttemptSecret) >= 32
+    ? postgresSignInAttempts(systemDb) : requireDurableSignInAttempts ? null : undefined);
+  const service = new AccountService(users, auth, now, emailCodes, attemptStore, signInAttemptSecret);
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
   const authRoutes = createAuthRoutes({ service });
+  const phoneRoutes = createPhoneRoutes({ service, policyUrls, storage });
   const emailRoutes = createEmailRoutes({ service, policyUrls, storage });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const payoutAccountRoute = createPayoutAccountRoute(service, payoutAccounts, paymentProvider);
@@ -442,6 +453,13 @@ export function createApiHandler({
     if (path && /^\/v1\/admin\/categories(\/|$)/.test(path)) {
       void adminCategoryRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the category request.');
+      });
+      return;
+    }
+
+    if (path === '/v1/me/phone' || path === '/v1/me/phone/verify') {
+      void phoneRoutes(request, response, path.endsWith('/verify')).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the phone request.');
       });
       return;
     }

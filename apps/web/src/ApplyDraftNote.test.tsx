@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest';
 
 import ApplyToJob from './ApplyToJob';
 
-vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'job' }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {} }), useParams: () => ({ id: 'job' }) }));
 vi.mock('./session', () => ({ useSession: () => ({ token: 'token' }) }));
 vi.mock('./location', () => ({ getDeviceLocation: (done: (point: { lat: number; lng: number }) => void) => done({ lat: 1, lng: 2 }) }));
 

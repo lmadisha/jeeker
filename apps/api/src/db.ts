@@ -86,7 +86,8 @@ export function createDb(connectionString: string): Db & { end(): Promise<void> 
 
 /**
  * `connectionString` is SYSTEM_DATABASE_URL, the jeeker_system role.
- * Only money and scheduled-job code may use this pool. Never use it for a user's request data.
+ * Money, scheduled jobs and HMAC-keyed sign-in attempts use this pool.
+ * Keep user request data in the actor-scoped pool.
  */
 export function createSystemDb(connectionString: string): SystemDb & { end(): Promise<void> } {
   const { run, end } = createTransactionPool(connectionString);

@@ -1,3 +1,4 @@
+import { requirePhone } from '../accounts/phone-gate';
 import { requireVerifiedEmail } from '../accounts/email-gate';
 import type { UserRepository } from '../accounts/user.repository';
 import { randomUUID } from 'node:crypto';
@@ -41,11 +42,12 @@ export class InMemoryBookingRepository implements BookingRepository {
 
   constructor(
     private readonly applications: HireApplication[],
-    private readonly users: Pick<UserRepository, 'readEmail'>,
+    private readonly users: Pick<UserRepository, 'readEmail'> & Partial<Pick<UserRepository, 'findById'>>,
     private readonly notifications?: Pick<InMemoryNotificationRepository, 'add'>,
     private readonly blocks?: Pick<InMemoryBlockRepository, 'isBlockedBetween'>,
   ) {}
 
+  private hasPhone = async (id: string) => Boolean((await this.users.findById?.(id))?.phone);
   private emailVerified = async (id: string) => (await this.users.readEmail(id)).emailVerified;
 
   private forUser(id: string, userId: string) {
@@ -65,7 +67,7 @@ export class InMemoryBookingRepository implements BookingRepository {
     const record = await this.find(userId, id);
     if (record?.clientId !== userId) return record;
     const refusal = await requireVerifiedEmail(this.emailVerified, userId, requireWorker ? record.workerId : undefined);
-    return refusal ?? record;
+    return refusal ?? await requirePhone(this.hasPhone, userId, record.workerId) ?? record;
   }
 
   async find(userId: string, id: string): Promise<BookingRecord | null> {
@@ -216,6 +218,8 @@ export class InMemoryBookingRepository implements BookingRepository {
 
     const refusal = await requireVerifiedEmail(this.emailVerified, clientId, application.workerId);
     if (refusal) return refusal;
+    const phoneRefusal = await requirePhone(this.hasPhone, clientId, application.workerId);
+    if (phoneRefusal) return phoneRefusal;
     const { jobId, priceCents, currency } = application;
     const expiresAt = new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60_000).toISOString();
     const booking = unpaidBooking(randomUUID(), jobId, priceCents, feeCents(priceCents), currency, expiresAt);

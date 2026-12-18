@@ -88,8 +88,18 @@ describe('rules', () => {
 
   test('a user with no type or admin level can manage their own account, pick a role, report, block and contact support', () => {
     const u = user({ types: [] });
-    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'roles.switch', 'users.block', 'support.requests.create', 'support.requests.read', 'reports.create']);
+    expect(PERMISSIONS_HELD(u)).toEqual(['account.manage', 'account.phone', 'roles.switch', 'users.block', 'support.requests.create', 'support.requests.read', 'reports.create']);
     expect(can(user({ types: [], suspended: true }), 'reports.create')).toBe(false);
+  });
+
+  test('active accounts can link their own phone before choosing a role', () => {
+    for (const adminLevel of [null, ...ADMIN_LEVELS]) {
+      const actor = user({ types: [], adminLevel });
+      expect(can(actor, 'account.phone', ownRecord)).toBe(true);
+      expect(can(actor, 'account.phone', otherRecord)).toBe(false);
+      expect(can(actor, 'account.phone')).toBe(false);
+      expect(can({ ...actor, suspended: true }, 'account.phone', ownRecord)).toBe(false);
+    }
   });
 
   test('saving basic details (account.manage, write) follows the matrix and stays deny-by-default', () => {

@@ -1,3 +1,4 @@
+import { hasPhoneIn, requirePhone } from '../accounts/phone-gate';
 import { requireVerifiedEmail, verifyEmailIn } from '../accounts/email-gate';
 import { feeCents, isBookingDisputable, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingDispute, type BookingListItem, type BookingReview } from '@jeeker/shared';
 
@@ -92,7 +93,7 @@ export class PostgresBookingRepository implements BookingRepository {
       const record = await this.read(tx, userId, id);
       if (record?.clientId !== userId) return record;
       const refusal = await requireVerifiedEmail(verifyEmailIn(tx), userId, requireWorker ? record.workerId : undefined);
-      return refusal ?? record;
+      return refusal ?? await requirePhone(hasPhoneIn(tx), userId, record.workerId) ?? record;
     });
   }
 
@@ -306,6 +307,8 @@ export class PostgresBookingRepository implements BookingRepository {
 
         const refusal = await requireVerifiedEmail(verifyEmailIn(tx), clientId, application.workerId);
         if (refusal) return refusal;
+        const phoneRefusal = await requirePhone(hasPhoneIn(tx), clientId, application.workerId);
+        if (phoneRefusal) return phoneRefusal;
         const price = Number(application.priceCents);
         const fee = feeCents(price);
         // Pass the original timestamp through SQL without losing its PostgreSQL microseconds in a JS Date.

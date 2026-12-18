@@ -28,6 +28,8 @@ export interface AccountResponse {
 
 /** Body of GET /v1/me. */
 export interface MeResponse extends AccountResponse {
+  phone: string | null;
+  pendingEmail: string | null;
   email: string | null;
   email_verified: boolean;
   photo_url: string | null;

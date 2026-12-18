@@ -28,6 +28,7 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id,
   types: ['client'],
   idVerified: true,
+  phone: `fixture:${id}`,
   emailVerified: true,
   hasPayoutAccount: false,
   adminLevel: null,
@@ -669,6 +670,16 @@ test('applying requires a verified address before an application is created', as
   const result = await apply({}, 'unverified', 'workerWithoutVerification');
   expect(result.status).toBe(403);
   expect(result.body.error.code).toBe('email_unverified');
+  expect(env.jobs.applications).toHaveLength(0);
+});
+
+test('applying requires a phone before an application is created', async () => {
+  const { env, apply, seedOffering } = await applicationFixture();
+  env.users.users.find(({ id }) => id === 'w1')!.phone = null;
+  seedOffering();
+  const result = await apply();
+  expect(result.status).toBe(403);
+  expect(result.body.error.code).toBe('phone_required');
   expect(env.jobs.applications).toHaveLength(0);
 });
 

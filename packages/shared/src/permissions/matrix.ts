@@ -16,6 +16,7 @@ const N = 'no';
 // Columns: Client L1, Client L2, Worker L1, Worker L2, Worker L3.
 const APP_ROWS = [
   ['account.manage', O, O, O, O, O],
+  ['account.phone', O, O, O, O, O],
   ['account.verify_id', Y, Y, Y, Y, Y],
   ['roles.switch', Y, Y, Y, Y, Y],
   ['users.block', Y, Y, Y, Y, Y],

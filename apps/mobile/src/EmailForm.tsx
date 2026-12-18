@@ -43,12 +43,13 @@ export function EmailForm({ client, mode = 'verify', initial, onDone, onBack }: 
   return <Screen scroll>
     <Title>{t.title}</Title>
     <Body>{t.receipts}</Body>
+    {account?.pendingEmail && <Body>{t.pending}</Body>}
     {!account ? <RequestState loading={busy || !error} label={t.checking}
       error={error && { code: error, message: errorText(error) }} retry={editor.load} />
       : account.suspended ? <NotAllowedState message={en.accountSuspended.body} />
       : <>
         {codeStep ? <>
-          <Body>{t.codeSent.replace('{email}', () => account.email ?? '')}</Body>
+          <Body>{t.codeSent.replace('{email}', () => account.pendingEmail ?? account.email ?? '')}</Body>
           <Field label={t.code} keyboardType="number-pad" autoComplete="one-time-code" maxLength={PIN_LENGTH}
             value={pin} editable={!busy} onChangeText={editor.setPin} />
         </> : <Field label={t.address} keyboardType="email-address" autoComplete="email" autoCapitalize="none"

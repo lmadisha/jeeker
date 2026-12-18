@@ -35,7 +35,7 @@ import { PostgresIdDocumentRepository } from './id-documents/id-document.reposit
 const port = Number(process.env.PORT ?? 3001);
 const { DATABASE_URL } = process.env;
 
-// Sign-in stays unconfigured (503) until a provider is chosen (#61).
+// SMS sign-in stays unconfigured (503) until a provider is chosen (#61).
 const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
@@ -49,6 +49,8 @@ createApiServer({
   emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,
   }),
+  signInAttemptSecret: process.env.EMAIL_CODE_SECRET,
+  requireDurableSignInAttempts: true,
   systemDb,
   emailOutbox,
   tasksSecret: process.env.TASKS_SECRET,

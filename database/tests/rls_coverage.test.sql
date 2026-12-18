@@ -138,6 +138,8 @@ select bag_eq(
        ('reports', 'reports_actor_select'),
        -- reviews_access.test.sql
        ('reviews', 'reviews_select'),
+       -- sign_in_attempts_access.test.sql
+       ('sign_in_attempts', 'sign_in_attempts_system'),
        -- support_requests_access.test.sql
        ('support_requests', 'support_requests_owner_insert'),
        ('support_requests', 'support_requests_owner_select'),

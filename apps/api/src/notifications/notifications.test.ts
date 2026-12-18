@@ -25,7 +25,7 @@ afterEach(() => {
 function fixtureUsers() {
   return new InMemoryUserRepository(['client', 'worker', 'stranger', 'suspended'].map((id) => ({
     id, firstName: id, types: [id === 'worker' ? 'worker' : 'client'], idVerified: true,
-    suspended: id === 'suspended', detailsComplete: true, hasPayoutAccount: false, adminLevel: null, emailVerified: true,
+    suspended: id === 'suspended', detailsComplete: true, hasPayoutAccount: false, adminLevel: null, phone: `fixture:${id}`, emailVerified: true,
   })));
 }
 

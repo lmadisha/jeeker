@@ -59,6 +59,10 @@ function ConfirmHire({
       router.replace({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
       await WebBrowser.openAuthSessionAsync(checkout_url, Linking.createURL(`bookings/${booking.id}/payment`));
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'phone_required' && failure.details?.party !== 'worker') {
+        router.push('/add-phone');
+        return;
+      }
       setWorkerEmail(failure instanceof ApiError && failure.details?.party === 'worker');
       setError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
@@ -99,6 +103,7 @@ function ConfirmHire({
       {sending && <LoadingState label={t.openingCheckout} rows={1} />}
       {error === 'email_unverified'
         ? <RequestState error={{ code: error, details: { party: workerEmail ? 'worker' : undefined } }} />
+        : error === 'phone_required' && workerEmail ? <ErrorText>{en.signIn.workerPhoneRequired}</ErrorText>
         : error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
       {(!error || retry) && (
         <Button action="write"

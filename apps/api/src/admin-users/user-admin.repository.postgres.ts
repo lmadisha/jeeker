@@ -9,7 +9,7 @@ interface Row {
   id: string;
   first_name: string | null;
   surname: string | null;
-  phone: string;
+  phone: string | null;
   is_client: boolean;
   is_worker: boolean;
   id_verified: boolean;
@@ -37,7 +37,7 @@ function summary(row: Row): AdminUserSummary {
     id: row.id,
     firstName: row.first_name,
     lastInitial: row.surname ? [...row.surname][0]!.toUpperCase() : null,
-    maskedPhone: maskPhone(row.phone),
+    maskedPhone: row.phone ? maskPhone(row.phone) : null,
     roles: [...(row.is_client ? ['client' as const] : []), ...(row.is_worker ? ['worker' as const] : [])],
     adminLevel: row.admin_level,
     suspended: row.suspended_at !== null,

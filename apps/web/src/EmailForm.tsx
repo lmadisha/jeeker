@@ -49,13 +49,14 @@ export function EmailForm({ client, mode = 'verify', initial, onDone, onBack }: 
   return <Screen>
     <Title>{t.title}</Title>
     <Body>{t.receipts}</Body>
+    {account?.pendingEmail && <Body>{t.pending}</Body>}
     {!account ? <RequestState loading={busy || !error} label={t.checking}
       error={error && { code: error, message: errorText(error) }} retry={editor.load} />
       : account.suspended ? <NotAllowedState message={en.accountSuspended.body} />
       : <form style={{ display: 'grid', gap: space[3] }}
           onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         {codeStep ? <>
-          <Body>{t.codeSent.replace('{email}', () => account.email ?? '')}</Body>
+          <Body>{t.codeSent.replace('{email}', () => account.pendingEmail ?? account.email ?? '')}</Body>
           <Field label={t.code} inputMode="numeric" autoComplete="one-time-code" maxLength={PIN_LENGTH}
             value={pin} disabled={busy} onChange={(event) => editor.setPin(event.target.value)} />
         </> : <Field label={t.address} type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}

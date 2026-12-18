@@ -23,7 +23,7 @@ const TOTAL = 115000;
 
 const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id, types: ['client'], idVerified: true, hasPayoutAccount: false, adminLevel: null,
-  suspended: false, detailsComplete: true, emailVerified: true, ...over,
+  suspended: false, detailsComplete: true, phone: `fixture:${id}`, emailVerified: true, ...over,
 });
 
 const application = {
