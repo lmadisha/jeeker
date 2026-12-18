@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Continue with email or phone. If you sign up by email, Jeeker asks for a mobile number before you apply, hire or pay. Your current email stays active while you confirm a change. Email codes expire 10 minutes after sending. Requesting a new code replaces the old one (#307).
+
 - With a verified email, you can receive booking, dispute, report and account updates. If you pay for a job, Jeeker emails you a receipt (#310).
 
 - Jeeker emails you a code to confirm your address when email delivery is available (#309).
@@ -119,6 +121,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #307 allows verified email as a sign-in identity, stores pending email changes and adds a PostgreSQL attempt store shared by all API instances. Each email send authorizes one verification. Resending keeps the wrong-code limit for the same send window. Mobile linking throttles sends per account and destination.
 
 - #310 adds `email_outbox` and transactional enqueue triggers with bounded retries through the #309 adapter. The worker clears terminal payloads and the GitHub schedule drains due email about every five minutes. The migration is `20261218054241_create_email_outbox.sql`.
 

@@ -46,7 +46,7 @@ A worker's profile is one `offerings` row per category, which is what lets one p
 ```sql
 create table users (
   id                uuid primary key default gen_random_uuid(),
-  phone             text unique not null,
+  phone             text unique,
   first_name        text,                          -- null until S-05; all three details set or all null
   surname           text,
   photo_path        text,
@@ -321,13 +321,18 @@ The daily payment check is pending.
 The `users.email` column is nullable, trimmed and lower-case. It accepts
 addresses of up to 254 characters. `email_verified_at` is nullable and requires
 an address. The `users_verified_email_unique` partial index enforces uniqueness
-only for verified rows, so accounts can share an unverified address. Changing the address clears verification and setting
-`erased_at` clears both fields via `users_reset_email_verification`.
+only for verified rows, so accounts can share an unverified address.
+`users_sign_in_identity` requires a phone or a verified email. Accounts with a
+verified address store changes in `pending_email`, which uses the same shape
+constraint as `email`. Confirmation swaps the addresses and clears the pending
+value. The erasure trigger clears both addresses and the verification timestamp.
+Erasure replaces the phone with the account's erasure marker. Migration #307 clears rollback placeholders where a verified email satisfies the identity constraint. An unverified row retains its placeholder to satisfy the constraint.
 
 The app role can update its actor's email under `users_api_update` and the user
 update guard. It has no direct read grant on either field and no update grant on
 the verification timestamp. `current_user_email()` returns the actor's address
-and verification boolean. `confirm_own_email(text)` returns `verified` after
+and verification boolean. `current_user_pending_email()` returns its pending
+address. `confirm_own_email(text)` returns `verified` after
 confirmation or when already verified, `taken` if another account verified
 the address first, and `stale` if the active, unerased actor no longer holds
 the submitted address or the actor is inactive or erased.
@@ -335,6 +340,18 @@ the submitted address or the actor is inactive or erased.
 active actor's own account, or when the target is a worker who applied to a
 job owned by the active actor. The `jeeker_system` role reads `id`,
 `email`, `email_verified_at` and `erased_at` through `users_system_select`.
+
+`sign_in_by_email(text)` finds or creates the account by its verified address
+in API system context. `confirm_account_phone(uuid, text)` updates only the
+active account owner's phone when it is null and reports a uniqueness conflict. `user_has_phone(uuid)`
+uses the same actor and applicant scope as `user_email_verified(uuid)`.
+
+### Sign-in attempts
+
+`sign_in_attempts` stores HMAC keys, the next send time, wrong-code count and
+expiry. Attempt keys domain-separate their HMAC input from email codes. An email challenge expires 10 minutes after sending. Its resend deadline gives the send timestamp. Successful verification expires the challenge in place and preserves its resend deadline. Wrong email codes count against the send’s 10-minute window in a separate attempt row. Phone linking locks both destination and account resend keys.
+The API removes expired state on access. RLS grants read and write access to
+`jeeker_system` only.
 
 ## Event email outbox
 

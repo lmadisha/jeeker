@@ -21,7 +21,7 @@ Permissions are the same on web and mobile. The matrix has no platform column an
 | Level | Name         | How it is reached                              | What it unlocks                                     |
 | ----- | ------------ | ---------------------------------------------- | --------------------------------------------------- |
 | 0     | Visitor      | Not signed in                                  | The welcome screen and the policies                 |
-| 1     | Registered   | Phone number confirmed and basic details given | Browsing, building a profile and AI recommendations |
+| 1     | Registered   | Phone or email confirmed and basic details given | Browsing, building a profile and AI recommendations |
 | 2     | Verified     | ID document approved by an admin               | Posting jobs, applying, hiring, chat and bookings   |
 | 3     | Payout-ready | Workers only: a payout account is registered   | Receiving payouts                                   |
 
@@ -40,11 +40,13 @@ A level is never typed in by anyone. Level 2 follows from `id_verified`, level 3
 
 Level 2 gates actions that involve another person or money. Reporting a user or job is available as soon as an active account signs in.
 
-**Yes** means allowed. **Own** means allowed only on the user's own records, or on bookings they are part of. **No** means refused. A visitor at level 0 has none of these.
+**Yes** means allowed. **Own** means allowed only on the user's own records, or on bookings they are part of. **No** means refused. Visitors can use the public sign-in routes through
+`auth.sign_in`.
 
 | Permission          | What it allows                               | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
 | ------------------- | -------------------------------------------- | --------- | --------- | --------- | --------- | --------- |
 | `account.manage`    | Edit own profile, profile photo, email and settings, request account deletion, and manage own devices | Own       | Own       | Own       | Own       | Own       |
+| `account.phone` | Request a PIN and verify a phone on the account | Own | Own | Own | Own | Own |
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `reports.create` | Report a user or job | Yes | Yes | Yes | Yes | Yes |
@@ -90,10 +92,13 @@ own account. `GET /v1/me` includes preferences only when the caller can manage
 them. Role changes continue to use `roles.switch`. During delivery, the system
 can check one notification decision and has no access to settings rows.
 
-An eligible worker must verify their email before applying. Hiring requires
-verified emails for the client and the applicant, and resuming checkout
-requires a verified client email. The API checks these prerequisites alongside
-the existing permissions without changing account levels.
+An eligible worker needs a verified email and a phone before applying. Hiring
+requires a verified email and a phone for both the client and the applicant.
+Resuming checkout requires a verified client email and a phone for both booking
+parties. An active account can use `account.phone` on itself even before
+choosing a role. When a verified email change is pending, the current email
+continues to satisfy the verification requirement until the new address is
+confirmed.
 
 S-16 account deletion (#160) checks `account.manage` on the caller’s own active
 account. After account access is revoked, only the original bearer and request

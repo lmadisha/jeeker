@@ -15,9 +15,9 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 
 | ID   | Screen          | What it shows and does                                                                                                                                                                                                                                                                                                                                                 | Requirement    |
 | ---- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| S-01 | Welcome         | Says what Jeeker is in one line, with a button to start                                                                                                                                                                                                                                                                                                                | FR-01          |
-| S-02 | Phone number    | Search for a country code or use South Africa (+27), enter a local number with automatic formatting, and request a one-time PIN. Typing or pasting an international number selects its country when identified.                                                                                                                                                        | FR-01          |
-| S-03 | One-time PIN    | The user enters the PIN, with a resend option after a short wait                                                                                                                                                                                                                                                                                                       | FR-01          |
+| S-01 | Welcome         | Says what Jeeker is and offers Continue with phone and Continue with email                                                                                                                                                                                                                                                                                                                | FR-01          |
+| S-02 | Phone or email    | Search for a country code or use South Africa (+27), enter a local number with automatic formatting, and request a one-time PIN. Typing or pasting an international number selects its country when identified. The email choice requests a code using the supplied address.                                                                                                                                                        | FR-01          |
+| S-03 | One-time PIN or code | The phone path labels the field and resend action as PIN. The email path labels them as code on web, mobile and admin                                                                                                                                                                                                                                                                                                       | FR-01          |
 | S-04 | Role choice     | Client, worker or both. It can be changed later in settings                                                                                                                                                                                                                                                                                                            | FR-01          |
 | S-05 | Basic details   | First name, surname, date of birth and optional profile photo. Web and mobile show the current photo or a placeholder and resize a selected image to a JPEG of at most 1,024 px on its longest side. The screen shows upload progress and explains size, format or upload errors. Mobile opens the system photo picker without requesting library access. Stops anyone under the minimum age | FR-02, NFR-02  |
 | S-05a | Email | After S-04 and S-05, users with a role save an email address. On the code step, they can enter the six-digit code, request another one, or choose Do this later. The screen shows a retry-later message when email verification is unavailable. TradeSafe sends payment receipts to this address. Apply, hire and checkout require verification. | FR-01, FR-08, FR-14 |
@@ -50,8 +50,14 @@ the Help cancellation summary opens within Settings. Unconfigured terms and
 privacy links stay hidden.
 
 S-16 shows the email address and its verification status. Change email opens the
-address step of S-05a. Verify email opens the code step for a saved unverified
-address, or the address step when none is saved.
+address step of S-05a. When an address is pending, Settings opens its code step
+and explains that the current address stays active until confirmation. Verify
+email also opens the code step for a saved unverified address.
+
+S-03a (FR-01, FR-08, FR-14) opens when applying, hiring or checking out requires
+the caller to add a verified mobile number. The user enters a phone number and
+its SMS PIN, then returns to the originating action. When the worker needs to
+add a number, hire and checkout show that requirement to the client.
 
 S-16 account deletion (#160, NFR-07) requires a connection and asks the user to
 confirm before sending the request. It shows an explanation for open bookings
@@ -149,7 +155,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-09 | Audit log      | Every admin action and money movement, in order. Built (#120): super admin only, from the overview. The log loads 50 at a time with a type filter, above a Staff list to grant, change or remove an admin level or add staff by user ID | NFR-08        |
 | A-10 | Support requests | Messages users sent from Help, open first, with Close. Built (#161): reached from the overview for support, moderator and super admin. Staff cannot close a request they sent | FR-20 |
 
-A-01 uses the same phone and one-time PIN endpoints as S-02 and S-03.
+A-01 offers both phone and email using the same code endpoints as S-02 and S-03.
 The console checks staff access after sign-in and on reload, keeps the approved
 session in the browser tab, and clears it on sign-out. Non-admin and suspended
 accounts see “This console is for Jeeker staff only” on A-01.

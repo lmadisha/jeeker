@@ -44,11 +44,14 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | API | `SMTP_USER` | SMTP relay username |
 | API secret | `SMTP_PASS` | SMTP relay password |
 | API | `EMAIL_FROM` | Sender address authorised by the relay |
-| API secret | `EMAIL_CODE_SECRET` | At least 32 bytes. Share the same value across instances. The local fake can use a generated process-local key |
+| API secret | `EMAIL_CODE_SECRET` | At least 32 bytes. Derives attempt keys for both phone and email sign-in. Share the value across instances. The local fake can use a generated process-local key |
 | API | `APP_PUBLIC_URL` | Public HTTP(S) web URL for email footer and action links |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 
 `jeeker_readonly` has no consumer yet, so it needs no secret.
+
+With a database-backed sign-in attempt store, phone sign-in also requires
+`EMAIL_CODE_SECRET`. An absent or shorter secret returns `503 sign_in_unavailable`.
 
 With SMTP selected, the verification endpoints require the relay settings and
 code secret above. See [the email API](api.md#account-email-s-05a) for failure
