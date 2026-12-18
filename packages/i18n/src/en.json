@@ -72,6 +72,17 @@
     "waitingForCompletion": "The worker needs to mark the job done before you can confirm."
   },
   "emails": {
+    "outcomes": {
+      "dispute": {
+        "release": "The payment will be released to the worker.",
+        "refund": "The payment will be refunded to the client.",
+        "split": "The payment will be split between a worker payout and a client refund."
+      },
+      "report": {
+        "actioned": "We reviewed your report and have taken action.",
+        "closed": "We reviewed your report and have closed it."
+      }
+    },
     "email_code": {
       "subject": "Verify your email address",
       "preheader": "Use this code to verify your address in Jeeker.",

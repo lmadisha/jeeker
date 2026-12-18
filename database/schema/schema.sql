@@ -732,6 +732,22 @@ $$;
 
 
 --
+-- Name: clear_finished_email_payload(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.clear_finished_email_payload() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  new.params := '{}';
+  new.to_email := null;
+  return new;
+end
+$$;
+
+
+--
 -- Name: clear_user_email_verification(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1002,6 +1018,190 @@ begin
           case when note is null then '{}'::jsonb else jsonb_build_object('reason', note) end);
   return outcome;
 end
+$$;
+
+
+--
+-- Name: email_for_account(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.email_for_account() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if new.erased_at is not null then
+    -- The BEFORE UPDATE trigger already cleared NEW.email.
+    if old.erased_at is null and old.email_verified_at is not null then
+      perform public.enqueue_event_email(new.id, 'account_deleted', new.id::text, '{}', old.email);
+    end if;
+  elsif old.suspended_at is null and new.suspended_at is not null then
+    perform public.enqueue_event_email(new.id, 'account_suspended', extract(epoch from new.suspended_at)::text, '{}');
+  elsif old.suspended_at is not null and new.suspended_at is null then
+    perform public.enqueue_event_email(new.id, 'account_restored', extract(epoch from old.suspended_at)::text, '{}');
+  end if;
+  return new;
+exception when others then
+  return new;
+end
+$$;
+
+
+--
+-- Name: email_for_booking(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.email_for_booking() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  title text;
+begin
+  select j.title into strict title from public.jobs j where j.id = new.job_id;
+  if new.status = 'marked_done' then
+    perform public.enqueue_event_email(new.client_id, 'job_marked_done', new.id::text, jsonb_build_object('jobTitle', title));
+  else
+    perform public.enqueue_event_email(new.worker_id, 'job_completed', new.id::text, jsonb_build_object('jobTitle', title));
+  end if;
+  return new;
+exception when others then
+  return new;
+end
+$$;
+
+
+--
+-- Name: email_for_dispute(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.email_for_dispute() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  booking record;
+  email_params jsonb;
+begin
+  select b.client_id, b.worker_id, j.title into strict booking
+    from public.bookings b join public.jobs j on j.id = b.job_id where b.id = new.booking_id;
+  email_params := jsonb_build_object('jobTitle', booking.title);
+  if tg_op = 'INSERT' then
+    perform public.enqueue_event_email(
+      case new.raised_by when booking.client_id then booking.worker_id when booking.worker_id then booking.client_id end,
+      'dispute_opened', new.id::text, email_params);
+  else
+    email_params := email_params || jsonb_build_object('outcome', new.decision);
+    perform public.enqueue_event_email(booking.client_id, 'dispute_decided', new.id::text, email_params);
+    perform public.enqueue_event_email(booking.worker_id, 'dispute_decided', new.id::text, email_params);
+  end if;
+  return new;
+exception when others then
+  return new;
+end
+$$;
+
+
+--
+-- Name: email_for_notification(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.email_for_notification() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  booking record;
+  email_kind text;
+  email_params jsonb;
+begin
+  select b.id, b.client_id, b.worker_id, b.price_cents, b.fee_cents, b.currency, j.title
+    into strict booking
+    from public.bookings b join public.jobs j on j.id = b.job_id
+    where b.id = split_part(new.path, '/', 3)::uuid;
+
+  email_params := jsonb_build_object('jobTitle', booking.title);
+  case new.kind
+    when 'hire' then
+      if new.user_id <> booking.worker_id then return new; end if;
+      email_kind := 'hired';
+    when 'payment' then
+      if new.user_id <> booking.client_id then return new; end if;
+      email_kind := 'payment_received';
+      email_params := email_params || jsonb_build_object(
+        'cents', booking.price_cents + booking.fee_cents, 'currency', booking.currency);
+    when 'cancellation' then
+      email_kind := 'booking_cancelled';
+  end case;
+  perform public.enqueue_event_email(new.user_id, email_kind, booking.id::text, email_params);
+  return new;
+exception when others then
+  return new;
+end
+$$;
+
+
+--
+-- Name: email_for_report(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.email_for_report() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  perform public.enqueue_event_email(new.reporter_id, 'report_outcome', new.id::text,
+    jsonb_build_object('outcome', case when new.status = 'actioned' then 'actioned' else 'closed' end));
+  return new;
+exception when others then
+  return new;
+end
+$$;
+
+
+--
+-- Name: email_for_settlement(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.email_for_settlement() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+declare
+  booking record;
+  email_params jsonb;
+begin
+  select b.client_id, b.worker_id, j.title into strict booking
+    from public.bookings b join public.jobs j on j.id = b.job_id where b.id = new.booking_id;
+  email_params := jsonb_build_object('jobTitle', booking.title, 'cents', new.amount_cents, 'currency', new.currency);
+  if tg_table_name = 'payouts' then
+    perform public.enqueue_event_email(booking.worker_id, 'payout_released', new.booking_id::text, email_params);
+  else
+    perform public.enqueue_event_email(booking.client_id, 'refund_issued', new.booking_id::text, email_params);
+  end if;
+  return new;
+exception when others then
+  return new;
+end
+$$;
+
+
+--
+-- Name: enqueue_event_email(uuid, text, text, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.enqueue_event_email(recipient uuid, email_kind text, event_key text, email_params jsonb, deleted_address text DEFAULT NULL::text) RETURNS void
+    LANGUAGE sql
+    SET search_path TO 'pg_catalog'
+    AS $$
+  insert into public.email_outbox (user_id, kind, dedupe_key, params, to_email)
+  select recipient, email_kind, email_kind || ':' || event_key || ':' || recipient, email_params, deleted_address
+  where (email_kind = 'account_deleted' and deleted_address is not null)
+     or (email_kind <> 'account_deleted' and exists (
+       select 1 from public.users u where u.id = recipient
+         and u.email_verified_at is not null and u.erased_at is null
+     ))
+  on conflict (dedupe_key) do nothing
 $$;
 
 
@@ -2619,6 +2819,34 @@ END),
 
 
 --
+-- Name: email_outbox; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_outbox (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    kind text NOT NULL,
+    params jsonb DEFAULT '{}'::jsonb NOT NULL,
+    to_email text,
+    dedupe_key text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    sent_at timestamp with time zone,
+    failed_at timestamp with time zone,
+    last_error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT email_outbox_attempts_check CHECK (((attempts >= 0) AND (attempts <= 5))),
+    CONSTRAINT email_outbox_check CHECK (((to_email IS NULL) OR (kind = 'account_deleted'::text))),
+    CONSTRAINT email_outbox_check1 CHECK ((num_nonnulls(sent_at, failed_at) <= 1)),
+    CONSTRAINT email_outbox_check2 CHECK (((to_email IS NULL) OR ((sent_at IS NULL) AND (failed_at IS NULL)))),
+    CONSTRAINT email_outbox_check3 CHECK (((params = '{}'::jsonb) OR ((sent_at IS NULL) AND (failed_at IS NULL)))),
+    CONSTRAINT email_outbox_kind_check CHECK ((kind = ANY (ARRAY['hired'::text, 'payment_received'::text, 'booking_cancelled'::text, 'job_marked_done'::text, 'job_completed'::text, 'payout_released'::text, 'refund_issued'::text, 'dispute_opened'::text, 'dispute_decided'::text, 'report_outcome'::text, 'account_suspended'::text, 'account_restored'::text, 'account_deleted'::text]))),
+    CONSTRAINT email_outbox_last_error_check CHECK ((last_error = ANY (ARRAY['no_address'::text, 'delivery_failed'::text]))),
+    CONSTRAINT email_outbox_params_check CHECK (((jsonb_typeof(params) = 'object'::text) AND (pg_column_size(params) < 1024) AND ((params - ARRAY['jobTitle'::text, 'cents'::text, 'currency'::text, 'outcome'::text]) = '{}'::jsonb)))
+);
+
+
+--
 -- Name: id_documents; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3122,6 +3350,22 @@ ALTER TABLE ONLY public.disputes
 
 
 --
+-- Name: email_outbox email_outbox_dedupe_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_outbox
+    ADD CONSTRAINT email_outbox_dedupe_key_key UNIQUE (dedupe_key);
+
+
+--
+-- Name: email_outbox email_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_outbox
+    ADD CONSTRAINT email_outbox_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: id_documents id_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3464,6 +3708,20 @@ CREATE UNIQUE INDEX device_tokens_token_key ON public.device_tokens USING btree 
 
 
 --
+-- Name: email_outbox_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX email_outbox_due ON public.email_outbox USING btree (next_attempt_at, id) WHERE ((sent_at IS NULL) AND (failed_at IS NULL));
+
+
+--
+-- Name: email_outbox_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX email_outbox_user ON public.email_outbox USING btree (user_id);
+
+
+--
 -- Name: id_documents_latest; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3744,6 +4002,69 @@ CREATE TRIGGER disputes_freeze_booking AFTER INSERT ON public.disputes FOR EACH 
 
 
 --
+-- Name: users email_outbox_account; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_account AFTER UPDATE ON public.users FOR EACH ROW WHEN (((new.suspended_at IS DISTINCT FROM old.suspended_at) OR (new.erased_at IS DISTINCT FROM old.erased_at))) EXECUTE FUNCTION public.email_for_account();
+
+
+--
+-- Name: bookings email_outbox_booking; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_booking AFTER UPDATE OF status ON public.bookings FOR EACH ROW WHEN (((new.status IS DISTINCT FROM old.status) AND (new.status = ANY (ARRAY['marked_done'::public.booking_status, 'completed'::public.booking_status])))) EXECUTE FUNCTION public.email_for_booking();
+
+
+--
+-- Name: email_outbox email_outbox_clear_payload; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_clear_payload BEFORE UPDATE OF sent_at, failed_at ON public.email_outbox FOR EACH ROW WHEN (((new.sent_at IS NOT NULL) OR (new.failed_at IS NOT NULL))) EXECUTE FUNCTION public.clear_finished_email_payload();
+
+
+--
+-- Name: disputes email_outbox_dispute_decided; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_dispute_decided AFTER UPDATE OF decision ON public.disputes FOR EACH ROW WHEN (((old.decision IS NULL) AND (new.decision IS NOT NULL))) EXECUTE FUNCTION public.email_for_dispute();
+
+
+--
+-- Name: disputes email_outbox_dispute_opened; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_dispute_opened AFTER INSERT ON public.disputes FOR EACH ROW EXECUTE FUNCTION public.email_for_dispute();
+
+
+--
+-- Name: notifications email_outbox_notification; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_notification AFTER INSERT ON public.notifications FOR EACH ROW WHEN ((new.kind = ANY (ARRAY['hire'::text, 'payment'::text, 'cancellation'::text]))) EXECUTE FUNCTION public.email_for_notification();
+
+
+--
+-- Name: payouts email_outbox_payout; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_payout AFTER UPDATE OF status ON public.payouts FOR EACH ROW WHEN (((new.status = 'sent'::text) AND (old.status <> 'sent'::text))) EXECUTE FUNCTION public.email_for_settlement();
+
+
+--
+-- Name: booking_refunds email_outbox_refund; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_refund AFTER UPDATE OF status ON public.booking_refunds FOR EACH ROW WHEN (((new.status = 'sent'::text) AND (old.status <> 'sent'::text))) EXECUTE FUNCTION public.email_for_settlement();
+
+
+--
+-- Name: reports email_outbox_report; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_report AFTER UPDATE OF status ON public.reports FOR EACH ROW WHEN (((old.status = 'open'::public.report_status) AND (new.status = ANY (ARRAY['closed'::public.report_status, 'actioned'::public.report_status, 'dismissed'::public.report_status])))) EXECUTE FUNCTION public.email_for_report();
+
+
+--
 -- Name: id_documents id_documents_guard_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4003,6 +4324,14 @@ ALTER TABLE ONLY public.disputes
 
 ALTER TABLE ONLY public.disputes
     ADD CONSTRAINT disputes_raised_by_fkey FOREIGN KEY (raised_by) REFERENCES public.users(id);
+
+
+--
+-- Name: email_outbox email_outbox_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_outbox
+    ADD CONSTRAINT email_outbox_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -4586,6 +4915,26 @@ CREATE POLICY disputes_party_select ON public.disputes FOR SELECT TO jeeker_app 
 --
 
 CREATE POLICY disputes_system_select ON public.disputes FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: email_outbox; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.email_outbox ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: email_outbox email_outbox_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY email_outbox_system_select ON public.email_outbox FOR SELECT TO jeeker_system USING (true);
+
+
+--
+-- Name: email_outbox email_outbox_system_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY email_outbox_system_update ON public.email_outbox FOR UPDATE TO jeeker_system USING (true);
 
 
 --
@@ -5193,4 +5542,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261213205437'),
     ('20261213224338'),
     ('20261214111629'),
-    ('20261217174221');
+    ('20261217174221'),
+    ('20261218054241');

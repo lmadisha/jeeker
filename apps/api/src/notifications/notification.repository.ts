@@ -15,11 +15,16 @@ export interface Notice {
 }
 
 /** Called once per stored notification, after its event committed. */
-export type NoticeSink = (notice: Notice) => Promise<void>;
+export type NoticeSink = ((notice: Notice) => Promise<void>) & { afterCommit?: () => void };
 
 /** Calls the sink for each stored notice after commit. A sink problem never reaches the event. */
 export async function emitNotices(sink: NoticeSink | undefined, notices: Notice[]) {
   if (!sink) return;
+  try {
+    sink.afterCommit?.();
+  } catch {
+    console.error('Notification follow-up failed');
+  }
   await Promise.all(notices.map(async (notice) => {
     try {
       await sink(notice);
@@ -53,9 +58,14 @@ export function pushText({ kind, params }: Notice) {
   };
 }
 
-export function createNoticePush(devices: DeviceRepository, push: PushAdapter): NoticeSink {
-  const notifyUser = createNotifyUser(devices, push);
-  return async (notice) => {
-    await notifyUser(notice.userId, { ...pushText(notice), data: { path: notice.path } });
+export function createNoticePush(
+  devices: DeviceRepository | undefined, push: PushAdapter, afterCommit?: () => void,
+): NoticeSink | undefined {
+  if (!devices && !afterCommit) return;
+  const notifyUser = devices && createNotifyUser(devices, push);
+  const sink: NoticeSink = async (notice) => {
+    await notifyUser?.(notice.userId, { ...pushText(notice), data: { path: notice.path } });
   };
+  if (afterCommit) sink.afterCommit = afterCommit;
+  return sink;
 }

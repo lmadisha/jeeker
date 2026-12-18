@@ -6,6 +6,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { PaymentProvider } from '@jeeker/payments';
 
 import type { EmailCodes } from './email/codes';
+import type { EmailOutbox } from './email/outbox';
+import { createEmailOutboxTask } from './email/routes';
 import type { AuthAdapter } from './adapters/auth';
 import type { AiAdapter } from './adapters/ai';
 import type { PushAdapter } from './adapters/push';
@@ -167,6 +169,8 @@ export interface ApiServerOptions {
   payoutListenUrl?: string;
   auth?: AuthAdapter;
   emailCodes?: EmailCodes;
+  emailOutbox?: EmailOutbox;
+  kickEmailOutbox?: () => void;
   storage?: StorageAdapter;
   devices?: DeviceRepository;
   payoutAccounts?: PayoutAccountRepository;
@@ -227,13 +231,15 @@ export function createApiHandler({
   refunds = createRefundDispatcher(systemDb, paymentProvider),
   auth,
   emailCodes,
+  emailOutbox,
+  kickEmailOutbox = emailOutbox?.kick,
   storage,
   devices,
   payoutAccounts,
   push = new FakePushAdapter(),
   ai,
   cancellations = systemDb && new PostgresCancellationRepository(
-    systemDb, new PostgresLedgerRepository(systemDb), devices && createNoticePush(devices, push),
+    systemDb, new PostgresLedgerRepository(systemDb), createNoticePush(devices, push, kickEmailOutbox),
   ),
   users,
   accountErasureEnabled = true,
@@ -311,6 +317,7 @@ export function createApiHandler({
   const chatRoutes = createChatRoutes(service, chats, storage);
   const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview, reconciliation);
   const latestReconciliationRoute = createLatestReconciliationRoute(service, reconciliation);
+  const emailOutboxTask = createEmailOutboxTask(tasksSecret, emailOutbox);
   const reconcileTask = createReconcileTask(tasksSecret, paymentProvider, reconciliation, now);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
   const adminJobRoute = createAdminJobRoute(service, adminJobs);
@@ -321,7 +328,7 @@ export function createApiHandler({
   const adminCategoryRoute = createAdminCategoryRoute(service, adminCategories);
   const notificationRoute = createNotificationRoutes(service, notifications);
   const handlePaymentWebhook = createPaymentWebhook(
-    paymentProvider, systemDb, devices && createNoticePush(devices, push),
+    paymentProvider, systemDb, createNoticePush(devices, push, kickEmailOutbox),
   );
   const handler = (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
@@ -340,6 +347,13 @@ export function createApiHandler({
     if (request.method === 'GET' && path === '/health') {
       response.writeHead(200, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ status: 'ok' }));
+      return;
+    }
+
+    if (path === '/v1/tasks/email-outbox') {
+      void emailOutboxTask(request, response).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not drain the email outbox.');
+      });
       return;
     }
 
@@ -847,7 +861,10 @@ export function createApiServer(options: ApiServerOptions = {}) {
   if (options.users && options.storage && options.accountErasureEnabled !== false) {
     server.once('listening', () => server.once('close', startAccountErasure(handler.erasure)));
   }
-  const { payoutListenUrl } = options;
+  const { payoutListenUrl, emailOutbox } = options;
+  if (emailOutbox) {
+    server.once('listening', () => server.once('close', emailOutbox.start()));
+  }
   if (payouts && payoutListenUrl) {
     server.once('listening', () => server.once('close', payouts.start(payoutListenUrl)));
   }

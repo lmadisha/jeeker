@@ -86,6 +86,9 @@ select bag_eq(
        ('disputes', 'disputes_party_insert'),
        ('disputes', 'disputes_party_select'),
        ('disputes', 'disputes_system_select'),
+       -- email_outbox_access.test.sql
+       ('email_outbox', 'email_outbox_system_select'),
+       ('email_outbox', 'email_outbox_system_update'),
        -- id_documents_access.test.sql
        ('id_documents', 'id_documents_moderator_select'),
        ('id_documents', 'id_documents_moderator_update'),

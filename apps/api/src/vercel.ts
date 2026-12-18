@@ -1,5 +1,6 @@
 import { createEmailAdapter } from './adapters/email';
 import { createEmailCodes } from './email/codes';
+import { createEmailOutbox } from './email/outbox';
 import { createDb, createSystemDb } from './db';
 import { createNoticePush } from './notifications/notification.repository';
 import { PostgresReconciliationRepository } from './reconciliation/reconciliation.repository.postgres';
@@ -42,12 +43,26 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   : undefined;
 const push = configuredPush() ?? new FakePushAdapter();
 const devices = db && new PostgresDeviceRepository(db);
-const onNotice = devices && createNoticePush(devices, push);
+const emailAdapter = createEmailAdapter(process.env);
+const emailOutbox = createEmailOutbox(systemDb, emailAdapter, process.env.APP_PUBLIC_URL);
+// Register the background promise with Vercel's request context so the Node
+// function can finish the kick after sending its response. No interval runs here.
+const requestContext = Symbol.for('@vercel/request-context');
+const kickEmailOutbox = emailOutbox && (() => {
+  const runtime = globalThis as typeof globalThis & {
+    [requestContext]?: { get(): { waitUntil(work: Promise<void>): void } | undefined };
+  };
+  const context = runtime[requestContext]?.get();
+  emailOutbox.kick((work) => context?.waitUntil(work));
+});
+const onNotice = createNoticePush(devices, push, kickEmailOutbox);
 export default createApiHandler({
-  emailCodes: createEmailCodes(createEmailAdapter(process.env), process.env.EMAIL_CODE_SECRET, {
+  emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,
   }),
   systemDb,
+  emailOutbox,
+  kickEmailOutbox,
   tasksSecret: process.env.TASKS_SECRET,
   reconciliation: db && systemDb && new PostgresReconciliationRepository(db, systemDb),
   allowedOrigin: process.env.WEB_ORIGIN,
