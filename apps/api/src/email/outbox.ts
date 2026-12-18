@@ -81,26 +81,27 @@ export class EmailOutbox {
   }
 
   private async drainBatch(counts: DrainCounts) {
-    const claims = await this.systemDb.transaction(async (tx) => {
-      const { rows } = await tx.query<Claim & { failed_at: Date | null }>(
-        `with due as (
-           select id from public.email_outbox
-           where sent_at is null and failed_at is null and next_attempt_at <= now()
-           order by next_attempt_at, id limit 20 for update skip locked
-         )
-         update public.email_outbox e
-         set attempts = least(e.attempts + 1, $1),
-             next_attempt_at = now() + interval '5 minutes',
-             failed_at = case when e.attempts = $1 then now() end,
-             last_error = case when e.attempts = $1 then 'delivery_failed' else e.last_error end
-         from due where e.id = due.id
-         returning e.id, e.attempts, e.failed_at`,
-        [MAX_ATTEMPTS],
-      );
-      return rows;
-    });
+    for (let index = 0; index < 20; index++) {
+      const claim = await this.systemDb.transaction(async (tx) => {
+        const { rows } = await tx.query<Claim & { failed_at: Date | null }>(
+          `with due as (
+             select id from public.email_outbox
+             where sent_at is null and failed_at is null and next_attempt_at <= now()
+             order by next_attempt_at, id limit 1 for update skip locked
+           )
+           update public.email_outbox e
+           set attempts = least(e.attempts + 1, $1),
+               next_attempt_at = now() + interval '5 minutes',
+               failed_at = case when e.attempts = $1 then now() end,
+               last_error = case when e.attempts = $1 then 'delivery_failed' else e.last_error end
+           from due where e.id = due.id
+           returning e.id, e.attempts, e.failed_at`,
+          [MAX_ATTEMPTS],
+        );
+        return rows[0];
+      });
+      if (!claim) break;
 
-    for (const claim of claims) {
       try {
         const outcome = claim.failed_at === null ? await this.deliver(claim) : 'failed';
         if (outcome) counts[outcome]++;

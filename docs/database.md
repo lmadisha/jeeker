@@ -356,9 +356,10 @@ the generic `closed` outcome. The worker checks the recipient's current
 verification and erasure state before sending ordinary email.
 
 RLS allows only `jeeker_system` reads and updates to delivery columns. A
-partial due index supports claims of up to 20 rows. A committed claim counts
-as an attempt. A five-minute lease recovers interrupted claims, and a per-row
-lock prevents concurrent sends while SMTP is active. Retries wait 1, 5, 30
+partial due index supports claims. The worker claims one row at a time, just
+before sending it, up to 20 per run, so a committed claim counts as an attempt
+only for a row it is about to send. A five-minute lease recovers interrupted
+claims, and a per-row lock prevents concurrent sends while SMTP is active. Retries wait 1, 5, 30
 and 120 minutes. The fifth failure is terminal. If the process stops after
 SMTP accepts a message but before the database records success, a later
 attempt can deliver it again.

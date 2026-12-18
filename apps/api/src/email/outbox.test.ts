@@ -87,6 +87,21 @@ describe.skipIf(!systemDb || !admin)('email outbox on PostgreSQL', () => {
     expect(await state(id)).toMatchObject({ sent_at: expect.any(Date), params: {} });
   });
 
+  it('claims each due row only when it is ready to send it', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    const send = vi.fn().mockImplementationOnce(async ({ to }: { to: string }) => {
+      const other = to === first.address ? second : first;
+      expect(await state(other.id)).toMatchObject({ attempts: 0 });
+    });
+
+    await expect(new EmailOutbox(systemDb!, { send }).drain()).resolves.toEqual({ sent: 2, failed: 0 });
+    expect(send).toHaveBeenCalledTimes(2);
+    for (const { id } of [first, second]) {
+      expect(await state(id)).toMatchObject({ attempts: 1, sent_at: expect.any(Date) });
+    }
+  });
+
   it('retries with the four delays, then wipes the captured deletion address on failure', async () => {
     const { id, address } = await fixture('account_deleted', { jobTitle: 'Fixture payload' });
     const send = vi.fn().mockRejectedValue(new Error('SMTP rejected'));
