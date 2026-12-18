@@ -174,7 +174,7 @@ levels can read report rows through the app database role. Report decisions
 remain under `admin.reports.decide` (#111). `admin.ledger.view` covers ledger
 entries and the reconciliation alert and details for active finance and super
 admins (#121). The daily reconciliation task uses the scheduler's
-`tasks.reconcile` service permission. The verified webhook and scheduler connect as the
+`tasks.reconcile` service permission. The email outbox task (#310) uses the same scheduler identity and checks `tasks.email_outbox`. The verified webhook and scheduler connect as the
 `jeeker_system` database role. The scheduler writes reconciliation results,
 and the webhook writes funding and ledger entries. The webhook may
 set the job status to `filled` and the selected application status to `hired`.

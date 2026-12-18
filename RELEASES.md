@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- With a verified email, you can receive booking, dispute, report and account updates. If you pay for a job, Jeeker emails you a receipt (#310).
+
 - Jeeker emails you a code to confirm your address when email delivery is available (#309).
 
 - Add and verify an email in Settings to apply for jobs, hire or pay. TradeSafe sends payment receipts to that address.
@@ -117,6 +119,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #310 adds `email_outbox` and transactional enqueue triggers with bounded retries through the #309 adapter. The worker clears terminal payloads and the GitHub schedule drains due email about every five minutes. The migration is `20261218054241_create_email_outbox.sql`.
 
 - #309 adds Nodemailer SMTP, stateless verification codes and 15 local email previews. Event delivery follows in #310.
 

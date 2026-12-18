@@ -418,6 +418,8 @@ apps/api/
 │   │   ├── layout.ts            Shared inline-styled table layout
 │   │   ├── templates.ts         Typed HTML and plain-text rendering
 │   │   ├── examples.ts          Synthetic entries for every template kind
+│   │   ├── outbox.ts            Claims and sends event email through the adapter
+│   │   ├── outbox.test.ts       PostgreSQL delivery, retry and concurrency tests
 │   │   ├── preview.ts           Writes to the ignored .email-preview/ directory
 │   │   ├── codes.test.ts        Code binding and expiration tests
 │   │   ├── email.smtp.test.ts   Transport selection and delivery tests
@@ -545,6 +547,15 @@ scripts/
 ├── gen-types.sh                 Regenerates database.types.ts
 └── check-migrations.sh          Fails if a merged migration was edited
 ```
+
+### Event email (#310)
+
+- `.github/workflows/email-outbox.yml` calls the authenticated task in `apps/api/src/email/routes.ts` about every five minutes.
+
+- `database/migrations/20261218054241_create_email_outbox.sql` adds the outbox and event triggers.
+- `database/tests/email_outbox_access.test.sql` covers event and policy behaviour.
+- `docs/plans/2026-12-18-1200-feat-email-outbox-plan.md` records the approved scope.
+- `docs/evidence/310/walkthrough.json` records the masked local API and Mailpit results.
 
 ### Settings (#159)
 

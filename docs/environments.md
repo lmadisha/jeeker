@@ -114,6 +114,17 @@ dispatcher leaves live rows pending until #100 provides real destinations.
 Cancellation refunds (#104) follow the same rule: live refunds stay pending
 until `REFUNDS_LIVE=true`, and the 60-second sweep sends them once it is set.
 
+## Event email delivery
+
+The container and local dev API drain event email every 30 seconds when a
+system database and email adapter are configured. On Vercel, the API drains
+after hire, payment and cancellation commits and registers the work with the
+request lifecycle. `.github/workflows/email-outbox.yml` also drains due mail,
+including retries, about every five minutes using the same
+`RECONCILIATION_API_URL` and `TASKS_SECRET` as payment reconciliation. Delivery on
+that schedule is best effort because GitHub may delay scheduled runs.
+[Task contract](api.md#scheduled-email-outbox-310)
+
 ## Scheduled payment reconciliation
 
 `.github/workflows/payment-reconciliation.yml` calls the API at 02:17 UTC

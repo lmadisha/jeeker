@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #310 adds transactional event email in `apps/api/src/email/outbox.ts` and `20261218054241_create_email_outbox.sql`. A single-flight worker sends through the existing adapter, checks verification and clears terminal payloads. The scheduler calls `POST /v1/tasks/email-outbox` via `.github/workflows/email-outbox.yml`. Event mappings and delivery are covered by `email_outbox_access.test.sql` and `outbox.test.ts`.
+
 - #309 adds SMTP and fake delivery under `apps/api/src/adapters/`, stateless verification and 15 localized previews under `apps/api/src/email/`, and an email-specific unavailable state in both `ScreenState.tsx` components. `normaliseEmail` in `packages/shared/src/email.ts` now accepts only one bare ASCII mailbox, so a display name such as `first<owner@example.net>` cannot verify a different stored string for the same inbox.
 
 - #306 adds email collection and code verification on web and mobile in `EmailForm.tsx` and Settings. `add_user_email` adds private account email storage. The API requires verified email for applications, hiring and checkout.

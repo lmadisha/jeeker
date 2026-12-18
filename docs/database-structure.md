@@ -336,6 +336,11 @@ migration then runs as `jeeker_migrator`.
 
 `20261212100000_create_disputes.sql` adds the dispute table, row-level policies, and an insert trigger that freezes the linked booking. `disputes_access.test.sql` checks access and verifies the release sweep skips an overdue disputed booking.
 
+`20261218054241_create_email_outbox.sql` adds event email triggers, the due
+index, system-only delivery policies and a trigger and check for terminal payload cleanup. `email_outbox_access.test.sql` covers
+mapping, rollback, deduplication, erasure and role access. The policy inventory
+in `rls_coverage.test.sql` checks both system policies.
+
 ## Moving provider
 
 Because of the choices above, moving from one cloud to another is four steps:
