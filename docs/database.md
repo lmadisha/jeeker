@@ -333,8 +333,36 @@ the address first, and `stale` if the active, unerased actor no longer holds
 the submitted address or the actor is inactive or erased.
 `user_email_verified(uuid)` can return true in the API system context, for the
 active actor's own account, or when the target is a worker who applied to a
-job owned by the active actor. The `jeeker_system` role reads `id` and
-`email` through `users_system_select`.
+job owned by the active actor. The `jeeker_system` role reads `id`,
+`email`, `email_verified_at` and `erased_at` through `users_system_select`.
+
+## Event email outbox
+
+`email_outbox` (#310) stores one row per event, kind and recipient. The row
+contains a user ID, a unique dedupe key, a bounded JSON object for job title,
+integer cents, currency or an outcome code, and delivery timestamps, attempts
+and a short error code. Only deletion captures the old verified address in
+`to_email`. On success or final failure, a trigger clears `params` and `to_email`.
+Finished rows retain the kind, recipient ID and timestamps alongside delivery
+and deduplication metadata. A table check requires empty params on finished rows.
+Pending ordinary mail for an erased recipient fails with `no_address` and has
+its payload cleared on that attempt.
+
+Definer triggers enqueue in the originating transaction and isolate enqueue
+errors from the event. Hire, funded payment and cancellation use stored
+notifications and inherit their preference checks. Other rows track booking,
+payout, refund, dispute, report and account transitions. Report dismissal uses
+the generic `closed` outcome. The worker checks the recipient's current
+verification and erasure state before sending ordinary email.
+
+RLS allows only `jeeker_system` reads and updates to delivery columns. A
+partial due index supports claims. The worker claims one row at a time, just
+before sending it, up to 20 per run, so a committed claim counts as an attempt
+only for a row it is about to send. A five-minute lease recovers interrupted
+claims, and a per-row lock prevents concurrent sends while SMTP is active. Retries wait 1, 5, 30
+and 120 minutes. The fifth failure is terminal. If the process stops after
+SMTP accepts a message but before the database records success, a later
+attempt can deliver it again.
 
 ## Account erasure
 

@@ -948,6 +948,25 @@ existing PostgreSQL row-level policies. Staff with `admin.ledger.view` also rece
 start date (`YYYY-MM-DD`). This field is `null` when the configured repository has no run and
 omitted for other staff or when reconciliation storage is unavailable.
 
+### Scheduled email outbox (#310)
+
+`POST /v1/tasks/email-outbox` requires `Authorization: Bearer <TASKS_SECRET>`
+and a valid `Idempotency-Key`. A successful request returns HTTP 200 with
+`{ "sent": n, "failed": n }` for rows sent or marked terminally failed by
+the drain. Pending retries are excluded from `failed`. The API replays a successful
+result for the same key within the process and sets `Idempotency-Replayed: true`.
+The response uses `Cache-Control: no-store`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | Missing or invalid scheduler credential |
+| 405 | `method_not_allowed` | The method is not POST |
+| 422 | `validation_failed` | Missing or invalid idempotency key |
+| 503 | `email_outbox_unavailable` | Scheduler secret or outbox is unconfigured |
+| 500 | `internal_error` | The drain could not run |
+
+[Scheduler setup](environments.md#event-email-delivery)
+
 ### Daily payment reconciliation (NFR-06, #121)
 
 `POST /v1/tasks/reconcile` checks the scheduler identity using
@@ -1371,6 +1390,7 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
 | `GET /v1/admin/reconciliation/latest` | Admin | Finance, super admin | `admin.ledger.view` |
 | `POST /v1/tasks/reconcile` | Scheduler | Service identity | `tasks.reconcile` |
+| `POST /v1/tasks/email-outbox` | Scheduler | Service identity | `tasks.email_outbox` |
 
 A super admin passes every admin check. The payout dispatcher has no HTTP endpoint. Test payouts use a fake destination. Worker payout-account onboarding (#100) saves the provider token, which the dispatcher does not use yet.
 

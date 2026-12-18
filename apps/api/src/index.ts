@@ -1,5 +1,6 @@
 import { createEmailAdapter } from './adapters/email';
 import { createEmailCodes } from './email/codes';
+import { createEmailOutbox } from './email/outbox';
 import { createDb, createSystemDb } from './db';
 import { createNoticePush } from './notifications/notification.repository';
 import { PostgresReconciliationRepository } from './reconciliation/reconciliation.repository.postgres';
@@ -41,12 +42,15 @@ const systemDb = process.env.SYSTEM_DATABASE_URL
   : undefined;
 const push = configuredPush() ?? new FakePushAdapter();
 const devices = db && new PostgresDeviceRepository(db);
-const onNotice = devices && createNoticePush(devices, push);
+const emailAdapter = createEmailAdapter(process.env);
+const emailOutbox = createEmailOutbox(systemDb, emailAdapter, process.env.APP_PUBLIC_URL);
+const onNotice = createNoticePush(devices, push, emailOutbox?.kick);
 createApiServer({
-  emailCodes: createEmailCodes(createEmailAdapter(process.env), process.env.EMAIL_CODE_SECRET, {
+  emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,
   }),
   systemDb,
+  emailOutbox,
   tasksSecret: process.env.TASKS_SECRET,
   reconciliation: db && systemDb && new PostgresReconciliationRepository(db, systemDb),
   payoutListenUrl: process.env.SYSTEM_DATABASE_URL,

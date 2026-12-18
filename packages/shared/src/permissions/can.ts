@@ -74,14 +74,18 @@ function isFirstPick(user: PermissionUser): boolean {
   return user.types.length === 0 && !user.adminLevel && !user.suspended;
 }
 
+type SchedulerPermission = 'tasks.reconcile' | 'tasks.email_outbox';
+
 export function can(
   user: PermissionUser | { service: 'scheduler'; authenticated: boolean },
-  permission: Permission | 'tasks.reconcile',
+  permission: Permission | SchedulerPermission,
   record?: PermissionRecord,
   access: 'read' | 'write' | 'remove_device' = 'write',
 ): boolean {
-  if ('service' in user) return user.authenticated && permission === 'tasks.reconcile';
-  if (permission === 'tasks.reconcile') return false;
+  if (permission === 'tasks.reconcile' || permission === 'tasks.email_outbox') {
+    return 'service' in user && user.authenticated;
+  }
+  if ('service' in user) return false;
   // Device cleanup stays available during suspension without granting any account reads or writes.
   if (access === 'remove_device') return permission === 'account.manage' && involves(user, record);
   if (permission === 'account.manage' && access === 'read' && user.adminLevel && involves(user, record)) return true;

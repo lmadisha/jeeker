@@ -8,6 +8,7 @@ import { FakePaymentProvider } from '@jeeker/payments/testing';
 import { createEmailAdapter } from './adapters/email';
 import { FakeEmailAdapter } from './adapters/email.fake';
 import { createEmailCodes } from './email/codes';
+import { createEmailOutbox } from './email/outbox';
 import { InMemoryUserRepository } from './accounts/user.repository.fake';
 import { startAccountErasure } from './accounts/erasure';
 import { InMemoryCertificateRepository } from './certificates/certificate.repository.fake';
@@ -101,7 +102,17 @@ const fakeCategories = [
 const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
 const push = configuredPush() ?? new FakePushAdapter();
 const devices = db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository();
-const onNotice = createNoticePush(devices, push);
+const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+const emailProvider = process.env.EMAIL_PROVIDER || 'fake';
+const emailAdapter = createEmailAdapter({ ...process.env, EMAIL_PROVIDER: emailProvider }, () => new FakeEmailAdapter());
+const emailSecret = process.env.EMAIL_CODE_SECRET || (emailProvider === 'fake' ? randomBytes(32).toString('hex') : undefined);
+const emailCodes = createEmailCodes(emailAdapter, emailSecret, {
+  fixedCode: emailProvider === 'fake' ? pin : undefined,
+  publicUrl: process.env.APP_PUBLIC_URL || webOrigin,
+});
+
+const emailOutbox = createEmailOutbox(systemDb, emailAdapter, process.env.APP_PUBLIC_URL);
+const onNotice = createNoticePush(devices, push, emailOutbox?.kick);
 const fakeNotifications = new InMemoryNotificationRepository(onNotice, async ({ userId, kind }) =>
   (await fakeUsers.readSettings(userId)).notifications?.[kind] !== false);
 const fakeBlocks = new InMemoryBlockRepository(fakeUsers);
@@ -111,7 +122,6 @@ const fakeCertificateRequirements = [
 const fakeCertificates = new InMemoryCertificateRepository(fakeOfferings, fakeCertificateRequirements);
 const fakeJobs = new InMemoryJobRepository(fakeCategories, undefined, fakeUsers, fakeOfferings.offerings, fakeNotifications, fakeBlocks, fakeCertificates);
 
-const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const appReturn = appReturnBase(process.env.APP_RETURN_URL);
 const devOrigin = `http://localhost:${port}`;
 const paymentProvider = new FakePaymentProvider(
@@ -130,16 +140,10 @@ const fakeAdminUsers = new InMemoryAdminUserRepository(fakeUsers, { '+2700000000
 const fakeAdminCategories = new InMemoryAdminCategoryRepository(fakeUsers, fakeCategories, fakeCertificateRequirements);
 const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
 const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUsers, fakeJobs);
-const emailProvider = process.env.EMAIL_PROVIDER || 'fake';
-const emailAdapter = createEmailAdapter({ ...process.env, EMAIL_PROVIDER: emailProvider }, () => new FakeEmailAdapter());
-const emailSecret = process.env.EMAIL_CODE_SECRET || (emailProvider === 'fake' ? randomBytes(32).toString('hex') : undefined);
-const emailCodes = createEmailCodes(emailAdapter, emailSecret, {
-  fixedCode: emailProvider === 'fake' ? pin : undefined,
-  publicUrl: process.env.APP_PUBLIC_URL || webOrigin,
-});
 
 const api = createApiHandler({
   emailCodes,
+  emailOutbox,
   systemDb,
   tasksSecret: process.env.TASKS_SECRET,
   reconciliation: db
@@ -317,4 +321,5 @@ if (refunds && process.env.SYSTEM_DATABASE_URL) {
   server.once('close', refunds.start());
 }
 if (db) server.once('close', startAccountErasure(api.erasure));
+if (emailOutbox) server.once('close', emailOutbox.start());
 console.log(`Dev API on :${port} with fake sign-in and checkout`);

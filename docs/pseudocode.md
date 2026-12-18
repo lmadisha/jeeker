@@ -167,7 +167,7 @@ function markDone(workerId, bookingId, idempotencyKey):
         database sets marked_done_at to its transaction time
         database guard sets auto_release_at from marked_done_at and money_config.auto_release_hours
     return booking with optional proof photos already uploaded through the proof endpoint
-    // The client sees the booking in To confirm. Push notification is tracked in #115.
+    // The status trigger queues job_marked_done email for the client.
 
 function confirmDone(clientId, bookingId, idempotencyKey):
     require can(client, bookings.confirm)
@@ -186,7 +186,7 @@ function release_booking(bookingId):
         ledger.record(RELEASE, booking.id, booking.price, "release:" + booking.id)
         if booking.fee > 0:
             ledger.record(FEE, booking.id, booking.fee, "fee:" + booking.id)
-        booking.status = COMPLETED
+        booking.status = COMPLETED  // queues job_completed email for the worker
         payouts.insertPending(booking.id, booking.price, booking.currency, "payout:" + booking.id)
         pg_notify("payouts", booking.id)
 
@@ -204,15 +204,14 @@ after successful confirm, on LISTEN payouts, and every 60 seconds:
         claim pending rows with next_attempt_at <= databaseNow using FOR UPDATE SKIP LOCKED
         in one transaction per row, hold the lock while calling paymentProvider.releasePayout
         the provider must honour the same payout:<id> key on every attempt
-        on success record sent and the provider operation ID
+        on success record sent and the provider operation ID, queuing payout_released email for the worker
         on provider error increment attempts and record payout_provider_error
         at PAYOUT_MAX_ATTEMPTS (8), record failed
         otherwise keep pending and set next_attempt_at to databaseNow + min(1 minute * 2^(attempts - 1), 1 hour)
         sent and failed are terminal
 ```
 
-Job-level completion, review windows and worker payout notifications belong to
-their follow-up workflows.
+Job-level completion and review windows belong to their follow-up workflows.
 
 ```
 function raiseDispute(userId, bookingId, reason, evidence):
@@ -222,7 +221,7 @@ function raiseDispute(userId, bookingId, reason, evidence):
         return already_disputed if a dispute exists
         return not_disputable if booking.status not in [FUNDED, MARKED_DONE]
         disputes.create({ bookingId, raisedBy: userId, reason, evidence, status: OPEN })
-        after insert: booking.status = DISPUTED
+        after insert: booking.status = DISPUTED and queue dispute_opened email for the other party
 
 function resolveDispute(adminId, disputeId, decision, workerCents?):
     require can(users.get(adminId), "admin.disputes.resolve", {})
@@ -238,6 +237,7 @@ function resolveDispute(adminId, disputeId, decision, workerCents?):
         booking.status = COMPLETED for RELEASE, otherwise REFUNDED
         queue positive refund and payout amounts
         save the decision, amount and staff actor on the resolved dispute
+        queue dispute_decided email for both parties using the decision code
         append the dispute.resolve audit entry
     after commit, dispatch any queued refund and payout using their stored keys
 ```
@@ -276,6 +276,7 @@ function sendRefund(row):
         amount: { cents: row.amount, currency: row.currency },
         reference: row.bookingId,
         idempotencyKey: row.key })         // the stored key, reused on every retry
+    on success record sent, queuing refund_issued email for the client
 ```
 
 ```

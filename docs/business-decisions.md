@@ -8,6 +8,23 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-18 — Event email (#310)
+
+The owner approved sending all 13 event kinds together. This brings email into
+scope after #115 and extends the existing #159 delivery preferences. Payment
+and cancellation stay enabled, as do event kinds without a switch. Only the
+client gets the payment receipt for the total charged.
+
+An account holder gets email on suspension and restoration, reversing #118.
+A reporter gets a generic update after staff act on or close a report, reversing
+#111. Report subjects, targets and staff notes stay private. The deletion
+confirmation keeps the previous verified address in its delivery row until
+delivery succeeds or gives up.
+
+Delivery uses #309's existing SMTP transport. The API worker incurs one
+database check and an SMTP attempt per claimed message. See the
+[database delivery rules](database.md#event-email-outbox) for retry and retention. The Vercel deployment uses the existing scheduler configuration for a best-effort sweep about every five minutes.
+
 ## 2026-12-18 — Sending email (#309)
 
 Email codes previously went through the development sign-in fake. Jeeker now

@@ -25,6 +25,7 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `roadmap.md` | Here |
 | [`launch.md`](launch.md) | Preparing beta, store submission or launch |
 | `environments.md` | Here. Test environment setup and secret names |
+| [Event email plan](plans/2026-12-18-1200-feat-email-outbox-plan.md) and [walk-through evidence](evidence/310/walkthrough.json) | #310 event mappings, delivery and masked local verification |
 | `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |
 
 The changelog is `CHANGELOG.md` in the repo root.

@@ -28,6 +28,7 @@ import { InMemoryCancellationRepository } from './cancellations/cancellation.rep
 import { InMemoryCertificateRepository } from './certificates/certificate.repository.fake';
 import { InMemoryChatRepository } from './chat/chat.repository.fake';
 import type { Tx } from './db';
+import { EmailOutbox } from './email/outbox';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
 import { InMemoryEarningsRepository, type FakeEarningsBooking } from './earnings/earnings.repository.fake';
 import { InMemoryIdDocumentRepository } from './id-documents/id-document.repository.fake';
@@ -192,7 +193,13 @@ async function fixture(bookingStatus?: BookingStatus) {
     }) as Tx['query'],
   };
   const adminVerifications = new InMemoryAdminVerificationRepository(documents, users, notifications, certificates);
+  const emailTx = {
+    query: (async () => ({ rows: [], command: 'UPDATE', rowCount: 0, oid: 0, fields: [] })) as Tx['query'],
+  };
+  const emailOutbox = new EmailOutbox({ transaction: (run) => run(emailTx) }, { send: vi.fn() });
+  vi.spyOn(emailOutbox, 'start').mockReturnValue(() => {});
   const options = {
+    emailOutbox,
     users, auth, emailCodes, storage, jobs, offerings, bookings, certificates, notifications, devices, reports, supportRequests,
     idDocuments: documents, paymentProvider, tasksSecret, now: () => now,
     systemDb: { transaction: (run) => run(tx) },
@@ -667,6 +674,8 @@ const publicEndpoints = [
     foreign: 'n/a: public session exchange uses the supplied PIN' },
 ] satisfies { endpoint: string; status: number; payload?: object; foreign: ScopeExemption }[];
 const serviceEndpoints = [
+  { endpoint: 'POST /v1/tasks/email-outbox', rejected: 401,
+    foreign: 'n/a: scheduler credential grants system scope' },
   { endpoint: 'POST /v1/tasks/reconcile', rejected: 401,
     foreign: 'n/a: scheduler credential grants system scope' },
   { endpoint: 'POST /v1/webhooks/payments', rejected: 400,
@@ -695,6 +704,27 @@ describe('public and service', () => {
       await assertStatus(await request(method, path, options.tasksSecret), 200, 'scheduler credentials');
     }
   });
+});
+
+test('the email outbox task requires a key, drains once per key and reports missing configuration', async () => {
+  const { options } = await fixture();
+  const drain = vi.spyOn(options.emailOutbox, 'drain');
+  const request = await serve(options);
+  const path = '/v1/tasks/email-outbox';
+  const call = (key: string) => request('POST', path, options.tasksSecret, undefined, { 'Idempotency-Key': key });
+  await assertStatus(await call(''), 422, 'missing idempotency key');
+  const success = await call('email-outbox-fixture');
+  expect(success.status).toBe(200);
+  await expect(success.json()).resolves.toEqual({ sent: 0, failed: 0 });
+  const replay = await call('email-outbox-fixture');
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  await expect(replay.json()).resolves.toEqual({ sent: 0, failed: 0 });
+  expect(drain).toHaveBeenCalledTimes(1);
+
+  const unavailable = await serve({ ...options, emailOutbox: undefined });
+  await assertStatus(await unavailable('POST', path, options.tasksSecret), 503, 'unconfigured outbox');
+  const noSecret = await serve({ ...options, tasksSecret: undefined });
+  await assertStatus(await noSecret('POST', path), 503, 'unconfigured scheduler');
 });
 
 // Expand the router's literals, optional suffixes and alternatives into path templates.
@@ -761,7 +791,7 @@ test('route registrations, access table and endpoint cases cover the same method
   for (const template of routeCandidates()) {
     const path = template.replaceAll('{id}', actorIds.client);
     // OPTIONS without a CORS origin asks the router which methods it accepts.
-    const response = await request('OPTIONS', path, template === '/v1/tasks/reconcile' ? options.tasksSecret : 'probe');
+    const response = await request('OPTIONS', path, template.startsWith('/v1/tasks/') ? options.tasksSecret : 'probe');
     const allow = response.headers.get('Allow');
     await response.arrayBuffer();
     if (allow) {

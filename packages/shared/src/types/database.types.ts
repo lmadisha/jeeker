@@ -75,6 +75,22 @@ export interface Database {
           "is_active": boolean;
         };
       };
+      "email_outbox": {
+        Row: {
+          "id": string;
+          "user_id": string;
+          "kind": string;
+          "params": Json;
+          "to_email": string | null;
+          "dedupe_key": string;
+          "attempts": number;
+          "next_attempt_at": string;
+          "sent_at": string | null;
+          "failed_at": string | null;
+          "last_error": string | null;
+          "created_at": string;
+        };
+      };
       "jobs": {
         Row: {
           "id": string;
