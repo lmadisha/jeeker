@@ -1162,7 +1162,7 @@ and wrong-code cap are process-local.
 | --- | --- | --- |
 | 401 | `invalid_pin` | The code is wrong, invalid or stale |
 | 409 | `email_taken` | Verification only. Another account already verified the address |
-| 422 | `validation_failed` | `details.field` identifies an invalid `email` or `idempotency_key` |
+| 422 | `validation_failed` | `details.field` identifies an invalid `email` or `idempotency_key`. The email must be one bare ASCII mailbox: no display name, comment, list or group |
 | 429 | `rate_limited` | A resend is too soon, or the attempt limit was reached. The latter sets `details.reason` to `new_pin_required` |
 | 503 | `email_unavailable` | Email verification is unconfigured, or SMTP delivery failed |
 

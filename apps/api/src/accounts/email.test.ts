@@ -93,6 +93,8 @@ test('validates address shape and requires an idempotency key for both writes', 
   expect(invalid.status).toBe(422);
   expect(invalid.body.error).toMatchObject({ code: 'validation_failed', details: { field: 'email' } });
   expect(JSON.stringify(invalid.body)).not.toContain('example.net');
+  // A display name would let nodemailer deliver to a mailbox other than the one stored.
+  expect((await save('first<owner@example.net>')).status).toBe(422);
 
   for (const [path, body] of [[emailPath, { email: address }], [verifyPath, { pin: validPin }]] as const) {
     const missing = await call(path, 'owner', body);

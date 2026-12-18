@@ -6,7 +6,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
-- #309 adds SMTP and fake delivery under `apps/api/src/adapters/`, stateless verification and 15 localized previews under `apps/api/src/email/`, and an email-specific unavailable state in both `ScreenState.tsx` components.
+- #309 adds SMTP and fake delivery under `apps/api/src/adapters/`, stateless verification and 15 localized previews under `apps/api/src/email/`, and an email-specific unavailable state in both `ScreenState.tsx` components. `normaliseEmail` in `packages/shared/src/email.ts` now accepts only one bare ASCII mailbox, so a display name such as `first<owner@example.net>` cannot verify a different stored string for the same inbox.
 
 - #306 adds email collection and code verification on web and mobile in `EmailForm.tsx` and Settings. `add_user_email` adds private account email storage. The API requires verified email for applications, hiring and checkout.
 
