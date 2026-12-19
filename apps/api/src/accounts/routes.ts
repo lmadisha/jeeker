@@ -69,7 +69,7 @@ export function createAuthRoutes({ service }: AuthDeps) {
       run: async () => {
         try {
           if (isPin) return email ? await service.requestEmailPin(email) : await service.requestPin(phone!);
-          return email ? await service.signInByEmail(email, pin!) : await service.signIn(phone!, pin!);
+          return email ? await service.signInByEmail(email, pin!, mutationKey(request)) : await service.signIn(phone!, pin!);
         } catch (error) {
           if (error instanceof EmailDeliveryError) return 'sign_in_unavailable';
           throw error;
@@ -221,7 +221,7 @@ export function createEmailRoutes(deps: MeDeps) {
         try {
           const result = email
             ? await deps.service.saveEmail(user.id, email)
-            : await deps.service.verifyEmail(user.id, pin!);
+            : await deps.service.verifyEmail(user.id, pin!, mutationKey(request));
           return result === true ? fullMeBody(user, deps) : result;
         } catch (error) {
           if (error instanceof EmailDeliveryError) return 'email_unavailable';

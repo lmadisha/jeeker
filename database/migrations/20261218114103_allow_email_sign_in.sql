@@ -115,12 +115,12 @@ CREATE FUNCTION public.user_has_phone(p_user_id uuid) RETURNS boolean
     where u.erased_at is null and u.phone is not null
       and (a.is_system or (a.is_active and exists (
         select 1 from public.users actor where actor.id = a.actor_id and actor.erased_at is null
-      ) and (u.id = a.actor_id or (u.is_worker and exists (
+      ) and (u.id = a.actor_id or exists (
         select 1
         from public.applications application
         join public.jobs job on job.id = application.job_id
         where application.worker_id = u.id and job.client_id = a.actor_id
-      )))))
+      ))))
   )
 $$;
 

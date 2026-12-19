@@ -7,7 +7,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 ## [Unreleased]
 
 - #307 adds email sign-in and verified mobile linking in `apps/api/src/accounts/`, the mobile and web sign-in routes and `AdminApp.tsx`. `20261218114103_allow_email_sign_in.sql` stores pending email changes and shares code attempt limits across API instances. Apply, hire and checkout require a verified mobile number.
-- #307 makes each email send single-use in `account.service.ts` and `email/codes.ts`, with a 10-minute lifetime and replacement on resend. It limits phone-linking sends by account and destination, and uses code wording in the web, mobile and admin email sign-in screens.
+- #307 makes each email send single-use in `account.service.ts` and `email/codes.ts`, with a 10-minute lifetime and replacement on resend. It limits phone-linking sends by account and destination, and uses code wording in the web, mobile and admin email sign-in screens. A retry of a consumed email code with the same `Idempotency-Key` succeeds on any instance, and `user_has_phone` no longer needs the applicant to still be a worker (Codex review on PR #313).
 - #307 simplifies email challenge storage in `account.service.ts`, `email/codes.ts` and `sign-in-attempts.ts`. Verification expires the challenge row in place.
 
 - #310 adds transactional event email in `apps/api/src/email/outbox.ts` and `20261218054241_create_email_outbox.sql`. A single-flight worker sends through the existing adapter, checks verification and clears terminal payloads. The scheduler calls `POST /v1/tasks/email-outbox` via `.github/workflows/email-outbox.yml`. Event mappings and delivery are covered by `email_outbox_access.test.sql` and `outbox.test.ts`.

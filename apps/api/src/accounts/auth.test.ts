@@ -10,6 +10,7 @@ import { FakeEmailAdapter } from '../adapters/email.fake';
 import { createSystemDb } from '../db';
 import { EMAIL_CODE_WINDOW_MS, EmailCodes } from '../email/codes';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
+import { memorySignInAttempts } from './sign-in-attempts';
 import { InMemoryUserRepository } from './user.repository.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
 
@@ -347,6 +348,24 @@ test('an email sign-in code only authorizes one session across distinct requests
   ]);
   expect(results.map(({ status }) => status).sort()).toEqual([200, 429]);
   expect((await send(email, 'early-resend')).status).toBe(429);
+});
+
+test('a lost email sign-in reply can be retried with its key on another instance', async () => {
+  const users = new InMemoryUserRepository([]);
+  const shared = { users, signInAttempts: memorySignInAttempts(), signInAttemptSecret: randomUUID() };
+  const first = await startWithEmail(shared);
+  const second = await startWithEmail(shared);
+  expect((await first.send(email, 'send-email')).status).toBe(202);
+  const code = first.deliveredCode();
+  const lost = await first.verifyEmail(email, code, 'session');
+  expect(lost.status).toBe(200);
+  const retried = await second.verifyEmail(email, code, 'session');
+  expect(retried.status).toBe(200);
+  expect(await second.me(retried.body.token)).toMatchObject({ id: (await first.me(lost.body.token)).id });
+  expect((await second.verifyEmail(email, code, 'another-session')).status).toBe(429);
+  const third = await startWithEmail(shared);
+  expect((await third.verifyEmail(email, code === '000000' ? '000001' : '000000', 'session')).status).toBe(429);
+  expect(users.count()).toBe(1);
 });
 
 test('an account with a phone cannot send a linking PIN', async () => {
