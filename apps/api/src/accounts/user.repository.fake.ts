@@ -120,7 +120,7 @@ export class InMemoryUserRepository implements UserRepository {
 
   async confirmPhone(id: string, phone: string) {
     const user = await this.findById(id);
-    if (!user || user.suspended || user.phone != null) return 'stale' as const;
+    if (!user || user.suspended || (user.phone != null && user.phone !== phone)) return 'stale' as const;
     const existing = this.userByPhone(phone);
     if (existing && existing.id !== id) return 'taken' as const;
     user.phone = phone;

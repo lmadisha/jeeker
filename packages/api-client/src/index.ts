@@ -512,6 +512,16 @@ export function newIdempotencyKey(): string {
   });
 }
 
+/** Keeps one `Idempotency-Key` while the request is unchanged, so a retry after a lost reply replays it. */
+export function keyPerRequest() {
+  let last: { request: string; key: string } | undefined;
+  return (...request: unknown[]) => {
+    const text = JSON.stringify(request);
+    if (last?.request !== text) last = { request: text, key: newIdempotencyKey() };
+    return last.key;
+  };
+}
+
 const devicesPath = '/v1/me/devices';
 
 async function mutateDevice<T>(

@@ -3,7 +3,7 @@ import { en, errorText } from '@jeeker/i18n';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 // Use the workspace entry points without adding dependencies to the frozen lockfile.
-import { ApiError, createSession, getAdminOverview, getMe, requestPin } from '../../../packages/api-client/src';
+import { ApiError, createSession, getAdminOverview, getMe, keyPerRequest, requestPin } from '../../../packages/api-client/src';
 import {
   ADMIN_MATRIX, DEFAULT_PHONE_COUNTRY, detectCountry, normaliseEmail, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
   type AdminOverviewResponse, type MeResponse,
@@ -74,6 +74,7 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
   const [emailMode, setEmailMode] = useState(false);
   const [phone, setPhone] = useState<string>();
   const [pin, setPin] = useState('');
+  const [keyFor] = useState(keyPerRequest);
   const [error, setError] = useState(refusal);
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
@@ -126,7 +127,8 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
     setError(undefined);
     setBusy(true);
     try {
-      const { token } = await createSession(publicClient, emailMode ? { email: phone } : phone, pin);
+      const identity = emailMode ? { email: phone } : phone;
+      const { token } = await createSession(publicClient, identity, pin, keyFor(identity, pin));
       onToken(token);
     } catch (failure) {
       showError(failure);

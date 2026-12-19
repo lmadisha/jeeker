@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(37);
 \ir core_access_fixture.sql
 
 select throws_ok($$ insert into public.users default values $$,
@@ -51,6 +51,8 @@ set local role jeeker_app;
 select ok(public.user_has_phone(md5('worker')::uuid), 'a client can check an applicant phone after a role switch');
 select is(public.confirm_account_phone(md5('client')::uuid, 'test:unused'), 'stale',
   'an existing phone cannot be replaced');
+select is(public.confirm_account_phone(md5('client')::uuid, (select phone from public.users where id = md5('client')::uuid)),
+  'verified', 'confirming the already-linked phone again succeeds');
 
 select set_config('app.user_id', md5('suspended-email')::uuid::text, true);
 select is(public.confirm_account_phone(md5('suspended-email')::uuid, 'test:unused'), 'stale',

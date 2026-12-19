@@ -1,6 +1,6 @@
 'use client';
 
-import { createSession, me, requestPin } from '@jeeker/api-client';
+import { createSession, keyPerRequest, me, requestPin } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
 import { PIN_LENGTH, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
@@ -19,6 +19,7 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
   const identity = email ? { email: phone } : phone;
   const client = { baseUrl: apiBaseUrl, getToken: () => sessionToken ?? null };
   const [pin, setPin] = useState('');
+  const [keyFor] = useState(keyPerRequest);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(resendWait);
@@ -42,11 +43,11 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
     setError(undefined);
     try {
       if (onPhoneVerified) {
-        await me.phone.verify(client, phone, pin);
+        await me.phone.verify(client, phone, pin, keyFor('phone', phone, pin));
         onPhoneVerified();
         return;
       }
-      const { token } = await createSession(client, identity, pin);
+      const { token } = await createSession(client, identity, pin, keyFor(identity, pin));
       signIn(token);
       router.replace('/');
     } catch (e) {

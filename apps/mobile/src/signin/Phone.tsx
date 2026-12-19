@@ -25,7 +25,7 @@ export default function Phone({ email = false, onPhoneCode }: {
   onPhoneCode?: () => void;
 } = {}) {
   const router = useRouter();
-  const { startPin, token } = useSession();
+  const { phone: sentTo, startPin, token } = useSession();
   const [country, setCountry] = useState<(typeof PHONE_COUNTRIES)[number]['country']>(DEFAULT_PHONE_COUNTRY);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
@@ -49,7 +49,8 @@ export default function Phone({ email = false, onPhoneCode }: {
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const wait = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
-      if (code === 'rate_limited' && wait) {
+      // An account-wide linking wait sends nothing, so only a number just sent to goes on.
+      if (code === 'rate_limited' && wait && (!onPhoneCode || target === sentTo)) {
         // A PIN was sent a moment ago: go on to the PIN screen and count down the rest.
         codeSent(target, wait);
       } else setError(errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));

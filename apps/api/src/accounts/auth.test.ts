@@ -323,6 +323,8 @@ test('email sign-up creates a verified account and both verified identities reac
   expect(attached.status).toBe(200);
   expect(await me(token)).toMatchObject({ id: account.id, phone });
   expect((await post(verifyPhonePath, { phone, pin: PIN }, 'verify-phone', token)).body).toEqual(attached.body);
+  // Another instance has no local replay: the already-linked number still verifies.
+  expect((await post(verifyPhonePath, { phone, pin: PIN }, 'verify-phone-elsewhere', token)).body).toEqual(attached.body);
 
   const signedInByPhone = await verify(phone, PIN, 'phone-session');
   expect(signedInByPhone.status).toBe(200);

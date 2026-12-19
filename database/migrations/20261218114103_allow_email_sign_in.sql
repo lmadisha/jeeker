@@ -96,7 +96,8 @@ create function public.confirm_account_phone(p_id uuid, p_phone text) returns te
   language plpgsql security definer set search_path to 'pg_catalog' as $$
 begin
   update public.users u set phone = p_phone from public.current_api_actor() a
-  where a.actor_id = p_id and a.is_active and u.id = p_id and u.erased_at is null and u.phone is null;
+  where a.actor_id = p_id and a.is_active and u.id = p_id and u.erased_at is null
+    and (u.phone is null or u.phone = p_phone);
   if found then return 'verified'; end if;
   return 'stale';
 exception when unique_violation then

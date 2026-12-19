@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { ApiError, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, requestPin, getWorkerProfile } from '.';
+import { ApiError, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -252,4 +252,13 @@ test('payout account calls use the authenticated route and a replay key, never t
     { method: 'POST', url: 'http://api/v1/me/payout-account', body: JSON.stringify(input),
       headers: { Authorization: 'Bearer session', 'Idempotency-Key': 'save-1' } },
   ]);
+});
+
+test('keyPerRequest keeps one key while the request is unchanged', () => {
+  const keyFor = keyPerRequest();
+  const first = keyFor({ email: 'a@example.net' }, '123456');
+  expect(keyFor({ email: 'a@example.net' }, '123456')).toBe(first);
+  const other = keyFor({ email: 'a@example.net' }, '654321');
+  expect(other).not.toBe(first);
+  expect(keyFor({ email: 'a@example.net' }, '123456')).not.toBe(first);
 });

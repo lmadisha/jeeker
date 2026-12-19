@@ -343,7 +343,7 @@ job owned by the active actor. The `jeeker_system` role reads `id`,
 
 `sign_in_by_email(text)` finds or creates the account by its verified address
 in API system context. `confirm_account_phone(uuid, text)` updates only the
-active account owner's phone when it is null and reports a uniqueness conflict. `user_has_phone(uuid)`
+active account owner's phone when it is null or already that number, and reports a uniqueness conflict. `user_has_phone(uuid)`
 lets an active actor check their own phone or that of anyone who applied to one of their jobs, even after that person stops being a worker.
 
 ### Sign-in attempts

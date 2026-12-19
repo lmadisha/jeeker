@@ -1204,8 +1204,13 @@ and a six-digit `pin`, then returns `200` with the `GET /v1/me` response.
 Both check `account.phone` on the caller's own account and require
 `Idempotency-Key`. A request to send a PIN returns `409 phone_exists` before
 any SMS is sent if the caller already has a phone. A phone linked to another
-account returns `409 phone_taken` only after a correct PIN. The resend wait
-applies to both the destination phone and the caller's account. The same
+account returns `409 phone_taken` only after a correct PIN. Verifying the
+number already linked to the caller returns `200` again, so a lost reply can
+be retried on any API instance. The resend wait applies to both the
+destination phone and the caller's account. A `429` caused by the account
+wait sends nothing, so the add-phone screen stays on number entry unless that
+number was just sent a PIN. Clients keep one `Idempotency-Key` while the
+identity and code are unchanged (`keyPerRequest` in `packages/api-client`). The same
 wrong-PIN limit as Sign-in applies. Environments without an SMS adapter or
 the shared attempt store return `503 sign_in_unavailable`.
 
