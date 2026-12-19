@@ -122,7 +122,7 @@ export function Users({
           {results.map((user) => (
             <li className="console-panel console-row" key={user.id}>
               <span>
-                {displayName(user)} · {user.maskedPhone}
+                {displayName(user)}{user.maskedPhone && ` · ${user.maskedPhone}`}
                 {user.suspended && ` · ${u.suspendedBadge}`}
               </span>
               <button type="button" onClick={() => setSelected(user.id)}>
@@ -216,7 +216,7 @@ function Detail({
         <>
           <dl className="console-panel">
             <dt>{u.phone}</dt>
-            <dd>{user.maskedPhone}</dd>
+            <dd>{user.maskedPhone ?? en.signIn.noPhone}</dd>
             <dt>{u.roles}</dt>
             <dd>{user.roles.length ? user.roles.map((role) => u.role[role]).join(', ') : u.noRoles}</dd>
             <dt>{u.userLevel}</dt>

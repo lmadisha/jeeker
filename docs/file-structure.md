@@ -548,6 +548,14 @@ scripts/
 └── check-migrations.sh          Fails if a merged migration was edited
 ```
 
+### Email sign-in (#307)
+
+- `apps/mobile/app/sign-in-email.tsx` and `apps/web/app/sign-in-email/page.tsx` reuse the sign-in form for email.
+- `apps/mobile/app/add-phone.tsx` and `apps/web/app/add-phone/page.tsx` reuse phone entry and PIN screens after a phone gate. The web route has coverage in `AddPhone.test.tsx`, and `AddPhoneThrottle.test.tsx` covers an account-wide send wait.
+- `apps/api/src/accounts/sign-in-attempts.ts` stores resend and verification state. `apps/api/src/accounts/phone-gate.ts` checks the actor and worker before marketplace actions.
+- `20261218114103_allow_email_sign_in.sql` and `sign_in_attempts_access.test.sql` cover the database changes.
+- `docs/evidence/307/` holds the redacted walk-through. `2026-12-18-1100-feat-email-sign-in-plan.md` records the approved scope.
+
 ### Event email (#310)
 
 - `.github/workflows/email-outbox.yml` calls the authenticated task in `apps/api/src/email/routes.ts` about every five minutes.

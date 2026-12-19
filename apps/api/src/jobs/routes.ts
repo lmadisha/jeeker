@@ -1,3 +1,4 @@
+import { sendPhoneRefusal } from '../accounts/phone-gate';
 import { sendEmailRefusal } from '../accounts/email-gate';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -150,6 +151,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
           if (result === 'unknown_category') return invalid(response, 'category_id');
           if (result === 'not_found') return missing(response);
           if (result === 'email_unverified') return sendEmailRefusal(response, result);
+          if (result === 'phone_required') return sendPhoneRefusal(response, result);
           return sendError(response, 409, result, conflictMessages[result]);
         }
         sendJson(response, successStatus, result);

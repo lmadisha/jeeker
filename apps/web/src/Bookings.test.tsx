@@ -28,7 +28,7 @@ vi.mock('@jeeker/api-client', async (load) => {
     submitBookingReview: vi.fn(),
   };
 });
-vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'booking-id' }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {} }), useParams: () => ({ id: 'booking-id' }) }));
 vi.mock('./session', () => ({ useSession: () => ({ token: 'session' }) }));
 
 const booking: Booking = {

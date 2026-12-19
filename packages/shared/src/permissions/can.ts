@@ -77,15 +77,17 @@ function isFirstPick(user: PermissionUser): boolean {
 type SchedulerPermission = 'tasks.reconcile' | 'tasks.email_outbox';
 
 export function can(
-  user: PermissionUser | { service: 'scheduler'; authenticated: boolean },
-  permission: Permission | SchedulerPermission,
+  user: PermissionUser | { service: 'scheduler'; authenticated: boolean } | { service: 'visitor' },
+  permission: Permission | SchedulerPermission | 'auth.sign_in',
   record?: PermissionRecord,
   access: 'read' | 'write' | 'remove_device' = 'write',
 ): boolean {
+  if (permission === 'auth.sign_in') return 'service' in user && user.service === 'visitor';
   if (permission === 'tasks.reconcile' || permission === 'tasks.email_outbox') {
-    return 'service' in user && user.authenticated;
+    return 'service' in user && user.service === 'scheduler' && user.authenticated;
   }
   if ('service' in user) return false;
+  if (permission === 'account.phone') return !user.suspended && record?.ownerId === user.id;
   // Device cleanup stays available during suspension without granting any account reads or writes.
   if (access === 'remove_device') return permission === 'account.manage' && involves(user, record);
   if (permission === 'account.manage' && access === 'read' && user.adminLevel && involves(user, record)) return true;
@@ -129,7 +131,8 @@ export function permissionsFor(user: PermissionUser): Record<Permission, Scope> 
   for (const permission of PERMISSIONS) {
     const scope = scopeFor(user, permission);
     // A suspended user holds only the read permissions, and only on their own records.
-    out[permission] = (permission === 'roles.switch' || permission === 'account.manage') && isFirstPick(user)
+    out[permission] = permission === 'account.phone' && !user.suspended ? 'own'
+      : (permission === 'roles.switch' || permission === 'account.manage') && isFirstPick(user)
       ? 'own'
       : !user.suspended
       ? scope

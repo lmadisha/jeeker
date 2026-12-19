@@ -1,4 +1,4 @@
-import { requestPin } from '@jeeker/api-client';
+import { me, requestPin } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
 import { PHONE_COUNTRIES } from '@jeeker/shared';
 import { isValidElement, type ReactNode } from 'react';
@@ -17,6 +17,7 @@ function noop() {}
 const state = new Map<string, unknown[]>();
 let path = '';
 let hook = 0;
+let phoneForm: ReactNode;
 
 vi.mock('react', async (load) => ({
   ...await load<typeof import('react')>(),
@@ -57,7 +58,7 @@ function nodes() {
       visit(node.props.children, `${position}.children`);
     }
   }
-  visit(<Phone />, 'phone');
+  visit(phoneForm, 'phone');
   return found;
 }
 
@@ -72,6 +73,7 @@ function enterPhone(value: string) {
 }
 
 beforeEach(() => {
+  phoneForm = <Phone />;
   state.clear();
   vi.clearAllMocks();
 });
@@ -120,4 +122,20 @@ test('typing an international number applies the country code and formats the re
 test('every listed phone country has an English name', () => {
   const names: Partial<Record<string, string>> = en.countries;
   expect(PHONE_COUNTRIES.filter(({ country }) => !names[country]?.trim())).toEqual([]);
+});
+
+
+test('adding a mobile number stays on the entry step when sending fails offline', async () => {
+  const onPhoneCode = vi.fn();
+  const send = vi.spyOn(me.phone, 'request').mockRejectedValueOnce({ code: 'network_error' });
+  try {
+    phoneForm = <Phone onPhoneCode={onPhoneCode} />;
+    enterPhone('0294924995');
+    await find('tag', 'form').onSubmit!({ preventDefault: noop });
+    expect(send).toHaveBeenCalledOnce();
+    expect(find('role', 'alert').children).toContain(errorText('network_error'));
+    expect(onPhoneCode).not.toHaveBeenCalled();
+  } finally {
+    send.mockRestore();
+  }
 });

@@ -24,6 +24,7 @@ const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id,
   types: ['client'],
   idVerified: true,
+  phone: `fixture:${id}`,
   emailVerified: true,
   hasPayoutAccount: false,
   adminLevel: null,
@@ -248,18 +249,43 @@ test.each(['client', 'worker'] as const)('hire requires a verified address for t
   expect(checkout).not.toHaveBeenCalled();
 });
 
-test('a hire replay refuses a worker who changed their address', async () => {
+test('a hire replay keeps working while the worker confirms a new address', async () => {
   const users = new InMemoryUserRepository([
     user('c1', { emailVerified: true }),
-    user('w1', { types: ['worker'], emailVerified: true }),
+    user('w1', { types: ['worker'], emailVerified: true, email: 'worker@example.net' }),
   ]);
   const { hire, checkout, bookings } = setup({}, undefined, undefined, users);
   expect((await hire()).status).toBe(201);
   expect(await users.saveEmail('w1', 'changed@example.net', async () => {})).toBe(true);
   const response = await hire();
-  expect(response.status).toBe(403);
-  expect(response.body.error).toMatchObject({ code: 'email_unverified', details: { party: 'worker' } });
+  expect(response.status).toBe(201);
   expect(bookings.bookings.size).toBe(1);
+  expect(checkout).toHaveBeenCalledOnce();
+});
+
+test.each(['client', 'worker'] as const)('hire and checkout require a phone for the %s', async (party) => {
+  const client = user('c1', { phone: application.clientPhone });
+  const worker = user('w1', { types: ['worker'], phone: application.workerPhone });
+  const users = new InMemoryUserRepository([client, worker]);
+  const { hire, resume, checkout, bookings } = setup({}, undefined, undefined, users);
+  const missing = party === 'client' ? client : worker;
+  const originalPhone = missing.phone;
+  const expected = { code: 'phone_required', ...(party === 'worker' && { details: { party: 'worker' } }) };
+
+  missing.phone = null;
+  const deniedHire = await hire();
+  expect(deniedHire.status).toBe(403);
+  expect(deniedHire.body.error).toMatchObject(expected);
+  expect(bookings.bookings.size).toBe(0);
+  expect(checkout).not.toHaveBeenCalled();
+
+  missing.phone = originalPhone;
+  const hired = await hire();
+  expect(hired.status).toBe(201);
+  missing.phone = null;
+  const deniedCheckout = await resume(hired.body.booking.id);
+  expect(deniedCheckout.status).toBe(403);
+  expect(deniedCheckout.body.error).toMatchObject(expected);
   expect(checkout).toHaveBeenCalledOnce();
 });
 

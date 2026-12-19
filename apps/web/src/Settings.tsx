@@ -93,8 +93,9 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
       <Section label={en.email.title}>
         <Body>{me.email ?? en.email.missing}</Body>
         {me.email && <Body>{me.email_verified ? en.email.verified : en.email.unverified}</Body>}
+        {me.pendingEmail && <Body>{en.email.awaitingConfirmation.replace('{email}', () => me.pendingEmail ?? '')}</Body>}
         <Button quiet label={en.email.change} disabled={blocked} onClick={() => setView('emailChange')} />
-        {!me.email_verified && <Button quiet label={en.email.verify} disabled={blocked} onClick={() => setView('emailVerify')} />}
+        {(!me.email_verified || me.pendingEmail) && <Button quiet label={en.email.verify} disabled={blocked} onClick={() => setView('emailVerify')} />}
       </Section>
       {isPermitted(me, 'roles.switch') && <Section label={t.roles}>
         <Body>{me.types.map((role) => role === 'client' ? en.roleClient : en.roleWorker).join(', ') || t.noRoles}</Body>

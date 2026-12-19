@@ -61,7 +61,8 @@ interface Session {
   phone: string;
   /** Seconds to wait before a resend, as of when `phone` was set. */
   resendWait: number;
-  startPin(phone: string, resendWait?: number): void;
+  pinMethod: 'phone' | 'email';
+  startPin(phone: string, resendWait?: number, pinMethod?: 'phone' | 'email'): void;
   signIn(token: string): Promise<void>;
   signOut(): Promise<void>;
   pushPending: boolean;
@@ -83,7 +84,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     : undefined, [session]);
   const token = session === undefined ? undefined : session?.token ?? null;
   const [signedInNow, setSignedInNow] = useState(false);
-  const [flow, setFlow] = useState({ phone: '', resendWait: PIN_RESEND_WAIT_SECONDS });
+  const [flow, setFlow] = useState<{ phone: string; resendWait: number; pinMethod: 'phone' | 'email' }>({ phone: '', pinMethod: 'phone' as const, resendWait: PIN_RESEND_WAIT_SECONDS });
 
   useEffect(() => { activeQueue.current = queue; }, [queue]);
 
@@ -109,7 +110,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (scope && scope !== previousSession.current?.scope) clearQueue(scope);
       updateSession(null);
       setSignedInNow(false);
-      setFlow({ phone: '', resendWait: PIN_RESEND_WAIT_SECONDS });
+      setFlow({ phone: '', pinMethod: 'phone' as const, resendWait: PIN_RESEND_WAIT_SECONDS });
       await SecureStore.deleteItemAsync(TOKEN_KEY);
     },
   }));
@@ -198,7 +199,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (restored) => updateSession(decodeOfflineSession(restored)),
   ), [deletion, updateSession]);
   const startPin = useCallback(
-    (phone: string, resendWait = PIN_RESEND_WAIT_SECONDS) => setFlow({ phone, resendWait }),
+    (phone: string, resendWait = PIN_RESEND_WAIT_SECONDS, pinMethod: 'phone' | 'email' = 'phone') => setFlow({ phone, resendWait, pinMethod }),
     [],
   );
 

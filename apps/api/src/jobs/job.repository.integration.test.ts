@@ -447,6 +447,21 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
       }
     }
   });
+  jobTest('applying requires a linked phone in Postgres', async ({ fixture: { newClient, users, phone, repo, db, categories } }) => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByEmail(`${randomUUID()}@example.net`);
+    await users.updateTypes(worker, ['worker']);
+    const { plain } = await categories(owner);
+    const saved = await repo.create(owner, job(plain.id));
+    await db.asSystem((tx) => tx.query(
+      "insert into offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18 -33)')",
+      [worker, plain.id],
+    ));
+    expect(await repo.apply(worker, saved.id, null)).toBe('phone_required');
+    expect(await users.confirmPhone(worker, phone())).toBe('verified');
+    expect(await repo.apply(worker, saved.id, null)).toMatchObject({ status: 'pending' });
+  });
+
   jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { newClient, users, phone, repo, db, verifyWorkerAddress } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());

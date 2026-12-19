@@ -1,4 +1,8 @@
-select plan(39);
+select plan(41);
+select ok(has_column_privilege('jeeker_app', 'public.users', 'pending_email', 'UPDATE'),
+  'app can update pending email');
+select ok(not has_column_privilege('jeeker_app', 'public.users', 'pending_email', 'SELECT'),
+  'app cannot select pending email');
 
 select has_role('jeeker_migrator', 'migrator role exists');
 select has_role('jeeker_app', 'app role exists');

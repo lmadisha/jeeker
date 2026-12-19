@@ -3,7 +3,8 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, type SettingsPatch, type UserType } from '@jeeker/shared';
 
 import type { AuthAdapter } from '../adapters/auth';
-import type { EmailCodes } from '../email/codes';
+import { EMAIL_CODE_WINDOW_MS, type EmailCodes } from '../email/codes';
+import { memorySignInAttempts, type SignInAttempt, type SignInAttempts } from './sign-in-attempts';
 import type { UserAccount, UserDetails, UserRepository } from './user.repository';
 
 /**
@@ -12,88 +13,155 @@ import type { UserAccount, UserDetails, UserRepository } from './user.repository
  * Phone sign-in and email verification have independent providers.
  */
 export class AccountService {
-  // ponytail: in-memory, per process. Replace with the database when the real provider lands.
-  private readonly nextPinAt = new Map<string, number>();
-  private readonly phoneKey = randomBytes(32);
-  /** Wrong PINs since the last PIN was sent, by phone. At the cap the pending PIN is dead. */
-  private readonly wrongPins = new Map<string, number>();
-
   constructor(
     private readonly users?: UserRepository,
     private readonly auth?: AuthAdapter,
     private readonly now: () => number = Date.now,
     private readonly emailCodes?: EmailCodes,
+    private readonly attempts: SignInAttempts | null = memorySignInAttempts(),
+    private readonly attemptSecret: string | Buffer = randomBytes(32),
   ) {}
 
   get signInAvailable() {
-    return Boolean(this.users && this.auth);
+    return Boolean(this.users && this.auth && this.attempts);
   }
 
   get emailAvailable() {
-    return Boolean(this.users && this.emailCodes);
+    return Boolean(this.users && this.emailCodes && this.attempts);
   }
 
-  private phoneDigest(phone: string) {
-    return createHmac('sha256', this.phoneKey).update(phone).digest('hex');
+  private key(subject: string, window?: number | string) {
+    return createHmac('sha256', this.attemptSecret).update(JSON.stringify(['sign-in-attempts', subject, window])).digest('hex');
   }
 
-  private resendWaitSeconds(phoneDigest: string): number {
-    return Math.max(0, Math.ceil(((this.nextPinAt.get(phoneDigest) ?? 0) - this.now()) / 1000));
-  }
-
-  private async sendPin<T>(key: string, send: () => Promise<T>, sent: (result: T) => boolean) {
-    const retryAfterSeconds = this.resendWaitSeconds(key);
-    if (retryAfterSeconds > 0) return { retryAfterSeconds };
-
-    const previous = this.nextPinAt.get(key);
-    this.nextPinAt.set(key, this.now() + PIN_RESEND_WAIT_SECONDS * 1000);
-    const restore = () => {
-      if (previous === undefined) this.nextPinAt.delete(key);
-      else this.nextPinAt.set(key, previous);
-    };
-    try {
-      const result = await send();
-      if (sent(result)) this.wrongPins.delete(key);
-      else restore();
+  private async sendPin<T>(
+    subject: string, send: (sentAt: number) => Promise<T>,
+    sent: (result: T) => boolean, throttleKey?: string,
+  ) {
+    return this.attempts!.use(this.key(subject), this.now(), async (prior, save) => {
+      const now = this.now();
+      const wait = waitSeconds(prior?.nextSendAt, now);
+      if (wait) return { retryAfterSeconds: wait };
+      const challenge = {
+        nextSendAt: now + PIN_RESEND_WAIT_SECONDS * 1000,
+        wrongCount: 0,
+        expiresAt: now + EMAIL_CODE_WINDOW_MS,
+      };
+      const result = await send(now);
+      if (sent(result)) save(challenge);
       return result;
-    } catch (error) {
-      restore();
-      throw error;
-    }
+    }, throttleKey);
   }
 
-  requestPin(phone: string) {
-    return this.sendPin(this.phoneDigest(phone), async () => {
+  requestPin(phone: string, userId?: string) {
+    return this.sendPin(`phone:${phone}`, async () => {
       await this.auth!.requestPin(phone);
+      return null;
+    }, () => true, userId && this.key(`phone-send:${userId}`));
+  }
+
+  requestEmailPin(email: string) {
+    const subject = `sign-in:${email}`;
+    return this.sendPin(subject, async (sentAt) => {
+      await this.emailCodes!.send(subject, email, sentAt);
       return null;
     }, () => true);
   }
 
-  private async checkPin(key: string, verify: () => Promise<boolean>) {
-    if ((this.wrongPins.get(key) ?? 0) >= MAX_PIN_ATTEMPTS) {
-      return { retryAfterSeconds: Math.max(1, this.resendWaitSeconds(key)) };
-    }
-    if (!await verify()) {
-      this.wrongPins.set(key, (this.wrongPins.get(key) ?? 0) + 1);
-      return 'invalid_pin' as const;
-    }
-    this.wrongPins.delete(key);
-    return null;
+  private sentChallenge(subject: string) {
+    return this.attempts!.use(this.key(subject), this.now(), async (attempt) => attempt);
   }
 
-  /** A session token, or why not. Creates the account on the first successful sign-in. */
-  async signIn(phone: string, pin: string): Promise<{ token: string } | { retryAfterSeconds: number } | 'invalid_pin'> {
-    const key = this.phoneDigest(phone);
-    let existing: UserAccount | null = null;
-    const failure = await this.checkPin(key, async () => {
-      existing = await this.users!.findByPhone(phone);
-      return this.auth!.verifyPin(phone, pin);
+  private async checkPin(
+    subject: string, verify: () => Promise<boolean>, window: number, sent: SignInAttempt | undefined,
+  ) {
+    const now = this.now();
+    return this.attempts!.use(this.key(subject, window), now, async (prior, save) => {
+      if ((prior?.wrongCount ?? 0) >= MAX_PIN_ATTEMPTS) {
+        return { retryAfterSeconds: Math.max(1, waitSeconds(sent?.nextSendAt, now)) };
+      }
+      const valid = await verify();
+      if (!valid || prior) {
+        save({
+          nextSendAt: sent?.nextSendAt ?? now,
+          wrongCount: valid ? 0 : (prior?.wrongCount ?? 0) + 1,
+          expiresAt: sent?.expiresAt ?? prior?.expiresAt ?? now + EMAIL_CODE_WINDOW_MS,
+        });
+      }
+      return valid ? null : 'invalid_pin' as const;
     });
+  }
+
+  private async checkEmailPin(
+    subject: string, email: string, pin: string, attemptSubject = subject, replayKey?: string,
+  ) {
+    const now = this.now();
+    // Keep resends and checks of the latest challenge serialized across API instances.
+    return this.attempts!.use(this.key(attemptSubject), now, async (sent, saveChallenge, useRelated) => {
+      if (!sent) return 'invalid_pin' as const;
+      const sentAt = sent.nextSendAt - PIN_RESEND_WAIT_SECONDS * 1000;
+      const checkedAt = this.now();
+      if (sentAt + EMAIL_CODE_WINDOW_MS <= checkedAt) return 'invalid_pin' as const;
+      const limited = { retryAfterSeconds: Math.max(1, waitSeconds(sent.nextSendAt, now)) };
+      // A retry of the request that used this code, with its Idempotency-Key, succeeds on any instance.
+      const redeemed = replayKey && this.key(attemptSubject, `redeemed:${sentAt}:${replayKey}:${pin}`);
+      if (sent.expiresAt <= checkedAt) {
+        return redeemed && await useRelated(redeemed, async (row) => row) ? null : limited;
+      }
+      const window = Math.floor(sentAt / EMAIL_CODE_WINDOW_MS);
+
+      return useRelated(this.key(attemptSubject, window), async (prior, saveAttempts) => {
+        if ((prior?.wrongCount ?? 0) >= MAX_PIN_ATTEMPTS) return limited;
+        if (await this.emailCodes!.check(subject, email, pin, sentAt)) {
+          saveChallenge({ ...sent, expiresAt: checkedAt });
+          if (redeemed) {
+            await useRelated(redeemed, async (_row, saveRedeemed) =>
+              saveRedeemed({ nextSendAt: sent.nextSendAt, wrongCount: 0, expiresAt: sentAt + EMAIL_CODE_WINDOW_MS }));
+          }
+          return null;
+        }
+        saveAttempts({
+          nextSendAt: sent.nextSendAt,
+          wrongCount: (prior?.wrongCount ?? 0) + 1,
+          expiresAt: (window + 2) * EMAIL_CODE_WINDOW_MS,
+        });
+        return 'invalid_pin' as const;
+      });
+    });
+  }
+
+  private async checkPhonePin(phone: string, pin: string) {
+    const subject = `phone:${phone}`;
+    const sent = await this.sentChallenge(subject);
+    // Legacy development fixtures can verify directly, without requesting a challenge.
+    const window = sent ? sent.expiresAt - EMAIL_CODE_WINDOW_MS : 0;
+    return this.checkPin(subject, () => this.auth!.verifyPin(phone, pin), window, sent);
+  }
+
+  async signIn(phone: string, pin: string) {
+    const failure = await this.checkPhonePin(phone, pin);
     if (failure) return failure;
-    const user = existing ?? await this.users!.findOrCreateByPhone(phone);
+    return this.issueSession(await this.users!.findOrCreateByPhone(phone));
+  }
+
+  async signInByEmail(email: string, pin: string, replayKey?: string) {
+    const failure = await this.checkEmailPin(`sign-in:${email}`, email, pin, `sign-in:${email}`, replayKey);
+    if (failure) return failure;
+    return this.issueSession(await this.users!.findOrCreateByEmail(email));
+  }
+
+  private async issueSession(user: UserAccount) {
     const token = `jk_${randomBytes(32).toString('base64url')}`;
-    if (!await this.users!.createSession(user.id, digest(token))) return 'invalid_pin';
+    if (!await this.users!.createSession(user.id, digest(token))) return 'invalid_pin' as const;
     return { token };
+  }
+
+  async verifyPhone(userId: string, phone: string, pin: string) {
+    const failure = await this.checkPhonePin(phone, pin);
+    if (failure) return failure;
+    const result = await this.users!.confirmPhone(userId, phone);
+    if (result === 'taken') return 'phone_taken' as const;
+    return result === 'verified' ? true : 'invalid_pin' as const;
   }
 
   /** The account for a bearer token. Null: not signed in. 'unavailable': no user store is configured. */
@@ -125,19 +193,16 @@ export class AccountService {
   }
 
   saveEmail(userId: string, email: string) {
-    const key = this.phoneDigest(`email:${userId}:${email}`);
-    return this.sendPin(key, () => this.users!.saveEmail(userId, email, async () => {
-      await this.emailCodes!.send(userId, email);
-    }), (result) => result === true);
+    return this.sendPin(`email:${userId}:${email}`, (sentAt) =>
+      this.users!.saveEmail(userId, email, () => this.emailCodes!.send(userId, email, sentAt)),
+    (result) => result === true);
   }
 
-  async verifyEmail(userId: string, pin: string) {
-    const { email } = await this.readEmail(userId);
+  async verifyEmail(userId: string, pin: string, replayKey?: string) {
+    const address = await this.readEmail(userId);
+    const email = address.pendingEmail ?? address.email;
     if (!email) return 'invalid_pin';
-    // Not cleared by a resend: a resend in the same window sends the same code.
-    // ponytail: per-process count, like phone sign-in; move to the database with #310's outbox if instances multiply.
-    const key = this.phoneDigest(`email:${userId}:${email}:${this.emailCodes!.window()}`);
-    const failure = await this.checkPin(key, () => this.emailCodes!.check(userId, email, pin));
+    const failure = await this.checkEmailPin(userId, email, pin, `email:${userId}:${email}`, replayKey);
     if (failure) return failure;
     const confirmed = await this.users!.confirmEmail(userId, email);
     if (confirmed === 'taken') return 'email_taken';
@@ -160,4 +225,8 @@ export class AccountService {
 
 function digest(value: string) {
   return createHash('sha256').update(value).digest('hex');
+}
+
+function waitSeconds(nextSendAt: number | undefined, now: number) {
+  return Math.max(0, Math.ceil(((nextSendAt ?? now) - now) / 1000));
 }

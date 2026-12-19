@@ -21,17 +21,15 @@ export class InMemoryUserRepository implements UserRepository {
 
   async readEmail(id: string) {
     const user = await this.findById(id);
-    return { email: user?.email ?? null, emailVerified: user?.emailVerified ?? false };
+    return { email: user?.email ?? null, emailVerified: user?.emailVerified ?? false, pendingEmail: user?.pendingEmail ?? null };
   }
 
   async saveEmail(id: string, email: string, send: () => Promise<void>) {
     const user = this.users.find((account) => account.id === id);
     if (!user) return false;
-    const previous = { email: user.email, emailVerified: user.emailVerified };
-    if (user.email !== email) {
-      user.email = email;
-      user.emailVerified = false;
-    }
+    const previous = { email: user.email, emailVerified: user.emailVerified, pendingEmail: user.pendingEmail };
+    if (user.emailVerified) user.pendingEmail = user.email === email ? null : email;
+    else user.email = email;
     try {
       await send();
     } catch (error) {
@@ -42,11 +40,13 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   async confirmEmail(id: string, email: string) {
-    const user = this.users.find((account) => account.id === id && account.email === email);
+    const user = this.users.find((account) => account.id === id && (account.pendingEmail ?? account.email) === email);
     if (!user || user.suspended) return 'stale' as const;
     if (this.users.some((account) => account.id !== id && account.email === email && account.emailVerified)) {
       return 'taken' as const;
     }
+    user.email = email;
+    user.pendingEmail = null;
     user.emailVerified = true;
     return 'verified' as const;
   }
@@ -90,7 +90,7 @@ export class InMemoryUserRepository implements UserRepository {
 
   private userByPhone(phone: string) {
     // Ready-made fake auth tokens can identify a seeded account by its fixture ID.
-    return this.usersByPhone.get(phone) ?? this.users.find((user) => user.id === phone) ?? null;
+    return this.usersByPhone.get(phone) ?? this.users.find((user) => user.phone === phone || user.id === phone) ?? null;
   }
 
   async findByPhone(phone: string) {
@@ -100,11 +100,32 @@ export class InMemoryUserRepository implements UserRepository {
   async findOrCreateByPhone(phone: string) {
     let user = this.userByPhone(phone);
     if (!user) {
-      user = { id: randomUUID(), emailVerified: false, types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
+      user = { id: randomUUID(), phone, emailVerified: false, types: [], idVerified: false, hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false };
       this.usersByPhone.set(phone, user);
       this.users.push(user);
     }
     return user;
+  }
+
+  async findOrCreateByEmail(email: string) {
+    const existing = this.users.find((user) => user.email === email && user.emailVerified);
+    if (existing) return existing;
+    const user: UserAccount = {
+      id: randomUUID(), phone: null, email, emailVerified: true, types: [], idVerified: false,
+      hasPayoutAccount: false, adminLevel: null, suspended: false, detailsComplete: false,
+    };
+    this.users.push(user);
+    return user;
+  }
+
+  async confirmPhone(id: string, phone: string) {
+    const user = await this.findById(id);
+    if (!user || user.suspended || (user.phone != null && user.phone !== phone)) return 'stale' as const;
+    const existing = this.userByPhone(phone);
+    if (existing && existing.id !== id) return 'taken' as const;
+    user.phone = phone;
+    this.usersByPhone.set(phone, user);
+    return 'verified' as const;
   }
 
   async createSession(id: string, digest: string) {

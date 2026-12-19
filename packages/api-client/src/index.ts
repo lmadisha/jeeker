@@ -240,6 +240,20 @@ export async function verifyEmail(options: ClientOptions, pin: string, idempoten
   }, { pin });
 }
 
+export const me = {
+  phone: {
+    request: async (options: ClientOptions, phone: string, key = newIdempotencyKey()) => {
+      await call<null>(options, 'POST', '/v1/me/phone', {
+        ...(await staffHeaders(options)), 'Idempotency-Key': key,
+      }, { phone });
+    },
+    verify: async (options: ClientOptions, phone: string, pin: string, key = newIdempotencyKey()) =>
+      call<MeResponse>(options, 'POST', '/v1/me/phone/verify', {
+        ...(await staffHeaders(options)), 'Idempotency-Key': key,
+      }, { phone, pin }),
+  },
+};
+
 export function createEmailEditor(options: ClientOptions, mode: EmailMode, initial?: EmailAccount) {
   return emailEditor({
     mode,
@@ -498,6 +512,16 @@ export function newIdempotencyKey(): string {
   });
 }
 
+/** Keeps one `Idempotency-Key` while the request is unchanged, so a retry after a lost reply replays it. */
+export function keyPerRequest() {
+  let last: { request: string; key: string } | undefined;
+  return (...request: unknown[]) => {
+    const text = JSON.stringify(request);
+    if (last?.request !== text) last = { request: text, key: newIdempotencyKey() };
+    return last.key;
+  };
+}
+
 const devicesPath = '/v1/me/devices';
 
 async function mutateDevice<T>(
@@ -526,10 +550,12 @@ export function sendTestPush(options: ClientOptions, idempotencyKey = newIdempot
   return mutateDevice<{ sent: number }>(options, 'POST', `${devicesPath}/test`, idempotencyKey);
 }
 
+export type SignInIdentity = { phone: string; email?: never } | { email: string; phone?: never };
+
 /** POST /v1/auth/pin. Pass the same key when retrying one tap; omit it for a deliberate resend. */
 export async function requestPin(
   options: PublicClientOptions,
-  phone: string,
+  identity: string | SignInIdentity,
   idempotencyKey = newIdempotencyKey(),
 ) {
   await call<null>(
@@ -537,14 +563,14 @@ export async function requestPin(
     'POST',
     '/v1/auth/pin',
     { 'Idempotency-Key': idempotencyKey },
-    { phone },
+    typeof identity === 'string' ? { phone: identity } : identity,
   );
 }
 
 /** POST /v1/auth/session. */
 export function createSession(
   options: PublicClientOptions,
-  phone: string,
+  identity: string | SignInIdentity,
   pin: string,
   idempotencyKey = newIdempotencyKey(),
 ) {
@@ -553,7 +579,7 @@ export function createSession(
     'POST',
     '/v1/auth/session',
     { 'Idempotency-Key': idempotencyKey },
-    { phone, pin },
+    { ...(typeof identity === 'string' ? { phone: identity } : identity), pin },
   );
 }
 

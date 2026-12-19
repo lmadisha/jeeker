@@ -135,6 +135,14 @@ creates the extension, then runs `psql` through Perl's TAP harness.
 This connection can set the database roles while
 the tests check privileges as the API, system role, readonly role and table owner.
 
+## Email sign-in
+
+`20261218114103_allow_email_sign_in.sql` adds the user identity check, pending
+email and system-only attempt table. `sign_in_attempts_access.test.sql` covers
+role access, the identity constraint, address confirmation and erasure.
+The rollback preserves email-only records with a reserved phone marker.
+Reapplying restores their nullable phones. See [Account email](database.md#account-email).
+
 ## Account erasure
 
 `20261214111629_erase_accounts.sql` creates the private session and erasure

@@ -9,7 +9,7 @@ export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 export type JobMutation = Job | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
-  | 'already_applied' | 'offering_missing' | 'blocked' | 'email_unverified'
+  | 'already_applied' | 'offering_missing' | 'blocked' | 'email_unverified' | 'phone_required'
   /** The names of the active requirements the worker has no approved certificate for, read in the same transaction. */
   | { kind: 'requirement_missing'; names: string[] };
 
@@ -21,7 +21,7 @@ export interface DraftFacts {
   rating_avg: number | null;
 }
 
-export type DraftFactsResult = DraftFacts | Exclude<ApplyResult, JobApplication | 'email_unverified'>;
+export type DraftFactsResult = DraftFacts | Exclude<ApplyResult, JobApplication | 'email_unverified' | 'phone_required'>;
 
 /** What the in-memory job repository asks of the certificates fake. Postgres reads the tables directly. */
 export interface RequirementSource {

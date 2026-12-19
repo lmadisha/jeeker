@@ -236,8 +236,10 @@ function BookingDetail({ booking, token, queue, waiting, onChange }: {
       // navigate, not push: on Android the app link may already have opened this screen.
       if (!signal.aborted) router.navigate({ pathname: '/bookings/[id]/payment', params: { id: booking.id } });
     } catch (failure) {
-      if (!signal.aborted)
-        setCheckoutError(failure instanceof ApiError ? failure.code : 'unknown');
+      if (signal.aborted) return;
+      if (failure instanceof ApiError && failure.code === 'phone_required' && failure.details?.party !== 'worker') {
+        router.push('/add-phone');
+      } else setCheckoutError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
       inFlight.current = null;
       if (!signal.aborted) setSending(false);
@@ -337,7 +339,8 @@ function BookingDetail({ booking, token, queue, waiting, onChange }: {
         <>
           {paymentDeadline && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
           {checkoutError === 'email_unverified' ? <RequestState error={checkoutError} />
-            : checkoutError && <ErrorText>{bookingCheckoutErrorText(checkoutError)}</ErrorText>}
+            : checkoutError && <ErrorText>{checkoutError === 'phone_required'
+              ? en.signIn.workerPhoneRequired : bookingCheckoutErrorText(checkoutError)}</ErrorText>}
           <Button action="write"
             label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
             disabled={sending}

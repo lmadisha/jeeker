@@ -1,6 +1,6 @@
-import { requestPin } from '@jeeker/api-client';
+import { me, requestPin } from '@jeeker/api-client';
 import { errorText, en } from '@jeeker/i18n';
-import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, detectCountry, formatNational, toE164 } from '@jeeker/shared';
+import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, detectCountry, formatNational, normaliseEmail, toE164 } from '@jeeker/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
@@ -20,9 +20,12 @@ const countryOptions = PHONE_COUNTRIES.map(({ country, dialCode }) => ({
   || a.name.localeCompare(b.name, 'en'));
 
 /** S-02 */
-export default function Phone() {
+export default function Phone({ email = false, onPhoneCode }: {
+  email?: boolean;
+  onPhoneCode?: () => void;
+} = {}) {
   const router = useRouter();
-  const { startPin } = useSession();
+  const { phone: sentTo, startPin, token } = useSession();
   const [country, setCountry] = useState<(typeof PHONE_COUNTRIES)[number]['country']>(DEFAULT_PHONE_COUNTRY);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
@@ -35,34 +38,42 @@ export default function Phone() {
   }
 
   async function submit() {
-    const phone = toE164(country, value);
-    if (!phone) return setError(errorText('validation_failed'));
+    const target = email ? normaliseEmail(value) : toE164(country, value);
+    if (!target) return setError(errorText('validation_failed'));
     setBusy(true);
     setError(undefined);
     try {
-      await requestPin({ baseUrl: apiBaseUrl }, phone);
-      startPin(phone);
-      router.push('/pin');
+      if (onPhoneCode) await me.phone.request({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, target);
+      else await requestPin({ baseUrl: apiBaseUrl }, email ? { email: target } : target);
+      codeSent(target);
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const wait = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
-      if (code === 'rate_limited' && wait) {
+      // An account-wide linking wait sends nothing, so only a number just sent to goes on.
+      if (code === 'rate_limited' && wait && (!onPhoneCode || target === sentTo)) {
         // A PIN was sent a moment ago: go on to the PIN screen and count down the rest.
-        startPin(phone, wait);
-        router.push('/pin');
+        codeSent(target, wait);
       } else setError(errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
     } finally {
       setBusy(false);
     }
   }
 
+  function codeSent(target: string, wait?: number) {
+    if (email) startPin(target, wait, 'email');
+    else if (wait) startPin(target, wait);
+    else startPin(target);
+    if (onPhoneCode) onPhoneCode();
+    else router.push('/pin');
+  }
+
   return (
     <Screen scroll>
-      <Title>{t.phoneTitle}</Title>
-      <Body>{t.phoneBody}</Body>
+      <Title>{email ? t.emailTitle : onPhoneCode ? t.addPhoneTitle : t.phoneTitle}</Title>
+      <Body>{email ? t.emailBody : onPhoneCode ? t.addPhoneBody : t.phoneBody}</Body>
       <Field
-        label={t.phoneLabel}
-        prefix={<Select inline label={t.countryCodeLabel} searchable={t.countrySearch}
+        label={email ? en.email.address : t.phoneLabel}
+        prefix={!email && <Select inline label={t.countryCodeLabel} searchable={t.countrySearch}
           options={countryOptions} value={country} onChange={(next) => {
             const selected = countryOptions.find((option) => option.value === next);
             if (!selected) return;
@@ -70,15 +81,16 @@ export default function Phone() {
             setValue(formatNational(selected.value, value));
           }} />}
         value={value}
-        onChangeText={changeNumber}
-        keyboardType="phone-pad"
-        autoComplete="tel-national"
+        onChangeText={email ? setValue : changeNumber}
+        keyboardType={email ? "email-address" : "phone-pad"}
+        autoCapitalize="none"
+        autoComplete={email ? "email" : "tel-national"}
         error={error}
       />
-      <Body>{t.phoneHint}</Body>
+      {!email && <Body>{t.phoneHint}</Body>}
       <ErrorText>{error}</ErrorText>
       {busy && <LoadingState label={t.sending} rows={1} />}
-      <Button action="write" label={busy ? t.sending : t.sendPin} onPress={submit} disabled={busy} />
+      <Button action="write" label={busy ? t.sending : email ? en.email.send : t.sendPin} onPress={submit} disabled={busy} />
     </Screen>
   );
 }

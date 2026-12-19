@@ -1,0 +1,152 @@
+[
+  {
+    "mode": "light",
+    "request": {
+      "method": "POST",
+      "path": "/v1/auth/pin",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "email": "[masked]"
+      }
+    },
+    "response": {
+      "status": 202,
+      "body": null
+    }
+  },
+  {
+    "mode": "light",
+    "request": {
+      "method": "POST",
+      "path": "/v1/auth/session",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "email": "[masked]",
+        "pin": "[masked]"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "token": "[masked]"
+      }
+    }
+  },
+  {
+    "mode": "light",
+    "request": {
+      "method": "POST",
+      "path": "/v1/jobs/7eb3365b-72c4-47f2-8756-43f588864b48/applications",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "note": ""
+      }
+    },
+    "response": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "phone_required",
+          "message": "A verified mobile number is required."
+        }
+      }
+    }
+  },
+  {
+    "mode": "light",
+    "request": {
+      "method": "POST",
+      "path": "/v1/me/phone/verify",
+      "authorization": "[masked]",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "phone": "[masked]",
+        "pin": "[masked]"
+      }
+    },
+    "response": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "phone_taken",
+          "message": "That phone is already in use."
+        }
+      }
+    }
+  },
+  {
+    "mode": "dark",
+    "request": {
+      "method": "POST",
+      "path": "/v1/auth/pin",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "email": "[masked]"
+      }
+    },
+    "response": {
+      "status": 202,
+      "body": null
+    }
+  },
+  {
+    "mode": "dark",
+    "request": {
+      "method": "POST",
+      "path": "/v1/auth/session",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "email": "[masked]",
+        "pin": "[masked]"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "token": "[masked]"
+      }
+    }
+  },
+  {
+    "mode": "dark",
+    "request": {
+      "method": "POST",
+      "path": "/v1/jobs/c4f8ad07-142c-47ec-ab99-60bc6aeec9a8/applications",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "note": ""
+      }
+    },
+    "response": {
+      "status": 403,
+      "body": {
+        "error": {
+          "code": "phone_required",
+          "message": "A verified mobile number is required."
+        }
+      }
+    }
+  },
+  {
+    "mode": "dark",
+    "request": {
+      "method": "POST",
+      "path": "/v1/me/phone/verify",
+      "authorization": "[masked]",
+      "idempotencyKey": "[masked]",
+      "body": {
+        "phone": "[masked]",
+        "pin": "[masked]"
+      }
+    },
+    "response": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "phone_taken",
+          "message": "That phone is already in use."
+        }
+      }
+    }
+  }
+]

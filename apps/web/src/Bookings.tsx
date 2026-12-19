@@ -9,7 +9,7 @@ import {
   type BookingListItem, type BookingRole,
 } from '@jeeker/shared';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { LoadingState, EmptyState, RequestState, NotAllowedState } from './components/ScreenState';
@@ -148,6 +148,7 @@ function BookingDetail({ booking, token, queue, waiting, onChange }: {
     return () => clearTimeout(timeout);
   });
   const [sending, setSending] = useState(false);
+  const router = useRouter();
   const [checkoutError, setCheckoutError] = useState<string>();
   const paymentDeadline = booking.role === 'client' && booking.status === 'awaiting_payment' ? booking.expires_at : null;
   const [refreshError, setRefreshError] = useState<ApiError | string>();
@@ -229,7 +230,9 @@ function BookingDetail({ booking, token, queue, waiting, onChange }: {
       const { checkout_url } = await resumeCheckout({ baseUrl: apiBaseUrl, getToken: () => token }, booking.id);
       window.location.assign(checkout_url);
     } catch (failure) {
-      setCheckoutError(failure instanceof ApiError ? failure.code : 'unknown');
+      if (failure instanceof ApiError && failure.code === 'phone_required' && failure.details?.party !== 'worker') {
+        router.push('/add-phone');
+      } else setCheckoutError(failure instanceof ApiError ? failure.code : 'unknown');
     } finally {
       inFlight.current = false;
       setSending(false);
@@ -330,7 +333,8 @@ function BookingDetail({ booking, token, queue, waiting, onChange }: {
         <>
           {paymentDeadline && <Body>{bookingPaymentTime(paymentDeadline, paymentTime)}</Body>}
           {checkoutError === 'email_unverified' ? <RequestState error={checkoutError} />
-            : checkoutError && <ErrorText>{bookingCheckoutErrorText(checkoutError)}</ErrorText>}
+            : checkoutError && <ErrorText>{checkoutError === 'phone_required'
+              ? en.signIn.workerPhoneRequired : bookingCheckoutErrorText(checkoutError)}</ErrorText>}
           <Button action="write"
             label={sending ? en.confirmHire.openingCheckout : t.continuePayment}
             disabled={sending}

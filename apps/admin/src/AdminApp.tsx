@@ -3,9 +3,9 @@ import { en, errorText } from '@jeeker/i18n';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 // Use the workspace entry points without adding dependencies to the frozen lockfile.
-import { ApiError, createSession, getAdminOverview, getMe, requestPin } from '../../../packages/api-client/src';
+import { ApiError, createSession, getAdminOverview, getMe, keyPerRequest, requestPin } from '../../../packages/api-client/src';
 import {
-  ADMIN_MATRIX, DEFAULT_PHONE_COUNTRY, detectCountry, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
+  ADMIN_MATRIX, DEFAULT_PHONE_COUNTRY, detectCountry, normaliseEmail, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, toE164,
   type AdminOverviewResponse, type MeResponse,
 } from '../../../packages/shared/src';
 import { Audit } from './Audit';
@@ -71,8 +71,10 @@ export function AdminApp() {
 
 function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: string) => void }) {
   const [number, setNumber] = useState('');
+  const [emailMode, setEmailMode] = useState(false);
   const [phone, setPhone] = useState<string>();
   const [pin, setPin] = useState('');
+  const [keyFor] = useState(keyPerRequest);
   const [error, setError] = useState(refusal);
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
@@ -85,14 +87,17 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
 
   function showError(failure: unknown) {
     const code = failure instanceof ApiError ? failure.code : 'unknown';
-    setError(code === 'network_error' ? t.offline : errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
+    setError(code === 'network_error' ? t.offline
+      : emailMode && code === 'invalid_pin' ? en.signIn.emailCodeInvalid
+      : emailMode && code === 'rate_limited' ? en.email.newCodeRequired
+      : errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
   }
 
   async function sendPin(target: string) {
     setError(undefined);
     setBusy(true);
     try {
-      await requestPin(publicClient, target);
+      await requestPin(publicClient, emailMode ? { email: target } : target);
       setPhone(target);
       setWait(PIN_RESEND_WAIT_SECONDS);
     } catch (failure) {
@@ -113,7 +118,8 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
     if (busy) return;
     if (!phone) {
       const detected = detectCountry(number.trim());
-      const target = toE164(detected?.country ?? DEFAULT_PHONE_COUNTRY, detected?.nationalNumber ?? number.trim());
+      const target = emailMode ? normaliseEmail(number)
+        : toE164(detected?.country ?? DEFAULT_PHONE_COUNTRY, detected?.nationalNumber ?? number.trim());
       if (!target) return setError(errorText('validation_failed'));
       return sendPin(target);
     }
@@ -121,7 +127,8 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
     setError(undefined);
     setBusy(true);
     try {
-      const { token } = await createSession(publicClient, phone, pin);
+      const identity = emailMode ? { email: phone } : phone;
+      const { token } = await createSession(publicClient, identity, pin, keyFor(identity, pin));
       onToken(token);
     } catch (failure) {
       showError(failure);
@@ -132,36 +139,46 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
 
   return (
     <section className="console-panel console-signin" aria-labelledby="signin-title">
-      <h1 id="signin-title">{phone ? t.pinTitle : t.signInTitle}</h1>
-      <p>{phone ? t.pinBody.replace('{phone}', phone) : t.phoneBody}</p>
+      <h1 id="signin-title">{phone ? (emailMode ? en.signIn.emailCodeTitle : t.pinTitle) : t.signInTitle}</h1>
+      <p>{phone ? (emailMode ? en.signIn.emailPinBody : t.pinBody.replace('{phone}', phone))
+        : emailMode ? en.signIn.emailBody : t.phoneBody}</p>
+      {!phone && <div className="console-actions">
+        <button type="button" aria-pressed={!emailMode} disabled={busy}
+          onClick={() => { setEmailMode(false); setNumber(''); setError(undefined); }}>{en.signIn.continuePhone}</button>
+        <button type="button" aria-pressed={emailMode} disabled={busy}
+          onClick={() => { setEmailMode(true); setNumber(''); setError(undefined); }}>{en.signIn.continueEmail}</button>
+      </div>}
       <form onSubmit={submit}>
         {phone ? (
           <label key="pin">
-            {t.pinLabel}
+            {emailMode ? en.signIn.emailCodeLabel : t.pinLabel}
             <input autoComplete="one-time-code" inputMode="numeric" maxLength={PIN_LENGTH} value={pin}
               onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))} />
           </label>
         ) : (
           <label key="phone">
-            {t.phoneLabel}
-            <input autoComplete="tel" type="tel" value={number} onChange={(event) => setNumber(event.target.value)} />
+            {emailMode ? en.email.address : t.phoneLabel}
+            <input autoComplete={emailMode ? "email" : "tel"} type={emailMode ? "email" : "tel"} value={number} onChange={(event) => setNumber(event.target.value)} />
           </label>
         )}
-        {busy && <LoadingState label={phone ? t.verifying : t.sending} rows={1} />}
+        {busy && <LoadingState label={phone ? (emailMode ? en.email.verifying : t.verifying) : (emailMode ? en.email.sending : t.sending)} rows={1} />}
         {error === t.staffOnly ? <NotAllowedState message={error} /> : error && <ErrorState message={error} />}
         <button className="console-primary" disabled={busy} type="submit">
-          {phone ? (busy ? t.verifying : t.verify) : (busy ? t.sending : t.sendPin)}
+          {phone ? (busy ? (emailMode ? en.email.verifying : t.verifying) : t.verify)
+            : emailMode ? (busy ? en.email.sending : en.email.send) : (busy ? t.sending : t.sendPin)}
         </button>
         {phone && (
           <div className="console-actions">
             <button disabled={busy || wait > 0} type="button" onClick={() => void sendPin(phone)}>
-              {wait > 0 ? t.resendIn.replace('{seconds}', String(wait)) : t.resend}
+              {wait > 0
+                ? (emailMode ? en.signIn.emailCodeResendIn : t.resendIn).replace('{seconds}', String(wait))
+                : emailMode ? en.signIn.emailCodeResend : t.resend}
             </button>
             <button disabled={busy} type="button" onClick={() => {
               setPhone(undefined);
               setPin('');
               setError(undefined);
-            }}>{t.changeNumber}</button>
+            }}>{emailMode ? en.email.change : t.changeNumber}</button>
           </div>
         )}
       </form>

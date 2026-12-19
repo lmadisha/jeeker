@@ -5,6 +5,7 @@ import type { ConfirmEmailResult, ErasureResult, ErasureTask, UserAccount, UserD
 
 interface Row {
   id: string;
+  phone: string | null;
   first_name: string | null;
   photo_path: string | null;
   is_client: boolean;
@@ -29,7 +30,7 @@ const erasureTask = (row: ErasureRow): ErasureTask => ({
 // date_of_birth and payout_recipient have no column grant: they come from the SECURITY DEFINER
 // functions, as booleans only. current_user_private_fields() answers for the signed-in user;
 // user_private_fields(id) answers only in system context.
-const columns = `u.id, u.first_name, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
+const columns = `u.id, u.phone, u.first_name, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
   u.suspended_at is not null as suspended,
   p.payout_recipient is not null as has_payout,
   (u.first_name is not null and u.surname is not null and p.date_of_birth is not null) as details_complete`;
@@ -44,6 +45,7 @@ function toAccount(row: Row): UserAccount {
   if (row.is_worker) types.push('worker');
   return {
     id: row.id,
+    phone: row.phone,
     firstName: row.first_name,
     photoPath: row.photo_path,
     types,
@@ -73,22 +75,26 @@ async function saveSettings(tx: Tx, id: string, patch: SettingsPatch) {
   return rows[0]!;
 }
 
-/** Identity is the phone number until the sign-in provider and identities table land (#61, #165). */
 export class PostgresUserRepository implements UserRepository {
   constructor(private readonly db: Db) {}
 
   readEmail(id: string) {
     return this.db.asUser(id, async (tx) => {
-      const { rows: [row] } = await tx.query<{ email: string | null; email_verified: boolean }>(
-        'select * from public.current_user_email()',
+      const { rows: [row] } = await tx.query<{ email: string | null; email_verified: boolean; pending_email: string | null }>(
+        'select *, public.current_user_pending_email() as pending_email from public.current_user_email()',
       );
-      return { email: row?.email ?? null, emailVerified: row?.email_verified ?? false };
-    }).catch(erased({ email: null, emailVerified: false }));
+      return { email: row?.email ?? null, emailVerified: row?.email_verified ?? false, pendingEmail: row?.pending_email ?? null };
+    }).catch(erased({ email: null, emailVerified: false, pendingEmail: null }));
   }
 
   saveEmail(id: string, email: string, send: () => Promise<void>) {
     return this.db.asUser(id, async (tx) => {
-      const { rowCount } = await tx.query('update public.users set email = $2 where id = $1', [id, email]);
+      const { rowCount } = await tx.query(`update public.users set
+        email = case when (select email_verified from public.current_user_email()) then
+          (select email from public.current_user_email()) else $2 end,
+        pending_email = case when (select email_verified from public.current_user_email())
+          and $2 is distinct from (select email from public.current_user_email()) then $2 end
+        where id = $1`, [id, email]);
       if (!rowCount) return false;
       await send();
       return true;
@@ -118,6 +124,22 @@ export class PostgresUserRepository implements UserRepository {
       await tx.query('insert into public.users (phone) values ($1) on conflict (phone) do nothing', [phone]);
       return (await one(tx, `${anySelect} where u.phone = $1`, [phone]))!;
     });
+  }
+
+  findOrCreateByEmail(email: string) {
+    return this.db.asSystem(async (tx) => {
+      const { rows: [row] } = await tx.query<{ id: string }>('select public.sign_in_by_email($1) as id', [email]);
+      return (await one(tx, `${anySelect} where u.id = $1`, [row!.id]))!;
+    });
+  }
+
+  confirmPhone(id: string, phone: string) {
+    return this.db.asUser(id, async (tx) => {
+      const { rows: [row] } = await tx.query<{ confirmed: ConfirmEmailResult }>(
+        'select public.confirm_account_phone($1, $2) as confirmed', [id, phone],
+      );
+      return row?.confirmed ?? 'stale';
+    }).catch(erased<ConfirmEmailResult>('stale'));
   }
 
   updateTypes(id: string, types: UserType[]) {

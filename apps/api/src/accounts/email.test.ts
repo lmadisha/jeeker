@@ -11,6 +11,7 @@ import { EmailCodes } from '../email/codes';
 import { createApiServer, type ApiServerOptions } from '../server';
 import { InMemoryUserRepository } from './user.repository.fake';
 import type { UserAccount } from './user.repository';
+import { memorySignInAttempts } from './sign-in-attempts';
 
 const address = 'owner@example.net';
 const takenAddress = 'other@example.net';
@@ -60,7 +61,7 @@ async function serve(options: ApiServerOptions) {
   };
 }
 
-async function setup() {
+async function setup(fixedCode: string | null = validPin) {
   const users = new InMemoryUserRepository([
     user('owner'),
     user('other', { email: takenAddress, emailVerified: true }),
@@ -71,7 +72,7 @@ async function setup() {
   const adapter = new FakeEmailAdapter(() => {});
   const send = vi.spyOn(adapter, 'send');
   let time = Date.parse('2026-12-17T10:00:00Z');
-  const emailCodes = new EmailCodes(adapter, 'fixture-key-for-email-test-only-123', { fixedCode: validPin, now: () => time });
+  const emailCodes = new EmailCodes(adapter, 'fixture-key-for-email-test-only-123', { fixedCode: fixedCode ?? undefined });
   const verify = vi.spyOn(emailCodes, 'check');
   const call = await serve({ users, auth, emailCodes, now: () => time });
   return {
@@ -183,7 +184,34 @@ test('normalises the address, returns only the signed-in account data, and repla
 
   const updated = await save('changed@example.net', 'change');
   expect(updated.status).toBe(200);
-  expect(updated.body).toMatchObject({ email: 'changed@example.net', email_verified: false });
+  expect(updated.body).toMatchObject({ email: address, email_verified: true, pendingEmail: 'changed@example.net' });
+  expect((await call('/v1/me', 'owner')).body).toMatchObject({
+    email: address, email_verified: true, pendingEmail: 'changed@example.net',
+  });
+  const swapped = await confirm(validPin, 'confirm-change');
+  expect(swapped.status).toBe(200);
+  expect(swapped.body).toMatchObject({ email: 'changed@example.net', email_verified: true, pendingEmail: null });
+});
+
+test('a verified email code cannot be used again with a new idempotency key', async () => {
+  const { save, confirm } = await setup();
+  expect((await save(address)).status).toBe(200);
+  expect((await confirm(validPin)).status).toBe(200);
+  expect((await confirm(validPin, 'distinct-confirmation')).status).toBe(429);
+});
+
+test('saving the verified email again replaces the code in the same window', async () => {
+  const { adapter, save, confirm, resendReady } = await setup(null);
+  const deliveredCode = () => adapter.sent.at(-1)!.text.match(/\b\d{6}\b/)![0];
+  expect((await save(address)).status).toBe(200);
+  const firstCode = deliveredCode();
+  expect((await confirm(firstCode)).status).toBe(200);
+
+  resendReady();
+  expect((await save(address, 'save-again')).status).toBe(200);
+  expect(deliveredCode()).not.toBe(firstCode);
+  expect((await confirm(firstCode, 'old-code')).status).toBe(401);
+  expect((await confirm(deliveredCode(), 'new-code')).status).toBe(200);
 });
 
 test('enforces the resend wait and limits attempts until a new code is sent', async () => {
@@ -202,7 +230,7 @@ test('enforces the resend wait and limits attempts until a new code is sent', as
   expect(locked.body.error.code).toBe('rate_limited');
   expect(verify).toHaveBeenCalledTimes(MAX_PIN_ATTEMPTS);
 
-  // A resend in the same window repeats the code, so it must not reset the count.
+  // A resend in the same window keeps the wrong-attempt count.
   resendReady();
   const retried = await save(address, 'early');
   expect(retried.status).toBe(200);
@@ -247,8 +275,11 @@ test('a persisted session verifies a delivered code on another instance without 
   const adapter = new FakeEmailAdapter(() => {});
   const secret = 'fixture-key-for-email-test-only-123';
   const options = { now: () => 1_200_000 };
-  const send = await serve({ users, emailCodes: new EmailCodes(adapter, secret, options) });
-  const verify = await serve({ users, emailCodes: new EmailCodes(adapter, secret, options) });
+  const shared = {
+    users, now: options.now, signInAttempts: memorySignInAttempts(), signInAttemptSecret: secret,
+  };
+  const send = await serve({ ...shared, emailCodes: new EmailCodes(adapter, secret) });
+  const verify = await serve({ ...shared, emailCodes: new EmailCodes(adapter, secret) });
   expect((await send(emailPath, token, { email: address }, 'save')).status).toBe(200);
   const pin = adapter.sent[0]!.text.match(/\b\d{6}\b/)![0];
   const result = await verify(verifyPath, token, { pin }, 'verify');

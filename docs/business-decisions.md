@@ -8,6 +8,20 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-18 — Email sign-in (#307)
+
+People can create an account with an email code and wait until they apply,
+hire or pay to add and verify a mobile number. The owner approved releasing
+the database, API, mobile, web and admin changes together. The existing
+verified email still receives sign-in codes and receipts while a new address
+awaits confirmation.
+
+The existing SMTP relay sends the codes. PostgreSQL shares resend and wrong-code
+limits across API instances. The owner, lmadisha, still needs to choose a
+production SMS provider. Until then, production email-only accounts can sign
+in and browse. Adding a mobile number, applying, hiring and paying remain
+unavailable for those accounts.
+
 ## 2026-12-18 — Event email (#310)
 
 The owner approved sending all 13 event kinds together. This brings email into

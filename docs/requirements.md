@@ -65,7 +65,7 @@ A requirement marked Must is one the core loop cannot run without.
 
 | ID | Area | Requirement | Priority |
 | --- | --- | --- | --- |
-| FR-01 | Accounts | Sign up and sign in with a phone number and one-time PIN, then pick client, worker or both | Must |
+| FR-01 | Accounts | Sign up and sign in with an SMS PIN or email code, then pick client, worker or both. Email-only accounts verify a mobile number before applying, hiring or paying | Must |
 | FR-02 | Accounts | Minimum age enforced at sign-up, and ID verified before a first hire or first payout | Must |
 | FR-03 | Profile | Worker profile per category: media, rate, area served and availability. One worker can hold several categories | Must |
 | FR-04 | Profile | Certificate upload where a category requires one, approved by an admin | Must |

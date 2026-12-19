@@ -3,11 +3,10 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { EmailAdapter } from '../adapters/email';
 import { renderEmail } from './templates';
 
-const WINDOW_MS = 10 * 60 * 1000;
+export const EMAIL_CODE_WINDOW_MS = 10 * 60 * 1000;
 const CODE_PATTERN = /^[0-9]{6}$/;
 
 interface CodeOptions {
-  now?: () => number;
   fixedCode?: string;
   publicUrl?: string;
 }
@@ -30,19 +29,14 @@ export class EmailCodes {
     }
   }
 
-  /** The code's window. A resend in the same window repeats the code, so wrong tries are counted per window. */
-  window() {
-    return Math.floor((this.options.now?.() ?? Date.now()) / WINDOW_MS);
-  }
-
-  private code(userId: string, email: string, window: number) {
+  private code(subject: string, email: string, sentAt: number) {
     if (this.options.fixedCode !== undefined) return this.options.fixedCode;
-    const digest = createHmac('sha256', this.secret).update(`${userId}:${email}:${window}`).digest('hex');
+    const digest = createHmac('sha256', this.secret).update(`${subject}:${email}:${sentAt}`).digest('hex');
     return String(BigInt(`0x${digest}`) % 1_000_000n).padStart(6, '0');
   }
 
-  async send(userId: string, email: string) {
-    const code = this.code(userId, email, this.window());
+  async send(subject: string, email: string, sentAt: number) {
+    const code = this.code(subject, email, sentAt);
     const message = renderEmail('email_code', { code, publicUrl: this.options.publicUrl });
     try {
       await this.adapter.send({ to: email, ...message }, 'email_code');
@@ -52,13 +46,9 @@ export class EmailCodes {
     }
   }
 
-  async check(userId: string, email: string, code: string) {
+  async check(subject: string, email: string, code: string, sentAt: number) {
     if (!CODE_PATTERN.test(code)) return false;
-    const window = this.window();
-    const candidate = Buffer.from(code);
-    const current = timingSafeEqual(candidate, Buffer.from(this.code(userId, email, window)));
-    const previous = timingSafeEqual(candidate, Buffer.from(this.code(userId, email, window - 1)));
-    return current || previous;
+    return timingSafeEqual(Buffer.from(code), Buffer.from(this.code(subject, email, sentAt)));
   }
 }
 

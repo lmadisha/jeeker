@@ -37,19 +37,22 @@ The app decides what to do from `code` and shows the matching text from `package
 
 ## Sign-in
 
-Two endpoints sign a user in with a phone number and a one-time PIN (FR-01, S-02, S-03). They sit behind the sign-in adapter, because the provider is not chosen. They are the only routes that run with no signed-in user.
+Visitors sign in with a phone number or email address (FR-01, S-02, S-03).
+The routes check `auth.sign_in` for the public visitor. The phone path uses
+the sign-in adapter and the email path uses `EmailCodes`.
 
-| Endpoint                | What it does                                                                                                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /v1/auth/pin`     | Body `{ "phone": "+27821234567" }`. Sends a PIN. Returns `202` with no body                                                                                    |
-| `POST /v1/auth/session` | Body `{ "phone": "...", "pin": "123456" }`. Returns `200 { "token": "..." }`. The first successful call for a new number creates the account, with no type yet |
+| Endpoint | Request | Success |
+| --- | --- | --- |
+| `POST /v1/auth/pin` | Exactly one of `{ "phone": "+27821234567" }` or `{ "email": "fixture@example.net" }` | `202` with an empty body. The response is identical for new and existing email addresses |
+| `POST /v1/auth/session` | One of those identifiers plus `"pin": "123456"` | `200 { "token": "..." }`. Sign-in by email matches a verified address or creates a verified, phone-less account. New accounts start with no type |
 
-- **No `can()` check.** There is no user or record yet, and the matrix has no sign-in permission (a visitor at level 0 holds none). Input checks stand in: the phone must be E.164 (`+`, then 8 to 15 digits) and the PIN must be 6 digits, else `422 validation_failed`.
-- **Retries.** Both accept `Idempotency-Key`. The same key and body returns the first response again with `Idempotency-Replayed: true`, so a retried tap does not send a second PIN or mint a second token. The same key with a different body is `409 idempotency_conflict`.
-- **Resend wait.** A second `POST /v1/auth/pin` for the same number inside `PIN_RESEND_WAIT_SECONDS` (`packages/shared`) returns `429 rate_limited` with `details.retry_after_seconds` and a `Retry-After` header.
-- **Wrong PIN** is `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` (`packages/shared`) wrong PINs, every verify returns `429 rate_limited` with `details.reason` set to `new_pin_required` until a new PIN is requested. `Retry-After` and `details.retry_after_seconds` report the remaining resend wait with a one-second minimum. A new PIN can be requested as soon as the resend wait expires. Error responses and logs omit the phone, PIN and session token.
-- **No adapter** (production until a provider is chosen) returns `503 sign_in_unavailable` from both.
-- The returned token goes in `Authorization: Bearer` on every other call. The app then calls `GET /v1/me`.
+- **Validation.** The phone must be E.164 (`+`, then 8 to 15 digits), email must be one bare ASCII mailbox and the PIN must be a six-digit string. Invalid requests return `422 validation_failed`.
+- **Retries.** Both accept `Idempotency-Key`. The same key and body replays the first successful response with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`.
+- **Resend wait.** Another PIN request for the same identifier inside `PIN_RESEND_WAIT_SECONDS` returns `429 rate_limited`, with `details.retry_after_seconds` and a `Retry-After` header.
+- **Wrong PIN.** A wrong PIN returns `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` wrong attempts, verification returns `429 rate_limited` with `details.reason` set to `new_pin_required`. The wait and attempt cap are shared by API instances through `sign_in_attempts`. Attempt keys are HMACs. Error responses and logs omit identifiers, codes and session tokens.
+- **Email code lifetime.** A code is valid for 10 minutes from sending. A new code replaces the old one. Each code can be accepted once. A retry with the same `Idempotency-Key` and code succeeds on any API instance until the code would have expired, so a lost reply can be recovered. A second verification of a consumed challenge with a different retry key returns `429 rate_limited`. Resends keep the wrong-code count for the send’s 10-minute window.
+- **Unavailable delivery.** Both paths return `503 sign_in_unavailable` when their delivery channel is unavailable. Production SMS needs a provider.
+- Use `Authorization: Bearer <token>` and call `GET /v1/me` to read the signed-in account.
 
 ## Jobs and applying
 
@@ -165,6 +168,7 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 401    | `unauthenticated`                       | The session is missing or invalid                                                                                                                    |
 | 403    | `permission_denied`                     | The caller cannot apply. Details include `permission: applications.create` and `level_required: 2`                                                   |
 | 403 | `email_unverified` | The worker has no verified email |
+| 403 | `phone_required` | The worker has no phone on their account |
 | 404    | `not_found`                             | The ID is malformed, missing, owned by the caller or hidden by the jobs access policy. The policy normally hides non-open jobs from ordinary workers |
 | 405    | `method_not_allowed`                    | The request method is other than POST                                                                                                                |
 | 409    | `job_not_open`                          | A visible job has closed or its start time has passed                                                                                                |
@@ -476,6 +480,7 @@ booking, a fresh key can hire the same pending application.
 | 401    | `unauthenticated`              | The session is missing or invalid                                                            |
 | 403    | `permission_denied`            | The caller lacks `bookings.hire` at level 2                                                  |
 | 403 | `email_unverified` | The client or applicant has no verified email. `details.party` is `worker` for the applicant |
+| 403 | `phone_required` | The client or applicant has no phone. `details.party` is `worker` for the applicant |
 | 403    | `forbidden`                    | The caller can see the application and another client owns the job                           |
 | 404    | `not_found`                    | The application ID is malformed, missing or hidden by the access policy                      |
 | 409    | `invalid_state`                | The job is closed, the application is no longer pending or a booking conflicts with the hire |
@@ -498,7 +503,9 @@ Known limit: the provider key stays `checkout:<booking id>` and the provider rem
 
 ### Resume checkout
 
-A client without a verified email receives `403 email_unverified`.
+A client without a verified email receives `403 email_unverified`. Both
+booking parties must have a phone. A missing phone returns `403 phone_required`
+with `details.party` set to `worker` when the worker is missing their phone.
 
 `POST /v1/bookings/{id}/checkout` requires a signed-in verified client with a verified email and
 an `Idempotency-Key` header. The optional body `{ "return_to": "app" | "web" }` works as for hire. On success
@@ -1099,6 +1106,8 @@ These endpoints let users see and update their own account and let admins manage
 | `GET /v1/me`                           | Any signed-in user                                         | Returns the user's types, level, admin level and every permission they hold. The app uses it to decide what to show. Accounts that can manage their own settings also receive the S-16 preferences                                                                                                                                                                                                                                                                                                                                                                                                                                                               | FR-01         |
 | `POST /v1/me/email` | Own account | Saves the email and requests a code (S-05a) | FR-01 |
 | `POST /v1/me/email/verify` | Own account | Confirms the saved email (S-05a) | FR-01 |
+| `POST /v1/me/phone` | Own account | Sends a phone PIN | FR-01 |
+| `POST /v1/me/phone/verify` | Own account | Verifies the PIN and links the phone | FR-01 |
 | `POST /v1/me/roles`                    | Any signed-in user with no type yet, then client or worker | Sets the user's types. Body `{ "types": ["client"] }`, `["worker"]` or both. At least one is required. Returns the same account fields as `GET /v1/me` except `first_name`, `photo_url`, `email` and `email_verified`. A suspended user cannot change types                                                                                                                                                                                                                                                                                                                                                  | FR-01         |
 | `PATCH /v1/me`                         | Any signed-in user, a user with no type yet included       | Saves basic details (S-05). Body `{ "first_name": "Thandi", "surname": "Nkosi", "date_of_birth": "2000-05-17" }`. Names are trimmed, 1 to 60 characters. The date is `YYYY-MM-DD`, real, not in the future, and at least `MIN_AGE_YEARS` (18, provisional) in whole years on the server's UTC date. Accepts `Idempotency-Key`: the same key and body returns the first response again, the same key with other details is `409 idempotency_conflict`. Returns the same account fields as `GET /v1/me` except `first_name`, `photo_url`, `email` and `email_verified`. A suspended user cannot change details | FR-02         |
 | `PUT /v1/me/photo`                     | Client or worker, including a user with no type yet        | Uploads or replaces the caller's profile photo on S-05                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | FR-02, NFR-02 |
@@ -1157,25 +1166,27 @@ The app hides what this list refuses, but the API checks again on every request.
 
 #### Account email (S-05a)
 
-`GET /v1/me` returns the caller's `email` (null before saving an address) and
-`email_verified` (false before confirmation or after an address change).
-Other account and profile reads do not expose these fields.
+`GET /v1/me` includes the caller's `phone`, `email` and `pendingEmail`
+as nullable fields, and `email_verified` describes the active address.
+These fields are private to the account.
 
-`POST /v1/me/email` takes `{ "email": "fixture@example.net" }`. The API saves
-the canonical address and requests a code. Accounts can save the same address
-and only one can verify it. Resend submits the current address with a fresh key
-after a successful send. `POST /v1/me/email/verify` takes a JSON object with a six-digit
-string in `pin` and confirms the currently saved address. Both endpoints
-require `account.manage` on the caller's account and an `Idempotency-Key`.
+`POST /v1/me/email` takes `{ "email": "fixture@example.net" }`. If there is
+already a verified address, the API sends the code to the new address and
+sets `pendingEmail`. The active address can still sign in while the change is
+pending. Otherwise the API saves the address as unverified and sends the code.
+`POST /v1/me/email/verify` takes a six-digit string in `pin`. Confirmation
+verifies the saved address or promotes the pending address and clears it.
+Both writes check `account.manage` on the caller's account and require
+`Idempotency-Key`. Success returns `200` with the `GET /v1/me` response.
 The same key and input replay a successful response. A different input using
 a key from a successful write returns `409 idempotency_conflict`. Failed
-requests can be retried with the same key. Success returns `200` with the
-GET /v1/me response.
+requests can be retried with the same key.
 
-Codes are scoped to the user and saved address. The current and previous
-10-minute windows are accepted, so a code lasts 10–20 minutes from sending.
-Any API instance with the shared secret can verify it. The resend wait
-and wrong-code cap are process-local.
+Codes are scoped to the user and address. Each code is valid for 10 minutes
+from sending. A new code replaces the old one, and confirmation consumes
+that send. Any API instance with the shared secret and database can verify
+the code. The database shares the resend wait and wrong-code cap across
+instances. Resends keep the wrong-code count for the send’s 10-minute window.
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -1184,6 +1195,24 @@ and wrong-code cap are process-local.
 | 422 | `validation_failed` | `details.field` identifies an invalid `email` or `idempotency_key`. The email must be one bare ASCII mailbox: no display name, comment, list or group |
 | 429 | `rate_limited` | A resend is too soon, or the attempt limit was reached. The latter sets `details.reason` to `new_pin_required` |
 | 503 | `email_unavailable` | Email verification is unconfigured, or SMTP delivery failed |
+
+#### Account phone
+
+`POST /v1/me/phone` takes `{ "phone": "+27821234567" }` and returns
+`202` with an empty body. `POST /v1/me/phone/verify` takes the same phone
+and a six-digit `pin`, then returns `200` with the `GET /v1/me` response.
+Both check `account.phone` on the caller's own account and require
+`Idempotency-Key`. A request to send a PIN returns `409 phone_exists` before
+any SMS is sent if the caller already has a phone. A phone linked to another
+account returns `409 phone_taken` only after a correct PIN. Verifying the
+number already linked to the caller returns `200` again, so a lost reply can
+be retried on any API instance. The resend wait applies to both the
+destination phone and the caller's account. A `429` caused by the account
+wait sends nothing, so the add-phone screen stays on number entry unless that
+number was just sent a PIN. Clients keep one `Idempotency-Key` while the
+identity and code are unchanged (`keyPerRequest` in `packages/api-client`). The same
+wrong-PIN limit as Sign-in applies. Environments without an SMS adapter or
+the shared attempt store return `503 sign_in_unavailable`.
 
 #### Account settings (S-16)
 
@@ -1296,8 +1325,8 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | Endpoint                                     | User type                                                            | Minimum level    | Permission                                                                                                                            |
 | -------------------------------------------- | -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /health` | Public | None | None |
-| `POST /v1/auth/pin` | Public | None | None |
-| `POST /v1/auth/session` | Public | None | None |
+| `POST /v1/auth/pin` | Public | None | `auth.sign_in` for the visitor |
+| `POST /v1/auth/session` | Public | None | `auth.sign_in` for the visitor |
 | `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
 | `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
@@ -1359,6 +1388,8 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `PATCH /v1/me`                               | Client or worker, including a user with no type yet (S-05 details and S-16 settings) | 1 Registered     | `account.manage`                                                                                                                      |
 | `POST /v1/me/email` | Active app account, including a user with no type yet | 1 Registered | `account.manage` on the caller's own account |
 | `POST /v1/me/email/verify` | Active app account, including a user with no type yet | 1 Registered | `account.manage` on the caller's own account |
+| `POST /v1/me/phone` | Active signed-in account | 1 Registered | `account.phone` on the caller's own account |
+| `POST /v1/me/phone/verify` | Active signed-in account | 1 Registered | `account.phone` on the caller's own account |
 | `POST /v1/me/delete` | Active app account, including a user with no type yet | 1 Registered | `account.manage` on the caller's own account, or a matching deletion receipt for retry |
 | `PUT /v1/me/photo`                           | Client or worker. A user with no type yet may upload their photo     | 1 Registered     | `account.manage` on the caller's own account                                                                                          |
 | `GET /v1/me/id-document` | Client or worker | 1 Registered | `account.verify_id` on the caller’s own submission |
@@ -1406,6 +1437,9 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `email_unverified` | 403 | The actor must verify their email, or the worker must verify before being hired when `details.party` is `worker` |
 | `email_unavailable` | 503 | Email verification is unconfigured, or SMTP delivery failed |
 | `email_taken` | 409 | Another account already verified the address |
+| `phone_required` | 403 | Applying, hiring or checkout requires a phone. `details.party` is `worker` when the missing phone belongs to the worker on a hire or booking |
+| `phone_exists` | 409 | The caller already has a linked phone, so no SMS is sent |
+| `phone_taken` | 409 | After a correct PIN, the phone is already linked to another account |
 | `blocked`                      | 409      | One of the two users has blocked the other                                                                                         |
 | `account_suspended`            | 403      | The account is suspended                                                                                                           |
 | `not_found`                    | 404      | The record does not exist, or the user may not see it                                                                              |
