@@ -1,5 +1,5 @@
 begin;
-select plan(27);
+select plan(29);
 \ir core_access_fixture.sql
 
 update users set email = 'owner@example.net', email_verified_at = null where id = md5('client')::uuid;
@@ -45,6 +45,12 @@ update users set email_verified_at = now() where id = md5('worker')::uuid;
 set local role jeeker_app;
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select ok(public.user_email_verified(md5('worker')::uuid), 'client sees verification for a worker who applied');
+reset role;
+update public.users set is_worker = false where id = md5('worker')::uuid;
+set local role jeeker_app;
+select ok(public.user_email_verified(md5('worker')::uuid), 'client sees verification for an applicant after a role switch');
+select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select ok(not public.user_email_verified(md5('worker')::uuid), 'an unrelated user cannot see a role-switched applicant verification');
 
 select set_config('app.user_id', md5('moderator')::uuid::text, true);
 select throws_ok($$ update users set email = 'changed-by-staff@example.net' where id = md5('client')::uuid $$,

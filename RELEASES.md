@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Clients can hire an applicant with a verified email even if that applicant has since switched to client-only (#315).
+
 - Continue with email or phone. If you sign up by email, Jeeker asks for a mobile number before you apply, hire or pay. Your current email stays active while you confirm a change. Email codes expire 10 minutes after sending. Requesting a new code replaces the old one (#307).
 
 - With a verified email, you can receive booking, dispute, report and account updates. If you pay for a job, Jeeker emails you a receipt (#310).
@@ -121,6 +123,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #315: `20261219175032_allow_email_check_after_role_switch.sql` drops the worker-role condition from `user_email_verified`.
 
 - #307 allows verified email as a sign-in identity, stores pending email changes and adds a PostgreSQL attempt store shared by all API instances. Each email send authorizes one verification. Resending keeps the wrong-code limit for the same send window. Mobile linking throttles sends per account and destination.
 

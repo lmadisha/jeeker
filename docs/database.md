@@ -337,8 +337,8 @@ confirmation or when already verified, `taken` if another account verified
 the address first, and `stale` if the active, unerased actor no longer holds
 the submitted address or the actor is inactive or erased.
 `user_email_verified(uuid)` can return true in the API system context, for the
-active actor's own account, or when the target is a worker who applied to a
-job owned by the active actor. The `jeeker_system` role reads `id`,
+active actor's own account, or when the target applied to a job owned by the
+active actor, even if they have since switched to client-only (#315). The `jeeker_system` role reads `id`,
 `email`, `email_verified_at` and `erased_at` through `users_system_select`.
 
 `sign_in_by_email(text)` finds or creates the account by its verified address

@@ -2609,7 +2609,7 @@ CREATE FUNCTION public.user_email_verified(p_user_id uuid) RETURNS boolean
     where u.erased_at is null and u.email_verified_at is not null
       and (a.is_system or (a.is_active and exists (
         select 1 from public.users actor where actor.id = a.actor_id and actor.erased_at is null
-      ) and (u.id = a.actor_id or (u.is_worker and exists (
+      ) and (u.id = a.actor_id or (exists (
         select 1
         from public.applications application
         join public.jobs job on job.id = application.job_id
@@ -5674,4 +5674,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261214111629'),
     ('20261217174221'),
     ('20261218054241'),
-    ('20261218114103');
+    ('20261218114103'),
+    ('20261219175032');
