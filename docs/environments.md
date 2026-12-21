@@ -37,7 +37,12 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | API | `PRIVACY_URL` | Optional privacy link in Settings |
 | API | `CANCELLATION_POLICY_URL` | Optional cancellation policy link in Settings |
 | Local API (`dev.ts`) | `AI_PROVIDER` | `fake` gives canned job reasons. Unset (and in every deployment, as no AI provider is chosen yet), job reasons come from the rules |
-| API | `EMAIL_PROVIDER` | Set to `smtp` to enable SMTP. Local dev defaults to `fake` and uses `DEV_SIGN_IN_PIN` for the fake code |
+| API | `EMAIL_PROVIDER` | Set to `routed` for Resend and Brevo, or `smtp` for SMTP. Local dev defaults to `fake` and uses `DEV_SIGN_IN_PIN` for the fake code |
+| API secret | `RESEND_API_KEY` | Resend API key required in routed mode |
+| API | `RESEND_FROM` | Routed sign-in and account security sender, e.g. `Jeeker <security@auth.jeeker.co.za>` |
+| API secret | `BREVO_API_KEY` | Brevo API key required in routed mode |
+| API | `BREVO_PAYMENTS_FROM` | Routed payment, payout and refund sender, e.g. `Jeeker <payments@notify.jeeker.co.za>` |
+| API | `BREVO_UPDATES_FROM` | Routed sender for other emails and sends without a kind, e.g. `Jeeker <updates@notify.jeeker.co.za>` |
 | API | `SMTP_HOST` | SMTP relay hostname |
 | API | `SMTP_PORT` | SMTP relay port |
 | API | `SMTP_SECURE` | `true` for implicit TLS or `false` for STARTTLS |
@@ -52,6 +57,9 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 
 With a database-backed sign-in attempt store, phone sign-in also requires
 `EMAIL_CODE_SECRET`. An absent or shorter secret returns `503 sign_in_unavailable`.
+
+Routed delivery requires both API keys and all three senders. Each sender must
+be a single mailbox, optionally written as `Name <mailbox>`.
 
 With SMTP selected, the verification endpoints require the relay settings and
 code secret above. See [the email API](api.md#account-email-s-05a) for failure

@@ -400,6 +400,9 @@ apps/api/
 │   ├── adapters/                Outside services behind interfaces
 │   │   ├── auth/                Sign-in and one-time PINs
 │   │   ├── email.ts             Email adapter interface and provider selection
+│   │   ├── email.resend.ts      Resend transport for sign-in and account security
+│   │   ├── email.brevo.ts       Brevo transport for payments and updates
+│   │   ├── email.http.ts        Shared HTTP timeout and safe provider errors
 │   │   ├── email.smtp.ts        Nodemailer transport and configuration
 │   │   ├── email.fake.ts        In-memory email delivery for dev and tests
 │   │   ├── storage.ts           Object creation and signed reads
@@ -424,6 +427,7 @@ apps/api/
 │   │   ├── preview.ts           Writes to the ignored .email-preview/ directory
 │   │   ├── codes.test.ts        Code binding and expiration tests
 │   │   ├── email.smtp.test.ts   Transport selection and delivery tests
+│   │   ├── email.routed.test.ts Routed delivery, configuration and error tests
 │   │   └── templates.test.ts    Rendering, escaping and currency tests
 │   └── lib/                     config.ts, logger.ts
 └── tests/                       Mirrors src/: routes/, services/
