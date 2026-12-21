@@ -1,3 +1,4 @@
+import type { PhoneCodes } from './accounts/phone-codes';
 import { postgresSignInAttempts, type SignInAttempts } from './accounts/sign-in-attempts';
 import type { SupportRequestRepository } from './support-requests/support-request.repository';
 import { createSupportRequestRoutes } from './support-requests/routes';
@@ -174,6 +175,7 @@ export interface ApiServerOptions {
   payoutListenUrl?: string;
   auth?: AuthAdapter;
   emailCodes?: EmailCodes;
+  phoneCodes?: PhoneCodes;
   emailOutbox?: EmailOutbox;
   kickEmailOutbox?: () => void;
   storage?: StorageAdapter;
@@ -236,6 +238,7 @@ export function createApiHandler({
   refunds = createRefundDispatcher(systemDb, paymentProvider),
   auth,
   emailCodes,
+  phoneCodes,
   signInAttemptSecret,
   signInAttempts,
   requireDurableSignInAttempts,
@@ -292,7 +295,7 @@ export function createApiHandler({
   );
   const attemptStore = signInAttempts ?? (systemDb && signInAttemptSecret && Buffer.byteLength(signInAttemptSecret) >= 32
     ? postgresSignInAttempts(systemDb) : requireDurableSignInAttempts ? null : undefined);
-  const service = new AccountService(users, auth, now, emailCodes, attemptStore, signInAttemptSecret);
+  const service = new AccountService(users, auth, now, emailCodes, attemptStore, signInAttemptSecret, phoneCodes);
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
   const authRoutes = createAuthRoutes({ service });
   const phoneRoutes = createPhoneRoutes({ service, policyUrls, storage });

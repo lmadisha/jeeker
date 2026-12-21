@@ -1,10 +1,10 @@
 import { PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 
 import type { SystemDb, Tx } from '../db';
-import { EMAIL_CODE_WINDOW_MS } from '../email/codes';
+import { CODE_WINDOW_MS } from './verification-code';
 
 // Retain consumed challenges through their original lifetime to preserve the replay response.
-const replayRetentionMs = EMAIL_CODE_WINDOW_MS - PIN_RESEND_WAIT_SECONDS * 1000;
+const replayRetentionMs = CODE_WINDOW_MS - PIN_RESEND_WAIT_SECONDS * 1000;
 
 export interface SignInAttempt {
   nextSendAt: number;

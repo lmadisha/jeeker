@@ -5,12 +5,16 @@ import { isValidElement, type ReactNode } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import Phone from './Phone';
+import Pin from './Pin';
 
-const { push, startPin } = vi.hoisted(() => ({ push: vi.fn(), startPin: vi.fn() }));
+const { push, session } = vi.hoisted(() => ({
+  push: vi.fn(),
+  session: { startPin: vi.fn(), phone: '', phoneChannel: 'sms', pinMethod: 'phone', resendWait: 0 },
+}));
 
 vi.mock('@jeeker/api-client', async (load) => ({ ...await load<typeof import('@jeeker/api-client')>(), requestPin: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('../session', () => ({ useSession: () => ({ startPin }) }));
+vi.mock('../session', () => ({ useSession: () => session }));
 
 // Exercise the rendered handlers in Node, as in the other web form tests.
 function noop() {}
@@ -74,6 +78,7 @@ function enterPhone(value: string) {
 
 beforeEach(() => {
   phoneForm = <Phone />;
+  session.phone = '';
   state.clear();
   vi.clearAllMocks();
 });
@@ -83,8 +88,8 @@ test('defaults to South Africa, formats the number as it is typed and requests a
   for (const digit of '0294924995') enterPhone(String(find('type', 'tel').value) + digit);
   expect(find('type', 'tel').value).toBe('029 492 4995');
   await find('tag', 'form').onSubmit!({ preventDefault: noop });
-  expect(requestPin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ baseUrl: expect.any(String) }), '+27294924995');
-  expect(startPin).toHaveBeenCalledWith('+27294924995');
+  expect(requestPin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ baseUrl: expect.any(String) }), { phone: '+27294924995', channel: 'sms' });
+  expect(session.startPin).toHaveBeenCalledWith('+27294924995', undefined, 'phone', 'sms');
   expect(push).toHaveBeenCalledWith('/pin');
 });
 
@@ -138,4 +143,31 @@ test('adding a mobile number stays on the entry step when sending fails offline'
   } finally {
     send.mockRestore();
   }
+});
+
+test('WhatsApp from number entry carries through to resend', async () => {
+  enterPhone('0294924995');
+  await find('children', en.signIn.sendWhatsApp).onClick!();
+  expect(session.startPin).toHaveBeenCalledWith('+27294924995', undefined, 'phone', 'whatsapp');
+  const [phone, , pinMethod, phoneChannel] = session.startPin.mock.lastCall!;
+  Object.assign(session, { phone, pinMethod, phoneChannel });
+  phoneForm = <Pin />;
+  state.clear();
+  await find('children', en.signIn.resend).onClick!();
+  expect(vi.mocked(requestPin).mock.calls.map(([, target]) => target)).toEqual([
+    { phone, channel: 'whatsapp' }, { phone, channel: 'whatsapp' },
+  ]);
+});
+
+test('after a failed WhatsApp send, the resend wait for that number shows an error instead of the PIN screen', async () => {
+  enterPhone('0294924995');
+  vi.mocked(requestPin)
+    .mockRejectedValueOnce({ code: 'sign_in_unavailable' })
+    .mockRejectedValueOnce({ code: 'rate_limited', details: { retry_after_seconds: 25 } });
+  await find('children', en.signIn.sendWhatsApp).onClick!();
+  expect(find('role', 'alert').children).toContain(en.signIn.whatsAppUnavailable.replace('{seconds}', '30'));
+  await find('tag', 'form').onSubmit!({ preventDefault: noop });
+  expect(session.startPin).not.toHaveBeenCalled();
+  expect(push).not.toHaveBeenCalled();
+  expect(find('role', 'alert').children).toContain(errorText('pin_resend_too_soon'));
 });

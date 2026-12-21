@@ -1,3 +1,5 @@
+import { createPhoneCodes } from './accounts/phone-codes';
+import { createPhoneAdapters } from './adapters/phone';
 import { createEmailAdapter } from './adapters/email';
 import { createEmailCodes } from './email/codes';
 import { createEmailOutbox } from './email/outbox';
@@ -36,7 +38,6 @@ const { DATABASE_URL } = process.env;
 
 // Vercel Node function entry. Never read `request.body` here or in the handler:
 // Vercel parses it lazily, and the payment webhook needs the raw stream.
-// Sign-in stays unconfigured (503) until a provider is chosen (#61).
 const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
@@ -57,6 +58,7 @@ const kickEmailOutbox = emailOutbox && (() => {
 });
 const onNotice = createNoticePush(devices, push, kickEmailOutbox);
 export default createApiHandler({
+  phoneCodes: createPhoneCodes(createPhoneAdapters(process.env), process.env.EMAIL_CODE_SECRET),
   emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,
   }),

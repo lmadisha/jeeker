@@ -8,6 +8,36 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-21 — SMS, WhatsApp and routed email (#317)
+
+Had: phone codes waited on an SMS provider that was never chosen, so in
+production an email-only account could not add a mobile number, apply, hire or
+pay. All email went through one SMTP relay.
+
+Have: Jeeker issues phone codes itself and sends them by SMS through TextBee or
+by WhatsApp through WAHA. The person picks the channel on the phone screen. Email
+is split by message type: Resend sends sign-in codes and account security
+notices, Brevo sends payment emails and other updates from separate senders.
+Zoho Mail keeps the business inboxes (info@, support@, accounts@, privacy@) and
+sends nothing for the app.
+
+Why: the owner chose these providers. One Jeeker-issued code keeps the same
+expiry, resend wait and wrong-code cap for SMS, WhatsApp and email. Separate
+sending subdomains protect code delivery if bulk mail is marked as spam.
+
+Cost and risk, as of 2026-12-21:
+- TextBee sends from one Android phone and SIM. If that phone is off, out of
+  credit or out of signal, SMS codes stop. The SIM's carrier rates apply to
+  every code.
+- WAHA drives WhatsApp Web; it is not the official WhatsApp Business API.
+  WhatsApp can ban the number, which stops WhatsApp codes. People can still
+  use SMS.
+- Three email accounts to run (Resend, Brevo, Zoho) instead of one relay.
+
+Open: lmadisha sets up the TextBee phone, hosts the WAHA server, verifies the
+sending domains in Resend and Brevo, and adds the new names to `.env.example`.
+Until a channel's env vars are set, that channel returns "sign-in unavailable".
+
 ## 2026-12-21 — Sign-in reliability (#314)
 
 Sign-in now commits resend and verification reservations before contacting

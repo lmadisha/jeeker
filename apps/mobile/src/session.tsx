@@ -1,5 +1,5 @@
 import { apiUnreachable, createAccountDeletion, createApiOfflineQueue, decodeOfflineSession, getMe, newIdempotencyKey, setOfflineSession, subscribeToApiReachability, suspendOfflineSession, type AccountDeletionState, type OfflineQueue, type OfflineQueueStorage, type OfflineSession, type OfflineStorage } from '@jeeker/api-client';
-import { PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
+import { type PhoneChannel, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -62,7 +62,8 @@ interface Session {
   /** Seconds to wait before a resend, as of when `phone` was set. */
   resendWait: number;
   pinMethod: 'phone' | 'email';
-  startPin(phone: string, resendWait?: number, pinMethod?: 'phone' | 'email'): void;
+  phoneChannel: PhoneChannel;
+  startPin(phone: string, resendWait?: number, pinMethod?: 'phone' | 'email', phoneChannel?: PhoneChannel): void;
   signIn(token: string): Promise<void>;
   signOut(): Promise<void>;
   pushPending: boolean;
@@ -84,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     : undefined, [session]);
   const token = session === undefined ? undefined : session?.token ?? null;
   const [signedInNow, setSignedInNow] = useState(false);
-  const [flow, setFlow] = useState<{ phone: string; resendWait: number; pinMethod: 'phone' | 'email' }>({ phone: '', pinMethod: 'phone' as const, resendWait: PIN_RESEND_WAIT_SECONDS });
+  const [flow, setFlow] = useState<{ phone: string; resendWait: number; pinMethod: 'phone' | 'email'; phoneChannel: PhoneChannel }>({ phone: '', pinMethod: 'phone', phoneChannel: 'sms', resendWait: PIN_RESEND_WAIT_SECONDS });
 
   useEffect(() => { activeQueue.current = queue; }, [queue]);
 
@@ -110,7 +111,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (scope && scope !== previousSession.current?.scope) clearQueue(scope);
       updateSession(null);
       setSignedInNow(false);
-      setFlow({ phone: '', pinMethod: 'phone' as const, resendWait: PIN_RESEND_WAIT_SECONDS });
+      setFlow({ phone: '', pinMethod: 'phone', phoneChannel: 'sms', resendWait: PIN_RESEND_WAIT_SECONDS });
       await SecureStore.deleteItemAsync(TOKEN_KEY);
     },
   }));
@@ -199,7 +200,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (restored) => updateSession(decodeOfflineSession(restored)),
   ), [deletion, updateSession]);
   const startPin = useCallback(
-    (phone: string, resendWait = PIN_RESEND_WAIT_SECONDS, pinMethod: 'phone' | 'email' = 'phone') => setFlow({ phone, resendWait, pinMethod }),
+    (phone: string, resendWait = PIN_RESEND_WAIT_SECONDS, pinMethod: 'phone' | 'email' = 'phone', phoneChannel: PhoneChannel = 'sms') =>
+      setFlow({ phone, resendWait, pinMethod, phoneChannel }),
     [],
   );
 

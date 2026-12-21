@@ -1,3 +1,5 @@
+import { createPhoneCodes } from './accounts/phone-codes';
+import { createPhoneAdapters } from './adapters/phone';
 import { createEmailAdapter } from './adapters/email';
 import { createEmailCodes } from './email/codes';
 import { createEmailOutbox } from './email/outbox';
@@ -35,7 +37,6 @@ import { PostgresIdDocumentRepository } from './id-documents/id-document.reposit
 const port = Number(process.env.PORT ?? 3001);
 const { DATABASE_URL } = process.env;
 
-// SMS sign-in stays unconfigured (503) until a provider is chosen (#61).
 const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
@@ -46,6 +47,7 @@ const emailAdapter = createEmailAdapter(process.env);
 const emailOutbox = createEmailOutbox(systemDb, emailAdapter, process.env.APP_PUBLIC_URL);
 const onNotice = createNoticePush(devices, push, emailOutbox?.kick);
 createApiServer({
+  phoneCodes: createPhoneCodes(createPhoneAdapters(process.env), process.env.EMAIL_CODE_SECRET),
   emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,
   }),

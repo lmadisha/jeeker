@@ -11,5 +11,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, back() {} }) 
 test('add-phone route renders the authenticated mobile number step', () => {
   const html = renderToStaticMarkup(<AddPhone />);
   expect(html).toContain(en.signIn.addPhoneTitle);
-  expect(html).toContain(en.signIn.sendPin);
+  expect(html).toContain(en.signIn.sendSms);
+  expect(html).toContain(en.signIn.sendWhatsApp);
 });

@@ -1,3 +1,5 @@
+import { PhoneCodes } from './accounts/phone-codes';
+import { fakePhoneAdapters } from './adapters/phone.fake';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -85,13 +87,14 @@ function accounts() {
   })));
   return {
     users,
-    auth: new FakeAuthAdapter({ ...actorIds }, { pin }),
+    auth: new FakeAuthAdapter({ ...actorIds }),
+    phoneCodes: new PhoneCodes(fakePhoneAdapters(), 'fixture-key-for-authorization-tests', pin),
     emailCodes: new EmailCodes(new FakeEmailAdapter(() => {}), 'fixture-key-for-email-test-only-123', { fixedCode: pin }),
   };
 }
 
 async function fixture(bookingStatus?: BookingStatus) {
-  const { users, auth, emailCodes } = accounts();
+  const { users, auth, emailCodes, phoneCodes } = accounts();
   const storage = new FakeStorageAdapter();
   const ledger = new InMemoryLedgerRepository();
   const paymentProvider = new FakePaymentProvider(randomUUID());
@@ -200,7 +203,7 @@ async function fixture(bookingStatus?: BookingStatus) {
   vi.spyOn(emailOutbox, 'start').mockReturnValue(() => {});
   const options = {
     emailOutbox,
-    users, auth, emailCodes, storage, jobs, offerings, bookings, certificates, notifications, devices, reports, supportRequests,
+    users, auth, emailCodes, phoneCodes, storage, jobs, offerings, bookings, certificates, notifications, devices, reports, supportRequests,
     idDocuments: documents, paymentProvider, tasksSecret, now: () => now,
     systemDb: { transaction: (run) => run(tx) },
     cancellations: new InMemoryCancellationRepository(bookings, ledger),
@@ -318,6 +321,7 @@ const accountsAndDevices: EndpointCase[] = [
     } },
   { endpoint: 'POST /v1/me/delete', actor: 'visitor', denied: 'support', status: 422, payload: { confirm: false },
     scoped: async (request) => {
+      await assertStatus(await request('POST', '/v1/auth/pin', undefined, { phone }), 202, 'request phone PIN');
       const session = await request('POST', '/v1/auth/session', undefined, { phone, pin });
       const { token } = await session.json() as { token: string };
       await assertJson(await request('POST', '/v1/me/delete', token, { confirm: true, user_id: actorIds.otherClient }), { deleted: true });
@@ -695,6 +699,9 @@ describe('public and service', () => {
   test.each(publicEndpoints)('$endpoint allows anonymous requests', async ({ endpoint, status, payload }) => {
     const request = await serve(accounts());
     const [method, path] = endpoint.split(' ') as [string, string];
+    if (path === '/v1/auth/session') {
+      await assertStatus(await request('POST', '/v1/auth/pin', undefined, { phone }), 202, 'request phone PIN');
+    }
     await assertStatus(await request(method, path, undefined, payload), status, 'public request');
   });
 

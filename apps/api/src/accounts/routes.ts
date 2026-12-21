@@ -19,6 +19,7 @@ import {
   type AccountResponse,
   type MeResponse,
   type NotificationKind,
+  type PhoneChannel,
   type SettingsPatch,
   type UserType,
 } from '@jeeker/shared';
@@ -59,17 +60,19 @@ export function createAuthRoutes({ service }: AuthDeps) {
     const email = normaliseEmail(input.email);
     if (!phone && !email) return invalid(response, 'email' in input ? 'email' : 'phone');
     const isPin = path === '/v1/auth/pin';
+    const channel = isPin && phone ? readChannel(input.channel) : 'sms';
+    if (!channel) return invalidChannel(response);
     const pin = readPin(input.pin);
     if (!isPin && !pin) return invalid(response, 'pin');
     if (email ? !service.emailAvailable : !service.signInAvailable) return signInUnavailable(response);
 
     response.setHeader('Cache-Control', 'no-store');
-    const fingerprint = createHmac('sha256', replaySecret).update(JSON.stringify([phone, email, pin])).digest('hex');
+    const fingerprint = createHmac('sha256', replaySecret).update(JSON.stringify([phone, email, pin, channel])).digest('hex');
     return mutate(request, response, `visitor:${path}`, path, () => ({
       run: async () => {
         try {
-          if (isPin) return email ? await service.requestEmailPin(email) : await service.requestPin(phone!);
-          return email ? await service.signInByEmail(email, pin!, mutationKey(request)) : await service.signIn(phone!, pin!);
+          if (isPin) return email ? await service.requestEmailPin(email) : await service.requestPin(phone!, channel);
+          return email ? await service.signInByEmail(email, pin!, mutationKey(request)) : await service.signIn(phone!, pin!, mutationKey(request));
         } catch (error) {
           if (error instanceof EmailDeliveryError) return 'sign_in_unavailable';
           throw error;
@@ -91,6 +94,12 @@ export function createAuthRoutes({ service }: AuthDeps) {
 
 const readPin = (value: unknown) =>
   typeof value === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(value) ? value : undefined;
+
+const readChannel = (value: unknown): PhoneChannel | undefined =>
+  value === undefined || value === 'sms' ? 'sms' : value === 'whatsapp' ? value : undefined;
+
+const invalidChannel = (response: ServerResponse) =>
+  sendError(response, 400, 'validation_failed', 'Choose SMS or WhatsApp.', { field: 'channel' });
 
 const invalidPin = (response: ServerResponse) => sendError(response, 401, 'invalid_pin', 'That PIN is not right.');
 
@@ -244,7 +253,7 @@ export function createEmailRoutes(deps: MeDeps) {
 }
 
 export function createPhoneRoutes(deps: MeDeps) {
-  type Result = MeResponse | { retryAfterSeconds: number } | 'invalid_pin' | 'phone_taken' | 'phone_exists' | null;
+  type Result = MeResponse | { retryAfterSeconds: number } | 'invalid_pin' | 'phone_taken' | 'phone_exists' | 'sign_in_unavailable' | null;
   const secret = randomBytes(32);
   const mutate = createMutationReplay<Result>((result) => result === null
     || result === 'phone_taken' || result === 'phone_exists' || (typeof result === 'object' && !('retryAfterSeconds' in result)));
@@ -259,29 +268,32 @@ export function createPhoneRoutes(deps: MeDeps) {
     if (!can(user, 'account.phone', { ownerId: user.id })) {
       return sendError(response, 403, 'permission_denied', 'Your account may not do this.', { permission: 'account.phone' });
     }
-    if (!deps.service.signInAvailable) return signInUnavailable(response);
     if (!mutationKey(request)) return invalid(response, 'idempotency_key');
     const input = await readJson(request);
     if (!object(input) || typeof input.phone !== 'string' || !E164_PATTERN.test(input.phone)) {
       return invalid(response, 'phone');
     }
     const phone = input.phone;
+    const channel = verify ? 'sms' : readChannel(input.channel);
+    if (!channel) return invalidChannel(response);
+    if (!deps.service.signInAvailable) return signInUnavailable(response);
     const pin = readPin(input.pin);
     if (verify && !pin) return invalidPin(response);
-    const fingerprint = createHmac('sha256', secret).update(JSON.stringify([phone, pin])).digest('hex');
+    const fingerprint = createHmac('sha256', secret).update(JSON.stringify([phone, pin, channel])).digest('hex');
     response.setHeader('Cache-Control', 'no-store');
     return mutate(request, response, user.id, verify ? 'me.phone.verify' : 'me.phone', () => ({
       run: async () => {
         if (!verify) {
           if (user.phone) return 'phone_exists';
-          return deps.service.requestPin(phone, user.id);
+          return deps.service.requestPin(phone, channel, user.id);
         }
-        const result = await deps.service.verifyPhone(user.id, phone, pin!);
+        const result = await deps.service.verifyPhone(user.id, phone, pin!, mutationKey(request));
         return result === true ? fullMeBody({ ...user, phone }, deps) : result;
       },
     }), (result) => {
       if (result === null) { response.writeHead(202).end(); return; }
       if (result === 'invalid_pin') return invalidPin(response);
+      if (result === 'sign_in_unavailable') return signInUnavailable(response);
       if (result === 'phone_exists') return sendError(response, 409, result, 'Your account already has a phone.');
       if (result === 'phone_taken') return sendError(response, 409, result, 'That phone is already in use.');
       if ('retryAfterSeconds' in result) return pinWait(response, result.retryAfterSeconds, verify);

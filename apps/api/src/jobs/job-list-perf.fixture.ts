@@ -34,7 +34,7 @@ async function start() {
   createApiServer({
     users, jobs, offerings, storage: new FakeStorageAdapter(), auth: new FakeAuthAdapter({
       'benchmark-worker': worker, 'benchmark-client': client,
-    }, { pin: '123456' }),
+    }),
     allowedOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3101',
   }).listen(port, '127.0.0.1', () => console.log(`Job list fixture API listening on ${port}`));
 }

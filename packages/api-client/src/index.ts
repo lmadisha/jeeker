@@ -17,6 +17,7 @@ export { accountPrerequisite, apiUnreachable, requestState, subscribeToApiReacha
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
   AccountResponse,
+  PhoneChannel,
   SettingsPatch,
   AdminCategoriesResponse,
   AdminCategoryRequest,
@@ -242,10 +243,10 @@ export async function verifyEmail(options: ClientOptions, pin: string, idempoten
 
 export const me = {
   phone: {
-    request: async (options: ClientOptions, phone: string, key = newIdempotencyKey()) => {
+    request: async (options: ClientOptions, target: string | PhonePinRequest, key = newIdempotencyKey()) => {
       await call<null>(options, 'POST', '/v1/me/phone', {
         ...(await staffHeaders(options)), 'Idempotency-Key': key,
-      }, { phone });
+      }, typeof target === 'string' ? { phone: target } : target);
     },
     verify: async (options: ClientOptions, phone: string, pin: string, key = newIdempotencyKey()) =>
       call<MeResponse>(options, 'POST', '/v1/me/phone/verify', {
@@ -550,12 +551,14 @@ export function sendTestPush(options: ClientOptions, idempotencyKey = newIdempot
   return mutateDevice<{ sent: number }>(options, 'POST', `${devicesPath}/test`, idempotencyKey);
 }
 
+export type PhonePinRequest = { phone: string; channel?: PhoneChannel };
+
 export type SignInIdentity = { phone: string; email?: never } | { email: string; phone?: never };
 
 /** POST /v1/auth/pin. Pass the same key when retrying one tap; omit it for a deliberate resend. */
 export async function requestPin(
   options: PublicClientOptions,
-  identity: string | SignInIdentity,
+  identity: string | SignInIdentity | (PhonePinRequest & { email?: never }),
   idempotencyKey = newIdempotencyKey(),
 ) {
   await call<null>(

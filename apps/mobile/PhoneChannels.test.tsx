@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+
+import { me, requestPin } from '@jeeker/api-client';
+import { en } from '@jeeker/i18n';
+import { act, type ReactNode } from 'react';
+import { expect, test, vi } from 'vitest';
+
+import Phone from './src/signin/Phone';
+import Pin from './src/signin/Pin';
+
+const { createRoot } = createRequire(resolve('apps/web/package.json'))('react-dom/client') as typeof import('react-dom/client');
+const session = vi.hoisted(() => ({
+  token: 'fixture-session', startPin: vi.fn(), phone: '', phoneChannel: 'sms', pinMethod: 'phone', resendWait: 0,
+}));
+vi.mock('@jeeker/api-client', async (load) => ({ ...await load<typeof import('@jeeker/api-client')>(), requestPin: vi.fn() }));
+vi.mock('expo-router', () => ({ useRouter: () => ({ push() {} }), Redirect: () => null }));
+vi.mock('./src/session', () => ({ useSession: () => session }));
+vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
+vi.mock('./src/components/Select', () => ({ Select: () => null }));
+vi.mock('./src/components/ScreenState', () => ({ LoadingState: () => null }));
+vi.mock('./src/signin/ui', () => ({
+  Body: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  Button: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) =>
+    <button onClick={onPress} disabled={disabled}>{label}</button>,
+  ErrorText: ({ children }: { children: ReactNode }) => <p role="alert">{children}</p>,
+  Field: ({ value, onChangeText }: { value: string; onChangeText: (value: string) => void }) =>
+    <input value={value} onChange={(event) => onChangeText(event.target.value)} />,
+  Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
+}));
+
+test.each([
+  [en.signIn.sendSms, 'sms', false],
+  [en.signIn.sendWhatsApp, 'whatsapp', false],
+  [en.signIn.sendWhatsApp, 'whatsapp', true],
+])('%s carries %s through to resend (linking: %s)', async (label, channel, linking) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.clearAllMocks();
+  const link = vi.spyOn(me.phone, 'request').mockResolvedValue(undefined);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const click = (text: string) => act(async () => {
+    const button = [...container.querySelectorAll('button')].find((candidate) => candidate.textContent === text);
+    expect(button).toBeDefined();
+    button!.click();
+  });
+  try {
+    session.phone = '';
+    const onPhoneCode = linking ? vi.fn() : undefined;
+    await act(async () => root.render(<Phone {...(onPhoneCode && { onPhoneCode })} />));
+    await act(async () => {
+      const input = container.querySelector('input')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '0821234567');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(label);
+    expect(session.startPin).toHaveBeenCalledWith('+27821234567', undefined, 'phone', channel);
+    const [phone, , pinMethod, phoneChannel] = session.startPin.mock.lastCall!;
+    Object.assign(session, { phone, pinMethod, phoneChannel });
+    await act(async () => root.render(linking ? <Pin onPhoneVerified={vi.fn()} /> : <Pin />));
+    await click(en.signIn.resend);
+    const send = linking ? link : vi.mocked(requestPin);
+    expect(send.mock.calls.map(([, target]) => target)).toEqual([{ phone, channel }, { phone, channel }]);
+  } finally {
+    await act(async () => root.unmount());
+    link.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

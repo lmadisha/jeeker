@@ -1,10 +1,8 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
+import { CODE_WINDOW_MS, VerificationCode } from '../accounts/verification-code';
 import type { EmailAdapter } from '../adapters/email';
 import { renderEmail } from './templates';
 
-export const EMAIL_CODE_WINDOW_MS = 10 * 60 * 1000;
-const CODE_PATTERN = /^[0-9]{6}$/;
+export const EMAIL_CODE_WINDOW_MS = CODE_WINDOW_MS;
 
 interface CodeOptions {
   fixedCode?: string;
@@ -18,25 +16,18 @@ export class EmailDeliveryError extends Error {
 }
 
 export class EmailCodes {
+  private readonly codes: VerificationCode;
+
   constructor(
     private readonly adapter: EmailAdapter,
-    private readonly secret: string,
+    secret: string,
     private readonly options: CodeOptions = {},
   ) {
-    if (Buffer.byteLength(secret) < 32) throw new Error('EMAIL_CODE_SECRET must contain at least 32 bytes.');
-    if (options.fixedCode !== undefined && !CODE_PATTERN.test(options.fixedCode)) {
-      throw new Error('The fixed development email code must contain six digits.');
-    }
-  }
-
-  private code(subject: string, email: string, sentAt: number) {
-    if (this.options.fixedCode !== undefined) return this.options.fixedCode;
-    const digest = createHmac('sha256', this.secret).update(`${subject}:${email}:${sentAt}`).digest('hex');
-    return String(BigInt(`0x${digest}`) % 1_000_000n).padStart(6, '0');
+    this.codes = new VerificationCode(secret, options.fixedCode);
   }
 
   async send(subject: string, email: string, sentAt: number) {
-    const code = this.code(subject, email, sentAt);
+    const code = this.codes.code(subject, email, sentAt);
     const message = renderEmail('email_code', { code, publicUrl: this.options.publicUrl });
     try {
       await this.adapter.send({ to: email, ...message }, 'email_code');
@@ -47,8 +38,7 @@ export class EmailCodes {
   }
 
   async check(subject: string, email: string, code: string, sentAt: number) {
-    if (!CODE_PATTERN.test(code)) return false;
-    return timingSafeEqual(Buffer.from(code), Buffer.from(this.code(subject, email, sentAt)));
+    return this.codes.check(subject, email, code, sentAt);
   }
 }
 

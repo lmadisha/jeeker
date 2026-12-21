@@ -52,3 +52,5 @@ export function maskPhone(phone: string): string {
   const code = E164_PATTERN.test(phone) ? parsePhoneNumberFromString(phone)?.countryCallingCode : undefined;
   return `${code ? `+${code} ` : ''}••• ••• ${phone.slice(-4)}`;
 }
+
+export type PhoneChannel = 'sms' | 'whatsapp';
