@@ -8,6 +8,32 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-22 — Brevo over SMTP, replies to support (#320)
+
+Had: the API called Brevo's HTTP API with an API key, and replies went to the
+sending address (`security@auth`, `payments@notify` or `updates@notify`).
+
+Have: Brevo email goes over SMTP with TLS, using the SMTP login the owner's
+setup issues. Every routed email sets Reply-To to `support@jeeker.co.za`, a Zoho
+inbox. The senders and which email each one sends are unchanged.
+
+Why: the code now matches the credentials and variable names in the owner's
+email setup. The HTTP API was rejected because it needs a second kind of Brevo
+key for the same result.
+
+Cost and risk, as of 2026-12-22:
+- Support receives replies to automated emails, so that inbox needs someone
+  watching it.
+- No live email has been sent through Resend or Brevo from Jeeker yet. Inbox
+  placement is unknown.
+
+Open, all with lmadisha: create the Resend key and Brevo SMTP key, confirm the
+Zoho free plan before 2027-01-05 and settle its five-user limit against six
+mailboxes, then test delivery. DMARC stays at `p=none` until then. Bounce and
+complaint handling is not built.
+
+---
+
 ## 2026-12-21 — SMS, WhatsApp and routed email (#317)
 
 Had: phone codes waited on an SMS provider that was never chosen, so in

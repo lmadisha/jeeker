@@ -8,12 +8,12 @@ vi.mock('nodemailer', () => ({ default: { createTransport: vi.fn() } }));
 
 const env = {
   EMAIL_PROVIDER: 'smtp',
-  SMTP_HOST: 'smtp.example.net',
+  SMTP_HOST: 'smtp.example.com',
   SMTP_PORT: '465',
   SMTP_SECURE: 'true',
   SMTP_USER: 'fixture',
   SMTP_PASS: 'fixture',
-  EMAIL_FROM: 'sender@example.net',
+  EMAIL_FROM: 'sender@example.com',
 };
 
 test('configures the transport and sends HTML and plain text', async () => {
@@ -23,7 +23,7 @@ test('configures the transport and sends HTML and plain text', async () => {
   expect(nodemailer.createTransport).toHaveBeenCalledWith(expect.objectContaining({
     host: env.SMTP_HOST, port: 465, secure: true, auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
   }));
-  const message = { to: 'owner@example.net', subject: 'Fixture', html: '<p>Fixture</p>', text: 'Fixture' };
+  const message = { to: 'owner@example.com', subject: 'Fixture', html: '<p>Fixture</p>', text: 'Fixture' };
   await adapter!.send(message);
   expect(sendMail).toHaveBeenCalledWith({ ...message, from: env.EMAIL_FROM });
   expect(createEmailCodes(adapter, 'short')).toBeUndefined();
@@ -42,6 +42,27 @@ test('incomplete and invalid configurations disable SMTP', () => {
 test('requires STARTTLS for a remote relay but not for a local catcher', () => {
   createEmailAdapter({ ...env, SMTP_PORT: '587', SMTP_SECURE: 'false' });
   expect(nodemailer.createTransport).toHaveBeenLastCalledWith(expect.objectContaining({ secure: false, requireTLS: true }));
-  createEmailAdapter({ ...env, SMTP_HOST: 'localhost', SMTP_PORT: '1025', SMTP_SECURE: 'false' });
-  expect(nodemailer.createTransport).toHaveBeenLastCalledWith(expect.objectContaining({ requireTLS: false }));
+  for (const host of ['localhost', '127.0.0.1', '::1']) {
+    createEmailAdapter({ ...env, SMTP_HOST: host, SMTP_PORT: '1025', SMTP_SECURE: 'false' });
+    expect(nodemailer.createTransport).toHaveBeenLastCalledWith(expect.objectContaining({ requireTLS: false }));
+  }
+});
+
+test.each([
+  ['ECONNECTION', 'ECONNECTION'],
+  ['ETLS_REQUIRED', 'ETLS_REQUIRED'],
+  [undefined, 'Email provider request failed'],
+  ['EAUTH\n', 'Email provider request failed'],
+  ['A'.repeat(33), 'Email provider request failed'],
+  [535, 'Email provider request failed'],
+])('sanitises SMTP failures with code %s', async (code, expected) => {
+  const message = { to: 'owner@example.com', subject: 'Fixture', html: '<p>Fixture</p>', text: 'Fixture' };
+  const failure = Object.assign(new Error(message.to), { code, response: env.SMTP_PASS });
+  const sendMail = vi.fn().mockRejectedValue(failure);
+  vi.mocked(nodemailer.createTransport).mockReturnValueOnce({ sendMail } as unknown as ReturnType<typeof nodemailer.createTransport>);
+
+  const error = await createEmailAdapter(env)!.send(message).catch((reason: unknown) => reason);
+  expect(error).toStrictEqual(new Error(expected));
+  expect(error).not.toBe(failure);
+  expect(error).not.toHaveProperty('cause');
 });

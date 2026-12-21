@@ -1,8 +1,7 @@
 import { normaliseEmail } from '@jeeker/shared';
 import type { EmailKind } from '../email/templates';
-import { createBrevoEmail } from './email.brevo';
 import { createResendEmail } from './email.resend';
-import { configureSmtpEmail } from './email.smtp';
+import { configureSmtpEmail, createSmtpTransport } from './email.smtp';
 
 export interface EmailMessage {
   to: string;
@@ -33,15 +32,11 @@ const routeByKind: Record<EmailKind, 'auth' | 'payments' | 'updates'> = {
   info: 'updates',
 };
 
-function parseSender(value: string | undefined) {
-  if (!value || /[\r\n\0]/.test(value)) return;
-  const from = value.trim();
-  const named = /^([^<>,;:@]+)<([^<>]+)>$/.exec(from);
-  const email = normaliseEmail(named ? named[2] : from);
-  if (!email) return;
-  const name = named?.[1]?.trim();
-  if (named && !name) return;
-  return name ? { name, email } : { email };
+function readSender(rawName: string | undefined, rawEmail: string | undefined) {
+  const address = normaliseEmail(rawEmail);
+  const name = rawName?.trim();
+  if (!address || !name || !rawName || rawName.includes('\0') || /[\r\n<>,;:@"]/.test(rawName)) return;
+  return { name, address };
 }
 
 /** Only the development entry supplies a fake factory. */
@@ -55,16 +50,25 @@ export function createEmailAdapter(
   if (env.EMAIL_PROVIDER !== 'routed') return;
 
   const resendKey = env.RESEND_API_KEY?.trim();
-  const brevoKey = env.BREVO_API_KEY?.trim();
-  const auth = parseSender(env.RESEND_FROM);
-  const payments = parseSender(env.BREVO_PAYMENTS_FROM);
-  const updates = parseSender(env.BREVO_UPDATES_FROM);
-  if (!resendKey || !brevoKey || !auth || !payments || !updates) return;
+  const auth = readSender(env.RESEND_FROM_NAME, env.RESEND_FROM_EMAIL);
+  const resendReplyTo = normaliseEmail(env.RESEND_REPLY_TO);
+  const host = env.BREVO_SMTP_HOST?.trim();
+  const portValue = env.BREVO_SMTP_PORT?.trim();
+  const port = Number(portValue);
+  const user = env.BREVO_SMTP_USER?.trim();
+  const pass = env.BREVO_SMTP_PASS?.trim();
+  const payments = readSender(env.BREVO_PAYMENT_NAME, env.BREVO_PAYMENT_EMAIL);
+  const updates = readSender(env.BREVO_FROM_NAME, env.BREVO_FROM_EMAIL);
+  const brevoReplyTo = normaliseEmail(env.BREVO_REPLY_TO);
+  if (!resendKey || !auth || !resendReplyTo || !host || !user || !pass ||
+      !portValue || !/^\d+$/.test(portValue) || port < 1 || port > 65535 ||
+      !payments || !updates || !brevoReplyTo) return;
 
+  const sendBrevo = createSmtpTransport(host, port, port === 465, { user, pass });
   const routes = {
-    auth: createResendEmail(resendKey, auth.name ? `${auth.name} <${auth.email}>` : auth.email, fetch),
-    payments: createBrevoEmail(brevoKey, payments, fetch),
-    updates: createBrevoEmail(brevoKey, updates, fetch),
+    auth: createResendEmail(resendKey, `${auth.name} <${auth.address}>`, resendReplyTo, fetch),
+    payments: { send: (message: EmailMessage) => sendBrevo({ ...message, from: payments, replyTo: brevoReplyTo }) },
+    updates: { send: (message: EmailMessage) => sendBrevo({ ...message, from: updates, replyTo: brevoReplyTo }) },
   };
   return {
     send(message, kind) {
