@@ -14,7 +14,7 @@ import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 /** S-03 */
 export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void } = {}) {
   const router = useRouter();
-  const { phone, pinMethod, resendWait, signIn, startPin, token: sessionToken } = useSession();
+  const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, token: sessionToken } = useSession();
   const email = !onPhoneVerified && pinMethod === 'email';
   const identity = email ? { email: phone } : phone;
   const client = { baseUrl: apiBaseUrl, getToken: () => sessionToken ?? null };
@@ -22,6 +22,7 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
   const [keyFor] = useState(keyPerRequest);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [wait, setWait] = useState(resendWait);
 
   useEffect(() => {
@@ -60,18 +61,25 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
   }
 
   async function resend() {
+    if (sending || busy || wait > 0) return;
+    setSending(true);
     setError(undefined);
     try {
-      if (onPhoneVerified) await me.phone.request(client, phone);
-      else await requestPin(client, identity);
-      startPin(phone, PIN_RESEND_WAIT_SECONDS, pinMethod);
+      const target = { phone, channel: phoneChannel };
+      if (onPhoneVerified) await me.phone.request(client, target);
+      else await requestPin(client, email ? { email: phone } : target);
+      startPin(phone, PIN_RESEND_WAIT_SECONDS, pinMethod, phoneChannel);
       setWait(PIN_RESEND_WAIT_SECONDS);
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const left = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
       if (code === 'rate_limited' && left) setWait(left);
       setError(email && code === 'rate_limited' ? en.signIn.emailCodeResendTooSoon
-        : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
+        : !email && code === 'sign_in_unavailable'
+          ? (phoneChannel === 'sms' ? en.signIn.smsUnavailable : en.signIn.whatsAppUnavailable).replace('{seconds}', String(PIN_RESEND_WAIT_SECONDS))
+          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
+    } finally {
+      setSending(false);
     }
   }
 
@@ -91,14 +99,14 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
         />
         <ErrorText>{error}</ErrorText>
         {busy && <LoadingState label={en.signIn.verifying} rows={1} />}
-        <Button action="write" submit label={busy ? en.signIn.verifying : en.signIn.verify} disabled={busy} />
+        <Button action="write" submit label={busy ? en.signIn.verifying : en.signIn.verify} disabled={busy || sending} />
         <Button action="write"
           quiet
-          label={wait > 0
+          label={sending ? en.signIn.sending : wait > 0
             ? (email ? en.signIn.emailCodeResendIn : en.signIn.resendIn).replace('{seconds}', String(wait))
             : email ? en.signIn.emailCodeResend : en.signIn.resend}
           onClick={resend}
-          disabled={wait > 0 || busy}
+          disabled={wait > 0 || busy || sending}
         />
       </form>
     </Screen>

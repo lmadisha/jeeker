@@ -1,9 +1,19 @@
-export async function postEmail(
+export function postEmail(
   fetch: typeof globalThis.fetch,
   url: string,
   headers: Record<string, string>,
   body: object,
   errorField: 'name' | 'code',
+) {
+  return postJson(fetch, url, headers, body, errorField);
+}
+
+export async function postJson(
+  fetch: typeof globalThis.fetch,
+  url: string,
+  headers: Record<string, string>,
+  body: object,
+  errorField?: 'name' | 'code',
 ): Promise<void> {
   const response = await fetch(url, {
     method: 'POST',
@@ -12,9 +22,13 @@ export async function postEmail(
     signal: AbortSignal.timeout(10_000),
     redirect: 'manual',
   }).catch(() => {
-    throw new Error('Email provider request failed');
+    throw new Error(errorField ? 'Email provider request failed' : 'Phone provider request failed');
   });
   if (response.ok) return;
+  if (!errorField) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error(String(response.status));
+  }
 
   // Provider responses can echo request data. Only expose a bare snake_case code.
   const error = await response.json().catch(() => null) as Partial<Record<typeof errorField, unknown>> | null;

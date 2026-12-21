@@ -68,7 +68,7 @@ async function setup(fixedCode: string | null = validPin) {
     user('admin', { types: [], adminLevel: 'moderator' }),
     user('suspended', { suspended: true }),
   ]);
-  const auth = new FakeAuthAdapter({ owner: 'owner', other: 'other', admin: 'admin', suspended: 'suspended' }, { pin: validPin });
+  const auth = new FakeAuthAdapter({ owner: 'owner', other: 'other', admin: 'admin', suspended: 'suspended' });
   const adapter = new FakeEmailAdapter(() => {});
   const send = vi.spyOn(adapter, 'send');
   let time = Date.parse('2026-12-17T10:00:00Z');

@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Choose SMS or WhatsApp to receive a code when signing in by phone or adding a mobile number (#317).
+
 - If a sign-in code fails to send, wait 30 seconds before requesting another (#314).
 
 - Clients can hire an applicant with a verified email even if that applicant has since switched to client-only (#315).
@@ -125,6 +127,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #317 routes email through Resend and Brevo and delivers Jeeker-issued phone codes through TextBee and WAHA. Phone codes use the shared challenge flow and both channels share resend and wrong-code limits.
 
 - #314 caps each shared in-process replay store at 10,000 entries subject to retaining in-flight work, expires completed replays after 24 hours, and releases database transactions before contacting sign-in providers.
 

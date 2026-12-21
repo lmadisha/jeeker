@@ -1,6 +1,6 @@
 import { me, requestPin } from '@jeeker/api-client';
 import { errorText, en } from '@jeeker/i18n';
-import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, detectCountry, formatNational, normaliseEmail, toE164 } from '@jeeker/shared';
+import { DEFAULT_PHONE_COUNTRY, PIN_RESEND_WAIT_SECONDS, PHONE_COUNTRIES, detectCountry, formatNational, normaliseEmail, toE164, type PhoneChannel } from '@jeeker/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
@@ -25,11 +25,13 @@ export default function Phone({ email = false, onPhoneCode }: {
   onPhoneCode?: () => void;
 } = {}) {
   const router = useRouter();
-  const { phone: sentTo, startPin, token } = useSession();
+  const { phone: sentTo, phoneChannel, startPin, token } = useSession();
   const [country, setCountry] = useState<(typeof PHONE_COUNTRIES)[number]['country']>(DEFAULT_PHONE_COUNTRY);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // A failed send still starts the resend wait, so a wait for that number means nothing was sent.
+  const [failed, setFailed] = useState<string>();
 
   function changeNumber(input: string) {
     const detected = detectCountry(input);
@@ -37,32 +39,37 @@ export default function Phone({ email = false, onPhoneCode }: {
     setValue(detected?.nationalNumber ?? formatNational(country, input));
   }
 
-  async function submit() {
+  async function submit(channel: PhoneChannel) {
+    if (busy) return;
     const target = email ? normaliseEmail(value) : toE164(country, value);
     if (!target) return setError(errorText('validation_failed'));
     setBusy(true);
     setError(undefined);
     try {
-      if (onPhoneCode) await me.phone.request({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, target);
-      else await requestPin({ baseUrl: apiBaseUrl }, email ? { email: target } : target);
-      codeSent(target);
+      if (onPhoneCode) await me.phone.request({ baseUrl: apiBaseUrl, getToken: () => token ?? null }, { phone: target, channel });
+      else await requestPin({ baseUrl: apiBaseUrl }, email ? { email: target } : { phone: target, channel });
+      codeSent(target, channel);
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const wait = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
       // An account-wide linking wait sends nothing, so only a number just sent to goes on.
-      if (code === 'rate_limited' && wait && (!onPhoneCode || target === sentTo)) {
+      if (code === 'rate_limited' && wait && target !== failed && (!onPhoneCode || target === sentTo)) {
         // A PIN was sent a moment ago: go on to the PIN screen and count down the rest.
-        codeSent(target, wait);
-      } else setError(errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
+        codeSent(target, target === sentTo ? phoneChannel : channel, wait);
+      } else {
+        if (code === 'sign_in_unavailable') setFailed(target);
+        setError(!email && code === 'sign_in_unavailable'
+          ? (channel === 'sms' ? t.smsUnavailable : t.whatsAppUnavailable).replace('{seconds}', String(PIN_RESEND_WAIT_SECONDS))
+          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  function codeSent(target: string, wait?: number) {
+  function codeSent(target: string, channel: PhoneChannel, wait?: number) {
     if (email) startPin(target, wait, 'email');
-    else if (wait) startPin(target, wait);
-    else startPin(target);
+    else startPin(target, wait, 'phone', channel);
     if (onPhoneCode) onPhoneCode();
     else router.push('/pin');
   }
@@ -90,7 +97,8 @@ export default function Phone({ email = false, onPhoneCode }: {
       {!email && <Body>{t.phoneHint}</Body>}
       <ErrorText>{error}</ErrorText>
       {busy && <LoadingState label={t.sending} rows={1} />}
-      <Button action="write" label={busy ? t.sending : email ? en.email.send : t.sendPin} onPress={submit} disabled={busy} />
+      <Button action="write" label={email ? en.email.send : t.sendSms} onPress={() => submit('sms')} disabled={busy} />
+      {!email && <Button action="write" quiet label={t.sendWhatsApp} onPress={() => submit('whatsapp')} disabled={busy} />}
     </Screen>
   );
 }

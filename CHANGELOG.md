@@ -6,7 +6,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
-- #317 adds routed email delivery in `email.ts`, with Resend for sign-in and account security (`email.resend.ts`), Brevo for payments and updates (`email.brevo.ts`), and safe HTTP errors in `email.http.ts`. `email.routed.test.ts` covers routing, request shapes and configuration.
+- #317 adds routed email delivery in `email.ts`, with Resend for sign-in and account security (`email.resend.ts`), Brevo for payments and updates (`email.brevo.ts`), and safe HTTP errors in `email.http.ts`. `email.routed.test.ts` covers routing, request shapes and configuration. Adds Jeeker-issued phone codes in `phone-codes.ts` and `verification-code.ts`, TextBee SMS and WAHA WhatsApp in `adapters/phone.ts`, and channel choice and resend on the web and mobile phone and PIN screens.
 
 - #314 bounds shared response replays in `mutate.ts` and commits sign-in reservations in `account.service.ts` before SMS or email delivery and phone verification. Failed sends keep the resend wait. Account email writes in `user.repository.postgres.ts` run after delivery.
 

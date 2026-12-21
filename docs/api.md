@@ -44,20 +44,20 @@ checks, including any durable idempotency or state checks.
 ## Sign-in
 
 Visitors sign in with a phone number or email address (FR-01, S-02, S-03).
-The routes check `auth.sign_in` for the public visitor. The phone path uses
-the sign-in adapter and the email path uses `EmailCodes`.
+The routes check `auth.sign_in` for the public visitor. Jeeker issues the code and sends it to the chosen channel.
 
 | Endpoint | Request | Success |
 | --- | --- | --- |
-| `POST /v1/auth/pin` | Exactly one of `{ "phone": "+27821234567" }` or `{ "email": "fixture@example.net" }` | `202` with an empty body. The response is identical for new and existing email addresses |
-| `POST /v1/auth/session` | One of those identifiers plus `"pin": "123456"` | `200 { "token": "..." }`. Sign-in by email matches a verified address or creates a verified, phone-less account. New accounts start with no type |
+| `POST /v1/auth/pin` | Exactly one of `{ "phone": "+27821234567", "channel": "sms" }` or `{ "email": "fixture@example.net" }` | `202` with an empty body. The response is identical for new and existing email addresses |
+| `POST /v1/auth/session` | A phone or email identifier plus `"pin": "123456"` | `200 { "token": "..." }`. Sign-in by email matches a verified address or creates a verified, phone-less account. New accounts start with no type |
 
-- **Validation.** The phone must be E.164 (`+`, then 8 to 15 digits), email must be one bare ASCII mailbox and the PIN must be a six-digit string. Invalid requests return `422 validation_failed`.
+- **Validation.** The phone must be E.164 (`+`, then 8 to 15 digits), email must be one bare ASCII mailbox and the PIN must be a six-digit string. Invalid identifiers and PIN formats return `422 validation_failed`.
+- **Phone delivery channel.** For a phone PIN request, `channel` accepts `"sms"` (default) or `"whatsapp"`. Any other value returns `400 validation_failed` with `details.field: "channel"`. The email form ignores `channel`. Both phone channels share the resend wait and wrong-code cap.
 - **Retries.** Both accept `Idempotency-Key`. The same key and body replays the first successful response with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`.
 - **Resend wait.** Another PIN request for the same identifier inside `PIN_RESEND_WAIT_SECONDS` returns `429 rate_limited`, with `details.retry_after_seconds` and a `Retry-After` header. The wait starts before delivery and applies even if delivery fails, including when linking a phone or saving an account email.
 - **Wrong PIN.** A wrong PIN returns `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` wrong attempts, verification returns `429 rate_limited` with `details.reason` set to `new_pin_required`. The wait and attempt cap are shared by API instances through `sign_in_attempts`. Attempt keys are HMACs. Error responses and logs omit identifiers, codes and session tokens.
-- **Email code lifetime.** A code is valid for 10 minutes from sending. A new code replaces the old one. Each code can be accepted once. A retry with the same `Idempotency-Key` and code succeeds on any API instance until the code would have expired, so a lost reply can be recovered. A second verification of a consumed challenge with a different retry key returns `429 rate_limited`. Resends keep the wrong-code count for the send’s 10-minute window.
-- **Unavailable delivery.** Both paths return `503 sign_in_unavailable` when their delivery channel is unavailable. Production SMS needs a provider.
+- **Code lifetime.** Verification requires a requested code. A code is valid for 10 minutes from sending. A new code replaces the old one. Each code can be accepted once. A retry with the same `Idempotency-Key` and code succeeds on any API instance until the code would have expired, so a lost reply can be recovered. A second verification of a consumed challenge with a different retry key returns `429 rate_limited`. Resends keep the wrong-code count for the send’s 10-minute window.
+- **Unavailable delivery.** An unconfigured delivery channel returns `503 sign_in_unavailable` and leaves the resend wait unchanged. A delivery failure also returns `503 sign_in_unavailable` and keeps the wait.
 - Use `Authorization: Bearer <token>` and call `GET /v1/me` to read the signed-in account.
 
 ## Jobs and applying
@@ -1204,21 +1204,17 @@ instances. Resends keep the wrong-code count for the send’s 10-minute window.
 
 #### Account phone
 
-`POST /v1/me/phone` takes `{ "phone": "+27821234567" }` and returns
+`POST /v1/me/phone` takes `{ "phone": "+27821234567", "channel": "sms" }` and returns
 `202` with an empty body. `POST /v1/me/phone/verify` takes the same phone
 and a six-digit `pin`, then returns `200` with the `GET /v1/me` response.
 Both check `account.phone` on the caller's own account and require
-`Idempotency-Key`. A request to send a PIN returns `409 phone_exists` before
-any SMS is sent if the caller already has a phone. A phone linked to another
-account returns `409 phone_taken` only after a correct PIN. Verifying the
-number already linked to the caller returns `200` again, so a lost reply can
-be retried on any API instance. The resend wait applies to both the
+`Idempotency-Key`. The optional `channel` and its validation follow [Sign-in](#sign-in). A caller who already has a phone receives `409 phone_exists` before delivery. A phone linked to another
+account returns `409 phone_taken` only after a correct PIN. Retry a lost verification reply with the same key and code. The resend wait applies to both the
 destination phone and the caller's account. A `429` caused by the account
 wait sends nothing, so the add-phone screen stays on number entry unless that
 number was just sent a PIN. Clients keep one `Idempotency-Key` while the
 identity and code are unchanged (`keyPerRequest` in `packages/api-client`). The same
-wrong-PIN limit as Sign-in applies. Environments without an SMS adapter or
-the shared attempt store return `503 sign_in_unavailable`.
+code lifetime, single-use rule, wrong-PIN limit and `503 sign_in_unavailable` behavior as [Sign-in](#sign-in) apply. An unavailable shared attempt store also returns `503 sign_in_unavailable`.
 
 #### Account settings (S-16)
 

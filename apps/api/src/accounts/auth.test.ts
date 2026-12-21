@@ -5,7 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { FakePhoneMessageAdapter, fakePhoneAdapters } from '../adapters/phone.fake';
+import { PhoneCodes } from './phone-codes';
 import { FakeEmailAdapter } from '../adapters/email.fake';
 import { createSystemDb } from '../db';
 import { EMAIL_CODE_WINDOW_MS, EmailCodes } from '../email/codes';
@@ -16,6 +17,7 @@ import { createApiServer, type ApiServerOptions } from '../server';
 
 const PIN = '424242';
 const phone = '+27821234567';
+const phoneSecret = 'fixture-key-for-phone-test-only-123';
 
 let clock = 1_000_000;
 const servers: ReturnType<typeof createApiServer>[] = [];
@@ -27,7 +29,7 @@ afterEach(() => {
 async function start(options?: Partial<ApiServerOptions>) {
   const users = new InMemoryUserRepository([]);
   const server = createApiServer({
-    auth: new FakeAuthAdapter({}, { pin: PIN }),
+    phoneCodes: new PhoneCodes(fakePhoneAdapters(), phoneSecret, PIN),
     users,
     now: () => clock,
     ...options,
@@ -48,7 +50,7 @@ async function start(options?: Partial<ApiServerOptions>) {
     const text = await response.text();
     return { status: response.status, headers: response.headers, text, body: text ? JSON.parse(text) : null };
   };
-  return { base, users, requestPin: (p: unknown, key?: string) => post('/v1/auth/pin', { phone: p }, key), verify: (p: unknown, pin: unknown, key?: string) => post('/v1/auth/session', { phone: p, pin }, key), post };
+  return { base, users, requestPin: (p: unknown, key?: string, channel?: unknown) => post('/v1/auth/pin', { phone: p, channel }, key), verify: (p: unknown, pin: unknown, key?: string) => post('/v1/auth/session', { phone: p, pin }, key), post };
 }
 
 test('request a PIN returns 202, then a session token works on /v1/me', async () => {
@@ -63,16 +65,22 @@ test('request a PIN returns 202, then a session token works on /v1/me', async ()
 });
 
 test('tokens differ per sign-in and are random', async () => {
-  const { verify } = await start();
+  const { requestPin, verify } = await start();
+  await requestPin(phone);
   const a = await verify(phone, PIN);
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  await requestPin(phone);
   const b = await verify(phone, PIN);
   expect(a.body.token).not.toBe(b.body.token);
 });
 
 test('erases private media, invalidates every old session and allows a fresh account after PIN', async () => {
   const storage = new FakeStorageAdapter();
-  const { base, users, verify } = await start({ storage });
+  const { base, users, requestPin, verify } = await start({ storage });
+  await requestPin(phone);
   const first = (await verify(phone, PIN, 'first-pin')).body.token;
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  await requestPin(phone);
   const second = (await verify(phone, PIN, 'second-pin')).body.token;
   const me = (token: string) => fetch(`${base}/v1/me`, { headers: { Authorization: `Bearer ${token}` } });
   const { id } = await (await me(first)).json() as { id: string };
@@ -98,6 +106,8 @@ test('erases private media, invalidates every old session and allows a fresh acc
   expect((await me(first)).status).toBe(401);
   expect((await me(second)).status).toBe(401);
   expect((await verify(phone, PIN, 'first-pin')).status).toBe(401);
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  await requestPin(phone);
   const renewed = (await verify(phone, PIN, 'fresh-pin')).body.token;
   expect(await (await me(renewed)).json()).toMatchObject({ id: expect.not.stringMatching(id), first_name: null });
   expect((await me(first)).status).toBe(401);
@@ -106,7 +116,8 @@ test('erases private media, invalidates every old session and allows a fresh acc
 
 test('does not report success when storage cleanup fails and resumes with the same key', async () => {
   const storage = new FakeStorageAdapter();
-  const { base, verify } = await start({ storage });
+  const { base, requestPin, verify } = await start({ storage });
+  await requestPin(phone);
   const token = (await verify(phone, PIN)).body.token;
   const headers = { Authorization: `Bearer ${token}`, 'Idempotency-Key': 'erase', 'Content-Type': 'application/json' };
   const { id } = await (await fetch(`${base}/v1/me`, { headers })).json() as { id: string };
@@ -134,7 +145,8 @@ test('unavailable erasure verification leaves the account and bearer active', as
   const storage = Object.assign(new FakeStorageAdapter(), {
     checkErasureAvailable: vi.fn().mockRejectedValue(new Error('cannot list retained versions')),
   });
-  const { base, verify } = await start({ storage });
+  const { base, requestPin, verify } = await start({ storage });
+  await requestPin(phone);
   const token = (await verify(phone, PIN)).body.token;
   const headers = { Authorization: `Bearer ${token}`, 'Idempotency-Key': 'erase', 'Content-Type': 'application/json' };
   const result = await fetch(`${base}/v1/me/delete`, { method: 'POST', headers, body: '{"confirm":true}' });
@@ -226,7 +238,7 @@ test('409 idempotency_conflict when a key is reused for a different request', as
 });
 
 test('503 sign_in_unavailable without an adapter, and 405 for other methods', async () => {
-  const { base, requestPin, verify } = await start({ auth: undefined });
+  const { base, requestPin, verify } = await start({ phoneCodes: undefined });
   for (const res of [await requestPin(phone), await verify(phone, PIN)]) {
     expect(res.status).toBe(503);
     expect(res.body.error.code).toBe('sign_in_unavailable');
@@ -237,11 +249,16 @@ test('503 sign_in_unavailable without an adapter, and 405 for other methods', as
 });
 
 test('first verify creates the user once; a second sign-in reuses it', async () => {
-  const { users, verify } = await start();
+  const { users, requestPin, verify } = await start();
+  expect((await verify(phone, PIN)).status).toBe(401);
   expect(users.count()).toBe(0);
+  await requestPin(phone);
   expect((await verify(phone, PIN)).status).toBe(200);
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  await requestPin(phone);
   expect((await verify(phone, PIN)).status).toBe(200);
   expect(users.count()).toBe(1);
+  await requestPin('+27821230000');
   await verify('+27821230000', PIN);
   expect(users.count()).toBe(2);
 });
@@ -254,7 +271,7 @@ test('CORS: allows the configured web origin only', async () => {
   expect(pre.headers.get('access-control-allow-headers')).toContain('Idempotency-Key');
 });
 
-test('429 rate_limited after the cap, even for the right PIN, until a new PIN is requested', async () => {
+test('phone resend wait and wrong-code cap are shared across channels', async () => {
   const { requestPin, verify } = await start();
   await requestPin(phone);
   for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) expect((await verify(phone, '111111')).status).toBe(401);
@@ -266,7 +283,7 @@ test('429 rate_limited after the cap, even for the right PIN, until a new PIN is
   });
   expect(locked.headers.get('Retry-After')).toBe(String(PIN_RESEND_WAIT_SECONDS));
   // a new PIN still waits out the resend wait
-  expect((await requestPin(phone)).status).toBe(429);
+  expect((await requestPin(phone, undefined, 'whatsapp')).status).toBe(429);
   clock += PIN_RESEND_WAIT_SECONDS * 1000;
   const readyToResend = await verify(phone, PIN);
   expect(readyToResend.status).toBe(429);
@@ -275,12 +292,17 @@ test('429 rate_limited after the cap, even for the right PIN, until a new PIN is
     details: { reason: 'new_pin_required', retry_after_seconds: 1 },
   });
   expect(readyToResend.headers.get('Retry-After')).toBe('1');
+  expect((await requestPin(phone, undefined, 'whatsapp')).status).toBe(202);
+  expect((await verify(phone, PIN)).status).toBe(429);
+  clock += EMAIL_CODE_WINDOW_MS;
   expect((await requestPin(phone)).status).toBe(202);
   expect((await verify(phone, PIN)).status).toBe(200);
 });
 
 test('wrong PINs for one number do not lock another', async () => {
-  const { verify } = await start();
+  const { requestPin, verify } = await start();
+  await requestPin(phone);
+  await requestPin('+27821230000');
   for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) await verify(phone, '111111');
   expect((await verify('+27821230000', PIN)).status).toBe(200);
 });
@@ -306,7 +328,7 @@ async function startWithEmail(options?: Partial<ApiServerOptions>) {
 }
 
 test('email sign-up creates a verified account and both verified identities reach it', async () => {
-  const { send, verifyEmail, deliveredCode, me, post, verify, users } = await startWithEmail();
+  const { send, verifyEmail, deliveredCode, me, post, requestPin, verify, users } = await startWithEmail();
   const requested = await send(`  ${email.toUpperCase()}  `, 'send-email');
   expect(requested.status).toBe(202);
   expect(users.count()).toBe(0);
@@ -323,9 +345,10 @@ test('email sign-up creates a verified account and both verified identities reac
   expect(attached.status).toBe(200);
   expect(await me(token)).toMatchObject({ id: account.id, phone });
   expect((await post(verifyPhonePath, { phone, pin: PIN }, 'verify-phone', token)).body).toEqual(attached.body);
-  // Another instance has no local replay: the already-linked number still verifies.
-  expect((await post(verifyPhonePath, { phone, pin: PIN }, 'verify-phone-elsewhere', token)).body).toEqual(attached.body);
+  expect((await post(verifyPhonePath, { phone, pin: PIN }, 'verify-phone-elsewhere', token)).status).toBe(429);
 
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  expect((await requestPin(phone)).status).toBe(202);
   const signedInByPhone = await verify(phone, PIN, 'phone-session');
   expect(signedInByPhone.status).toBe(200);
   expect(await me(signedInByPhone.body.token)).toMatchObject({ id: account.id });
@@ -371,10 +394,12 @@ test('a lost email sign-in reply can be retried with its key on another instance
 });
 
 test('an account with a phone cannot send a linking PIN', async () => {
-  const auth = new FakeAuthAdapter({}, { pin: PIN });
-  const send = vi.spyOn(auth, 'requestPin');
-  const { post, verify } = await start({ auth });
+  const adapter = new FakePhoneMessageAdapter();
+  const send = vi.spyOn(adapter, 'send');
+  const { post, requestPin, verify } = await start({ phoneCodes: new PhoneCodes({ sms: adapter }, phoneSecret, PIN) });
+  await requestPin(phone);
   const { body: { token } } = await verify(phone, PIN, 'session');
+  send.mockClear();
   const result = await post(phonePath, { phone: '+27821230000' }, 'link', token);
   expect(result.status).toBe(409);
   expect(result.body.error.code).toBe('phone_exists');
@@ -382,26 +407,29 @@ test('an account with a phone cannot send a linking PIN', async () => {
 });
 
 test('phone linking throttles one account across different destination numbers', async () => {
-  const auth = new FakeAuthAdapter({}, { pin: PIN });
-  const sms = vi.spyOn(auth, 'requestPin');
-  const { post, send, verifyEmail, deliveredCode } = await startWithEmail({ auth });
+  const adapter = new FakePhoneMessageAdapter();
+  const sms = vi.spyOn(adapter, 'send');
+  const phoneCodes = new PhoneCodes({ sms: adapter, whatsapp: adapter }, phoneSecret, PIN);
+  const { post, send, verifyEmail, deliveredCode } = await startWithEmail({ phoneCodes });
   expect((await send(email, 'send-email')).status).toBe(202);
   const { body: { token } } = await verifyEmail(email, deliveredCode(), 'session');
   const otherPhone = '+27821230000';
   expect((await post(phonePath, { phone }, 'first', token)).status).toBe(202);
-  const limited = await post(phonePath, { phone: otherPhone }, 'second', token);
+  const limited = await post(phonePath, { phone: otherPhone, channel: 'whatsapp' }, 'second', token);
   expect(limited.status).toBe(429);
   expect(Number(limited.headers.get('retry-after'))).toBe(PIN_RESEND_WAIT_SECONDS);
   expect(sms).toHaveBeenCalledTimes(1);
 
   clock += PIN_RESEND_WAIT_SECONDS * 1000;
-  expect((await post(phonePath, { phone: otherPhone }, 'second', token)).status).toBe(202);
+  expect((await post(phonePath, { phone: otherPhone, channel: 'whatsapp' }, 'second', token)).status).toBe(202);
   expect(sms).toHaveBeenCalledTimes(2);
 });
 
 test('phone linking exposes a conflict only after a correct PIN', async () => {
-  const { post, send, verifyEmail, deliveredCode, verify, me } = await startWithEmail();
+  const { post, send, verifyEmail, deliveredCode, requestPin, verify, me } = await startWithEmail();
+  await requestPin(phone);
   expect((await verify(phone, PIN, 'existing-phone')).status).toBe(200);
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
   expect((await send(email, 'send-email')).status).toBe(202);
   const { body: { token } } = await verifyEmail(email, deliveredCode(), 'session');
 
@@ -483,41 +511,59 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-test('successful phone verification clears failures and preserves pending slots', async () => {
-  const checking = deferred<void>();
-  const checked = deferred<boolean>();
-  const auth = new FakeAuthAdapter({}, { pin: PIN });
-  vi.spyOn(auth, 'verifyPin').mockImplementationOnce(() => {
-    checking.resolve();
-    return checked.promise;
-  });
-  const { requestPin, verify } = await start({ auth });
-  expect((await requestPin(phone, 'send')).status).toBe(202);
-  const pending = verify(phone, '000000', 'pending');
-  try {
-    await checking.promise;
-    expect((await verify(phone, '000000', 'wrong-before')).status).toBe(401);
-    expect((await verify(phone, PIN, 'success')).status).toBe(200);
-    for (let index = 0; index < MAX_PIN_ATTEMPTS - 1; index += 1) {
-      expect((await verify(phone, '000000', `wrong-after-${index}`)).status).toBe(401);
-    }
-    expect((await verify(phone, PIN, 'locked')).status).toBe(429);
-  } finally {
-    checked.resolve(false);
-    await pending;
-  }
+test('invalid channel is rejected and an unconfigured channel leaves the wait free', async () => {
+  const phoneCodes = new PhoneCodes({ sms: new FakePhoneMessageAdapter() }, phoneSecret, PIN);
+  const { requestPin } = await start({ phoneCodes });
+  const invalid = await requestPin(phone, undefined, null);
+  expect(invalid.status).toBe(400);
+  expect(invalid.body.error).toMatchObject({ code: 'validation_failed', details: { field: 'channel' } });
+  const unavailable = await requestPin(phone, 'send-whatsapp', 'whatsapp');
+  expect(unavailable.status).toBe(503);
+  expect(unavailable.body.error.code).toBe('sign_in_unavailable');
+  expect((await requestPin(phone)).status).toBe(202);
 });
 
-test('provider errors during phone verification do not count as wrong PINs', async () => {
-  const auth = new FakeAuthAdapter({}, { pin: PIN });
-  const failing = vi.spyOn(auth, 'verifyPin').mockRejectedValue(new Error('provider timeout'));
-  const { requestPin, verify } = await start({ auth });
-  expect((await requestPin(phone, 'send')).status).toBe(202);
-  for (let index = 0; index < MAX_PIN_ATTEMPTS; index += 1) {
-    expect((await verify(phone, PIN, `outage-${index}`)).status).toBeGreaterThanOrEqual(500);
-  }
-  failing.mockRestore();
-  expect((await verify(phone, PIN, 'recovered')).status).toBe(200);
+test('linking validates the channel and an unconfigured channel leaves both send limits free', async () => {
+  const phoneCodes = new PhoneCodes({ sms: new FakePhoneMessageAdapter() }, phoneSecret, PIN);
+  const { post, verifyEmail, deliveredCode } = await startWithEmail({ phoneCodes });
+  expect((await post('/v1/auth/pin', { email, channel: false }, 'email-send')).status).toBe(202);
+  const { body: { token } } = await verifyEmail(email, deliveredCode(), 'email-session');
+  const invalid = await post(phonePath, { phone, channel: false }, 'link-invalid', token);
+  expect(invalid.status).toBe(400);
+  expect(invalid.body.error).toMatchObject({ code: 'validation_failed', details: { field: 'channel' } });
+  expect((await post(phonePath, { phone, channel: 'whatsapp' }, 'link-whatsapp', token)).status).toBe(503);
+  expect((await post(phonePath, { phone }, 'link-sms', token)).status).toBe(202);
+});
+
+test('an unused phone code expires ten minutes after its request', async () => {
+  const { requestPin, verify } = await start();
+  expect((await requestPin(phone)).status).toBe(202);
+  clock += EMAIL_CODE_WINDOW_MS;
+  expect((await verify(phone, PIN)).status).toBe(401);
+});
+
+test('failed phone delivery returns a safe error and retains the resend wait', async () => {
+  const failed = vi.fn().mockRejectedValue(new Error(phone));
+  const phoneCodes = new PhoneCodes({ sms: { send: failed }, whatsapp: new FakePhoneMessageAdapter() }, phoneSecret, PIN);
+  const { requestPin } = await start({ phoneCodes });
+  const unavailable = await requestPin(phone);
+  expect(unavailable.status).toBe(503);
+  expect(unavailable.body.error.code).toBe('sign_in_unavailable');
+  expect(unavailable.text).not.toContain(phone);
+  expect((await requestPin(phone, undefined, 'whatsapp')).status).toBe(429);
+});
+
+test('the delivered phone code works once and accepts a same-key retry on another instance', async () => {
+  const send = vi.fn<(_phone: string, _text: string) => Promise<void>>().mockResolvedValue(undefined);
+  const phoneCodes = new PhoneCodes({ whatsapp: { send } }, phoneSecret);
+  const shared = { phoneCodes, users: new InMemoryUserRepository([]), signInAttempts: memorySignInAttempts(), signInAttemptSecret: randomUUID() };
+  const first = await start(shared);
+  const second = await start(shared);
+  expect((await first.requestPin(phone, 'send', 'whatsapp')).status).toBe(202);
+  const code = send.mock.calls[0]![1].match(/\b\d{6}\b/)![0];
+  expect((await first.verify(phone, code, 'session')).status).toBe(200);
+  expect((await second.verify(phone, code, 'session')).status).toBe(200);
+  expect((await second.verify(phone, code, 'different-key')).status).toBe(429);
 });
 
 test.skipIf(!systemDatabaseUrl)('Postgres commits provider reservations across instances before calling the provider', async () => {
@@ -528,24 +574,18 @@ test.skipIf(!systemDatabaseUrl)('Postgres commits provider reservations across i
   const databaseB = createSystemDb(systemDatabaseUrl!);
   const sending = deferred<void>();
   const sent = deferred<void>();
-  const checking = deferred<void>();
-  const checked = deferred<boolean>();
-  const auth = new FakeAuthAdapter({}, { pin: PIN });
-  const requestPin = vi.spyOn(auth, 'requestPin').mockImplementationOnce(() => {
+  const adapter = new FakePhoneMessageAdapter();
+  const requestPin = vi.spyOn(adapter, 'send').mockImplementationOnce(() => {
     sending.resolve();
     return sent.promise;
   });
-  const verifyPin = vi.spyOn(auth, 'verifyPin').mockImplementationOnce(() => {
-    checking.resolve();
-    return checked.promise;
-  });
-  const shared = { auth, signInAttemptSecret: randomUUID(), now: Date.now };
+  const phoneCodes = new PhoneCodes({ sms: adapter }, phoneSecret, PIN);
+  const shared = { phoneCodes, signInAttemptSecret: randomUUID(), now: Date.now };
   const readTransactions = () => databaseB.transaction((tx) => tx.query(
     'select pid from pg_stat_activity where application_name = $1 and xact_start is not null',
     [applicationName],
   ));
   let send: ReturnType<Awaited<ReturnType<typeof start>>['requestPin']> | undefined;
-  let verify: ReturnType<Awaited<ReturnType<typeof start>>['verify']> | undefined;
   try {
     const first = await start({ ...shared, systemDb: databaseA });
     const second = await start({ ...shared, systemDb: databaseB });
@@ -557,25 +597,17 @@ test.skipIf(!systemDatabaseUrl)('Postgres commits provider reservations across i
     expect(Number(early.headers.get('Retry-After'))).toBeGreaterThan(0);
 
     sent.reject(new Error('Fixture transport failure'));
-    expect((await send).status).toBe(500);
+    expect((await send).status).toBe(503);
     expect((await second.requestPin(phone, 'retry')).status).toBe(429);
     expect(requestPin).toHaveBeenCalledTimes(1);
 
-    verify = first.verify(phone, '000000', 'pending');
-    await checking.promise;
-    expect((await readTransactions()).rowCount).toBe(0);
-    const attempts = await Promise.all(Array.from({ length: MAX_PIN_ATTEMPTS }, (_, index) =>
-      second.verify(phone, '000000', `wrong-${index}`)));
-    expect(attempts.filter(({ status }) => status === 401)).toHaveLength(MAX_PIN_ATTEMPTS - 1);
+    const attempts = await Promise.all(Array.from({ length: MAX_PIN_ATTEMPTS + 1 }, (_, index) =>
+      (index % 2 === 0 ? first : second).verify(phone, '000000', `wrong-${index}`)));
+    expect(attempts.filter(({ status }) => status === 401)).toHaveLength(MAX_PIN_ATTEMPTS);
     expect(attempts.filter(({ status }) => status === 429)).toHaveLength(1);
-    expect(verifyPin).toHaveBeenCalledTimes(MAX_PIN_ATTEMPTS);
-    checked.resolve(false);
-    expect((await verify).status).toBe(401);
-    expect((await first.verify(phone, PIN, 'locked')).status).toBe(429);
   } finally {
     sent.resolve();
-    checked.resolve(false);
-    await Promise.allSettled([send, verify]);
+    await send;
     await Promise.all([databaseA.end(), databaseB.end()]);
   }
 });

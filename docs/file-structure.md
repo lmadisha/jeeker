@@ -39,6 +39,7 @@ apps/mobile/
 ├── eas.json                     Android preview, store build and internal submission profiles
 ├── app.config.test.ts           Checks native splash assets and theme configuration
 ├── Bookings.test.tsx             Checks mobile checkout, browser return and historical roles
+├── PhoneChannels.test.tsx      Checks mobile phone channel selection and resend
 ├── PrerequisiteRecovery.test.tsx Checks category, certificate and ID recovery on mobile focus
 ├── PushDevices.test.tsx          Checks prompting, foreground refresh and sign-out removal
 ├── package.json
@@ -291,6 +292,8 @@ apps/api/
 │   ├── server.ts                Creates the HTTP server and serves the health probe
 │   ├── server.test.ts           Checks the health probe over HTTP
 │   ├── accounts/
+│   │   ├── phone-codes.ts       Issues and checks phone codes and renders delivery copy
+│   │   ├── verification-code.ts Shared code derivation and timing-safe checks
 │   │   └── photo.ts             Raw profile photo upload and caller-scoped replay handling
 │   ├── image-upload.ts          Shared raw photo and clip validation
 │   ├── image-upload.test.ts     Clip format detection
@@ -398,7 +401,11 @@ apps/api/
 │   │   ├── idempotency.ts
 │   │   └── errors.ts            The one error shape
 │   ├── adapters/                Outside services behind interfaces
-│   │   ├── auth/                Sign-in and one-time PINs
+│   │   ├── auth.ts              Bearer parsing and fixture-token interface
+│   │   ├── auth.fake.ts         Seeded fixture-token lookup
+│   │   ├── phone.ts             TextBee and WAHA delivery
+│   │   ├── phone.fake.ts        Development and test delivery
+│   │   ├── phone.test.ts        Provider requests, safe errors and WAHA URL rules
 │   │   ├── email.ts             Email adapter interface and provider selection
 │   │   ├── email.resend.ts      Resend transport for sign-in and account security
 │   │   ├── email.brevo.ts       Brevo transport for payments and updates

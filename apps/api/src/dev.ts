@@ -16,7 +16,9 @@ import { InMemoryIdDocumentRepository } from './id-documents/id-document.reposit
 import { PostgresCertificateRepository } from './certificates/certificate.repository.postgres';
 import { PostgresIdDocumentRepository } from './id-documents/id-document.repository.postgres';
 import { PostgresUserRepository } from './accounts/user.repository.postgres';
-import { FakeAuthAdapter } from './adapters/auth.fake';
+import { createPhoneCodes } from './accounts/phone-codes';
+import { createPhoneAdapters } from './adapters/phone';
+import { fakePhoneAdapters } from './adapters/phone.fake';
 import { FakeStorageAdapter } from './adapters/storage.fake';
 import { configuredStorage } from './adapters/storage.gcs';
 import { InMemoryChatRepository } from './chat/chat.repository.fake';
@@ -106,6 +108,7 @@ const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const emailProvider = process.env.EMAIL_PROVIDER || 'fake';
 const emailAdapter = createEmailAdapter({ ...process.env, EMAIL_PROVIDER: emailProvider }, () => new FakeEmailAdapter());
 const emailSecret = process.env.EMAIL_CODE_SECRET || (emailProvider === 'fake' ? randomBytes(32).toString('hex') : undefined);
+const phoneSecret = emailSecret ?? randomBytes(32).toString('hex');
 const emailCodes = createEmailCodes(emailAdapter, emailSecret, {
   fixedCode: emailProvider === 'fake' ? pin : undefined,
   publicUrl: process.env.APP_PUBLIC_URL || webOrigin,
@@ -144,7 +147,7 @@ const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUser
 const api = createApiHandler({
   emailCodes,
   emailOutbox,
-  signInAttemptSecret: emailSecret,
+  signInAttemptSecret: phoneSecret,
   requireDurableSignInAttempts: Boolean(db),
   systemDb,
   tasksSecret: process.env.TASKS_SECRET,
@@ -153,7 +156,7 @@ const api = createApiHandler({
     : new InMemoryReconciliationRepository(new InMemoryLedgerRepository()),
   payouts,
   refunds,
-  auth: new FakeAuthAdapter({}, { pin }),
+  phoneCodes: createPhoneCodes({ ...fakePhoneAdapters(), ...createPhoneAdapters(process.env) }, phoneSecret, pin),
   storage: configuredStorage() ?? new FakeStorageAdapter(),
   accountErasureEnabled: !!db,
   push,
