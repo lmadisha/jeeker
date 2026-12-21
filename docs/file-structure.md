@@ -296,6 +296,7 @@ apps/api/
 │   ├── image-upload.test.ts     Clip format detection
 │   ├── db.ts                    User and system database pools
 │   ├── mutate.ts                Shared write replay handling
+│   ├── mutate.test.ts           Checks replay expiry, eviction and in-flight reuse
 │   ├── bookings/
 │   │   ├── booking.repository.ts
 │   │   ├── booking.repository.postgres.ts

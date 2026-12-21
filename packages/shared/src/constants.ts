@@ -11,6 +11,9 @@ export const PIN_RESEND_WAIT_SECONDS = 30;
 /** Wrong PINs allowed before the pending PIN is dead and a new one must be requested. */
 export const MAX_PIN_ATTEMPTS = 5;
 
+export const REPLAY_TTL_MS = 24 * 60 * 60 * 1000;
+export const REPLAY_MAX_ENTRIES = 10_000;
+
 export const RECONCILIATION_MAX_DAYS = 7;
 
 /** International phone format: + then 8 to 15 digits, first digit not 0. */

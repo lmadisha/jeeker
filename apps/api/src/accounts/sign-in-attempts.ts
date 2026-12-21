@@ -13,11 +13,10 @@ export interface SignInAttempt {
 }
 
 type SaveAttempt = (value: SignInAttempt) => void;
-type RowWork<T> = (attempt: SignInAttempt | undefined, save: SaveAttempt) => Promise<T>;
 type AttemptWork<T> = (
   attempt: SignInAttempt | undefined,
   save: SaveAttempt,
-  useRelated: <R>(key: string, work: RowWork<R>) => Promise<R>,
+  useRelated: <R>(key: string, work: AttemptWork<R>) => Promise<R>,
 ) => Promise<T>;
 
 export interface SignInAttempts {

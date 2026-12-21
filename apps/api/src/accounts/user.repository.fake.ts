@@ -25,17 +25,12 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   async saveEmail(id: string, email: string, send: () => Promise<void>) {
+    if (!this.users.some((account) => account.id === id)) return false;
+    await send();
     const user = this.users.find((account) => account.id === id);
     if (!user) return false;
-    const previous = { email: user.email, emailVerified: user.emailVerified, pendingEmail: user.pendingEmail };
     if (user.emailVerified) user.pendingEmail = user.email === email ? null : email;
     else user.email = email;
-    try {
-      await send();
-    } catch (error) {
-      Object.assign(user, previous);
-      throw error;
-    }
     return true;
   }
 

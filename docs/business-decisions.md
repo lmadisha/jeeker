@@ -8,6 +8,14 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-21 — Sign-in reliability (#314)
+
+Sign-in now commits resend and verification reservations before contacting
+SMS or email providers. A slow provider leaves connections available for other
+requests. A failed send still uses the resend interval to limit repeated
+delivery attempts. Shared response replays use bounded memory, so an older
+retry can reach the endpoint again. See the [API retry contract](api.md#conventions).
+
 ## 2026-12-18 — Email sign-in (#307)
 
 People can create an account with an email code and wait until they apply,

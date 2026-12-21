@@ -287,12 +287,17 @@ test('a persisted session verifies a delivered code on another instance without 
   expect(result.body).toMatchObject({ email_verified: true });
 });
 
-test('a failed delivery leaves the address unchanged and lets the same write retry', async () => {
-  const { call, save, send } = await setup();
+test('a failed delivery leaves the address unchanged and keeps the resend wait', async () => {
+  const { call, resendReady, save, send } = await setup();
   send.mockRejectedValueOnce(new Error('fixture transport failure'));
   const failed = await save(address);
   expect(failed.status).toBe(503);
   expect(failed.body.error.code).toBe('email_unavailable');
   expect((await call('/v1/me', 'owner')).body).toMatchObject({ email: null });
+  const early = await save(address);
+  expect(early.status).toBe(429);
+  expect(early.headers.get('Retry-After')).toBe(String(PIN_RESEND_WAIT_SECONDS));
+  expect(send).toHaveBeenCalledTimes(1);
+  resendReady();
   expect((await save(address)).status).toBe(200);
 });

@@ -35,6 +35,12 @@ Product API requests carry the session token returned by sign-in, and requests t
 
 The app decides what to do from `code` and shows the matching text from `packages/i18n`, keyed by `code`. `message` is an English fallback for developers and logs; the API does not import the language files (`docs/repo-map.md`).
 
+Shared in-process response replays expire 24 hours after completion and can
+be evicted sooner when a store reaches 10,000 entries. The oldest completed
+entries are evicted first. In-flight requests keep their replay entries until
+they finish. After eviction, a retry runs through the endpoint's normal
+checks, including any durable idempotency or state checks.
+
 ## Sign-in
 
 Visitors sign in with a phone number or email address (FR-01, S-02, S-03).
@@ -48,7 +54,7 @@ the sign-in adapter and the email path uses `EmailCodes`.
 
 - **Validation.** The phone must be E.164 (`+`, then 8 to 15 digits), email must be one bare ASCII mailbox and the PIN must be a six-digit string. Invalid requests return `422 validation_failed`.
 - **Retries.** Both accept `Idempotency-Key`. The same key and body replays the first successful response with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`.
-- **Resend wait.** Another PIN request for the same identifier inside `PIN_RESEND_WAIT_SECONDS` returns `429 rate_limited`, with `details.retry_after_seconds` and a `Retry-After` header.
+- **Resend wait.** Another PIN request for the same identifier inside `PIN_RESEND_WAIT_SECONDS` returns `429 rate_limited`, with `details.retry_after_seconds` and a `Retry-After` header. The wait starts before delivery and applies even if delivery fails, including when linking a phone or saving an account email.
 - **Wrong PIN.** A wrong PIN returns `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` wrong attempts, verification returns `429 rate_limited` with `details.reason` set to `new_pin_required`. The wait and attempt cap are shared by API instances through `sign_in_attempts`. Attempt keys are HMACs. Error responses and logs omit identifiers, codes and session tokens.
 - **Email code lifetime.** A code is valid for 10 minutes from sending. A new code replaces the old one. Each code can be accepted once. A retry with the same `Idempotency-Key` and code succeeds on any API instance until the code would have expired, so a lost reply can be recovered. A second verification of a consumed challenge with a different retry key returns `429 rate_limited`. Resends keep the wrong-code count for the send’s 10-minute window.
 - **Unavailable delivery.** Both paths return `503 sign_in_unavailable` when their delivery channel is unavailable. Production SMS needs a provider.

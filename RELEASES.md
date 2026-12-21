@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- If a sign-in code fails to send, wait 30 seconds before requesting another (#314).
+
 - Clients can hire an applicant with a verified email even if that applicant has since switched to client-only (#315).
 
 - Continue with email or phone. If you sign up by email, Jeeker asks for a mobile number before you apply, hire or pay. Your current email stays active while you confirm a change. Email codes expire 10 minutes after sending. Requesting a new code replaces the old one (#307).
@@ -123,6 +125,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #314 caps each shared in-process replay store at 10,000 entries subject to retaining in-flight work, expires completed replays after 24 hours, and releases database transactions before contacting sign-in providers.
 
 - #315: `20261219175032_allow_email_check_after_role_switch.sql` drops the worker-role condition from `user_email_verified`.
 
