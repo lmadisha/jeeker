@@ -508,6 +508,18 @@ test('successful phone verification clears failures and preserves pending slots'
   }
 });
 
+test('provider errors during phone verification do not count as wrong PINs', async () => {
+  const auth = new FakeAuthAdapter({}, { pin: PIN });
+  const failing = vi.spyOn(auth, 'verifyPin').mockRejectedValue(new Error('provider timeout'));
+  const { requestPin, verify } = await start({ auth });
+  expect((await requestPin(phone, 'send')).status).toBe(202);
+  for (let index = 0; index < MAX_PIN_ATTEMPTS; index += 1) {
+    expect((await verify(phone, PIN, `outage-${index}`)).status).toBeGreaterThanOrEqual(500);
+  }
+  failing.mockRestore();
+  expect((await verify(phone, PIN, 'recovered')).status).toBe(200);
+});
+
 test.skipIf(!systemDatabaseUrl)('Postgres commits provider reservations across instances before calling the provider', async () => {
   const applicationName = `sign_in_test_${randomUUID()}`;
   const url = new URL(systemDatabaseUrl!);

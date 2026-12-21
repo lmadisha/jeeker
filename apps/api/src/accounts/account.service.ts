@@ -129,7 +129,8 @@ export class AccountService {
     if ('retryAfterSeconds' in reservation) return reservation;
 
     // A success clears settled failures. Other calls still at the provider keep their slots.
-    let valid = false;
+    // A provider error releases the slot without counting a wrong PIN.
+    let valid: boolean | undefined;
     try {
       valid = await this.auth!.verifyPin(phone, pin);
     } finally {
@@ -139,7 +140,7 @@ export class AccountService {
           useRelated(reservation.pendingKey, async (pending, savePending) => {
             if (!pending || pending.expiresAt !== reservation.expiresAt) return;
             savePending({ ...pending, wrongCount: pending.wrongCount - 1 });
-            saveWrong({ ...pending, wrongCount: valid ? 0 : (wrong?.wrongCount ?? 0) + 1 });
+            if (valid !== undefined) saveWrong({ ...pending, wrongCount: valid ? 0 : (wrong?.wrongCount ?? 0) + 1 });
           }));
       }
     }
