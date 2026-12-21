@@ -476,6 +476,110 @@ test('an email sign-in code expires exactly ten minutes after sending', async ()
 
 const systemDatabaseUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
+
+test('successful phone verification clears failures and preserves pending slots', async () => {
+  const checking = deferred<void>();
+  const checked = deferred<boolean>();
+  const auth = new FakeAuthAdapter({}, { pin: PIN });
+  vi.spyOn(auth, 'verifyPin').mockImplementationOnce(() => {
+    checking.resolve();
+    return checked.promise;
+  });
+  const { requestPin, verify } = await start({ auth });
+  expect((await requestPin(phone, 'send')).status).toBe(202);
+  const pending = verify(phone, '000000', 'pending');
+  try {
+    await checking.promise;
+    expect((await verify(phone, '000000', 'wrong-before')).status).toBe(401);
+    expect((await verify(phone, PIN, 'success')).status).toBe(200);
+    for (let index = 0; index < MAX_PIN_ATTEMPTS - 1; index += 1) {
+      expect((await verify(phone, '000000', `wrong-after-${index}`)).status).toBe(401);
+    }
+    expect((await verify(phone, PIN, 'locked')).status).toBe(429);
+  } finally {
+    checked.resolve(false);
+    await pending;
+  }
+});
+
+test('provider errors during phone verification do not count as wrong PINs', async () => {
+  const auth = new FakeAuthAdapter({}, { pin: PIN });
+  const failing = vi.spyOn(auth, 'verifyPin').mockRejectedValue(new Error('provider timeout'));
+  const { requestPin, verify } = await start({ auth });
+  expect((await requestPin(phone, 'send')).status).toBe(202);
+  for (let index = 0; index < MAX_PIN_ATTEMPTS; index += 1) {
+    expect((await verify(phone, PIN, `outage-${index}`)).status).toBeGreaterThanOrEqual(500);
+  }
+  failing.mockRestore();
+  expect((await verify(phone, PIN, 'recovered')).status).toBe(200);
+});
+
+test.skipIf(!systemDatabaseUrl)('Postgres commits provider reservations across instances before calling the provider', async () => {
+  const applicationName = `sign_in_test_${randomUUID()}`;
+  const url = new URL(systemDatabaseUrl!);
+  url.searchParams.set('application_name', applicationName);
+  const databaseA = createSystemDb(url.toString());
+  const databaseB = createSystemDb(systemDatabaseUrl!);
+  const sending = deferred<void>();
+  const sent = deferred<void>();
+  const checking = deferred<void>();
+  const checked = deferred<boolean>();
+  const auth = new FakeAuthAdapter({}, { pin: PIN });
+  const requestPin = vi.spyOn(auth, 'requestPin').mockImplementationOnce(() => {
+    sending.resolve();
+    return sent.promise;
+  });
+  const verifyPin = vi.spyOn(auth, 'verifyPin').mockImplementationOnce(() => {
+    checking.resolve();
+    return checked.promise;
+  });
+  const shared = { auth, signInAttemptSecret: randomUUID(), now: Date.now };
+  const readTransactions = () => databaseB.transaction((tx) => tx.query(
+    'select pid from pg_stat_activity where application_name = $1 and xact_start is not null',
+    [applicationName],
+  ));
+  let send: ReturnType<Awaited<ReturnType<typeof start>>['requestPin']> | undefined;
+  let verify: ReturnType<Awaited<ReturnType<typeof start>>['verify']> | undefined;
+  try {
+    const first = await start({ ...shared, systemDb: databaseA });
+    const second = await start({ ...shared, systemDb: databaseB });
+    send = first.requestPin(phone, 'send');
+    await sending.promise;
+    expect((await readTransactions()).rowCount).toBe(0);
+    const early = await second.requestPin(phone, 'early');
+    expect(early.status).toBe(429);
+    expect(Number(early.headers.get('Retry-After'))).toBeGreaterThan(0);
+
+    sent.reject(new Error('Fixture transport failure'));
+    expect((await send).status).toBe(500);
+    expect((await second.requestPin(phone, 'retry')).status).toBe(429);
+    expect(requestPin).toHaveBeenCalledTimes(1);
+
+    verify = first.verify(phone, '000000', 'pending');
+    await checking.promise;
+    expect((await readTransactions()).rowCount).toBe(0);
+    const attempts = await Promise.all(Array.from({ length: MAX_PIN_ATTEMPTS }, (_, index) =>
+      second.verify(phone, '000000', `wrong-${index}`)));
+    expect(attempts.filter(({ status }) => status === 401)).toHaveLength(MAX_PIN_ATTEMPTS - 1);
+    expect(attempts.filter(({ status }) => status === 429)).toHaveLength(1);
+    expect(verifyPin).toHaveBeenCalledTimes(MAX_PIN_ATTEMPTS);
+    checked.resolve(false);
+    expect((await verify).status).toBe(401);
+    expect((await first.verify(phone, PIN, 'locked')).status).toBe(429);
+  } finally {
+    sent.resolve();
+    checked.resolve(false);
+    await Promise.allSettled([send, verify]);
+    await Promise.all([databaseA.end(), databaseB.end()]);
+  }
+});
+
 test.skipIf(!systemDatabaseUrl)('Postgres shares code consumption and resend limits across API instances', async () => {
   const databaseA = createSystemDb(systemDatabaseUrl!);
   const databaseB = createSystemDb(systemDatabaseUrl!);
@@ -514,6 +618,10 @@ test.skipIf(!systemDatabaseUrl)('Postgres shares code consumption and resend lim
       second.post('/v1/auth/session', { email: usable, pin }, 'second-session'),
     ]);
     expect(sessions.map(({ status }) => status).sort()).toEqual([200, 429]);
+    const winner = sessions[0]?.status === 200 ? 0 : 1;
+    const replay = await [second, first][winner]!.post('/v1/auth/session', { email: usable, pin },
+      ['first-session', 'second-session'][winner]);
+    expect(replay.status).toBe(200);
     expect((await second.post('/v1/auth/pin', { email: usable }, 'early-resend')).status).toBe(429);
 
     instant += PIN_RESEND_WAIT_SECONDS * 1000;

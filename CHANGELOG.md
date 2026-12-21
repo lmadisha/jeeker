@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #314 bounds shared response replays in `mutate.ts` and commits sign-in reservations in `account.service.ts` before SMS or email delivery and phone verification. Failed sends keep the resend wait. Account email writes in `user.repository.postgres.ts` run after delivery.
+
 - #315 fixes hire refusing an applicant's verified email after they switch to client-only. `20261219175032_allow_email_check_after_role_switch.sql` drops the worker-role condition from `user_email_verified`, matching `user_has_phone`; `users_email_access.test.sql` covers the role switch.
 
 - #307 adds email sign-in and verified mobile linking in `apps/api/src/accounts/`, the mobile and web sign-in routes and `AdminApp.tsx`. `20261218114103_allow_email_sign_in.sql` stores pending email changes and shares code attempt limits across API instances. Apply, hire and checkout require a verified mobile number.

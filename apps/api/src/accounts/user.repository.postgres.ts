@@ -87,7 +87,9 @@ export class PostgresUserRepository implements UserRepository {
     }).catch(erased({ email: null, emailVerified: false, pendingEmail: null }));
   }
 
-  saveEmail(id: string, email: string, send: () => Promise<void>) {
+  async saveEmail(id: string, email: string, send: () => Promise<void>) {
+    if (!await this.findById(id)) return false;
+    await send();
     return this.db.asUser(id, async (tx) => {
       const { rowCount } = await tx.query(`update public.users set
         email = case when (select email_verified from public.current_user_email()) then
@@ -95,9 +97,7 @@ export class PostgresUserRepository implements UserRepository {
         pending_email = case when (select email_verified from public.current_user_email())
           and $2 is distinct from (select email from public.current_user_email()) then $2 end
         where id = $1`, [id, email]);
-      if (!rowCount) return false;
-      await send();
-      return true;
+      return Boolean(rowCount);
     }).catch(erased(false));
   }
 

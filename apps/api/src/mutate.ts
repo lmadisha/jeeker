@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+import { REPLAY_MAX_ENTRIES, REPLAY_TTL_MS } from '@jeeker/shared';
+
 import { readJson, sendError } from './http';
 
 type Work<Result> = { run: () => Promise<Result> } | { field: string };
@@ -13,9 +15,27 @@ export function mutationKey(request: IncomingMessage) {
   return typeof key === 'string' && key.trim() && key.length <= 255 ? key : undefined;
 }
 
-export function createMutationReplay<Result>(isReplayable: (result: Result) => boolean) {
-  // In-flight and completed responses share the same per-user, per-process replay store.
-  const replays = new Map<string, { fingerprint: string; operation: string; pending: Promise<Result> }>();
+export function createMutationReplay<Result>(
+  isReplayable: (result: Result) => boolean,
+  { now = Date.now }: { now?: () => number } = {},
+) {
+  type Entry = { fingerprint: string; operation: string; pending: Promise<Result> };
+  const inFlight = new Map<string, Entry>();
+  const completed = new Map<string, Entry & { expiresAt: number }>();
+
+  function lookup(id: string) {
+    const entry = completed.get(id);
+    if (!entry) return inFlight.get(id);
+    if (entry.expiresAt > now()) return entry;
+    completed.delete(id);
+  }
+
+  function prune(instant: number) {
+    for (const [id, entry] of completed) {
+      if (entry.expiresAt > instant && completed.size + inFlight.size <= REPLAY_MAX_ENTRIES) break;
+      completed.delete(id);
+    }
+  }
 
   async function mutate(
     request: IncomingMessage,
@@ -33,7 +53,7 @@ export function createMutationReplay<Result>(isReplayable: (result: Result) => b
     const fingerprint = createHash('sha256')
       .update(JSON.stringify([operation, body ?? null]))
       .digest('hex');
-    const earlier = replayId ? replays.get(replayId) : undefined;
+    const earlier = replayId ? lookup(replayId) : undefined;
     if (earlier && earlier.fingerprint !== fingerprint) {
       return sendError(
         response,
@@ -48,29 +68,36 @@ export function createMutationReplay<Result>(isReplayable: (result: Result) => b
       const work = prepare(body);
       if ('field' in work) return invalid(response, work.field);
       pending = work.run();
-      if (replayId) replays.set(replayId, { fingerprint, operation, pending });
+      if (replayId) {
+        inFlight.set(replayId, { fingerprint, operation, pending });
+        prune(now());
+      }
     }
 
-    // Several callers may be awaiting the same promise. Only evict that promise.
-    const forget = () => {
-      if (replayId && replays.get(replayId)?.pending === pending) replays.delete(replayId);
-    };
     let result: Result;
     try {
       result = await pending;
     } catch (error) {
-      forget();
+      if (replayId && !earlier) inFlight.delete(replayId);
       throw error;
     }
-    if (!isReplayable(result)) forget();
-    else if (earlier) response.setHeader('Idempotency-Replayed', 'true');
+    const replayable = isReplayable(result);
+    if (replayId && !earlier) {
+      inFlight.delete(replayId);
+      if (replayable) {
+        const instant = now();
+        completed.set(replayId, { fingerprint, operation, pending, expiresAt: instant + REPLAY_TTL_MS });
+        prune(instant);
+      }
+    }
+    if (replayable && earlier) response.setHeader('Idempotency-Replayed', 'true');
     return send(result, earlier !== undefined);
   }
 
   return Object.assign(mutate, {
     has(request: IncomingMessage, userId: string, operation: string) {
       const key = mutationKey(request);
-      return key !== undefined && replays.get(`${userId}:${key}`)?.operation === operation;
+      return key !== undefined && lookup(`${userId}:${key}`)?.operation === operation;
     },
   });
 }

@@ -14,6 +14,10 @@ vi.mock('@jeeker/api-client', async (load) => ({
 }));
 vi.mock('./session', () => ({ useSession: () => ({ token: 'session' }) }));
 
+// The pending job's link depends on its start time, so pin the clock before it.
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-12-15T00:00:00Z'));
+
 const pending = {
   id: 'pending', status: 'pending' as const, created_at: '2026-12-12T09:00:00Z', note: 'I can help',
   job: { id: 'job-id', title: 'Set up chairs', starts_at: '2026-12-20T10:00:00Z', area: 'Cape Town' },

@@ -51,6 +51,7 @@ packages/shared, design-tokens, i18n ──► nothing in this repo
 - `packages/payments` is server-only. The fake provider is available to tests via `@jeeker/payments/testing`.
 - Only `apps/api` connects to the database, file storage and outside services, and only it holds secrets.
 - Outside services sit behind adapters in `apps/api/src/adapters/`, so a provider can be swapped without touching the business rules.
+- Shared write response replays live in `apps/api/src/mutate.ts`. `mutate.test.ts` covers expiry, eviction and in-flight retries.
 - Profile photo uploads go through `apps/api/src/accounts/photo.ts`. `storage.ts` defines object creation and signed reads, `storage.gcs.ts` wires the private bucket when configured, and `storage.fake.ts` stands in for local development and tests. Both basic-details screens use the typed upload in `packages/api-client`.
 - Push delivery uses `apps/api/src/adapters/push.ts` with Expo and fake adapters. Device routes, storage and `notifyUser` live in `apps/api/src/devices/`. The API bundles the push copy from `packages/i18n/src/en.json`. Mobile registers from `apps/mobile/src/pushDevices.ts` and uses the typed client in `apps/mobile/app/account.tsx`. See the [Android verification steps](../apps/mobile/README.md#verify-push-on-android-fr-22).
 - Android build and submission profiles live in `apps/mobile/eas.json`. [Android release build runbook](environments.md#android-release-build)
