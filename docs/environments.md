@@ -37,12 +37,16 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | API | `PRIVACY_URL` | Optional privacy link in Settings |
 | API | `CANCELLATION_POLICY_URL` | Optional cancellation policy link in Settings |
 | Local API (`dev.ts`) | `AI_PROVIDER` | `fake` gives canned job reasons. Unset (and in every deployment, as no AI provider is chosen yet), job reasons come from the rules |
-| API | `EMAIL_PROVIDER` | Set to `routed` for Resend and Brevo, or `smtp` for SMTP. Local dev defaults to `fake` and uses `DEV_SIGN_IN_PIN` for the fake code |
+| API | `EMAIL_PROVIDER` | Set to `routed` for Resend and Brevo, or `smtp` for one SMTP relay. Routed mode needs every `RESEND_*` and `BREVO_*` variable below; if one is missing or invalid, email is unavailable. Local dev defaults to `fake` and uses `DEV_SIGN_IN_PIN` for the fake code |
 | API secret | `RESEND_API_KEY` | Resend API key required in routed mode |
-| API | `RESEND_FROM` | Routed sign-in and account security sender, e.g. `Jeeker <security@auth.jeeker.co.za>` |
-| API secret | `BREVO_API_KEY` | Brevo API key required in routed mode |
-| API | `BREVO_PAYMENTS_FROM` | Routed payment, payout and refund sender, e.g. `Jeeker <payments@notify.jeeker.co.za>` |
-| API | `BREVO_UPDATES_FROM` | Routed sender for other emails and sends without a kind, e.g. `Jeeker <updates@notify.jeeker.co.za>` |
+| API | `RESEND_FROM_NAME`, `RESEND_FROM_EMAIL` | Routed sign-in and account security sender, e.g. `Jeeker` and `security@auth.jeeker.co.za` |
+| API | `RESEND_REPLY_TO` | Reply-To on email sent through Resend, e.g. `support@jeeker.co.za` |
+| API | `BREVO_SMTP_HOST`, `BREVO_SMTP_PORT` | Brevo SMTP relay: `smtp-relay.brevo.com` and `587`. Port 465 uses implicit TLS. Any other port uses STARTTLS, which is required except on a local host |
+| API secret | `BREVO_SMTP_USER`, `BREVO_SMTP_PASS` | Brevo SMTP login and SMTP key |
+| API | `BREVO_PAYMENT_NAME`, `BREVO_PAYMENT_EMAIL` | Routed payment, payout and refund sender, e.g. `Jeeker Payments` and `payments@notify.jeeker.co.za` |
+| API | `BREVO_FROM_NAME`, `BREVO_FROM_EMAIL` | Routed sender for other emails and sends without a kind, e.g. `Jeeker Notifications` and `updates@notify.jeeker.co.za` |
+| API | `BREVO_REPLY_TO` | Reply-To on email sent through Brevo, e.g. `support@jeeker.co.za` |
+| Reference only | `EMAIL_SUPPORT`, `EMAIL_INFO`, `EMAIL_ACCOUNTS`, `EMAIL_PRIVACY` | Zoho business inboxes. Nothing reads these as of 2026-12-22 |
 | API secret | `TEXTBEE_API_KEY` | Required for SMS through TextBee |
 | API | `TEXTBEE_DEVICE_ID` | Registered Android device that sends the SMS. Jeeker sends the ID in the JSON body of TextBee's `/api/v1/gateway/send-sms` endpoint |
 | API | `WAHA_URL` | WAHA base URL for WhatsApp. Use HTTPS. HTTP is allowed for `localhost` and `127.0.0.1` |

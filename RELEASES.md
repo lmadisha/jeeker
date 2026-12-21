@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- Replies to Jeeker emails now go to support@jeeker.co.za (#320).
+
 - Choose SMS or WhatsApp to receive a code when signing in by phone or adding a mobile number (#317).
 
 - If a sign-in code fails to send, wait 30 seconds before requesting another (#314).
@@ -127,6 +129,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #320 sends Brevo email over SMTP, adds Reply-To to routed email and renames the routed email variables. Set the `RESEND_*` and `BREVO_*` names in `docs/environments.md` before using `EMAIL_PROVIDER=routed`.
 
 - #317 routes email through Resend and Brevo and delivers Jeeker-issued phone codes through TextBee and WAHA. Phone codes use the shared challenge flow and both channels share resend and wrong-code limits.
 

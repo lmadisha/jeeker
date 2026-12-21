@@ -408,9 +408,8 @@ apps/api/
 │   │   ├── phone.test.ts        Provider requests, safe errors and WAHA URL rules
 │   │   ├── email.ts             Email adapter interface and provider selection
 │   │   ├── email.resend.ts      Resend transport for sign-in and account security
-│   │   ├── email.brevo.ts       Brevo transport for payments and updates
-│   │   ├── email.http.ts        Shared HTTP timeout and safe provider errors
-│   │   ├── email.smtp.ts        Nodemailer transport and configuration
+│   │   ├── email.http.ts        Shared HTTP timeout and safe errors for Resend, TextBee and WAHA
+│   │   ├── email.smtp.ts        Nodemailer transport for Brevo and SMTP mode
 │   │   ├── email.fake.ts        In-memory email delivery for dev and tests
 │   │   ├── storage.ts           Object creation and signed reads
 │   │   ├── storage.gcs.ts       Private Google Cloud Storage adapter
