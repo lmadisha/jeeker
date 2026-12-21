@@ -567,6 +567,7 @@ scripts/
 - `apps/api/src/accounts/sign-in-attempts.ts` stores resend and verification state. `apps/api/src/accounts/phone-gate.ts` checks the actor and worker before marketplace actions.
 - `20261218114103_allow_email_sign_in.sql` and `sign_in_attempts_access.test.sql` cover the database changes.
 - `docs/evidence/307/` holds the redacted walk-through. `2026-12-18-1100-feat-email-sign-in-plan.md` records the approved scope.
+- `docs/evidence/317/` holds the SMS and WhatsApp sign-in walk-through, in dark and light, with test numbers and the fixed development PIN.
 
 ### Event email (#310)
 
