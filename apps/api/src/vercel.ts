@@ -64,6 +64,8 @@ export default createApiHandler({
   }),
   signInAttemptSecret: process.env.EMAIL_CODE_SECRET,
   requireDurableSignInAttempts: true,
+  // Vercel overwrites x-real-ip, so a caller cannot fake it.
+  clientIpHeader: 'x-real-ip',
   systemDb,
   emailOutbox,
   kickEmailOutbox,

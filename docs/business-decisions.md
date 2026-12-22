@@ -8,6 +8,35 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-22 — Limits on one-time code requests (#323)
+
+Had: each number had a resend wait, but nothing limited one visitor across many
+numbers, so someone could run up the SMS bill.
+
+Have: one internet connection can ask for 10 codes an hour across SMS, WhatsApp
+and email. Jeeker sends at most 200 SMS codes an hour in total; WhatsApp and
+email keep working when that is reached. SMS stays open to every country.
+
+Why: the owner chose these three. The limits cap the bill without shutting out
+people with foreign numbers.
+
+Cost and risk, as of 2026-12-22:
+- No new service or table. The counts use the sign-in attempt store.
+- People on one mobile network can share an address, so 10 an hour can block
+  real people.
+- 200 an hour is still up to 4,800 SMS a day if someone fills it every hour. A
+  spending alert in Twilio would show that early.
+- An attacker using several addresses can use up the 200 and pause SMS for
+  everyone until the hour ends.
+- The hours are fixed, so up to twice a limit can pass around the turn of an
+  hour.
+
+Open, with lmadisha: watch how often real people are refused and change the two
+numbers if needed. In force: 10 and 200. A container behind a proxy needs
+`CLIENT_IP_HEADER` set.
+
+---
+
 ## 2026-12-22 — Twilio as the SMS fallback (#322)
 
 Had: SMS codes went through TextBee only, from one Android phone and SIM. If
@@ -28,7 +57,8 @@ Cost and risk, as of 2026-12-22:
   its phone is working and up to 6 when it is not, plus the Twilio request.
 - `POST /v1/auth/pin` needs no sign-in and accepts any international number, so
   someone could run up the Twilio bill. Each number has a resend wait, but
-  nothing limits one visitor across many numbers. #323 tracks the limit.
+  nothing limits one visitor across many numbers. #323 tracks the limit (added on
+  2026-12-22, see the entry above).
 
 Tested on 2026-12-22: with TextBee simulated as failed, Twilio delivered a live
 code to a South African number in about 6 seconds.

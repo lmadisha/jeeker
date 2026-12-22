@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- To stop abuse, one internet connection can now ask for 10 sign-in or confirmation codes an hour, and SMS codes pause for a while if unusually many are requested. WhatsApp and email keep working (#323).
+
 - If an SMS code cannot be confirmed as sent, Jeeker sends it through a second SMS service, so you may occasionally get the same code twice (#322).
 
 - Replies to Jeeker emails now go to support@jeeker.co.za (#320).
@@ -131,6 +133,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #323 limits code requests per visitor address (10 an hour) and SMS in total (200 an hour) using `sign_in_attempts` rows. `429 rate_limited` adds `details.reason` `too_many_codes` or `sms_paused`. Config: `CLIENT_IP_HEADER` for the container behind a proxy. No migration.
 
 - #322 adds a Twilio fallback for TextBee SMS in `adapters/phone.ts`. Config: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. No migration.
 

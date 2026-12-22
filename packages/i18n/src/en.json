@@ -1120,6 +1120,8 @@
     "phone_exists": "Your account already has a mobile number.",
     "phone_taken": "That mobile number is already in use.",
     "rate_limited": "Wait a moment before trying again.",
+    "too_many_codes": "Too many codes were requested from your internet connection. Try again in an hour.",
+    "sms_paused": "SMS codes are paused for now. Choose another way to get your code, or try again later.",
     "invalid_pin": "That PIN is not right. Check it and try again.",
     "pin_resend_too_soon": "Please wait a moment before asking for another PIN.",
     "sign_in_unavailable": "Sign-in is not available right now. Try again later.",

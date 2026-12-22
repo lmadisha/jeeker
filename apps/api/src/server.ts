@@ -167,6 +167,10 @@ export interface ApiServerOptions {
   signInAttemptSecret?: string;
   signInAttempts?: SignInAttempts;
   requireDurableSignInAttempts?: boolean;
+  /** Header the proxy in front sets to the visitor's address, for the code limits. */
+  clientIpHeader?: string;
+  /** Overrides the code limits in packages/shared, for tests. */
+  codeLimits?: { perVisitor?: number; smsTotal?: number };
   payouts?: PayoutDispatcher;
   refunds?: RefundDispatcher;
   /** Applies a cancellation. Defaults to the Postgres repository when systemDb is set. */
@@ -242,6 +246,8 @@ export function createApiHandler({
   signInAttemptSecret,
   signInAttempts,
   requireDurableSignInAttempts,
+  clientIpHeader,
+  codeLimits,
   emailOutbox,
   kickEmailOutbox = emailOutbox?.kick,
   storage,
@@ -295,11 +301,11 @@ export function createApiHandler({
   );
   const attemptStore = signInAttempts ?? (systemDb && signInAttemptSecret && Buffer.byteLength(signInAttemptSecret) >= 32
     ? postgresSignInAttempts(systemDb) : requireDurableSignInAttempts ? null : undefined);
-  const service = new AccountService(users, auth, now, emailCodes, attemptStore, signInAttemptSecret, phoneCodes);
+  const service = new AccountService(users, auth, now, emailCodes, attemptStore, signInAttemptSecret, phoneCodes, codeLimits);
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
-  const authRoutes = createAuthRoutes({ service });
-  const phoneRoutes = createPhoneRoutes({ service, policyUrls, storage });
-  const emailRoutes = createEmailRoutes({ service, policyUrls, storage });
+  const authRoutes = createAuthRoutes({ service, clientIpHeader });
+  const phoneRoutes = createPhoneRoutes({ service, clientIpHeader, policyUrls, storage });
+  const emailRoutes = createEmailRoutes({ service, clientIpHeader, policyUrls, storage });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const payoutAccountRoute = createPayoutAccountRoute(service, payoutAccounts, paymentProvider);
   const uploadPhoto = createPhotoRoute({ service, storage });

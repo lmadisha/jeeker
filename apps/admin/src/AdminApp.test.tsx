@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { errorText } from '@jeeker/i18n';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -105,4 +106,16 @@ test('clears an expired tab session and returns to sign-in', async () => {
   await act(async () => root.render(<AdminApp />));
   expect(sessionStorage.getItem(storageKey)).toBeNull();
   expect(container.querySelector('input[type="tel"]')).toBeTruthy();
+});
+
+test.each(['too_many_codes', 'sms_paused'])('%s keeps staff sign-in on the number step', async (reason) => {
+  api.mockImplementationOnce(() => reply(429, {
+    error: { code: 'rate_limited', details: { retry_after_seconds: 2400, reason } },
+  }));
+  await act(async () => root.render(<AdminApp />));
+  await act(async () => enter('tel', '0000000003'));
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(errorText(reason));
+  expect(container.querySelector('input[type="tel"]')).toBeTruthy();
+  expect(container.querySelector('[autocomplete="one-time-code"]')).toBeNull();
 });

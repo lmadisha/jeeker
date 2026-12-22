@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, type PhoneChannel, type SettingsPatch, type UserType } from '@jeeker/shared';
+import { CODE_LIMIT_WINDOW_SECONDS, CODES_PER_VISITOR, MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, SMS_CODES_TOTAL, type PhoneChannel, type SettingsPatch, type UserType } from '@jeeker/shared';
 
 import type { AuthAdapter } from '../adapters/auth';
 import type { EmailCodes } from '../email/codes';
@@ -8,6 +8,12 @@ import type { PhoneCodes } from './phone-codes';
 import { CODE_WINDOW_MS } from './verification-code';
 import { memorySignInAttempts, type SignInAttempts } from './sign-in-attempts';
 import type { UserAccount, UserDetails, UserRepository } from './user.repository';
+
+/** A refused code request. Without a reason it is only the wait between two codes to one destination. */
+export interface CodeWait {
+  retryAfterSeconds: number;
+  reason?: 'too_many_codes' | 'sms_paused';
+}
 
 /**
  * Account business rules, with no HTTP in it: sign-in with its resend wait and wrong-PIN cap, then
@@ -23,6 +29,7 @@ export class AccountService {
     private readonly attempts: SignInAttempts | null = memorySignInAttempts(),
     private readonly attemptSecret: string | Buffer = randomBytes(32),
     private readonly phoneCodes?: PhoneCodes,
+    private readonly codeLimits: { perVisitor?: number; smsTotal?: number } = {},
   ) {}
 
   get signInAvailable() {
@@ -37,13 +44,36 @@ export class AccountService {
     return createHmac('sha256', this.attemptSecret).update(JSON.stringify(['sign-in-attempts', subject, window])).digest('hex');
   }
 
+  /** `address` is the visitor's, from clientAddress(). Only its HMAC is stored. */
   private async sendPin<T>(
-    subject: string, send: (sentAt: number) => Promise<T>, throttleKey?: string,
+    subject: string, address: string, sms: boolean, send: (sentAt: number) => Promise<T>, throttleKey?: string,
   ) {
-    const reservation = await this.attempts!.use(this.key(subject), this.now(), async (prior, save) => {
+    const { perVisitor = CODES_PER_VISITOR, smsTotal = SMS_CODES_TOTAL } = this.codeLimits;
+    const reservation = await this.attempts!.use(this.key(subject), this.now(), async (prior, save, useRelated) => {
       const now = this.now();
       const wait = waitSeconds(prior?.nextSendAt, now);
       if (wait) return { retryAfterSeconds: wait };
+
+      const windowMs = CODE_LIMIT_WINDOW_SECONDS * 1000;
+      const window = Math.floor(now / windowMs);
+      const end = (window + 1) * windowMs;
+      const counted = (count: number) => ({ nextSendAt: end, wrongCount: count, expiresAt: end });
+      const refused = (reason: CodeWait['reason']): CodeWait => ({ retryAfterSeconds: Math.max(1, waitSeconds(end, now)), reason });
+      // Locks are always taken destination, visitor, total, so transactions cannot deadlock.
+      const limited = await useRelated(this.key(`code-visitor:${address}`, window), async (visitor, saveVisitor) => {
+        const used = visitor?.wrongCount ?? 0;
+        if (used >= perVisitor) return refused('too_many_codes');
+        if (sms) {
+          const paused = await useRelated(this.key('sms-total', window), async (total, saveTotal) => {
+            const sent = total?.wrongCount ?? 0;
+            if (sent >= smsTotal) return refused('sms_paused');
+            saveTotal(counted(sent + 1));
+          });
+          if (paused) return paused;
+        }
+        saveVisitor(counted(used + 1));
+      });
+      if (limited) return limited;
       save({
         nextSendAt: now + PIN_RESEND_WAIT_SECONDS * 1000,
         wrongCount: 0,
@@ -54,16 +84,16 @@ export class AccountService {
     return typeof reservation === 'number' ? send(reservation) : reservation;
   }
 
-  requestPin(phone: string, channel: PhoneChannel, userId?: string) {
+  requestPin(phone: string, channel: PhoneChannel, address: string, userId?: string) {
     if (!this.phoneCodes?.available(channel)) return 'sign_in_unavailable' as const;
     const subject = `phone:${phone}`;
-    return this.sendPin(subject, (sentAt) => this.phoneCodes!.send(subject, phone, sentAt, channel),
+    return this.sendPin(subject, address, channel === 'sms', (sentAt) => this.phoneCodes!.send(subject, phone, sentAt, channel),
       userId && this.key(`phone-send:${userId}`));
   }
 
-  requestEmailPin(email: string) {
+  requestEmailPin(email: string, address: string) {
     const subject = `sign-in:${email}`;
-    return this.sendPin(subject, async (sentAt) => {
+    return this.sendPin(subject, address, false, async (sentAt) => {
       await this.emailCodes!.send(subject, email, sentAt);
       return null;
     });
@@ -167,8 +197,8 @@ export class AccountService {
     return this.users!.readEmail(userId);
   }
 
-  saveEmail(userId: string, email: string) {
-    return this.sendPin(`email:${userId}:${email}`, (sentAt) =>
+  saveEmail(userId: string, email: string, address: string) {
+    return this.sendPin(`email:${userId}:${email}`, address, false, (sentAt) =>
       this.users!.saveEmail(userId, email, () => this.emailCodes!.send(userId, email, sentAt)));
   }
 
