@@ -6,7 +6,7 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
-- #326 runs every API test against PostgreSQL in the `Database checks` job. `.github/workflows/ci.yml` calls `pnpm test apps/api` instead of a hand-kept list that left 15 database test files skipped. `docs/environments.md` names the three variables these tests need.
+- #326 runs every API test against PostgreSQL in the `Database checks` job. `.github/workflows/ci.yml` calls `pnpm test apps/api --no-file-parallelism` instead of a hand-kept list that left 15 database test files skipped. Files run one at a time because `outbox.test.ts` drains every due email in the shared database. `docs/environments.md` names the three variables these tests need.
 
 - #322 adds Twilio as the SMS fallback in `adapters/phone.ts`: it sends when TextBee fails or does not report the message sent within 6 seconds, and sends alone when only Twilio is configured. `postJson` in `email.http.ts` now returns the response and accepts a form body. New variables: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. `phone.test.ts` covers the fallback.
 
