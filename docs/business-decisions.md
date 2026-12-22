@@ -23,7 +23,8 @@ Why: one wrong command can overwrite shared history or change live data.
 Cost and risk, as of 2026-12-23:
 - No new service or package. It needs Python 3, which the developer Mac and the
   CI machines already have.
-- It takes about 30 milliseconds per command. The old one took 23.
+- It takes about 30 milliseconds per command, and 50 for a commit or a push.
+  The old one took 23 and 30.
 - It stops mistakes, not a determined agent. It cannot see through variables,
   aliases or scripts, so the git hooks stay as the second check.
 

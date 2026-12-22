@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 from urllib.parse import parse_qsl, unquote
@@ -24,7 +25,7 @@ PUNCTUATION = ";&|()<>"
 QUOTED = {ord(char): chr(0xE000 + index) for index, char in enumerate(PUNCTUATION)}
 UNQUOTE = {ord(value): key for key, value in QUOTED.items()}
 HEREDOC = re.compile(r"""<<(-)?[ \t]*(['"]?)([\w.-]+)\2(?=$|[\s;&|()<>])""")
-OPERATOR = re.compile(r"&>>?|[<>]+&|<>|>\||>+|<+|[;&|()]")
+OPERATOR = re.compile(r"&>>?|[<>]+&|<>|>\||>+|<+|\|[|&]|&&|[;&|()]")
 HEREDOC_BODY = re.compile(r"\x03(\d+)\x04")
 OPEN_CASE = re.compile(r"\bcase\s+\S+\s+in\b(?!.*\besac\b)", re.DOTALL)
 SHELLS = {"bash", "sh", "zsh"}
@@ -126,20 +127,25 @@ def groups(source):
 
 def path_from(folder, value):
     path = os.path.expanduser(os.path.expandvars(value))
-    if not path or path == "-" or "$" in path:
-        return None
-    if os.path.isabs(path):
-        return os.path.realpath(path)
-    return os.path.realpath(os.path.join(folder, path)) if folder else None
+    if path and path != "-" and "$" not in path and (folder or os.path.isabs(path)):
+        return os.path.realpath(os.path.join(folder or "", path))
 
 
-def branch_at(folder):
-    if not folder:
-        return ""
-    return subprocess.run(
-        ["git", "-C", folder, "symbolic-ref", "--quiet", "--short", "HEAD"],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-    ).stdout.strip()
+def ask_git(folder, *args):
+    return subprocess.run(["git", "-C", folder, *args], stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True).stdout.strip()
+
+
+def checkout_of(folder):
+    # A branch belongs to the whole checkout, not to one folder in it. A new worktree does not exist yet.
+    return folder and (ask_git(folder, "rev-parse", "--show-toplevel") or folder)
+
+
+def branch_at(folder, branches):
+    folder = checkout_of(folder)
+    if not folder or folder in branches:
+        return branches.get(folder, "")
+    return ask_git(folder, "symbolic-ref", "--quiet", "--short", "HEAD")
 
 
 def check_hooks(subcommand, args):
@@ -172,20 +178,24 @@ def check_config(args):
             block(HOOK_REASON)
 
 
-def without_redirects(args):
+def without_redirects(args, scripts, bodies):
     kept = []
     tokens = iter(args)
     for arg in tokens:
         if OPERATOR.fullmatch(arg) and ("<" in arg or ">" in arg):
             if kept and kept[-1].isdigit():
                 kept.pop()
-            next(tokens, None)
+            target = next(tokens, "")
+            if match := HEREDOC_BODY.match(target):
+                scripts.append(bodies[int(match[1])])
+            elif arg == "<<<":
+                scripts.append(target.translate(UNQUOTE))
         else:
             kept.append(arg)
     return kept
 
 
-def check_push(args, folder, changed):
+def check_push(args, folder, branches):
     if any(
         arg.startswith(("--force", "+")) or arg == "--mirror" or re.fullmatch(r"-[A-Za-z]*f[A-Za-z]*", arg)
         for arg in args
@@ -197,13 +207,25 @@ def check_push(args, folder, changed):
     destinations = {re.sub(r"^(?:refs/)?heads/", "", ref.rsplit(":", 1)[-1]) for ref in refspecs}
     if destinations & PROTECTED or set(args) & {"--all", "--branches"}:
         block(PUSH_REASON)
-    if folder not in changed and all(ref == "HEAD" for ref in refspecs):
-        branch = branch_at(folder)
-        if branch in PROTECTED:
-            block(f"this folder is on {branch}. Switch to an issue branch before pushing.")
+    if all(ref in ("HEAD", "@") for ref in refspecs) and (branch := branch_at(folder, branches)) in PROTECTED:
+        block(f"this folder is on {branch}. Switch to an issue branch before pushing.")
 
 
-def check_git(args, folder, changed):
+def checkout_branch(subcommand, args, folder, branches):
+    # Remembers the branch that switch or checkout moves to. A checkout of files changes nothing.
+    if not folder or "--" in args:
+        return
+    targets = [target for flag, target in zip(args, args[1:])
+               if re.fullmatch(r"-[A-Za-z]*[bBcC]|--(?:force-)?create|--orphan", flag)]
+    if not targets:
+        targets = [arg for arg in args if arg == "-" or not arg.startswith("-")]
+        if subcommand == "checkout" and targets and os.path.lexists(os.path.join(folder, targets[0])):
+            return
+    if len(targets) == 1:
+        branches[checkout_of(folder)] = targets[0]
+
+
+def check_git(args, folder, branches):
     options = iter(args)
     for arg in options:
         if not arg.startswith("-") or arg == "--":
@@ -224,13 +246,11 @@ def check_git(args, folder, changed):
     if subcommand == "config":
         check_config(args)
     elif subcommand == "push":
-        check_push(args, folder, changed)
+        check_push(args, folder, branches)
     elif subcommand in {"switch", "checkout"}:
-        changed.add(folder)
-    elif subcommand == "commit" and folder not in changed:
-        branch = branch_at(folder)
-        if branch in PROTECTED:
-            block(f"this folder is on {branch}. Create an issue branch named <type>/<issue>-<slug> first.")
+        checkout_branch(subcommand, args, folder, branches)
+    elif subcommand == "commit" and (branch := branch_at(folder, branches)) in PROTECTED:
+        block(f"this folder is on {branch}. Create an issue branch named <type>/<issue>-<slug> first.")
     elif subcommand == "reset" and "--hard" in args:
         block("git reset --hard discards work. Ask the user first.")
 
@@ -250,16 +270,21 @@ def check_database(group, raw, has_command):
             host, _, _ = entry[1:].partition("]") if entry.startswith("[") else entry.partition(":")
             hosts.append(host)
         hosts.extend(value for key, value in parse_qsl(query) if key in ("host", "hostaddr"))
-    if clients:
-        conninfo = " ".join(group)
-        hosts.extend(re.findall(r"(?:^|\s)(?:PGHOST|host|hostaddr)=['\"]?([^\s'\"]*)", conninfo))
-        for index, arg in enumerate(group):
-            if arg in ("-h", "--host"):
-                hosts.extend(group[index + 1:index + 2])
-            elif arg.startswith(("-h", "--host=")):
-                hosts.append(arg[7:] if arg.startswith("--host=") else arg[2:])
-        if re.search(r"\bsslmode=(?:require\b|verify-)", conninfo, re.IGNORECASE):
-            block(REMOTE_REASON)
+    for index, arg in enumerate(group):
+        if re.match(r"PGHOST(?:ADDR)?=", arg):
+            hosts.append(arg.split("=", 1)[1])
+        if not clients:
+            continue
+        if arg in ("-h", "--host"):
+            hosts.extend(group[index + 1:index + 2])
+        elif arg.startswith(("-h", "--host=")):
+            hosts.append(arg.removeprefix("--host=") if arg.startswith("--") else arg[2:])
+        conninfo = arg.removeprefix("--dbname=")
+        if re.match(r"\w+\s*=", conninfo):
+            settings = re.findall(r"(?:^|\s)host(?:addr)?\s*=\s*(?:'([^']*)'|(\S*))", conninfo)
+            hosts.extend(quoted or plain for quoted, plain in settings)
+    if clients and re.search(r"\bsslmode\s*=\s*'?(?:require\b|verify-)", " ".join(group), re.IGNORECASE):
+        block(REMOTE_REASON)
     for host in ",".join(hosts).split(","):
         host = unquote(os.path.expandvars(host)).lower()
         if host not in LOCAL_HOSTS and not host.startswith("/") and not VARIABLE.fullmatch(host):
@@ -281,62 +306,89 @@ def check_rm(args, folder, session):
             block("this would delete the home folder or the project folder. Name a specific subfolder.")
 
 
-def check_command(raw, folder, session, changed, substitutions, bodies, source=None):
+def shell_scripts(args, inputs):
+    # What a shell will run: its -c text, or its input when it has neither -c nor a script file.
+    from_stdin = False
+    options = iter(args)
+    for flag in options:
+        if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", flag):
+            return [next(options, "")]
+        if flag == "--":
+            return inputs if from_stdin or next(options, None) is None else []
+        if flag == "-" or not flag.startswith(("-", "+")):
+            return inputs if from_stdin or flag == "-" else []
+        flags = flag[1:] if not flag.startswith("--") else ""
+        from_stdin |= flag.startswith("-") and "s" in flags
+        if flags.endswith(("o", "O")) or flag == "--emulate":
+            next(options, None)
+    return inputs
+
+
+def check_command(raw, folder, session, branches, substitutions, bodies, source=None):
     # eval and bash -c can receive markers made by an outer scan, so every level shares both lists.
-    if source is None:
-        source, _ = scan(raw, substitutions, bodies)
-    folders = []
-    for group, separator in groups(source):
+    # Returns the text this command prints, because a shell that receives it will run it.
+    source = scan(raw, substitutions, bodies)[0] if source is None else source
+    folders, printed, piped_from = [], [], 0
+
+    def run(script, nested=None):
+        return check_command(script, folder, session, branches, substitutions, bodies, nested)
+
+    for tokens, separator in groups(source):
         scripts = []
-        for token in group:
-            for match in SUBSTITUTION.finditer(token):
-                nested, nested_raw = substitutions[int(match[1])]
-                check_command(nested_raw, folder, session, changed, substitutions, bodies, nested)
-            if match := HEREDOC_BODY.match(token):
-                scripts.append(bodies[int(match[1])])
-        group = [token.translate(UNQUOTE) for token in without_redirects(group)]
+        group = [token.translate(UNQUOTE) for token in without_redirects(tokens, scripts, bodies)]
         command = next((index for index, token in enumerate(group)
                         if token not in PREFIXES and not ASSIGNMENT.match(token)), len(group))
         name = os.path.basename(group[command]) if command < len(group) else ""
-        args = group[command + 1:]
-        if name not in TEXT_COMMANDS:
+        for match in SUBSTITUTION.finditer(" ".join(tokens)):
+            nested, nested_raw = substitutions[int(match[1])]
+            output = run(nested_raw, nested)
+            if match[0] in name:
+                # In bash -c "$(cat <<EOF ...)" the printed text is the command.
+                for script in output:
+                    run(script)
+        is_text = name in TEXT_COMMANDS
+        if not is_text:
             check_database(group, raw, bool(name))
-        if name == "rm":
-            check_rm(args, folder, session)
-        elif name == "cd":
-            folder = path_from(folder, next((arg for arg in args if arg != "--"), "~"))
-        if name in SHELLS:
-            for script in scripts:
-                check_command(script, folder, session, changed, substitutions, bodies)
+        if name == "cd":
+            target = next((arg for arg in group[command + 1:] if arg == "-" or not arg.startswith("-")), "~")
+            folder = path_from(folder, target)
         for index, token in enumerate(group):
-            name, args = os.path.basename(token), group[index + 1:]
-            if name == "git":
-                check_git(args, folder, changed)
-            elif name == "eval":
-                check_command(" ".join(args), folder, session, changed, substitutions, bodies)
-            elif name in SHELLS:
-                shell_args = iter(args)
-                for flag in shell_args:
-                    if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", flag):
-                        check_command(next(shell_args, ""), folder, session, changed, substitutions, bodies)
-                        break
-                    if re.fullmatch(r"[-+][A-Za-z]*[oO]", flag) or flag == "--emulate":
-                        next(shell_args, None)
-                    elif flag == "--" or not flag.startswith(("-", "+")):
-                        break
+            executable, args = os.path.basename(token), group[index + 1:]
+            if executable == "git":
+                check_git(args, folder, branches)
+            elif is_text:
+                continue
+            elif executable == "rm":
+                check_rm(args, folder, session)
+            elif executable in {"eval", "trap"}:
+                run(" ".join(args))
+            elif executable in SHELLS:
+                for script in shell_scripts(args, scripts + printed[piped_from:]):
+                    run(script)
+        printed += scripts + [" ".join(group[command + 1:]).replace(r"\n", "\n")]
+        if separator in {"|", "|&"}:
+            if not group or group[0] in {"}", "fi", "done", "esac"}:
+                piped_from = 0  # { ...; } | bash: any of the earlier text can come from inside.
+        elif group or separator != ";":  # A line break after | continues the pipeline.
+            piped_from = len(printed)
         if separator == "(":
             folders.append(folder)
-        elif separator == ")" and folders:
+        if separator == ")" and folders:
             folder = folders.pop()
+    return printed
 
 
 if __name__ == "__main__":
+    # A hook that runs out of time lets the command through, so give up and block well before that.
+    signal.signal(signal.SIGALRM, lambda *_: block(
+        "the command guard took too long to read this command. Simplify it, or ask the user."))
+    signal.alarm(5)
     try:
         data = json.load(sys.stdin)
         session = os.path.realpath(data.get("cwd", os.getcwd()))
         command = data["tool_input"]["command"]
         if not isinstance(command, str):
             raise ValueError("expected a command string")
-        check_command(command, session, session, set(), [], [])
+        check_command(command, session, session, {}, [], [])
     except Exception:
         block("the command guard could not read this command. Simplify it, or ask the user.")

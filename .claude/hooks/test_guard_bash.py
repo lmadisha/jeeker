@@ -174,6 +174,47 @@ EOF
     ("rm -rf ../jeeker-check", 0),
     ("cd /tmp/x && rm -rf ./*", 0),
     ("git rm -r .", 0),
+    ("env -i rm -rf ~", 2),
+    ("sudo -u root rm -rf ~", 2),
+    ("nice -n 5 rm -rf ~", 2),
+    ("xargs -0 rm -rf ~", 2),
+    ("echo rm -rf ~", 0),
+    ("echo bash -c 'git push origin main'", 0),
+    ("sudo -u root bash -c 'git push origin main'", 2),
+    ("bash <<< 'git push -f origin x'", 2),
+    ("cat <<'EOF' | bash\ngit push -f origin x\nEOF", 2),
+    ("cat <<'EOF' | tee x | sudo bash -s\ngit push -f origin x\nEOF", 2),
+    ("echo 'git push -f origin x' | bash", 2),
+    ("echo 'git push -f origin x' |\n  bash", 2),
+    ("printf 'git push origin main\\n' | sh", 2),
+    ("echo 'true\\ngit push origin main' | sh", 2),
+    ("{ echo 'git push origin main'; } | bash", 2),
+    ("bash -c \"$(cat <<'EOF'\ngit push origin main\nEOF\n)\"", 2),
+    ("bash -c \"$(cat <<'EOF'\nls -la\nEOF\n)\"", 0),
+    ("eval \"$(echo git push origin main)\"", 2),
+    ("echo \"$(cat <<'EOF'\ngit push origin main\nEOF\n)\" | bash", 2),
+    ("echo \"$(cat <<'EOF'\ngit push origin main\nEOF\n)\"", 0),
+    ("cat > notes.md <<'EOF'\ngit push origin main\nEOF\necho ls | bash", 0),
+    ("echo 'git push -f origin x' |& bash", 2),
+    ("echo 'git push -f origin x' || bash", 0),
+    ("cat <<'EOF' | bash -c 'cat > notes.md'\ngit push -f origin x\nEOF", 0),
+    ("bash build.sh <<'EOF'\ngit push -f origin x\nEOF", 0),
+    ("echo 'git push -f origin x' > notes.md; bash build.sh", 0),
+    ("cat <<'EOF' | tee notes.md\ngit push -f origin x\nEOF", 0),
+    ("trap 'git push origin main' EXIT", 2),
+    ('trap \'rm -rf "$tmp"\' EXIT', 0),
+    ('psql "host = db.example.com dbname = x"', 2),
+    ("psql 'dbname=x hostaddr = 34.1.2.3'", 2),
+    ("psql 'dbname=x sslmode = require'", 2),
+    ("psql \"dbname=x sslmode = 'require'\"", 2),
+    ('DATABASE_URL="$OTHER_URL?sslmode=require" dbmate up', 2),
+    ('DATABASE_URL="$OTHER_URL?sslmode=disable" dbmate up', 0),
+    ('psql "host = localhost dbname = x"', 0),
+    ('psql --dbname="host=db.example.com"', 2),
+    ('psql "$DATABASE_URL" -c "update x set host=\'a.example.com\'"', 0),
+    ("export PGHOST=db.example.com && psql -U x", 2),
+    ("export PGHOSTADDR=34.1.2.3 && psql -U x", 2),
+    ("export PGHOST=localhost PGHOSTADDR=127.0.0.1 && psql -U x", 0),
 ]
 for body in ("It's", 'One "', "unbalanced (", "`git push --force`",
              'It\'s "blocked": `git push --force`, (drop database x) and rm -rf ~'):
@@ -249,6 +290,26 @@ with TemporaryDirectory() as temp:
     for change in ("switch -c", "checkout -b"):
         check(f"git {change} feat/2-y && git add -A && git commit -m x && git push -q", 0, develop)
         check(f"git {change} feat/2-y && git push origin main", 2, develop)
+    (develop / "README.md").touch()
+    for checkout in ("-- README.md", "README.md", "HEAD~1 README.md"):
+        check(f"git checkout {checkout} && git commit -m x", 2, develop)
+    check("git checkout -qb feat/2-y origin/develop && git commit -m x && git push", 0, develop)
+    check("git switch - && git commit -m x", 0, develop)
+    check("git switch develop && git commit -m x", 2, repo)
+    check("git checkout main && git push", 2, repo)
+    check("git switch develop && git switch -c feat/3-z && git commit -m x", 0, repo)
+    check("git switch --create feat/2-y origin/develop && git commit -m x", 0, develop)
+    check("git switch --force-create develop origin/main && git commit -m x", 2, repo)
+    check("git push origin @", 2, develop)
+    check("git push origin @", 0, repo)
+    for folder in (develop, repo):
+        (folder / "apps").mkdir()
+    check("git switch -c feat/2-y && cd apps && git commit -m x", 0, develop)
+    check("cd -P apps && git switch develop && cd .. && git commit -m x", 2, repo)
+    check("git worktree add -b feat/2-y apps/new && cd apps/new && git commit -m x", 0, develop)
+    check("git worktree add apps/new && cd apps/new && git switch develop && git commit -m x", 2, repo)
+
+    check('eval "$(' * 25 + "ls" + ')"' * 25, 2, repo)  # Too slow to read, so the time limit blocks it.
 
     unreadable = run_hook("guard-bash.sh", "{invalid")
     assert unreadable.returncode == 2 and unreadable.stderr.startswith("Blocked: "), unreadable
