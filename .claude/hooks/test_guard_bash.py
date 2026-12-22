@@ -1,0 +1,281 @@
+"""Check the Bash guard using the hook's JSON input protocol."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+hooks = Path(__file__).resolve().parent
+cases = [
+    ("chmod +x .githooks/pre-push && git push -u origin feat/1-x", 0),
+    ("rm -f foo; git push -u origin fix/2-x", 0),
+    ("git push -u origin feat/12-main-screen", 0),
+    ("gh issue comment 2 --body-file plan.md", 0),
+    ("git commit -m 'Document git push --force origin x'", 0),
+    ('git commit -m "git push --force is banned"', 0),
+    ("cat <<EOF >plan.md\ngit push -f origin x\nEOF\ngh issue comment 2 --body-file plan.md", 0),
+    ("cat <<-'PLAN-END'\n\tgit push -f origin x\n\tPLAN-END\ngit push -u origin fix/2-x", 0),
+    ("echo git push -f", 2),
+    ("git push --follow-tags origin x", 0),
+    ("git push --force origin feat/1-x", 2),
+    ("git push origin feat/1-#x --force", 2),
+    ("git push -f origin feat/1-x", 2),
+    ("git push --force-with-lease origin x", 2),
+    ("git push origin +feat/1-x", 2),
+    ("git push origin main", 2),
+    ("git push origin develop", 2),
+    ("git push origin master", 2),
+    ("git push origin HEAD:main", 2),
+    ("git push", 0),
+    ("cd repo && git push -f origin x", 2),
+    ("(git push -f origin x)", 2),
+    ("(git push origin main)", 2),
+    ("env A=1 git push -f origin x", 2),
+    ("A=1 git push -f origin x", 2),
+    ("git -C repo push -f origin x", 2),
+    ("git -c core.x=y push origin main", 2),
+    ("git push -fu origin x", 2),
+    ("git push -uf origin x", 2),
+    ("cd repo; git push", 0),
+    ("false || git push origin develop", 2),
+    ("true | git push origin main", 2),
+    ("cd repo\n  git push origin main", 2),
+    ("command git push -f origin x", 2),
+    ("if true; then git push -f origin x; fi", 2),
+    ("for ref in x; do git push -f origin x; done", 2),
+    ("exec git push -f origin x", 2),
+    ("sudo git push -f origin x", 2),
+    ("nohup git push -f origin x", 2),
+    ("time git push -f origin x", 2),
+    ("! git push -f origin x", 2),
+    ("builtin git push -f origin x", 2),
+    ("xargs git push -f origin x", 2),
+    ("command git push origin main", 2),
+    ('bash -c "git push -f origin x"', 2),
+    ('sh -c "git push origin HEAD:develop"', 2),
+    ('zsh -c "git push -u"', 0),
+    ("true & /usr/bin/git --no-pager -p push -u", 0),
+    ('git push -f origin x "', 2),
+    ("git commit --no-verify -m x", 2),
+    ("git push -u origin main", 2),
+    ("git push origin feat/1-x:refs/heads/main", 2),
+    ("git push origin :main", 2),
+    ("git push origin heads/main", 2),
+    ("git push origin --delete develop", 2),
+    ("git push origin staging", 2),
+    ("git -C /repo push origin main", 2),
+    ("git push --all origin", 2),
+    ("git push --branches origin", 2),
+    ("git push --mirror origin", 2),
+    ("git push --no-verify origin feat/1-x", 2),
+    ('OUT="$(git push origin main 2>&1)"', 2),
+    ('OUT="`git push origin main`"', 2),
+    ('OUT="$(true "$(git push origin main)")"', 2),
+    ('bash -lc "git push -f origin x"', 2),
+    ('bash -o pipefail -lc "git push -f origin x"', 2),
+    ("eval 'git push origin main'", 2),
+    ("git commit -nm x", 2),
+    ("git commit -anm x", 2),
+    ("git commit --no-verif -m x", 2),
+    ("git notes add --no-veri", 2),
+    ("git -c core.hooksPath=/dev/null commit -m x", 2),
+    ("git config --unset core.hooksPath", 2),
+    ("git config --global CORE.HOOKSPATH somewhere", 2),
+    ("git config unset core.hooksPath", 2),
+    ("git -C /repo reset --hard", 2),
+    ("git reset HEAD~1 --hard", 2),
+    ("dbmate --url x drop", 2),
+    ("docker exec db dropdb x", 2),
+    ('psql -c "DROP  DATABASE x"', 2),
+    ('echo "drop database x" | psql', 2),
+    ("psql <<SQL\ndrop database x\nSQL", 2),
+    ("psql <<SQL\nDrOp\n  ScHeMa\tpublic;\nSQL", 2),
+    ("psql postgres://u@db.x.supabase.co/postgres", 2),
+    ("psql postgres://u@ep-x.neon.tech/db", 2),
+    ("DATABASE_URL=postgres://u@34.1.2.3/db dbmate up", 2),
+    ("A=postgres://u@10.0.0.9; psql $A/db", 2),
+    ('psql "$JEEKER_TEST_REMOTE_DB"', 2),
+    ("psql -h 34.1.2.3 -U u db", 2),
+    ("docker exec jeeker-db psql -h34.1.2.3", 2),
+    ("PGHOST=db.example.com pg_dumpall", 2),
+    ("pg_restore --host=db.example.com", 2),
+    ("createdb --host db.example.com", 2),
+    ('psql "host=db.example.com dbname=x"', 2),
+    ("psql 'hostaddr=34.1.2.3 dbname=x'", 2),
+    ('psql "$URL?sslmode=require"', 2),
+    ("psql 'sslmode=verify-full'", 2),
+    ("psql 'postgresql:///db?host=db.example.com'", 2),
+    ('rm -r /', 2),
+    ('rm -R /*', 2),
+    ('rm -rf ~', 2),
+    ('rm -fr ~/', 2),
+    ('rm --recursive ~/*', 2),
+    ('rm -rf $HOME', 2),
+    ('rm -rf "$HOME"/', 2),
+    (f"rm -rf {Path.home()}", 2),
+    ('rm -rf ..', 2),
+    ('rm -rf .', 2),
+    ('git push -q 2>&1 | tail -1; gh api repos/o/r/pulls/1/comments/2/replies -f body="Fixed"', 0),
+    ("git push origin --delete fix/220-x", 0),
+    ("git push -n origin feat/1-x", 0),
+    ("git commit -uno -m x", 0),
+    ("git commit -mn", 0),
+    ('git commit -m "-n"', 0),
+    ('git commit -m "--no-verif"', 0),
+    ('git commit -m ">" -n', 2),
+    ('git commit -am "-n"', 0),
+    ('git commit -m "docs: explain why --no-verify is banned"', 0),
+    ("git -c core.hooksPath=.githooks commit -m x", 0),
+    ("git config core.hooksPath", 0),
+    ("git config core.hooksPath 2>/dev/null", 0),
+    ("git push origin main >/tmp/out 2>&1", 2),
+    ('bash -euo pipefail -c "git push origin main"', 2),
+    ("x=$((1<<2))\ngit push origin main", 2),
+    ("git log -S '--no-verify'", 0),
+    ("git grep -e '--no-verify'", 0),
+    ("git show '--no-verify'", 0),
+    ("git diff -S '--no-verify'", 0),
+    ("S=/tmp/x; cat > $S/notes.md <<'EOF'\ndrop database x\nEOF", 0),
+    ("rm -rf *", 2),
+    ("cd / && rm -rf *", 2),
+    ("cd ~ && rm -rf *", 2),
+    ("git config --get core.hooksPath", 0),
+    ("git config core.hooksPath .githooks", 0),
+    ("gh pr create --body 'Never run `git push --force`'", 0),
+    ("grep -rn 'git reset --hard' docs", 0),
+    ("cat <<EOF >plan.md\ndrop database; sslmode=require; cloudsql\nEOF", 0),
+    ("""git commit -m "$(cat <<'EOF'
+Never git push --force or drop database.
+EOF
+)" """, 0),
+    ("psql postgres://postgres:postgres@127.0.0.1:5432/db -c 'select 1'", 0),
+    ("psql postgresql://u@[::1]/db", 0),
+    ("psql postgresql://u@%2Ftmp/db", 0),
+    ("psql -h /var/run/postgresql", 0),
+    ("pg_isready -h 127.0.0.1", 0),
+    ('psql "$DATABASE_URL" -c \'select 1\'', 0),
+    ("psql postgres://u@${JEEKER_UNSET_HOST}/db", 0),
+    ('gh secret set X --body "postgres://u@db.x.supabase.co/db"', 0),
+    ("docker exec jeeker-db psql -U postgres -c 'select 1'", 0),
+    ('eval "$(ssh-agent -s)"', 0),
+    ('bash -c "cd $(pwd) && ls"', 0),
+    ('eval "$(git push origin main)"', 2),
+    ('bash -c "echo $(git push origin main)"', 2),
+    ("cat >pr.md <<EOF\nNever run `git push -f origin x`\nEOF", 2),
+    ("cat >pr.md <<EOF\nNever run \\`git push -f origin x\\`\nEOF", 0),
+    ("cat >pr.md <<EOF\n$(cat body.md) it's 5\" (wide\nEOF", 0),
+    ("true " + '"$(' * 40, 0),
+    ("{ rm -rf ~; }", 2),
+    ("f() { sh <<'EOF'\ngit push origin main\nEOF\n}; f", 2),
+    ('echo "$(case x in x) git push origin main ;; esac)"', 2),
+    ('echo "$(case x in (x) true ;; *) true ;; esac) git push origin main"', 0),
+    ("rm -rf node_modules", 0),
+    ("rm -rf ../jeeker-check", 0),
+    ("cd /tmp/x && rm -rf ./*", 0),
+    ("git rm -r .", 0),
+]
+for body in ("It's", 'One "', "unbalanced (", "`git push --force`",
+             'It\'s "blocked": `git push --force`, (drop database x) and rm -rf ~'):
+    message = f'gh pr edit 5 --body "$(cat <<\'EOF\'\n{body}\nEOF\n)"'
+    cases.extend([(message, 0), (f"{message} && git push origin main", 2)])
+
+for shell in ("bash", "sh", "zsh"):
+    for flags in ("", " -s"):
+        cases.append((f"{shell}{flags} <<'EOF'\ngit push -f origin x\nEOF", 2))
+
+
+def run_hook(name, payload, env=None):
+    return subprocess.run(
+        [str(hooks / name)], input=payload, capture_output=True, text=True,
+        env=env if env is not None else hook_env,
+    )
+
+
+def check(command, expected, cwd):
+    result = run_hook("guard-bash.sh", json.dumps({"tool_input": {"command": command}, "cwd": str(cwd)}))
+    assert result.returncode == expected, (
+        f"{command!r} from {cwd}: expected exit {expected}, got {result.returncode}\n{result.stderr}"
+    )
+    assert result.stdout == ""
+    if expected == 2:
+        assert result.stderr.startswith("Blocked: "), result.stderr
+    else:
+        assert result.stderr == ""
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", "-C", str(cwd), "-c", "user.name=Hook Test",
+         "-c", "user.email=test@example.com", "-c", "commit.gpgSign=false", *args],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+
+
+hook_env = {
+    **os.environ,
+    "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.environ["PATH"])),
+    "JEEKER_TEST_REMOTE_DB": "postgres://u@db.example.com/db",
+}
+with TemporaryDirectory() as temp:
+    root = Path(temp)
+    repo = root / "repo with spaces"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "feat/1-x")
+    for command, expected in cases:
+        check(command, expected, repo)
+
+    for branch in ("main", "develop", "feat/1-x"):
+        git(repo, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
+        expected = 0 if branch == "feat/1-x" else 2
+        for command in ("git commit", "git push -q", "git push origin", "git push origin HEAD",
+                        "git push -q 2>&1 | tail -1", "git push >/dev/null 2>&1",
+                        "git push &>/dev/null", "git push origin HEAD >/tmp/log"):
+            check(command, expected, repo)
+            check(f'cd "{repo.name}" && {command}', expected, root)
+            check(command.replace("git ", f'git -C "{repo.name}" ', 1), expected, root)
+    git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
+    check("cd - && git commit", 0, repo)
+    check("cd $JEEKER_UNSET_FOLDER && git push -q", 0, repo)
+    check("git push origin feat/1-x", 0, repo)
+    check("git push origin HEAD:feat/1-x", 0, repo)
+    check("git push origin HEAD:refs/tags/main", 0, repo)
+    develop = root / "develop repo"
+    develop.mkdir()
+    git(develop, "init", "-qb", "develop")
+    git(repo, "symbolic-ref", "HEAD", "refs/heads/feat/1-x")
+    check(f'cd "{repo}" && (cd "{develop}" && git status)&&(:) && git commit -m x', 0, root)
+    for change in ("switch -c", "checkout -b"):
+        check(f"git {change} feat/2-y && git add -A && git commit -m x && git push -q", 0, develop)
+        check(f"git {change} feat/2-y && git push origin main", 2, develop)
+
+    unreadable = run_hook("guard-bash.sh", "{invalid")
+    assert unreadable.returncode == 2 and unreadable.stderr.startswith("Blocked: "), unreadable
+    no_python = run_hook("guard-bash.sh", "{}", {**os.environ, "PATH": temp})
+    assert no_python.returncode == 2 and "python3" in no_python.stderr, no_python
+
+    migrations = Path("database/migrations")
+    (repo / migrations).mkdir(parents=True)
+    committed = migrations / "001_example.sql"
+    (repo / committed).write_text("select 1;\n")
+    git(repo, "add", str(committed))
+    git(repo, "commit", "-qm", "Add test migration")
+    worktree = root / "linked worktree"
+    git(repo, "worktree", "add", "-qb", "feat/2-linked", str(worktree))
+    new = migrations / "002_example.sql"
+    (worktree / new).write_text("select 2;\n")
+    for path, expected in ((committed, 2), (new, 0)):
+        result = run_hook(
+            "protect-files.sh", json.dumps({"tool_input": {"file_path": str(worktree / path)}}),
+            {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)},
+        )
+        assert result.returncode == expected, (path, result)
+    git(worktree, "add", str(new))
+    result = run_hook(
+        "protect-files.sh", json.dumps({"tool_input": {"file_path": str(worktree / new)}}),
+        {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)},
+    )
+    assert result.returncode == 2, result
+
+print(f"All {len(cases)} command cases, branch, wrapper and worktree checks passed.")

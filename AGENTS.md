@@ -160,6 +160,9 @@ Committed hooks in `.githooks/` are installed by the root `prepare` script (`cor
 - `pre-commit` blocks commits on `main`, `master`, `staging` and `develop`, in any checkout or worktree.
 - `pre-push` blocks every push whose remote destination is `main`, `master`, `staging` or `develop`.
 - `pnpm run test:git-hooks` proves both hooks block those branches and allow others.
+- The command guard, `.claude/hooks/guard_bash.py`, checks every shell command an agent runs. It blocks force pushes, pushes to and commits on those four branches, skipping git hooks, hard resets, dropping a database, any database that is not local, and deleting the home or project folder. It reads only the text of a command, not variables, aliases or scripts. If it blocks something the task needs, ask the user to run it.
+- Claude Code loads the guard from `.claude/settings.json`. Codex loads it from `.codex/hooks.json`, but only after the owner trusts the project and approves the hook with `/hooks` in Codex.
+- `pnpm run test:agent-hooks` proves the guard. CI runs both hook tests.
 - GitHub branch protection on those four branches is the second lock. Turn it on: require a PR, block direct pushes.
 - Never bypass hooks with `--no-verify`. If a hook blocks you, fix the branch.
 

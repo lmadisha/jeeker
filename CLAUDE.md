@@ -53,7 +53,7 @@ Branches, issues, PRs, releases and hooks: `AGENTS.md` is the only source. Claud
 Configured in `.claude/settings.json`. They run whether or not these instructions are followed.
 
 - Edits to `.env` files, the lockfile, `.git/`, the generated schema file and already-merged migrations are blocked.
-- Force pushes, pushes to `main`, commits on `main`, hard resets, dropping a database and any command aimed at a non-local database are blocked.
+- Dangerous shell commands are blocked. The list is in `AGENTS.md`, Git hooks.
 - Edited files are formatted with Prettier.
 - After a compaction, the key rules and the current branch are put back into context.
 - When a turn ends with TypeScript files changed, types are checked and failures are sent back.
