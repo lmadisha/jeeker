@@ -8,6 +8,36 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-22 — Twilio as the SMS fallback (#322)
+
+Had: SMS codes went through TextBee only, from one Android phone and SIM. If
+that phone was off, out of credit or out of signal, SMS codes stopped.
+
+Have: Twilio sends the SMS when TextBee refuses it or cannot confirm within 6
+seconds that the phone sent it. WhatsApp is unchanged.
+
+Why: the owner chose Twilio as the fallback, so sign-in by SMS does not depend
+on one phone. The 6 second wait keeps the whole send under the API's 30 second
+limit.
+
+Cost and risk, as of 2026-12-22:
+- Twilio charges per SMS.
+- A slow TextBee send can deliver after Twilio has sent too. The person gets the
+  same code twice.
+- Asking for an SMS code now waits for TextBee to confirm, about 3 seconds when
+  its phone is working and up to 6 when it is not, plus the Twilio request.
+- `POST /v1/auth/pin` needs no sign-in and accepts any international number, so
+  someone could run up the Twilio bill. Each number has a resend wait, but
+  nothing limits one visitor across many numbers. #323 tracks the limit.
+
+Tested on 2026-12-22: with TextBee simulated as failed, Twilio delivered a live
+code to a South African number in about 6 seconds.
+
+Open, with lmadisha: allow only the countries Jeeker serves in Twilio's SMS geo
+permissions, and set the three `TWILIO_*` variables on the hosted API.
+
+---
+
 ## 2026-12-22 — Brevo over SMTP, replies to support (#320)
 
 Had: the API called Brevo's HTTP API with an API key, and replies went to the
