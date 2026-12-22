@@ -403,12 +403,12 @@ apps/api/
 │   ├── adapters/                Outside services behind interfaces
 │   │   ├── auth.ts              Bearer parsing and fixture-token interface
 │   │   ├── auth.fake.ts         Seeded fixture-token lookup
-│   │   ├── phone.ts             TextBee and WAHA delivery
+│   │   ├── phone.ts             SMS (TextBee, Twilio fallback) and WAHA delivery
 │   │   ├── phone.fake.ts        Development and test delivery
-│   │   ├── phone.test.ts        Provider requests, safe errors and WAHA URL rules
+│   │   ├── phone.test.ts        Provider requests, SMS fallback, safe errors and WAHA URL rules
 │   │   ├── email.ts             Email adapter interface and provider selection
 │   │   ├── email.resend.ts      Resend transport for sign-in and account security
-│   │   ├── email.http.ts        Shared HTTP timeout and safe errors for Resend, TextBee and WAHA
+│   │   ├── email.http.ts        Shared HTTP timeout and safe errors for Resend, TextBee, Twilio and WAHA
 │   │   ├── email.smtp.ts        Nodemailer transport for Brevo and SMTP mode
 │   │   ├── email.fake.ts        In-memory email delivery for dev and tests
 │   │   ├── storage.ts           Object creation and signed reads

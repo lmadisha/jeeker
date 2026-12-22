@@ -8,6 +8,8 @@ The running developer log is `CHANGELOG.md`.
 
 ### What's new
 
+- If an SMS code cannot be confirmed as sent, Jeeker sends it through a second SMS service, so you may occasionally get the same code twice (#322).
+
 - Replies to Jeeker emails now go to support@jeeker.co.za (#320).
 
 - Choose SMS or WhatsApp to receive a code when signing in by phone or adding a mobile number (#317).
@@ -129,6 +131,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+- #322 adds a Twilio fallback for TextBee SMS in `adapters/phone.ts`. Config: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. No migration.
 
 - #320 sends Brevo email over SMTP, adds Reply-To to routed email and renames the routed email variables. Set the `RESEND_*` and `BREVO_*` names in `docs/environments.md` before using `EMAIL_PROVIDER=routed`.
 

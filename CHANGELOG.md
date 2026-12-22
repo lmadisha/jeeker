@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #322 adds Twilio as the SMS fallback in `adapters/phone.ts`: it sends when TextBee fails or does not report the message sent within 6 seconds, and sends alone when only Twilio is configured. `postJson` in `email.http.ts` now returns the response and accepts a form body. New variables: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. `phone.test.ts` covers the fallback.
+
 - #320 sends Brevo email through the shared SMTP transport in `email.smtp.ts`, sets Reply-To on every routed email in `email.ts` and `email.resend.ts`, and reads the agreed `RESEND_*` and `BREVO_*` names. It removes `email.brevo.ts`, `RESEND_FROM`, `BREVO_API_KEY`, `BREVO_PAYMENTS_FROM` and `BREVO_UPDATES_FROM`. `.env.example` lists the Resend, Brevo, TextBee and WAHA variables.
 
 - #317 adds routed email delivery in `email.ts`, with Resend for sign-in and account security (`email.resend.ts`), Brevo for payments and updates (`email.brevo.ts`), and safe HTTP errors in `email.http.ts`. `email.routed.test.ts` covers routing, request shapes and configuration. Adds Jeeker-issued phone codes in `phone-codes.ts` and `verification-code.ts`, TextBee SMS and WAHA WhatsApp in `adapters/phone.ts`, and channel choice and resend on the web and mobile phone and PIN screens.

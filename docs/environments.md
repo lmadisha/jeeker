@@ -49,6 +49,9 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | Reference only | `EMAIL_SUPPORT`, `EMAIL_INFO`, `EMAIL_ACCOUNTS`, `EMAIL_PRIVACY` | Zoho business inboxes. Nothing reads these as of 2026-12-22 |
 | API secret | `TEXTBEE_API_KEY` | Required for SMS through TextBee |
 | API | `TEXTBEE_DEVICE_ID` | Registered Android device that sends the SMS. Jeeker sends the ID in the JSON body of TextBee's `/api/v1/gateway/send-sms` endpoint |
+| API | `TWILIO_ACCOUNT_SID` | Twilio account SID (`AC` and 32 hex characters). Twilio is used only when all three `TWILIO_*` values are set and valid. It sends SMS when TextBee cannot confirm a send, or is not configured. Twilio charges per SMS |
+| API secret | `TWILIO_AUTH_TOKEN` | Twilio auth token |
+| API | `TWILIO_MESSAGING_SERVICE_SID` | Messaging Service that sends the SMS (`MG` and 32 hex characters). In Twilio's SMS geo permissions, allow only South Africa |
 | API | `WAHA_URL` | WAHA base URL for WhatsApp. Use HTTPS. HTTP is allowed for `localhost` and `127.0.0.1` |
 | API secret | `WAHA_API_KEY` | Required to call the WAHA API |
 | API | `WAHA_SESSION` | Running WhatsApp session used to send codes |
