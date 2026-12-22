@@ -28,7 +28,7 @@ fi
 
 # Migrations are forward-only: a migration already committed must not change.
 if [[ "$FILE_PATH" == *"database/migrations/"* ]] && [[ -f "$FILE_PATH" ]]; then
-  if git -C "$CLAUDE_PROJECT_DIR" ls-files --error-unmatch "$FILE_PATH" >/dev/null 2>&1; then
+  if git -C "${FILE_PATH%/*}" ls-files --error-unmatch "$FILE_PATH" >/dev/null 2>&1; then
     echo "Blocked: $FILE_PATH is a committed migration. Create a new migration instead." >&2
     exit 2
   fi
