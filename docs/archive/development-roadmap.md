@@ -1,4 +1,4 @@
-> **Archived 2026-12-23. Replaced by [docs/roadmap.md](../roadmap.md).** This plan builds on Supabase and takes payment after the job.
+> **Archived 2026-12-23. Replaced by [docs/roadmap.md](../roadmap.md).** This plan takes payment after the job. The client now pays at hire.
 
 # Jeeker development roadmap
 
