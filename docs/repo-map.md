@@ -26,6 +26,7 @@ Next.js for web.
 | `docs`                   | Product and technical docs, one file per topic                       | `docs/decisions.md`                        |
 | `scripts`                | Small scripts for types, checks and releases. `raw-colour.test.ts` guards app colours. | [`docs/design.md`](design.md#11-tokens-in-code) |
 | `.claude`                | Claude Code settings, hooks, sub-agents, rules and skills            | `CLAUDE.md`                                |
+| `.codex`                 | Runs the same command guard in Codex                                 | `AGENTS.md`                                |
 | `.github`                | Automated checks and release tagging                                 | [CI setup](../.github/workflows/README.md) |
 
 ## Who may import what

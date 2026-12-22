@@ -22,6 +22,7 @@ jeeker/
 ├── .env.example                 Variable names only, never values
 ├── docker-compose.yml           Local PostgreSQL with PostGIS
 ├── .claude/                     Claude Code settings, hooks, agents, rules, skills
+├── .codex/hooks.json            Runs the same command guard in Codex
 ├── .github/workflows/           Automated checks and deploys
 │   └── ci.yml                   Pull request checks
 ├── apps/                        mobile, web, admin, api
