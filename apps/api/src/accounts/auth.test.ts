@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
+import { CODE_LIMIT_WINDOW_SECONDS, CODES_PER_VISITOR, MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, SMS_CODES_TOTAL } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { FakePhoneMessageAdapter, fakePhoneAdapters } from '../adapters/phone.fake';
@@ -14,6 +14,7 @@ import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { memorySignInAttempts } from './sign-in-attempts';
 import { InMemoryUserRepository } from './user.repository.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
+import { clientAddress } from '../http';
 
 const PIN = '424242';
 const phone = '+27821234567';
@@ -37,10 +38,11 @@ async function start(options?: Partial<ApiServerOptions>) {
   servers.push(server);
   await once(server, 'listening');
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const post = async (path: string, body: unknown, key?: string, token?: string) => {
+  const post = async (path: string, body: unknown, key?: string, token?: string, address?: string) => {
     const response = await fetch(base + path, {
       method: 'POST',
       headers: {
+        ...(address && { 'X-Real-IP': address }),
         'Content-Type': 'application/json',
         ...(key && { 'Idempotency-Key': key }),
         ...(token && { Authorization: `Bearer ${token}` }),
@@ -668,6 +670,157 @@ test.skipIf(!systemDatabaseUrl)('Postgres shares code consumption and resend lim
       second.post(phonePath, { phone: '+27821230000' }, 'second-link', token),
     ]);
     expect(sends.map(({ status }) => status).sort()).toEqual([202, 429]);
+  } finally {
+    await databaseA.end();
+    await databaseB.end();
+  }
+});
+
+const number = (index: number) => `+2783${String(index).padStart(7, '0')}`;
+
+async function startLimited(options?: Partial<ApiServerOptions>) {
+  const adapter = new FakePhoneMessageAdapter();
+  const sent = vi.spyOn(adapter, 'send');
+  const env = await startWithEmail({
+    phoneCodes: new PhoneCodes({ sms: adapter, whatsapp: adapter }, phoneSecret, PIN),
+    clientIpHeader: 'x-real-ip',
+    ...options,
+  });
+  const code = (body: unknown, address = '10.0.0.1', key?: string) => env.post('/v1/auth/pin', body, key, undefined, address);
+  return { ...env, sent, code };
+}
+
+const reason = (result: { body?: { error?: { details?: { reason?: string } } } }) => result.body?.error?.details?.reason;
+
+test('one address gets a shared allowance of codes an hour across every channel and route', async () => {
+  const { code, post, verifyEmail, deliveredCode, sent } = await startLimited();
+  const at = '10.0.0.1';
+  expect((await code({ email }, at)).status).toBe(202);
+  const { body: { token } } = await verifyEmail(email, deliveredCode(), 'session');
+  expect((await post(phonePath, { phone: number(1) }, 'link', token, at)).status).toBe(202);
+  expect((await post('/v1/me/email', { email: 'next@example.net' }, 'save', token, at)).status).toBe(200);
+  for (let index = 3; index < CODES_PER_VISITOR; index++) {
+    const body = index % 3 === 0 ? { phone: number(index + 1) }
+      : index % 3 === 1 ? { phone: number(index + 1), channel: 'whatsapp' } : { email: `n${index}@example.net` };
+    expect((await code(body, at)).status).toBe(202);
+  }
+
+  const calls = sent.mock.calls.length;
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const refused = await code({ phone: number(100) }, at, 'over');
+  expect(refused.status).toBe(429);
+  expect(refused.body.error).toMatchObject({ code: 'rate_limited', details: { reason: 'too_many_codes' } });
+  const left = CODE_LIMIT_WINDOW_SECONDS - clock / 1000;
+  expect(Number(refused.headers.get('retry-after'))).toBe(left);
+  expect(refused.body.error.details.retry_after_seconds).toBe(left);
+  expect(reason(await post(phonePath, { phone: number(101) }, 'link-over', token, at))).toBe('too_many_codes');
+  expect(reason(await post('/v1/me/email', { email: 'over@example.net' }, 'save-over', token, at))).toBe('too_many_codes');
+  expect(sent).toHaveBeenCalledTimes(calls);
+  // The refusal saved no resend wait, so the same number works at once from another address.
+  expect((await code({ phone: number(100) }, '10.0.0.2')).status).toBe(202);
+
+  clock = CODE_LIMIT_WINDOW_SECONDS * 1000;
+  expect((await code({ phone: number(102) }, at)).status).toBe(202);
+});
+
+test('resend-wait refusals and idempotent replays do not use the allowance', async () => {
+  const { code } = await startLimited();
+  expect((await code({ phone: number(0) }, undefined, 'first')).status).toBe(202);
+  for (let index = 0; index < CODES_PER_VISITOR; index++) {
+    expect((await code({ phone: number(0) }, undefined, 'first')).status).toBe(202);
+    expect(reason(await code({ phone: number(0) }))).toBeUndefined();
+  }
+  for (let index = 1; index < CODES_PER_VISITOR; index++) expect((await code({ phone: number(index) })).status).toBe(202);
+  expect(reason(await code({ phone: number(99) }))).toBe('too_many_codes');
+});
+
+test('the SMS total pauses SMS only, and a refused SMS does not use the visitor allowance', async () => {
+  const { code, sent } = await startLimited();
+  for (let index = 0; index < SMS_CODES_TOTAL; index++) {
+    expect((await code({ phone: number(index) }, `10.0.1.${Math.floor(index / CODES_PER_VISITOR)}`)).status).toBe(202);
+  }
+  const fresh = '10.0.2.1';
+  const paused = await code({ phone: number(500) }, fresh);
+  expect(paused.status).toBe(429);
+  expect(paused.body.error).toMatchObject({ code: 'rate_limited', details: { reason: 'sms_paused' } });
+  expect(Number(paused.headers.get('retry-after'))).toBeGreaterThan(0);
+  expect(sent).toHaveBeenCalledTimes(SMS_CODES_TOTAL);
+  expect((await code({ phone: number(500), channel: 'whatsapp' }, fresh)).status).toBe(202);
+  expect((await code({ email }, fresh)).status).toBe(202);
+  for (let index = 2; index < CODES_PER_VISITOR; index++) {
+    expect((await code({ phone: number(600 + index), channel: 'whatsapp' }, fresh)).status).toBe(202);
+  }
+  expect(reason(await code({ phone: number(700), channel: 'whatsapp' }, fresh))).toBe('too_many_codes');
+});
+
+test('instances sharing a store share both counts, including concurrent requests', async () => {
+  const shared = { signInAttempts: memorySignInAttempts(), signInAttemptSecret: randomUUID() };
+  const [first, second] = [await startLimited(shared), await startLimited(shared)];
+  const visitor = await Promise.all(Array.from({ length: CODES_PER_VISITOR + 5 }, (_, index) =>
+    (index % 2 ? first : second).code({ phone: number(index), channel: 'whatsapp' })));
+  expect(visitor.filter(({ status }) => status === 202)).toHaveLength(CODES_PER_VISITOR);
+  expect(visitor.filter((result) => reason(result) === 'too_many_codes')).toHaveLength(5);
+
+  const limits = { signInAttempts: memorySignInAttempts(), signInAttemptSecret: randomUUID(), codeLimits: { smsTotal: 3 } };
+  const [third, fourth] = [await startLimited(limits), await startLimited(limits)];
+  const total = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+    (index % 2 ? third : fourth).code({ phone: number(index) }, `10.0.3.${index}`)));
+  expect(total.filter(({ status }) => status === 202)).toHaveLength(3);
+  expect(total.filter((result) => reason(result) === 'sms_paused')).toHaveLength(5);
+});
+
+test('without a configured header a forwarded address is ignored', async () => {
+  const { code } = await startLimited({ clientIpHeader: undefined });
+  for (let index = 0; index < CODES_PER_VISITOR; index++) {
+    expect((await code({ phone: number(index) }, `10.0.4.${index}`)).status).toBe(202);
+  }
+  expect(reason(await code({ phone: number(99) }, '10.0.4.99'))).toBe('too_many_codes');
+});
+
+test.each([
+  ['socket IPv4', undefined, '203.0.113.7', {}, '203.0.113.7'],
+  ['spoofed header, none configured', undefined, '203.0.113.7', { 'x-real-ip': '198.51.100.1' }, '203.0.113.7'],
+  ['configured header', 'x-real-ip', '10.0.0.1', { 'x-real-ip': ' 198.51.100.1 ' }, '198.51.100.1'],
+  ['last entry wins', 'X-Forwarded-For', '10.0.0.1', { 'x-forwarded-for': '1.2.3.4, 198.51.100.1' }, '198.51.100.1'],
+  ['repeated header', 'x-forwarded-for', '10.0.0.1', { 'x-forwarded-for': ['1.2.3.4', '198.51.100.1'] }, '198.51.100.1'],
+  ['IPv4-mapped', undefined, '::ffff:203.0.113.7', {}, '203.0.113.7'],
+  ['IPv4-mapped, long hex', undefined, '0:0:0:0:0:FFFF:cb00:7107', {}, '203.0.113.7'],
+  ['IPv6 /64', undefined, '2001:db8:1:2:aaaa:bbbb:cccc:dddd', {}, '2001:db8:1:2::/64'],
+  ['same /64, other spelling', undefined, '2001:0DB8:0001:0002::1', {}, '2001:db8:1:2::/64'],
+  ['another /64', undefined, '2001:db8:1:3::1', {}, '2001:db8:1:3::/64'],
+  ['compressed prefix', undefined, '2001:db8::1', {}, '2001:db8:0:0::/64'],
+  ['loopback', undefined, '::1', {}, '0:0:0:0::/64'],
+  ['zone id', undefined, 'fe80::1%en0', {}, 'fe80:0:0:0::/64'],
+  ['missing header', 'x-real-ip', '10.0.0.1', {}, 'unknown'],
+  ['garbage', 'x-real-ip', '10.0.0.1', { 'x-real-ip': 'not-an-address' }, 'unknown'],
+  ['port', 'x-real-ip', '10.0.0.1', { 'x-real-ip': '198.51.100.1:80' }, 'unknown'],
+  ['no socket address', undefined, undefined, {}, 'unknown'],
+])('clientAddress: %s', (_name, header, remoteAddress, headers, expected) => {
+  expect(clientAddress({ headers, socket: { remoteAddress } } as unknown as Parameters<typeof clientAddress>[0], header)).toBe(expected);
+});
+
+test.skipIf(!systemDatabaseUrl)('Postgres counts codes per visitor and SMS in total across instances', async () => {
+  const databaseA = createSystemDb(systemDatabaseUrl!);
+  const databaseB = createSystemDb(systemDatabaseUrl!);
+  const instant = Math.floor(Date.now() / 3_600_000) * 3_600_000 + 60_000;
+  try {
+    const shared = { signInAttemptSecret: randomUUID(), now: () => instant, codeLimits: { perVisitor: 3, smsTotal: 4 } };
+    const first = await startLimited({ ...shared, systemDb: databaseA });
+    const second = await startLimited({ ...shared, systemDb: databaseB });
+    const burst = (address: string, from: number) => Promise.all(Array.from({ length: 6 }, (_, index) =>
+      (index % 2 ? first : second).code({ phone: number(from + index) }, address)));
+    const [a, b] = await Promise.all([burst('10.1.0.1', 0), burst('10.1.0.2', 10)]);
+    const all = [...a, ...b];
+    expect(all.filter(({ status }) => status === 202)).toHaveLength(4);
+    expect(all.every((result) => result.status === 202 || reason(result) !== undefined)).toBe(true);
+    // A refused SMS used none of the visitor's allowance.
+    for (const [address, results] of [['10.1.0.1', a], ['10.1.0.2', b]] as const) {
+      const left = 3 - results.filter(({ status }) => status === 202).length;
+      for (let index = 0; index < left; index++) {
+        expect((await first.code({ phone: number((address.endsWith('1') ? 100 : 150) + index), channel: 'whatsapp' }, address)).status).toBe(202);
+      }
+      expect(reason(await second.code({ phone: number(address.endsWith('1') ? 200 : 201), channel: 'whatsapp' }, address))).toBe('too_many_codes');
+    }
   } finally {
     await databaseA.end();
     await databaseB.end();

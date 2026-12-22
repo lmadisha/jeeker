@@ -51,7 +51,7 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | API | `TEXTBEE_DEVICE_ID` | Registered Android device that sends the SMS. Jeeker sends the ID in the JSON body of TextBee's `/api/v1/gateway/send-sms` endpoint |
 | API | `TWILIO_ACCOUNT_SID` | Twilio account SID (`AC` and 32 hex characters). Twilio is used only when all three `TWILIO_*` values are set and valid. It sends SMS when TextBee cannot confirm a send, or is not configured. Twilio charges per SMS |
 | API secret | `TWILIO_AUTH_TOKEN` | Twilio auth token |
-| API | `TWILIO_MESSAGING_SERVICE_SID` | Messaging Service that sends the SMS (`MG` and 32 hex characters). In Twilio's SMS geo permissions, allow only South Africa |
+| API | `TWILIO_MESSAGING_SERVICE_SID` | Messaging Service that sends the SMS (`MG` and 32 hex characters). Jeeker takes numbers from every country (#323), so in Twilio's SMS geo permissions allow each country you expect users from. Twilio refuses SMS to the others |
 | API | `WAHA_URL` | WAHA base URL for WhatsApp. Use HTTPS. HTTP is allowed for `localhost` and `127.0.0.1` |
 | API secret | `WAHA_API_KEY` | Required to call the WAHA API |
 | API | `WAHA_SESSION` | Running WhatsApp session used to send codes |
@@ -62,6 +62,7 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | API secret | `SMTP_PASS` | SMTP relay password |
 | API | `EMAIL_FROM` | Sender address authorised by the relay |
 | API secret | `EMAIL_CODE_SECRET` | At least 32 bytes. Derives phone and email codes and attempt keys. Share the value across instances. The local fake can use a generated process-local key. Locally, each phone channel uses its real provider when its variables are set and a fake otherwise. Both use `DEV_SIGN_IN_PIN` (default `123456`) |
+| API | `CLIENT_IP_HEADER` | Only for the container behind a proxy (2026-12-22, #323): the request header that carries the visitor's address, for the code limits. The proxy must overwrite it or append to it, because the API reads its last entry. Without it every visitor behind the proxy shares one limit. Not needed on Vercel, where the API reads `x-real-ip` |
 | API | `APP_PUBLIC_URL` | Public HTTP(S) web URL for email footer and action links |
 | Vercel, web project | `NEXT_PUBLIC_API_URL` | Base URL of the API deployment. Not read by the code yet |
 

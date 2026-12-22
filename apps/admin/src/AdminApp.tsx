@@ -1,5 +1,5 @@
 import { LoadingState, EmptyState, ErrorState, RequestState, NotAllowedState } from './ScreenState';
-import { en, errorText } from '@jeeker/i18n';
+import { codeLimitText, en, errorText } from '@jeeker/i18n';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 // Use the workspace entry points without adding dependencies to the frozen lockfile.
@@ -101,6 +101,8 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
       setPhone(target);
       setWait(PIN_RESEND_WAIT_SECONDS);
     } catch (failure) {
+      const limit = codeLimitText(failure);
+      if (limit) return setError(limit);
       const seconds = failure instanceof ApiError && failure.code === 'rate_limited'
         ? failure.details?.retry_after_seconds
         : undefined;

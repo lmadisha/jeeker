@@ -55,6 +55,7 @@ The routes check `auth.sign_in` for the public visitor. Jeeker issues the code a
 - **Phone delivery channel.** For a phone PIN request, `channel` accepts `"sms"` (default) or `"whatsapp"`. Any other value returns `400 validation_failed` with `details.field: "channel"`. The email form ignores `channel`. Both phone channels share the resend wait and wrong-code cap.
 - **Retries.** Both accept `Idempotency-Key`. The same key and body replays the first successful response with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`.
 - **Resend wait.** Another PIN request for the same identifier inside `PIN_RESEND_WAIT_SECONDS` returns `429 rate_limited`, with `details.retry_after_seconds` and a `Retry-After` header. The wait starts before delivery and applies even if delivery fails, including when linking a phone or saving an account email.
+- **Code limits** (#323, 2026-12-22). One internet connection (an IPv4 address or IPv6 /64) can request `CODES_PER_VISITOR` (10) codes per fixed hour across SMS, WhatsApp and email, including adding a phone and saving an account email. All visitors together can request `SMS_CODES_TOTAL` (200) SMS codes per fixed hour; WhatsApp and email continue when that is reached. A refusal is `429 rate_limited` with `details.reason` `too_many_codes` or `sms_paused`, and `Retry-After` / `details.retry_after_seconds` give the seconds left in the hour. No code is sent, no resend wait starts and neither count increases. A request counts even if delivery then fails. Resend-wait refusals and replays do not count. PIN checks are not limited by these.
 - **Wrong PIN.** A wrong PIN returns `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` wrong attempts, verification returns `429 rate_limited` with `details.reason` set to `new_pin_required`. The wait and attempt cap are shared by API instances through `sign_in_attempts`. Attempt keys are HMACs. Error responses and logs omit identifiers, codes and session tokens.
 - **Code lifetime.** Verification requires a requested code. A code is valid for 10 minutes from sending. A new code replaces the old one. Each code can be accepted once. A retry with the same `Idempotency-Key` and code succeeds on any API instance until the code would have expired, so a lost reply can be recovered. A second verification of a consumed challenge with a different retry key returns `429 rate_limited`. Resends keep the wrong-code count for the send’s 10-minute window.
 - **Unavailable delivery.** An unconfigured delivery channel returns `503 sign_in_unavailable` and leaves the resend wait unchanged. A delivery failure also returns `503 sign_in_unavailable` and keeps the wait.
@@ -1199,7 +1200,7 @@ instances. Resends keep the wrong-code count for the send’s 10-minute window.
 | 401 | `invalid_pin` | The code is wrong, invalid or stale |
 | 409 | `email_taken` | Verification only. Another account already verified the address |
 | 422 | `validation_failed` | `details.field` identifies an invalid `email` or `idempotency_key`. The email must be one bare ASCII mailbox: no display name, comment, list or group |
-| 429 | `rate_limited` | A resend is too soon, or the attempt limit was reached. The latter sets `details.reason` to `new_pin_required` |
+| 429 | `rate_limited` | A resend is too soon, the attempt limit was reached (`details.reason` is `new_pin_required`), or the connection used its code limit (`too_many_codes`, see [Sign-in](#sign-in)) |
 | 503 | `email_unavailable` | Email verification is unconfigured, or SMTP delivery failed |
 
 #### Account phone
@@ -1208,7 +1209,7 @@ instances. Resends keep the wrong-code count for the send’s 10-minute window.
 `202` with an empty body. `POST /v1/me/phone/verify` takes the same phone
 and a six-digit `pin`, then returns `200` with the `GET /v1/me` response.
 Both check `account.phone` on the caller's own account and require
-`Idempotency-Key`. The optional `channel` and its validation follow [Sign-in](#sign-in). A caller who already has a phone receives `409 phone_exists` before delivery. A phone linked to another
+`Idempotency-Key`. Sending a code is subject to the code limits in [Sign-in](#sign-in) (`429` with `too_many_codes` or `sms_paused`). The optional `channel` and its validation follow [Sign-in](#sign-in). A caller who already has a phone receives `409 phone_exists` before delivery. A phone linked to another
 account returns `409 phone_taken` only after a correct PIN. Retry a lost verification reply with the same key and code. The resend wait applies to both the
 destination phone and the caller's account. A `429` caused by the account
 wait sends nothing, so the add-phone screen stays on number entry unless that
@@ -1464,7 +1465,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `jobs_unavailable`             | 503      | No job store is wired in this environment                                                                                          |
 | `bookings_unavailable`         | 503      | No booking store or payment provider is wired in this environment                                                                  |
 | `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or the webhook is missing its provider or system database (503)                                    |
-| `rate_limited`                 | 429      | Too many requests. `Retry-After` and `details.retry_after_seconds` give the delay in whole seconds                                                                             |
+| `rate_limited`                 | 429      | Too many requests. `Retry-After` and `details.retry_after_seconds` give the delay in whole seconds. Code requests add `details.reason` `too_many_codes` or `sms_paused` |
 | permission_denied              | 403      | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 
 Every refused `can()` goes through `sendDenied` in `apps/api/src/http.ts`. It answers `id_not_verified` when `denialReason` in `packages/shared` finds the user would pass at level 2, and `permission_denied` otherwise. A level-1 user opening a chat thread gets `id_not_verified` too, not `not_found`.

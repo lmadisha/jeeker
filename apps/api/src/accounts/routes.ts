@@ -27,19 +27,21 @@ import {
 import messages from '../../../../packages/i18n/src/en.json';
 import { bearerToken } from '../adapters/auth';
 import type { StorageAdapter } from '../adapters/storage';
-import { readJson, sendError, sendJson, sendRateLimited } from '../http';
+import { clientAddress, readJson, sendError, sendJson, sendRateLimited } from '../http';
 import { createMutationReplay, mutationKey } from '../mutate';
 import { EmailDeliveryError } from '../email/codes';
-import type { AccountService } from './account.service';
+import type { AccountService, CodeWait } from './account.service';
 import type { UserAccount, UserDetails } from './user.repository';
 
 export interface AuthDeps {
   service: AccountService;
+  /** The header this deployment's proxy sets to the visitor's address. Unset: the socket address. */
+  clientIpHeader?: string;
 }
 
 /** A visitor can request a challenge and exchange a correct code for a session. */
-export function createAuthRoutes({ service }: AuthDeps) {
-  type Result = Awaited<ReturnType<AccountService['signIn']>> | 'sign_in_unavailable' | null;
+export function createAuthRoutes({ service, clientIpHeader }: AuthDeps) {
+  type Result = Awaited<ReturnType<AccountService['signIn']>> | CodeWait | 'sign_in_unavailable' | null;
   const mutate = createMutationReplay<Result>((result) => result === null || (typeof result === 'object' && 'token' in result));
   const replaySecret = randomBytes(32);
 
@@ -71,7 +73,10 @@ export function createAuthRoutes({ service }: AuthDeps) {
     return mutate(request, response, `visitor:${path}`, path, () => ({
       run: async () => {
         try {
-          if (isPin) return email ? await service.requestEmailPin(email) : await service.requestPin(phone!, channel);
+          if (isPin) {
+            const address = clientAddress(request, clientIpHeader);
+            return email ? await service.requestEmailPin(email, address) : await service.requestPin(phone!, channel, address);
+          }
           return email ? await service.signInByEmail(email, pin!, mutationKey(request)) : await service.signIn(phone!, pin!, mutationKey(request));
         } catch (error) {
           if (error instanceof EmailDeliveryError) return 'sign_in_unavailable';
@@ -82,7 +87,7 @@ export function createAuthRoutes({ service }: AuthDeps) {
       if (result === null) { response.writeHead(202).end(); return; }
       if (result === 'sign_in_unavailable') return signInUnavailable(response);
       if (result === 'invalid_pin') return invalidPin(response);
-      if ('retryAfterSeconds' in result) return pinWait(response, result.retryAfterSeconds, !isPin);
+      if ('retryAfterSeconds' in result) return pinWait(response, result, !isPin);
       if (replayed) {
         const account = await service.authenticate(result.token);
         if (!account || account === 'unavailable') return invalidPin(response);
@@ -106,12 +111,15 @@ const invalidPin = (response: ServerResponse) => sendError(response, 401, 'inval
 const signInUnavailable = (response: ServerResponse) =>
   sendError(response, 503, 'sign_in_unavailable', 'Sign-in is unavailable.');
 
-const pinWait = (response: ServerResponse, wait: number, verify: boolean) =>
-  sendRateLimited(response, wait, verify ? 'Too many wrong PINs. Ask for a new PIN.' : 'Wait before asking for another PIN.',
-    verify ? 'new_pin_required' : undefined);
+const pinWait = (response: ServerResponse, { retryAfterSeconds, reason }: CodeWait, verify: boolean) =>
+  sendRateLimited(response, retryAfterSeconds,
+    reason === 'sms_paused' ? 'SMS codes are paused.' : reason ? 'Too many codes were requested.'
+      : verify ? 'Too many wrong PINs. Ask for a new PIN.' : 'Wait before asking for another PIN.',
+    reason ?? (verify ? 'new_pin_required' : undefined));
 
 export interface MeDeps {
   service: AccountService;
+  clientIpHeader?: string;
   /** Replies already sent to POST /v1/me/roles, by user and Idempotency-Key. */
   replays?: Map<string, { body: string; response: AccountResponse }>;
   storage?: StorageAdapter;
@@ -180,7 +188,7 @@ async function fullMeBody(user: UserAccount, deps: MeDeps): Promise<MeResponse> 
   return body;
 }
 
-type EmailResult = MeResponse | 'email_unavailable' | 'email_taken' | 'invalid_pin' | false | { retryAfterSeconds: number };
+type EmailResult = MeResponse | 'email_unavailable' | 'email_taken' | 'invalid_pin' | false | CodeWait;
 
 export function createEmailRoutes(deps: MeDeps) {
   const replaySecret = randomBytes(32);
@@ -229,7 +237,7 @@ export function createEmailRoutes(deps: MeDeps) {
       run: () => inOrder(user.id, async () => {
         try {
           const result = email
-            ? await deps.service.saveEmail(user.id, email)
+            ? await deps.service.saveEmail(user.id, email, clientAddress(request, deps.clientIpHeader))
             : await deps.service.verifyEmail(user.id, pin!, mutationKey(request));
           return result === true ? fullMeBody(user, deps) : result;
         } catch (error) {
@@ -243,9 +251,7 @@ export function createEmailRoutes(deps: MeDeps) {
       if (result === 'invalid_pin') return sendError(response, 401, result, 'That PIN is not right.');
       if (!result) return sendError(response, 401, 'unauthenticated', 'Sign in to continue.');
       if ('retryAfterSeconds' in result) {
-        return sendRateLimited(response, result.retryAfterSeconds,
-          verify ? 'Too many wrong PINs. Ask for a new PIN.' : 'Wait before asking for another PIN.',
-          verify ? 'new_pin_required' : undefined);
+        return pinWait(response, result, verify);
       }
       sendJson(response, 200, result);
     }, { body: email ?? createHmac('sha256', replaySecret).update(pin!).digest('hex') });
@@ -253,7 +259,7 @@ export function createEmailRoutes(deps: MeDeps) {
 }
 
 export function createPhoneRoutes(deps: MeDeps) {
-  type Result = MeResponse | { retryAfterSeconds: number } | 'invalid_pin' | 'phone_taken' | 'phone_exists' | 'sign_in_unavailable' | null;
+  type Result = MeResponse | CodeWait | 'invalid_pin' | 'phone_taken' | 'phone_exists' | 'sign_in_unavailable' | null;
   const secret = randomBytes(32);
   const mutate = createMutationReplay<Result>((result) => result === null
     || result === 'phone_taken' || result === 'phone_exists' || (typeof result === 'object' && !('retryAfterSeconds' in result)));
@@ -285,7 +291,7 @@ export function createPhoneRoutes(deps: MeDeps) {
       run: async () => {
         if (!verify) {
           if (user.phone) return 'phone_exists';
-          return deps.service.requestPin(phone, channel, user.id);
+          return deps.service.requestPin(phone, channel, clientAddress(request, deps.clientIpHeader), user.id);
         }
         const result = await deps.service.verifyPhone(user.id, phone, pin!, mutationKey(request));
         return result === true ? fullMeBody({ ...user, phone }, deps) : result;
@@ -296,7 +302,7 @@ export function createPhoneRoutes(deps: MeDeps) {
       if (result === 'sign_in_unavailable') return signInUnavailable(response);
       if (result === 'phone_exists') return sendError(response, 409, result, 'Your account already has a phone.');
       if (result === 'phone_taken') return sendError(response, 409, result, 'That phone is already in use.');
-      if ('retryAfterSeconds' in result) return pinWait(response, result.retryAfterSeconds, verify);
+      if ('retryAfterSeconds' in result) return pinWait(response, result, verify);
       sendJson(response, 200, result);
     }, { body: fingerprint });
   };

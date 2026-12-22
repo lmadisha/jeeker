@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
 import { me, requestPin } from '@jeeker/api-client';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import { act, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 
@@ -67,6 +67,39 @@ test.each([
   } finally {
     await act(async () => root.unmount());
     link.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each(['too_many_codes', 'sms_paused'])('%s keeps number entry and resend where they are', async (reason) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.clearAllMocks();
+  const refusal = { code: 'rate_limited', details: { retry_after_seconds: 2400, reason } };
+  vi.mocked(requestPin).mockRejectedValue(refusal);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const click = (text: string) => act(async () =>
+    [...container.querySelectorAll('button')].find((button) => button.textContent === text)!.click());
+  try {
+    session.phone = '';
+    await act(async () => root.render(<Phone />));
+    await act(async () => {
+      const input = container.querySelector('input')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '0821234567');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(en.signIn.sendSms);
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(errorText(reason));
+    expect(session.startPin).not.toHaveBeenCalled();
+
+    session.phone = '+27821234567';
+    await act(async () => root.render(<Pin />));
+    await click(en.signIn.resend);
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(errorText(reason));
+    expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toContain(en.signIn.resend);
+  } finally {
+    await act(async () => root.unmount());
+    vi.mocked(requestPin).mockReset();
     vi.unstubAllGlobals();
   }
 });

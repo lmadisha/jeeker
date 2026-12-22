@@ -69,10 +69,13 @@ export function emailEditor({ mode, initial, read, save, verify, newKey, request
     } catch (failure) {
       const error = requestError(failure);
       retry = error.status === 0 || (error.status ?? 0) >= 500 ? { operation, value, key } : undefined;
+      const reason = error.details?.reason;
+      // A code limit sent nothing and can be an hour away, so it starts no resend countdown.
+      const limit = reason === 'too_many_codes' || reason === 'sms_paused' ? reason : undefined;
       const wait = error.details?.retry_after_seconds;
-      const resendWait = operation === 'save' && typeof wait === 'number' ? Date.now() + wait * 1000 : undefined;
+      const resendWait = operation === 'save' && !limit && typeof wait === 'number' ? Date.now() + wait * 1000 : undefined;
       update({
-        error: error.details?.reason === 'new_pin_required' ? 'new_pin_required' : error.code ?? 'unknown',
+        error: limit ?? (reason === 'new_pin_required' ? reason : error.code ?? 'unknown'),
         ...(resendWait !== undefined && { resendAt: resendWait }),
       });
       return false;

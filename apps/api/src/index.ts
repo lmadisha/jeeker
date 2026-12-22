@@ -53,6 +53,7 @@ createApiServer({
   }),
   signInAttemptSecret: process.env.EMAIL_CODE_SECRET,
   requireDurableSignInAttempts: true,
+  clientIpHeader: process.env.CLIENT_IP_HEADER,
   systemDb,
   emailOutbox,
   tasksSecret: process.env.TASKS_SECRET,

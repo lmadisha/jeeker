@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #323 Added: code request limits, 10 an hour per connection and 200 SMS an hour in total (`packages/shared/src/constants.ts`, `apps/api/src/accounts/account.service.ts`, `routes.ts`, `http.ts`, `server.ts`, `index.ts`, `vercel.ts`; env var `CLIENT_IP_HEADER`). Web, mobile and admin sign-in and the account email screens show why a code was not sent (`Phone.tsx`, `Pin.tsx`, `AdminApp.tsx`, `packages/api-client/src/email-editor.ts`, `packages/i18n`). CI now runs `auth.test.ts` against PostgreSQL. `docs/environments.md` no longer limits Twilio to South Africa. No migration.
+
 - #322 adds Twilio as the SMS fallback in `adapters/phone.ts`: it sends when TextBee fails or does not report the message sent within 6 seconds, and sends alone when only Twilio is configured. `postJson` in `email.http.ts` now returns the response and accepts a form body. New variables: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. `phone.test.ts` covers the fallback.
 
 - #320 sends Brevo email through the shared SMTP transport in `email.smtp.ts`, sets Reply-To on every routed email in `email.ts` and `email.resend.ts`, and reads the agreed `RESEND_*` and `BREVO_*` names. It removes `email.brevo.ts`, `RESEND_FROM`, `BREVO_API_KEY`, `BREVO_PAYMENTS_FROM` and `BREVO_UPDATES_FROM`. `.env.example` lists the Resend, Brevo, TextBee and WAHA variables.

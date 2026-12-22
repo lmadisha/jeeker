@@ -1,5 +1,5 @@
 import { me, requestPin } from '@jeeker/api-client';
-import { errorText, en } from '@jeeker/i18n';
+import { codeLimitText, en, errorText } from '@jeeker/i18n';
 import { DEFAULT_PHONE_COUNTRY, PIN_RESEND_WAIT_SECONDS, PHONE_COUNTRIES, detectCountry, formatNational, normaliseEmail, toE164, type PhoneChannel } from '@jeeker/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -52,15 +52,17 @@ export default function Phone({ email = false, onPhoneCode }: {
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const wait = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
+      // A code limit sent nothing, so stay here whatever wait it names.
+      const limit = codeLimitText(e);
       // An account-wide linking wait sends nothing, so only a number just sent to goes on.
-      if (code === 'rate_limited' && wait && target !== failed && (!onPhoneCode || target === sentTo)) {
+      if (!limit && code === 'rate_limited' && wait && target !== failed && (!onPhoneCode || target === sentTo)) {
         // A PIN was sent a moment ago: go on to the PIN screen and count down the rest.
         codeSent(target, target === sentTo ? phoneChannel : channel, wait);
       } else {
         if (code === 'sign_in_unavailable') setFailed(target);
-        setError(!email && code === 'sign_in_unavailable'
+        setError(limit ?? (!email && code === 'sign_in_unavailable'
           ? (channel === 'sms' ? t.smsUnavailable : t.whatsAppUnavailable).replace('{seconds}', String(PIN_RESEND_WAIT_SECONDS))
-          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
+          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code)));
       }
     } finally {
       setBusy(false);
