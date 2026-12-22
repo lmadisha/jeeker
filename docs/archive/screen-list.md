@@ -1,3 +1,5 @@
+> **Archived 2026-12-23. Replaced by [docs/screens.md](../screens.md).** The live screens use other IDs, such as W-01 and C-04.
+
 # Jeeker screen list
 
 **First draft · 10 November 2026**

@@ -34,7 +34,7 @@ Name: Jeeker (Job + Seeker). The user wants modern, fluid and youth-oriented, wi
 
 ## Evidence on Hand
 
-docs/product-requirements.md, docs/screen-list.md, docs/api.md and docs/cancellations-and-refunds.md. There are no real customer testimonials, user photos, adoption metrics or payment guarantees. Design examples are fictional fixtures and must be labelled in the review pack.
+docs/requirements.md, docs/screens.md, docs/api.md and docs/cancellation-policy.md. There are no real customer testimonials, user photos, adoption metrics or payment guarantees. Design examples are fictional fixtures and must be labelled in the review pack.
 
 ## Product Principles
 
