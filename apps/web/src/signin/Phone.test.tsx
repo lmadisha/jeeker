@@ -171,3 +171,21 @@ test('after a failed WhatsApp send, the resend wait for that number shows an err
   expect(push).not.toHaveBeenCalled();
   expect(find('role', 'alert').children).toContain(errorText('pin_resend_too_soon'));
 });
+
+test.each(['too_many_codes', 'sms_paused'])('%s sent no code, so number entry stays and says why', async (reason) => {
+  enterPhone('0294924995');
+  vi.mocked(requestPin).mockRejectedValueOnce({ code: 'rate_limited', details: { retry_after_seconds: 2400, reason } });
+  await find('tag', 'form').onSubmit!({ preventDefault: noop });
+  expect(find('role', 'alert').children).toContain(errorText(reason));
+  expect(session.startPin).not.toHaveBeenCalled();
+  expect(push).not.toHaveBeenCalled();
+});
+
+test.each(['too_many_codes', 'sms_paused'])('a resend refused with %s says why and starts no countdown', async (reason) => {
+  Object.assign(session, { phone: '+27294924995', pinMethod: 'phone', phoneChannel: 'sms' });
+  phoneForm = <Pin />;
+  vi.mocked(requestPin).mockRejectedValueOnce({ code: 'rate_limited', details: { retry_after_seconds: 2400, reason } });
+  await find('children', en.signIn.resend).onClick!();
+  expect(find('role', 'alert').children).toContain(errorText(reason));
+  expect(find('children', en.signIn.resend)).toBeTruthy();
+});

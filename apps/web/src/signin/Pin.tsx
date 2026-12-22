@@ -1,7 +1,7 @@
 'use client';
 
 import { createSession, keyPerRequest, me, requestPin } from '@jeeker/api-client';
-import { en, errorText } from '@jeeker/i18n';
+import { codeLimitText, en, errorText } from '@jeeker/i18n';
 import { PIN_LENGTH, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -73,11 +73,13 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       const left = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
-      if (code === 'rate_limited' && left) setWait(left);
-      setError(email && code === 'rate_limited' ? en.signIn.emailCodeResendTooSoon
+      // A code limit can be an hour away: say so instead of counting it down.
+      const limit = codeLimitText(e);
+      if (!limit && code === 'rate_limited' && left) setWait(left);
+      setError(limit ?? (email && code === 'rate_limited' ? en.signIn.emailCodeResendTooSoon
         : !email && code === 'sign_in_unavailable'
           ? (phoneChannel === 'sms' ? en.signIn.smsUnavailable : en.signIn.whatsAppUnavailable).replace('{seconds}', String(PIN_RESEND_WAIT_SECONDS))
-          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code));
+          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code)));
     } finally {
       setSending(false);
     }

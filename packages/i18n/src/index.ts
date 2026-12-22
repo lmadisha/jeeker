@@ -48,6 +48,12 @@ export function errorText(code: string): string {
   return (en.errors as Record<string, string>)[code] ?? en.errors.unknown;
 }
 
+/** The message when a code limit refused the request, so no code was sent. Otherwise undefined. */
+export function codeLimitText(error: unknown): string | undefined {
+  const reason = (error as { details?: { reason?: unknown } }).details?.reason;
+  return reason === 'too_many_codes' || reason === 'sms_paused' ? errorText(reason) : undefined;
+}
+
 export function offlineRefusalText(kind: 'apply' | 'sendMessage' | 'markDone', code: string, reason?: string) {
   let detail = errorText(code);
   if (kind === 'apply' && code === 'job_not_open') detail = en.browseJobs.notOpen;

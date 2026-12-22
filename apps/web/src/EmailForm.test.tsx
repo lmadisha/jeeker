@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { FetchLike } from '@jeeker/api-client';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, test, vi } from 'vitest';
@@ -57,6 +57,31 @@ test.each([false, true])('saves and confirms an address after loading (offline r
     await updateInput('654321');
     await submit();
     expect(done).toHaveBeenCalledOnce();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each([['address', true], ['code', false]])('a refused code request stays on the %s step and says why', async (_step, verified) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const fetch: FetchLike = vi.fn(async (_url, init) => init?.method === 'GET'
+    ? new Response(JSON.stringify({ email: 'fixture@example.net', email_verified: verified }))
+    : new Response(JSON.stringify({
+      error: { code: 'rate_limited', details: { retry_after_seconds: 2400, reason: 'too_many_codes' } },
+    }), { status: 429 }));
+  try {
+    await act(async () => root.render(<EmailForm mode={verified ? 'change' : 'verify'} client={{ baseUrl: '', getToken: () => 'fixture', fetch }} onDone={vi.fn()} />));
+    const send = () => [...container.querySelectorAll('button')].find((button) => button.textContent === en.email.send)!;
+    await act(async () => send().click());
+    expect(container.textContent).toContain(errorText('too_many_codes'));
+    expect(container.textContent).not.toContain(en.email.resendWait);
+    expect(!!container.querySelector('input[type=email]')).toBe(verified);
+    expect(send().disabled).toBe(false);
   } finally {
     await act(async () => root.unmount());
     container.remove();

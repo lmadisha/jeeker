@@ -8,6 +8,15 @@ export const PIN_LENGTH = 6;
 /** Seconds a user must wait before asking for another PIN for the same number. */
 export const PIN_RESEND_WAIT_SECONDS = 30;
 
+/** Length of the fixed window the two code limits below count in. */
+export const CODE_LIMIT_WINDOW_SECONDS = 3600;
+
+/** Code requests one internet connection may make per window, across SMS, WhatsApp and email. */
+export const CODES_PER_VISITOR = 10;
+
+/** SMS codes Jeeker sends per window in total. WhatsApp and email are not counted. */
+export const SMS_CODES_TOTAL = 200;
+
 /** Wrong PINs allowed before the pending PIN is dead and a new one must be requested. */
 export const MAX_PIN_ATTEMPTS = 5;
 
