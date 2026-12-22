@@ -168,7 +168,7 @@ Actions and payment differences under **Payment alerts** in the staff console.
 
 ## Local and CI
 
-`pnpm --filter api dev` reads `DATABASE_URL`: set it to the `jeeker_app` login of the local database to use PostgreSQL with the fake sign-in. The repository integration tests (`pnpm test apps/api/src/repositories`) run only when `TEST_APP_DATABASE_URL` is set to that same login; each test rolls back. The CI `Database checks` job sets it after the migrations.
+`pnpm --filter api dev` reads `DATABASE_URL`: set it to the `jeeker_app` login of the local database to use PostgreSQL with the fake sign-in. The API's database tests (`pnpm test apps/api`, after `pnpm db:seed`) run only when `TEST_DATABASE_URL` (admin), `TEST_APP_DATABASE_URL` (`jeeker_app`) and `TEST_SYSTEM_DATABASE_URL` (`jeeker_system`) are set; without them they show as skipped. The CI `Database checks` job sets all three and runs every API test, so a new database test file needs no workflow change.
 
 ## Not verified
 

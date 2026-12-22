@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #326 runs every API test against PostgreSQL in the `Database checks` job. `.github/workflows/ci.yml` calls `pnpm test apps/api` instead of a hand-kept list that left 15 database test files skipped. `docs/environments.md` names the three variables these tests need.
+
 - #322 adds Twilio as the SMS fallback in `adapters/phone.ts`: it sends when TextBee fails or does not report the message sent within 6 seconds, and sends alone when only Twilio is configured. `postJson` in `email.http.ts` now returns the response and accepts a form body. New variables: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_MESSAGING_SERVICE_SID`. `phone.test.ts` covers the fallback.
 
 - #320 sends Brevo email through the shared SMTP transport in `email.smtp.ts`, sets Reply-To on every routed email in `email.ts` and `email.resend.ts`, and reads the agreed `RESEND_*` and `BREVO_*` names. It removes `email.brevo.ts`, `RESEND_FROM`, `BREVO_API_KEY`, `BREVO_PAYMENTS_FROM` and `BREVO_UPDATES_FROM`. `.env.example` lists the Resend, Brevo, TextBee and WAHA variables.

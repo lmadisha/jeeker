@@ -111,19 +111,5 @@ jobs:
         env:
           TEST_APP_DATABASE_URL: postgres://jeeker_app:dev_only_change_me@127.0.0.1:5432/jeeker_dev
           TEST_SYSTEM_DATABASE_URL: postgres://jeeker_system:dev_only_change_me@127.0.0.1:5432/jeeker_dev
-        run: >-
-          pnpm test apps/api/src/accounts/user.repository.integration.test.ts
-          apps/api/src/id-documents/id-document.repository.integration.test.ts
-          apps/api/src/admin-overview/overview.repository.integration.test.ts
-          apps/api/src/certificates/certificate.repository.integration.test.ts
-          apps/api/src/jobs/job.repository.integration.test.ts
-          apps/api/src/devices/device.repository.integration.test.ts
-          apps/api/src/bookings/booking.repository.integration.test.ts
-          apps/api/src/chat/chat.repository.integration.test.ts
-          apps/api/src/reports/report.repository.integration.test.ts
-          apps/api/src/support-requests/support-request.repository.integration.test.ts
-          apps/api/src/notifications/notification.repository.integration.test.ts
-          apps/api/src/ledger/ledger.repository.integration.test.ts
-          apps/api/src/payments/payment-webhook.integration.test.ts
-          apps/api/src/admin-audit/audit.repository.integration.test.ts
-          apps/api/src/reconciliation/reconciliation.integration.test.ts
+        # Every API test, so a new database test file runs without editing this step.
+        run: pnpm test apps/api
