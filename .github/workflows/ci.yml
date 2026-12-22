@@ -113,4 +113,4 @@ jobs:
           TEST_SYSTEM_DATABASE_URL: postgres://jeeker_system:dev_only_change_me@127.0.0.1:5432/jeeker_dev
         # Every API test, so a new database test file runs without editing this step.
         # One file at a time: they share a database, and outbox.test.ts drains every due email in it.
-        run: pnpm test apps/api --no-file-parallelism
+        run: pnpm run test apps/api --no-file-parallelism
