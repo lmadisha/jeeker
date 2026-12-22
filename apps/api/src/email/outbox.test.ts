@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
 
 import en from '../../../../packages/i18n/src/en.json';
@@ -68,6 +68,12 @@ it('coalesces concurrent kicks and keeps every caller alive through the rerun', 
 });
 
 describe.skipIf(!systemDb || !admin)('email outbox on PostgreSQL', () => {
+  beforeAll(async () => {
+    // drain() takes every due email. Funded fixtures in other files stay (append-only ledger), and so do their emails.
+    // Same local-only rule as scripts/test-db.sh.
+    if (!/^postgres(ql)?:\/\/[^@/?]+@(127\.0\.0\.1|localhost):[0-9]+\/[^/?]+(\?sslmode=[a-z-]+)?$/.test(adminUrl!)) throw new Error('TEST_DATABASE_URL must be a local database.');
+    await admin!.query('delete from public.email_outbox');
+  });
   afterEach(async () => {
     await admin!.query('delete from public.users where id = any($1::uuid[])', [users.splice(0)]);
   });
