@@ -442,10 +442,10 @@ for shell in ("bash", "sh", "zsh"):
         cases.append((f"{shell}{flags} <<'EOF'\ngit push -f origin x\nEOF", 2))
 
 
-def run_hook(name, payload, env=None):
+def run_hook(name, payload, env=None, cwd=None):
     return subprocess.run(
         [str(hooks / name)], input=payload, capture_output=True, text=True,
-        env=env if env is not None else hook_env,
+        env=env if env is not None else hook_env, cwd=cwd,
     )
 
 
@@ -619,6 +619,8 @@ with TemporaryDirectory() as temp:
             {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)},
         )
         assert result.returncode == expected, (path, result)
+    result = run_hook("protect-files.sh", json.dumps({"tool_input": {"file_path": str(committed)}}), cwd=worktree)
+    assert result.returncode == 2, result
     git(worktree, "add", str(new))
     result = run_hook(
         "protect-files.sh", json.dumps({"tool_input": {"file_path": str(worktree / new)}}),
