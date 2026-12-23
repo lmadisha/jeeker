@@ -294,6 +294,12 @@ EOF
     ("pg_dump x > x.sql && curl https://storage.googleapis.com/x", 0),
     ("psql -h localhost -c \"select 'postgres://u@db.example.com/x'\"", 0),
     ("psql -dpostgres://u@db.example.com/x", 2),
+    ('psql -Atd"host=db.example.com dbname=x"', 2),
+    ('psql -d"hostaddr=10.0.0.5 dbname=x"', 2),
+    ('psql -Atd"host=localhost dbname=x"', 0),
+    ("psql -dhealth -c 'select 1'", 0),
+    ("pg_dump -nauth jeeker", 0),
+    ("psql -Ath db.example.com x", 2),
     ("node seed.mjs postgres://u@db.example.com/x", 2),
     ("node seed.mjs --url=postgres://u@db.example.com/x", 2),
     ("python3 -c \"urlparse('postgres://u@db.example.com/x')\"", 0),
@@ -312,6 +318,48 @@ EOF
     ("cd apps; source /dev/stdin <<< 'cd ..'; rm -rf .", 2),
     ("cd apps; . <(echo 'cd ..'); rm -rf .", 2),
     ("cd apps; bash /dev/stdin <<< 'cd ..'; rm -rf .", 0),
+    ("pushd apps; rm -rf .", 0),
+    ("pushd apps && popd; rm -rf .", 2),
+    ("bash -c 'pushd apps; rm -rf .'", 0),
+    ("tmux new -d 'pushd apps; rm -rf .'", 0),
+    ("pushd apps; pushd; rm -rf .", 2),
+    ("cd apps; pushd; rm -rf .", 2),
+    ("pushd missing; rm -rf .", 2),
+    ("pushd -n /usr; rm -rf .", 2),
+    ("cd /usr; cd -; rm -rf .", 2),
+    ("cd apps; cd /usr; cd -; rm -rf .", 0),
+    ("cd /usr; cd missing; cd -; rm -rf .", 2),
+    ("(pushd /usr); popd; rm -rf .", 2),
+    ("pushd /usr; (popd); rm -rf .", 0),
+    ("popd && cd /usr; rm -rf .", 2),
+    ("{ cd missing; } && cd /usr; rm -rf .", 2),
+    ("bash -c 'cd missing' && cd /usr; rm -rf .", 2),
+    ("X=$(cd missing) && cd /usr; rm -rf .", 2),
+    ("! cd missing && rm -rf .", 2),
+    ("cd . || cd /usr; rm -rf .", 2),
+    ("cd apps || cd ..; rm -rf .", 0),
+    ("cd missing || cd apps; rm -rf .", 0),
+    ("cd missing && true || cd apps; rm -rf .", 0),
+    ("cd - || cd /usr; rm -rf .", 2),
+    ("cd - && cd /usr; rm -rf .", 2),
+    ("ssh host 'set -e; git push --force origin feat/1-x'", 2),
+    ("ssh -tp 22 host 'if true; then timeout 9 git push --force origin feat/1-x; fi'", 2),
+    ("ssh host -t git push --force origin feat/1-x", 2),
+    ("ssh -p 22 host \"echo 'git push --force origin feat/1-x'\"", 0),
+    ("GIT_SSH=/usr/bin/ssh git push origin main", 2),
+    ("which ssh git psql", 0),
+    ("ssh host 'psql -h localhost -c \"select 1\"'", 2),
+    ("ssh host <<'EOF'\ncd app && dbmate up\nEOF", 2),
+    ("ssh host \"sudo bash -c 'pg_dump jeeker'\"", 2),
+    ("ssh host \"echo 'psql is there'\" && psql -h localhost -c 'select 1'", 0),
+    ("bash -c 'echo \"done; git push --force is banned\"'", 0),
+    ("su me -c 'set -e; FOO=1 git push --force origin feat/1-x'", 2),
+    ("ssh host \"bash -c 'git push --force origin feat/1-x'\"", 2),
+    ("ssh host <<'EOF'\nset -e\ngit push --force origin feat/1-x\nEOF", 2),
+    ("ssh host 'cd app && git pull && pnpm build'", 0),
+    ("ssh host 'cat > notes.txt' <<'EOF'\nit's done\nEOF", 0),
+    ("codex exec 'Do not use git push --force; use git push'", 0),
+    ("codex exec \"Read this first:\ngit status\nThen don't push\"", 0),
     ("git push origin :", 2),
     ("git push origin 'refs/heads/*'", 2),
     ("git push -o main origin feat/1-x", 0),
@@ -404,7 +452,12 @@ with TemporaryDirectory() as temp:
                 (command.replace("git ", f'git -C "{repo.name}" ', 1), expected, root),
             ))
     git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
-    check("cd - && git commit", 0, repo)
+    check("cd - && git commit", 2, repo)  # In zsh the first cd - stays here.
+    check("git fetch || git switch -c feat/1-x; git commit -m x", 2, repo)
+    check("git fetch || { git switch -c feat/1-x; }; git commit -m x", 2, repo)
+    check("git switch -c feat/1-x || exit 1; git commit -m x", 0, repo)
+    check("cd missing | git switch -c feat/1-x; git commit -m x", 0, repo)
+    check("git switch feat/1-x || git switch -c feat/1-x; git commit -m x", 0, repo)
     check("cd $JEEKER_UNSET_FOLDER && git push -q", 0, repo)
     check("git push origin feat/1-x", 0, repo)
     check("git push origin HEAD:feat/1-x", 0, repo)
@@ -424,6 +477,7 @@ with TemporaryDirectory() as temp:
     check(f"cd /usr && eval 'cd \"{repo}\"' && rm -rf .", 2, repo)
     check(f"cd /usr; cd {shlex.quote(str(repo))}/apps; eval 'cd ..; cd missing'; rm -rf .", 2, repo)
     check(f"cd /usr; cd {shlex.quote(str(repo))} && cd missing; rm -rf .", 2, repo)
+    check(f"cd /usr; pushd {shlex.quote(str(repo))}; bash -c 'popd; rm -rf .'", 2, repo)
     check("cd missing || true && rm -rf .", 2, repo)
     check("cd missing || cd /usr; rm -rf .", 0, repo)
     check("git --git-dir=../dev/.git commit -m x", 2, repo)
@@ -469,6 +523,10 @@ with TemporaryDirectory() as temp:
     check("cd link; git switch develop && git commit -m x", 2, repo)
     check("git checkout --track origin/develop && git commit -m x", 2, repo)
     check(f"git -C {root}/new switch develop && cd {root}/new && git commit -m x", 2, repo)
+    check("pushd ..; rm -rf .", 2, repo / "apps")
+    check("pushd ../dev; git commit -m x", 2, repo)
+    check("pushd ../dev && popd && git commit -m x", 0, repo)
+    check("cd ../dev && cd - && git commit -m x", 0, repo)
     check("rm -rf .", 0, repo / "apps")
     check("rm -rf ..", 2, repo / "apps")
     check(f"rm -rf {shlex.quote(str(hooks.parents[1]))}", 2, root)
@@ -489,6 +547,15 @@ with TemporaryDirectory() as temp:
     git(repo, "worktree", "add", "-qb", "feat/2-linked", str(worktree))
     check("rm -rf '../repo with spaces'", 2, worktree)
     check("rm -rf ../dev", 0, worktree)
+    check("cd '../linked worktree' && rm -rf *", 2, repo)
+    check("cd '../linked worktree/database'; cd missing; rm -rf ..", 2, repo)
+    check("rm -rf '../linked worktree'", 0, repo)
+    check("cd ../dev && rm -rf *", 0, repo)
+    git(repo, "switch", "-qc", "develop")
+    git(repo, "switch", "-q", "feat/1-x")
+    check("git switch - && git commit -m x", 2, repo)
+    check("git checkout - && git checkout - && git commit -m x", 0, repo)
+    check("git switch develop; git switch -; git switch -; git commit -m x", 2, repo)
     new = migrations / "002_example.sql"
     (worktree / new).write_text("select 2;\n")
     for path, expected in ((committed, 2), (new, 0)):

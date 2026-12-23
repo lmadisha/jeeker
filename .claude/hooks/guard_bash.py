@@ -10,13 +10,14 @@ import shlex
 import signal
 import subprocess
 import sys
+from collections import namedtuple
 from functools import lru_cache
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, unquote
 
 PROTECTED = {"main", "master", "staging", "develop"}
 PROJECT = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-TEXT_COMMANDS = set("git gh grep egrep rg echo printf cat head tail less wc sed awk sort diff ls cd".split())
+TEXT_COMMANDS = set("git gh grep egrep rg echo printf cat head tail less wc sed awk sort diff ls which cd".split())
 DB_CLIENTS = set("psql dbmate pg_dump pg_dumpall pg_restore createdb dropdb".split())
 LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1", "host.docker.internal"}
 GIT_GLOBAL_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
@@ -41,14 +42,21 @@ HEREDOC_BODY = re.compile(r"\x03(\d+)\x04")
 GROUP_INPUT = re.compile(r"(?:[)}]|\b(?:done|esac|fi))\s*<\s*\x03(\d+)\x04")
 OPEN_CASE = re.compile(r"\bcase\s+\S+\s+in\b(?!.*\besac\b)", re.DOTALL)
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "source"}
-# One word that holds a whole command, as in ssh host "git ...", X='git ...' or alias x='git ...'.
-COMMAND_TEXT = re.compile(rf"(?:[A-Za-z_]\w*=)?((?:cd|git|rm|sudo|{'|'.join(DB_CLIENTS)})\s.*)", re.DOTALL)
+MOVES = {"cd", "pushd", "popd"}
+# One word that holds a whole command, as in su -c "set -e; git ...", X='git ...' or alias x='git ...'.
+COMMAND_TEXT = re.compile(
+    rf"(?:^|[=;&|({{\n])\s*(?:(?:\w+=[^\s=;&|({{]*|{'|'.join(PREFIXES)})\s+)*"
+    rf"((?:git|rm|sudo|{'|'.join(MOVES | SHELLS | DB_CLIENTS)})\s.*)", re.DOTALL)
+# Short options of psql that take no value, so -h or -d can follow in the same word.
+FLAGS = r"-[aAeqStwWxX01]*"
 # A push of HEAD, @ or "$(git branch --show-current)" goes to the branch this folder is on.
 CURRENT_BRANCH = re.compile(r"(?:HEAD:)?(?:HEAD|@|\x01\d+\x02)")
 CLOUD = re.compile(r"rds\.amazonaws|cloudsql|googleapis|\.sql\.goog|sslmode\s*=\s*'?(?:require|verify)", re.IGNORECASE)
 ANSI_QUOTE = re.compile(r"'((?:\\[\s\S]|[^'\\]|\\$)*)(?:'|$)")
 ANSI_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|[0-7]{1,3}|[\s\S])")
 ESCAPES = dict(zip("ntrabefv\\'\"?", "\n\t\r\a\b\x1b\f\v\\'\"?"))
+# Where a shell is: its folder, the one that cd - returns to, those that pushd kept, and whether ssh runs it.
+Place = namedtuple("Place", "folder before kept remote")
 HOOK_REASON = "git hooks must not be skipped or moved. Fix the failing check instead."
 PUSH_REASON = ("never push to main, master, staging or develop. "
                "Push the issue branch and open a pull request into develop.")
@@ -182,18 +190,37 @@ def groups(source):
 
 
 def path_from(folder, value, resolve=os.path.realpath):
-    # Nothing is known about "cd -", a variable that is not set here, or the output of $(...).
+    # Nothing is known about a variable that is not set here, or the output of $(...).
     path = os.path.expanduser(os.path.expandvars(value))
-    if path and path != "-" and not re.search(r"[$\x01]", path) and (folder or os.path.isabs(path)):
+    if path and not re.search(r"[$\x01]", path) and (folder or os.path.isabs(path)):
         return resolve(os.path.join(folder or "", path))
+
+
+def move(name, args, place, zsh):
+    # Where cd, pushd or popd ends, or None when it has nowhere to go.
+    folder, kept = place.folder, place.kept
+    targets = [arg for arg in args if arg == "-" or not arg.startswith("-")]
+    if name == "popd" or (name == "pushd" and not targets and (kept or not zsh)):
+        target, *kept = kept or [""]
+    elif targets[:1] == ["-"]:
+        target = place.before
+    else:
+        # A shell keeps the path as typed, so cd .. leaves a link where it was entered.
+        resolve = os.path.realpath if "-P" in args else os.path.normpath
+        target = path_from(folder, targets[0] if targets else "~", resolve)
+    if target == "":
+        return None
+    if "-n" in args:  # This changes only the list.
+        return place._replace(kept=[target, *kept] if name == "pushd" else kept)
+    return place._replace(folder=target, before=folder, kept=[folder, *kept] if name == "pushd" else kept)
 
 
 def cd_failed(folder, command):
     # A cd went to a folder that does not exist, and nothing before that cd mentions it, so nothing made it.
-    if os.path.isdir(folder):
+    if not folder or os.path.isdir(folder):
         return False
     name = os.path.basename(folder)
-    before, *cds = re.split(rf"\bcd\s[^\n;&|]*{re.escape(name)}", command)
+    before, *cds = re.split(rf"\b(?:cd|pushd)\s[^\n;&|]*{re.escape(name)}", command)
     return bool(cds) and name not in before
 
 
@@ -211,7 +238,7 @@ def checkout_of(folder):
 def branch_at(folder, branches):
     folder = checkout_of(folder)
     if not folder or folder in branches:
-        return branches.get(folder, "")
+        return branches.get(folder, [""])[-1]
     return ask_git(folder, "symbolic-ref", "--quiet", "--short", "HEAD")
 
 
@@ -299,7 +326,11 @@ def checkout_branch(subcommand, args, folder, branches):
         if {"-t", "--track"} & set(args):  # origin/develop becomes a local develop.
             targets = [target.partition("/")[2] for target in targets]
     if len(targets) == 1:
-        branches[checkout_of(folder)] = targets[0]
+        target, checkout = targets[0], checkout_of(folder)
+        # The last two branches this checkout is on. git knows them until this command switches.
+        before, now = branches.get(checkout) or (
+            ask_git(folder, "rev-parse", "--verify", "--quiet", "--abbrev-ref", "@{-1}"), branch_at(folder, branches))
+        branches[checkout] = now, before if target in {"-", "@{-1}"} else target
 
 
 def check_git(args, folder, branches):
@@ -332,7 +363,7 @@ def check_git(args, folder, branches):
         block("git reset --hard discards work. Ask the user first.")
 
 
-def check_database(group, raw, has_command):
+def check_database(group, raw, has_command, remote=False):
     names = list(map(os.path.basename, group)) if has_command else []
     clients = set(names) & DB_CLIENTS
     drop = "dropdb" in clients or ("dbmate" in clients and "drop" in group[names.index("dbmate") + 1:])
@@ -353,15 +384,15 @@ def check_database(group, raw, has_command):
             hosts.append(arg.split("=", 1)[1])
         if not clients:
             continue
-        if arg in ("-h", "--host"):
+        if re.fullmatch(rf"{FLAGS}h|--host", arg):
             hosts.extend(group[index + 1:index + 2])
         elif arg.startswith(("-h", "--host=")):
             hosts.append(arg.removeprefix("--host=") if arg.startswith("--") else arg[2:])
-        conninfo = arg.removeprefix("--dbname=")
+        conninfo = re.sub(rf"^(?:--dbname=|{FLAGS}d)", "", arg)
         if re.match(r"\w+\s*=", conninfo):
             settings = re.findall(r"(?:^|\s)host(?:addr)?\s*=\s*(?:'([^']*)'|(\S*))", conninfo)
             hosts.extend(quoted or plain for quoted, plain in settings)
-    if clients and CLOUD.search(" ".join(group)):
+    if clients and (remote or CLOUD.search(" ".join(group))):
         block(REMOTE_REASON)
     for host in ",".join(hosts).split(","):
         host = unquote(os.path.expandvars(host)).lower()
@@ -374,8 +405,11 @@ def check_rm(args, folder, session):
     if not any(arg == "--recursive" or re.fullmatch(r"-[A-Za-z]*[rR][A-Za-z]*", arg) for arg in options):
         return
     # The second line of git's answer is in the main checkout, which a linked worktree cannot do without.
-    checkout = ask_git(session, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
-    targets = [PROJECT, os.path.realpath(os.path.expanduser("~")), *(checkout or session).splitlines()]
+    here, checkout = (ask_git(place, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
+                      .splitlines() for place in (folder, session))
+    targets = [PROJECT, os.path.realpath(os.path.expanduser("~")), *(checkout or [session])]
+    if here[1:] == checkout[1:]:  # After cd ../jeeker-5, rm runs in another worktree of this project.
+        targets += here
     targets = [target.lower() for target in targets]  # macOS ignores case in names.
     for index, arg in enumerate(args):
         if index < len(options) and arg.startswith("-"):
@@ -407,6 +441,19 @@ def shell_scripts(args, inputs):
     return inputs
 
 
+def remote_command(args):
+    # The words after the host in ssh host "...". The remote shell reads them again as one line.
+    words, host = iter(args), None
+    for word in words:
+        if re.fullmatch(r"-[46AaCfGgKkMNnqsTtVvXxYy]*[BbcDEeFIiJLlmOoPpQRSWw]", word):
+            next(words, None)
+        elif not word.startswith("-"):
+            if host:
+                return " ".join([word, *words])
+            host = word
+    return ""
+
+
 def check_psql(parts):
     for match in re.finditer(r"(?m)^[ \t]*\\(?:connect|c)[ \t]+([^\r\n]+)", "\n".join(parts)):
         target = match[1]
@@ -420,65 +467,67 @@ def check_psql(parts):
         check_database(["psql", *words], "", True)
 
 
-def check_command(raw, folder, state, source=None):
-    # Returns the folder the command ends in and the text it prints, because a shell may run that text.
+def check_command(raw, place, state, source=None):
+    # Returns where the command ends, the text it prints, because a shell may run that, and whether it failed.
     # eval and bash -c can receive markers made by an outer scan, so every level shares one state.
     source = scan(raw, state.substitutions, state.bodies)[0] if source is None else source
     commands = iter(groups(source))
     # In ( bash ) <<EOF the input comes after the shell that reads it.
     group_inputs = [state.bodies[int(number)] for number in GROUP_INPUT.findall(source)]
 
-    def check_list(folder, inputs):
-        # Where this pipeline began, where its && list began, and the folder that the last cd left.
-        began = listed = left = folder
+    def check_list(place, inputs):
+        # Each step is checked in the place where it would run. Some steps do not run: the rest of an && list
+        # after a cd that failed, and what follows || when nothing failed. Then the place and the branches from
+        # before that step still hold, and stayed keeps them.
+        stayed = failed = None
+        # The same three values where this pipeline began and where its && list began.
+        began = listed = place, stayed, failed
         printed, text, piped = [], [], False
 
-        def settled(folder):
-            # After a cd that failed, the shell is still in the folder it tried to leave.
-            return left if folder and cd_failed(folder, state.command) else folder
-
         def run(script, nested=None):
-            return check_command(script, folder, state, nested)
+            return check_command(script, place, state, nested)
 
         def run_shell(name, texts):
-            nonlocal folder
+            nonlocal place, status
             for script in texts:
-                inner, _ = run(script)
                 if name in {"eval", "source", "."}:  # These run in this shell, so their cd moves it.
-                    folder = inner
+                    place, _, status = run(script)
+                else:
+                    child = place._replace(kept=[], remote=place.remote or name == "ssh")
+                    _, _, status = check_command(script, child, state)
 
         for tokens, separator in commands:
-            scripts = []
+            skipped, status, scripts, ran = stayed, False, [], []
             group = [token.translate(UNQUOTE) for token in without_redirects(tokens, scripts, state.bodies)]
             command = next((i for i, token in enumerate(group)
                             if token not in PREFIXES and not ASSIGNMENT.match(token)), len(group))
             name = os.path.basename(group[command]) if command < len(group) else ""
             for match in SUBSTITUTION.finditer(" ".join(tokens)):
                 nested, nested_raw = state.substitutions[int(match[1])]
-                _, output = run(nested_raw, nested)
+                _, output, ended = run(nested_raw, nested)
+                status = ended and not name  # X=$(...) fails when its command does.
                 if match[0] in name:
                     for script in output:
                         run(script)
             stdin = text if piped else inputs
             is_text = name in TEXT_COMMANDS
             if not is_text:
-                check_database(group, raw, bool(name))
-            # After a cd that failed, the rest of a && b does not run.
-            if name == "cd" and not (folder and cd_failed(folder, state.command)):
-                args = group[command + 1:]
-                target = next((arg for arg in args if arg == "-" or not arg.startswith("-")), "~")
-                # A shell keeps the path as typed, so cd .. leaves a link where it was entered.
-                resolve = os.path.realpath if "-P" in args else os.path.normpath
-                left, folder = folder, path_from(folder, target, resolve)
+                check_database(group, raw, bool(name), place.remote)
+            if name in MOVES:
+                target = move(name, group[command + 1:], place, state.zsh)
+                status = not target or cd_failed(target.folder, state.command)
+                if status:
+                    stayed = stayed or (place, dict(state.branches))
+                place = target or place
             for index, token in enumerate(group):
                 executable, args = os.path.basename(token), group[index + 1:]
                 if executable == "git":
-                    check_git(args, folder, state.branches)
+                    check_git(args, place.folder, state.branches)
                 elif is_text:
                     continue
                 elif executable == "rm":
                     # cd "$X" with an empty X goes nowhere, so rm may run where the command started.
-                    check_rm(args, folder or state.session, state.session)
+                    check_rm(args, place.folder or state.session, state.session)
                 elif executable in {"eval", "trap"}:
                     run_shell(executable, [" ".join(args)])
                     break
@@ -486,44 +535,53 @@ def check_command(raw, folder, state, source=None):
                     sql_args = [arg.removeprefix("--command=").removeprefix("-c") for arg in args]
                     check_psql((scripts or stdin) + sql_args)
                 elif executable in SHELLS or (executable == "." and index == command):
-                    run_shell(executable, shell_scripts(args, scripts or stdin))
-                elif match := COMMAND_TEXT.fullmatch(token):
+                    ran = shell_scripts(args, scripts or stdin)
+                    run_shell(executable, ran)
+                elif executable == "ssh":  # Its input may be a script too.
+                    run_shell(executable, [remote_command(args), *(scripts or stdin)])
+                    break
+                elif token not in ran and (match := COMMAND_TEXT.search(token)):
                     run(match[1])
             text += scripts + [" ".join(group[command + 1:]).replace(r"\n", "\n")] if group else scripts
             if separator in {"(", "{"}:
-                inner, output = check_list(folder, stdin)
+                inner, output, status = check_list(place, stdin)
                 text += output
                 if separator == "{":
-                    folder = inner
+                    place = inner
                 elif tokens[-1:] == ["<"] and name in SHELLS | {"."}:  # bash <(echo ...)
                     run_shell(name, output)
-            elif separator in {")", "}", ""}:
-                return settled(began if piped and not state.zsh else folder), printed + text
-            elif separator in PIPES:
-                folder, piped = began, True
-            else:
+            if not skipped and (group or separator in {"(", "{"}):
+                failed = status != ("!" in group[:command])
+            if separator in PIPES:
+                (place, stayed, failed), piped = began, True
+            elif separator not in {"(", "{"}:
                 # After a | b, bash is back where a started and zsh is where b went.
                 # After a && b &, bash never left and zsh is where a went.
                 if separator == "&":
-                    folder = began if state.zsh else listed
+                    place, stayed, failed = began if state.zsh else listed
                 elif piped and not state.zsh:
-                    folder = began
-                if separator != "&&":
-                    folder = settled(folder)
+                    place, stayed, _ = began
+                if separator == ("&&" if failed else "||"):  # The next step does not run.
+                    stayed = stayed or (place, dict(state.branches))
+                elif stayed:
+                    (place, state.branches), stayed = stayed, None
                 if separator in {";", "&"}:
-                    listed = folder
-                began, piped = folder, False
+                    listed = place, stayed, failed
+                began, piped = (place, stayed, failed), False
                 printed.extend(text)
                 text = []
-        return folder, printed + text
+                if separator in {")", "}", ""}:
+                    break
+        return place, printed + text, failed
 
-    return check_list(folder, group_inputs)
+    return check_list(place, group_inputs)
 
 
 def check(command, session):
     # The agents' tools use bash or zsh, and those end up in different folders after some commands.
     for zsh in (False, True):
-        check_command(command, session, SimpleNamespace(
+        # Before the first cd, cd - stays in zsh and fails in bash.
+        check_command(command, Place(session, session if zsh else "", [], False), SimpleNamespace(
             command=command, session=session, zsh=zsh, branches={}, substitutions=[], bodies=[]))
 
 
