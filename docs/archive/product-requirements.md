@@ -1,3 +1,5 @@
+> **Archived 2026-12-23. Replaced by [docs/requirements.md](../requirements.md).** This draft takes payment after the job. The client now pays at hire.
+
 # Jeeker product requirements
 
 **Product outcome.** A young person can find short-term paid work and be considered on the strength of a reusable profile, including when they have no history on the platform. A client can judge fit, book the applicant, and see what they owe after completion.
@@ -58,7 +60,7 @@ Permissions apply per role. One account can enable client and worker capabilitie
 
 ## Features by delivery stage
 
-These requirements incorporate the [competitive analysis](competitive-analysis.md). The later rehire stage depends on evidence that clients are returning to post more work.
+These requirements incorporate the [competitive analysis](../competitive-analysis.md). The later rehire stage depends on evidence that clients are returning to post more work.
 
 | ID and stage | Feature | Acceptance criterion |
 | --- | --- | --- |

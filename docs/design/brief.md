@@ -2,7 +2,7 @@
 
 **Proposed visual design · updated 11 November 2026**
 
-Use Google Stitch to design the first-release screen inventory and consolidate the results for the owner's final review. The [screen list](../screen-list.md) supplies the screen names and purposes. These designs are review material, not implemented application screens.
+Use Google Stitch to design the first-release screen inventory and consolidate the results for the owner's final review. The [screen list](../archive/screen-list.md) supplies the screen names and purposes. These designs are review material, not implemented application screens.
 
 ## Scope
 

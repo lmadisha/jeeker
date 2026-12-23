@@ -1,3 +1,5 @@
+> **History, 10 November 2026.** This comparison assumes the client pays after the job. The client now pays at hire: see [docs/decisions.md](decisions.md).
+
 # Jeeker competitive analysis
 
 **South African launch review · 10 November 2026**
@@ -6,7 +8,7 @@ For Jeeker’s first prototype, test whether a young worker can decide **“Can 
 
 ## What Jeeker is being compared against
 
-The baseline is the [Jeeker product requirements](product-requirements.md), including one profile across categories, editable AI-assisted applications, client-controlled swipe or list review, a hiring cap per date, independent bookings for recurring dates, admin support, and a 15% client fee collected after completion. Jeeker has locally tested database migrations. These product flows are planned. Competitor evidence comes from public product pages and help centres. Transaction quality, local job volume and unpublished features were outside this review.
+The baseline is the [Jeeker product requirements](archive/product-requirements.md), including one profile across categories, editable AI-assisted applications, client-controlled swipe or list review, a hiring cap per date, independent bookings for recurring dates, admin support, and a 15% client fee collected after completion. Jeeker has locally tested database migrations. These product flows are planned. Competitor evidence comes from public product pages and help centres. Transaction quality, local job volume and unpublished features were outside this review.
 
 ## Feature comparison
 
@@ -32,7 +34,7 @@ The baseline is the [Jeeker product requirements](product-requirements.md), incl
 | **4 · First pilot** | **Give workers a clear path when payment is late.** Show when completion was requested, when the client confirmed, when collection succeeded and when payout was confirmed. The new pieces are timed reminders and an admin queue sorted by how long a booking has been waiting. Let the worker escalate from that same screen. | Measure confirmation delay, completed bookings still unpaid after seven days, and admin time to resolve each case. Reminders improve follow-up. Any financial guarantee would need its own funding decision. |
 | **5 · After repeat demand appears** | **Rehire one person or invite a previous crew.** From a completed booking, choose a new date and fee. For a recurring series, workers tick the dates they can do. Keep unfilled places open to new applicants, and let each worker decline privately. | Compare repeat-client posting time, invite acceptance by date, and repeat bookings completed. Also monitor whether first-time applicants still receive hires. |
 
-The prototypes extend existing requirements. Category-tagged evidence adds something specific to the planned portfolio and AI comparison. Replacement offers add a step after the existing cap reopens. Payment reminders add follow-up to the existing ledger. Booking conversations bring private coordination into the pilot. The five additions are recorded as phased requirements R19–R23 in the [PRD](product-requirements.md), with checks in the [pilot review](review.md).
+The prototypes extend existing requirements. Category-tagged evidence adds something specific to the planned portfolio and AI comparison. Replacement offers add a step after the existing cap reopens. Payment reminders add follow-up to the existing ledger. Booking conversations bring private coordination into the pilot. The five additions are recorded as phased requirements R19–R23 in the [PRD](archive/product-requirements.md), with checks in the [pilot review](archive/review.md).
 
 ## How to test the positioning
 

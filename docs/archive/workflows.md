@@ -1,3 +1,5 @@
+> **Archived 2026-12-23. Replaced by [docs/pseudocode.md](../pseudocode.md).** These diagrams take payment after the job. The client now pays at hire.
+
 # UML workflows
 
 ## Hiring and payment sequence

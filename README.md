@@ -1,36 +1,41 @@
-# Jeeker · Product and system design
+# Jeeker
 
-**Draft for review · 10 November 2026**
-Jeeker means Job + Seeker. The responsive website and mobile apps launch across all South African cities. International expansion follows.
+Jeeker (Job + Seeker) is a marketplace on web and mobile. Clients post one-time jobs, and young workers win them on the strength of their profile. The launch area is every city in South Africa.
 
-A worker builds one profile that shows what they can do. A client posts a paid opportunity, reviews applicants through those profiles, hires up to a chosen number of workers per date, and pays after the work is complete. An admin answers queries from clients and workers and can view marketplace records across accounts. The first release centres on one-time work and also supports a small set of recurring dates.
+A worker's profile is their application, so they need no CV. One profile can offer several kinds of work. The client reviews the applicants and hires. Jeeker recommends jobs to workers and ranks applicants for clients, but a person confirms every application, hire and rejection. No AI provider has been chosen yet, so these suggestions come from fixed rules.
 
-| Read in order | What you can review |
+As of 23 December 2026, Jeeker has not launched and live payments are switched off. [docs/launch.md](docs/launch.md) lists what is left to do.
+
+## How the money works
+
+1. **The client pays at hire.** They pay the job price plus a 15% Jeeker fee. For a R1,000 job, that is R1,150.
+2. **The money is held until the job is done.** TradeSafe is the chosen escrow provider.
+3. **The worker is paid when the job is done.** The worker marks the job done, the client confirms, and the worker gets the full R1,000.
+
+If the client does not respond, the payment is released to the worker after a set time. If either side raises a dispute, the money stays held until an admin decides.
+
+If someone cancels, the [cancellation and refund policy](docs/cancellation-policy.md) says who gets what. It is a draft for legal review.
+
+## Install, run and test
+
+You need Node.js 22, pnpm, Docker and dbmate. The commands, including the tests, are in [AGENTS.md](AGENTS.md#commands-assumed-pnpm-workspaces-dbmate).
+
+1. Install the packages.
+2. Start the local database and apply the migrations. [database/README.md](database/README.md) has the steps.
+3. Start the API, then the web or mobile app. [docs/environments.md](docs/environments.md#local-and-ci) lists the local settings.
+
+## Where the documents are
+
+| To find out | Read |
 | --- | --- |
-| [1. Product requirements](docs/product-requirements.md) | Audience, core experience and phased requirements, including R19–R23 from the competitive review |
-| [2. Architecture and tech stack](docs/architecture.md) | Platform proposal, responsibilities, interfaces, privacy and operational boundaries |
-| [3. UML diagrams](docs/workflows.md) | Who acts when, how a booking changes state and when each party sees payment progress |
-| [4. Entity relationship diagram](docs/data-model.md) | How accounts, portfolios, postings, dates, applications, bookings and payments relate |
-| [5. Workflow pseudocode](docs/pseudocode.md) | How the design handles duplicate taps, competing selections and delayed payment events |
-| [6. Review decisions and validation](docs/review.md) | What needs a product decision and how to check the design before launch |
-| [7. Cancellation and refund policy](docs/cancellations-and-refunds.md) | Member-facing draft, South African legal questions and [editable Word copy](docs/Jeeker-cancellation-and-refund-policy.docx) |
-| [8. Database schema](database/README.md) | Executable PostgreSQL migration, integrity rules and local verification |
-| [9. Competitive analysis](docs/competitive-analysis.md) | Nine marketplace comparisons, recommended launch features and pilot measures |
-| [10. Development skills](docs/development-skills.md) | Verified GitHub skills, when to use them and project-scoped installation commands |
-| [11. Development roadmap](docs/plans/development-roadmap.md) | Readiness gaps, research, first engineering tickets and pilot release criteria |
-| [12. API reference](docs/api.md) | Proposed endpoints, role and ownership permissions, payloads, errors, retries, payment webhooks and implementation gaps |
-| [13. Screen list](docs/screen-list.md) | Screen names and descriptions for shared, worker, client and admin experiences, plus hosted and later screens |
-| [14. Visual design review](docs/design/review.html) | Stitch designs, mobile/web variants, screen feedback and exportable review notes; see [review guidance](docs/design/review-notes.md) and [coverage](docs/design/coverage.md) |
+| What has been decided, and what is still open | [docs/decisions.md](docs/decisions.md) |
+| What the first version must do | [docs/requirements.md](docs/requirements.md) |
+| What happens when someone cancels, and the questions for the lawyer | [docs/cancellation-policy.md](docs/cancellation-policy.md) |
+| What each screen does | [docs/screens.md](docs/screens.md) |
+| How the beta works, and how to report a problem | [docs/launch.md](docs/launch.md) |
+| Where code belongs | [docs/repo-map.md](docs/repo-map.md) |
+| Everything else | [docs/README.md](docs/README.md) |
 
-The visual direction is defined in [DESIGN.md](DESIGN.md): a modern white-and-blue light theme and black-and-blue dark theme, with shared tokens and component rules. Earlier Stitch exports are layout explorations and predate this palette update.
+Before you change anything, read [AGENTS.md](AGENTS.md). It has the rules, the branch and pull request steps, and the checks, for people and coding agents. [CLAUDE.md](CLAUDE.md#hooks-in-force) lists the hooks that run in Claude Code.
 
-The requirements distinguish the original brief from proposed first-release decisions. Diagrams include both viewable SVGs and editable PlantUML sources. This pack describes a proposed system.
-
-Run the [job-list performance check](docs/job-list-performance.md) with a production web build and the local synthetic API fixture.
-
-## Working with coding agents
-
-[AGENTS.md](AGENTS.md) defines shared project context, workflow, Git rules and verification. [CLAUDE.md](CLAUDE.md) imports it for Claude Code. See [skills and hook recommendations](docs/engineering/agent-workflow.md) and the [history-based friction review](docs/engineering/friction-review-2026-11-13.md). Hooks are not activated.
-
-Preview the transactional emails with `pnpm --filter api email:preview`. Open
-`apps/api/.email-preview/index.html` to see the synthetic examples.
+Do not rely on the documents in [docs/archive](docs/archive/). They describe an earlier plan, including an old cancellation policy that no longer applies.

@@ -20,9 +20,11 @@ role bootstrap as the local database admin with
 `psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/roles/roles.sql`
 before applying #99. The volume is retained. [Hosted setup](../docs/environments.md#scheduled-booking-release)
 
-## Earlier schema draft (not yet ported)
+## Earlier schema draft (replaced)
 
-`001_jeeker.sql`, `002_roles_and_support.sql` and `verify.sh` predate the dbmate layout above and target Supabase Auth, which conflicts with the plain-PostgreSQL rule in `AGENTS.md`. Port them into `migrations/` before building on them. The notes below describe that draft as written.
+`001_jeeker.sql`, `002_roles_and_support.sql` and `verify.sh` predate the dbmate layout above and target Supabase Auth, which conflicts with the plain-PostgreSQL rule in `AGENTS.md`. `migrations/` and [docs/database.md](../docs/database.md) replaced them. Do not build on them.
+
+The notes below describe that draft as written. Its payment and cancellation rules no longer apply: see the [live cancellation policy](../docs/cancellation-policy.md).
 
 
 [001_jeeker.sql](001_jeeker.sql) creates the first Jeeker schema in a single transaction. It targets PostgreSQL with Supabase Auth. The only external table dependency is `auth.users(id uuid)`. Run it once against an empty Jeeker schema through a trusted migration owner. The standalone verification script creates a disposable local cluster. It has no hosted dependencies.

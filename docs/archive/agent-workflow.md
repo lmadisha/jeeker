@@ -1,12 +1,14 @@
+> **Archived 2026-12-23. Replaced by [AGENTS.md](../../AGENTS.md) and [CLAUDE.md](../../CLAUDE.md).** It was written before the hooks and the `develop` branch existed.
+
 # Agent workflow, skills and hook recommendations
 
-13 November 2026. Shared operating rules are in [AGENTS.md](../../AGENTS.md); Claude imports them through [CLAUDE.md](../../CLAUDE.md). The evidence and limits behind this setup are in the [friction review](friction-review-2026-11-13.md).
+13 November 2026. Shared operating rules are in [AGENTS.md](../../AGENTS.md); Claude imports them through [CLAUDE.md](../../CLAUDE.md). The evidence and limits behind this setup are in the [friction review](../engineering/friction-review-2026-11-13.md).
 
 ## Delivery workflow
 
 For each substantial slice, identify the user-visible outcome, touched contracts, acceptance checks and delivery scope (local changes, commit, PR or release). Resume this record after compaction. Do not turn each follow-up into a new discovery project.
 
-Start development with the existing [roadmap](../plans/development-roadmap.md): version the pack and add SQL CI, scaffold a compatible Expo shell, then integrate authenticated support and the posting/application/hire journey. Payment and AI integrations follow their unresolved decisions. Keep proposed functionality visibly separate from implemented functionality.
+Start development with the existing [roadmap](development-roadmap.md): version the pack and add SQL CI, scaffold a compatible Expo shell, then integrate authenticated support and the posting/application/hire journey. Payment and AI integrations follow their unresolved decisions. Keep proposed functionality visibly separate from implemented functionality.
 
 When Git is introduced, recommend protected `main` with short-lived branches and required CI. Introduce `develop` only if there is a real staging/release requirement; do not create both by habit. This is a recommendation, not an existing remote policy. Add ignores for dependencies, credentials, local transcripts and generated analysis output at repository setup. Preserve intentional design review deliverables.
 
@@ -56,7 +58,7 @@ Do not create permanent planner/implementer/reviewer teams merely to follow this
 
 ## Skills: small default set
 
-Availability below was checked against this workspace and the current Codex session, not a fresh Claude installation. Do not equate availability with installation in both tools. Existing upstream links are in [development skills](../development-skills.md); recheck compatibility before installation.
+Availability below was checked against this workspace and the current Codex session, not a fresh Claude installation. Do not equate availability with installation in both tools. Existing upstream links are in [development skills](development-skills.md); recheck compatibility before installation.
 
 | Skill | Status | Trigger |
 | --- | --- | --- |
@@ -110,4 +112,4 @@ For the next five comparable tasks, record completion quality alongside tool cal
 
 ## Codex-specific audit
 
-The [Codex history audit](codex-friction-review-2026-11-13.md) adds per-response token accounting, polling and large-output evidence. Its [local scanner](../../scripts/audit-codex-history.py) is manual and read-only. Prioritise fewer empty polls, bounded procedural reads and environment preflight; do not equate cached inputs or encoded images with wasted tokens. These rules now live in AGENTS.md and are inherited by CLAUDE.md. No runtime hooks or global settings were changed.
+The [Codex history audit](../engineering/codex-friction-review-2026-11-13.md) adds per-response token accounting, polling and large-output evidence. Its [local scanner](../../scripts/audit-codex-history.py) is manual and read-only. Prioritise fewer empty polls, bounded procedural reads and environment preflight; do not equate cached inputs or encoded images with wasted tokens. These rules now live in AGENTS.md and are inherited by CLAUDE.md. No runtime hooks or global settings were changed.
