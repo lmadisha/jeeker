@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #336 makes the agent command guard check the env file that `dbmate` would use. When neither the command nor the environment names an address, `.claude/hooks/guard_bash.py` looks it up in `.env`, or in the files given with `--env-file`, and blocks the command if that database is not local. The message does not show the address. An `export` or `unset` earlier in the same command now counts too, so a local address there is no longer blocked because of a remote one in the environment. `test_guard_bash.py` covers it.
+
 - #334 corrects three outdated notes in the unreleased part of `RELEASES.md`. The sign-in note (#61) now names the services that send the codes: TextBee, Twilio and WAHA. The payment interface note (#52) now names TradeSafe and says its adapter (#225) is not built. The payment message note (#54) now says what the API does when a payment is confirmed (#93).
 
 - #328 replaces the text patterns in `.claude/hooks/guard-bash.sh` with `guard_bash.py`, which reads a command the way a shell does. It now blocks `git push -u origin main`, pushes to and commits on `develop` and `staging`, `--no-verify`, `core.hooksPath` overrides, databases that are not local, and deleting the home or project folder. Commit messages and PR text that only mention such a command now pass. It follows folder and branch changes by the rules of both bash and zsh, reads text passed to a shell as commands, and blocks when it cannot run or needs more than five seconds. `protect-files.sh` recognises merged migrations in any worktree. `.codex/hooks.json` adds the guard to Codex. `test_guard_bash.py` (`pnpm test:agent-hooks`) covers it, and CI runs it with `test:git-hooks`.
