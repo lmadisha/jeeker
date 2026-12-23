@@ -316,6 +316,16 @@ EOF
     ("eval 'cd /usr'; rm -rf .", 0),
     ("cd /usr; eval 'rm -rf .; cd ~'", 0),
     ("trap 'cd /usr' EXIT; rm -rf .", 2),
+    ("rm -rf ./{*,.*}", 2),
+    ("rm -rf {dist,{apps,.}}", 2),
+    ("rm -rf {dist,apps/{dist,.next}}", 0),
+    ("rm -rf **/*", 2),
+    ("rm -rf apps/**/*", 0),
+    ("cd apps && rm -rf \"$PWD\"", 0),
+    ("rm -rf ${PWD}/*", 2),
+    ("rm -rf ~+", 2),
+    ("rm -rf \"$(pwd)\"", 2),
+    ("cd apps && rm -rf \"$(pwd)\"", 0),
     ("cd apps; trap -- 'rm -rf .' EXIT; cd ..; exit; cd /usr", 2),
     ("cd apps; trap 'rm -rf .' EXIT; bash -c 'cd ..'; (cd ..)", 0),
     ("(trap 'rm -rf .' EXIT; cd /usr)", 2),
@@ -549,6 +559,9 @@ with TemporaryDirectory() as temp:
     check("cd ../dev && cd - && git commit -m x", 0, repo)
     check("rm -rf .", 0, repo / "apps")
     check("rm -rf ..", 2, repo / "apps")
+    check('cd .. && rm -rf "$PWD"', 2, repo / "apps")
+    check('cd "$(git rev-parse --show-toplevel)" && rm -rf *', 2, repo / "apps")
+    check('cd "$(git rev-parse --show-toplevel 2>/dev/null)" && git commit -m x', 2, develop / "apps")
     check(f"rm -rf {shlex.quote(str(hooks.parents[1]))}", 2, root)
     check(f"rm -rf {shlex.quote(str(hooks.parents[1]).upper())}", 2, root)
 

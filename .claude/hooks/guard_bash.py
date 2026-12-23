@@ -50,6 +50,8 @@ MOVES = {"cd", "pushd", "popd"}
 COMMAND_TEXT = re.compile(
     rf"(?:^|[=;&|({{\n])\s*(?:(?:\w+=[^\s=;&|({{]*|{'|'.join(PREFIXES)})\s+)*"
     rf"((?:git|rm|sudo|{'|'.join({*MOVES, *SHELLS, *DB_CLIENTS})})\s.*)", re.DOTALL)
+# These print a folder that the guard can work out.
+FOLDER_OUTPUT = re.compile(r"\s*(pwd|git rev-parse --show-toplevel)\s*(?:2>\s*/dev/null\s*)?")
 # A push of HEAD, @ or "$(git branch --show-current)" goes to the branch this folder is on.
 CURRENT_BRANCH = re.compile(r"(?:HEAD:)?(?:HEAD|@|\x01\d+\x02)")
 CLOUD = re.compile(r"rds\.amazonaws|cloudsql|googleapis|\.sql\.goog|sslmode\s*=\s*'?(?:require|verify)", re.IGNORECASE)
@@ -191,8 +193,18 @@ def groups(source):
     yield group, ""
 
 
+def expand_braces(word):
+    # A shell reads {a,b} as two words.
+    match = re.search(r"\{([^{}]*,[^{}]*)\}", word)
+    if not match:
+        return [word]
+    return [full for part in match[1].split(",")
+            for full in expand_braces(word[:match.start()] + part + word[match.end():])]
+
+
 def path_from(folder, value, resolve=os.path.realpath):
-    # Nothing is known about a variable that is not set here, or the output of $(...).
+    # Nothing is known about a variable that is not set here, or the output of $(...). The folder changes PWD.
+    value = re.sub(r"\$PWD\b|\$\{PWD\}|^~\+(?=/|$)", lambda _: folder or "\x01", value)
     path = os.path.expanduser(os.path.expandvars(value))
     if path and not re.search(r"[$\x01]", path) and (folder or os.path.isabs(path)):
         return resolve(os.path.join(folder or "", path))
@@ -422,6 +434,7 @@ def check_database(group, raw, has_command, remote=False):
 
 
 def check_rm(args, folder, session):
+    args = [word for arg in args for word in expand_braces(arg)]
     options = args[:args.index("--")] if "--" in args else args
     if not any(arg == "--recursive" or re.fullmatch(r"-[A-Za-z]*[rR][A-Za-z]*", arg) for arg in options):
         return
@@ -435,8 +448,8 @@ def check_rm(args, folder, session):
     for index, arg in enumerate(args):
         if index < len(options) and arg.startswith("-"):
             continue
-        if arg == "*" or arg.endswith("/*"):
-            arg = arg[:-1] or "."
+        if everything := re.fullmatch(r"(|.*?/)(?:\*+/)*\*+", arg):  # * or **/*
+            arg = everything[1] or "."
         path = path_from(folder, arg)
         for match in [path, *glob.glob(path)] if path else []:
             match = match.lower()
@@ -527,6 +540,9 @@ def check_command(raw, place, state, source=None):
                 nested, nested_raw = state.substitutions[int(match[1])]
                 _, output, ended = run(nested_raw, nested)
                 status = ended and not name  # X=$(...) fails when its command does.
+                if place.folder and (known := FOLDER_OUTPUT.fullmatch(nested_raw)):
+                    output_folder = place.folder if known[1] == "pwd" else checkout_of(place.folder)
+                    group = [token.replace(match[0], output_folder) for token in group]
                 if match[0] in name:
                     for script in output:
                         run(script)
