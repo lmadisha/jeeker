@@ -11,7 +11,7 @@ that later sprints add shown where they will go. Web and mobile launch together.
 jeeker/
 ├── AGENTS.md                    Instructions for every coding agent
 ├── CLAUDE.md                    Imports AGENTS.md, adds Claude Code rules
-├── README.md                    How to install and run, for people
+├── README.md                    What Jeeker is, the money rule, how to run it and where the docs are
 ├── package.json                 Workspace scripts: test, typecheck, lint, gen:types
 ├── pnpm-workspace.yaml          Lists apps/* and packages/*
 ├── tsconfig.base.json           Shared TypeScript settings
@@ -551,6 +551,7 @@ docs/
 ├── security-review.md         Sprint 11 security findings and follow-ups
 ├── cancellation-policy.md  screens.md  design.md  roadmap.md
 ├── repo-map.md  file-structure.md  database-structure.md
+├── archive/                     Replaced documents. Each opens with a line naming its replacement. List in README.md
 └── brand/                       Logo files, logo animations and the error logo. List in brand/README.md
 
 scripts/

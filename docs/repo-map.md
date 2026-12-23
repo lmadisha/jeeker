@@ -23,7 +23,7 @@ Next.js for web.
 | `packages/i18n`          | User-facing text, shared by mobile and web                           | Nothing                                    |
 | `packages/payments`      | The payment provider interface and its adapters                      | `docs/pseudocode.md`                       |
 | `database`               | Plain SQL: migrations, the schema file, seeds, tests and roles       | `docs/database-structure.md`               |
-| `docs`                   | Product and technical docs, one file per topic                       | `docs/decisions.md`                        |
+| `docs`                   | Product and technical docs, one file per topic. `docs/archive` holds replaced documents                       | `docs/decisions.md`                        |
 | `scripts`                | Small scripts for types, checks and releases. `raw-colour.test.ts` guards app colours. | [`docs/design.md`](design.md#11-tokens-in-code) |
 | `.claude`                | Claude Code settings, hooks, sub-agents, rules and skills            | `CLAUDE.md`                                |
 | `.codex`                 | Runs the same command guard in Codex                                 | `AGENTS.md`                                |
@@ -144,6 +144,7 @@ in-memory repositories. `packages/shared/src/chat.ts` defines the contracts.
 | Reference data such as categories                | A data migration, plus `database/seeds/reference/`                                                                                                                                               | Nothing                                                                                                                                     |
 | An admin page                                    | `apps/admin/src/pages/`                                                                                                                                                                          | `docs/screens.md` if new                                                                                                                    |
 | A decision that settles an open question         | `docs/decisions.md`                                                                                                                                                                              | The doc it affects                                                                                                                          |
+| A document that another one replaces | `docs/archive/`, moved with `git mv`. Its first line names the replacement | `docs/README.md` |
 
 ## What never goes in the repo
 
