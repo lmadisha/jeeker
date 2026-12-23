@@ -269,7 +269,7 @@ The running developer log is `CHANGELOG.md`.
 - New users can choose to be a client, a worker or both, and change it later, through `POST /v1/me/roles` and the role choice screen (#62).
 - Groundwork for a shared test environment on Vercel with a Supabase-hosted PostgreSQL database; goes live once the accounts and secrets exist (#46).
 - The API now has one permission check used by every endpoint, and `GET /v1/me` returns the signed-in user's roles, level and permissions (#63).
-- The API can now receive a payment provider message and check its signature; it does not act on it yet (#54).
+- The API can now receive a payment provider message and check its signature (#54). When the message confirms a payment, the API funds the booking, records the hire and marks the job filled (#93).
 - A fresh local database can be seeded with fake data, and the API uses types generated from the real schema (#50).
 - Every pull request now runs the database migrations and access-rule tests in GitHub Actions (#45).
 - Mobile and web show the animated Jeeker logo while the app starts, or the still logo when reduced motion is on (#168).
