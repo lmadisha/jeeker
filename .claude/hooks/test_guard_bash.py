@@ -480,6 +480,7 @@ hook_env = {
     **os.environ,
     "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.environ["PATH"])),
     "DATABASE_URL": "postgres://u@localhost/db",
+    "PGHOST": "localhost",
     "JEEKER_TEST_REMOTE_DB": "postgres://u@db.example.com/db",
 }
 with TemporaryDirectory() as temp:
@@ -593,6 +594,19 @@ with TemporaryDirectory() as temp:
     check('cd "$(git rev-parse --show-toplevel 2>/dev/null)" && git commit -m x', 2, develop / "apps")
     check(f"rm -rf {shlex.quote(str(hooks.parents[1]))}", 2, root)
     check(f"rm -rf {shlex.quote(str(hooks.parents[1]).upper())}", 2, root)
+
+    remote = {"DATABASE_URL": hook_env["JEEKER_TEST_REMOTE_DB"], "PGHOST": "db.example.com"}
+    for command, expected, inherited in (
+        ("dbmate up", 2, remote), ("dbmate new add_x", 0, remote), ("dbmate -e OTHER up", 0, remote),
+        ("dbmate --env OTHER up", 2, {"OTHER": remote["DATABASE_URL"]}),
+        ("DATABASE_URL=postgres://localhost/db dbmate up", 0, remote), ("psql -h localhost", 0, remote),
+        ("psql -h localhost", 2, {"PGHOSTADDR": "10.0.0.5"}), ("psql postgres:///db", 2, remote),
+        ("PGHOSTADDR=127.0.0.1 psql", 0, {"PGHOSTADDR": "10.0.0.5"}), ("psql --version", 0, remote),
+        ("docker compose exec -T db psql -U postgres", 0, remote), ("pnpm test", 0, remote),
+    ):
+        payload = json.dumps({"tool_input": {"command": command}, "cwd": str(repo)})
+        result = run_hook("guard-bash.sh", payload, {**hook_env, **inherited})
+        assert result.returncode == expected, (command, inherited, result)
 
     unreadable = run_hook("guard-bash.sh", "{invalid")
     assert unreadable.returncode == 2 and unreadable.stderr.startswith("Blocked: "), unreadable

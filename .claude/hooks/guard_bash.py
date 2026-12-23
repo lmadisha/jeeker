@@ -415,6 +415,46 @@ def check_git(args, folder, branches):
         block("git reset --hard discards work. Ask the user first.")
 
 
+def hosts_in(words, flags):
+    # Every host these words name. Only the words of a database client, which has flags, can hold -h or -d.
+    hosts = []
+    # Any program may be given an address. One inside a longer text, such as SQL, is not for connecting.
+    for url in URL.findall(" ".join(filter(ADDRESS.match, words))):
+        location, _, query = url.split("://", 1)[1].partition("?")
+        address = location.split("/", 1)[0].rsplit("@", 1)[-1]
+        for entry in address.split(","):
+            host, _, _ = entry[1:].partition("]") if entry.startswith("[") else entry.partition(":")
+            hosts.append(host)
+        hosts.extend(value for key, value in parse_qsl(query) if key in ("host", "hostaddr"))
+    for index, arg in enumerate(words):
+        if re.match(r"PGHOST(?:ADDR)?=", arg):
+            hosts.append(arg.split("=", 1)[1])
+        if not flags:
+            continue
+        if re.fullmatch(rf"-[{flags}]*h|--host", arg):
+            hosts.extend(words[index + 1:index + 2])
+        elif match := re.match(rf"(?:-[{flags}]*h|--host=)(.*)", arg):
+            hosts.append(match[1])
+        conninfo = re.sub(rf"^(?:--dbname=|-[{flags}]*d)", "", arg)
+        if re.match(r"\w+\s*=", conninfo):
+            settings = re.findall(r"(?:^|\s)host(?:addr)?\s*=\s*(?:'([^']*)'|(\S*))", conninfo)
+            hosts.extend(quoted or plain for quoted, plain in settings)
+    return hosts
+
+
+def inherited(names, words, named):
+    # The settings that a database client takes from its environment, because no host is named or in spite of it.
+    # A container has its own environment, and dbmate new only writes a file.
+    if {"docker", "new", "--version", "--help"} & set(names):
+        return []
+    if "dbmate" in names:
+        variable = re.search(r" (?:-e|--env)[ =](\w+)", " ".join(words))
+        keys = [] if named else [variable[1] if variable else "DATABASE_URL"]
+    else:  # The other clients use PGHOSTADDR even when a host is named.
+        keys = ["PGHOSTADDR"] if named else ["PGHOSTADDR", "PGHOST"]
+    return [f"{key}={os.environ.get(key, '')}" for key in keys if not any(word.startswith(f"{key}=") for word in words)]
+
+
 def check_database(group, raw, told, has_command, remote=False):
     names = list(map(os.path.basename, group)) if has_command else []
     clients = DB_CLIENTS.keys() & names
@@ -427,29 +467,11 @@ def check_database(group, raw, told, has_command, remote=False):
         drop = given or "dbmate" in clients  # dbmate finds such a file by itself.
     if drop:
         block("dropping a database or schema is not allowed. Ask the user.")
-    hosts = []
     group = [os.path.expandvars(arg) for arg in group]
-    # Any program may be given an address. One inside a longer text, such as SQL, is not for connecting.
-    for url in URL.findall(" ".join(filter(ADDRESS.match, group))):
-        location, _, query = url.split("://", 1)[1].partition("?")
-        address = location.split("/", 1)[0].rsplit("@", 1)[-1]
-        for entry in address.split(","):
-            host, _, _ = entry[1:].partition("]") if entry.startswith("[") else entry.partition(":")
-            hosts.append(host)
-        hosts.extend(value for key, value in parse_qsl(query) if key in ("host", "hostaddr"))
-    for index, arg in enumerate(group):
-        if re.match(r"PGHOST(?:ADDR)?=", arg):
-            hosts.append(arg.split("=", 1)[1])
-        if not clients:
-            continue
-        if re.fullmatch(rf"-[{flags}]*h|--host", arg):
-            hosts.extend(group[index + 1:index + 2])
-        elif match := re.match(rf"(?:-[{flags}]*h|--host=)(.*)", arg):
-            hosts.append(match[1])
-        conninfo = re.sub(rf"^(?:--dbname=|-[{flags}]*d)", "", arg)
-        if re.match(r"\w+\s*=", conninfo):
-            settings = re.findall(r"(?:^|\s)host(?:addr)?\s*=\s*(?:'([^']*)'|(\S*))", conninfo)
-            hosts.extend(quoted or plain for quoted, plain in settings)
+    hosts = hosts_in(group, flags)
+    if clients:
+        group += inherited(names, group, any(hosts))
+        hosts = hosts_in(group, flags)
     if clients and (remote or CLOUD.search(" ".join(group))):
         block(REMOTE_REASON)
     for host in ",".join(hosts).split(","):
