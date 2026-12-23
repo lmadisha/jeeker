@@ -31,6 +31,47 @@ Cost and risk, as of 2026-12-23:
 Open, with lmadisha: trust the project and approve the hook with `/hooks` in
 Codex. Until then Codex runs without the guard.
 
+---
+
+## 2026-12-23 — Recurring jobs stay out of version 1 (#332)
+
+Had: two documents disagreed. `decisions.md` said from 2026-11 that recurring
+jobs are supported but secondary. `requirements.md` left scheduling for them out
+of version 1.
+
+Have: version 1 is for one-time jobs. A client can rehire the same worker
+instead.
+
+Why: the owner chose this. The requirements, the features list and the code
+already work this way.
+
+Cost, as of 2026-12-23: a client with weekly work posts a new job each time. The
+direct offer to a past worker (FR-13, C-11) is not built yet, so the worker has
+to apply again.
+
+Open: none.
+
+---
+
+## 2026-12-23 — The repository holds the product docs (#332)
+
+Had: `docs/README.md` named a Claude Doc as the source of truth and called the
+repository files copies. Since 2026-12-08, 109 commits have changed `docs/`
+directly.
+
+Have: the files in `docs/` are the source of truth. The Claude Doc is an older
+copy and can be out of date.
+
+Why: the owner chose this. A document changes in the same pull request as the
+code it describes.
+
+Cost, as of 2026-12-23: `database.md` and `roadmap.md` still point to a drawing
+and a chart in the Doc, and those may be out of date.
+
+Open: none.
+
+---
+
 ## 2026-12-22 — Limits on one-time code requests (#323)
 
 Had: each number had a resend wait, but nothing limited one visitor across many
