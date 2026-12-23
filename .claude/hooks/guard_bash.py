@@ -56,6 +56,7 @@ COMMAND_TEXT = re.compile(
 FOLDER_OUTPUT = re.compile(r"\s*(pwd|git rev-parse --show-toplevel)\s*(?:2>\s*/dev/null\s*)?")
 # A push of HEAD, @ or "$(git branch --show-current)" goes to the branch this folder is on.
 CURRENT_BRANCH = re.compile(r"(?:HEAD:)?(?:HEAD|@|\x01\d+\x02)")
+DROP = re.compile(r"\bdrop\s+(?:database\b|schema\s+public\b)", re.IGNORECASE)
 CLOUD = re.compile(r"rds\.amazonaws|cloudsql|googleapis|\.sql\.goog|sslmode\s*=\s*'?(?:require|verify)", re.IGNORECASE)
 ANSI_QUOTE = re.compile(r"'((?:\\[\s\S]|[^'\\]|\\$)*)(?:'|$)")
 ANSI_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|[0-7]{1,3}|[\s\S])")
@@ -316,7 +317,7 @@ def without_redirects(args, scripts, bodies):
             target = next(tokens, "")
             if match := HEREDOC_BODY.match(target):
                 scripts.append(bodies[int(match[1])])
-            elif arg == "<<<":
+            elif arg in {"<", "<<<"} and target:  # The name of a file stands for what is in it.
                 scripts.append(target.translate(UNQUOTE))
         else:
             kept.append(arg)
@@ -397,12 +398,17 @@ def check_git(args, folder, branches):
         block("git reset --hard discards work. Ask the user first.")
 
 
-def check_database(group, raw, has_command, remote=False):
+def check_database(group, raw, told, has_command, remote=False):
     names = list(map(os.path.basename, group)) if has_command else []
     clients = DB_CLIENTS.keys() & names
     flags = "".join(DB_CLIENTS[client] for client in clients)
     drop = "dropdb" in clients or ("dbmate" in clients and "drop" in group[names.index("dbmate") + 1:])
-    if drop or (has_command and re.search(r"\bdrop\s+(?:database\b|schema\s+public\b)", raw, re.I)):
+    if has_command and not drop and DROP.search(raw):
+        # The SQL may be in this command's words or input, in a variable, or in a file that this text writes.
+        files = re.findall(r">\|?\s*['\"]?(?:[^\s'\"&|;<>()]*/)?([^\s'\"&|;<>()/]+)", raw)
+        given = re.search("|".join([DROP.pattern, r"[$\x01]", *map(re.escape, files)]), told, re.I)
+        drop = given or "dbmate" in clients  # dbmate finds such a file by itself.
+    if drop:
         block("dropping a database or schema is not allowed. Ask the user.")
     hosts = []
     group = [os.path.expandvars(arg) for arg in group]
@@ -500,7 +506,7 @@ def check_psql(parts):
         # Positional \connect uses database, user, host and port. A dash keeps the existing value.
         if len(words) >= 3 and words[2] != "-" and "=" not in words[0] and not URL.match(words[0]):
             words += ["-h", words[2]]
-        check_database(["psql", *words], "", True)
+        check_database(["psql", *words], "", "", True)
 
 
 def check_command(raw, place, state, source=None):
@@ -549,9 +555,10 @@ def check_command(raw, place, state, source=None):
                     for script in output:
                         run(script)
             stdin = text if piped else inputs
+            told = " ".join(["", *group, *(scripts or stdin)])
             is_text = name in TEXT_COMMANDS
             if not is_text:
-                check_database(group, raw, bool(name), place.remote)
+                check_database(group, raw, told, bool(name), place.remote)
             if name in MOVES:
                 target = move(name, group[command + 1:], place, state.zsh)
                 status = not target or cd_failed(target.folder, state.told)
@@ -585,7 +592,7 @@ def check_command(raw, place, state, source=None):
                 elif token not in ran and (match := COMMAND_TEXT.search(token)):
                     run(match[1])
             if (group or scripts) and name not in MAKE_NO_FOLDER and not ran:  # What a shell ran is in here already.
-                state.told += " ".join(["", *group, *(scripts or stdin)])
+                state.told += told
             for script in place.traps:  # The shell can end after any step, and then these run.
                 branches = dict(state.branches)
                 check_command(script, place._replace(traps=[]), state)
