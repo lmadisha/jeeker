@@ -98,6 +98,7 @@ cases = [
     ("psql postgres://u@db.x.supabase.co/postgres", 2),
     ("psql postgres://u@ep-x.neon.tech/db", 2),
     ("DATABASE_URL=postgres://u@34.1.2.3/db dbmate up", 2),
+    ("PGHOSTADDR=10.0.0.5 dbmate up", 2),
     ("A=postgres://u@10.0.0.9; psql $A/db", 2),
     ('psql "$JEEKER_TEST_REMOTE_DB"', 2),
     ("psql -h 34.1.2.3 -U u db", 2),
@@ -608,6 +609,109 @@ with TemporaryDirectory() as temp:
         payload = json.dumps({"tool_input": {"command": command}, "cwd": str(repo)})
         result = run_hook("guard-bash.sh", payload, {**hook_env, **inherited})
         assert result.returncode == expected, (command, inherited, result)
+
+    local_url = "postgres://localhost/db"
+    remote_host = "db.example.com"
+    remote_url = f"postgres://db_writer:secret@{remote_host}/db"
+    file_env = {**hook_env, "TEST_DATABASE_URL": local_url}
+    for key in ("DATABASE_URL", "JEEKER_UNSET_FOLDER", "NOT_SET_HERE"):
+        file_env.pop(key, None)
+
+    def check_env_file(command, expected, cwd=repo, *, reason="the database address in the env file", **inherited):
+        payload = json.dumps({"tool_input": {"command": command}, "cwd": str(cwd)})
+        result = run_hook("guard-bash.sh", payload, {**file_env, **inherited})
+        assert result.returncode == expected, (command, result.returncode)
+        assert result.stdout == ""
+        if expected == 2:
+            assert result.stderr.startswith(f"Blocked: {reason}")
+            assert all(text not in result.stderr for text in (remote_host, "db_writer", "secret"))
+        else:
+            assert result.stderr == ""
+
+    dotenv = repo / ".env"
+    dotenv.write_text(f"DATABASE_URL={remote_url}\n")
+    (repo / "local.env").write_text(f"DATABASE_URL={local_url}\n")
+    wrapped = ("pnpm exec dbmate up", "npx dbmate up", "timeout 60 dbmate up")
+    for command, expected in (
+        *((command, 2) for command in wrapped),
+        ("dbmate up", 2), ("dbmate status", 2), ("PGHOST=localhost dbmate up", 2),
+        ('dbmate --url "$NOT_SET_HERE" up', 2), ('dbmate -u "$NOT_SET_HERE" up', 2),
+        ('export DATABASE_URL="$(grep DATABASE_URL .env | cut -d= -f2-)"; dbmate up', 2),
+        ('cd apps; dbmate --env-file "$PWD/../.env" up', 2),
+        ("dbmate --env-file=local.env up", 2), ("dbmate --env-file local.env --env-file .env up", 0),
+        (f"DATABASE_URL={local_url}\ndbmate up", 2),
+        (f"(export DATABASE_URL={local_url}); dbmate up", 2),
+        (f"echo \"$(DATABASE_URL={local_url}; dbmate up)\"", 2),
+        (f"bash -c 'DATABASE_URL={local_url}; dbmate up'", 2),
+        ("dbmate new add_x", 0), ("dbmate --version", 0), ("dbmate --help", 0), ("dbmate -v", 0), ("dbmate -h", 0),
+        (f"DATABASE_URL={local_url} dbmate up", 0), (f"dbmate --url {local_url} up", 0),
+        ('dbmate -u "$TEST_DATABASE_URL" up', 0),
+        (f"export DATABASE_URL={local_url}; dbmate up", 0), (f"export DATABASE_URL={local_url} && dbmate up", 0),
+        (f"export OTHER=x DATABASE_URL={local_url}; dbmate up", 0),
+        (f"export DATABASE_URL={local_url}; bash -c 'dbmate up'", 0),
+        (f"export DATABASE_URL={local_url}; dbmate up; unset DATABASE_URL; dbmate up", 2),
+        (f"timeout 60 env DATABASE_URL={local_url} dbmate up", 0),
+        ("export DATABASE_URL; dbmate up", 2), ("dbmate --env-file local.env up", 0),
+        ('dbmate --env-file "$JEEKER_UNSET_FOLDER/.env" up', 0),
+        ('cd "$JEEKER_UNSET_FOLDER" && dbmate up', 2),
+        ("echo dbmate up", 0), ("cd apps && dbmate up", 0),
+        ("docker compose run app dbmate up", 0), ("psql -h localhost", 0),
+    ):
+        check_env_file(command, expected)
+    check_env_file(f'cd "{repo.name}" && dbmate up', 2, root)
+    check_env_file(f'(cd "{repo.name}"; dbmate up)', 2, root)
+    for url in (local_url, ""):
+        check_env_file("dbmate up", 0, DATABASE_URL=url)
+    check_env_file("unset DATABASE_URL; dbmate up", 2, DATABASE_URL=local_url)
+    check_env_file(f"export DATABASE_URL={local_url}; dbmate up", 0, DATABASE_URL=remote_url)
+    check_env_file(f"dbmate --url {local_url} up", 0, DATABASE_URL=remote_url)
+
+    (root / "other").mkdir()
+    (root / "other" / ".env").write_text(f"DATABASE_URL={remote_url}\n")
+    (repo / "remote.env").write_text(f"DATABASE_URL={remote_url}\n")
+    dotenv.write_text(f"DATABASE_URL={local_url}\nOTHER={remote_url}\n")
+    for command in wrapped:
+        check_env_file(command, 0)
+    check_env_file(f"PGHOST={remote_host} dbmate up", 2, reason="only local databases are allowed")
+    check_env_file("dbmate --env-file ../other/.env up", 2)
+    check_env_file("dbmate --env-file missing --env-file remote.env up", 2)
+    for option in ("-e OTHER", "--env OTHER", "--env=OTHER", "-e OTHER --env-file local.env --env-file .env"):
+        check_env_file(f"dbmate {option} up", 2)
+    check_env_file("dbmate up", 0)
+    check_env_file("unset DATABASE_URL; dbmate up", 0, DATABASE_URL=remote_url)
+    dotenv.write_text("DATABASE_URL=\n")
+    check_env_file("dbmate --env-file .env --env-file remote.env up", 0)
+    (repo / "apps" / ".env").mkdir()
+    check_env_file("cd apps && dbmate up", 0)
+
+    for host, expected in ((remote_host, 2), ("localhost", 0)):
+        url = f"postgres://db_writer:secret@{host}/db"
+        dotenv.write_bytes(b"# caf\xe9\n" + f"DATABASE_URL={url}\n".encode())
+        check_env_file("dbmate up", expected)
+        for form in (
+            f'DATABASE_URL="{url}"\n', f"DATABASE_URL='{url}'\n", f'DATABASE_URL="{url}\n"\n',
+            f"export DATABASE_URL={url}\n",
+            f"DATABASE_URL = {url}\n", f"DATABASE_URL: {url}\n",
+            f"DATABASE_URL={url} # address\n# DATABASE_URL={local_url}\n", f"OTHER=abc\r\nDATABASE_URL={url}\r\n",
+            f"DATABASE_URL={remote_url if not expected else local_url}\nDATABASE_URL={url}\n",
+            f'HOST={host}\nDATABASE_URL="postgres://db_writer:secret@${{HOST}}/db"\n',
+            f"HOST={host}\nDATABASE_URL=postgres://db_writer:secret@$HOST/db\n",
+        ):
+            dotenv.write_bytes(form.encode())
+            check_env_file("dbmate up", expected)
+        for quote in ('"', "'"):
+            dotenv.write_text(f"OTHER={quote}first line\nDATABASE_URL={url}\nlast line{quote}\n")
+            check_env_file("dbmate up", 0)
+
+    for url, expected in (
+        ("postgresql:///db?host=%2Ftmp", 0),
+        ("postgresql:///db?host=%2Fcloudsql%2Fproject", 2),
+        ("postgres://db_writer:secret@localhost/db?sslmode=require", 2),
+    ):
+        dotenv.write_text(f"DATABASE_URL={url}\n")
+        check_env_file("dbmate up", expected)
+    dotenv.write_text(f"DATABASE_URL={local_url}\t# {remote_url}\n")
+    check_env_file("dbmate up", 0)
 
     unreadable = run_hook("guard-bash.sh", "{invalid")
     assert unreadable.returncode == 2 and unreadable.stderr.startswith("Blocked: "), unreadable

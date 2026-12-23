@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# This reads command text. It cannot see through variables, .env files, aliases or scripts
+# This reads command text, and the env file that dbmate would use. It cannot see through variables, aliases or scripts
 # and stops mistakes, not an agent determined to get around it.
 # It assumes that every step works, except a cd into a missing folder, and that every if or loop body runs.
 import glob
@@ -63,12 +63,17 @@ ANSI_QUOTE = re.compile(r"'((?:\\[\s\S]|[^'\\]|\\$)*)(?:'|$)")
 ANSI_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|[0-7]{1,3}|[\s\S])")
 ESCAPES = dict(zip("ntrabefv\\'\"?", "\n\t\r\a\b\x1b\f\v\\'\"?"))
 # Where a shell is: its folder, the one that cd - returns to and those that pushd kept. Also whether ssh runs it,
-# and the commands that trap set.
-Place = namedtuple("Place", "folder before kept remote traps")
+# the commands that trap set, and the variables that the text exported (True) or unset (False).
+Place = namedtuple("Place", "folder before kept remote traps exported")
 HOOK_REASON = "git hooks must not be skipped or moved. Fix the failing check instead."
 PUSH_REASON = ("never push to main, master, staging or develop. "
                "Push the issue branch and open a pull request into develop.")
 REMOTE_REASON = "only local databases are allowed here. Live databases change through the deploy pipeline."
+ENV_FILE_REASON = ("the database address in the env file is not local. "
+                   "Put a local DATABASE_URL in front of the command, or ask the user.")
+# A setting in an env file: KEY=value, KEY: value or export KEY=value. A quoted value can span lines.
+ENV_SETTING = re.compile(r"""^[ \t]*(?:export[ \t]+)?([\w.]+)[ \t]*[=:][ \t]*"""
+                         r"""(?:'([^']*)'|"((?:\\[\s\S]|[^"\\])*)"|(.*))""", re.MULTILINE)
 
 
 def block(reason):
@@ -442,20 +447,48 @@ def hosts_in(words, flags):
     return hosts
 
 
-def inherited(names, words, named):
-    # The settings that a database client takes from its environment, because no host is named or in spite of it.
-    # A container has its own environment, and dbmate new only writes a file.
+def env_file_setting(words, key, folder):
+    # dbmate reads .env, or the files that follow each --env-file, and takes the first one that has the key. It ignores
+    # --env-file=x and then still reads .env. In a file the last line with the key counts, and $NAME stands for an
+    # earlier key there, never for the environment.
+    for file in [value for flag, value in zip(words, words[1:]) if flag == "--env-file"] or [".env"]:
+        path = path_from(folder, file)
+        if path and os.path.isfile(path):
+            values = {}
+            with open(path, encoding="utf-8", errors="replace") as source:
+                for name, single, double, plain in ENV_SETTING.findall(source.read()):
+                    value = double or re.split(r"\s#", plain)[0].strip()
+                    values[name] = single or re.sub(
+                        r"\$\{?([A-Z0-9_]+)\}?", lambda ref: values.get(ref[1], ""), value)
+            if key in values:
+                return [f"{key}={values[key]}"]
+    return []
+
+
+def inherited(names, group, named, place):
+    # The settings that a database client takes from its environment, because no host is named or in spite of it, and
+    # the one that dbmate then takes from an env file. A container has its own, and dbmate new connects to nothing.
     if {"docker", "new", "--version", "--help"} & set(names):
-        return []
+        return [], []
     if "dbmate" in names:
-        variable = re.search(r" (?:-e|--env)[ =](\w+)", " ".join(words))
+        args = group[names.index("dbmate") + 1:]
+        text = os.path.expandvars(" ".join(["", *args]))
+        variable = re.search(r" (?:-e|--env)[ =](\w+)", text)
+        # dbmate looks further when --url is empty, as it is with a variable that is not set.
+        named = re.search(rf" (?:-u|--url)[ =]{URL.pattern}", text) or {"-h", "-v"} & set(args)
         keys = [] if named else [variable[1] if variable else "DATABASE_URL"]
     else:  # The other clients use PGHOSTADDR even when a host is named.
         keys = ["PGHOSTADDR"] if named else ["PGHOSTADDR", "PGHOST"]
-    return [f"{key}={os.environ.get(key, '')}" for key in keys if not any(word.startswith(f"{key}=") for word in words)]
+    keys = [key for key in keys
+            if not place.exported.get(key) and not any(word.startswith(f"{key}=") for word in group)]
+    environment = {key: value for key, value in os.environ.items() if key not in place.exported}
+    from_file = []
+    if "dbmate" in names and keys and keys[0] not in environment:
+        from_file = env_file_setting(args, keys[0], place.folder)
+    return [f"{key}={environment.get(key, '')}" for key in keys], from_file
 
 
-def check_database(group, raw, told, has_command, remote=False):
+def check_database(group, raw, told, has_command, place):
     names = list(map(os.path.basename, group)) if has_command else []
     clients = DB_CLIENTS.keys() & names
     flags = "".join(DB_CLIENTS[client] for client in clients)
@@ -467,17 +500,15 @@ def check_database(group, raw, told, has_command, remote=False):
         drop = given or "dbmate" in clients  # dbmate finds such a file by itself.
     if drop:
         block("dropping a database or schema is not allowed. Ask the user.")
-    group = [os.path.expandvars(arg) for arg in group]
-    hosts = hosts_in(group, flags)
-    if clients:
-        group += inherited(names, group, any(hosts))
-        hosts = hosts_in(group, flags)
-    if clients and (remote or CLOUD.search(" ".join(group))):
-        block(REMOTE_REASON)
-    for host in ",".join(hosts).split(","):
-        host = unquote(os.path.expandvars(host)).lower()
-        if host not in LOCAL_HOSTS and not host.startswith("/") and not VARIABLE.fullmatch(host):
-            block(REMOTE_REASON)
+    words = [os.path.expandvars(arg) for arg in group]
+    settings, from_file = inherited(names, group, any(hosts_in(words, flags)), place) if clients else ([], [])
+    for words, reason in ((words + settings, REMOTE_REASON), (from_file, ENV_FILE_REASON)):
+        if clients and (place.remote or CLOUD.search(" ".join(words))):
+            block(reason)
+        for host in ",".join(hosts_in(words, flags)).split(","):
+            host = unquote(os.path.expandvars(host)).lower()
+            if host not in LOCAL_HOSTS and not host.startswith("/") and not VARIABLE.fullmatch(host):
+                block(reason)
 
 
 def check_rm(args, folder, session):
@@ -535,7 +566,7 @@ def remote_command(args):
     return ""
 
 
-def check_psql(parts):
+def check_psql(parts, place):
     for match in re.finditer(r"(?m)^[ \t]*\\(?:connect|c)[ \t]+([^\r\n]+)", "\n".join(parts)):
         target = match[1]
         try:
@@ -545,7 +576,7 @@ def check_psql(parts):
         # Positional \connect uses database, user, host and port. A dash keeps the existing value.
         if len(words) >= 3 and words[2] != "-" and "=" not in words[0] and not URL.match(words[0]):
             words += ["-h", words[2]]
-        check_database(["psql", *words], "", "", True)
+        check_database(["psql", *words], "", "", True, place)
 
 
 def check_command(raw, place, state, source=None):
@@ -597,7 +628,12 @@ def check_command(raw, place, state, source=None):
             told = " ".join(["", *group, *(scripts or stdin)])
             is_text = name in TEXT_COMMANDS
             if not is_text:
-                check_database(group, raw, told, bool(name), place.remote)
+                check_database(group, raw, told, bool(name), place._replace(folder=place.folder or state.session))
+            if name == "export":  # The output of $(...) is unknown, and may be the address in the env file.
+                place = place._replace(exported={**place.exported, **{
+                    word.split("=")[0]: True for word in group if ASSIGNMENT.match(word) and "\x01" not in word}})
+            if name == "unset":
+                place = place._replace(exported={**place.exported, **dict.fromkeys(group[command + 1:], False)})
             if name in MOVES:
                 target = move(name, group[command + 1:], place, state.zsh)
                 status = not target or cd_failed(target.folder, state.told)
@@ -621,7 +657,7 @@ def check_command(raw, place, state, source=None):
                     break
                 elif executable == "psql":
                     sql_args = [re.sub(rf"^(?:--command=|-[{DB_CLIENTS['psql']}]*c)", "", arg) for arg in args]
-                    check_psql((scripts or stdin) + sql_args)
+                    check_psql((scripts or stdin) + sql_args, place)
                 elif executable in SHELLS or (executable == "." and index == command):
                     ran = shell_scripts(args, scripts or stdin)
                     run_shell(executable, ran)
@@ -675,7 +711,7 @@ def check(command, session):
     # The agents' tools use bash or zsh, and those end up in different folders after some commands.
     for zsh in (False, True):
         # Before the first cd, cd - stays in zsh and fails in bash.
-        check_command(command, Place(session, session if zsh else "", [], False, []), SimpleNamespace(
+        check_command(command, Place(session, session if zsh else "", [], False, [], {}), SimpleNamespace(
             told="", session=session, zsh=zsh, branches={}, substitutions=[], bodies=[]))
 
 

@@ -8,6 +8,27 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-23 — The command guard checks the env file that `dbmate` uses (#336)
+
+Had: the guard from #328 did not look into `.env`. `dbmate` takes the database
+address from there when the command names none, so a live address in that file
+would have gone unnoticed. 19 of 9,427 past agent commands got their address
+that way (count from the session logs on the developer Mac).
+
+Have: the guard looks up the address `dbmate` would use and blocks the command
+when that database is not local.
+
+Why: a migration can change or delete live data, and cannot always be undone.
+
+Cost and risk, as of 2026-12-23:
+- The guard now opens a file that holds secrets. It uses one setting, stores
+  nothing and never shows the address. Agents still may not read `.env`.
+- It covers `dbmate` only. A script that reads `.env` itself is not checked.
+
+Open: nothing.
+
+---
+
 ## 2026-12-23 — A tested command guard for the coding agents (#328)
 
 Had: a script checked each command Claude Code ran by matching text. On 34
