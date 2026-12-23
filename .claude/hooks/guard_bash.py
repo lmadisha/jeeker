@@ -46,6 +46,8 @@ GROUP_INPUT = re.compile(r"(?:[)}]|\b(?:done|esac|fi))\s*<\s*\x03(\d+)\x04")
 OPEN_CASE = re.compile(r"\bcase\s+\S+\s+in\b(?!.*\besac\b)", re.DOTALL)
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "source"}
 MOVES = {"cd", "pushd", "popd"}
+MAKE_NO_FOLDER = TEXT_COMMANDS - {"git", "gh"} | MOVES | set(
+    "rm rmdir find test [ [[ stat du tree touch chmod chown eval".split())
 # One word that holds a whole command, as in su -c "set -e; git ...", X='git ...' or alias x='git ...'.
 COMMAND_TEXT = re.compile(
     rf"(?:^|[=;&|({{\n])\s*(?:(?:\w+=[^\s=;&|({{]*|{'|'.join(PREFIXES)})\s+)*"
@@ -245,13 +247,13 @@ def move(name, args, place, zsh):
     return place._replace(folder=target, before=folder, kept=[folder, *kept] if name == "pushd" else kept)
 
 
-def cd_failed(folder, command):
-    # A cd went to a folder that does not exist, and nothing before that cd mentions it, so nothing made it.
+def cd_failed(folder, told):
+    # The folder does not exist, and no command before this cd that could have made it was told its name.
     if not folder or os.path.isdir(folder):
         return False
-    name = os.path.basename(folder)
-    before, *cds = re.split(rf"\b(?:cd|pushd)\s[^\n;&|]*{re.escape(name)}", command)
-    return bool(cds) and name not in before
+    while not os.path.isdir(os.path.dirname(folder)):
+        folder = os.path.dirname(folder)
+    return not re.search(rf"(?<![\w-]){re.escape(os.path.basename(folder))}(?![\w-])", told)
 
 
 @lru_cache(maxsize=None)
@@ -552,7 +554,7 @@ def check_command(raw, place, state, source=None):
                 check_database(group, raw, bool(name), place.remote)
             if name in MOVES:
                 target = move(name, group[command + 1:], place, state.zsh)
-                status = not target or cd_failed(target.folder, state.command)
+                status = not target or cd_failed(target.folder, state.told)
                 if status:
                     stayed = stayed or (place, dict(state.branches))
                 place = target or place
@@ -582,6 +584,8 @@ def check_command(raw, place, state, source=None):
                     break
                 elif token not in ran and (match := COMMAND_TEXT.search(token)):
                     run(match[1])
+            if (group or scripts) and name not in MAKE_NO_FOLDER and not ran:  # What a shell ran is in here already.
+                state.told += " ".join(["", *group, *(scripts or stdin)])
             for script in place.traps:  # The shell can end after any step, and then these run.
                 branches = dict(state.branches)
                 check_command(script, place._replace(traps=[]), state)
@@ -626,7 +630,7 @@ def check(command, session):
     for zsh in (False, True):
         # Before the first cd, cd - stays in zsh and fails in bash.
         check_command(command, Place(session, session if zsh else "", [], False, []), SimpleNamespace(
-            command=command, session=session, zsh=zsh, branches={}, substitutions=[], bodies=[]))
+            told="", session=session, zsh=zsh, branches={}, substitutions=[], bodies=[]))
 
 
 if __name__ == "__main__":

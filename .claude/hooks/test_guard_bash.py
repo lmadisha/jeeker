@@ -366,6 +366,15 @@ EOF
     ("cd . || cd /usr; rm -rf .", 2),
     ("cd apps || cd ..; rm -rf .", 0),
     ("cd missing || cd apps; rm -rf .", 0),
+    ("ls dist; cd dist; rm -rf *", 2),
+    ("find dist -type f | (wc -l); chmod -R u+w dist; cd dist; rm -rf *", 2),
+    ("ls dist; cd dist && rm -rf *", 0),
+    ("bash -c 'echo Cleaning dist; cd dist; rm -rf *'", 2),
+    ("ls dist || mkdir -p dist/a; cd dist/a; rm -rf *", 0),
+    ("bash -c 'mkdir dist'; cd dist; rm -rf *", 0),
+    ("mkdir dist-2; cd dist; rm -rf *", 2),
+    ("echo dist | xargs mkdir; cd dist; rm -rf *", 0),
+    ("while read d; do mkdir $d; done <<< dist; cd dist; rm -rf *", 0),
     ("cd missing && true || cd apps; rm -rf .", 0),
     ("cd - || cd /usr; rm -rf .", 2),
     ("cd - && cd /usr; rm -rf .", 2),
@@ -537,7 +546,8 @@ with TemporaryDirectory() as temp:
     check("cd -P apps && git switch develop && cd .. && git commit -m x", 2, repo)
     check("git worktree add -b feat/2-y apps/new && cd apps/new && git commit -m x", 0, develop)
     check("git worktree add apps/new && cd apps/new && git switch develop && git commit -m x", 2, repo)
-    check("git worktree add -b feat/2-y apps/new\ncd apps/new\ngit commit -m x", 0, develop)
+    check("git worktree add -b feat/2-y apps/new\ncd apps/new/src\ngit commit -m x", 0, develop)
+    check("git worktree list | grep new\ncd apps/new\ngit commit -m x", 2, develop)
     check("cd missing; git commit -m x", 2, develop)
     check("cd ../dev && git commit -m x", 2, root / "deleted-worktree")
     check('cd "$(mktemp -d)"\ngit init -q\ngit commit -m x', 0, develop)
