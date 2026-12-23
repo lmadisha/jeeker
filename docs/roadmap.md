@@ -19,7 +19,7 @@ The walking skeleton matters most for Jeeker. The payment flow is the riskiest p
 
 ## Phases
 
-Six phases across 13 sprints. A timeline chart of them is in the Claude Doc.
+Six phases across 13 sprints. A timeline chart of them is in the Claude Doc, which can be out of date.
 
 Three milestones mark the plan. After sprint 4 the loop from posting a job to payout works in test mode. After sprint 9 every Must requirement is built. Sprint 12 ends with the launch.
 

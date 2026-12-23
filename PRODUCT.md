@@ -18,7 +18,7 @@ Young people finding short-term work, clients hiring them, and provisioned admin
 
 ## Product Purpose
 
-Jeeker makes a reusable multi-category profile the basis of applying and hiring for one-time jobs, with bounded recurring dates also supported. People explicitly apply and hire. AI assists with finding work, writing applications and comparing evidence.
+Jeeker makes a reusable multi-category profile the basis of applying and hiring for one-time jobs. Recurring jobs are not in version 1 (docs/decisions.md, 2026-12-23). People explicitly apply and hire. AI assists with finding work, writing applications and comparing evidence.
 
 ## Operating Context
 
@@ -26,7 +26,7 @@ Launch across all South African cities in ZAR. Jobs include cleaning, lifeguardi
 
 ## Capabilities and Constraints
 
-The current requirements, screen inventory and API draft are in docs/. Media and past platform work are optional. Profiles can span categories. Swipe and compact list share shortlist/pass/undo actions, with a separate hire confirmation. Exact location is private before hiring. Travel estimates stay on the worker's device. Booking conversations are private per worker/client booking. Rehire is a later stage. Payment provider, verification process, sign-in method and legal eligibility decisions are open.
+The current requirements, screen inventory and API draft are in docs/. Media and past platform work are optional. Profiles can span categories. Swipe and compact list share shortlist/pass/undo actions, with a separate hire confirmation. Exact location is private before hiring. Travel estimates stay on the worker's device. Booking conversations are private per worker/client booking. Rehire is a later stage. TradeSafe is the payment provider, and people sign in with a code sent by SMS, WhatsApp or email (docs/decisions.md). Verification process and legal eligibility decisions are open.
 
 ## Brand Commitments
 

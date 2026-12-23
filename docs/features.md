@@ -18,7 +18,7 @@ the money is held, the job is done, and the worker is paid.
 
 | ID | Area | Feature | Priority |
 | --- | --- | --- | --- |
-| FR-01 | Accounts | Sign up and sign in with a phone number and one-time PIN, then pick client, worker or both | Must |
+| FR-01 | Accounts | Sign up and sign in with an SMS or WhatsApp PIN or an email code, then pick client, worker or both. Email-only accounts verify a mobile number before applying, hiring or paying | Must |
 | FR-02 | Accounts | Minimum age enforced at sign-up, and ID verified before a first hire or first payout | Must |
 | FR-03 | Profile | Worker profile per category: media, rate, area served and availability. One worker can hold several categories | Must |
 | FR-04 | Profile | Certificate upload where a category requires one, approved by an admin | Must |
@@ -37,8 +37,8 @@ the money is held, the job is done, and the worker is paid.
 | FR-17 | Payment | Cancellation and refund rules as set out in `docs/cancellation-policy.md` | Must |
 | FR-18 | Trust | A dispute from either side freezes the payout until an admin decides | Must |
 | FR-19 | Trust | Two-way ratings after completion, revealed to both sides together | Must |
-| FR-20 | Trust | Report and block a user | Must |
-| FR-21 | Messaging | In-app chat between client and applicant, with phone numbers hidden until hire | Must |
+| FR-20 | Trust | Report a user or job (#109) and block a user (#110) | Must |
+| FR-21 | Messaging | In-app chat between client and applicant, with contact details available from funded bookings | Must |
 | FR-22 | Messaging | Push notifications for a new applicant, a hire, a payment and a message | Must |
 | FR-23 | Admin | Console for categories, the verification queue, disputes and suspensions | Must |
 | FR-24 | AI matching | A worker sees recommended jobs across all their categories, each with a short reason | Must |
