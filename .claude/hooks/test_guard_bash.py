@@ -1,7 +1,9 @@
 """Check the Bash guard using the hook's JSON input protocol."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -13,6 +15,8 @@ cases = [
     ("git push -u origin feat/12-main-screen", 0),
     ("gh issue comment 2 --body-file plan.md", 0),
     ("git commit -m 'Document git push --force origin x'", 0),
+    ("git commit --message '- no more --no-verify'", 0),
+    ("git commit --message x -n", 2),
     ('git commit -m "git push --force is banned"', 0),
     ("cat <<EOF >plan.md\ngit push -f origin x\nEOF\ngh issue comment 2 --body-file plan.md", 0),
     ("cat <<-'PLAN-END'\n\tgit push -f origin x\n\tPLAN-END\ngit push -u origin fix/2-x", 0),
@@ -215,7 +219,115 @@ EOF
     ("export PGHOST=db.example.com && psql -U x", 2),
     ("export PGHOSTADDR=34.1.2.3 && psql -U x", 2),
     ("export PGHOST=localhost PGHOSTADDR=127.0.0.1 && psql -U x", 0),
+    ("bash -c $'rm -rf ~'", 2),
+    ("bash -c $'git push --force origin x'", 2),
+    ("eval $'git push origin main'", 2),
+    (r"bash -c $'true\ngit push origin main'", 2),
+    (r"bash -c $'g\x69t push origin main'", 2),
+    (r"bash -c $'g\151t push origin main'", 2),
+    (r"bash -c $'g\u0069t push origin main'", 2),
+    ("echo $'git push origin main' | sh", 2),
+    ("git push origin $'main'", 2),
+    (r"echo $'it\'s' && git push origin main", 2),
+    ('bash -c $"git push origin main"', 2),
+    (r"git commit -m $'don\'t run; git push origin main'", 0),
+    ("echo $'git push origin main'", 0),
+    (r"IFS=$'\n' read -r x", 0),
+    (r"grep $'\t' notes.md", 0),
+    ('echo "costs $\'5\'"', 0),
+    (r"echo $'\xq \uabc \z'", 0),
+    ("bash -c $'git push origin main", 2),
+    ("cat <<'EOF' | psql\n\\connect postgresql://u@db.example.com/postgres\nEOF", 2),
+    (r"echo '\c postgres://u@db.example.com/x' | psql", 2),
+    (r"psql <<< '\c postgres://u@db.example.com/x'", 2),
+    (r"""psql -c '\c "host=db.example.com"'""", 2),
+    (r"psql --command='\c postgres u db.example.com 5432'", 2),
+    (r"psql -c'\c postgres u db.example.com 5432'", 2),
+    ("echo 'git push origin main' > notes.md; { echo ls; } | bash", 0),
+    ("(echo 'git push origin main') | bash", 2),
+    ("for i in 1; do echo 'git push origin main'; done | sh", 2),
+    ("echo 'git push origin main' | { cd apps; bash; }", 2),
+    ("cd /tmp | cat; rm -rf .", 2),
+    ("cd /tmp & wait; rm -rf .", 2),
+    ("cd /tmp && ls & rm -rf .", 2),
+    ("true | cd /tmp; rm -rf .", 2),
+    ("{ cd /tmp; ls; } | cat; rm -rf .", 2),
+    ("if cd /tmp; then ls; fi | cat; rm -rf .", 2),
+    ("for i in 1; do cd /tmp; done | cat; rm -rf .", 2),
+    ("while false; do cd /tmp; done | cat; rm -rf .", 2),
+    ("{ cd /tmp; } & wait; rm -rf .", 2),
+    ("f() { cd /tmp; }; rm -rf .", 2),
+    ("case x in x) cd /tmp;; esac | cat; rm -rf .", 2),
+    ("(case x in x) cd /tmp;; esac; ls); rm -rf .", 2),
+    ("cd /usr && ls | cat; rm -rf .", 0),
+    ("{ cd /usr; ls; }; rm -rf .", 0),
+    ("cd /usr &&\nls | tail -1\nrm -rf .", 0),
+    ("if cd /usr; then rm -rf .; fi", 0),
+    ("case x in x) cd /usr;; esac; rm -rf .", 0),
+    ("dash -c 'git push origin main'", 2),
+    ("ksh -c 'git push origin main'", 2),
+    ("bash /dev/stdin <<'EOF'\ngit push origin main\nEOF", 2),
+    ("source /dev/stdin <<'EOF'\ngit push origin main\nEOF", 2),
+    (". /dev/stdin <<< 'git push origin main'", 2),
+    ("bash <(echo 'git push origin main')", 2),
+    ("source <(echo 'git push origin main')", 2),
+    (". <(echo 'git push origin main')", 2),
+    ("(bash) <<'EOF'\ngit push origin main\nEOF", 2),
+    ("{ cd apps; bash; } <<'EOF'\ngit push origin main\nEOF", 2),
+    ("while read -r line; do echo $line; done <<'EOF'\ngit push origin main\nEOF", 0),
+    ("source ~/.zshrc && . ./env.sh && pnpm test", 0),
+    ("echo 'git push origin main' | tee .", 0),
+    ("cat <<\\EOF > notes.md\ngit push origin main\nEOF", 0),
+    ("bash <<\\EOF\ngit push origin main\nEOF", 2),
+    ("ssh host 'git push --force origin x'", 2),
+    ("ssh host 'cd /srv && git reset --hard'", 2),
+    ("env -S 'git push origin main'", 2),
+    ("X='rm -rf ~'; $X", 2),
+    ("alias x='git reset --hard'; x", 2),
+    ("node notes.mjs 'Never run git push --force'", 0),
+    ("D='dbmate --migrations-dir database/migrations'; $D up", 0),
+    ("psql -qAth db.example.rds.amazonaws.com -U x", 2),
+    ('psql -d"host=db.example.rds.amazonaws.com dbname=x"', 2),
+    ("psql -h /cloudsql/project:region:name -U x", 2),
+    ("PGSSLMODE=require psql x", 2),
+    ("psql -qAth localhost -U x", 0),
+    ("pg_dump x > x.sql && curl https://storage.googleapis.com/x", 0),
+    ("psql -h localhost -c \"select 'postgres://u@db.example.com/x'\"", 0),
+    ("psql -dpostgres://u@db.example.com/x", 2),
+    ("node seed.mjs postgres://u@db.example.com/x", 2),
+    ("node seed.mjs --url=postgres://u@db.example.com/x", 2),
+    ("python3 -c \"urlparse('postgres://u@db.example.com/x')\"", 0),
+    ("curl -d '{\"url\": \"postgres://u@db.example.com/x\"}' localhost:3000", 0),
+    ("for i in 1; do f() { cd /usr; }; rm -rf .; done", 2),
+    ("function f { cd /usr; }; rm -rf .", 2),
+    ("function f {\ncd /usr\n}\nrm -rf .", 2),
+    ("function f() { cd /usr; }; rm -rf .", 2),
+    ("eval 'cd /usr'; rm -rf .", 0),
+    ("cd /usr; eval 'rm -rf .; cd ~'", 0),
+    ("trap 'cd /usr' EXIT; rm -rf .", 2),
+    ("cd missing; rm -rf *", 2),
+    ("cd missing && ls\nrm -rf *", 2),
+    ("cd missing; rm -rf *; cd ..; ls missing", 2),
+    ("cd missing && cd /usr; rm -rf *", 2),
+    ("cd missing && eval 'cd /usr'; rm -rf *", 2),
+    ("cd missing && rm -rf *", 0),
+    ("cd apps && mkdir -p fresh && cd fresh; rm -rf *", 0),
+    ('cd "$JEEKER_UNSET_FOLDER" && rm -rf *', 2),
+    ("cd /usr; cd -; rm -rf .", 2),
+    ('cd "$JEEKER_UNSET_FOLDER" && rm -rf dist', 0),
+    ('cd "$(git rev-parse --show-toplevel)" && rm -rf *', 2),
+    ('eval "$(' * 25 + "ls" + ')"' * 25, 2),  # Too slow to read, so the time limit blocks it.
 ]
+for body, expected in (
+    (r"\connect postgresql://u@db.example.com/postgres", 2),
+    (r'\c "host=db.example.com dbname=x"', 2),
+    (r"\c postgres u db.example.com 5432", 2),
+    (r"\connect jeeker_test", 0),
+    (r"\c postgres://u@localhost/x", 0),
+    (r"\c - - localhost 5433", 0),
+    ("update x set host='a.example.com'", 0),
+):
+    cases.append((f'psql "$DATABASE_URL" <<\'EOF\'\n{body}\nEOF', expected))
 for body in ("It's", 'One "', "unbalanced (", "`git push --force`",
              'It\'s "blocked": `git push --force`, (drop database x) and rm -rf ~'):
     message = f'gh pr edit 5 --body "$(cat <<\'EOF\'\n{body}\nEOF\n)"'
@@ -245,6 +357,12 @@ def check(command, expected, cwd):
         assert result.stderr == ""
 
 
+def check_all(checks):
+    # Each check starts the hook anew and changes nothing, so they can run side by side.
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(lambda args: check(*args), checks))
+
+
 def git(cwd, *args):
     subprocess.run(
         ["git", "-C", str(cwd), "-c", "user.name=Hook Test",
@@ -257,15 +375,15 @@ def git(cwd, *args):
 hook_env = {
     **os.environ,
     "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.environ["PATH"])),
+    "DATABASE_URL": "postgres://u@localhost/db",
     "JEEKER_TEST_REMOTE_DB": "postgres://u@db.example.com/db",
 }
 with TemporaryDirectory() as temp:
     root = Path(temp)
     repo = root / "repo with spaces"
-    repo.mkdir()
+    (repo / "apps").mkdir(parents=True)
     git(repo, "init", "-q", "-b", "feat/1-x")
-    for command, expected in cases:
-        check(command, expected, repo)
+    check_all((command, expected, repo) for command, expected in cases)
 
     for branch in ("main", "develop", "feat/1-x"):
         git(repo, "symbolic-ref", "HEAD", f"refs/heads/{branch}")
@@ -273,19 +391,39 @@ with TemporaryDirectory() as temp:
         for command in ("git commit", "git push -q", "git push origin", "git push origin HEAD",
                         "git push -q 2>&1 | tail -1", "git push >/dev/null 2>&1",
                         "git push &>/dev/null", "git push origin HEAD >/tmp/log"):
-            check(command, expected, repo)
-            check(f'cd "{repo.name}" && {command}', expected, root)
-            check(command.replace("git ", f'git -C "{repo.name}" ', 1), expected, root)
+            check_all((
+                (command, expected, repo),
+                (f'cd "{repo.name}" && {command}', expected, root),
+                (command.replace("git ", f'git -C "{repo.name}" ', 1), expected, root),
+            ))
     git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
     check("cd - && git commit", 0, repo)
     check("cd $JEEKER_UNSET_FOLDER && git push -q", 0, repo)
     check("git push origin feat/1-x", 0, repo)
     check("git push origin HEAD:feat/1-x", 0, repo)
     check("git push origin HEAD:refs/tags/main", 0, repo)
-    develop = root / "develop repo"
-    develop.mkdir()
+    develop = root / "dev"
+    (develop / "apps").mkdir(parents=True)
     git(develop, "init", "-qb", "develop")
     git(repo, "symbolic-ref", "HEAD", "refs/heads/feat/1-x")
+    check("cd ../dev | cat; git commit -m x", 0, repo)
+    check("cd ../dev & sleep 1; git commit -m x", 0, repo)
+    # Bash stays in the first folder here and zsh moves, so either one ending badly is a reason to block.
+    check("cd ../dev && pnpm dev &\nsleep 1; git commit -m x", 2, repo)
+    check("true | cd ../dev; git commit -m x", 2, repo)
+    for change in ("true | cd {}", "cd {} && true & wait"):
+        check(f"cd /usr; {change.format(shlex.quote(str(repo)))}; rm -rf .", 2, repo)
+        check(f"{change.format('/usr')}; rm -rf .", 2, repo)
+    check(f"cd /usr && eval 'cd \"{repo}\"' && rm -rf .", 2, repo)
+    check(f"cd /usr; cd {shlex.quote(str(repo))} && cd missing; rm -rf .", 2, repo)
+    check("cd missing || true && rm -rf .", 2, repo)
+    check("cd missing || cd /usr; rm -rf .", 0, repo)
+    check("git --git-dir=../dev/.git commit -m x", 2, repo)
+    check("git --git-dir ../dev/.git --work-tree ../dev commit -m x", 2, repo)
+    for branch in ('"$(git branch --show-current)"', "`git rev-parse --abbrev-ref HEAD`",
+                   'HEAD:"$(git branch --show-current)"'):
+        check(f"git push -u origin {branch}", 0, repo)
+        check(f"git push -u origin {branch}", 2, develop)
     check(f'cd "{repo}" && (cd "{develop}" && git status)&&(:) && git commit -m x', 0, root)
     for change in ("switch -c", "checkout -b"):
         check(f"git {change} feat/2-y && git add -A && git commit -m x && git push -q", 0, develop)
@@ -299,17 +437,25 @@ with TemporaryDirectory() as temp:
     check("git checkout main && git push", 2, repo)
     check("git switch develop && git switch -c feat/3-z && git commit -m x", 0, repo)
     check("git switch --create feat/2-y origin/develop && git commit -m x", 0, develop)
+    check("git switch --create=feat/2-y && git commit -m x", 0, develop)
     check("git switch --force-create develop origin/main && git commit -m x", 2, repo)
     check("git push origin @", 2, develop)
     check("git push origin @", 0, repo)
-    for folder in (develop, repo):
-        (folder / "apps").mkdir()
     check("git switch -c feat/2-y && cd apps && git commit -m x", 0, develop)
     check("cd -P apps && git switch develop && cd .. && git commit -m x", 2, repo)
     check("git worktree add -b feat/2-y apps/new && cd apps/new && git commit -m x", 0, develop)
     check("git worktree add apps/new && cd apps/new && git switch develop && git commit -m x", 2, repo)
-
-    check('eval "$(' * 25 + "ls" + ')"' * 25, 2, repo)  # Too slow to read, so the time limit blocks it.
+    check("git worktree add -b feat/2-y apps/new\ncd apps/new\ngit commit -m x", 0, develop)
+    check("cd missing; git commit -m x", 2, develop)
+    check("cd ../dev && git commit -m x", 2, root / "deleted-worktree")
+    check('cd "$(mktemp -d)"\ngit init -q\ngit commit -m x', 0, develop)
+    check("cd missing && git status\ngit commit -m x", 2, develop)
+    check("rm -rf ../re*", 2, repo)
+    check("cd .. && rm -rf ./[a-z]*", 2, repo)
+    check("rm -rf ../de* ../missing-*", 0, repo)
+    check("rm -rf .", 0, repo / "apps")
+    check("rm -rf ..", 2, repo / "apps")
+    check(f"rm -rf {shlex.quote(str(hooks.parents[1]))}", 2, root)
 
     unreadable = run_hook("guard-bash.sh", "{invalid")
     assert unreadable.returncode == 2 and unreadable.stderr.startswith("Blocked: "), unreadable
@@ -324,6 +470,8 @@ with TemporaryDirectory() as temp:
     git(repo, "commit", "-qm", "Add test migration")
     worktree = root / "linked worktree"
     git(repo, "worktree", "add", "-qb", "feat/2-linked", str(worktree))
+    check("rm -rf '../repo with spaces'", 2, worktree)
+    check("rm -rf ../dev", 0, worktree)
     new = migrations / "002_example.sql"
     (worktree / new).write_text("select 2;\n")
     for path, expected in ((committed, 2), (new, 0)):
