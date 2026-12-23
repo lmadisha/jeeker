@@ -147,7 +147,7 @@ records to review for removal or retention when a request is made.
 
 | Data collected | Purpose | Who receives or can see it | Required or optional | Encrypted in transit | Deletion on request |
 | --- | --- | --- | --- | --- | --- |
-| Phone number, one-time PIN and session data | Sign-in and account access | Jeeker and sign-in/SMS provider when chosen. Booking parties see the phone number when allowed | Required for sign-in | Verify live API and sign-in links | #160. Confirm provider handling |
+| Phone number, email address, one-time codes and session data | Sign-in and account access | Jeeker and the service that sends the code: TextBee or Twilio for SMS, WhatsApp through WAHA, Resend for email. Booking parties see the phone number when allowed | Phone number or email address required for sign-in. Both required to apply, hire or pay | Verify live API and sign-in links | #160. Confirm provider handling |
 | Account ID, country, name, date of birth, roles and account status | Run accounts, check age and control access | Jeeker. Other signed-in users see limited profile details | Required for account setup, as applicable | Verify over HTTPS | #160 |
 | Profile photo | Show a profile image | Signed-in profile viewers and Google Cloud Storage | Optional | Verify API and storage links | #160, including stored images |
 | ID photo, review status and reason | Verify identity | Private storage and authorised verification staff | Required for verified beta users | Verify API and storage links | #160. Retention open |
@@ -172,8 +172,9 @@ records to review for removal or retention when a request is made.
   app, API, database, storage and providers before any store declaration.
 - Open: product owner decides retention and deletion with legal, including
   payment records, audit logs, private uploads and copies held by providers.
-- Open: product owner decides the sign-in/SMS provider and confirms
-  recipients for the final declaration.
+- Open: product owner confirms the recipients for the final declaration.
+  They include the code senders in the table and Brevo, which sends
+  payment and update emails (#317, #322).
 
 ## #137 Launch checklist and go/no-go
 

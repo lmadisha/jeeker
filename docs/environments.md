@@ -29,8 +29,8 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | Where | Name | Used for |
 | --- | --- | --- |
 | GitHub secret (environment `test`) | `TEST_DATABASE_URL_MIGRATOR` | Full connection URL for `jeeker_migrator`, with `sslmode=require`. Read by dbmate only |
-| Vercel, API project | `DATABASE_URL` | Connection as `jeeker_app` (never the migrator). When set, `index.ts`, `vercel.ts` and `dev.ts` store accounts in PostgreSQL; unset, production has no accounts and `dev.ts` uses the in-memory fake. Sign-in still returns `503` until a provider is chosen (#61) |
-| Vercel, API project | `PAYMENT_WEBHOOK_SECRET` | Reserved until the payment provider is chosen |
+| Vercel, API project | `DATABASE_URL` | Connection as `jeeker_app` (never the migrator). When set, `index.ts`, `vercel.ts` and `dev.ts` store accounts in PostgreSQL; unset, production has no accounts and `dev.ts` uses the in-memory fake. In production, sign-in also needs `SYSTEM_DATABASE_URL`, `EMAIL_CODE_SECRET` and a sender for the channel: TextBee or Twilio for SMS, WAHA for WhatsApp, `EMAIL_PROVIDER` for email. Without them it returns `503 sign_in_unavailable` (#317, #322) |
+| Vercel, API project | `PAYMENT_WEBHOOK_SECRET` | Reserved for the TradeSafe adapter (#225). Nothing reads it as of 2026-12-23. TradeSafe callbacks carry no signature, so the adapter must fetch the transaction state from the TradeSafe API before a booking is funded (#224) |
 | API and GitHub Actions secret | `TASKS_SECRET` | Matching secret used by the daily reconciliation scheduler and API |
 | GitHub Actions repository variable | `RECONCILIATION_API_URL` | HTTPS origin of the API to reconcile |
 | API | `TERMS_URL` | Optional terms link in Settings |
@@ -173,4 +173,4 @@ Actions and payment differences under **Payment alerts** in the staff console.
 
 ## Not verified
 
-No account exists yet, so nothing here has been deployed. The first deploy must confirm: the rewrite keeps the original path in `req.url`, the esbuild bundle is picked up as the function, and the Supabase connection mode.
+As of 2026-12-23 there is no Vercel or Supabase project for Jeeker, so nothing here has been deployed. All 98 runs of the `Test environment` workflow skipped the migrations, because `TEST_DATABASE_URL_MIGRATOR` is not set. The first deploy must confirm: the rewrite keeps the original path in `req.url`, the esbuild bundle is picked up as the function, and the Supabase connection mode.

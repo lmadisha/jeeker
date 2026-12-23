@@ -19,8 +19,9 @@ Do not introduce another language, framework or service without a new entry in
 - Web: React with Next.js, TypeScript (ASSUMED)
 - Admin console: React web app
 - API: TypeScript service in a container. The only program that talks to the database
-- Database: PostgreSQL 15 or newer with PostGIS, on any managed service (AWS or GCP). Plain SQL only, nothing vendor-specific
-- Sign-in, file storage, push, live chat and AI: providers not chosen. Each sits behind an adapter in `apps/api/src/adapters/`
+- Database: PostgreSQL 15 or newer with PostGIS. Supabase is the chosen host, used only as managed PostgreSQL (no Supabase Auth, Storage, Realtime or client APIs). Plain SQL only, nothing vendor-specific
+- Providers, each behind an adapter in `apps/api/src/adapters/`: sign-in codes by SMS through TextBee (Twilio is the fallback) or WhatsApp through WAHA; email through Resend (codes and security notices) and Brevo (the rest); files in Google Cloud Storage; push through Expo Push Service
+- Live chat and AI: providers not chosen. Each goes behind an adapter too
 - Payments: TradeSafe (escrow: it holds the funds). All payment code sits behind one interface in `packages/payments`
 
 ## Layout

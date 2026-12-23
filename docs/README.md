@@ -1,7 +1,7 @@
 # Docs
 
-The source of truth for the product docs is the Claude Doc "Jeeker: product and
-technical docs". Markdown copies live here so coding agents can read one file at a time.
+The Markdown files in this folder are the source of truth for the product docs. The Claude
+Doc "Jeeker: product and technical docs" is an older copy and can be out of date.
 
 | File | Status |
 | --- | --- |
@@ -29,5 +29,3 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |
 
 The changelog is `CHANGELOG.md` in the repo root.
-
-In the Doc, open a tab, then use Export under the doc's name and choose Markdown.

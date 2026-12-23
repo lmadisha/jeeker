@@ -1,12 +1,12 @@
 # Jeeker: database schema
 
-The database is plain PostgreSQL 15 or newer with PostGIS, with 19 tables, and runs on any managed service (AWS or GCP). Twelve tables carry the core loop. How the `database/` folder, migrations, roles and tests are laid out is in `database-structure.md`.
+The database is plain PostgreSQL 15 or newer with PostGIS. Supabase is the chosen host and is used only as managed PostgreSQL (2026-12-08, #46). Nothing in the schema is specific to Supabase, so it can move to another managed service. Twelve tables carry the core loop. How the `database/` folder, migrations, roles and tests are laid out is in `database-structure.md`.
 
-> This tab started life for Supabase and was changed to be vendor-neutral. `users.id` is now a plain `uuid` and no longer points at a vendor's sign-in table. Access policies read `current_setting('app.user_id', true)`. Sign-in tables are not designed yet, because the sign-in provider is not chosen.
+> This document started life for Supabase Auth and was changed to be vendor-neutral. `users.id` is now a plain `uuid` and no longer points at a vendor's sign-in table. Access policies read `current_setting('app.user_id', true)`. Jeeker issues sign-in codes and sessions itself: `account_sessions` holds a digest of each session token ([account erasure](#account-erasure)), and `sign_in_attempts` holds the resend waits and wrong-code counts ([sign-in attempts](#sign-in-attempts)).
 
 ## ERD
 
-An ERD of the 12 core tables is in the Claude Doc. One user has many offerings and many jobs, one job has many applications, and an application can have booking history with at most one live booking. To keep the picture readable, the links from most tables back to `users`, and from `applications` to `offerings`, are shown as FK columns and not as lines. Six support tables are left out of the drawing: `id_documents`, `offering_media`, `device_tokens`, `blocks`, `reports` and `audit_log`.
+An ERD of the 12 core tables is in the Claude Doc, which can be out of date. One user has many offerings and many jobs, one job has many applications, and an application can have booking history with at most one live booking. To keep the picture readable, the links from most tables back to `users`, and from `applications` to `offerings`, are shown as FK columns and not as lines. Six support tables are left out of the drawing: `id_documents`, `offering_media`, `device_tokens`, `blocks`, `reports` and `audit_log`.
 
 ## Conventions
 
@@ -14,7 +14,7 @@ Six rules apply to every table, so the SQL below does not repeat the reasons.
 
 | Topic           | Rule                                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keys            | Every primary key is a `uuid` with its own default. `users.id` is Jeeker's own id, and the sign-in provider's identifier is kept separately |
+| Keys            | Every primary key is a `uuid` with its own default. `users.id` is Jeeker's own id. People sign in with the phone or verified email on the same row |
 | Money           | Whole cents in a `bigint` plus a three-letter currency code. No decimals or floats anywhere                                                 |
 | Time            | `timestamptz`, stored in UTC                                                                                                                |
 | Location        | A PostGIS `geography` point, which makes distance filters a single indexed query                                                            |
