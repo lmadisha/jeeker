@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test:git-hooks": "sh scripts/test-git-hooks.sh",
+    "test:agent-hooks": "python3 .claude/hooks/test_guard_bash.py",
     "prepare": "test \"$(git config --local --get core.hooksPath)\" = .githooks || git config core.hooksPath .githooks",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",

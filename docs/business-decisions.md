@@ -8,6 +8,31 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-23 — A tested command guard for the coding agents (#328)
+
+Had: a script checked each command Claude Code ran by matching text. On 34
+sample commands it got 24 wrong. It let through a push to `develop` and a
+connection to a live database, and it blocked harmless text. Codex had no guard.
+
+Have: the guard reads a command the way a shell does, allows local databases
+only, and blocks a command when the guard itself cannot run. The same script is
+set up for Codex. CI tests it on every pull request.
+
+Why: one wrong command can overwrite shared history or change live data.
+
+Cost and risk, as of 2026-12-23:
+- No new service or package. It needs Python 3, which the developer Mac and the
+  CI machines already have.
+- It takes about 30 milliseconds per command, and 50 for a commit or a push.
+  The old one took 23 and 30.
+- It stops mistakes, not a determined agent. It cannot see through variables,
+  `.env` files, aliases or scripts, so the git hooks stay as the second check.
+
+Open, with lmadisha: trust the project and approve the hook with `/hooks` in
+Codex. Until then Codex runs without the guard.
+
+---
+
 ## 2026-12-23 — Recurring jobs stay out of version 1 (#332)
 
 Had: two documents disagreed. `decisions.md` said from 2026-11 that recurring
