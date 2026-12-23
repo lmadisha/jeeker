@@ -265,7 +265,7 @@ The running developer log is `CHANGELOG.md`.
 - Sign-in, role choice and basic details now save to the real database instead of memory, and the date of birth cannot be changed once saved (#192).
 - All local checkouts and worktrees now share one local database container (#193).
 - New users enter their name and date of birth after choosing a role, and anyone under 18 cannot finish signing up (#64).
-- Sign-in with a phone number and a one-time PIN is built on mobile and web against a test stand-in; it goes live once a sign-in provider is chosen (#61).
+- Sign-in with a phone number and a one-time PIN is built on mobile and web (#61). Codes are sent by SMS through TextBee, with Twilio as the fallback, or by WhatsApp through WAHA (#317, #322).
 - New users can choose to be a client, a worker or both, and change it later, through `POST /v1/me/roles` and the role choice screen (#62).
 - Groundwork for a shared test environment on Vercel with a Supabase-hosted PostgreSQL database; goes live once the accounts and secrets exist (#46).
 - The API now has one permission check used by every endpoint, and `GET /v1/me` returns the signed-in user's roles, level and permissions (#63).
@@ -276,7 +276,7 @@ The running developer log is `CHANGELOG.md`.
 - Every pull request now runs lint, typecheck and tests in GitHub Actions (#44).
 - The API builds into one file and runs in a Node 22 container as a non-root user; `GET /health` answers 200 (#43).
 - Mobile, web and admin read colour, type, spacing and radius only from `@jeeker/design-tokens`, in light and dark (#51).
-- Payment code now goes through one provider interface with a test fake; the real provider is still to be chosen (#52).
+- Payment code now goes through one provider interface with a test fake (#52). TradeSafe is the chosen provider; as of 2026-12-23 its adapter is not built (#225) and live payments are off.
 - The database now enforces who may read and change each core record, and ledger rows can never be edited or deleted (#49).
 - First database schema: users, categories, offerings, jobs, applications, bookings and the ledger, with money stored as whole cents (#48).
 - Every app and package is now a real workspace package that installs, type-checks, lints and tests from a fresh clone. Lint blocks imports that break `docs/repo-map.md` (#42).
