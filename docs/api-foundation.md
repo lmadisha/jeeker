@@ -4,7 +4,7 @@
 
 **Draft contract · v1 · 10 November 2026**
 
-This document specifies the shared HTTP API for Jeeker's responsive website, iOS app, Android app and admin workspace. It covers the [product requirements](product-requirements.md), the [architecture](architecture.md) and the two existing [database migrations](../database/README.md). It is a development specification. **No HTTP routes described here are implemented or deployed yet.**
+This document specifies the shared HTTP API for Jeeker's responsive website, iOS app, Android app and admin workspace. It covers the [product requirements](archive/product-requirements.md), the [architecture](archive/architecture.md) and the two existing [database migrations](../database/README.md). It is a development specification. **No HTTP routes described here are implemented or deployed yet.**
 
 The database already enforces several capacity, financial and support rules. It does not yet supply all the authorised server commands, projections or supporting records below. Endpoint tables distinguish their storage readiness:
 
@@ -14,7 +14,7 @@ The database already enforces several capacity, financial and support rules. It 
 | **E** | Additional records, columns or access interfaces are required as well as the HTTP handler. These are proposed first-release or pilot contracts. |
 | **L** | Later feature, currently R23 rehire. Keep disabled until that stage is approved. |
 
-An endpoint marked B can still require command receipts, audit records and the cross-cutting changes in section 13. Marks do not indicate that an endpoint is ready to use. Policy choices remain subject to the [cancellation and refund review](cancellations-and-refunds.md).
+An endpoint marked B can still require command receipts, audit records and the cross-cutting changes in section 13. Marks do not indicate that an endpoint is ready to use. Policy choices remain subject to the [cancellation and refund review](archive/cancellations-and-refunds.md).
 
 Jump to [permissions](#2-roles-and-access-rules), [account/profile routes](#4-accounts-profiles-and-media-endpoints), [job routes](#5-postings-and-discovery-endpoints), [applications/hiring](#6-applications-review-and-hiring-endpoints), [bookings/payments](#7-bookings-completion-and-payments), [support/admin](#8-support-reports-and-admin-endpoints), [AI/pilot routes](#9-ai-availability-evidence-and-pilot-extensions), [examples/errors](#11-errors-and-response-examples) or [implementation gaps](#13-database-mapping-and-work-still-required).
 
@@ -475,7 +475,7 @@ Maintain v1 compatibility across deployed mobile versions. Add optional response
 
 Financial exceptions listed above are unresolved design work, not automatic authority for admins to edit balances. Before enabling real money, specify their records, actor permissions, provider behaviour and recovery tests. Zero earned work is not represented by the current positive `payments.earned_minor` constraint; do not create a fake R0.01 payment or retroactively erase a completed booking to work around it.
 
-Build the first slice in the [development roadmap](plans/development-roadmap.md) order: session/account and support, publication/discovery, apply/review/hire, completion and simulated money, then pilot extensions and verified provider integration. Produce an OpenAPI document and shared request/response validators alongside each implemented slice. This Markdown reference is the current human-readable contract; it is not yet an OpenAPI specification or generated SDK.
+Build the first slice in the [development roadmap](archive/development-roadmap.md) order: session/account and support, publication/discovery, apply/review/hire, completion and simulated money, then pilot extensions and verified provider integration. Produce an OpenAPI document and shared request/response validators alongside each implemented slice. This Markdown reference is the current human-readable contract; it is not yet an OpenAPI specification or generated SDK.
 
 ## 14. API acceptance checks
 

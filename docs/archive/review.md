@@ -1,3 +1,5 @@
+> **Archived 2026-12-23. Replaced by [docs/decisions.md](../decisions.md) and [docs/launch.md](../launch.md).** Open questions and launch checks are now kept there.
+
 # Review decisions and validation
 
 ## Decisions to settle

@@ -136,8 +136,8 @@ See [Screens](screens.md) for screen IDs. Use
 
 Privacy policy link: Open: policy URL from product owner
 
-This draft uses the [database schema](database.md), the
-[data model](data-model.md) and the implemented support flow (#161).
+This draft uses the [database schema](database.md) and the implemented
+support flow (#161).
 The table lists who can receive or see data, including other users and
 staff. Confirm Google Play's sharing answers for the release build.
 

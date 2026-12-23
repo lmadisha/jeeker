@@ -1,3 +1,5 @@
+> **Archived 2026-12-23. Replaced by [docs/cancellation-policy.md](../cancellation-policy.md).** Do not use these rules. This draft charges nothing for a late cancellation and takes payment after the job.
+
 # Jeeker | Cancellations, nonperformance and refunds
 
 **South Africa · Draft for counsel · 10 November 2026.** Proposed launch wording and operational instructions. Counsel should check applicability to the platform, worker and client separately before publication. Record the approved version against each booking.

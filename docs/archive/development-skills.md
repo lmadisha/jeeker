@@ -1,3 +1,5 @@
+> **Archived 2026-12-23. Replaced by the Skills section of [CLAUDE.md](../../CLAUDE.md#skills).** It recommends a skill for Supabase sign-in, which Jeeker does not use.
+
 # Development skills for Jeeker
 
 Reviewed 10 November 2026 against the [architecture](architecture.md) and [product requirements](product-requirements.md). Jeeker has tested database migrations. The first app milestone connects a worker’s application, the client’s hire decision and the admin’s support view across web and mobile. The priorities below are based on that milestone. Install counts are approximate public directory snapshots.
@@ -29,7 +31,7 @@ npx skills add hamelsmu/evals-skills --skill error-analysis --agent codex
 
 ## Existing coverage and later decisions
 
-The current Codex environment already provides supabase-postgres-best-practices for schema changes, playwright-interactive for browser checks, and web-design-guidelines for web accessibility reviews. Use those alongside the new skills. The database verification script remains the regression check for hiring limits, role boundaries, fees and refund balances. [Database verification](../database/verify.sh)
+The current Codex environment already provides supabase-postgres-best-practices for schema changes, playwright-interactive for browser checks, and web-design-guidelines for web accessibility reviews. Use those alongside the new skills. The database verification script remains the regression check for hiring limits, role boundaries, fees and refund balances. [Database verification](../../database/verify.sh)
 
 Choose payment-specific guidance after selecting a provider that supports Jeeker’s South African marketplace and ZAR payouts. Evaluate its integration against the actual booking contract: 15% paid by the client, collection after completion, separate worker payout confirmation and proportional refunds. Select AI SDK guidance once the model integration is chosen.
 

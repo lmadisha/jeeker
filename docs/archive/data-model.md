@@ -1,10 +1,12 @@
+> **Archived 2026-12-23. Replaced by [docs/database.md](../database.md).** This describes the first schema draft, which the app does not use.
+
 # Jeeker database model
 
-The [marketplace migration](../database/001_jeeker.sql) and [role and support migration](../database/002_roles_and_support.sql) define the physical schema. This diagram follows the main path from a multi-category worker profile to a refund. The database guide lists supporting tables, access rules and service-owned checks.
+The [marketplace migration](../../database/001_jeeker.sql) and [role and support migration](../../database/002_roles_and_support.sql) define the physical schema. This diagram follows the main path from a multi-category worker profile to a refund. The database guide lists supporting tables, access rules and service-owned checks.
 
 ![Jeeker logical ERD showing multiple workers per date, categories, payments and refunds](diagrams/marketplace-erd.svg)
 
-[Full-size ERD](diagrams/marketplace-erd.svg) · [Editable source](diagrams/marketplace-erd.puml) · [Database guide](../database/README.md)
+[Full-size ERD](diagrams/marketplace-erd.svg) · [Editable source](diagrams/marketplace-erd.puml) · [Database guide](../../database/README.md)
 
 | Relationship | Meaning |
 | --- | --- |

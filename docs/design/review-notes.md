@@ -1,3 +1,5 @@
+> **History, 11 November 2026.** These first screens and rules are out of date. For example, they take payment after the job. The current designs are under [Design v2 in coverage.md](coverage.md#design-v2-15-november-2026), and the design rules are in [docs/design.md](../design.md).
+
 # Jeeker design review
 
 **Review draft · 11 November 2026 · awaiting owner approval**

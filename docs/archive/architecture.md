@@ -1,3 +1,5 @@
+> **Archived 2026-12-23. Replaced by [docs/decisions.md](../decisions.md) and [docs/repo-map.md](../repo-map.md).** This draft uses Supabase for sign-in and takes payment after the job.
+
 # Architecture and proposed tech stack
 
 **Design choice.** Use a responsive website and native iOS and Android apps with a shared relational backend. Clients and workers interact with the same posting and booking records. Selecting a worker and reserving a place therefore belong in one database transaction. The payment provider sits outside that transaction.
@@ -7,14 +9,14 @@
 | Interface | TypeScript, React Native, Expo and Expo Router | One navigation model for worker and client journeys. Ship the full hiring and payment journey on all three surfaces, with responsive layouts and keyboard alternatives to swipe. [Expo Router](https://docs.expo.dev/router/introduction/) |
 | Identity | Supabase Auth | A single account identity follows a person across roles. Application roles and resource ownership live in the database. [Auth overview](https://supabase.com/docs/guides/auth) |
 | Data | Managed PostgreSQL on Supabase | Foreign keys, unique constraints and transactions fit the client-set hiring cap. Use a closed schema with server-only access. Add explicit row-level policies before enabling any direct member reads. [Row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security) |
-| Media | Google Cloud Storage, one private bucket in `africa-south1` | Store profile photos outside PostgreSQL. The API limits uploads to the owner and issues short-lived signed links. See the 2026-12-09 storage decision in [decisions.md](decisions.md). |
+| Media | Google Cloud Storage, one private bucket in `africa-south1` | Store profile photos outside PostgreSQL. The API limits uploads to the owner and issues short-lived signed links. See the 2026-12-09 storage decision in [decisions.md](../decisions.md). |
 | Commands | TypeScript server functions with narrowly granted database operations | Authenticate requests, validate terms, run atomic commands and keep provider secrets on the server. [Edge Functions](https://supabase.com/docs/guides/functions) |
 | Money movement | Marketplace provider with hosted checkout, worker onboarding, payout reporting and idempotent requests | South African marketplace support, ZAR, worker eligibility and commercial terms determine provider choice. Require provider evidence for both collection and worker payout. |
 | Operations | Scheduled reconciliation, structured logs and a restricted support view | Find missing payment events and unanswered completion requests. Record booking IDs and state changes while redacting personal details. |
 
 ## Interfaces and authority
 
-The [API reference](api.md) defines proposed `/v1` routes, request and response contracts, role and ownership checks, errors and retry behaviour. It also distinguishes existing database support from the commands and records still needed for implementation.
+The [API reference](../api.md) defines proposed `/v1` routes, request and response contracts, role and ownership checks, errors and retry behaviour. It also distinguishes existing database support from the commands and records still needed for implementation.
 
 | Interface | Caller | Contract |
 | --- | --- | --- |

@@ -7,6 +7,7 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | --- | --- |
 | `decisions.md` | Here |
 | `design.md` | Here |
+| [`design/coverage.md`](design/coverage.md#design-v2-15-november-2026) | The current screen designs and what was checked (Design v2) |
 | `repo-map.md` | Here |
 | `file-structure.md` | Here |
 | `database-structure.md` | Here |
@@ -15,7 +16,7 @@ technical docs". Markdown copies live here so coding agents can read one file at
 | `requirements.md` | Here |
 | `job-list-performance.md` | [3G benchmark and Android floor-device checks](job-list-performance.md) |
 | `security-review.md` | [Sprint 11 security review (#158)](security-review.md) |
-| `api.md` | Here. Flagged: still assumes Supabase |
+| `api.md` | Here |
 | `permissions.md` | Here |
 | `database.md` | Here. Made vendor-neutral |
 | `pseudocode.md` | Here |
@@ -31,3 +32,31 @@ technical docs". Markdown copies live here so coding agents can read one file at
 The changelog is `CHANGELOG.md` in the repo root.
 
 In the Doc, open a tab, then use Export under the doc's name and choose Markdown.
+
+## Archive
+
+These documents describe an earlier plan. Do not rely on them. Each one opens with a line that names its replacement.
+
+| Archived document | Read this instead |
+| --- | --- |
+| [Cancellations and refunds](archive/cancellations-and-refunds.md) and its [Word copy](archive/Jeeker-cancellation-and-refund-policy.docx) | [`cancellation-policy.md`](cancellation-policy.md) |
+| [Product requirements](archive/product-requirements.md) | [`requirements.md`](requirements.md) |
+| [Architecture](archive/architecture.md) | [`decisions.md`](decisions.md) and [`repo-map.md`](repo-map.md) |
+| [UML workflows](archive/workflows.md) | [`pseudocode.md`](pseudocode.md) |
+| [Data model](archive/data-model.md) | [`database.md`](database.md) |
+| [Review decisions and validation](archive/review.md) | [`decisions.md`](decisions.md) and [`launch.md`](launch.md) |
+| [Screen list](archive/screen-list.md) | [`screens.md`](screens.md) |
+| [Development roadmap](archive/development-roadmap.md) | [`roadmap.md`](roadmap.md) |
+| [Development skills](archive/development-skills.md) | [`CLAUDE.md`](../CLAUDE.md#skills) |
+| [Agent workflow, skills and hooks](archive/agent-workflow.md) | [`AGENTS.md`](../AGENTS.md) and [`CLAUDE.md`](../CLAUDE.md) |
+
+## History
+
+These are records of past work, not rules.
+
+| Document | What it records |
+| --- | --- |
+| [Competitive analysis](competitive-analysis.md) | Nine marketplaces compared, 10 November 2026 |
+| [First design review](design/review-notes.md) | The first screens and their [gallery](design/review.html), 11 November 2026 |
+| [Workflow friction review](engineering/friction-review-2026-11-13.md) and its [Codex part](engineering/codex-friction-review-2026-11-13.md) | How the coding agents worked, 13 November 2026 |
+| [First API draft](api-foundation.md) and [first pseudocode](pseudocode-foundation.md) | Replaced where they disagree with `api.md` and `pseudocode.md` |
