@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 from collections import namedtuple
+from fnmatch import fnmatchcase
 from functools import lru_cache
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, unquote
@@ -18,7 +19,9 @@ from urllib.parse import parse_qsl, unquote
 PROTECTED = {"main", "master", "staging", "develop"}
 PROJECT = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TEXT_COMMANDS = set("git gh grep egrep rg echo printf cat head tail less wc sed awk sort diff ls which cd".split())
-DB_CLIENTS = set("psql dbmate pg_dump pg_dumpall pg_restore createdb dropdb".split())
+# Programs that connect to a database, with their short options that take no value. -h can follow those in one word.
+DB_CLIENTS = {"psql": "aAbeEHlnqsStwWxXz01", "pg_dump": "abBcCORsvwWx", "pg_dumpall": "acgOrstvwWx",
+              "pg_restore": "acCelORsvwWx1", "createdb": "ewW", "dropdb": "efiwW", "dbmate": "v"}
 LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1", "host.docker.internal"}
 GIT_GLOBAL_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 COMMIT_VALUES = set("mFCctSu")
@@ -46,17 +49,16 @@ MOVES = {"cd", "pushd", "popd"}
 # One word that holds a whole command, as in su -c "set -e; git ...", X='git ...' or alias x='git ...'.
 COMMAND_TEXT = re.compile(
     rf"(?:^|[=;&|({{\n])\s*(?:(?:\w+=[^\s=;&|({{]*|{'|'.join(PREFIXES)})\s+)*"
-    rf"((?:git|rm|sudo|{'|'.join(MOVES | SHELLS | DB_CLIENTS)})\s.*)", re.DOTALL)
-# Short options of psql that take no value, so -h or -d can follow in the same word.
-FLAGS = r"-[aAeqStwWxX01]*"
+    rf"((?:git|rm|sudo|{'|'.join({*MOVES, *SHELLS, *DB_CLIENTS})})\s.*)", re.DOTALL)
 # A push of HEAD, @ or "$(git branch --show-current)" goes to the branch this folder is on.
 CURRENT_BRANCH = re.compile(r"(?:HEAD:)?(?:HEAD|@|\x01\d+\x02)")
 CLOUD = re.compile(r"rds\.amazonaws|cloudsql|googleapis|\.sql\.goog|sslmode\s*=\s*'?(?:require|verify)", re.IGNORECASE)
 ANSI_QUOTE = re.compile(r"'((?:\\[\s\S]|[^'\\]|\\$)*)(?:'|$)")
 ANSI_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|[0-7]{1,3}|[\s\S])")
 ESCAPES = dict(zip("ntrabefv\\'\"?", "\n\t\r\a\b\x1b\f\v\\'\"?"))
-# Where a shell is: its folder, the one that cd - returns to, those that pushd kept, and whether ssh runs it.
-Place = namedtuple("Place", "folder before kept remote")
+# Where a shell is: its folder, the one that cd - returns to and those that pushd kept. Also whether ssh runs it,
+# and the commands that trap set.
+Place = namedtuple("Place", "folder before kept remote traps")
 HOOK_REASON = "git hooks must not be skipped or moved. Fix the failing check instead."
 PUSH_REASON = ("never push to main, master, staging or develop. "
                "Push the issue branch and open a pull request into develop.")
@@ -199,8 +201,24 @@ def path_from(folder, value, resolve=os.path.realpath):
 def move(name, args, place, zsh):
     # Where cd, pushd or popd ends, or None when it has nowhere to go.
     folder, kept = place.folder, place.kept
+    number = next((arg for arg in args if re.fullmatch(r"[+-]\d+", arg)), "+0" if name == "popd" else "")
+    if number:
+        # +1 is the second folder in the list that dirs prints, and -0 the last one. Only zsh has cd +1.
+        folders = [folder, *kept]
+        index = int(number) if number[0] == "+" else len(kept) + int(number)
+        if not 0 <= index <= len(kept) or (name == "popd" and not kept) or (name == "cd" and not zsh):
+            return None
+        if name == "pushd":
+            folders = folders[index:] + folders[:index]
+        elif name == "popd":
+            del folders[index]
+        else:
+            folders[:1] = [folders.pop(index)]
+        if "-n" in args or (name == "popd" and index and not zsh):  # This changes only the list.
+            return place._replace(kept=folders[1:])
+        return place._replace(folder=folders[0], before=folder, kept=folders[1:])
     targets = [arg for arg in args if arg == "-" or not arg.startswith("-")]
-    if name == "popd" or (name == "pushd" and not targets and (kept or not zsh)):
+    if name == "pushd" and not targets and (kept or not zsh):
         target, *kept = kept or [""]
     elif targets[:1] == ["-"]:
         target = place.before
@@ -211,7 +229,7 @@ def move(name, args, place, zsh):
     if target == "":
         return None
     if "-n" in args:  # This changes only the list.
-        return place._replace(kept=[target, *kept] if name == "pushd" else kept)
+        return place._replace(kept=[target, *kept]) if name == "pushd" else place
     return place._replace(folder=target, before=folder, kept=[folder, *kept] if name == "pushd" else kept)
 
 
@@ -304,11 +322,13 @@ def check_push(args, folder, branches):
         elif not arg.startswith("-"):
             positional.append(arg)
     refspecs = positional[1:]  # The first one is the remote.
-    destinations = {re.sub(r"^(?:refs/)?heads/", "", ref.rsplit(":", 1)[-1]) for ref in refspecs}
-    # A lone : and refs/heads/* mean every branch, like --all.
-    if destinations & (PROTECTED | {"", "*"}) or set(args) & {"--all", "--branches"}:
+    destinations = [re.sub(r"^(?:heads/)?(?!refs/)", "refs/heads/", ref.rsplit(":", 1)[-1]) for ref in refspecs]
+    # A lone : means every branch that the remote has too. A * in a refspec stands for any text.
+    if ":" in refspecs or set(args) & {"--all", "--branches"} or any(
+            fnmatchcase(f"refs/heads/{branch}", ref) for branch in PROTECTED for ref in destinations):
         block(PUSH_REASON)
-    if all(map(CURRENT_BRANCH.fullmatch, refspecs)) and (branch := branch_at(folder, branches)) in PROTECTED:
+    current = not refspecs or any(map(CURRENT_BRANCH.fullmatch, refspecs))
+    if current and (branch := branch_at(folder, branches)) in PROTECTED:
         block(f"this folder is on {branch}. Switch to an issue branch before pushing.")
 
 
@@ -365,7 +385,8 @@ def check_git(args, folder, branches):
 
 def check_database(group, raw, has_command, remote=False):
     names = list(map(os.path.basename, group)) if has_command else []
-    clients = set(names) & DB_CLIENTS
+    clients = DB_CLIENTS.keys() & names
+    flags = "".join(DB_CLIENTS[client] for client in clients)
     drop = "dropdb" in clients or ("dbmate" in clients and "drop" in group[names.index("dbmate") + 1:])
     if drop or (has_command and re.search(r"\bdrop\s+(?:database\b|schema\s+public\b)", raw, re.I)):
         block("dropping a database or schema is not allowed. Ask the user.")
@@ -384,11 +405,11 @@ def check_database(group, raw, has_command, remote=False):
             hosts.append(arg.split("=", 1)[1])
         if not clients:
             continue
-        if re.fullmatch(rf"{FLAGS}h|--host", arg):
+        if re.fullmatch(rf"-[{flags}]*h|--host", arg):
             hosts.extend(group[index + 1:index + 2])
-        elif arg.startswith(("-h", "--host=")):
-            hosts.append(arg.removeprefix("--host=") if arg.startswith("--") else arg[2:])
-        conninfo = re.sub(rf"^(?:--dbname=|{FLAGS}d)", "", arg)
+        elif match := re.match(rf"(?:-[{flags}]*h|--host=)(.*)", arg):
+            hosts.append(match[1])
+        conninfo = re.sub(rf"^(?:--dbname=|-[{flags}]*d)", "", arg)
         if re.match(r"\w+\s*=", conninfo):
             settings = re.findall(r"(?:^|\s)host(?:addr)?\s*=\s*(?:'([^']*)'|(\S*))", conninfo)
             hosts.extend(quoted or plain for quoted, plain in settings)
@@ -493,7 +514,7 @@ def check_command(raw, place, state, source=None):
                 if name in {"eval", "source", "."}:  # These run in this shell, so their cd moves it.
                     place, _, status = run(script)
                 else:
-                    child = place._replace(kept=[], remote=place.remote or name == "ssh")
+                    child = place._replace(kept=[], traps=[], remote=place.remote or name == "ssh")
                     _, _, status = check_command(script, child, state)
 
         for tokens, separator in commands:
@@ -528,11 +549,14 @@ def check_command(raw, place, state, source=None):
                 elif executable == "rm":
                     # cd "$X" with an empty X goes nowhere, so rm may run where the command started.
                     check_rm(args, place.folder or state.session, state.session)
-                elif executable in {"eval", "trap"}:
+                elif executable == "eval":
                     run_shell(executable, [" ".join(args)])
                     break
+                elif executable == "trap":
+                    place = place._replace(traps=place.traps + [arg for arg in args if arg != "--"][:1])
+                    break
                 elif executable == "psql":
-                    sql_args = [arg.removeprefix("--command=").removeprefix("-c") for arg in args]
+                    sql_args = [re.sub(rf"^(?:--command=|-[{DB_CLIENTS['psql']}]*c)", "", arg) for arg in args]
                     check_psql((scripts or stdin) + sql_args)
                 elif executable in SHELLS or (executable == "." and index == command):
                     ran = shell_scripts(args, scripts or stdin)
@@ -542,9 +566,13 @@ def check_command(raw, place, state, source=None):
                     break
                 elif token not in ran and (match := COMMAND_TEXT.search(token)):
                     run(match[1])
+            for script in place.traps:  # The shell can end after any step, and then these run.
+                branches = dict(state.branches)
+                check_command(script, place._replace(traps=[]), state)
+                state.branches = branches
             text += scripts + [" ".join(group[command + 1:]).replace(r"\n", "\n")] if group else scripts
             if separator in {"(", "{"}:
-                inner, output, status = check_list(place, stdin)
+                inner, output, status = check_list(place if separator == "{" else place._replace(traps=[]), stdin)
                 text += output
                 if separator == "{":
                     place = inner
@@ -581,7 +609,7 @@ def check(command, session):
     # The agents' tools use bash or zsh, and those end up in different folders after some commands.
     for zsh in (False, True):
         # Before the first cd, cd - stays in zsh and fails in bash.
-        check_command(command, Place(session, session if zsh else "", [], False), SimpleNamespace(
+        check_command(command, Place(session, session if zsh else "", [], False, []), SimpleNamespace(
             command=command, session=session, zsh=zsh, branches={}, substitutions=[], bodies=[]))
 
 
