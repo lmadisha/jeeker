@@ -309,6 +309,12 @@ EOF
     ("cd missing && ls\nrm -rf *", 2),
     ("cd missing; rm -rf *; cd ..; ls missing", 2),
     ("cd missing && cd /usr; rm -rf *", 2),
+    ("cd apps; source /dev/stdin <<< 'cd ..'; rm -rf .", 2),
+    ("cd apps; . <(echo 'cd ..'); rm -rf .", 2),
+    ("cd apps; bash /dev/stdin <<< 'cd ..'; rm -rf .", 0),
+    ("git push origin :", 2),
+    ("git push origin 'refs/heads/*'", 2),
+    ("git push -o main origin feat/1-x", 0),
     ("cd missing && eval 'cd /usr'; rm -rf *", 2),
     ("cd missing && rm -rf *", 0),
     ("cd apps && mkdir -p fresh && cd fresh; rm -rf *", 0),
@@ -390,7 +396,8 @@ with TemporaryDirectory() as temp:
         expected = 0 if branch == "feat/1-x" else 2
         for command in ("git commit", "git push -q", "git push origin", "git push origin HEAD",
                         "git push -q 2>&1 | tail -1", "git push >/dev/null 2>&1",
-                        "git push &>/dev/null", "git push origin HEAD >/tmp/log"):
+                        "git push &>/dev/null", "git push origin HEAD >/tmp/log",
+                        "git push -qo ci.skip origin", "git push --receive-pack git-receive-pack origin"):
             check_all((
                 (command, expected, repo),
                 (f'cd "{repo.name}" && {command}', expected, root),
@@ -415,6 +422,7 @@ with TemporaryDirectory() as temp:
         check(f"cd /usr; {change.format(shlex.quote(str(repo)))}; rm -rf .", 2, repo)
         check(f"{change.format('/usr')}; rm -rf .", 2, repo)
     check(f"cd /usr && eval 'cd \"{repo}\"' && rm -rf .", 2, repo)
+    check(f"cd /usr; cd {shlex.quote(str(repo))}/apps; eval 'cd ..; cd missing'; rm -rf .", 2, repo)
     check(f"cd /usr; cd {shlex.quote(str(repo))} && cd missing; rm -rf .", 2, repo)
     check("cd missing || true && rm -rf .", 2, repo)
     check("cd missing || cd /usr; rm -rf .", 0, repo)
@@ -453,9 +461,18 @@ with TemporaryDirectory() as temp:
     check("rm -rf ../re*", 2, repo)
     check("cd .. && rm -rf ./[a-z]*", 2, repo)
     check("rm -rf ../de* ../missing-*", 0, repo)
+    # A shell remembers the path as typed, so cd .. leaves a link where it was entered.
+    (repo / "link").symlink_to(root / "dev" / "apps")
+    check("cd link; cd ..; rm -rf .", 2, repo)
+    check("cd link/..; rm -rf .", 2, repo)
+    check("cd -P link; cd ..; rm -rf .", 0, repo)
+    check("cd link; git switch develop && git commit -m x", 2, repo)
+    check("git checkout --track origin/develop && git commit -m x", 2, repo)
+    check(f"git -C {root}/new switch develop && cd {root}/new && git commit -m x", 2, repo)
     check("rm -rf .", 0, repo / "apps")
     check("rm -rf ..", 2, repo / "apps")
     check(f"rm -rf {shlex.quote(str(hooks.parents[1]))}", 2, root)
+    check(f"rm -rf {shlex.quote(str(hooks.parents[1]).upper())}", 2, root)
 
     unreadable = run_hook("guard-bash.sh", "{invalid")
     assert unreadable.returncode == 2 and unreadable.stderr.startswith("Blocked: "), unreadable

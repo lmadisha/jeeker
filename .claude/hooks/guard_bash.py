@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# This reads command text. It cannot see through variables, aliases or scripts
+# This reads command text. It cannot see through variables, .env files, aliases or scripts
 # and stops mistakes, not an agent determined to get around it.
+# It assumes that every step works, except a cd into a missing folder, and that every if or loop body runs.
 import glob
 import json
 import os
@@ -20,6 +21,7 @@ DB_CLIENTS = set("psql dbmate pg_dump pg_dumpall pg_restore createdb dropdb".spl
 LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1", "host.docker.internal"}
 GIT_GLOBAL_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 COMMIT_VALUES = set("mFCctSu")
+PUSH_VALUES = {"--push-option", "--receive-pack", "--exec", "--repo", "--recurse-submodules"}
 PREFIXES = set("! then elif else do time command builtin exec env sudo nohup xargs".split())
 KEYWORDS = {"{": "}", "if": "fi", "case": "esac", "for": "done", "select": "done",
             "while": "done", "until": "done"}
@@ -179,11 +181,11 @@ def groups(source):
     yield group, ""
 
 
-def path_from(folder, value):
+def path_from(folder, value, resolve=os.path.realpath):
     # Nothing is known about "cd -", a variable that is not set here, or the output of $(...).
     path = os.path.expanduser(os.path.expandvars(value))
     if path and path != "-" and not re.search(r"[$\x01]", path) and (folder or os.path.isabs(path)):
-        return os.path.realpath(os.path.join(folder or "", path))
+        return resolve(os.path.join(folder or "", path))
 
 
 def cd_failed(folder, command):
@@ -203,7 +205,7 @@ def ask_git(folder, *args):
 
 def checkout_of(folder):
     # A branch belongs to the whole checkout, not to one folder in it. A new worktree does not exist yet.
-    return folder and (ask_git(folder, "rev-parse", "--show-toplevel") or folder)
+    return folder and (ask_git(folder, "rev-parse", "--show-toplevel") or os.path.realpath(folder))
 
 
 def branch_at(folder, branches):
@@ -268,11 +270,16 @@ def check_push(args, folder, branches):
         for arg in args
     ):
         block("force pushes are not allowed. Push a new commit normally.")
-    refspecs = [arg for arg in args if not arg.startswith("-")]
-    if not any(arg.startswith("--repo=") for arg in args):
-        refspecs = refspecs[1:]
+    words, positional = iter(args), []
+    for arg in words:
+        if arg in PUSH_VALUES or re.fullmatch(r"-[A-Za-z]*o", arg):
+            next(words, None)
+        elif not arg.startswith("-"):
+            positional.append(arg)
+    refspecs = positional[1:]  # The first one is the remote.
     destinations = {re.sub(r"^(?:refs/)?heads/", "", ref.rsplit(":", 1)[-1]) for ref in refspecs}
-    if destinations & PROTECTED or set(args) & {"--all", "--branches"}:
+    # A lone : and refs/heads/* mean every branch, like --all.
+    if destinations & (PROTECTED | {"", "*"}) or set(args) & {"--all", "--branches"}:
         block(PUSH_REASON)
     if all(map(CURRENT_BRANCH.fullmatch, refspecs)) and (branch := branch_at(folder, branches)) in PROTECTED:
         block(f"this folder is on {branch}. Switch to an issue branch before pushing.")
@@ -289,6 +296,8 @@ def checkout_branch(subcommand, args, folder, branches):
         targets = [arg for arg in args if arg == "-" or not arg.startswith("-")]
         if subcommand == "checkout" and targets and os.path.lexists(os.path.join(folder, targets[0])):
             return
+        if {"-t", "--track"} & set(args):  # origin/develop becomes a local develop.
+            targets = [target.partition("/")[2] for target in targets]
     if len(targets) == 1:
         branches[checkout_of(folder)] = targets[0]
 
@@ -367,6 +376,7 @@ def check_rm(args, folder, session):
     # The second line of git's answer is in the main checkout, which a linked worktree cannot do without.
     checkout = ask_git(session, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir")
     targets = [PROJECT, os.path.realpath(os.path.expanduser("~")), *(checkout or session).splitlines()]
+    targets = [target.lower() for target in targets]  # macOS ignores case in names.
     for index, arg in enumerate(args):
         if index < len(options) and arg.startswith("-"):
             continue
@@ -374,6 +384,7 @@ def check_rm(args, folder, session):
             arg = arg[:-1] or "."
         path = path_from(folder, arg)
         for match in [path, *glob.glob(path)] if path else []:
+            match = match.lower()
             if any(os.path.commonpath([match, target]) == match for target in targets):
                 block("this would delete the home folder or the project folder. Name a specific subfolder.")
 
@@ -422,8 +433,19 @@ def check_command(raw, folder, state, source=None):
         began = listed = left = folder
         printed, text, piped = [], [], False
 
+        def settled(folder):
+            # After a cd that failed, the shell is still in the folder it tried to leave.
+            return left if folder and cd_failed(folder, state.command) else folder
+
         def run(script, nested=None):
             return check_command(script, folder, state, nested)
+
+        def run_shell(name, texts):
+            nonlocal folder
+            for script in texts:
+                inner, _ = run(script)
+                if name in {"eval", "source", "."}:  # These run in this shell, so their cd moves it.
+                    folder = inner
 
         for tokens, separator in commands:
             scripts = []
@@ -443,8 +465,11 @@ def check_command(raw, folder, state, source=None):
                 check_database(group, raw, bool(name))
             # After a cd that failed, the rest of a && b does not run.
             if name == "cd" and not (folder and cd_failed(folder, state.command)):
-                target = next((arg for arg in group[command + 1:] if arg == "-" or not arg.startswith("-")), "~")
-                left, folder = folder, path_from(folder, target)
+                args = group[command + 1:]
+                target = next((arg for arg in args if arg == "-" or not arg.startswith("-")), "~")
+                # A shell keeps the path as typed, so cd .. leaves a link where it was entered.
+                resolve = os.path.realpath if "-P" in args else os.path.normpath
+                left, folder = folder, path_from(folder, target, resolve)
             for index, token in enumerate(group):
                 executable, args = os.path.basename(token), group[index + 1:]
                 if executable == "git":
@@ -455,15 +480,13 @@ def check_command(raw, folder, state, source=None):
                     # cd "$X" with an empty X goes nowhere, so rm may run where the command started.
                     check_rm(args, folder or state.session, state.session)
                 elif executable in {"eval", "trap"}:
-                    inner, _ = run(" ".join(args))
-                    folder = inner if executable == "eval" else folder
+                    run_shell(executable, [" ".join(args)])
                     break
                 elif executable == "psql":
                     sql_args = [arg.removeprefix("--command=").removeprefix("-c") for arg in args]
                     check_psql((scripts or stdin) + sql_args)
                 elif executable in SHELLS or (executable == "." and index == command):
-                    for script in shell_scripts(args, scripts or stdin):
-                        run(script)
+                    run_shell(executable, shell_scripts(args, scripts or stdin))
                 elif match := COMMAND_TEXT.fullmatch(token):
                     run(match[1])
             text += scripts + [" ".join(group[command + 1:]).replace(r"\n", "\n")] if group else scripts
@@ -473,10 +496,9 @@ def check_command(raw, folder, state, source=None):
                 if separator == "{":
                     folder = inner
                 elif tokens[-1:] == ["<"] and name in SHELLS | {"."}:  # bash <(echo ...)
-                    for script in output:
-                        run(script)
+                    run_shell(name, output)
             elif separator in {")", "}", ""}:
-                return (began if piped and not state.zsh else folder), printed + text
+                return settled(began if piped and not state.zsh else folder), printed + text
             elif separator in PIPES:
                 folder, piped = began, True
             else:
@@ -486,8 +508,8 @@ def check_command(raw, folder, state, source=None):
                     folder = began if state.zsh else listed
                 elif piped and not state.zsh:
                     folder = began
-                if separator != "&&" and folder and cd_failed(folder, state.command):
-                    folder = left
+                if separator != "&&":
+                    folder = settled(folder)
                 if separator in {";", "&"}:
                     listed = folder
                 began, piped = folder, False

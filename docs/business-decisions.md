@@ -26,7 +26,7 @@ Cost and risk, as of 2026-12-23:
 - It takes about 30 milliseconds per command, and 50 for a commit or a push.
   The old one took 23 and 30.
 - It stops mistakes, not a determined agent. It cannot see through variables,
-  aliases or scripts, so the git hooks stay as the second check.
+  `.env` files, aliases or scripts, so the git hooks stay as the second check.
 
 Open, with lmadisha: trust the project and approve the hook with `/hooks` in
 Codex. Until then Codex runs without the guard.
