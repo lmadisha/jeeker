@@ -57,6 +57,7 @@ FOLDER_OUTPUT = re.compile(r"\s*(pwd|git rev-parse --show-toplevel)\s*(?:2>\s*/d
 # A push of HEAD, @ or "$(git branch --show-current)" goes to the branch this folder is on.
 CURRENT_BRANCH = re.compile(r"(?:HEAD:)?(?:HEAD|@|\x01\d+\x02)")
 DROP = re.compile(r"\bdrop\s+(?:database\b|schema\s+public\b)", re.IGNORECASE)
+DETACH = re.compile(r"--detach|-[A-Za-z]*d[A-Za-z]*")
 CLOUD = re.compile(r"rds\.amazonaws|cloudsql|googleapis|\.sql\.goog|sslmode\s*=\s*'?(?:require|verify)", re.IGNORECASE)
 ANSI_QUOTE = re.compile(r"'((?:\\[\s\S]|[^'\\]|\\$)*)(?:'|$)")
 ANSI_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|[0-7]{1,3}|[\s\S])")
@@ -270,6 +271,8 @@ def checkout_of(folder):
 
 def branch_at(folder, branches):
     folder = checkout_of(folder)
+    if folder and not os.path.isdir(folder):  # It may be somewhere in a worktree that this text adds.
+        folder = max((new for new in branches if os.path.commonpath([new, folder]) == new), key=len, default=folder)
     if not folder or folder in branches:
         return branches.get(folder, [""])[-1]
     return ask_git(folder, "symbolic-ref", "--quiet", "--short", "HEAD")
@@ -360,12 +363,24 @@ def checkout_branch(subcommand, args, folder, branches):
             return
         if {"-t", "--track"} & set(args):  # origin/develop becomes a local develop.
             targets = [target.partition("/")[2] for target in targets]
+    if any(map(DETACH.fullmatch, args)):
+        targets = [""]  # Then a commit lands on no branch.
     if len(targets) == 1:
         target, checkout = targets[0], checkout_of(folder)
         # The last two branches this checkout is on. git knows them until this command switches.
         before, now = branches.get(checkout) or (
             ask_git(folder, "rev-parse", "--verify", "--quiet", "--abbrev-ref", "@{-1}"), branch_at(folder, branches))
         branches[checkout] = now, before if target in {"-", "@{-1}"} else target
+
+
+def add_worktree(args, folder, branches):
+    # git worktree add [-b new-branch] folder [branch]. With neither, the branch is named after the folder.
+    flag = next((index for index, arg in enumerate(args[:-1]) if re.fullmatch(r"-[A-Za-z]*[bB]", arg)), None)
+    created = [] if flag is None else [args.pop(flag + 1)]
+    names = [arg for arg in args if not arg.startswith("-")]
+    if names and (path := path_from(folder, names[0])):
+        detached = any(map(DETACH.fullmatch, args))
+        branches[path] = "", "" if detached else (created or names[1:] or [os.path.basename(path)])[0]
 
 
 def check_git(args, folder, branches):
@@ -392,6 +407,8 @@ def check_git(args, folder, branches):
         check_push(args, folder, branches)
     elif subcommand in {"switch", "checkout"}:
         checkout_branch(subcommand, args, folder, branches)
+    elif subcommand == "worktree" and args[:1] == ["add"]:
+        add_worktree(args[1:], folder, branches)
     elif subcommand == "commit" and (branch := branch_at(folder, branches)) in PROTECTED:
         block(f"this folder is on {branch}. Create an issue branch named <type>/<issue>-<slug> first.")
     elif subcommand == "reset" and "--hard" in args:
