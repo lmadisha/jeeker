@@ -600,6 +600,7 @@ with TemporaryDirectory() as temp:
         ("dbmate up", 2, remote), ("dbmate new add_x", 0, remote), ("dbmate -e OTHER up", 0, remote),
         ("dbmate --env OTHER up", 2, {"OTHER": remote["DATABASE_URL"]}),
         ("DATABASE_URL=postgres://localhost/db dbmate up", 0, remote), ("psql -h localhost", 0, remote),
+        ("dbmate --url postgres://localhost/db up", 0, remote),
         ("psql -h localhost", 2, {"PGHOSTADDR": "10.0.0.5"}), ("psql postgres:///db", 2, remote),
         ("PGHOSTADDR=127.0.0.1 psql", 0, {"PGHOSTADDR": "10.0.0.5"}), ("psql --version", 0, remote),
         ("docker compose exec -T db psql -U postgres", 0, remote), ("pnpm test", 0, remote),
