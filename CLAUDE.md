@@ -56,7 +56,7 @@ Configured in `.claude/settings.json`. They run whether or not these instruction
 - Dangerous shell commands are blocked. The list is in `AGENTS.md`, Git hooks.
 - Edited files are formatted with Prettier.
 - After a compaction, the key rules and the current branch are put back into context.
-- When a turn ends, types are checked in each folder that the turn worked in, issue worktrees included, if the session changed TypeScript there. Failures are sent back. Committed changes count. While Codex or an agent is still building there, the check waits for a later turn.
+- When a turn ends, types are checked in each folder that the turn worked in, issue worktrees included, if the session changed TypeScript, compiler settings, packages or language files there. Failures are sent back. Committed changes count. While Codex or an agent is still building there, the check waits for a later turn.
 
 ## Skills
 

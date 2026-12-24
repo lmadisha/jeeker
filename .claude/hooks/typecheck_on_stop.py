@@ -1,9 +1,9 @@
-"""Check types when a Claude Code turn ends, where the session changed TypeScript.
+"""Check types when a Claude Code turn ends, where the session changed what they depend on.
 
 Issue work happens in worktrees beside the folder a session starts in, so the
-folders come from the session's tool calls. A folder counts only if TypeScript
-changed there since the session first named it. That keeps another task's
-unfinished work out of the message.
+folders come from the session's tool calls. A folder counts only if an input of
+the type check changed there since the session first named it. That keeps another
+task's unfinished work out of the message.
 """
 
 from contextlib import suppress
@@ -16,6 +16,10 @@ import subprocess
 import sys
 import time
 
+# What the type check reads. The root package.json is left out: every release
+# changes it, and the packages it names are in the lockfile too.
+INPUTS = "*.ts", "*.tsx", "apps/*.json", "packages/*.json", "tsconfig*.json", "pnpm-*.yaml"
+
 
 def git(folder, *args):
     return os.fsdecode(subprocess.run(["git", *args], cwd=folder, capture_output=True).stdout)
@@ -27,20 +31,20 @@ def mtime(path, parents=False):
     return mtime(path.parent, parents=True) if parents else float("-inf")
 
 
-def typescript(folder, *command):
-    return {name for name in git(folder, *command, "-z", "--", "*.ts", "*.tsx").split("\0") if name}
+def inputs(folder, *command):
+    return {name for name in git(folder, *command, "-z", "--", *INPUTS).split("\0") if name}
 
 
 def changes(folder, mark):
-    """The folder's TypeScript files and when they last changed: never, if its branch changes none.
+    """The folder's inputs and when they last changed: never, if its branch changes none.
 
     Types can break through any of these files. So the ones that equal develop count,
     and so do those that the last passed check saw and that are gone now.
     """
     base = git(folder, "merge-base", "HEAD", "origin/develop").strip() or "HEAD"
-    new = typescript(folder, "ls-files", "--others", "--exclude-standard")
-    changed = typescript(folder, "diff", "--name-only", "--no-renames", base) | new
-    files = typescript(folder, "ls-files") | new
+    new = inputs(folder, "ls-files", "--others", "--exclude-standard")
+    changed = inputs(folder, "diff", "--name-only", "--no-renames", base) | new
+    files = inputs(folder, "ls-files") | new
     if not changed:
         return files, float("-inf")
     seen = os.fsdecode(mark.read_bytes()).split("\0") if mark.exists() else ()
@@ -83,7 +87,7 @@ def main():
         # While a builder still runs there, types may be half done.
         if not folder.is_dir() or any("codex" in cmd and pattern.search(cmd) for cmd in builders):
             continue
-        # Written after a check passes, so nothing runs again until TypeScript changes.
+        # Written after a check passes, so nothing runs again until an input changes.
         mark = folder / "node_modules/.cache/typecheck-on-stop"
         files, changed = changes(folder, mark)
         if changed > mtime(mark):

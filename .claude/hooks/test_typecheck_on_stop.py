@@ -76,10 +76,7 @@ if any("BROKEN" in path.read_text() for path in files):
 
     def change(mode="dirty", name="app-12", content="BROKEN", when=CHANGE):
         folder = folders[name]
-        path = folder / ("odd \n file.tsx" if mode == "untracked" else
-                         "node_modules/ignored.ts" if mode == "ignored" else
-                         "src/new/added.ts" if mode == "added" else
-                         "README.md" if mode == "docs" else "src/a.ts")
+        path = folder / (mode if "." in mode else "odd \n file.tsx" if mode == "untracked" else "src/a.ts")
         if mode == "renamed-committed":
             os.utime(path, (START, START))
             git("mv", "src/a.ts", "src/b.ts", folder=folder)
@@ -88,7 +85,7 @@ if any("BROKEN" in path.read_text() for path in files):
             path.unlink()
             path = folder / "src"
         else:
-            path.parent.mkdir(exist_ok=True)
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
         if mode.endswith("committed"):
             git("add", ".", folder=folder)
@@ -141,6 +138,9 @@ def exercise(case):
         elif case.startswith(("deleted", "renamed")):
             change(case)
             check(case, ("app-12",))
+        elif "." in case:
+            change(case)
+            check(f"only {case} changed", ("app-12",))
         elif case == "cache":
             cache = Path(temp) / "app-12/node_modules/.cache/typecheck-on-stop"
             change("untracked", content="export {};", when=START)
@@ -157,12 +157,16 @@ def exercise(case):
             os.utime(cache, (LOOK, LOOK))
             check("file put back to develop's version", ("app-12",))
             check("passing check is cached again")
-            change("added", content="export {};", when=START)
+            change("src/new/added.ts", content="export {};", when=START)
             os.utime(cache, (START - 1, START - 1))
             check("file added by the branch", ("app-12",))
             (Path(temp) / "app-12/src/new/added.ts").unlink()
             check("added file is removed", ("app-12",))
             check("passing check is cached after a removal")
+            change(content="export {};\n", when=START)
+            change("tsconfig.base.json")
+            os.utime(cache, (LOOK, LOOK))
+            check("compiler settings changed", ("app-12",))
         elif case == "references":
             old = [user("previous", START), tool("~/dev/app-12/src")]
             current = [user("current", TURN)]
@@ -209,10 +213,9 @@ def exercise(case):
             check("nested cwd worktree", ("main", "nested"), ("main", "nested"),
                   lines=[user("current", START)], cwd="nested")
         else:
-            change("docs")
-            check("docs only")
-            change("ignored")
-            check("ignored TypeScript")
+            for file in ("README.md", "docs/a.json", "package.json", "node_modules/ignored.ts"):
+                change(file)
+            check("nothing that the type check reads")
             change()
             change(name="app-123")
             check("both fail", ("app-12", "app-123"), ("app-12", "app-123"),
@@ -223,7 +226,8 @@ def exercise(case):
 
 if __name__ == "__main__":
     cases = ("dirty", "committed", "untracked", "without origin", "deleted", "deleted-committed",
-             "renamed-committed", "cache", "references", "background", "own", "two folders")
+             "renamed-committed", "tsconfig.base.json", "apps/api/tsconfig.json", "packages/i18n/en.json",
+             "pnpm-lock.yaml", "cache", "references", "background", "own", "two folders")
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(exercise, cases))
     print("Typecheck Stop hook tests passed.")
