@@ -250,7 +250,7 @@ The running developer log is `CHANGELOG.md`.
 
 - The payment webhook uses one system transaction for the hold, booking funding, applicant hire and job status. Migration `20261209134128_let_system_fill_jobs.sql` grants the system role job-status updates (#93).
 
-- The hire endpoint commits one live booking per job before calling the payment provider. The payment deadline stays unset until the payment-window work (#91).
+- The hire endpoint commits one live booking per job before calling the payment provider (#91). The database sets the payment deadline when the booking is created (#95).
 - Migration `20261209111028_add_ledger_entry_limits.sql` adds a booking lookup index and unique per-booking hold, release and fee entries. The API ledger repository uses a dedicated `jeeker_system` pool and distinguishes identical retries from conflicts (#94).
 - `GET /v1/jobs/{id}/applicants` includes a short-lived signed photo URL when available and keeps the response uncached (#211).
 - `PUT /v1/me/photo` uploads to private Google Cloud Storage. `GET /v1/me` returns a signed read URL (#211).
