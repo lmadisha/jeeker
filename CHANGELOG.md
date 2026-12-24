@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #342 makes Claude's end-of-turn type check cover the issue worktrees. It only looked at the folder the session started in, so it never ran for issue work, and it ran `pnpm -s typecheck`, which prints no errors. `.claude/hooks/typecheck_on_stop.py`, started by `typecheck-on-stop.sh`, now checks each worktree that the turn's commands or edits name, when TypeScript, compiler settings, packages or language files changed there since the session first used it, committed or not. It sends back the folder and its errors. It skips a folder where Codex or an agent is still building, and does not repeat a passed check until one of those changes. `test_typecheck_on_stop.py` covers it, in `pnpm run test:agent-hooks` and in CI.
+
 - #340 corrects one more outdated note in the unreleased part of `RELEASES.md`. The hire note (#91) said the payment deadline stays unset. It now says that the database sets it when the booking is created (#95).
 
 - #338 puts working rules that only Claude's private memory held into `AGENTS.md`, so that Codex sees them too: who plans, builds and reviews, who builds when Codex reaches its usage limit, and that a pull request needs a Codex review before it is merged or called ready. It also adds a clean browser session for walk-throughs, removing unused worktrees, and updating local `develop` after a merge.
