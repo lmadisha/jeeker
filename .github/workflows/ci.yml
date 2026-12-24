@@ -14,11 +14,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Test Git and agent hooks
         run: |
           sh scripts/test-git-hooks.sh
           python3 .claude/hooks/test_guard_bash.py
           python3 .claude/hooks/test_typecheck_on_stop.py
+      - name: Check merged migrations
+        run: sh scripts/check-migrations.sh HEAD^1
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
