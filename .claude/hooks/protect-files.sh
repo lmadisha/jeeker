@@ -26,10 +26,10 @@ if [[ "$FILE_PATH" == *"database/schema/schema.sql" ]]; then
   exit 2
 fi
 
-# Migrations are forward-only: a migration already committed must not change.
-if [[ "$FILE_PATH" == *"database/migrations/"* ]] && [[ -f "$FILE_PATH" ]]; then
-  if git -C "${FILE_PATH%/*}" ls-files --error-unmatch "${FILE_PATH##*/}" >/dev/null 2>&1; then
-    echo "Blocked: $FILE_PATH is a committed migration. Create a new migration instead." >&2
+# Migrations are forward-only: a merged migration must not change.
+if [[ "$FILE_PATH" == *"database/migrations/"* ]]; then
+  if git -C "${FILE_PATH%/*}" cat-file -e "origin/develop:./${FILE_PATH##*/}" 2>/dev/null; then
+    echo "Blocked: $FILE_PATH is a merged migration. Create a new migration instead." >&2
     exit 2
   fi
 fi

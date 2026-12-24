@@ -9,3 +9,5 @@ case "$branch" in
     exit 1
     ;;
 esac
+
+exec sh "$(dirname "$0")/../scripts/check-migrations.sh"

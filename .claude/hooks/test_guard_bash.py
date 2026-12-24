@@ -724,6 +724,7 @@ with TemporaryDirectory() as temp:
     (repo / committed).write_text("select 1;\n")
     git(repo, "add", str(committed))
     git(repo, "commit", "-qm", "Add test migration")
+    git(repo, "update-ref", "refs/remotes/origin/develop", "HEAD")
     worktree = root / "linked worktree"
     git(repo, "worktree", "add", "-qb", "feat/2-linked", str(worktree))
     check("rm -rf '../repo with spaces'", 2, worktree)
@@ -748,10 +749,11 @@ with TemporaryDirectory() as temp:
     result = run_hook("protect-files.sh", json.dumps({"tool_input": {"file_path": str(committed)}}), cwd=worktree)
     assert result.returncode == 2, result
     git(worktree, "add", str(new))
+    git(worktree, "commit", "-qm", "Add branch migration")
     result = run_hook(
         "protect-files.sh", json.dumps({"tool_input": {"file_path": str(worktree / new)}}),
         {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)},
     )
-    assert result.returncode == 2, result
+    assert result.returncode == 0, result
 
 print(f"All {len(cases)} command cases, branch, wrapper and worktree checks passed.")

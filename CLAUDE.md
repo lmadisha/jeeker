@@ -52,9 +52,8 @@ Branches, issues, PRs, releases and hooks: `AGENTS.md` is the only source. Claud
 
 Configured in `.claude/settings.json`. They run whether or not these instructions are followed.
 
-- Edits to `.env` files, the lockfile, `.git/`, the generated schema file and already-merged migrations are blocked.
+- Edits to `.env` files, the lockfile, `.git/`, the generated schema file and already-merged migrations are blocked. This check sees only the edit tools, so change existing files with those, not through the shell.
 - Dangerous shell commands are blocked. The list is in `AGENTS.md`, Git hooks.
-- Edited files are formatted with Prettier.
 - After a compaction, the key rules and the current branch are put back into context.
 - When a turn ends, types are checked in each folder that the turn worked in, issue worktrees included, if the session changed TypeScript, compiler settings, packages or language files there. Failures are sent back. Committed changes count. While Codex or an agent is still building there, the check waits for a later turn.
 

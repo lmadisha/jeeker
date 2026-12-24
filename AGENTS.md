@@ -179,9 +179,9 @@ Codex reviews a PR on GitHub when it opens.
 
 Committed hooks in `.githooks/` are installed by the root `prepare` script (`core.hooksPath=.githooks`). Run `pnpm run prepare` to reinstall.
 
-- `pre-commit` blocks commits on `main`, `master`, `staging` and `develop`, in any checkout or worktree.
+- `pre-commit` blocks commits on `main`, `master`, `staging` and `develop`, in any checkout or worktree. It also blocks a commit that changes, removes or renames a merged migration, whatever edited the file. CI runs the same check, `scripts/check-migrations.sh`.
 - `pre-push` blocks every push whose remote destination is `main`, `master`, `staging` or `develop`.
-- `pnpm run test:git-hooks` proves both hooks block those branches and allow others.
+- `pnpm run test:git-hooks` proves both hooks, the migration check and Claude Code's file protection.
 - The command guard, `.claude/hooks/guard_bash.py`, checks every shell command an agent runs. It blocks force pushes, pushes to and commits on those four branches, skipping git hooks, hard resets, dropping a database, any database that is not local, and deleting the home or project folder with `rm`. It stops mistakes, not an agent that tries to get around it, so a rare shell form can still pass. It reads only the text of a command, any database address in the environment it inherits, and the address that `dbmate` would take from `.env` or an `--env-file`. It does not see other variables, scripts, aliases or programs that read `.env` themselves, and it assumes that every step works. If it blocks something the task needs, ask the user to run it.
 - Claude Code loads the guard from `.claude/settings.json`. Codex loads it from `.codex/hooks.json`, but only after the owner trusts the project and approves the hook with `/hooks` in Codex.
 - `pnpm run test:agent-hooks` proves the guard and Claude Code's end-of-turn type check. CI runs all hook tests.

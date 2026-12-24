@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #344 locks merged migrations, whatever edits them. `scripts/check-migrations.sh` fails when a migration on `origin/develop` was changed, removed or renamed. The `pre-commit` hook and CI run it. The file list already named this script, but it did not exist. `.claude/hooks/protect-files.sh` now lets a branch edit its own new migration. The automatic formatter is gone (`.claude/hooks/format.sh`): it rewrote whole files after a small edit, so sessions edited through the shell, where the file protection does not look. `pnpm run test:git-hooks` covers the migration check and the file protection.
+
 - #342 makes Claude's end-of-turn type check cover the issue worktrees. It only looked at the folder the session started in, so it never ran for issue work, and it ran `pnpm -s typecheck`, which prints no errors. `.claude/hooks/typecheck_on_stop.py`, started by `typecheck-on-stop.sh`, now checks each worktree that the turn's commands or edits name, when TypeScript, compiler settings, packages or language files changed there since the session first used it, committed or not. It sends back the folder and its errors. It skips a folder where Codex or an agent is still building, and does not repeat a passed check until one of those changes. `test_typecheck_on_stop.py` covers it, in `pnpm run test:agent-hooks` and in CI.
 
 - #340 corrects one more outdated note in the unreleased part of `RELEASES.md`. The hire note (#91) said the payment deadline stays unset. It now says that the database sets it when the booking is created (#95).

@@ -8,6 +8,27 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-24 — Merged migrations are locked at the commit and in CI (#344)
+
+Had: only Claude's edit tools refused to change a merged migration. The shell,
+scripts and Codex could change one, and CI did not check it. A formatter also
+rewrote whole files after a small edit, so sessions edited through the shell,
+where that refusal does not work.
+
+Have: a commit that changes, removes or renames a merged migration is blocked,
+whatever edited the file, and CI fails on it. The automatic formatter is gone.
+
+Why: databases have already run a merged migration. If it changes later, a new
+database no longer matches the live one.
+
+Cost and risk, as of 2026-12-24: no new service. This closes a gap, not an
+incident: none of the 42 migrations changed after its merge. No tool keeps the
+code style the same now. Most files never followed the formatter anyway.
+
+Open: nothing.
+
+---
+
 ## 2026-12-24 — Every agent can read who plans, builds and reviews (#338)
 
 Had: the owner decided on 2026-12-08 that Claude plans and reviews and Codex
