@@ -170,7 +170,8 @@ Codex reviews a PR on GitHub when it opens.
 ### Other rules
 
 - A branch lives three days at most. Split bigger work.
-- Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). A PR changes under 400 lines where possible, has one reviewer, and is squash-merged.
+- Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). A PR changes under 400 lines where possible and has one reviewer.
+- Issue-branch PRs are squash-merged. Promotion PRs get a merge commit, never a squash or a rebase: Git would no longer see which commits were promoted, and the next promotion would conflict.
 - One migration per pull request. Never edit a merged migration; write a new one.
 - Never commit `.env` files, keys, build output, generated files or `graphify-out/`.
 - After a merge, delete the branch and its worktree, and fast-forward local `develop`.
