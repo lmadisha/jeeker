@@ -27,11 +27,24 @@ def mtime(path, parents=False):
     return mtime(path.parent, parents=True) if parents else float("-inf")
 
 
-def last_change(folder):
+def typescript(folder, *command):
+    return {name for name in git(folder, *command, "-z", "--", "*.ts", "*.tsx").split("\0") if name}
+
+
+def changes(folder, mark):
+    """The folder's TypeScript files and when they last changed: never, if its branch changes none.
+
+    Types can break through any of these files. So the ones that equal develop count,
+    and so do those that the last passed check saw and that are gone now.
+    """
     base = git(folder, "merge-base", "HEAD", "origin/develop").strip() or "HEAD"
-    diff = git(folder, "diff", "--name-only", "--no-renames", "-z", base, "--", "*.ts", "*.tsx")
-    other = git(folder, "ls-files", "--others", "--exclude-standard", "-z", "--", "*.ts", "*.tsx")
-    return max((mtime(folder / name, True) for name in (diff + other).split("\0") if name), default=float("-inf"))
+    new = typescript(folder, "ls-files", "--others", "--exclude-standard")
+    changed = typescript(folder, "diff", "--name-only", "--no-renames", base) | new
+    files = typescript(folder, "ls-files") | new
+    if not changed:
+        return files, float("-inf")
+    seen = os.fsdecode(mark.read_bytes()).split("\0") if mark.exists() else ()
+    return files, max(mtime(folder / name, True) for name in changed.union(files, seen))
 
 
 def read_transcript(data):
@@ -70,14 +83,15 @@ def main():
         # While a builder still runs there, types may be half done.
         if not folder.is_dir() or any("codex" in cmd and pattern.search(cmd) for cmd in builders):
             continue
-        # Touched after a check passes, so nothing runs again until TypeScript changes.
-        cache = folder / "node_modules/.cache/typecheck-on-stop"
-        if (changed := last_change(folder)) > mtime(cache):
-            pending.append((folder, pattern, cache, changed))
+        # Written after a check passes, so nothing runs again until TypeScript changes.
+        mark = folder / "node_modules/.cache/typecheck-on-stop"
+        files, changed = changes(folder, mark)
+        if changed > mtime(mark):
+            pending.append((folder, pattern, mark, files, changed))
 
     start, calls, turn = read_transcript(data) if pending else (None, [], 0)
     errors = []
-    for folder, pattern, cache, changed in pending:
+    for folder, pattern, mark, files, changed in pending:
         since = start
         if folder not in (project, deepest):
             # This turn must name it, and the change must be newer than its first naming in the session.
@@ -93,9 +107,9 @@ def main():
         if result.returncode:
             errors.extend((f"Types do not pass in {folder}:", *result.stdout.splitlines()[-30:]))
         else:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            cache.touch()
-            os.utime(cache, (started, started))
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.write_bytes(os.fsencode("\0".join(files)))
+            os.utime(mark, (started, started))
     if errors:
         print(*errors, "Fix this before finishing. If a module cannot be found, run pnpm install "
               "in that folder first. If another session is working in that folder, "

@@ -78,6 +78,7 @@ if any("BROKEN" in path.read_text() for path in files):
         folder = folders[name]
         path = folder / ("odd \n file.tsx" if mode == "untracked" else
                          "node_modules/ignored.ts" if mode == "ignored" else
+                         "src/new/added.ts" if mode == "added" else
                          "README.md" if mode == "docs" else "src/a.ts")
         if mode == "renamed-committed":
             os.utime(path, (START, START))
@@ -87,6 +88,7 @@ if any("BROKEN" in path.read_text() for path in files):
             path.unlink()
             path = folder / "src"
         else:
+            path.parent.mkdir(exist_ok=True)
             path.write_text(content)
         if mode.endswith("committed"):
             git("add", ".", folder=folder)
@@ -140,14 +142,27 @@ def exercise(case):
             change(case)
             check(case, ("app-12",))
         elif case == "cache":
-            change(content="export {};")
-            ran_at, = check("first passing check", ("app-12",))
             cache = Path(temp) / "app-12/node_modules/.cache/typecheck-on-stop"
+            change("untracked", content="export {};", when=START)
+            change(content="export {};\n")
+            ran_at, = check("file that equals develop, as after a merge", ("app-12",))
             marked_at = cache.stat().st_mtime
             assert marked_at <= ran_at, f"mark written too late: {marked_at} > {ran_at}"
             check("passing check is cached")
-            change(content="export {};", when=marked_at + 1)
+            change(content="export {};")
+            os.utime(cache, (LOOK, LOOK))
             check("newer than cache", ("app-12",))
+            # Types can also break through a file that no longer differs from develop.
+            change(content="export {};\n")
+            os.utime(cache, (LOOK, LOOK))
+            check("file put back to develop's version", ("app-12",))
+            check("passing check is cached again")
+            change("added", content="export {};", when=START)
+            os.utime(cache, (START - 1, START - 1))
+            check("file added by the branch", ("app-12",))
+            (Path(temp) / "app-12/src/new/added.ts").unlink()
+            check("added file is removed", ("app-12",))
+            check("passing check is cached after a removal")
         elif case == "references":
             old = [user("previous", START), tool("~/dev/app-12/src")]
             current = [user("current", TURN)]
