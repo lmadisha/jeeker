@@ -8,6 +8,25 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-24 — Promotions get a merge commit, issue branches are squashed (#346)
+
+Had: `AGENTS.md` said that every pull request is squash-merged, and gave no
+reason. Both promotions so far used a merge commit anyway.
+
+Have: `AGENTS.md` says that issue branches are squash-merged and that promotions
+(`develop` to `staging`, `staging` to `main`) get a merge commit.
+
+Why: a squash keeps one commit per task on `develop`, which is easy to read and
+to take back. On a promotion it hides which commits were promoted, so the next
+one conflicts. The test is in `decisions.md`.
+
+Cost and risk, as of 2026-12-24: no new service. Nothing enforces the merge
+method. For a private repository, GitHub offers that only in a paid plan.
+
+Open: nothing.
+
+---
+
 ## 2026-12-24 — Merged migrations are locked at the commit and in CI (#344)
 
 Had: only Claude's edit tools refused to change a merged migration. The shell,
