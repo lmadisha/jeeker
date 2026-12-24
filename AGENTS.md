@@ -100,6 +100,19 @@ Read only the file the task needs. Do not load them all.
 11. User-facing text lives in language files, not in components.
 12. AI suggests only. A person confirms every application, hire and rejection.
 
+## Who does what
+
+This is the default. The owner can decide otherwise for a task.
+
+| Job | Who |
+| --- | --- |
+| Approve plans, settle open questions, decide on merges | The owner |
+| Plan the task, write the brief, review the result, run the walk-through, open the PR | Claude |
+| Build from the brief, in the issue's branch | Codex with its Sol model. Near the usage limit, its Luna model. When the limit is used up, a Claude Sonnet agent with the same brief |
+| Review the PR on GitHub | Codex, see Codex review |
+
+Claude sends what its review finds back to the builder, and fixes only small things itself.
+
 ## Workflow
 
 One task is one vertical slice: screen, endpoint and database together. A screen is built for both mobile and web unless the task names one.
@@ -131,7 +144,7 @@ Every implementation is tied to a GitHub issue and follows this sequence. The st
 - Every change goes to `develop` first, then `develop` -> `staging` -> `main` by promotion PRs. No hotfix shortcut: a hotfix is an ordinary issue branch into `develop`, promoted straight away.
 - Issue branches are based only on an up-to-date `develop`.
 - Every merge into `main` is a release: see Releases below.
-- Linked git worktrees are allowed. The same rules apply inside a worktree.
+- Linked git worktrees are allowed. The same rules apply inside a worktree. Before adding one, remove those no longer in use, because disk space is short. Ask before removing one with uncommitted changes or an open PR.
 
 ### Steps
 
@@ -141,10 +154,18 @@ Every implementation is tied to a GitHub issue and follows this sequence. The st
 4. **Implement only the ticketed scope.** File a separate Backlog issue for anything else found.
 5. **Review and verify before committing.** Read the full diff. Run the tests, types, lint and database checks for the area. Do not call work passing if a required check was not run. Run the `document-maintainer` skill (see Documentation).
 6. **Commit and push the issue branch.** Run `git branch --show-current` right before each commit batch and confirm it is the issue branch. Use Conventional Commits with the issue number: `feat(api): add cancellation quote endpoint (#123)`. One logical change per commit. Push to `origin`. Never force-push a shared branch.
-7. **Open the pull request** into `develop`, never into `staging` or `main`. Title includes the issue number. Body: what changed, why, verification and results, walk-through evidence (below), and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending.
+7. **Open the pull request** into `develop`, never into `staging` or `main`. Title includes the issue number. Body: what changed, why, verification and results, walk-through evidence (below), and `Closes #<issue>`. Copy the issue's labels and milestone, never invent labels, and assign `lmadisha`. Set these in the `gh pr create` call. Move the issue to `In Review`. Never merge, or call ready, a PR whose CI is red or pending, or that Codex has not reviewed (see Codex review).
 8. **Close on merge, by hand.** `develop` is not the default branch, so `Closes #N` does not auto-close. After the user merges, close the issue with a comment naming the PR and move it to `Done`.
 
 Use `gh` or the GitHub integration. If neither is authenticated, report the exact blocker and stop. Never fake an issue, push or PR. Creating the issue, setting its status, committing, pushing and opening the PR are pre-authorised for an approved task. Merging, approving, and closing or deleting issues or PRs need explicit user authorisation.
+
+### Codex review
+
+Codex reviews a PR on GitHub when it opens.
+
+- Fix each point, or say in its thread why not.
+- After pushing a fix, comment `@codex review` and wait for the new review.
+- A notice that the usage limit is reached is not a review. Wait for the limit to reset, or ask the owner.
 
 ### Other rules
 
@@ -152,7 +173,7 @@ Use `gh` or the GitHub integration. If neither is authenticated, report the exac
 - Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). A PR changes under 400 lines where possible, has one reviewer, and is squash-merged.
 - One migration per pull request. Never edit a merged migration; write a new one.
 - Never commit `.env` files, keys, build output, generated files or `graphify-out/`.
-- Delete the branch after merging.
+- After a merge, delete the branch and its worktree, and fast-forward local `develop`.
 
 ### Git hooks
 
@@ -195,7 +216,7 @@ At the end of any task that implemented, changed, removed or decided something, 
 
 Every pull request proves the change works by going through the flow as a user would, before it is opened. Tests passing is not enough: the walk-through is there to catch what tests miss (wrong screen order, missing state, broken wiring, bad copy).
 
-- Web screens: run the app and API locally and walk the flow with Playwright or the browser pane. Screenshot each step, including the error, empty and loading states the change touches, in light and dark.
+- Web screens: run the app and API locally and walk the flow with Playwright or the browser pane. Start from a clean session, with no cookies or storage from an earlier check. Screenshot each step, including the error, empty and loading states the change touches, in light and dark.
 - Mobile screens: run the app in the iOS Simulator or an Android emulator and screenshot the same steps.
 - API-only changes: the requests and responses for the happy path and the main error, run against the local API and the shared local database (no secrets, phone numbers or personal data in the output).
 - Database-only changes: the migration applied, rolled back and reapplied, and the access-policy test output.

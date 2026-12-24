@@ -6,6 +6,8 @@ Group entries as Added / Changed / Fixed / Removed / Noted and name the files.
 
 ## [Unreleased]
 
+- #338 puts working rules that only Claude's private memory held into `AGENTS.md`, so that Codex sees them too: who plans, builds and reviews, who builds when Codex reaches its usage limit, and that a pull request needs a Codex review before it is merged or called ready. It also adds a clean browser session for walk-throughs, removing unused worktrees, and updating local `develop` after a merge.
+
 - #336 makes the agent command guard check the env file that `dbmate` would use. When neither the command nor the environment names an address, `.claude/hooks/guard_bash.py` looks it up in `.env`, or in the files given with `--env-file`, and blocks the command if that database is not local. The message does not show the address. An `export` or `unset` earlier in the same command now counts too, so a local address there is no longer blocked because of a remote one in the environment. `test_guard_bash.py` covers it.
 
 - #334 corrects three outdated notes in the unreleased part of `RELEASES.md`. The sign-in note (#61) now names the services that send the codes: TextBee, Twilio and WAHA. The payment interface note (#52) now names TradeSafe and says its adapter (#225) is not built. The payment message note (#54) now says what the API does when a payment is confirmed (#93).

@@ -8,6 +8,26 @@ Format per entry: had → have → why → cost or saving → open.
 
 ---
 
+## 2026-12-24 — Every agent can read who plans, builds and reviews (#338)
+
+Had: the owner decided on 2026-12-08 that Claude plans and reviews and Codex
+builds, and on 2026-12-13 who builds when Codex reaches its usage limit. Only
+Claude's private memory on the developer Mac held this.
+
+Have: `AGENTS.md` says it. It also says that a pull request needs a Codex review
+before it is merged or called ready, and that a notice about the usage limit is
+not a review.
+
+Why: Codex and Claude both read `AGENTS.md`. Only Claude reads its memory.
+
+Cost and risk, as of 2026-12-24: no new service. A pull request can wait until
+Codex's limit resets.
+
+Open, with lmadisha: whether another review may stand in when Codex has reached
+its limit. Until then: wait for the reset, or ask.
+
+---
+
 ## 2026-12-23 — The command guard checks the env file that `dbmate` uses (#336)
 
 Had: the guard from #328 did not look into `.env`. `dbmate` takes the database
