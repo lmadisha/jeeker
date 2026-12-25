@@ -86,7 +86,7 @@ export function createPayoutAccountRoute(
             }));
           } catch {
             // ponytail: every provider error is a 502. A rejected account (bad details) needs a typed
-            // error that maps to 422 when a real adapter lands (docs/decisions.md, 2026-12-12).
+            // error that maps to 422 when a real adapter lands (docs/decisions.md, payouts).
             console.error('Payout account registration failed');
             return 'provider_unavailable';
           }

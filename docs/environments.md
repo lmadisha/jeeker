@@ -1,6 +1,6 @@
 # Environments
 
-Issue #46. Decisions: `docs/decisions.md` (2026-12-08, Vercel and Supabase rows).
+Issue #46. Decisions: [Hosting and checks](decisions.md#hosting-and-checks).
 
 ## Test environment
 

@@ -57,4 +57,5 @@ These are records of past work, not rules.
 | [Workflow friction review](engineering/friction-review-2026-11-13.md) and its [Codex part](engineering/codex-friction-review-2026-11-13.md) | How the coding agents worked, 13 November 2026 |
 | [First API draft](api-foundation.md) and [first pseudocode](pseudocode-foundation.md) | Replaced where they disagree with `api.md` and `pseudocode.md` |
 | [Changelog](archive/changelog.md) | Changes until 25 December 2026. Later ones are in their pull requests |
+| [Decisions log](archive/decisions-log.md) | Every decision with its date until 25 December 2026. The rules that hold today are in [`decisions.md`](decisions.md) |
 | [Business decisions](archive/business-decisions.md) | The story behind decisions until 25 December 2026. Later ones are in [`decisions.md`](decisions.md) |

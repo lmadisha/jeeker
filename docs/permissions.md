@@ -210,11 +210,10 @@ function level(user):
 
 The two matrices live in one file in the API code. Changing who may do what is then one edit, not a search through every endpoint.
 
-## Open decisions
+## ID verification and suspension
 
-- [x] When ID verification is required. Decided 2026-12-12 (#67): level 2 is required for everything the matrix marks no at level 1 and yes or own at level 2, so before posting a job, applying, reviewing applicants, hiring, chat, bookings, disputes, reviews, cancellations and marking done. Refusals carry `id_not_verified`.
-- [ ] Whether web shows public job or profile pages to visitors. This matrix says no: browsing starts at level 1. Public pages would help search engines but expose job details to anyone.
-- [ ] Whether all four admin levels are needed at launch.
-- [ ] Whether support may read chats, or only moderators and above.
+Level 2 is required for everything the matrix marks no at level 1 and yes or own at level 2, so before posting a job, applying, reviewing applicants, hiring, chat, bookings, disputes, reviews, cancellations and marking done. Refusals carry `id_not_verified` (#67).
+
+Four questions about access are still [open](decisions.md#open): when ID verification is required, public pages on the web, the four admin levels, and whether support may read chats.
 
 Suspension and restoring go only through `public.set_user_suspended()`, which checks the actor, refuses their own row and writes the audit entry. `guard_user_update` refuses a direct update of `users.suspended_at` by any API role outside system mode (#118).

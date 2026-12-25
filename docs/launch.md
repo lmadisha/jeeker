@@ -30,14 +30,8 @@ made-up jobs or test cards in the live flow.
 adapter and its open questions are resolved and #100 provides real payout
 destinations. A saved payout account in test mode does not meet this gate.
 
-- Open: product owner decides with TradeSafe on fees and VAT, the inspection
-  and auto-accept window, dispute splits and refunds, callback security and
-  retries, seller age and FICA checks, checkout link expiry, rate limits
-  and sandbox access. See [Decisions](decisions.md#open).
-- Open: product owner decides with TradeSafe how the adapter will enforce
-  the booking deadline and automatically refund late payments (#225).
-- Open: product owner decides how staff requeue a failed payout (#99).
-  Failed payouts remain terminal under the current rule.
+- Open: TradeSafe's answers, late payments (#225) and sending a failed payout
+  again (#99). The product owner decides. See [Decisions](decisions.md#open).
 
 ### Preconditions
 
@@ -170,8 +164,9 @@ records to review for removal or retention when a request is made.
 
 - Open: engineering lead verifies encryption in transit across the live
   app, API, database, storage and providers before any store declaration.
-- Open: product owner decides retention and deletion with legal, including
-  payment records, audit logs, private uploads and copies held by providers.
+- Open: how long payment records, audit logs, private uploads and copies held by
+  providers are kept. The product owner decides with legal. See
+  [Decisions](decisions.md#open).
 - Open: product owner confirms the recipients for the final declaration.
   They include the code senders in the table and Brevo, which sends
   payment and update emails (#317, #322).

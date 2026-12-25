@@ -124,7 +124,7 @@ One task is one vertical slice: screen, endpoint and database together. A screen
 5. Run the tests for the files you touched, then types and lint.
 6. Walk the changed flow as a user would and capture the evidence (see Walk-through evidence).
 7. If behaviour changed, run the `document-maintainer` skill and update the matching docs in the same pull request.
-8. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason.
+8. If you made or changed a decision, change its line in `docs/decisions.md`, or add one under its topic, with the reason and the issue number.
 
 Stop and ask when a requirement is missing, two docs disagree, or the task needs a decision listed as open.
 
@@ -170,7 +170,7 @@ Codex reviews a PR on GitHub when it opens.
 ### Other rules
 
 - A branch lives three days at most. Split bigger work.
-- Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). In `RELEASES.md` and `docs/decisions.md`, Git keeps both sides without asking (`.gitattributes`): read their diff afterwards. A PR changes under 400 lines where possible and has one reviewer.
+- Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). In `RELEASES.md`, Git keeps both sides without asking (`.gitattributes`): read its diff afterwards. A PR changes under 400 lines where possible and has one reviewer.
 - Issue-branch PRs are squash-merged. Promotion PRs get a merge commit, never a squash or a rebase: Git would no longer see which commits were promoted, and the next promotion would conflict.
 - One migration per pull request. Never edit a merged migration; write a new one.
 - Never commit `.env` files, keys, build output, generated files or `graphify-out/`.
@@ -211,7 +211,7 @@ Write each thing down once:
 
 - What changed and why: the pull request and its commit message. There is no changelog file.
 - What users notice: one plain-language line in `RELEASES.md`, under What's new, for every change in what a user sees or can do.
-- What was decided and why: one row in `docs/decisions.md`. Only if something was decided.
+- What was decided and why: the line of that rule in `docs/decisions.md`, changed in place. Only if something was decided.
 
 ## Walk-through evidence
 

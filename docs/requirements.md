@@ -36,7 +36,7 @@ Version 1 proves one loop: a client posts a job, a worker is hired from their pr
 | Completion rate | Share of hired jobs that are confirmed done |
 | Repeat hire rate | Whether clients return, or leave the app after the first match |
 
-Targets for these four are not set yet. They belong in the open decisions.
+Targets for these four are [not set yet](decisions.md#open).
 
 ## Users and roles
 
@@ -119,24 +119,4 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 
 ## Decisions
 
-| Decision | Answer |
-| --- | --- |
-| Name | Jeeker (Job + Seeker) |
-| What it does better | AI matching for both sides, and one profile that covers several categories |
-| Launch area | Every city in South Africa, then other countries |
-| Payment timing | The client pays at hire and the money is held until the job is done |
-| Platform fee | 15% for now, paid by the client on top of the job price |
-| Applicant cap | Set by the client on each job |
-| Cancellation and refunds | Draft rules are in `docs/cancellation-policy.md`, for legal review |
-| Logo | Direction 7: two profile cards under a magnifying glass, with the lowercase wordmark |
-| Slogan | "Seek. Job. Work." This is a work in progress and may change |
-
-### Still open
-
-- [ ] The minimum age. Provisionally 18 (owner decision 2026-12-08, `MIN_AGE_YEARS`). Open until issue #57 confirms it.
-- [ ] The automatic release window. The draft policy proposes 48 hours.
-- [ ] Targets for the four success measures.
-- [ ] Exceptions to web and mobile parity (NFR-15). Camera capture for ID and job photos still needs a web equivalent or exception. FR-22 push is native only for this release, with the web notification list covered by #115.
-- [ ] The browser floor for web. Proposed: the latest two versions of Chrome, Safari, Edge and Firefox.
-- [ ] Which AI model provider to use, and which personal data it is allowed to see.
-- [ ] Legal review of the draft policy, worker classification, holding client money, POPIA and the AI ranking.
+What is decided, and which questions are still open, is only in [decisions.md](decisions.md).

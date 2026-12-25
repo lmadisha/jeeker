@@ -18,11 +18,11 @@ Young people finding short-term work, clients hiring them, and provisioned admin
 
 ## Product Purpose
 
-Jeeker makes a reusable multi-category profile the basis of applying and hiring for one-time jobs. Recurring jobs are not in version 1 (docs/decisions.md, 2026-12-23). People explicitly apply and hire. AI assists with finding work, writing applications and comparing evidence.
+Jeeker makes a reusable multi-category profile the basis of applying and hiring for one-time jobs. Recurring jobs are not in version 1 (docs/decisions.md, Product and launch). People explicitly apply and hire. AI assists with finding work, writing applications and comparing evidence.
 
 ## Operating Context
 
-Launch across all South African cities in ZAR. Jobs include cleaning, lifeguarding and DJ/event work. Each date has a client-selected cap on hired workers. Each selected worker gets an independent booking. Clients pay at hire, with 15% added to the worker's agreed pay. The money is held and released to the worker when the job is confirmed done (docs/decisions.md, 2026-11-15). Collection and worker payout are distinct events.
+Launch across all South African cities in ZAR. Jobs include cleaning, lifeguarding and DJ/event work. Each date has a client-selected cap on hired workers. Each selected worker gets an independent booking. Clients pay at hire, with 15% added to the worker's agreed pay. The money is held and released to the worker when the job is confirmed done (docs/decisions.md, Bookings, payments and payouts). Collection and worker payout are distinct events.
 
 ## Capabilities and Constraints
 
