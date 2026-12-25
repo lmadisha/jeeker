@@ -1,3 +1,5 @@
+> **Archived 2026-12-25. Replaced by the pull requests and [RELEASES.md](../../RELEASES.md).** Each change is described in its pull request and commit. Nothing is added here any more.
+
 # Changelog
 
 All notable changes to Jeeker. Format follows

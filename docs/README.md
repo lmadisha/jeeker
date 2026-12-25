@@ -9,7 +9,6 @@ Doc "Jeeker: product and technical docs" is an older copy and can be out of date
 | `design.md` | Here |
 | [`design/coverage.md`](design/coverage.md#design-v2-15-november-2026) | The current screen designs and what was checked (Design v2) |
 | `repo-map.md` | Here |
-| `file-structure.md` | Here |
 | `database-structure.md` | Here |
 | `features.md` | Here |
 | `brand/` | Here. Logo files |
@@ -27,9 +26,8 @@ Doc "Jeeker: product and technical docs" is an older copy and can be out of date
 | [`launch.md`](launch.md) | Preparing beta, store submission or launch |
 | `environments.md` | Here. Test environment setup and secret names |
 | [Event email plan](plans/2026-12-18-1200-feat-email-outbox-plan.md) and [walk-through evidence](evidence/310/walkthrough.json) | #310 event mappings, delivery and masked local verification |
-| `business-decisions.md` | Here. Narrative decisions that affect the app or how it is built |
 
-The changelog is `CHANGELOG.md` in the repo root.
+What a change did and why is in its pull request. What users notice is in [`RELEASES.md`](../RELEASES.md).
 
 ## Archive
 
@@ -58,3 +56,5 @@ These are records of past work, not rules.
 | [First design review](design/review-notes.md) | The first screens and their [gallery](design/review.html), 11 November 2026 |
 | [Workflow friction review](engineering/friction-review-2026-11-13.md) and its [Codex part](engineering/codex-friction-review-2026-11-13.md) | How the coding agents worked, 13 November 2026 |
 | [First API draft](api-foundation.md) and [first pseudocode](pseudocode-foundation.md) | Replaced where they disagree with `api.md` and `pseudocode.md` |
+| [Changelog](archive/changelog.md) | Changes until 25 December 2026. Later ones are in their pull requests |
+| [Business decisions](archive/business-decisions.md) | The story behind decisions until 25 December 2026. Later ones are in [`decisions.md`](decisions.md) |

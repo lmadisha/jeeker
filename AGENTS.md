@@ -124,7 +124,7 @@ One task is one vertical slice: screen, endpoint and database together. A screen
 5. Run the tests for the files you touched, then types and lint.
 6. Walk the changed flow as a user would and capture the evidence (see Walk-through evidence).
 7. If behaviour changed, run the `document-maintainer` skill and update the matching docs in the same pull request.
-8. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason. If it affects the app or how it is built, also add it to `docs/business-decisions.md`.
+8. If you made a decision that is not in `docs/decisions.md`, add it with the date and the reason.
 
 Stop and ask when a requirement is missing, two docs disagree, or the task needs a decision listed as open.
 
@@ -170,7 +170,7 @@ Codex reviews a PR on GitHub when it opens.
 ### Other rules
 
 - A branch lives three days at most. Split bigger work.
-- Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). A PR changes under 400 lines where possible and has one reviewer.
+- Bring the branch up to date with `develop` before opening a PR: rebase before the first push, merge `develop` in after it (force pushes are blocked). In `RELEASES.md` and `docs/decisions.md`, Git keeps both sides without asking (`.gitattributes`): read their diff afterwards. A PR changes under 400 lines where possible and has one reviewer.
 - Issue-branch PRs are squash-merged. Promotion PRs get a merge commit, never a squash or a rebase: Git would no longer see which commits were promoted, and the next promotion would conflict.
 - One migration per pull request. Never edit a merged migration; write a new one.
 - Never commit `.env` files, keys, build output, generated files or `graphify-out/`.
@@ -196,10 +196,8 @@ Every push to `main` (a merged `staging` -> `main` PR) creates a git tag `vX.Y.Z
 Before the promotion PR into `main`:
 
 1. Bump `VERSION` and `version` in the root `package.json` (semver: breaking = major, feature = minor, fix = patch).
-2. In `RELEASES.md`, rename `[Unreleased]` to `[X.Y.Z] - date` and fill both parts: **What's new** in plain language for users and non-technical readers, and **Technical changes** for developers (PR numbers, migrations, config).
+2. In `RELEASES.md`, rename `[Unreleased]` to `[X.Y.Z] - date` and put a new, empty `[Unreleased]` above it. Check that **What's new** is in plain language for users and non-technical readers. Add the merged pull requests to **Technical changes**, for developers: `git log --first-parent --format='- %s' "$(git describe --tags --abbrev=0 origin/main)"..origin/develop`.
 3. The workflow fails if the tag exists, `VERSION` and `package.json` differ, or `RELEASES.md` has no entry for the version. Fix by a new PR through `develop`.
-
-`CHANGELOG.md` is the running developer log. `RELEASES.md` is the per-version record, written for both audiences.
 
 ### Post-merge graph refresh
 
@@ -209,9 +207,11 @@ After every merge, run `/graphify . --update` before new work. Check that `graph
 
 At the end of any task that implemented, changed, removed or decided something, and before committing, run `.claude/skills/document-maintainer/SKILL.md`. Docs ship in the same commit as the change.
 
-- `CHANGELOG.md`: what changed, under `[Unreleased]`
-- `docs/business-decisions.md`: decisions that change cost, scope, risk, process or who is affected, as a narrative
-- `docs/decisions.md`: one-line log of every decision
+Write each thing down once:
+
+- What changed and why: the pull request and its commit message. There is no changelog file.
+- What users notice: one plain-language line in `RELEASES.md`, under What's new, for every change in what a user sees or can do.
+- What was decided and why: one row in `docs/decisions.md`. Only if something was decided.
 
 ## Walk-through evidence
 

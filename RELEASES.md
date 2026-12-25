@@ -1,8 +1,7 @@
 # Releases
 
 One entry per version, newest first. Every push to `main` is a release and gets the git tag `vX.Y.Z` (see `AGENTS.md`, Releases).
-Each entry has two parts: **What's new** for users and non-technical readers, in plain language with no jargon, and **Technical changes** for developers.
-The running developer log is `CHANGELOG.md`.
+Each entry has two parts: **What's new** for users and non-technical readers, in plain language with no jargon, and **Technical changes** for developers. The second part is the list of merged pull requests, added at release.
 
 ## [Unreleased]
 
@@ -133,6 +132,8 @@ The running developer log is `CHANGELOG.md`.
 - When posting a job, pick a date and start time, enter a rand amount and use plus or minus to set the number of workers.
 
 ### Technical changes
+
+These notes end on 2026-12-25. Do not add to them. At release, the list of merged pull requests goes here (see `AGENTS.md`, Releases).
 
 - #323 limits code requests per visitor address (10 an hour) and SMS in total (200 an hour) using `sign_in_attempts` rows. `429 rate_limited` adds `details.reason` `too_many_codes` or `sms_paused`. Config: `CLIENT_IP_HEADER` for the container behind a proxy. No migration.
 
