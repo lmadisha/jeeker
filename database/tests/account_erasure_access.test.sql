@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(33);
 \ir core_access_fixture.sql
 
 insert into public.users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
@@ -15,6 +15,9 @@ from unnest(array['own-dispute', 'other-dispute']) scenario;
 insert into public.jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
 values (md5('erasable-open-job')::uuid, md5('erasable')::uuid, md5('category')::uuid, 'Private open job', 'Private',
   now() + interval '7 days', 'SRID=4326;POINT(18.42 -33.92)', 'Private address', 10000, 'open');
+insert into public.applications (id, job_id, worker_id, offering_id)
+values (md5('erasable-open-job-application')::uuid, md5('erasable-open-job')::uuid,
+  md5('worker')::uuid, md5('worker-offering')::uuid);
 insert into public.applications (id, job_id, worker_id, offering_id, note, status)
 select md5(scenario || '-application')::uuid, md5(scenario)::uuid, md5('erasable')::uuid,
   md5('erasable-offering')::uuid, 'Private note', 'hired' from unnest(array['own-dispute', 'other-dispute']) scenario;
@@ -117,6 +120,8 @@ select is((select rating_avg from offerings where id = md5('worker-extra-offerin
 select results_eq($$ select title, status::text from jobs where client_id = md5('erasable')::uuid order by status::text $$,
   $$ values ('Erased'::text, 'cancelled'::text), ('Erased', 'filled'), ('Erased', 'filled') $$,
   'erasure scrubs every owned job and cancels only open ones');
+select is((select status::text from applications where id = md5('erasable-open-job-application')::uuid),
+  'withdrawn', 'erasing the client withdraws pending applications to their open job');
 select is_empty($$ select id from jobs where client_id = md5('erasable')::uuid and (address <> '' or description <> '') $$,
   'owned job text and address are scrubbed');
 select results_eq($$ select reason, evidence from disputes where booking_id = md5('own-dispute-booking')::uuid $$,

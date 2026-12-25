@@ -401,7 +401,7 @@ export interface Database {
     };
     Enums: {
       "admin_level": "support" | "moderator" | "finance" | "super_admin";
-      "application_status": "pending" | "hired" | "rejected" | "withdrawn";
+      "application_status": "pending" | "hired" | "rejected" | "withdrawn" | "closed";
       "booking_status": "awaiting_payment" | "funded" | "marked_done" | "completed" | "disputed" | "refunded" | "cancelled";
       "certificate_status": "pending" | "approved" | "rejected";
       "dispute_decision": "release" | "refund" | "split";

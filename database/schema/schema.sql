@@ -118,7 +118,8 @@ CREATE TYPE public.application_status AS ENUM (
     'pending',
     'hired',
     'rejected',
-    'withdrawn'
+    'withdrawn',
+    'closed'
 );
 
 
@@ -774,6 +775,22 @@ $$;
 
 
 --
+-- Name: close_applications_of_cancelled_job(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.close_applications_of_cancelled_job() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  update public.applications set status = 'closed', shortlisted = false
+   where job_id = new.id and status = 'pending';
+  return null;
+end
+$$;
+
+
+--
 -- Name: close_review_windows(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1305,6 +1322,24 @@ $$;
 
 
 --
+-- Name: guard_application_insert(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_application_insert() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  perform 1 from public.jobs where id = new.job_id and status = 'open' for share;
+  if not found then
+    raise exception 'job is not open' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: guard_application_update(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1585,9 +1620,16 @@ begin
     return new;
   end if;
 
+  -- Staff change the status and nothing else: release or remove a held job, or remove an open job
+  -- without a live booking.
   if actor.admin_level in ('moderator', 'super_admin')
-    and old.status = 'in_review' and new.status in ('open', 'cancelled')
-    and (to_jsonb(new) - 'status') = (to_jsonb(old) - 'status') then
+    and (to_jsonb(new) - 'status') = (to_jsonb(old) - 'status')
+    and (
+      (old.status = 'in_review' and new.status in ('open', 'cancelled'))
+      or (old.status = 'open' and new.status = 'cancelled' and not exists (
+        select 1 from public.bookings b where b.job_id = old.id and b.status not in ('cancelled', 'refunded')
+      ))
+    ) then
     return new;
   end if;
 
@@ -4037,6 +4079,13 @@ CREATE UNIQUE INDEX users_verified_email_unique ON public.users USING btree (ema
 
 
 --
+-- Name: applications applications_guard_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER applications_guard_insert BEFORE INSERT ON public.applications FOR EACH ROW WHEN ((CURRENT_USER = 'jeeker_app'::name)) EXECUTE FUNCTION public.guard_application_insert();
+
+
+--
 -- Name: applications applications_guard_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4188,6 +4237,13 @@ CREATE TRIGGER email_outbox_report AFTER UPDATE OF status ON public.reports FOR 
 --
 
 CREATE TRIGGER id_documents_guard_update BEFORE UPDATE ON public.id_documents FOR EACH ROW EXECUTE FUNCTION public.guard_id_document_update();
+
+
+--
+-- Name: jobs jobs_close_applications; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jobs_close_applications AFTER UPDATE OF status ON public.jobs FOR EACH ROW WHEN (((new.status = 'cancelled'::public.job_status) AND (old.status <> 'cancelled'::public.job_status))) EXECUTE FUNCTION public.close_applications_of_cancelled_job();
 
 
 --
@@ -5118,7 +5174,11 @@ CREATE POLICY jobs_api_insert ON public.jobs FOR INSERT TO jeeker_app WITH CHECK
 
 CREATE POLICY jobs_api_select ON public.jobs FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.actor_id = jobs.client_id) OR (a.is_active AND ((jobs.status = 'open'::public.job_status) OR (a.admin_level IS NOT NULL) OR (EXISTS ( SELECT 1
+  WHERE (a.is_system OR (a.actor_id = jobs.client_id) OR (a.is_active AND (((jobs.status = 'open'::public.job_status) AND ((EXISTS ( SELECT 1
+           FROM public.users c
+          WHERE ((c.id = jobs.client_id) AND (c.suspended_at IS NULL)))) OR (EXISTS ( SELECT 1
+           FROM public.bookings b
+          WHERE ((b.job_id = jobs.id) AND (b.worker_id = a.actor_id) AND (b.status = 'awaiting_payment'::public.booking_status)))))) OR (a.admin_level IS NOT NULL) OR (EXISTS ( SELECT 1
            FROM public.bookings b
           WHERE ((b.job_id = jobs.id) AND (b.worker_id = a.actor_id) AND (b.funded_at IS NOT NULL) AND (b.status = ANY (ARRAY['funded'::public.booking_status, 'marked_done'::public.booking_status, 'completed'::public.booking_status, 'disputed'::public.booking_status])))))))))));
 
@@ -5678,4 +5738,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261218054241'),
     ('20261218114103'),
     ('20261219175032'),
-    ('20261225120720');
+    ('20261225120720'),
+    ('20261225143035');
