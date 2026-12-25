@@ -251,7 +251,7 @@ Mobile screens recheck eligible actions when the user returns from a prerequisit
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Loading         | Grey placeholders in the shape of the content, not a spinner on a blank page                                                                      |
 | Empty           | One line saying why there is nothing yet, and a button for the next step                                                                          |
-| Offline         | The last content that loaded, a small banner, and actions that queue until the connection returns. Whether web queues actions is an open decision |
+| Offline         | The last content that loaded, a small banner, and actions that queue until the connection returns: an application, a chat message and Mark done, on web and mobile (#148) |
 | Error           | The message from the API in plain words, with a retry button                                                                                      |
 | Not allowed yet | What is missing, such as ID verification or a certificate, with a button that goes straight to it                                                 |
 

@@ -22,7 +22,8 @@ Docs drift the moment code moves. Run this checklist before every commit. Docs s
 | change colours, type or spacing | `docs/design.md` |
 | touch a requirement or its priority | `docs/requirements.md`. Never renumber IDs |
 | change sprint scope | `docs/roadmap.md` |
-| make or reverse any decision | `docs/decisions.md`: one dated row with the reason |
+| make or change any decision | `docs/decisions.md`: change the line of that rule, or add one under its topic, with the reason and the issue |
+| raise or answer an open question | the Open table in `docs/decisions.md`, no other document |
 | add an env var | `.env.example` |
 | change how to run, test or build | `AGENTS.md` Commands block and `README.md` |
 | change a never-broken rule or the git workflow | `AGENTS.md`, and the matching section of `CLAUDE.md` |
@@ -31,12 +32,12 @@ Docs drift the moment code moves. Run this checklist before every commit. Docs s
 
 ## Rules
 
-- Append, do not rewrite history. A reversed decision gets a new row that points back, not a deletion.
+- One rule, one line. When a rule changes, change its line and do not keep the old text: Git and the pull request have it.
 - Do not list the files of a change in a document. The code and the pull request show them.
 - Date every claim: "As of 2026-11-15", not "currently".
 - Numbers carry units and a source.
 - Say what was rejected and why. It will be suggested again.
-- Open items name an owner and the default in force.
+- An open question names the rule that holds until it is answered.
 - One doc says it, the others link. No duplicated text.
 - If two docs disagree, stop and ask. Do not pick one.
 

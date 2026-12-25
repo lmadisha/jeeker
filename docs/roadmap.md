@@ -103,7 +103,7 @@ Six things must be settled before sprint 1 starts. The first two can change the 
 
 - [ ] The payment provider confirms in writing that money can be held at hire and released days later.
 - [ ] The lawyer's review of the cancellation policy, worker classification and holding client money.
-- [ ] The open decisions in `docs/requirements.md` and `docs/permissions.md`, above all when ID verification is required.
+- [ ] The open questions in `docs/decisions.md`, above all when ID verification is required.
 - [ ] The screen map and wireframes for the three key screens: S-10, W-01 and C-04.
 - [ ] The launch list of categories, with what each one requires.
 - [ ] Who holds each Scrum role, and how many hours a week each person can give.

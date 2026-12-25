@@ -1,8 +1,8 @@
 # Jeeker: features
 
 Every feature planned for Jeeker, with its requirement ID and priority. The full
-wording, the non-functional requirements and the open decisions are in
-`docs/requirements.md`. Web and mobile ship the same features together.
+wording and the non-functional requirements are in `docs/requirements.md`, the open
+questions in `docs/decisions.md`. Web and mobile ship the same features together.
 
 Priorities: **Must** means the core loop cannot run without it. **Should** is
 wanted for launch but can slip. **Could** is only built if time allows.

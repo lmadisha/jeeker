@@ -541,11 +541,8 @@ artwork sit outside the guard. Lint also checks app scripts for raw hex.
 
 ---
 
-## 12. Open design decisions
+## 12. Before the design is frozen
 
-- [x] The logo and app icon: direction 7, two profile cards under a magnifying glass, with the lowercase wordmark in Bricolage Grotesque 800.
-- [ ] The slogan. Working version: "Seek. Job. Work."
-- [ ] A simplified version of the logo for sizes under 32 px, where three objects will not stay legible.
-- [ ] Whether Bricolage Grotesque covers every character needed for the languages planned after English.
-- [ ] The admin console's look. It can use the same tokens with the system font throughout. As of 2026-11-17 the admin boards on the design canvas use this default, with denser controls (40 px buttons, 44 px fields).
-- [ ] A test of the palette on a real entry-level Android phone in sunlight, before the design is frozen.
+- [ ] Test the palette on a real entry-level Android phone in sunlight.
+
+The open questions about the slogan, the small logo, the characters for later languages and the look of the staff console are in [decisions.md](decisions.md#open).
