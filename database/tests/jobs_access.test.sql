@@ -15,6 +15,9 @@ insert into applications (id, job_id, worker_id, offering_id) values
   (md5('fresh-job-application')::uuid, md5('fresh-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid),
   (md5('other-worker-application')::uuid, md5('funded-job')::uuid, md5('stranger')::uuid, md5('stranger-offering')::uuid);
 update applications set status = 'hired' where id = md5('funded-job-application')::uuid;
+insert into bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, status, original_starts_at)
+values (md5('fresh-job-ended-booking')::uuid, md5('fresh-job')::uuid, md5('fresh-job-application')::uuid,
+        md5('client')::uuid, md5('worker')::uuid, 10000, 1500, 'ZAR', 'cancelled', now());
 
 set local role jeeker_app;
 
@@ -80,7 +83,7 @@ set local role jeeker_app;
 select results_eq(
   $$ select id from jobs where client_id = md5('client')::uuid order by id $$,
   $$ select md5(job)::uuid from unnest(array['vacant-job', 'funded-job', 'disputed-job', 'cancel-job']) job order by 1 $$,
-  'the hired worker still sees the jobs of their unpaid, paid and disputed bookings, and no other job'
+  'the hired worker still sees the jobs of their unpaid, paid and disputed bookings, and not the job of an ended one'
 );
 select set_config('app.user_id', md5('stranger')::uuid::text, true);
 select is_empty(
