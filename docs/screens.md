@@ -188,7 +188,7 @@ drops. A confirmed payment or a closed window gives the client a way back to
 the job. After confirmation the client can also open S-11. C-07 and S-11 show
 **Pay within {time left}** while awaiting payment. At expiry both show
 **Cancelled** and **Payment window ended. You can hire again from the
-applicant list.** S-11 hides checkout.
+applicant list while the job is open.** S-11 hides checkout.
 
 S-11 uses `/bookings/[id]` on both platforms. Clients see price, fee and total.
 Workers see the job price. S-11 labels the other person as Client or Worker.

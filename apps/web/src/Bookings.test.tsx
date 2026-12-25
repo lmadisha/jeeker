@@ -305,7 +305,7 @@ test('S-11 counts down to expiry and hides checkout at the deadline', async () =
     await render(<BookingDetailPage />, async (container) => {
       expect(container.textContent).toContain('Pay within 1 min');
       await act(async () => vi.advanceTimersByTimeAsync(60_000));
-      expect(container.textContent).toContain('Payment window ended. You can hire again from the applicant list.');
+      expect(container.textContent).toContain('Payment window ended. You can hire again from the applicant list while the job is open.');
       expect(container.textContent).toContain('Cancelled');
       expect(container.textContent).not.toContain(en.bookings.continuePayment);
       expect(container.textContent).not.toContain(`${en.bookings.address}:`);
