@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- Clients can edit or cancel a job again after a payment ran out of time or a worker cancelled, and can also change its price and start time. Before, the job stayed online and could not be changed. A booking that was not paid in time now says that you can hire again while the job is open (#352).
+
 - To stop abuse, one internet connection can now ask for 10 sign-in or confirmation codes an hour, and SMS codes pause for a while if unusually many are requested. WhatsApp and email keep working (#323).
 
 - If an SMS code cannot be confirmed as sent, Jeeker sends it through a second SMS service, so you may occasionally get the same code twice (#322).

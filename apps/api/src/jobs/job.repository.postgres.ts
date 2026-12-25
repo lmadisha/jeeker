@@ -27,6 +27,9 @@ interface JobRow {
 
 const jobColumns = `id, category_id, title, description, starts_at, ST_Y(location::geometry) as lat,
                     ST_X(location::geometry) as lng, address, area, price_cents, currency, workers_needed, status, created_at`;
+const hasLiveBooking = `exists (
+  select 1 from public.bookings b where b.job_id = j.id and b.status not in ('cancelled', 'refunded')
+)`;
 
 function toJob({ starts_at, created_at, lat, lng, price_cents, ...rest }: JobRow): Job {
   return { ...rest, starts_at: starts_at.toISOString(), created_at: created_at.toISOString(),
@@ -395,7 +398,7 @@ export class PostgresJobRepository implements JobRepository {
         `select ${jobColumns},
           (select name from public.categories c where c.id = j.category_id) as category_name,
           (select count(*)::integer from public.applications a where a.job_id = j.id and a.status <> 'withdrawn') as applicant_count,
-          exists (select 1 from public.bookings b where b.job_id = j.id) as has_booking
+          ${hasLiveBooking} as has_booking
          from public.jobs j where j.client_id = $1 and j.id = $2`, [clientId, id],
       );
       const row = rows[0];
@@ -539,9 +542,7 @@ export class PostgresJobRepository implements JobRepository {
       );
       if (!rowCount) return 'not_found';
 
-      const unbooked = `j.client_id = $1 and j.id = $2 and not exists (
-        select 1 from public.bookings b where b.job_id = j.id
-      )`;
+      const unbooked = `j.client_id = $1 and j.id = $2 and not ${hasLiveBooking}`;
       const { rows } = input
         ? await tx.query<JobRow>(
           `update public.jobs j set

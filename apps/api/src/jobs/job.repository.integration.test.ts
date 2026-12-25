@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { feeCents, type Job } from '@jeeker/shared';
 import { Client } from 'pg';
 import { describe, expect, test } from 'vitest';
 
@@ -12,9 +13,10 @@ import { parseOpenJobsQuery } from './job.input';
 
 // Needs a migrated and seeded database (reference categories) and the jeeker_app login. Skipped when the variable is not set.
 const url = process.env.TEST_APP_DATABASE_URL;
+const ownerUrl = process.env.TEST_DATABASE_URL;
 
-function jobFixture() {
-  const client = new Client({ connectionString: url });
+function jobFixture(connectionString = url) {
+  const client = new Client({ connectionString });
   // Each test owns a connection and an outer transaction. Savepoints mirror db.ts scopes.
   const db: Db = {
     asUser: (userId, fn) => scoped(userId, 'off', fn),
@@ -77,7 +79,16 @@ function jobFixture() {
     });
   }
 
-  return { client, db, users, repo, phone, newClient, categories, rawInsert, apply, verifyWorkerAddress };
+  async function book(saved: Job, owner: string, applicant: { id: string; worker: string }) {
+    const { rows } = await db.asUser(owner, (tx) => tx.query<{ id: string }>(
+      `insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+      [saved.id, applicant.id, owner, applicant.worker, saved.price_cents, feeCents(saved.price_cents), saved.currency, saved.starts_at],
+    ));
+    return rows[0]!.id;
+  }
+
+  return { client, db, users, repo, phone, newClient, categories, rawInsert, apply, book, verifyWorkerAddress };
 }
 
 const jobTest = test.extend<{ fixture: ReturnType<typeof jobFixture> }>({
@@ -359,19 +370,52 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(await repo.detail(me, saved.id)).toMatchObject({ applicant_count: 1 });
   });
 
-  jobTest('even an awaiting-payment booking bars an otherwise editable and cancellable job', async ({ fixture: { newClient, categories, repo, db, apply } }) => {
+  jobTest('even an awaiting-payment booking bars an otherwise editable and cancellable job', async ({ fixture: { newClient, categories, repo, apply, book } }) => {
     const me = await newClient();
     const { plain } = await categories(me);
     const saved = await repo.create(me, job(plain.id));
     const applicant = await apply(saved.id, plain.id);
-    await db.asUser(me, (tx) => tx.query(
-      `insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
-       values ($1, $2, $3, $4, $5, 3750, $6, $7)`,
-      [saved.id, applicant.id, me, applicant.worker, saved.price_cents, saved.currency, saved.starts_at],
-    ));
+    await book(saved, me, applicant);
     expect(await repo.detail(me, saved.id)).toMatchObject({ has_booking: true });
     expect(await repo.updateOwn(me, saved.id, { title: 'Move chairs' })).toBe('job_not_open');
     expect(await repo.cancelOwn(me, saved.id)).toBe('job_not_open');
+  });
+
+  test.skipIf(!ownerUrl)('an ended booking unlocks the job until the next hire', async () => {
+    const { client, db, newClient, categories, repo, apply, book } = jobFixture(ownerUrl);
+    try {
+      await client.connect();
+      await client.query('begin');
+      await client.query('set local role jeeker_app');
+      const me = await newClient();
+      const { plain } = await categories(me);
+      const saved = await repo.create(me, job(plain.id));
+      const applicant = await apply(saved.id, plain.id);
+      const expire = (id: string) => db.asSystem(async (tx) => {
+        // The expiry sweep runs with database owner privileges, so use that role for this update.
+        await tx.query('reset role');
+        const result = await tx.query("update bookings set status = 'cancelled' where id = $1 and status = 'awaiting_payment'", [id]);
+        await tx.query('set local role jeeker_app');
+        expect(result.rowCount).toBe(1);
+      });
+
+      await expire(await book(saved, me, applicant));
+      expect(await repo.detail(me, saved.id)).toMatchObject({ has_booking: false });
+      const input = { title: 'Move chairs', price_cents: 30000, starts_at: '2030-01-01T09:00:00.000Z' };
+      expect(await repo.updateOwn(me, saved.id, input)).toMatchObject(input);
+
+      const second = await book({ ...saved, ...input }, me, applicant);
+      expect(await repo.detail(me, saved.id)).toMatchObject({ has_booking: true });
+      expect(await repo.updateOwn(me, saved.id, { title: 'Move benches' })).toBe('job_not_open');
+      expect(await repo.cancelOwn(me, saved.id)).toBe('job_not_open');
+
+      await expire(second);
+      expect(await repo.cancelOwn(me, saved.id)).toMatchObject({ status: 'cancelled' });
+      expect(await repo.findOpen(applicant.worker, saved.id, { ...saved.location, now: Date.now() })).toBeNull();
+      expect(await repo.apply(applicant.worker, saved.id, null)).toBe('not_found');
+    } finally {
+      await client.end();
+    }
   });
 
   jobTest('browses future open jobs by urgency and exact distance, with literal search and keyset paging', async ({ fixture: { newClient, users, categories, repo } }) => {

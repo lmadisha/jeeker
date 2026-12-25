@@ -1,6 +1,13 @@
 begin;
-select plan(24);
+select plan(28);
 \ir core_access_fixture.sql
+
+insert into applications (id, job_id, worker_id, offering_id)
+values (md5('vacant-job-application')::uuid, md5('vacant-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid);
+
+insert into bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, status, original_starts_at)
+values (md5('vacant-job-booking')::uuid, md5('vacant-job')::uuid, md5('vacant-job-application')::uuid,
+        md5('client')::uuid, md5('worker')::uuid, 10000, 1500, 'ZAR', 'awaiting_payment', now());
 
 set local role jeeker_app;
 
@@ -104,6 +111,25 @@ select throws_ok(
 select throws_ok(
   $$ update jobs set starts_at = starts_at + interval '1 hour' where id = md5('funded-job')::uuid $$,
   '42501', null, 'a client cannot change the start time after booking'
+);
+select throws_ok(
+  $$ update jobs set price_cents = 11000 where id = md5('vacant-job')::uuid $$,
+  '42501', null, 'a client cannot change the price while a booking awaits payment'
+);
+select throws_ok(
+  $$ update jobs set price_cents = 11000 where id = md5('disputed-job')::uuid $$,
+  '42501', null, 'a client cannot change the price while a booking is disputed'
+);
+reset role;
+update bookings set status = 'cancelled' where id = md5('vacant-job-booking')::uuid;
+set local role jeeker_app;
+select isnt_empty(
+  $$ update jobs set price_cents = 11000, starts_at = starts_at + interval '1 hour' where id = md5('vacant-job')::uuid returning id $$,
+  'a client can change the price and start time after payment expires'
+);
+select isnt_empty(
+  $$ update jobs set price_cents = 11000, starts_at = starts_at + interval '1 hour' where id = md5('refunded-job')::uuid returning id $$,
+  'a client can change the price and start time after a refund'
 );
 set local app.system = 'off';
 select set_config('app.user_id', md5('stranger')::uuid::text, true);

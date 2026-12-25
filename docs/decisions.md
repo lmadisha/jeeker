@@ -33,7 +33,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Which service turns a typed address into coordinates? | Coordinates come only from the device: `expo-location` on mobile, the browser on the web | #73 |
 | If a job needs several workers, is the price for the whole job or for each worker? How many workers are allowed? | The screens show price plus fee once, and any number is accepted | #87, #88 |
 | What happens to pending applications when the client changes or cancels the job? | They keep their status | #74 |
-| May a client edit or cancel a job again after a payment expired or a booking was cancelled? | No. Any booking the job ever had locks it (#74), also when it is open again | #352 |
 | How do we keep addresses out of public job text? Titles also appear in notices | Nothing checks the text | #285 |
 | How exact may a distance be when someone searches many times? | Rounded to 100 m | #287 |
 | Do clients see late cancellations and no-shows of a worker, and do three in 90 days suspend the account? The draft policy says yes | No. The profile leaves cancellations out (#70). They only lower the worker's score, for applicants and for recommended jobs (#122, #125) | #56 |
@@ -133,7 +132,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - The device works out date choices such as Today, so that they follow the local day. (#76)
 - Search finds the typed text anywhere in the title or description, whatever the capitals. It gets a search index when the number of jobs makes it slow. (#75)
 - Browsing returns 20 jobs at a time by default and 100 at most. The apps ask for shorter answers, to save data. (#75, #151)
-- A client can edit a job that is open or in review, and cancel an open one, until it has had a booking. Even an expired or cancelled booking counts ([open](#open)). The category cannot change. (#74)
+- A client can edit a job that is open or in review, and cancel an open one, unless it has a live booking. After an expired payment, or when a worker cancels a paid booking, the job is open to workers, so the client can change everything again, also the price and the start. The old booking keeps its own price, fee and start. The category cannot change. (Owner, #74, #352)
 - In My jobs and the applicant list, a job of another client answers `404`, so that ownership and private details stay hidden. (#74, #82)
 - Recommended jobs are open jobs in the worker's active categories that suit their days and range and that they have not applied to. Missing certificates and blocks do not count yet (#356). There are up to 20, best fit first, then the earliest start. (#122)
 - Their distance counts from the base of the matching offering, because that is the area the worker serves in this category. (#122)

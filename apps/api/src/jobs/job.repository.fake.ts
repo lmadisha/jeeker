@@ -345,7 +345,7 @@ export class InMemoryJobRepository implements JobRepository {
   }
 
   private hasBooking(id: string) {
-    return this.bookings.some((booking) => booking.job_id === id);
+    return this.bookings.some((booking) => booking.job_id === id && booking.status !== 'cancelled' && booking.status !== 'refunded');
   }
 
   private change(clientId: string, id: string, input: JobChanges | { status: 'cancelled' }): JobMutation {

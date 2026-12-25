@@ -220,6 +220,7 @@ export interface OpenJobsPage<JobRow = OpenJob> {
 
 export interface JobDetail extends Job {
   applicant_count: number;
+  /** True while a live booking locks editing and cancelling. Cancelled and refunded bookings do not count. */
   has_booking: boolean;
   category_name: string;
 }

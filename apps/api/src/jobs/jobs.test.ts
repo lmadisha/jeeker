@@ -324,7 +324,7 @@ test('edits and cancels an unbooked open job, replaying retries without altering
   expect(env.jobs.applications).toEqual([{ job_id: body.id, worker_id: 'w1', status: 'pending' }]);
 });
 
-test.each(['awaiting_payment', 'funded'])('blocks both mutations when a %s booking exists on an open job', async (status) => {
+test.each(['awaiting_payment', 'funded', 'marked_done', 'disputed', 'completed'])('blocks both mutations when a %s booking exists on an open job', async (status) => {
   const env = setup();
   const { body } = await post(valid, 'client', env);
   env.jobs.bookings.push({ job_id: body.id!, status });
@@ -337,6 +337,25 @@ test.each(['awaiting_payment', 'funded'])('blocks both mutations when a %s booki
     expect(result.status).toBe(409);
     expect(result.body.error.code).toBe('job_not_open');
   }
+});
+
+test.each(['cancelled', 'refunded'])('allows both mutations after a %s booking', async (status) => {
+  const env = setup();
+  const { body } = await post(valid, 'client', env);
+  env.jobs.bookings.push({ job_id: body.id!, status });
+  const path = `/v1/jobs/${body.id}`;
+  const detail = await call('GET', path, { token: 'client' }, env);
+  expect(detail.status).toBe(200);
+  expect(detail.body.has_booking).toBe(false);
+
+  const input = { title: 'Move tables', price_cents: 30000, starts_at: '2026-12-21T08:00:00.000Z' };
+  const changed = await call('PATCH', path, { token: 'client', body: input }, env);
+  expect(changed.status).toBe(200);
+  expect(changed.body).toMatchObject(input);
+
+  const cancelled = await call('POST', `${path}/cancel`, { token: 'client' }, env);
+  expect(cancelled.status).toBe(200);
+  expect(cancelled.body.status).toBe('cancelled');
 });
 
 test('an unbooked job in review can be edited but cannot be cancelled', async () => {
