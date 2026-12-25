@@ -78,7 +78,7 @@ export function applicantRulesReason(match: MatchInput): ApplicantReason {
 
 export interface Rankable {
   application_id: string;
-  status: 'pending' | 'hired' | 'rejected' | 'withdrawn';
+  status: 'pending' | 'hired' | 'rejected' | 'withdrawn' | 'closed';
   applied_at: string;
   match: MatchInput;
 }
@@ -87,7 +87,7 @@ const byAppliedAt = (a: Rankable, b: Rankable) =>
   a.applied_at.localeCompare(b.applied_at) || a.application_id.localeCompare(b.application_id);
 
 /**
- * Pending first by score, then hired, then rejected (each oldest first). Withdrawn is dropped.
+ * Pending first by score, then hired, rejected and closed (each oldest first). Withdrawn is dropped.
  * A pending newcomer (no completed jobs) is lifted into the first five when none is there.
  */
 export function rankApplicants<T extends Rankable>(rows: T[]): T[] {
@@ -104,5 +104,5 @@ export function rankApplicants<T extends Rankable>(rows: T[]): T[] {
   }
   const later = (status: Rankable['status']) =>
     rows.filter((row) => row.status === status).sort(byAppliedAt);
-  return [...pending, ...later('hired'), ...later('rejected')];
+  return [...pending, ...later('hired'), ...later('rejected'), ...later('closed')];
 }

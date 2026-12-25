@@ -72,15 +72,16 @@ const row = (
 });
 const ids = (rows: Rankable[]) => rows.map((r) => r.application_id);
 
-test('pending by score, then hired, then rejected; withdrawn dropped', () => {
+test('pending by score, then hired, then rejected, then closed; withdrawn dropped', () => {
   const rows = [
+    row('closed', {}, '2026-12-08T00:00:00.000Z', 'closed'),
     row('rejected', {}, '2026-12-08T01:00:00.000Z', 'rej'),
     row('hired', {}, '2026-12-08T01:00:00.000Z', 'hired'),
     row('pending', { distanceKm: 8 }, undefined, 'far'),
     row('pending', {}, undefined, 'near'),
     row('withdrawn', {}, undefined, 'gone'),
   ];
-  expect(ids(rankApplicants(rows))).toEqual(['near', 'far', 'hired', 'rej']);
+  expect(ids(rankApplicants(rows))).toEqual(['near', 'far', 'hired', 'rej', 'closed']);
 });
 
 test('ties break by applied_at, then application id', () => {

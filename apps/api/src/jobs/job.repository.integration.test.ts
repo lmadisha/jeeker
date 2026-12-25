@@ -506,6 +506,48 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(await repo.apply(worker, saved.id, null)).toMatchObject({ status: 'pending' });
   });
 
+  jobTest('a suspended client’s jobs disappear until restoration, and applications stay pending', async ({
+    fixture: { newClient, users, phone, categories, repo, db, apply },
+  }) => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByPhone(phone());
+    await users.updateTypes(worker, ['worker']);
+    const { plain } = await categories(owner);
+    const upcoming = await repo.create(owner, job(plain.id));
+    const expiring = await repo.create(owner, { ...job(plain.id), starts_at: '2029-12-31T08:00:00.000Z' });
+    const applied = await repo.create(owner, job(plain.id));
+    const earlier = await apply(applied.id, plain.id);
+    await db.asUser(worker, (tx) => tx.query(
+      "insert into offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18.42 -33.92)')",
+      [worker, plain.id],
+    ));
+    const before = Date.parse('2029-12-30T00:00:00Z');
+    const after = Date.parse('2030-01-01T00:00:00Z');
+    const query = (now: number) => ({ ...upcoming.location, now, q: '', cursor: null, limit: 20 });
+    const service = new JobService(repo);
+    const setSuspended = (suspended: boolean) => db.asSystem((tx) => tx.query(
+      'update users set suspended_at = case when $2 then now() end where id = $1', [owner, suspended],
+    ));
+
+    expect((await repo.listOpen(worker, query(before))).map(({ id }) => id)).toEqual(expect.arrayContaining([upcoming.id, expiring.id]));
+    expect((await service.recommend(worker, before)).jobs.map(({ id }) => id)).toEqual(expect.arrayContaining([upcoming.id, expiring.id]));
+    await setSuspended(true);
+    const hidden = [upcoming.id, expiring.id, applied.id];
+    expect((await repo.listOpen(worker, query(before))).some(({ id }) => hidden.includes(id))).toBe(false);
+    expect((await service.recommend(worker, before)).jobs.some(({ id }) => hidden.includes(id))).toBe(false);
+    expect(await repo.findOpen(worker, upcoming.id, query(before))).toBeNull();
+    expect(await repo.draftFacts(worker, upcoming.id)).toBe('not_found');
+    expect(await repo.apply(worker, upcoming.id, null)).toBe('not_found');
+
+    await setSuspended(false);
+    const visible = (await repo.listOpen(worker, query(after))).map(({ id }) => id);
+    expect(visible).toContain(upcoming.id);
+    expect(visible).not.toContain(expiring.id);
+    expect((await service.recommend(worker, after)).jobs.map(({ id }) => id)).toContain(upcoming.id);
+    expect(await repo.findOpen(worker, upcoming.id, query(after))).toMatchObject({ id: upcoming.id });
+    expect(await repo.listApplications(earlier.worker)).toMatchObject([{ id: earlier.id, status: 'pending' }]);
+  });
+
   jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { newClient, users, phone, repo, db, verifyWorkerAddress } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());

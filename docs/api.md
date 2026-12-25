@@ -135,14 +135,14 @@ Idempotency-Key: 0b9d6c1e-...
 - `limit` is a whole number from 1 to 100 and defaults to 20. Invalid inputs return `422 validation_failed` with the field name in `details.field`. The API does not echo the value.
 - Optional filters combine with the search and with one another. `category_id` is a UUID. `max_distance_km` is a whole number from 1 to 100 km and is compared with the distance rounded to 100 m, so it cannot narrow a job's place further. `min_price_cents` is a whole number from 0 to 2,147,483,647 cents, inclusive.
 - `starts_after` is inclusive and `starts_before` is exclusive. Supply ISO 8601 timestamps with a zone. When both are present, the later bound must follow the earlier one. An invalid range reports `starts_before`. The device chooses local day boundaries.
-- Only future open jobs from other clients appear. Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. Omitting the distance filter leaves the radius unrestricted.
+- Only future open jobs from other clients appear, and none from a suspended client, except a job on which the caller has a booking awaiting payment (#351). Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. Omitting the distance filter leaves the radius unrestricted.
 - The response is `{ jobs: [...], next_cursor: string | null }`. Each job includes `id`, `category_id`, `category_name`, `title`, `description`, `starts_at`, `price_cents`, `currency`, `workers_needed`, `urgent`, nullable `area` and `distance_m` rounded to the nearest 100 metres. Only the API talks to the database. Its projection leaves out the address, coordinates and client ID.
 - The apps request `view=card` for list rows. This returns `id`, `title`, `category_name`, `starts_at`, `price_cents`, `currency`, `distance_m` and `urgent` with the same sort order, page size and cursor. The detail route supplies the description, area and worker count on selection. Job records have no image or clip attachments.
 - Send `next_cursor` unchanged with the same location, search and filters to fetch another page. A null cursor means the end. The cursor is opaque; it carries only the distance rounded to 100 m, never the exact one. A job that crosses the 24-hour threshold between requests may appear twice or be skipped.
 
 ### Viewing an open job
 
-`GET /v1/jobs/open/{id}?lat=&lng=` serves W-04. The same sign-in, `jobs.browse` and coordinate checks apply as on the list. A malformed ID or a missing, non-open, already started or caller-owned job returns `404 not_found`.
+`GET /v1/jobs/open/{id}?lat=&lng=` serves W-04. The same sign-in, `jobs.browse` and coordinate checks apply as on the list. A malformed ID or a missing, non-open, already started or caller-owned job returns `404 not_found`. So does a job of a suspended client, with the same exception as on the list.
 
 The response is `{ job: { ...openJob, client_rating, applied, my_offering } }`. The job includes the same public fields as the list, with these detail-only additions:
 
@@ -216,6 +216,8 @@ The AI sees only the job's category and title and the worker's own completed job
 returns `200 { applications: [{ id, status, created_at, note, job: { id, title, starts_at, area } }] }`.
 It returns up to 100 of the worker’s applications, newest first, with ID
 descending for ties. The job summary remains available after the job closes.
+`status` is `pending`, `hired`, `rejected`, `withdrawn` or `closed`. A pending
+application becomes `closed` when its job is cancelled, by the client or by staff.
 Hired rows include `booking_id` when there is a funded booking for that
 application. Job addresses and other workers’ applications are private.
 
@@ -227,7 +229,7 @@ The conversation remains readable, and a repeat application to the same job
 returns `409 already_applied`.
 
 - Malformed, missing and other workers’ IDs return `404 not_found`.
-- Hired applications return `409 already_hired`. Rejected or withdrawn applications return `409 not_pending`. An application with a booking awaiting payment returns `409 booking_pending`, so a late payment never lands on a withdrawn application.
+- Hired applications return `409 already_hired`. Rejected, withdrawn or closed applications return `409 not_pending`. An application with a booking awaiting payment returns `409 booking_pending`, so a late payment never lands on a withdrawn application.
 - Missing or invalid keys return `422 validation_failed` with field `idempotency_key`. Other bodies return that error with field `body`.
 - A successful retry with the same key in the same API instance replays the saved response. Using a key from a successful withdrawal for a different application returns `409 idempotency_conflict`.
 
@@ -237,7 +239,7 @@ returns `409 already_applied`.
 - `GET /v1/jobs/{id}` returns the job including nullable `area`, `category_name`, `has_booking` (true while the job has a live booking) and an integer `applicant_count` that counts all applications except withdrawn ones.
 - All three routes with a job ID return `404 not_found` for malformed IDs, missing jobs and jobs owned by another user. For an owned job, the same `jobs.post` check as posting applies. Failure returns `403 permission_denied`.
 - `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
-- Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Neither is possible while the job has a live booking, which is one that is not `cancelled` or `refunded` (#352). If these checks fail, the answer is `409 job_not_open`. Existing applications keep their status.
+- Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Neither is possible while the job has a live booking, which is one that is not `cancelled` or `refunded` (#352). If these checks fail, the answer is `409 job_not_open`. An edit leaves the applications as they are. A cancellation changes the pending ones to `closed` and clears their shortlist flag.
 - Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
 
 ### Offerings
@@ -294,11 +296,11 @@ Both routes check `certificates.submit` on the worker's own records and return `
 
 `GET /v1/jobs/{id}/applicants` serves C-04 and C-05. The caller needs `applicants.review` and must be a verified client (level 2 or higher) who owns the job. The API validates the UUID, checks the session and permission, then looks up the caller's job.
 
-The response is `200 OK` with `{ "applicants": [] }` when no applications are visible. It includes pending, hired and rejected applications. Withdrawn applications are excluded. The order is fixed for the same data (FR-26, no language model):
+The response is `200 OK` with `{ "applicants": [] }` when no applications are visible. It includes pending, hired, rejected and closed applications. Withdrawn applications are excluded. The order is fixed for the same data (FR-26, no language model):
 
 1. Pending applications first, by fit score high to low. Ties break by creation time ascending, then application ID. The score is plain arithmetic: `0.35*closeness + 0.30*rating + 0.20*experience + 0.15*reliability`, and 0 when the offering is in another category, is farther than its own max distance, or is not available on the job's weekday (Africa/Johannesburg). The weights and the default rating are in `packages/shared/src/constants.ts`. Name, photo, gender and age are never used.
 2. If a pending applicant has no completed jobs and none sits in the first five pending, the best-scored one moves to position five.
-3. Then hired, then rejected, each by creation time ascending and then application ID.
+3. Then hired, then rejected, then closed, each by creation time ascending and then application ID.
 
 Each card includes the stored `shortlisted` boolean and a `reason`, one line saying why the applicant is where they are. The response carries no score. The reason never changes the order.
 
@@ -354,7 +356,7 @@ Malformed IDs, missing applications and applications on another client’s job r
 
 ### Rejecting an applicant
 
-`POST /v1/applications/{id}/reject` uses the same verified-client, ownership and retry-key checks as [shortlist](#updating-the-shortlist). Send an empty body or `{}`. Other bodies return `422 validation_failed` with field `body`. A valid request sets a pending application to `rejected` and clears its shortlist flag. An already rejected application also succeeds. Hired and withdrawn applications return `409 application_not_pending`.
+`POST /v1/applications/{id}/reject` uses the same verified-client, ownership and retry-key checks as [shortlist](#updating-the-shortlist). Send an empty body or `{}`. Other bodies return `422 validation_failed` with field `body`. A valid request sets a pending application to `rejected` and clears its shortlist flag. An already rejected application also succeeds. Hired, withdrawn and closed applications return `409 application_not_pending`.
 
 The response is `200 { "application": { "id": "<application UUID>", "status": "rejected" } }`. C-04 sends the request when the client-side undo ends or is flushed. Worker notifications are tracked in #115.
 
@@ -836,7 +838,7 @@ are available through the funded booking flow.
   A retry with the same key and message returns the stored message.
 
 Malformed and inaccessible thread IDs return `404 not_found`. Sending to a
-rejected or withdrawn application returns `409 thread_closed`. Reusing a
+rejected, withdrawn or closed application returns `409 thread_closed`. Reusing a
 key for a different send returns `409 idempotency_conflict`. Invalid body,
 cursor or key returns `422 validation_failed`. An unavailable chat repository
 returns `503 chat_unavailable`.
@@ -936,7 +938,8 @@ The admin routes require a signed-in account with the relevant admin permission.
 | `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                      | Approves or rejects a certificate                                                               | FR-04       |
 | `GET /v1/admin/jobs/in-review` | Moderator, super admin | Lists jobs held for review, oldest first | FR-23 |
-| `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases or removes a job held for review                                                       | FR-23       |
+| `GET /v1/admin/jobs/{id}` | Moderator, super admin | Shows one job in any status to staff who may decide it | FR-23 |
+| `POST /v1/admin/jobs/{id}/decision`          | Admin                      | Releases a held job or removes a held or open job                                                       | FR-23       |
 | `GET /v1/admin/disputes` | Finance, super admin | Lists open disputes, oldest first | FR-18 |
 | `GET /v1/admin/disputes/{id}` | Finance, super admin | Reads the booking, evidence, chat and money trail | FR-18 |
 | `POST /v1/admin/disputes/{id}/resolve`       | Finance, super admin                      | Releases the payout, refunds the client or splits the amount                                    | FR-18       |
@@ -1026,10 +1029,11 @@ All three routes call `can(me, 'admin.verifications.decide', {})` first and, for
 
 ### Admin jobs in review (FR-23, #117)
 
-Both routes call `can(me, 'admin.jobs.decide', {})` first and, for one job, again with `ownerId` set to the job's client, so staff cannot decide a job they posted (`403 forbidden`). They return `Cache-Control: no-store`. Unknown or malformed ids are `404 not_found`.
+All three routes call `can(me, 'admin.jobs.decide', {})` first and, for one job, again with `ownerId` set to the job's client, so staff cannot view or decide a job they posted (`403 forbidden`). They return `Cache-Control: no-store`. Unknown or malformed ids are `404 not_found`.
 
 - `GET /v1/admin/jobs/in-review` returns `{ "jobs": [{ "id", "title", "description", "categoryName", "startsAt", "priceCents", "currency", "area", "clientFirstName", "createdAt" }] }`, jobs in `in_review` only, oldest first, without the caller's own posts. The full address is never returned.
-- `POST /v1/admin/jobs/{id}/decision` takes `{ "decision": "release" | "remove", "reason"? }` and requires an `Idempotency-Key`. Removal needs a reason of 1 to 500 characters; release takes none. One transaction sets the status (`release` makes the job `open` and so visible to workers, `remove` makes it `cancelled`), writes an `audit_log` row (`job.release` or `job.remove`, the reason only in `details`) and notifies the client (`job_released` or `job_removed`, path `/jobs/{id}`). It returns `{ "job": { "id", "status" } }`. Releasing a held job whose start time has passed is `409 job_expired` (removing it is still allowed). A job that is not held is `409 already_decided`, except that the same decider repeating the same outcome gets the same `200`, so a retry on another instance succeeds.
+- `GET /v1/admin/jobs/{id}` shows one job in any status as `{ "job": { ... } }`, with the same job fields as the queue plus `status` and `hasLiveBooking`. The latter is true when the job has a booking in a status other than `cancelled` or `refunded`. The full address is never returned.
+- `POST /v1/admin/jobs/{id}/decision` takes `{ "decision": "release" | "remove", "reason"?, "expectedStatus"? }` and requires an `Idempotency-Key`. Removal needs a reason of 1 to 500 characters; release takes none. One transaction sets the status (`release` makes the job `open` and so visible to workers, `remove` makes it `cancelled`), writes an `audit_log` row (`job.release` or `job.remove`, the reason only in `details`) and notifies the client (`job_released` or `job_removed`, path `/jobs/{id}`). It returns `{ "job": { "id", "status" } }`. Releasing a held job whose start time has passed is `409 job_expired` (removing it is still allowed). Without `expectedStatus`, a job that is not held returns `409 already_decided`. Only removal accepts `expectedStatus`, and the only accepted value is `"open"`. An invalid value or use on release returns `422 validation_failed` for `expectedStatus`. With `expectedStatus: "open"`, the job must be open and have no live booking, otherwise the response is `409 job_not_open` with “This job is not open, or it has a live booking.” The same decider repeating a successful decision gets the same `200` in either removal form, including on a new key.
 
 ### Admin reports queue (FR-20, #111)
 
@@ -1072,7 +1076,7 @@ All three routes return `Cache-Control: no-store` and call `can()` first (`403 f
 - `GET /v1/admin/users/{id}` (`admin.users.view`) returns `{ "user": { ...summary, "userLevel", "idVerified", "suspendedAt", "createdAt", "history": { "jobsPosted", "bookingsAsClient", "bookingsAsWorker", "completedBookings", "openDisputes", "reportsAgainst" } } }`. The counts come from `public.admin_user_history()`. Never returned: date of birth, ID documents, storage paths, bank or payout details. Unknown or malformed ids are `404 not_found`.
 - `POST /v1/admin/users/{id}/suspend` (`admin.users.suspend`: moderator and super admin) takes `{ "suspend": boolean, "reason"? }` (reason 1 to 500 characters when sent) and requires an `Idempotency-Key`. It returns `{ "user": { "id", "suspended" } }`. `403 forbidden` for the caller's own row, and for a staff target unless the caller is a super admin. `404 not_found` for an unknown id. The change and its `user.suspend` or `user.restore` audit row (`details` `{ "reason" }`) happen in one transaction in `public.set_user_suspended()`. Suspending a suspended account, or restoring an active one, changes and records nothing.
 
-**Suspended accounts.** `signedIn` in `apps/api/src/accounts/routes.ts` refuses a suspended user on every authenticated route with `403 account_suspended`. Only `GET /v1/me` (so the app can say why) and `DELETE /v1/me/devices/{token}` (so signing out still removes the phone) are exempt. The user is refused until a moderator or super admin restores the account. No notice is sent to the user: the notifications table has a shared kind list and none was added.
+**Suspended accounts.** `signedIn` in `apps/api/src/accounts/routes.ts` refuses a suspended user on every authenticated route with `403 account_suspended`. Only `GET /v1/me` (so the app can say why) and `DELETE /v1/me/devices/{token}` (so signing out still removes the phone) are exempt. The user is refused until a moderator or super admin restores the account. Until then, workers cannot see or apply to the user's open jobs, because the policy `jobs_api_select` leaves them out (#351). No notice is sent to the user: the notifications table has a shared kind list and none was added.
 
 ### Payment webhook
 
@@ -1415,6 +1419,7 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `GET /v1/admin/certificates/{id}/image` | Admin | Moderator or super admin | `admin.certificates.decide` |
 | `POST /v1/admin/certificates/{id}/decision`  | Admin                                                                | Moderator        | `admin.certificates.decide`                                                                                                           |
 | `GET /v1/admin/jobs/in-review` | Admin | Moderator | `admin.jobs.decide` |
+| `GET /v1/admin/jobs/{id}` | Admin | Moderator | `admin.jobs.decide` |
 | `POST /v1/admin/jobs/{id}/decision`          | Admin                                                                | Moderator        | `admin.jobs.decide`                                                                                                                   |
 | `GET /v1/admin/disputes` | Admin | Finance, super admin | `admin.disputes.resolve` |
 | `GET /v1/admin/disputes/{id}` | Admin | Finance, super admin | `admin.disputes.resolve` |
@@ -1451,7 +1456,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `cannot_block_self` | 422 | The caller targeted their own account in a block request |
 | `requirement_missing`          | 409      | The category needs a certificate the worker has not had approved                                                                   |
 | `already_hired` | 409 | The application has already been hired |
-| `not_pending` | 409 | The application was rejected or withdrawn |
+| `not_pending` | 409 | The application was rejected or withdrawn, or closed with its job |
 | `booking_pending` | 409 | The client has hired this application and payment is awaited |
 | `already_applied`              | 409      | The worker has already applied to this job                                                                                         |
 | `applications_closed`          | 409      | Applications are paused. FR-09 will also use this when the applicant cap is reached                                                |

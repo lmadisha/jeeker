@@ -40,6 +40,7 @@ import type {
   DisputeResolutionResponse,
   JobDecisionRequest,
   JobDecisionResponse,
+  JobReviewDetailResponse,
   JobReviewQueueResponse,
   ReportDecisionRequest,
   ReportDecisionResponse,
@@ -314,6 +315,10 @@ export async function decideVerification(
 
 export async function listJobsInReview(options: ClientOptions): Promise<JobReviewQueueResponse> {
   return call(options, 'GET', '/v1/admin/jobs/in-review', await staffHeaders(options));
+}
+
+export async function getJobForReview(options: ClientOptions, id: string): Promise<JobReviewDetailResponse> {
+  return call(options, 'GET', `/v1/admin/jobs/${encodeURIComponent(id)}`, await staffHeaders(options));
 }
 
 /** Retry the same decision with the same key. */
