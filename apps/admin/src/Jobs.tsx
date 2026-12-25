@@ -2,8 +2,8 @@ import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
 import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
-import { ApiError, decideJob, listJobsInReview, newIdempotencyKey } from '../../../packages/api-client/src';
-import { formatMoney, JOB_REVIEW_REASON_MAX_LENGTH, type JobReviewItem } from '../../../packages/shared/src';
+import { ApiError, decideJob, getJobForReview, listJobsInReview, newIdempotencyKey } from '../../../packages/api-client/src';
+import { formatMoney, JOB_REVIEW_REASON_MAX_LENGTH, type JobReviewDetail, type JobReviewItem } from '../../../packages/shared/src';
 
 const t = en.admin;
 const j = t.jobs;
@@ -16,7 +16,10 @@ function failureText(failure: unknown, onExit: (message?: string) => void, fallb
   if (failure.status === 401) onExit(t.expired);
   // The staff permission was checked first, so a 403 on one item is the conflict-of-interest rule.
   if (failure.status === 403) return j.ownRecord;
-  if (failure.status === 409) return failure.code === 'job_expired' ? j.expired : j.alreadyDecided;
+  if (failure.status === 409) {
+    if (failure.code === 'job_not_open') return j.notRemovable;
+    return failure.code === 'job_expired' ? j.expired : j.alreadyDecided;
+  }
   return failure.status === 0 ? t.offline : fallback;
 }
 
@@ -79,8 +82,48 @@ export function Jobs({ options, onBack, onExit }: {
   );
 }
 
-function Detail({ options, item, onBack, onDone, onExit }: {
-  options: Options; item: JobReviewItem; onBack: () => void; onDone: () => void; onExit: (message?: string) => void;
+/** A-04: one job in any status, opened from a report about it. `title` is shown until the job has loaded. */
+export function JobById({ options, id, title, onBack, onRemoved, onExit }: {
+  options: Options; id: string; title: string; onBack: () => void; onRemoved: () => void; onExit: (message?: string) => void;
+}) {
+  const [item, setItem] = useState<JobReviewDetail>();
+  const [error, setError] = useState<{ status?: number; message: string }>();
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void getJobForReview(options, id).then(({ job }) => {
+      if (active) setItem(job);
+    }).catch((failure: unknown) => {
+      if (!active) return;
+      if (failure instanceof ApiError) {
+        if (failure.status === 401) onExit(t.expired);
+        setError(failure.status === 403 ? { status: 403, message: j.ownRecord } : failure);
+      } else {
+        setError({ message: j.errorOne });
+      }
+    });
+    return () => { active = false; };
+  }, [options, id, retry, onExit]);
+
+  if (item) {
+    return <Detail options={options} item={item} onExit={onExit} onBack={onBack} backLabel={j.backToReport}
+      onDone={(outcome) => { if (outcome === 'remove') onRemoved(); else onBack(); }} />;
+  }
+  return (
+    <section className="console-overview" aria-labelledby="job-title">
+      <h1 id="job-title">{title}</h1>
+      <button type="button" onClick={onBack}>{j.backToReport}</button>
+      <RequestState error={error} loading={j.loadingOne}
+        retry={() => { setError(undefined); setRetry((count) => count + 1); }} />
+    </section>
+  );
+}
+
+function Detail({ options, item, onBack, onDone, onExit, backLabel = j.backToList }: {
+  options: Options; item: JobReviewItem & Partial<Pick<JobReviewDetail, 'status' | 'hasLiveBooking'>>;
+  onBack: () => void; onDone: (outcome: 'release' | 'remove' | 'gone') => void;
+  onExit: (message?: string) => void; backLabel?: string;
 }) {
   const [mode, setMode] = useState<'release' | 'remove'>();
   const [reason, setReason] = useState('');
@@ -94,6 +137,8 @@ function Detail({ options, item, onBack, onDone, onExit }: {
 
   const text = reason.trim();
   const ready = mode === 'release' || (mode === 'remove' && text !== '' && [...text].length <= JOB_REVIEW_REASON_MAX_LENGTH);
+  const held = item.status === undefined || item.status === 'in_review';
+  const open = item.status === 'open';
 
   async function submit() {
     if (!mode || busy) return;
@@ -101,8 +146,10 @@ function Detail({ options, item, onBack, onDone, onExit }: {
     setBusy(true);
     setError(undefined);
     try {
-      await decideJob(options, item.id, mode === 'release' ? { decision: 'release' } : { decision: 'remove', reason: text }, key.current);
-      onDone();
+      await decideJob(options, item.id, mode === 'release' ? { decision: 'release' } : {
+        decision: 'remove', reason: text, ...(open ? { expectedStatus: 'open' } : {}),
+      }, key.current);
+      onDone(mode);
     } catch (failure) {
       setError(failureText(failure, onExit, j.decisionError));
       if (failure instanceof ApiError && (failure.status === 403 || failure.status === 409)) {
@@ -113,11 +160,11 @@ function Detail({ options, item, onBack, onDone, onExit }: {
     }
   }
 
-  const leave = () => (closed === 'gone' ? onDone() : onBack());
+  const leave = () => (closed === 'gone' ? onDone('gone') : onBack());
   return (
     <section className="console-overview" aria-labelledby="job-title">
       <h1 id="job-title">{item.title}</h1>
-      <button type="button" onClick={leave}>{j.backToList}</button>
+      <button type="button" onClick={leave} disabled={busy && item.status !== undefined}>{backLabel}</button>
       <div className="console-panel">
         <p>{item.description}</p>
         <ul className="console-list">
@@ -126,16 +173,19 @@ function Detail({ options, item, onBack, onDone, onExit }: {
           <li>{j.starts.replace('{date}', new Date(item.startsAt).toLocaleString())}</li>
           <li>{j.pay.replace('{amount}', formatMoney(item.priceCents, item.currency))}</li>
           {item.area && <li>{j.area.replace('{area}', () => item.area!)}</li>}
+          {item.status && <li>{j.status.replace('{status}', en.myJobs.statuses[item.status])}</li>}
         </ul>
       </div>
-      {closed === 'forbidden' ? <NotAllowedState message={error ?? j.ownRecord} onExit={leave} exitLabel={j.backToList} /> : closed ? (
+      {closed === 'forbidden' ? <NotAllowedState message={error ?? j.ownRecord} onExit={leave} exitLabel={backLabel} /> : closed ? (
         <div className="console-panel">
           <p role="alert">{error}</p>
-          <button className="console-primary" type="button" onClick={leave}>{j.backToList}</button>
+          <button className="console-primary" type="button" onClick={leave}>{backLabel}</button>
         </div>
+      ) : open && item.hasLiveBooking ? (
+        <p>{j.liveBooking}</p>
       ) : mode === undefined ? (
-        <div className="console-actions">
-          <button className="console-primary" type="button" onClick={() => setMode('release')}>{j.release}</button>
+        (held || open) && <div className="console-actions">
+          {held && <button className="console-primary" type="button" onClick={() => setMode('release')}>{j.release}</button>}
           <button type="button" onClick={() => setMode('remove')}>{j.remove}</button>
         </div>
       ) : (

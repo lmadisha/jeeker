@@ -1,6 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
+import { JobById } from './Jobs';
 import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
 import { ApiError, decideReport, listOpenReports, newIdempotencyKey } from '../../../packages/api-client/src';
 import { REPORT_NOTE_MAX_LENGTH, type ReportQueueItem } from '../../../packages/shared/src';
@@ -92,13 +93,16 @@ function Detail({ options, item, onBack, onDone, onExit }: {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [viewJob, setViewJob] = useState(false);
+  const [jobRemoved, setJobRemoved] = useState(false);
   // After a 403 or 409 the decision cannot succeed: hide the form. A 409 also means the row is gone.
-  const [closed, setClosed] = useState<'forbidden' | 'gone'>();
+  const [closed, setClosed] = useState<'forbidden' | 'gone' | 'actioned'>();
   // The same key retries the same decision. Any change to the decision is a different request.
   const key = useRef(newIdempotencyKey());
   const changed = () => { key.current = newIdempotencyKey(); };
 
   const text = note.trim();
+  const isJob = item.target.type === 'job';
 
   async function submit() {
     if (!mode || busy) return;
@@ -107,7 +111,8 @@ function Detail({ options, item, onBack, onDone, onExit }: {
     setError(undefined);
     try {
       await decideReport(options, item.id, text ? { decision: mode, note: text } : { decision: mode }, key.current);
-      onDone();
+      if (mode === 'action' && isJob && !jobRemoved) setClosed('actioned');
+      else onDone();
     } catch (failure) {
       setError(failureText(failure, onExit, r.decisionError));
       if (failure instanceof ApiError && (failure.status === 403 || failure.status === 409)) {
@@ -118,8 +123,18 @@ function Detail({ options, item, onBack, onDone, onExit }: {
     }
   }
 
-  const leave = () => (closed === 'gone' ? onDone() : onBack());
-  const isJob = item.target.type === 'job';
+  const leave = () => (closed === 'gone' || closed === 'actioned' ? onDone() : onBack());
+  if (viewJob && item.target.type === 'job') {
+    return <JobById options={options} id={item.target.id} title={item.target.title} onExit={onExit}
+      onBack={() => setViewJob(false)}
+      onRemoved={() => {
+        if (closed) leave();
+        else {
+          setJobRemoved(true);
+          setViewJob(false);
+        }
+      }} />;
+  }
   return (
     <section className="console-overview" aria-labelledby="report-title">
       <h1 id="report-title">{targetName(item)}</h1>
@@ -129,13 +144,17 @@ function Detail({ options, item, onBack, onDone, onExit }: {
           <li>{r.reporter.replace('{name}', () => item.reporterFirstName ?? r.unnamed)}</li>
           <li>{r.reason.replace('{reason}', en.reports.reasons[item.reason])}</li>
           <li>{item.details ? r.details.replace('{details}', () => item.details!) : r.noDetails}</li>
-          {/* ponytail: ids only. A-07 (users) and a job detail screen do not exist yet; link them when they do. */}
+          {/* The user id does not lead to the account in A-07 yet (#354). */}
           <li>{(isJob ? r.jobId : r.userId).replace('{id}', item.target.id)}</li>
           <li>{r.openForTarget.replace('{kind}', isJob ? r.kindJob : r.kindUser).replace('{count}', String(item.openForTarget))}</li>
         </ul>
         <p>{r.suspendHint}</p>
+        {isJob && <button type="button" disabled={busy} onClick={() => setViewJob(true)}>{r.viewJob}</button>}
+        {jobRemoved && <p role="status">{r.jobRemoved}</p>}
       </div>
-      {closed === 'forbidden' ? <NotAllowedState message={error ?? r.ownRecord} onExit={leave} exitLabel={r.backToList} /> : closed ? (
+      {closed === 'actioned' ? <p role="status">{r.actioned}</p> : closed === 'forbidden' ? (
+        <NotAllowedState message={error ?? r.ownRecord} onExit={leave} exitLabel={r.backToList} />
+      ) : closed ? (
         <div className="console-panel">
           <p role="alert">{error}</p>
           <button className="console-primary" type="button" onClick={leave}>{r.backToList}</button>

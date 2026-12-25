@@ -32,7 +32,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Which words hold a job post for review, who keeps the list, and does a match block the post or only flag it? | Only the category (`needs_review`) holds a post | |
 | Which service turns a typed address into coordinates? | Coordinates come only from the device: `expo-location` on mobile, the browser on the web | #73 |
 | If a job needs several workers, is the price for the whole job or for each worker? How many workers are allowed? | The screens show price plus fee once, and any number is accepted | #87, #88 |
-| What happens to pending applications when the client changes or cancels the job? | They keep their status | #74 |
 | How do we keep addresses out of public job text? Titles also appear in notices | Nothing checks the text | #285 |
 | How exact may a distance be when someone searches many times? | Rounded to 100 m | #287 |
 | Do clients see late cancellations and no-shows of a worker, and do three in 90 days suspend the account? The draft policy says yes | No. The profile leaves cancellations out (#70). They only lower the worker's score, for applicants and for recommended jobs (#122, #125) | #56 |
@@ -42,7 +41,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Is 48 hours the right time before the automatic release? | 48 hours (`AUTO_RELEASE_HOURS`) | #57 |
 | Which provider do we use for live chat? | The apps ask the API for new messages | #112 |
 | May support staff read chats? | No. Only the client and the applicant can. In a dispute, finance and super admins see the chat of that booking | #57, #106 |
-| What happens to the open jobs of a suspended client? | They stay visible, and workers can apply | #351 |
 | Do we need all four staff levels at launch? | All four exist. The founders can start as super admins | #57 |
 | Where does the staff console run in production? | Nowhere yet. It runs locally | #116 |
 | How long do we keep payment records, audit entries, disputes, support requests, private uploads, and the copies that providers hold? | Account deletion removes [what it can](database.md#account-erasure). Nothing else has a time limit | #135 |
@@ -147,10 +145,11 @@ The owner answers these questions. When one is answered, delete its row and writ
 - Applying to your own, an unknown or a hidden job answers `404`. So does withdrawing someone else's application. (#79, #80)
 - The client sets how many people may apply to a job. When the number is reached, the job closes to new applications (`409 applications_closed`). Not built yet. (Owner, #81)
 - A worker can withdraw a pending application, but not while the client is paying for it (`409 booking_pending`): the payment would land on a withdrawn application. The worker writes to the client instead. (#80)
+- When a job is cancelled, by its client or by staff, its pending applications close. The worker reads "Job no longer available" and the chat becomes read-only, because Withdrawn or Rejected would say that a person decided. An edit leaves applications pending. Workers get no notice of either. (Owner, #74, #351)
 - Workers see their last 100 applications grouped by status, also for closed jobs, with only the public details of the job. (#80)
 - Clients see applicants as a list or as swipe cards. The list is the default, and the device remembers the choice. (Owner, #83)
 - An applicant card shows the first name, photo, ID-verified mark, rate, jobs done, rating and note, but no surname or phone. (#82, #211)
-- Withdrawn applications are left out. Pending ones come first by score, then hired, then rejected ones, each from oldest to newest. (#82, #125)
+- Withdrawn applications are left out. Pending ones come first by score, then hired, then rejected, then closed ones, each from oldest to newest. (#82, #125, #351)
 - The score is 35% closeness, 30% rating, 20% experience and 15% reliability ([formula](pseudocode.md#ai-matching)): plain arithmetic with the same result every time. A worker without a rating gets the average of the category, or 4, so that new people are not buried. (#125)
 - If no newcomer is among the first five pending applicants, the best one moves to place five. A newcomer has no completed jobs in this category. (#125)
 - Weekdays are read in South African time. (#125)
@@ -236,7 +235,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - Each application has its own chat from the start, so that a conversation stays with one job. The client and the applicant can write while it is pending or hired. After that they can only read. (#80, #112)
 - A message is plain text of up to 2,000 characters. (#112)
 - The apps ask for new messages every 3 seconds in an open chat, and every 15 seconds in the list. A live chat provider can replace that later without a new API. (#112)
-- These events give a notice in the app and a push: a new application, a hire, a confirmed payment, a chat message, a cancellation, and staff decisions about an ID, a certificate or a held job. (#66, #72, #104, #115, #117)
+- These events give a notice in the app and a push: a new application, a hire, a confirmed payment, a chat message, a cancellation, and staff decisions about an ID, a certificate or a job. (#66, #72, #104, #115, #117, #351)
 - A notice is saved in the same transaction as its event, so that nobody hears of something that did not happen. If the notice or the push fails, the event still goes through, because money and hiring come first. (#115)
 - A push shows the same text as the list. It names the job, but never holds chat text, phone numbers or addresses, because lock screens are public. What a client types into a job title is not checked ([open](#open)). (#115)
 - A chat gives one unread notice, however many messages follow, until the person reads it. (#115)
@@ -260,6 +259,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 
 - A suspended account is refused everywhere with `403 account_suspended`, in one place in the API. Only `GET /v1/me` works, so that the app can say why, and removing a push device, so that signing out works. (#114, #118)
 - Moderators and super admins suspend and restore accounts, never their own. Only a super admin can do it to staff. (#118)
+- Workers cannot see or apply to the open jobs of a suspended client. The jobs are not cancelled, so that a restore brings back those that have not started. Applications stay pending meanwhile, and existing bookings go on. (Owner, #351)
 - The screen asks for a reason. The API does not require one, so that a script or a restore can leave it out. (#118)
 - Staff find a person by the exact phone number or the first two or more letters of a name. They get at most 20 results with a masked phone number and the first letter of the surname, so that nobody can collect numbers. (#118)
 - Staff see a person's history only as counts. (#118)
@@ -268,14 +268,15 @@ The owner answers these questions. When one is answered, delete its row and writ
 - A job can still be reported after it closed. A refusal says only that the job is your own or does not exist. (#109)
 - Profiles, job pages and chats lead to the report screen. (#109)
 - People see only their own reports. All staff can read reports, and nobody can edit or delete one. (#109)
-- Moderators and super admins act on a report or dismiss it, once, with an optional note. That suspends nobody and removes nothing. They suspend an account on its own screen. An open job cannot be removed yet (#351). (#111)
+- Moderators and super admins act on a report or dismiss it, once, with an optional note. That suspends nobody and removes nothing. They suspend an account on its own screen, and remove a job on its own page, which the report opens. (#111, #351)
 - The queue shows the 100 oldest open reports with the first name or job title, the reason and the date. The report itself adds its text, the reporter's first name and the number of open reports about the same target. (#111)
 - Staff never decide a case of their own: their ID or certificate, their job, their dispute, or a report that they made or that is about them. (#66, #106, #111, #117)
 - A block works in both directions. It stops new applications, messages, hires and additions to the shortlist (`409 blocked`). Old chats and bookings stay readable. (#110)
 - Every active account can block someone, also before the ID check. Only the person who set a block can see it. (#110)
 - If saving a block fails, the switch goes back to the saved state. (#110)
-- For a held job, moderators see the title, description, category, start, pay, area and the client's first name, never the address. (#117)
+- For a job that they may decide on, moderators see the title, description, category, start, pay, area, status and the client's first name, never the address. (#117, #351)
 - Releasing a held job opens it. Removing it cancels it and needs a reason, which is only in the audit log. A held job whose start has passed can only be removed (`409 job_expired`). (#117)
+- An open job can be removed in the same way, and its client gets the same notice. A job with a live booking cannot (`409 job_not_open`), because someone is paying for it or was hired: that is a cancellation or a dispute. (#351)
 - Releasing a job does not tell workers, because job alerts do not exist yet. (#117)
 - Every staff action saves its audit entry in the same transaction, so that no action is without a record. Most run in one database function per action. (#66, #106, #111, #117, #118, #119, #120)
 - Nobody can change or delete an audit entry. It holds IDs, the action and details such as the reason, the new staff level or the amounts, never a file path or a link. Only super admins read the log. (#66, #120)
