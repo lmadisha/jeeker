@@ -27,7 +27,8 @@ interface JobRow {
 
 const jobColumns = `id, category_id, title, description, starts_at, ST_Y(location::geometry) as lat,
                     ST_X(location::geometry) as lng, address, area, price_cents, currency, workers_needed, status, created_at`;
-const hasLiveBooking = `exists (
+/** The job is aliased as `j`. */
+export const hasLiveBooking = `exists (
   select 1 from public.bookings b where b.job_id = j.id and b.status not in ('cancelled', 'refunded')
 )`;
 

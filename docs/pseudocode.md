@@ -7,7 +7,7 @@ A job is the listing and a booking is one hire on it, so a job that needs three 
 | Record      | Statuses                                                                        |
 | ----------- | ------------------------------------------------------------------------------- |
 | Job         | IN_REVIEW, OPEN, FILLED, COMPLETED, CANCELLED, EXPIRED                          |
-| Application | PENDING, HIRED, REJECTED, WITHDRAWN                                             |
+| Application | PENDING, HIRED, REJECTED, WITHDRAWN, CLOSED                                     |
 | Booking     | AWAITING_PAYMENT, FUNDED, MARKED_DONE, COMPLETED, DISPUTED, REFUNDED, CANCELLED |
 
 ```
@@ -47,6 +47,8 @@ function applyToJob(workerId, jobId, note):
 ```
 
 FR-09 will auto-close applications when the cap is reached. Issue #79 checks the existing pause flag. Certificate checks are deferred. The application write checks blocks in the same transaction.
+
+Whenever a job becomes CANCELLED, by its client, by a moderator or by the system, a database trigger sets its PENDING applications to CLOSED in the same transaction. An application also locks its job, so one sent during a cancellation is refused (#351).
 
 The application stores no CV. The client's applicant list is built from each worker's offering for that category.
 

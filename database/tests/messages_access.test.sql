@@ -1,5 +1,5 @@
 begin;
-select plan(23);
+select plan(25);
 \ir core_access_fixture.sql
 
 update applications set status = 'hired' where id = md5('funded-job-application')::uuid;
@@ -7,6 +7,10 @@ update applications set status = 'rejected' where id = md5('refunded-job-applica
 insert into applications (id, job_id, worker_id, offering_id)
 values (md5('suspended-client-application')::uuid, md5('suspended-job')::uuid,
         md5('worker')::uuid, md5('worker-offering')::uuid);
+insert into applications (id, job_id, worker_id, offering_id)
+values (md5('fresh-job-application')::uuid, md5('fresh-job')::uuid,
+        md5('worker')::uuid, md5('worker-offering')::uuid);
+update jobs set status = 'cancelled' where id = md5('fresh-job')::uuid;
 
 insert into messages (application_id, sender_id, body) values
   (md5('suspended-application')::uuid, md5('client')::uuid, 'Private'),
@@ -24,6 +28,8 @@ select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('open-job-application')::uuid, md5('worker')::uuid, 'Spoof') $$, '42501', null, 'sender must be the actor');
 select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('refunded-job-application')::uuid, md5('client')::uuid, 'Rejected') $$, '42501', null, 'rejected thread forbids the client sending');
+select is((select writable from public.chat_thread(md5('fresh-job-application')::uuid)),
+  false, 'a closed application thread is read-only for the client');
 select throws_ok($$ update messages set body = 'Edited' $$, '42501', null, 'no update grant');
 select throws_ok($$ delete from messages $$, '42501', null, 'no delete grant');
 
@@ -39,6 +45,8 @@ select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('open-job-application')::uuid, md5('worker')::uuid, 'Closed') $$, '42501', null, 'closed thread forbids sending');
 select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('refunded-job-application')::uuid, md5('worker')::uuid, 'Rejected') $$, '42501', null, 'rejected thread forbids the applicant sending');
+select is((select writable from public.chat_thread(md5('fresh-job-application')::uuid)),
+  false, 'a closed application thread is read-only for the applicant');
 
 select set_config('app.user_id', md5('stranger')::uuid::text, true);
 select results_eq(

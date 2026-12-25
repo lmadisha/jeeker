@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
+import type { JobReviewDetailResponse } from '@jeeker/shared';
 import { afterEach, expect, test } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -17,18 +18,21 @@ const support = '10000000-0000-4000-8000-000000000003';
 const worker = '10000000-0000-4000-8000-000000000004';
 const suspended = '10000000-0000-4000-8000-000000000005';
 const superAdmin = '10000000-0000-4000-8000-000000000006';
+const otherWorker = '10000000-0000-4000-8000-000000000007';
+const otherReviewer = '10000000-0000-4000-8000-000000000008';
 const category = '20000000-0000-4000-8000-000000000001';
 const queue = '/v1/admin/jobs/in-review';
 const servers: ReturnType<typeof createApiServer>[] = [];
 afterEach(() => servers.splice(0).forEach((server) => server.close()));
 
 async function fixture() {
-  const accounts: UserAccount[] = [client, reviewer, support, worker, suspended, superAdmin].map((id) => ({
-    id, types: id === client ? ['client'] : id === worker ? ['worker'] : [],
-    adminLevel: id === reviewer || id === suspended ? 'moderator' :
+  const actors = [client, reviewer, support, worker, suspended, superAdmin, otherWorker, otherReviewer];
+  const accounts: UserAccount[] = actors.map((id) => ({
+    id, types: id === client ? ['client'] : id === worker || id === otherWorker ? ['worker'] : [],
+    adminLevel: id === reviewer || id === otherReviewer || id === suspended ? 'moderator' :
       id === support ? 'support' : id === superAdmin ? 'super_admin' : null,
-    idVerified: false, hasPayoutAccount: false, suspended: id === suspended, detailsComplete: true,
-    firstName: id === client ? 'Ari' : 'Sam',
+    idVerified: id === worker || id === otherWorker, hasPayoutAccount: false, suspended: id === suspended, detailsComplete: true,
+    firstName: id === client ? 'Ari' : 'Sam', emailVerified: true, phone: `test:${id}`,
   }));
   const users = new InMemoryUserRepository(accounts);
   const notifications = new InMemoryNotificationRepository();
@@ -39,7 +43,10 @@ async function fixture() {
     currency: 'ZAR' as const, workers_needed: 1,
   };
   const held = await jobs.create(client, { ...base, status: 'in_review' });
-  await jobs.create(client, { ...base, title: 'Already open', status: 'open' });
+  const open = await jobs.create(client, { ...base, title: 'Already open', status: 'open' });
+  for (const actor of [worker, otherWorker]) {
+    jobs.seedOffering(actor, category, { rate_cents: null, currency: 'ZAR', jobs_completed: 0, rating_avg: null });
+  }
   // The reviewer’s own held post, which they may never decide.
   const own = await jobs.create(reviewer, { ...base, title: 'Reviewer post', status: 'in_review' });
   const review = new InMemoryAdminJobRepository(jobs, users, notifications);
@@ -61,7 +68,7 @@ async function fixture() {
       body: JSON.stringify(input),
     });
   }
-  return { held, own, get, decide, jobs, review, notifications };
+  return { held, own, open, get, decide, jobs, review, notifications, origin };
 }
 
 test('lists held jobs oldest first without the address or the reviewer’s own posts', async () => {
@@ -79,8 +86,9 @@ test('lists held jobs oldest first without the address or the reviewer’s own p
 });
 
 test.each([client, support, suspended, worker])('refuses queue and decision access for %s', async (actor) => {
-  const { get, decide } = await fixture();
+  const { get, decide, open } = await fixture();
   expect((await get(queue, actor)).status).toBe(403);
+  expect((await get(`/v1/admin/jobs/${open.id}`, actor)).status).toBe(403);
   expect((await decide({ decision: 'release' }, 'key', actor)).status).toBe(403);
 });
 
@@ -139,10 +147,96 @@ test('a job that is not held is already decided', async () => {
   expect((await decide({ decision: 'release' }, 'open', reviewer, open.id)).status).toBe(409);
 });
 
+test('shows one open job to authorized staff without its private address', async () => {
+  const { open, own, get } = await fixture();
+  for (const actor of [reviewer, superAdmin]) {
+    const response = await get(`/v1/admin/jobs/${open.id}`, actor);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.json() as JobReviewDetailResponse;
+    expect(body).toMatchObject({ job: { id: open.id, status: 'open', hasLiveBooking: false } });
+    expect(body.job).not.toHaveProperty('address');
+    expect(JSON.stringify(body)).not.toContain('Private Road');
+  }
+  expect((await get(`/v1/admin/jobs/${own.id}`)).status).toBe(403);
+  expect((await get('/v1/admin/jobs/10000000-0000-4000-8000-000000000099')).status).toBe(404);
+  expect((await get('/v1/admin/jobs/not-an-id')).status).toBe(404);
+});
+
 test('only the documented methods are served', async () => {
-  const { get, held } = await fixture();
-  expect((await get(`/v1/admin/jobs/${held.id}/decision`)).status).toBe(405);
-  expect((await get('/v1/admin/jobs/other')).status).toBe(404);
+  const { get, held, origin } = await fixture();
+  const path = `/v1/admin/jobs/${held.id}`;
+  const decision = await get(`${path}/decision`);
+  expect(decision.status).toBe(405);
+  expect(decision.headers.get('allow')).toBe('POST');
+  const detail = await fetch(origin + path, { method: 'POST', headers: { Authorization: `Bearer ${reviewer}` } });
+  expect(detail.status).toBe(405);
+  expect(detail.headers.get('allow')).toBe('GET');
+});
+
+test('removing an open job closes pending applications and records the removal once', async () => {
+  const { open, get, decide, jobs, review, notifications, origin } = await fixture();
+  await expect(jobs.apply(worker, open.id, null)).resolves.toMatchObject({ status: 'pending' });
+  jobs.applications[0]!.shortlisted = true;
+  jobs.bookings.push({ job_id: open.id, status: 'cancelled' }, { job_id: open.id, status: 'refunded' });
+  const input = { decision: 'remove', reason: '  Not allowed  ', expectedStatus: 'open' };
+  const response = await decide(input, 'first', reviewer, open.id);
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toEqual({ job: { id: open.id, status: 'cancelled' } });
+  expect((await decide(input, 'retry', reviewer, open.id)).status).toBe(200);
+  expect((await decide({ decision: 'remove', reason: 'Not allowed' }, 'legacy', reviewer, open.id)).status).toBe(200);
+  const other = await decide(input, 'other', otherReviewer, open.id);
+  expect(other.status).toBe(409);
+  await expect(other.json()).resolves.toMatchObject({ error: { code: 'job_not_open' } });
+  expect(review.audit).toMatchObject([{ actorId: reviewer, action: 'job.remove', targetId: open.id, details: { reason: 'Not allowed' } }]);
+  expect(notifications.rows).toMatchObject([{ user_id: client, kind: 'job_removed', path: `/jobs/${open.id}` }]);
+  const visible = await jobs.listOpen(worker, { q: '', cursor: null, limit: 10, now: Date.now(), ...open.location });
+  expect(visible.map(({ id }) => id)).not.toContain(open.id);
+  const apply = await fetch(`${origin}/v1/jobs/${open.id}/applications`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${otherWorker}`, 'Content-Type': 'application/json', 'Idempotency-Key': 'apply' },
+    body: '{}',
+  });
+  expect(apply.status).toBe(409);
+  await expect(apply.json()).resolves.toMatchObject({ error: { code: 'job_not_open' } });
+  expect(jobs.applications).toMatchObject([{ job_id: open.id, status: 'closed', shortlisted: false }]);
+  await expect((await get(`/v1/admin/jobs/${open.id}`)).json()).resolves.toMatchObject({
+    job: { status: 'cancelled', hasLiveBooking: false },
+  });
+});
+
+test('removal checks the expected status and refuses a live booking without side effects', async () => {
+  const { held, open, get, decide, jobs, review, notifications } = await fixture();
+  const input = { decision: 'remove', reason: 'Not allowed', expectedStatus: 'open' };
+  const heldResponse = await decide(input);
+  expect(heldResponse.status).toBe(409);
+  await expect(heldResponse.json()).resolves.toMatchObject({ error: { code: 'job_not_open' } });
+  const legacy = await decide({ decision: 'remove', reason: 'Not allowed' }, 'legacy', reviewer, open.id);
+  expect(legacy.status).toBe(409);
+  await expect(legacy.json()).resolves.toMatchObject({ error: { code: 'already_decided' } });
+  jobs.bookings.push({ job_id: open.id, status: 'awaiting_payment' });
+  const path = `/v1/admin/jobs/${open.id}`;
+  await expect((await get(path)).json()).resolves.toMatchObject({ job: { status: 'open', hasLiveBooking: true } });
+  const booked = await decide(input, 'booked', reviewer, open.id);
+  expect(booked.status).toBe(409);
+  await expect(booked.json()).resolves.toMatchObject({
+    error: { code: 'job_not_open', message: 'This job is not open, or it has a live booking.' },
+  });
+  expect(jobs.jobs.find(({ id }) => id === open.id)?.status).toBe('open');
+  expect(jobs.jobs.find(({ id }) => id === held.id)?.status).toBe('in_review');
+  expect(review.audit).toEqual([]);
+  expect(notifications.rows).toEqual([]);
+});
+
+test.each([
+  { decision: 'release', expectedStatus: 'open' },
+  { decision: 'remove', reason: 'Not allowed', expectedStatus: 'in_review' },
+  { decision: 'remove', reason: 'Not allowed', expectedStatus: null },
+])('validates expectedStatus on decisions: %j', async (input) => {
+  const { decide } = await fixture();
+  const response = await decide(input);
+  expect(response.status).toBe(422);
+  await expect(response.json()).resolves.toMatchObject({ error: { code: 'validation_failed', details: { field: 'expectedStatus' } } });
 });
 
 test('releasing a job whose start time has passed is refused, but it can still be removed', async () => {

@@ -56,8 +56,8 @@ test.skipIf(!url)('reads and sends under RLS, including after the job closes', a
     expect(await new PostgresChatRepository(db).sendMessage(client, application, 'Hello', 'one')).toEqual(first);
     expect(await repo.sendMessage(client, application, 'Changed', 'one')).toBe('idempotency_conflict');
     await repo.sendMessage(worker, application, 'Reply', 'two');
+    // Cancelling the job closes the application, and that makes the chat read-only.
     await db.asUser(client, (tx) => tx.query("update jobs set status = 'cancelled' where id = $1", [job]));
-    await db.asUser(worker, (tx) => tx.query("update applications set status = 'withdrawn' where id = $1", [application]));
     expect(await repo.listMessages(worker, application, typeof first === 'object' ? first.id : undefined))
       .toMatchObject({ messages: [{ body: 'Reply' }], writable: false });
     expect(await repo.listThreads(worker)).toMatchObject([{ job: { id: job, title: 'Tables' }, writable: false }]);

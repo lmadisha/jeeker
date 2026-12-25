@@ -79,6 +79,17 @@ test('groups rows, opens the right destinations and moves a pending row only aft
   });
 });
 
+test('groups closed applications without a link or withdrawal', async () => {
+  vi.mocked(listMyApplications).mockResolvedValue([{ ...pending, status: 'closed' }]);
+  await render(async (container) => {
+    const group = container.querySelector('section[aria-labelledby="applications-closed"]')!;
+    expect(group.querySelector('h2')?.textContent).toBe('Job no longer available');
+    expect(group.textContent).toContain('Set up chairs');
+    expect(group.querySelector('a')).toBeNull();
+    expect(group.textContent).not.toContain('Withdraw');
+  });
+});
+
 test('shows loading, offline, error and empty states with a retry', async () => {
   let fail!: (error: ApiError) => void;
   vi.mocked(listMyApplications)

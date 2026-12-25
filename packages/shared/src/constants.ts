@@ -188,7 +188,7 @@ export const REASON_NEAR_M = 5000;
 export const REASON_WELL_RATED = 4;
 
 export const MY_APPLICATIONS_LIMIT = 100;
-export const APPLICATION_STATUSES = ['pending', 'hired', 'rejected', 'withdrawn'] as const;
+export const APPLICATION_STATUSES = ['pending', 'hired', 'rejected', 'withdrawn', 'closed'] as const;
 
 export const CHAT_POLL_SECONDS = 3;
 export const CHAT_LIST_POLL_SECONDS = 15;

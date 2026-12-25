@@ -30,7 +30,7 @@ Permissions are the same on web and mobile. The matrix has no platform column an
 | Level       | What they do                                                                             |
 | ----------- | ---------------------------------------------------------------------------------------- |
 | Support     | Looks up users and cases. Decides nothing                                                |
-| Moderator   | Decides on ID documents, certificates, jobs in review and reports, and suspends accounts |
+| Moderator   | Decides on ID documents, certificates, jobs and reports, and suspends accounts           |
 | Finance     | Resolves disputes and sees the money trail                                               |
 | Super admin | Everything, plus categories, admin levels and the audit log                              |
 
@@ -125,7 +125,7 @@ No admin level below super admin can both judge people and move money. Moderator
 | `admin.cases.view`           | Read a job, booking or report for a case | Yes     | Yes       | Yes     | Yes         |
 | `admin.verifications.decide` | Approve or reject an ID document                      | No      | Yes       | No      | Yes         |
 | `admin.certificates.decide`  | Approve or reject a certificate                       | No      | Yes       | No      | Yes         |
-| `admin.jobs.decide`          | Release or remove a job held for review               | No      | Yes       | No      | Yes         |
+| `admin.jobs.decide`          | Release or remove a job held for review, or remove an open job without a live booking (#351). Never the actor's own job | No      | Yes       | No      | Yes         |
 | `support.requests.manage`    | Read and close support requests (not one's own)       | Yes     | Yes       | No      | Yes         |
 | `admin.reports.decide`       | Act on or dismiss a report                            | No      | Yes       | No      | Yes         |
 | `admin.users.suspend`        | Suspend or restore an account                         | No      | Yes       | No      | Yes         |

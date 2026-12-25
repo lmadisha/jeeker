@@ -296,10 +296,14 @@ test.each([
   expect(result.body.error).toMatchObject({ code: 'validation_failed', details: { field } });
 });
 
-test('edits and cancels an unbooked open job, replaying retries without altering applications', async () => {
+test('edits and cancels an unbooked open job, replaying retries: only the cancellation closes pending applications', async () => {
   const env = setup();
   const { body } = await post(valid, 'client', env);
-  env.jobs.applications.push({ job_id: body.id!, worker_id: 'w1', status: 'pending' });
+  env.jobs.applications.push(
+    { job_id: body.id!, worker_id: 'w1', status: 'pending', shortlisted: true },
+    { job_id: body.id!, worker_id: 'w2', status: 'rejected' },
+    { job_id: 'another job', worker_id: 'w1', status: 'pending' },
+  );
   const path = `/v1/jobs/${body.id}`;
   const input = { token: 'client', body: { title: 'Move tables' }, key: 'edit' };
   const [first, replay] = await Promise.all([call('PATCH', path, input, env), call('PATCH', path, input, env)]);
@@ -310,6 +314,7 @@ test('edits and cancels an unbooked open job, replaying retries without altering
   const conflict = await call('PATCH', path, { ...input, body: { title: 'Carry tables' } }, env);
   expect(conflict.status).toBe(409);
   expect(conflict.body.error.code).toBe('idempotency_conflict');
+  expect(env.jobs.applications[0]).toMatchObject({ status: 'pending', shortlisted: true });
 
   const cancelPath = `${path}/cancel`;
   const cancelled = await call('POST', cancelPath, { token: 'client', key: 'cancel' }, env);
@@ -321,7 +326,11 @@ test('edits and cancels an unbooked open job, replaying retries without altering
   const newKey = await call('POST', cancelPath, { token: 'client', key: 'new' }, env);
   expect(newKey.status).toBe(409);
   expect(newKey.body.error.code).toBe('job_not_open');
-  expect(env.jobs.applications).toEqual([{ job_id: body.id, worker_id: 'w1', status: 'pending' }]);
+  expect(env.jobs.applications).toEqual([
+    { job_id: body.id, worker_id: 'w1', status: 'closed', shortlisted: false },
+    { job_id: body.id, worker_id: 'w2', status: 'rejected' },
+    { job_id: 'another job', worker_id: 'w1', status: 'pending' },
+  ]);
 });
 
 test.each(['awaiting_payment', 'funded', 'marked_done', 'disputed', 'completed'])('blocks both mutations when a %s booking exists on an open job', async (status) => {

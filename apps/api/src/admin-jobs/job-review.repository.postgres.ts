@@ -1,28 +1,45 @@
-import type { JobDecisionRequest, JobReviewItem } from '@jeeker/shared';
+import type { JobDecisionRequest, JobReviewDetail, JobReviewItem } from '@jeeker/shared';
 
 import type { Db } from '../db';
+import { hasLiveBooking } from '../jobs/job.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import type { AdminJobRepository, JobDecisionOutcome } from './job-review.repository';
+
+const reviewColumns = `j.id, j.title, j.description, c.name as "categoryName", j.starts_at as "startsAt",
+  j.price_cents as "priceCents", j.currency, j.area, u.first_name as "clientFirstName", j.created_at as "createdAt"`;
+const reviewSource = `from public.jobs j
+  join public.categories c on c.id = j.category_id
+  join public.users u on u.id = j.client_id`;
+
+type ReviewRow = Omit<JobReviewItem, 'startsAt' | 'createdAt' | 'priceCents'> & { startsAt: Date; createdAt: Date; priceCents: string };
+
+function toReviewItem<T extends ReviewRow>(row: T) {
+  return { ...row, startsAt: row.startsAt.toISOString(), createdAt: row.createdAt.toISOString(), priceCents: Number(row.priceCents) };
+}
 
 export class PostgresAdminJobRepository implements AdminJobRepository {
   constructor(private readonly db: Db, private readonly sink?: NoticeSink) {}
 
   listInReview(actorId: string) {
     return this.db.asUser(actorId, async (tx) => {
-      const { rows } = await tx.query<Omit<JobReviewItem, 'startsAt' | 'createdAt'> & { startsAt: Date; createdAt: Date }>(
-        `select j.id, j.title, j.description, c.name as "categoryName", j.starts_at as "startsAt",
-                j.price_cents as "priceCents", j.currency, j.area, u.first_name as "clientFirstName", j.created_at as "createdAt"
-           from public.jobs j
-           join public.categories c on c.id = j.category_id
-           join public.users u on u.id = j.client_id
+      const { rows } = await tx.query<ReviewRow>(
+        `select ${reviewColumns} ${reviewSource}
           where j.status = 'in_review' and j.client_id <> $1
           order by j.created_at, j.id`,
         [actorId],
       );
-      return rows.map((row): JobReviewItem => ({
-        ...row, startsAt: row.startsAt.toISOString(), createdAt: row.createdAt.toISOString(),
-      }));
+      return rows.map(toReviewItem);
+    });
+  }
+
+  find(actorId: string, id: string) {
+    return this.db.asUser(actorId, async (tx) => {
+      const { rows: [row] } = await tx.query<ReviewRow & Pick<JobReviewDetail, 'status' | 'hasLiveBooking'>>(
+        `select ${reviewColumns}, j.status, ${hasLiveBooking} as "hasLiveBooking"
+         ${reviewSource} where j.id = $1`, [id],
+      );
+      return row ? toReviewItem(row) : null;
     });
   }
 
@@ -45,12 +62,19 @@ export class PostgresAdminJobRepository implements AdminJobRepository {
       const release = input.decision === 'release';
       const status = release ? 'open' : 'cancelled';
       const action = `job.${input.decision}`;
-      if (job.status !== 'in_review') {
-        if (job.status !== status) return 'already_decided';
+      const expected = (!release && input.expectedStatus) || 'in_review';
+      const conflict = expected === 'open' ? 'job_not_open' : 'already_decided';
+      if (job.status !== expected) {
+        if (job.status !== status) return conflict;
         const { rows: [mine] } = await tx.query<{ decided: boolean }>('select public.job_decided_by_actor($1, $2) as decided', [id, action]);
-        return mine?.decided ? status : 'already_decided';
+        return mine?.decided ? status : conflict;
       }
       if (release && job.expired) return 'job_expired';
+      if (expected === 'open') {
+        // A hire locks this same job. A separate statement after the lock sees a hire that just committed.
+        const { rows: [booking] } = await tx.query<{ live: boolean }>(`select ${hasLiveBooking} as live from public.jobs j where j.id = $1`, [id]);
+        if (booking?.live) return 'job_not_open';
+      }
       await tx.query('update public.jobs set status = $2 where id = $1', [id, status]);
       await tx.query(
         `insert into public.audit_log (actor_id, action, target_type, target_id, details)

@@ -1,3 +1,4 @@
+import type { Job } from './jobs';
 import type { AdminLevel } from './permissions';
 import type { ReportReason } from './reports';
 
@@ -75,7 +76,13 @@ export interface JobReviewItem {
   createdAt: string;
 }
 export interface JobReviewQueueResponse { jobs: JobReviewItem[] }
-export type JobDecisionRequest = { decision: 'release' } | { decision: 'remove'; reason: string };
+/** One job for a staff decision, in any status (A-04). Never the full address. */
+export interface JobReviewDetail extends JobReviewItem { status: Job['status']; hasLiveBooking: boolean }
+export interface JobReviewDetailResponse { job: JobReviewDetail }
+/** `expectedStatus` is the status the moderator saw. Without it, only a job held for review can be removed. */
+export type JobDecisionRequest =
+  | { decision: 'release' }
+  | { decision: 'remove'; reason: string; expectedStatus?: 'open' };
 export interface JobDecisionResponse { job: { id: string; status: 'open' | 'cancelled' } }
 
 /** One open report in the staff queue (A-06). A user target is a first name and id; a job target is a title and id. */

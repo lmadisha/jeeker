@@ -7,6 +7,12 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- When a client cancels a job, or Jeeker removes it, applications that were still waiting now move to "Job no longer available" and their chats become read-only. Before, they kept waiting for an answer that could not come (#351).
+
+- While a client's account is suspended, workers can no longer see that client's open jobs or apply to them. If the account is restored, jobs that have not started yet come back (#351).
+
+- Moderators can open a job from a report about it and take it down while it is still open, unless someone is hired or the client is paying. The client gets a notice (#351).
+
 - Clients can edit or cancel a job again after a payment ran out of time or a worker cancelled, and can also change its price and start time. Before, the job stayed online and could not be changed. A booking that was not paid in time now says that you can hire again while the job is open (#352).
 
 - To stop abuse, one internet connection can now ask for 10 sign-in or confirmation codes an hour, and SMS codes pause for a while if unusually many are requested. WhatsApp and email keep working (#323).

@@ -340,6 +340,16 @@ export class InMemoryJobRepository implements JobRepository {
     return this.change(clientId, id, { status: 'cancelled' });
   }
 
+  cancel(job: SavedJob) {
+    job.status = 'cancelled';
+    for (const application of this.applications) {
+      if (application.job_id === job.id && application.status === 'pending') {
+        application.status = 'closed';
+        application.shortlisted = false;
+      }
+    }
+  }
+
   private owned(clientId: string, id: string) {
     return this.jobs.find((job) => job.client_id === clientId && job.id === id);
   }
@@ -352,7 +362,8 @@ export class InMemoryJobRepository implements JobRepository {
     const row = this.owned(clientId, id);
     if (!row) return 'not_found';
     if (this.hasBooking(id) || (row.status !== 'open' && (row.status !== 'in_review' || 'status' in input))) return 'job_not_open';
-    Object.assign(row, input);
+    if ('status' in input) this.cancel(row);
+    else Object.assign(row, input);
     return publicJob(row);
   }
 }

@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(26);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -39,11 +39,13 @@ select throws_ok(
      values (md5('fresh-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
   '23505', null, 'a worker can apply to the same job only once'
 );
+select set_config('app.user_id', md5('stranger')::uuid::text, true);
 select throws_ok(
   $$ insert into applications (job_id, worker_id, offering_id)
-     values (md5('closed-job')::uuid, md5('stranger')::uuid, md5('worker-offering')::uuid) $$,
+     values (md5('vacant-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
   '42501', null, 'a worker cannot forge an applicant'
 );
+select set_config('app.user_id', md5('worker')::uuid::text, true);
 
 select throws_ok(
   $$ insert into applications (job_id, worker_id, offering_id, status)
@@ -58,12 +60,25 @@ select throws_ok(
 select throws_ok(
   $$ insert into applications (job_id, worker_id, offering_id, status)
      values (md5('closed-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid, 'pending') $$,
-  '42501', null, 'a worker cannot apply to a job held for review'
+  '42501', 'job is not open', 'the insert guard refuses applications to a job held for review'
 );
 select throws_ok(
   $$ insert into applications (job_id, worker_id, offering_id, status)
      values (md5('vacant-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid, 'hired') $$,
   '42501', null, 'a worker cannot insert a hired application'
+);
+select throws_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('suspended-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
+  '42501', null, 'a worker cannot apply to an open job posted by a suspended client'
+);
+reset role;
+update users set suspended_at = null where id = md5('suspended')::uuid;
+set local role jeeker_app;
+select lives_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('suspended-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
+  'a worker can apply to the open job once the client is restored'
 );
 -- UPDATE
 select isnt_empty(
@@ -109,6 +124,28 @@ select isnt_empty(
   $$ update applications set status = 'rejected' where job_id = md5('fresh-job')::uuid returning id $$,
   'a client can reject a pending applicant'
 );
+
+select set_config('app.user_id', md5('suspended')::uuid::text, true);
+update jobs set status = 'cancelled' where id = md5('suspended-job')::uuid;
+select throws_ok(
+  $$ update applications set status = 'rejected' where job_id = md5('suspended-job')::uuid $$,
+  '42501', null, 'a client cannot reject a closed application'
+);
+select throws_ok(
+  $$ update applications set status = 'pending' where job_id = md5('suspended-job')::uuid $$,
+  '42501', null, 'a client cannot restore a closed application to pending'
+);
+select set_config('app.user_id', md5('worker')::uuid::text, true);
+select throws_ok(
+  $$ update applications set status = 'withdrawn' where job_id = md5('suspended-job')::uuid $$,
+  '42501', null, 'a worker cannot withdraw a closed application'
+);
+select throws_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('suspended-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
+  '42501', 'job is not open', 'the insert guard refuses applications after a job is cancelled'
+);
+
 set local role jeeker_system;
 select isnt_empty(
   $$ update applications set status = 'hired' where id = md5('funded-job-application')::uuid returning id $$,

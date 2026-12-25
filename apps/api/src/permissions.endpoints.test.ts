@@ -565,6 +565,9 @@ const staff: EndpointCase[] = [
   { endpoint: 'GET /v1/admin/jobs/in-review', actor: 'moderator', denied: 'support', scoped: async (request, f) => {
     await assertJson(await request('GET', '/v1/admin/jobs/in-review', 'moderator'), { jobs: [{ id: f.heldId }] });
   } },
+  { endpoint: 'GET /v1/admin/jobs/{id}', actor: 'moderator', denied: 'support',
+    path: (f) => `/v1/admin/jobs/${f.heldId}`,
+    foreign: { actor: 'moderator', status: 403, path: (f) => `/v1/admin/jobs/${f.staffJobId}` } },
   { endpoint: 'POST /v1/admin/jobs/{id}/decision', actor: 'moderator', denied: 'support',
     path: (f) => `/v1/admin/jobs/${f.heldId}/decision`, payload: { decision: 'release' },
     foreign: { actor: 'moderator', status: 403, path: (f) => `/v1/admin/jobs/${f.staffJobId}/decision` } },

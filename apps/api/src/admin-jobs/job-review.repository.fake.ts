@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { JobDecisionRequest } from '@jeeker/shared';
+import type { JobDecisionRequest, JobReviewDetail, JobReviewItem } from '@jeeker/shared';
 
 import type { UserRepository } from '../accounts/user.repository';
 import type { InMemoryJobRepository } from '../jobs/job.repository.fake';
@@ -18,16 +18,30 @@ export class InMemoryAdminJobRepository implements AdminJobRepository {
   ) {}
 
   async listInReview(actorId: string) {
-    const categories = await this.jobs.listCategories();
     const held = this.jobs.jobs
       .filter((job) => job.status === 'in_review' && job.client_id !== actorId)
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
-    return Promise.all(held.map(async (job) => ({
+    return Promise.all(held.map((job) => this.reviewItem(job)));
+  }
+
+  async find(_actorId: string, id: string): Promise<JobReviewDetail | null> {
+    const job = this.jobs.jobs.find((candidate) => candidate.id === id);
+    if (!job) return null;
+    return { ...await this.reviewItem(job), status: job.status, hasLiveBooking: this.hasLiveBooking(id) };
+  }
+
+  private async reviewItem(job: InMemoryJobRepository['jobs'][number]): Promise<JobReviewItem> {
+    const categories = await this.jobs.listCategories();
+    return {
       id: job.id, title: job.title, description: job.description,
       categoryName: categories.find(({ id }) => id === job.category_id)?.name ?? '',
       startsAt: job.starts_at, priceCents: job.price_cents, currency: job.currency, area: job.area,
       clientFirstName: (await this.users.findById(job.client_id))?.firstName ?? null, createdAt: job.created_at,
-    })));
+    };
+  }
+
+  private hasLiveBooking(id: string) {
+    return this.jobs.bookings.some((booking) => booking.job_id === id && booking.status !== 'cancelled' && booking.status !== 'refunded');
   }
 
   async ownerOf(_actorId: string, id: string) {
@@ -41,12 +55,15 @@ export class InMemoryAdminJobRepository implements AdminJobRepository {
     const release = input.decision === 'release';
     const outcome = release ? 'open' : 'cancelled';
     const action = `job.${input.decision}`;
-    if (job.status !== 'in_review') {
+    const expected = (!release && input.expectedStatus) || 'in_review';
+    if (job.status !== expected) {
       return job.status === outcome && this.audit.some((entry) => entry.targetId === id && entry.actorId === actorId && entry.action === action)
-        ? outcome : 'already_decided';
+        ? outcome : expected === 'open' ? 'job_not_open' : 'already_decided';
     }
     if (release && Date.parse(job.starts_at) <= Date.now()) return 'job_expired';
-    job.status = outcome;
+    if (expected === 'open' && this.hasLiveBooking(id)) return 'job_not_open';
+    if (release) job.status = outcome;
+    else this.jobs.cancel(job);
     this.audit.push({
       id: randomUUID(), createdAt: new Date().toISOString(),
       actorId, action, targetType: 'job', targetId: id, details: release ? {} : { reason: input.reason },
