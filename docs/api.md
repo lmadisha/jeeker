@@ -73,8 +73,8 @@ These endpoints cover job discovery, posting and applications.
 | `GET /v1/jobs/open`                    | Worker             | Lists and filters open jobs by urgency and distance. See [browsing open jobs](#browsing-open-jobs)                                                                                    | FR-06        |
 | `GET /v1/jobs/open/{id}`               | Worker             | Returns [public job details](#viewing-an-open-job)                                                                                                                                    | FR-06        |
 | `GET /v1/jobs/{id}`                    | Client             | Gets the client's job, including its applicant count                                                                                                                                  | FR-05        |
-| `PATCH /v1/jobs/{id}`                  | Client             | Edits an open job or a job in review with zero bookings                                                                                                                               | FR-05        |
-| `POST /v1/jobs/{id}/cancel`            | Client             | Cancels an open job with zero bookings                                                                                                                                                | FR-05, FR-17 |
+| `PATCH /v1/jobs/{id}`                  | Client             | Edits an open job or a job in review without a live booking                                                                                                                           | FR-05        |
+| `POST /v1/jobs/{id}/cancel`            | Client             | Cancels an open job without a live booking                                                                                                                                            | FR-05, FR-17 |
 | `POST /v1/jobs/{id}/applications`      | Worker             | [Applies](#applying-for-a-job) with the worker's offering for that category and an optional note                                                                                      | FR-08        |
 | `POST /v1/jobs/{id}/draft-note`        | Worker             | [Drafts a note](#drafting-an-application-note) for the worker to edit. Reads only                                                                                                      | FR-25        |
 | `GET /v1/applications/mine` | Worker | [Lists](#my-applications) the worker’s own application history | FR-08 |
@@ -234,10 +234,10 @@ returns `409 already_applied`.
 ### Managing your jobs
 
 - `GET /v1/jobs` returns `{ jobs: [...] }`, ordered by creation time descending, without pagination. Rows include `id`, `title`, `starts_at`, `price_cents`, `currency`, `status` and nullable `area`.
-- `GET /v1/jobs/{id}` returns the job including nullable `area`, `category_name`, `has_booking` and an integer `applicant_count` that counts all applications except withdrawn ones.
+- `GET /v1/jobs/{id}` returns the job including nullable `area`, `category_name`, `has_booking` (true while the job has a live booking) and an integer `applicant_count` that counts all applications except withdrawn ones.
 - All three routes with a job ID return `404 not_found` for malformed IDs, missing jobs and jobs owned by another user. For an owned job, the same `jobs.post` check as posting applies. Failure returns `403 permission_denied`.
 - `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
-- Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Both require zero booking rows of any status and return `409 job_not_open` if these checks fail. Existing applications keep their status.
+- Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Neither is possible while the job has a live booking, which is one that is not `cancelled` or `refunded` (#352). If these checks fail, the answer is `409 job_not_open`. Existing applications keep their status.
 - Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
 
 ### Offerings
@@ -552,7 +552,7 @@ remain visible to the client and are omitted from worker booking reads and lists
 | `application_id` | Booking application ID, used to open its chat thread |
 | `original_starts_at` | Original start in ISO 8601, used for cancellation eligibility. |
 | `review` | `{ mine, theirs, window_ends_at }`. Either review can be null. `theirs` contains only a published review. `window_ends_at` is an ISO timestamp or null. |
-| `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. |
+| `job` | `{ title, starts_at, area, address }`. `area` uses the same nullable value as `GET /v1/jobs`. `starts_at` is the start that this booking was made for. It stays when the client moves the job after the booking has ended (#352). |
 | `other_party` | `{ id, first_name }`, with a nullable first name. |
 | `contact` | The other party's `{ first_name, phone }`, with a nullable first name, or null. |
 
@@ -1456,7 +1456,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `already_applied`              | 409      | The worker has already applied to this job                                                                                         |
 | `applications_closed`          | 409      | Applications are paused. FR-09 will also use this when the applicant cap is reached                                                |
 | `offering_missing`             | 409      | The worker has no active offering in the job category                                                                              |
-| `job_not_open`                 | 409      | The job status or an existing booking prevents the operation                                                                       |
+| `job_not_open`                 | 409      | The job status or a live booking prevents the operation                                                                            |
 | `invalid_state`                | 409      | The job, application or booking state prevents this action                                                                         |
 | `payment_window_closed`        | 409      | The unpaid booking reached its payment deadline |
 | `idempotency_conflict`         | 409      | The same retry key was sent with a different request                                                                               |

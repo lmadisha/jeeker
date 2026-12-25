@@ -55,8 +55,9 @@ function toReview({ created_at, ...review }: ReviewRow): BookingReview {
   return { ...review, created_at: created_at.toISOString() };
 }
 
+// The guard keeps the starts equal while the booking is live. After it ends, the job may move.
 const listColumns = `b.id, b.client_id, b.worker_id, b.status, b.price_cents, b.fee_cents, b.currency,
-  j.title, coalesce(j.starts_at, b.original_starts_at) as starts_at, u.first_name`;
+  j.title, b.original_starts_at as starts_at, u.first_name`;
 
 // A worker can still see their booking when RLS hides a closed job or the other user's name.
 const bookingSource = `from public.bookings b

@@ -1555,8 +1555,10 @@ CREATE FUNCTION public.guard_job_price() RETURNS trigger
     SET search_path TO 'pg_catalog'
     AS $$
 begin
-  if exists (select 1 from public.bookings b where b.job_id = old.id) then
-    raise exception 'job price, currency and start time are fixed once booked' using errcode = '42501';
+  if exists (
+    select 1 from public.bookings b where b.job_id = old.id and b.status not in ('cancelled', 'refunded')
+  ) then
+    raise exception 'job price, currency and start time are fixed while the job has a live booking' using errcode = '42501';
   end if;
   return new;
 end
@@ -5675,4 +5677,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261217174221'),
     ('20261218054241'),
     ('20261218114103'),
-    ('20261219175032');
+    ('20261219175032'),
+    ('20261225120720');

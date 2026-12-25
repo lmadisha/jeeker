@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { FakePaymentProvider } from '@jeeker/payments/testing';
-import { PROFILE_PHOTO_MAX_BYTES, PROOF_PHOTO_MAX_COUNT, type HireApplicationResponse } from '@jeeker/shared';
+import { PROFILE_PHOTO_MAX_BYTES, PROOF_PHOTO_MAX_COUNT, type Booking, type BookingListItem, type HireApplicationResponse } from '@jeeker/shared';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
@@ -186,7 +186,7 @@ describe.skipIf(!url || !appUrl)(
       });
       return {
         status: response.status,
-        body: (await response.json()) as Body & { bookings: { id: string }[] },
+        body: (await response.json()) as { booking: Booking; bookings: BookingListItem[]; error: Body['error'] },
       };
     }
 
@@ -295,6 +295,9 @@ describe.skipIf(!url || !appUrl)(
     });
 
     test('the API rehires the same pending application after its unpaid booking expires', async () => {
+      const { rows: [job] } = await owner.query<{ starts_at: string }>(
+        'select starts_at::text from jobs where id = $1', [readJobId],
+      );
       const hired = await hire(readApplicationId);
       expect(hired.status).toBe(201);
       const { id } = hired.body.booking;
@@ -304,14 +307,29 @@ describe.skipIf(!url || !appUrl)(
           "update bookings set status = 'cancelled', expires_at = now() - interval '1 minute' where id = $1",
           [id],
         );
+        const { rows: [moved] } = await owner.query<{ starts_at: Date }>(
+          "update jobs set starts_at = starts_at + interval '1 hour' where id = $1 returning starts_at", [readJobId],
+        );
+        const start = moved!.starts_at.toISOString();
+        const old = await read(`/${id}`, 'owner');
+        expect(old.status).toBe(200);
+        const { original_starts_at } = old.body.booking;
+        expect(original_starts_at).toBe(new Date(job!.starts_at).toISOString());
+        expect(start).toBe(new Date(Date.parse(original_starts_at!) + 3_600_000).toISOString());
+        expect(old.body.booking).toMatchObject({ status: 'cancelled', job: { starts_at: original_starts_at } });
+        expect((await read('', 'owner')).body.bookings.find((booking) => booking.id === id))
+          .toMatchObject({ job: { starts_at: original_starts_at } });
+
         const rehired = await hire(readApplicationId);
         expect(rehired.status).toBe(201);
         expect(rehired.body.booking).toMatchObject({ status: 'awaiting_payment', job_id: readJobId });
         expect(rehired.body.booking.id).not.toBe(id);
-        expect((await read(`/${id}`, 'owner')).body.booking.status).toBe('cancelled');
+        expect((await read(`/${rehired.body.booking.id}`, 'owner')).body.booking)
+          .toMatchObject({ original_starts_at: start, job: { starts_at: start } });
         expect((await hire(readApplicationId)).status).toBe(409);
       } finally {
         await owner.query('delete from bookings where application_id = $1', [readApplicationId]);
+        await owner.query('update jobs set starts_at = $2 where id = $1', [readJobId, job!.starts_at]);
       }
     });
 

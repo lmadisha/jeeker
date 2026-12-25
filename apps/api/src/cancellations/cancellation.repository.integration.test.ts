@@ -4,17 +4,20 @@ import { FakePaymentProvider } from '@jeeker/payments/testing';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { createSystemDb } from '../db';
+import { createDb, createSystemDb } from '../db';
+import { PostgresJobRepository } from '../jobs/job.repository.postgres';
 import { PostgresLedgerRepository } from '../ledger/ledger.repository.postgres';
 import { PayoutDispatcher } from '../payouts/dispatcher';
 import { PostgresCancellationRepository } from './cancellation.repository.postgres';
 import { RefundDispatcher } from './refund-dispatcher';
 
 const url = process.env.TEST_DATABASE_URL;
+const appUrl = process.env.TEST_APP_DATABASE_URL;
 const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
-describe.skipIf(!url || !systemUrl)('cancelling a funded booking (jeeker_system)', () => {
+describe.skipIf(!url || !appUrl || !systemUrl)('cancelling a funded booking (jeeker_system)', () => {
   const owner = new Client({ connectionString: url });
+  const db = createDb(appUrl!);
   const systemDb = createSystemDb(systemUrl!);
   const provider = new FakePaymentProvider(randomUUID());
   const repository = new PostgresCancellationRepository(systemDb, new PostgresLedgerRepository(systemDb));
@@ -31,7 +34,7 @@ describe.skipIf(!url || !systemUrl)('cancelling a funded booking (jeeker_system)
 
   afterAll(async () => {
     // Keep fixtures with append-only ledger rows in the test database.
-    await Promise.all([owner.end(), systemDb.end()]);
+    await Promise.all([owner.end(), db.end(), systemDb.end()]);
   });
 
   /** A funded booking whose job starts in `hours` hours, with its checkout hold at the provider. */
@@ -142,6 +145,11 @@ describe.skipIf(!url || !systemUrl)('cancelling a funded booking (jeeker_system)
     const fixture = await seed(72);
     await repository.cancel({ bookingId: fixture.bookingId, userId: fixture.workerId, refundCents: total, now: Date.now() });
     expect(await state(fixture)).toMatchObject({ booking: 'refunded', job: 'open', application: 'withdrawn', cancellations: 0 });
+    const jobs = new PostgresJobRepository(db);
+    expect(await jobs.detail(clientId, fixture.jobId)).toMatchObject({ has_booking: false });
+    const input = { price_cents: 12000, starts_at: new Date(Date.now() + 73 * 3_600_000).toISOString() };
+    expect(await jobs.updateOwn(clientId, fixture.jobId, input)).toMatchObject(input);
+    expect(await jobs.cancelOwn(clientId, fixture.jobId)).toMatchObject({ status: 'cancelled' });
   });
 
   test('a stale refund or a started job changes nothing', async () => {
