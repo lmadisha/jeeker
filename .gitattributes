@@ -1,0 +1,6 @@
+# When two branches each add an entry to these logs, Git keeps both instead of reporting a conflict.
+# GitHub ignores this setting. If a pull request shows a conflict here, merge develop into the branch locally.
+# Git gives no warning when both branches changed the same or neighbouring entries: it keeps both versions.
+# So read the diff of these files after a merge.
+/RELEASES.md merge=union
+/docs/decisions.md merge=union

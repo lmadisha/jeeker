@@ -1,8 +1,8 @@
 # Jeeker repo map
 
-This is the short guide to where things live and where new things go. For the
-full tree with file names, see `docs/file-structure.md`. For the database
-folder, see `docs/database-structure.md`.
+This is the short guide to where things live and where new things go. Update it
+when an app, a package, another top-level folder or an import rule changes, not
+for each new file. For the database folder, see `docs/database-structure.md`.
 
 The repo is one monorepo using pnpm workspaces. Web and mobile launch together,
 so anything both need lives in a shared package. Lines marked ASSUMED were
@@ -145,6 +145,18 @@ in-memory repositories. `packages/shared/src/chat.ts` defines the contracts.
 | An admin page                                    | `apps/admin/src/pages/`                                                                                                                                                                          | `docs/screens.md` if new                                                                                                                    |
 | A decision that settles an open question         | `docs/decisions.md`                                                                                                                                                                              | The doc it affects                                                                                                                          |
 | A document that another one replaces | `docs/archive/`, moved with `git mv`. Its first line names the replacement | `docs/README.md` |
+
+## Names
+
+| Thing | Style | Example |
+| --- | --- | --- |
+| Folders, and routes in `app/` | Lowercase with hyphens | `api-client`, `verify-id.tsx` |
+| React components | PascalCase | `BrowseJobs.tsx` |
+| Hooks | camelCase, starting with `use` | `useChatVisible.ts` |
+| Other TypeScript files | Lowercase with hyphens. A dot separates the role | `offline-queue.ts`, `account.service.ts` |
+| Tests | Name of the file or feature, plus `.test` | `Bookings.test.tsx` |
+| Database tables | snake_case, plural | `ledger_entries` |
+| Environment variables | UPPER_SNAKE_CASE | `EMAIL_PROVIDER` |
 
 ## What never goes in the repo
 

@@ -440,7 +440,7 @@ the compact “You’re offline.” status banner above the screen and announce 
 assistive technology. Use the existing offline state and retry when there is no
 saved content. Disable actions that require a live connection and show “Reconnect to use this action.”
 beside each control. Keep navigation and read retries available. The
-[offline content decision](business-decisions.md#2026-12-14--offline-content-149)
+[offline content decision](archive/business-decisions.md#2026-12-14--offline-content-149)
 describes which device snapshots are eligible.
 
 ### Queued actions (#148)

@@ -1,3 +1,5 @@
+> **Archived 2026-12-25. Replaced by [docs/decisions.md](../decisions.md).** Nothing is added here any more.
+
 # Business decisions
 
 Decisions that change cost, scope, risk, process, or who the app answers to,
@@ -275,7 +277,7 @@ Sign-in now commits resend and verification reservations before contacting
 SMS or email providers. A slow provider leaves connections available for other
 requests. A failed send still uses the resend interval to limit repeated
 delivery attempts. Shared response replays use bounded memory, so an older
-retry can reach the endpoint again. See the [API retry contract](api.md#conventions).
+retry can reach the endpoint again. See the [API retry contract](../api.md#conventions).
 
 ## 2026-12-18 — Email sign-in (#307)
 
@@ -306,7 +308,7 @@ delivery succeeds or gives up.
 
 Delivery uses #309's existing SMTP transport. The API worker incurs one
 database check and an SMTP attempt per claimed message. See the
-[database delivery rules](database.md#event-email-outbox) for retry and retention. The Vercel deployment uses the existing scheduler configuration for a best-effort sweep about every five minutes.
+[database delivery rules](../database.md#event-email-outbox) for retry and retention. The Vercel deployment uses the existing scheduler configuration for a best-effort sweep about every five minutes.
 
 ## 2026-12-18 — Sending email (#309)
 
@@ -354,7 +356,7 @@ Previously, account access followed the verified phone number. The owner chose
 to revoke old sessions at erasure and permit a clean registration after a fresh
 PIN. The signed-in account can request erasure from Settings once bookings and
 settlement are clear. The ledger and immutable audit records stay, with
-[exceptions for retained content](database.md#account-erasure). The existing
+[exceptions for retained content](../database.md#account-erasure). The existing
 API and database handle cleanup retries. The owner still needs to verify the
 deployed auth provider and private-bucket retention settings before enabling
 deletion in a hosted environment.
@@ -372,7 +374,7 @@ Settings offers the existing cancellation summary.
 
 ## 2026-12-16 — Android release builds (#136)
 
-EAS now provides dedicated preview and store builds and holds the upload keystore, saving maintainers from distributing it locally. Internal testing lets testers install the store bundle before public review. The mobile maintainer and Play Console release owner will run the first build and submission. [Android release build runbook](environments.md#android-release-build)
+EAS now provides dedicated preview and store builds and holds the upload keystore, saving maintainers from distributing it locally. Internal testing lets testers install the store bundle before public review. The mobile maintainer and Play Console release owner will run the first build and submission. [Android release build runbook](../environments.md#android-release-build)
 ## 2026-12-14 — Offline actions (#148)
 
 With [offline content](#2026-12-14--offline-content-149) in place, a signed-in
@@ -416,7 +418,7 @@ records the three writes that can wait on the device.
 
 ## 2026-12-14 — Job list delivery (#151)
 
-The apps now request only the fields they show in the worker job lists. Selecting a job loads its description. The web app no longer prefetches each job detail, and native lists render a limited window of rows to reduce work on low-memory phones. The API checks that offering clips fit the existing 30-second limit. The changes add no service costs or dependencies. The mobile maintainer owns the remaining [Android performance check](job-list-performance.md#android-floor-device-check-150).
+The apps now request only the fields they show in the worker job lists. Selecting a job loads its description. The web app no longer prefetches each job detail, and native lists render a limited window of rows to reduce work on low-memory phones. The API checks that offering clips fit the existing 30-second limit. The changes add no service costs or dependencies. The mobile maintainer owns the remaining [Android performance check](../job-list-performance.md#android-floor-device-check-150).
 
 ## 2026-12-13 — System appearance (#154)
 
@@ -431,7 +433,7 @@ Completed bookings previously retained the exact job address for workers. Worker
 can now read it only while their funded booking is active, including a dispute.
 Clients retain access to their own job details. This limits how long the app
 shares the address and adds no infrastructure. Free-text location exposure
-remains open in the [security review](security-review.md).
+remains open in the [security review](../security-review.md).
 
 ## 2026-12-13 — Offline feedback (#153)
 
@@ -444,7 +446,7 @@ cap that usage on each API instance. Workers who reach their draft limit can
 still write their own note, and job and applicant lists keep their rules-based
 explanations. The counters use process memory and add no service cost. If the
 API scales beyond one instance, the API maintainer should move the counters
-to a shared store. See the [API allowances](api.md#drafting-an-application-note).
+to a shared store. See the [API allowances](../api.md#drafting-an-application-note).
 
 ## 2026-12-12 — Staff dispute resolution (#106)
 
@@ -575,7 +577,7 @@ Jeeker chose the free Expo Push Service for Android and iOS. The API calls it
 over HTTPS through an adapter, and native builds need push credentials for each
 platform. This release uses push on mobile. Web users will see their in-app
 notification list in #115. The product owner will verify delivery on a signed-in
-Android phone using the [mobile setup guide](../apps/mobile/README.md#verify-push-on-android-fr-22).
+Android phone using the [mobile setup guide](../../apps/mobile/README.md#verify-push-on-android-fr-22).
 
 ## 2026-12-11 — Job conversations (#112)
 
@@ -593,7 +595,7 @@ Size and duration limits also apply when Android or web uses the selected clip
 as is. Removing an item leaves its object in the private bucket, which keeps
 storage usage until objects can be cleaned up. The product owner will decide
 whether to add a dependency for inline mobile playback. Mobile uses the system
-player in the meantime. See [clip and photo limits](decisions.md).
+player in the meantime. See [clip and photo limits](../decisions.md).
 
 ## 2026-12-11 — Return from mobile checkout through the app link (#220)
 
@@ -628,7 +630,7 @@ keeps the frequent checks limited to unpaid bookings.
 
 Live payments remain off. A payment received after cancellation raises the
 `NOT_PAYABLE` alarm and an admin refunds it manually. The product owner
-tracks provider checkout expiry and automatic refunds in [#225](decisions.md#open).
+tracks provider checkout expiry and automatic refunds in [#225](../decisions.md#open).
 
 ## 2026-12-10 — Schedule booking deadlines in PostgreSQL (#99)
 
@@ -652,7 +654,7 @@ dispute action stays hidden until #105 can freeze a payout.
 As of 2026-12-10, the dispatcher retries provider errors with the same payout
 key and stops after eight attempts. This covers transient outages and limits
 repeated calls. The product owner still needs to decide how admins can requeue
-a failed payout. See [open decisions](decisions.md#open).
+a failed payout. See [open decisions](../decisions.md#open).
 
 ## 2026-12-10 — Private booking proof photos (#98)
 
@@ -823,7 +825,7 @@ Pending applications retain their status when a job is edited or cancelled. Lega
 
 ## 2026-12-08 — Reusable form controls for posting jobs
 
-C-02 previously used device-specific date and time inputs and text fields for amounts and counts. Web and mobile now share the calendar and half-hour slot rules and each app draws its own controls. Later screens can reuse those controls. The job payload and payment calculation stay the same. The product limit for workers per job is still open. See [decisions.md](decisions.md) for the stepper’s technical ceiling.
+C-02 previously used device-specific date and time inputs and text fields for amounts and counts. Web and mobile now share the calendar and half-hour slot rules and each app draws its own controls. Later screens can reuse those controls. The job payload and payment calculation stay the same. The product limit for workers per job is still open. See [decisions.md](../decisions.md) for the stepper’s technical ceiling.
 
 ---
 
@@ -890,7 +892,7 @@ GitHub Actions job that builds a disposable database, checks the schema dump,
 reverses and reapplies the latest migration, and runs the access-policy tests.
 This adds a database job to each pull request and catches broken database changes
 before they reach a shared environment. The repository owner needs to mark
-**Database checks** as required. See the [CI setup](../.github/workflows/README.md).
+**Database checks** as required. See the [CI setup](../../.github/workflows/README.md).
 
 ---
 
@@ -912,7 +914,7 @@ check through the API so the team can verify signed messages over HTTP using
 the existing fake, without a provider account or credentials for a real service.
 The API team still needs to wire a real provider and add transactional event
 processing. Until a provider is configured, the endpoint returns HTTP 503.
-See the [payment webhook contract](api.md#payment-webhook).
+See the [payment webhook contract](../api.md#payment-webhook).
 ---
 
 ## 2026-12-08 — Branded startup on mobile and web
@@ -923,7 +925,7 @@ the initial HTML. Each app removes it when the starter is ready and uses
 a still mark when the system requests reduced motion. Mobile adds Expo
 SplashScreen and React Native SVG. The development team will check the
 native handoff and animation on an entry-level Android release build.
-See the [brand files](brand/README.md#startup-mark).
+See the [brand files](../brand/README.md#startup-mark).
 
 ---
 
@@ -933,7 +935,7 @@ The workspace checks previously ran locally. Issue #44 runs them on GitHub
 Actions so every pull request has the same lint, type and test checks. One job
 shares the dependency install across all three steps. The repository owner must
 enable the required check before GitHub enforces it. See the
-[CI setup](../.github/workflows/README.md).
+[CI setup](../../.github/workflows/README.md).
 ---
 
 ## 2026-12-08 — API container and liveness probe
