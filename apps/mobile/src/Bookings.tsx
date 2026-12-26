@@ -19,6 +19,7 @@ import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
 import { compressPhoto } from './compressPhoto';
 import { useQueueSnapshot } from './offline-writes';
+import { useMe } from './me';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
@@ -372,8 +373,15 @@ function Choice({ label, selected, tab, onPress }: {
 function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]; availableRoles: BookingRole[] }) {
   const router = useRouter();
   const { colours } = useTheme();
+  const { side } = useMe();
   const [role, setRole] = useState<BookingRole>();
-  const selectedRole = role && availableRoles.includes(role) ? role : availableRoles[0];
+  // The person's own choice holds until the side changes.
+  const [shownSide, setShownSide] = useState(side);
+  if (shownSide !== side) {
+    setShownSide(side);
+    setRole(undefined);
+  }
+  const selectedRole = [role, side].find((choice) => choice && availableRoles.includes(choice)) ?? availableRoles[0];
   const [group, setGroup] = useState<BookingGroup>('upcoming');
   const visible = bookings.filter((item) => item.role === selectedRole && bookingGroup(item.status, item.role) === group);
 
@@ -456,6 +464,10 @@ function BookingRead({ token, id, queue, reviewing = false }: {
   }, [sent]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
+  // An opened booking brings up the side the person has in it.
+  const { setSide } = useMe();
+  const openedRole = displayed?.role;
+  useEffect(() => { if (openedRole) setSide(openedRole); }, [openedRole, setSide]);
   const reviewDeadline = displayed?.status === 'completed' ? displayed.review?.window_ends_at : null;
   const [, updateReviewTime] = useState(0);
   useEffect(() => {
@@ -488,7 +500,7 @@ function BookingRead({ token, id, queue, reviewing = false }: {
   const retry = error && !['unauthenticated', 'permission_denied', 'id_not_verified', 'not_found'].includes(error);
 
   return (
-    <Screen>
+    <Screen tab={id === undefined}>
       <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
         {id !== undefined && (
           <View style={{ alignSelf: 'flex-start' }}>

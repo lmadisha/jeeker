@@ -1,16 +1,19 @@
 import { ApiError, getRecommendedJobs } from '@jeeker/api-client';
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import type { RecommendedJobCard } from '@jeeker/shared';
+import { canVerifyId, type RecommendedJobCard } from '@jeeker/shared';
 import { Link, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import MainTitle from './MainTitle';
+import { useMe } from './me';
+import { NotificationBell } from './Notifications';
 import { OpenJobListSeparator, OpenJobRow } from './OpenJobRow';
 import { useSession } from './session';
-import { ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { ErrorText, Screen, useTheme } from './signin/ui';
 
 type State =
   | { kind: 'loading' }
@@ -51,9 +54,10 @@ function Recommendations({ token }: { token: string | null | undefined }) {
     return () => { active = false; };
   }, [token, attempt]));
 
+  const { me } = useMe();
   const jobs = state.kind === 'ready' ? state.jobs : undefined;
   return (
-    <Screen>
+    <Screen tab>
       <FlatList
         data={jobs}
         keyExtractor={(job) => job.id}
@@ -63,7 +67,8 @@ function Recommendations({ token }: { token: string | null | undefined }) {
         ItemSeparatorComponent={OpenJobListSeparator}
         contentContainerStyle={{ paddingBottom: space[6] }}
         ListHeaderComponent={<View style={{ gap: space[4], paddingBottom: space[4] }}>
-          <Title>{t.title}</Title>
+          <MainTitle action={<NotificationBell />}>{t.title}</MainTitle>
+          {canVerifyId(me) && <ActionLink href="/verify-id" label={en.verifyId.title} />}
           {token === null ? <ErrorText>{errorText('unauthenticated')}</ErrorText> : (
             <>
               {state.kind === 'loading' && (
@@ -81,9 +86,6 @@ function Recommendations({ token }: { token: string | null | undefined }) {
               )}
             </>
           )}
-        </View>}
-        ListFooterComponent={<View style={{ paddingTop: jobs?.length ? space[4] : 0 }}>
-          <ActionLink href="/" label={en.myJobs.home} />
         </View>}
       />
     </Screen>

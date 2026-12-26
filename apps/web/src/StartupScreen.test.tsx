@@ -1,9 +1,11 @@
 import { dark, light } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import RootLayout from '../app/layout';
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({}) }));
 
 test('serves a themed loading mark before hydration', () => {
   const html = renderToStaticMarkup(

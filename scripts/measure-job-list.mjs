@@ -4,7 +4,12 @@ import { pathToFileURL } from 'node:url';
 
 const web = 'http://localhost:3101';
 const api = 'http://localhost:4101';
-const routes = [['For you', '/v1/recommendations/jobs'], ['Browse jobs', '/v1/jobs/open']];
+// Screens with a `menu` address are opened from /profile by that menu link. `/` lands a worker on For you.
+const routes = [
+  { label: 'For you', endpoint: '/v1/recommendations/jobs', menu: '/for-you' },
+  { label: 'Browse jobs', endpoint: '/v1/jobs/open', menu: '/browse' },
+  { label: '/ to For you', endpoint: '/v1/recommendations/jobs' },
+];
 const throttle = { latency: 300, downloadThroughput: 750_000 / 8, uploadThroughput: 250_000 / 8 };
 const screenshotDir = process.argv[2];
 const playwrightModule = process.env.PLAYWRIGHT_MODULE;
@@ -14,7 +19,7 @@ if (screenshotDir) await mkdir(screenshotDir, { recursive: true });
 
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  for (const [routeIndex, [label, endpoint]] of routes.entries()) {
+  for (const [routeIndex, { label, endpoint, menu }] of routes.entries()) {
     const results = [];
     for (let run = 1; run <= 3; run++) {
       const scheme = run === 2 ? 'dark' : 'light';
@@ -30,18 +35,16 @@ try {
         const session = await context.newCDPSession(page);
         await session.send('Network.enable');
         await session.send('Network.setCacheDisabled', { cacheDisabled: true });
-        // Make the authenticated home screen ready before the timed interaction.
-        await page.goto(web);
-        const button = page.getByRole('button', { name: label, exact: true });
-        await button.waitFor();
+        // Slow before the first page load: the menu loads pages ahead, and they have to share this connection.
         await session.send('Network.emulateNetworkConditions', { offline: false, connectionType: 'cellular3g', ...throttle });
-
-        await page.evaluate((buttonLabel) => {
-          window.jobPaint = new Promise((resolve) => {
-            document.addEventListener('click', function start(event) {
-              if (!(event.target instanceof Element) || event.target.closest('button')?.textContent?.trim() !== buttonLabel) return;
-              document.removeEventListener('click', start, true);
-              const started = performance.now();
+        const requests = [];
+        session.on('Network.requestWillBeSent', ({ request, type, wallTime }) => {
+          requests.push({ path: new URL(request.url).pathname, at: wallTime * 1000, type });
+        });
+        // Times are milliseconds since the epoch, so that they compare with the request times.
+        await page.addInitScript((href) => {
+          const watch = () => {
+            window.jobPaint = new Promise((resolve) => {
               const observer = new MutationObserver(() => {
                 const heading = [...document.querySelectorAll('a[href^="/browse/"] h2')]
                   .find((element) => element.textContent.startsWith('Benchmark event shift'));
@@ -49,35 +52,42 @@ try {
                 const bounds = heading.getBoundingClientRect();
                 if (!bounds.width || !bounds.height || bounds.top >= innerHeight || bounds.bottom <= 0) return;
                 observer.disconnect();
-                requestAnimationFrame(() => requestAnimationFrame(() => {
-                  const painted = performance.now();
-                  resolve({ milliseconds: Math.round(painted - started), paintedAt: performance.timeOrigin + painted });
-                }));
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.timeOrigin + performance.now())));
               });
-              observer.observe(document.body, { childList: true, subtree: true });
-            }, true);
-          });
-        }, label);
-        const requests = [];
-        session.on('Network.requestWillBeSent', ({ request, type, wallTime }) => {
-          requests.push({ path: new URL(request.url).pathname, at: wallTime * 1000, type });
-        });
+              observer.observe(document, { childList: true, subtree: true });
+            });
+          };
+          if (!href) return watch();
+          document.addEventListener('click', function start(event) {
+            if (!(event.target instanceof Element) || event.target.closest('a')?.getAttribute('href') !== href) return;
+            document.removeEventListener('click', start, true);
+            window.clickedAt = performance.timeOrigin + performance.now();
+            watch();
+          }, true);
+        }, menu);
         const data = page.waitForResponse((response) => new URL(response.url()).origin === api
           && new URL(response.url()).pathname === endpoint && response.request().method() === 'GET');
-        await button.click();
+        if (menu) {
+          await page.goto(`${web}/profile`);
+          await page.locator(`nav a[href="${menu}"]`).click();
+        } else await page.goto(web);
         const response = await data;
         if (!response.ok()) throw new Error(`${endpoint} returned ${response.status()}`);
         const body = await response.body();
-        const { milliseconds, paintedAt } = await page.waitForFunction(() => window.jobPaint)
-          .then((result) => result.jsonValue());
+        const paintedAt = await page.waitForFunction(() => window.jobPaint).then((result) => result.jsonValue());
+        // From the click on the menu link, or from the account request on `/`.
+        const started = menu ? await page.evaluate(() => window.clickedAt)
+          : Math.min(...requests.filter(({ path }) => path === '/v1/me').map(({ at }) => at));
+        const milliseconds = Math.round(paintedAt - started);
         const jobs = JSON.parse(body).jobs;
         const sample = {
           milliseconds,
           responseBytes: body.length,
           jobs: jobs.length,
           cardResponse: jobs.every((job) => !('description' in job)),
+          // `__next` files are pages loaded ahead for the menu, not job details.
           detailRequestsBeforePaint: requests.filter(({ path, at }) =>
-            at <= paintedAt && /^\/(?:v1\/jobs\/open|browse)\//.test(path)).length,
+            at <= paintedAt && /^\/(?:v1\/jobs\/open|browse)\/(?!__next)/.test(path)).length,
           mediaRequestsBeforePaint: requests.filter(({ type, at }) =>
             at <= paintedAt && (type === 'Image' || type === 'Media')).length,
         };

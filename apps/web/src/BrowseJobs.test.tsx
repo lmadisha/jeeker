@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest';
 import { BrowseFilters, BrowseJobsView } from './BrowseJobs';
 
 const noop = () => {};
-const props = { query: '', onQuery: noop, onSearch: noop, onRetry: noop, onMore: noop, onHome: noop };
+const props = { query: '', onQuery: noop, onSearch: noop, onRetry: noop, onMore: noop };
 
 test('shows job rows with category, local start, pay, distance, and urgency', () => {
   const job = {

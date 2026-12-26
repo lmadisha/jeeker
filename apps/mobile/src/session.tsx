@@ -9,6 +9,8 @@ import { apiBaseUrl } from './config';
 import { usePushDevices } from './pushDevices';
 
 const TOKEN_KEY = 'session_token';
+/** Which side's menu shows. Forgotten with the session, because phones are shared. */
+export const SIDE_KEY = 'menu_side';
 const cacheFile = () => new File(Paths.cache, 'jeeker-offline-reads-v1.json');
 const offlineStorage: OfflineStorage = {
   read: () => {
@@ -90,6 +92,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { activeQueue.current = queue; }, [queue]);
 
   const clearQueue = useCallback((scope: string) => {
+    void SecureStore.deleteItemAsync(SIDE_KEY).catch(() => {});
     if (previousSession.current?.scope === scope && activeQueue.current) {
       activeQueue.current.clear();
     } else {

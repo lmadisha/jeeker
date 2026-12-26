@@ -2,6 +2,7 @@ import { en } from '@jeeker/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
+import { useBack } from '../src/components/Back';
 import { LoadingState, NotAllowedState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { EmailForm } from '../src/EmailForm';
@@ -10,6 +11,7 @@ import { Screen, Title } from '../src/signin/ui';
 
 export default function EmailRoute() {
   const router = useRouter();
+  const back = useBack();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const { token } = useSession();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
@@ -20,8 +22,8 @@ export default function EmailRoute() {
       : <NotAllowedState message={en.errors.unauthenticated} href="/phone" label={en.signIn.start} />}
   </Screen>;
 
-  return <EmailForm client={client} onDone={() => {
-    if (from === 'action' && router.canGoBack()) router.back();
-    else router.replace('/');
-  }} />;
+  // Opened by an action, not as a sign-up step: it returns there.
+  const action = from === 'action';
+  return <EmailForm client={client} onBack={action ? back : undefined} backLabel={en.push.back}
+    onDone={action ? back : () => router.replace('/')} />;
 }

@@ -6,18 +6,18 @@ import {
 import { radius, space } from '@jeeker/design-tokens';
 import { en, idDocumentErrorText } from '@jeeker/i18n';
 import type { IdDocument } from '@jeeker/shared';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { LoadingState, RequestState } from './components/ScreenState';
 import { PrivateImageUpload } from './PrivateImageUpload';
+import PageLink from './components/PageLink';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { Body, Button, c, Screen, Title } from './signin/ui';
 
 const t = en.verifyId;
 
-export function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome?: () => void }) {
+export function VerifyIdView({ client }: { client: ClientOptions }) {
   const [document, setDocument] = useState<IdDocument | null>();
   const [alreadyVerified, setAlreadyVerified] = useState(false);
   const [check, setCheck] = useState(0);
@@ -44,6 +44,7 @@ export function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome
   const canUpload = status === 'none' || status === 'rejected';
   return (
     <Screen>
+      <PageLink href="/profile" />
       <Title>{t.title}</Title>
       <div role="status" style={{ background: c('surface'), borderRadius: radius.lg, padding: space[4] }}>
         {status && <Body>{t[status]}</Body>}
@@ -71,21 +72,19 @@ export function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome
           }}
         />
       )}
-      {onHome && <Button quiet label={en.myJobs.home} onClick={onHome} />}
     </Screen>
   );
 }
 
 export default function VerifyId() {
   const { token } = useSession();
-  const router = useRouter();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
-  if (token) return <VerifyIdView key={token} client={client} onHome={() => router.push('/')} />;
+  if (token) return <VerifyIdView key={token} client={client} />;
   return (
     <Screen>
+      <PageLink href="/profile" />
       <Title>{t.title}</Title>
       <Body>{token === undefined ? en.signIn.loadingSession : en.errors.unauthenticated}</Body>
-      <Button quiet label={en.myJobs.home} onClick={() => router.push('/')} />
     </Screen>
   );
 }

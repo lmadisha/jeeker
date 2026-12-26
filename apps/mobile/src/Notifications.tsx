@@ -6,9 +6,14 @@ import { Link, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
+import Icon from './Icon';
+import { iconLinkStyle } from './MainTitle';
+import { useMe } from './me';
+import { openPage } from './openPage';
 import { useSession } from './session';
 import { Body, Button, Screen, Title, useTheme } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
@@ -25,6 +30,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   const { colours } = useTheme();
   const router = useRouter();
   const visible = useChatVisible();
+  const { refreshUnread } = useMe();
   const [first, setFirst] = useState<{ notifications: AppNotification[]; unread: number; next_cursor: string | null }>();
   const [older, setOlder] = useState<{ items: AppNotification[]; cursor: string | null }>();
   const firstPageVersion = useRef(0);
@@ -78,14 +84,15 @@ function NotificationList({ token }: { token: string | null | undefined }) {
       const mark = (row: AppNotification) => row.id === item.id ? { ...row, read_at: readAt } : row;
       setFirst((f) => f && { ...f, unread: Math.max(0, f.unread - 1), notifications: f.notifications.map(mark) });
       setOlder((o) => o && { ...o, items: o.items.map(mark) });
-      void markNotificationsRead(client, { ids: [item.id] }).catch(() => undefined);
+      void markNotificationsRead(client, { ids: [item.id] }).then(refreshUnread).catch(() => undefined);
     }
-    if (isAppPath(item.path)) router.push(item.path as Href);
+    if (isAppPath(item.path)) openPage(router, item.path as Href);
   }
 
   async function markAll() {
     try {
       await markNotificationsRead(client, { all: true });
+      refreshUnread();
       const readAt = new Date().toISOString();
       const mark = (row: AppNotification) => ({ ...row, read_at: row.read_at ?? readAt });
       setFirst((f) => f && { ...f, unread: 0, notifications: f.notifications.map(mark) });
@@ -128,34 +135,25 @@ function NotificationList({ token }: { token: string | null | undefined }) {
           );
         }}
       />}
-      <Link href="/" asChild>
-        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
-          <Text style={{ ...type.button, color: colours.link }}>{en.myJobs.home}</Text>
-        </Pressable>
-      </Link>
+      <Back />
     </Screen>
   );
 }
 
-/** The bell in the signed-in navigation. Polls the unread count while the app is active. */
-export function NotificationBell({ token }: { token: string }) {
+/** The bell beside a title. The account provider keeps the count. */
+export function NotificationBell() {
   const { colours } = useTheme();
-  const visible = useChatVisible();
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (!visible) return;
-    return watchChat(async (active) => {
-      const page = await listNotifications({ baseUrl: apiBaseUrl, getToken: () => token });
-      if (active()) setUnread(page.unread);
-    }, NOTIFICATIONS_POLL_SECONDS);
-  }, [token, visible]);
+  const { unread } = useMe();
   return (
     <Link href="/notifications" asChild>
       <Pressable accessibilityRole="link"
         accessibilityLabel={unread ? t.bellUnread.replace('{count}', String(unread)) : t.bell}
-        style={{ minHeight: size.touchMin, flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <Text style={{ ...type.button, color: colours.link }}>{t.bell}</Text>
-        {unread > 0 && <View style={{ backgroundColor: colours.link, borderRadius: radius.full, paddingHorizontal: space[2] }}>
+        style={iconLinkStyle}>
+        <Icon name="notifications" colour={colours.text} />
+        {unread > 0 && <View style={{
+          position: 'absolute', top: space[1], right: 0, paddingHorizontal: space[1],
+          backgroundColor: colours.link, borderRadius: radius.full,
+        }}>
           <Text style={{ ...type.caption, color: colours.canvas }}>{unread > 99 ? '99+' : unread}</Text>
         </View>}
       </Pressable>

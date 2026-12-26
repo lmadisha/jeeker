@@ -4,13 +4,15 @@ import { createSettingsEditor, type ClientOptions } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, SUPPORTED_LANGUAGES, supportFaq } from '@jeeker/i18n';
 import { CANCELLATION, isPermitted, isRequiredNotice, NOTIFICATION_KINDS } from '@jeeker/shared';
-import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { EmailForm } from './EmailForm';
 import { BasicDetailsForm } from './BasicDetails';
+import PageLink from './components/PageLink';
 import { LoadingState, NotAllowedState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useMe } from './me';
+import SignOutButton from './signin/SignOutButton';
 import { useOffline } from './connectivity';
 import RoleChoice from './RoleChoice';
 import { useSession } from './session';
@@ -30,7 +32,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function SettingsForm({ client, confirmDeletion }: { client: ClientOptions; confirmDeletion: () => void }) {
-  const router = useRouter();
+  const { reload } = useMe();
   const offline = useOffline();
   const editor = useMemo(() => createSettingsEditor(client), [client]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
@@ -55,7 +57,12 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
   const settings = me?.settings;
   const blocked = offline || state.saving || !!state.error;
   const closeForm = () => setView(undefined);
-  const finishForm = () => { closeForm(); void editor.load(); };
+  const finishForm = () => {
+    closeForm();
+    void editor.load();
+    // The menu depends on the roles and the details.
+    reload().catch(() => {});
+  };
 
   if (me && view === 'details') return <BasicDetailsForm client={client} firstName={me.first_name ?? ''} onDone={finishForm} onBack={closeForm} />;
   if (me && view === 'roles') return <RoleChoice client={client} initialTypes={me.types} onDone={finishForm} onBack={closeForm} />;
@@ -76,6 +83,7 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
   const urls = me?.policy_urls;
   const showPolicies = policyKinds.some((kind) => urls?.[kind]) || cancellation.length > 0;
   return <Screen>
+    <PageLink href="/profile" />
     <Title>{t.title}</Title>
     {state.error?.status === 401
       ? <NotAllowedState message={en.errors.unauthenticated} href="/phone" label={en.signIn.start} />
@@ -144,11 +152,11 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
           </details>
         ) : null)}
       </Section>}
-      <div ref={deletionTrigger} style={{ display: 'grid' }}>
-        <Button quiet label={t.deletion.title} disabled={blocked} onClick={() => setView('delete')} />
-      </div>
     </>}
-    <Button quiet label={en.signIn.back} onClick={() => router.replace('/')} />
+    <SignOutButton />
+    {allowed && settings && <div ref={deletionTrigger} style={{ display: 'grid' }}>
+      <Button quiet label={t.deletion.title} disabled={blocked} onClick={() => setView('delete')} />
+    </div>}
   </Screen>;
 }
 

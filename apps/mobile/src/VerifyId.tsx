@@ -4,10 +4,10 @@ import {
 import { radius, space } from '@jeeker/design-tokens';
 import { en, idDocumentErrorText } from '@jeeker/i18n';
 import type { IdDocument } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, RequestState } from './components/ScreenState';
 import { PrivateImageUpload } from './PrivateImageUpload';
 import { apiBaseUrl } from './config';
@@ -16,7 +16,7 @@ import { Body, Button, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.verifyId;
 
-function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome: () => void }) {
+function VerifyIdView({ client }: { client: ClientOptions }) {
   const { colours } = useTheme();
   const [document, setDocument] = useState<IdDocument | null>();
   const [alreadyVerified, setAlreadyVerified] = useState(false);
@@ -70,22 +70,20 @@ function VerifyIdView({ client, onHome }: { client: ClientOptions; onHome: () =>
           }}
         />
       )}
-      <Button quiet label={en.myJobs.home} onPress={onHome} />
+      <Back />
     </Screen>
   );
 }
 
 export default function VerifyId() {
   const { token } = useSession();
-  const router = useRouter();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
-  const onHome = () => router.replace('/');
-  if (token) return <VerifyIdView key={token} client={client} onHome={onHome} />;
+  if (token) return <VerifyIdView key={token} client={client} />;
   return (
     <Screen>
       <Title>{t.title}</Title>
       <Body>{token === undefined ? en.signIn.loadingSession : en.errors.unauthenticated}</Body>
-      <Button quiet label={en.myJobs.home} onPress={onHome} />
+      <Back />
     </Screen>
   );
 }

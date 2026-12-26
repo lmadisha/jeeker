@@ -25,11 +25,12 @@ function problemFor(error: unknown): Problem {
 }
 
 /** S-05 on mobile. Saves the details and optional profile photo independently. */
-export default function BasicDetails({ client, onDone, firstName = '', onBack }: {
+export default function BasicDetails({ client, onDone, firstName = '', onBack, backLabel = en.settings.back }: {
   client: ClientOptions;
   onDone: (me: AccountResponse) => void;
   firstName?: string;
   onBack?: () => void;
+  backLabel?: string;
 }) {
   const [values, setValues] = useState({ firstName, surname: '', dateOfBirth: '' });
   const [saving, setSaving] = useState(false);
@@ -132,7 +133,7 @@ export default function BasicDetails({ client, onDone, firstName = '', onBack }:
           onPress={() => void submit()}
           label={saving ? en.details.saving : problem ? en.details.retry : en.details.save}
         />
-        {onBack && <Button quiet label={en.settings.back} onPress={onBack} disabled={saving} />}
+        {onBack && <Button quiet label={backLabel} onPress={onBack} disabled={saving} />}
       </ScrollView>
     </Screen>
   );

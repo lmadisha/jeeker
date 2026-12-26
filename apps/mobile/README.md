@@ -27,7 +27,8 @@ Placeholder. Created in the sprint listed in docs/roadmap.md. Layout: docs/repo-
    `pnpm exec expo run:android --device` to install a development build
    on a physical Android phone. This uses the local Android SDK.
 5. Sign in with a test account and allow notifications when asked. Finish
-   onboarding if prompted, open **Account**, and tap **Send a test notification**.
+   onboarding if prompted, open **Profile**, then **Account**, and tap
+   **Send a test notification**.
    Capture the app result and **Jeeker test notification** in the Android
    notification shade. The in-app count reports Expo acceptance. The Android
    notification is the proof of delivery.

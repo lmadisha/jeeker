@@ -5,6 +5,7 @@ import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
+import { openPage } from '../openPage';
 import { Body, Button, ErrorText, useTheme } from '../signin/ui';
 
 const t = en.screenState;
@@ -55,7 +56,7 @@ export function NotAllowedState({ title = t.notAllowed, message, href, label, re
     <View style={{ gap: space[3] }}>
       <Text accessibilityRole="header" style={{ ...type.title2, fontFamily: fontFamily.display, color: colours.text }}>{title}</Text>
       <Body live>{message}</Body>
-      {href && label && <Button label={label} onPress={() => router.push(href)} />}
+      {href && label && <Button label={label} onPress={() => openPage(router, href)} />}
       {action}
       {!href && retry && <Button quiet label={retryLabel} onPress={() => retry()} />}
     </View>

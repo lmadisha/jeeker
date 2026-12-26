@@ -57,7 +57,7 @@ function Thread({ applicationId, token, queue }: { applicationId: string; token:
   return (
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, gap: space[2] }}>
-        <Link href="/chats" asChild>
+        <Link href="/chats" dismissTo asChild>
           <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center', alignSelf: 'flex-start' }}>
             <Text style={{ ...type.button, color: colours.link }}>{t.messages}</Text>
           </Pressable>

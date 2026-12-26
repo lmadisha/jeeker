@@ -20,6 +20,6 @@ export default function AddPhone() {
     {token === undefined ? <LoadingState label={en.signIn.loadingSession} />
       : <NotAllowedState message={en.errors.unauthenticated} href="/" label={en.signIn.start} />}
   </Screen>;
-  return codeStep ? <Pin onPhoneVerified={() => router.back()} />
-    : <Phone onPhoneCode={() => setCodeStep(true)} />;
+  return codeStep ? <Pin onPhoneVerified={() => router.back()} onBack={() => setCodeStep(false)} />
+    : <Phone onPhoneCode={() => setCodeStep(true)} onBack={() => router.back()} />;
 }

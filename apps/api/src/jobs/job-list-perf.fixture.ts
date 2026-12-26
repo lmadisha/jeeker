@@ -15,6 +15,8 @@ async function start() {
   const users = new InMemoryUserRepository([worker, client].map((id) => ({
     id, types: [id === worker ? 'worker' : 'client'], idVerified: true, hasPayoutAccount: false,
     adminLevel: null, suspended: false, detailsComplete: true, firstName: 'Demo',
+    // Without an email address an account counts as unfinished and gets no menu.
+    email: `${id === worker ? 'worker' : 'client'}@example.test`, emailVerified: true,
   })));
   const offerings = new InMemoryOfferingRepository([category]);
   await offerings.save(worker, category.id, {

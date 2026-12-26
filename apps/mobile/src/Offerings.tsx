@@ -19,10 +19,11 @@ import {
   type OfferingDraft,
   type OfferingWithMedia,
 } from '@jeeker/shared';
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { Back, useBack } from './components/Back';
 import { LoadingState, RequestState } from './components/ScreenState';
 import { NumberField } from './components/NumberField';
 import { apiBaseUrl } from './config';
@@ -128,14 +129,12 @@ export function OfferingForm({
   categoryName,
   existing,
   onSaved,
-  onBack,
 }: {
   client: ClientOptions;
   categoryId: string;
   categoryName: string;
   existing?: OfferingWithMedia;
   onSaved(): void;
-  onBack(): void;
 }) {
   const { colours } = useTheme();
   const [draft, setDraft] = useState(() => draftOf(existing));
@@ -255,7 +254,7 @@ export function OfferingForm({
           onPress={() => void submit()}
           label={saving ? t.saving : problem ? t.retry : t.save}
         />
-        <Button quiet label={t.back} onPress={onBack} />
+        <Back />
       </ScrollView>
     </Screen>
   );
@@ -265,13 +264,11 @@ export function OfferingList({
   offerings,
   onOpen,
   onAdd,
-  onHome,
   onCertificates,
 }: {
   offerings: Offering[];
   onOpen(categoryId: string): void;
   onAdd(): void;
-  onHome(): void;
   onCertificates?(): void;
 }) {
   return (
@@ -289,7 +286,7 @@ export function OfferingList({
         ))}
         <Button label={t.add} onPress={onAdd} />
         {onCertificates && <Button quiet label={en.certificates.title} onPress={onCertificates} />}
-        <Button quiet label={t.home} onPress={onHome} />
+        <Back />
       </ScrollView>
     </Screen>
   );
@@ -299,11 +296,9 @@ export function OfferingList({
 export function AddCategoryView({
   categories,
   onPick,
-  onBack,
 }: {
   categories: Category[];
   onPick(id: string): void;
-  onBack(): void;
 }) {
   return (
     <Screen>
@@ -317,7 +312,7 @@ export function AddCategoryView({
             {category.needs_review && <Line secondary>{t.needsReview}</Line>}
           </Choice>
         ))}
-        <Button quiet label={t.back} onPress={onBack} />
+        <Back />
       </ScrollView>
     </Screen>
   );
@@ -332,12 +327,10 @@ interface Data {
 function Loaded({
   title,
   catalogueFor,
-  onBack,
   children,
 }: {
   title: string;
   catalogueFor?: true | string;
-  onBack(): void;
   children(data: Data, client: ClientOptions): ReactNode;
 }) {
   const { token } = useSession();
@@ -373,7 +366,7 @@ function Loaded({
       <Title>{title}</Title>
       <RequestState error={error} loading={!error} label={t.loading} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }}
         retry={token ? () => { setResult(undefined); setAttempt((n) => n + 1); } : undefined} />
-      <Button quiet label={t.home} onPress={onBack} />
+      <Back />
     </Screen>
   );
 }
@@ -381,14 +374,13 @@ function Loaded({
 export function MyOfferingsPage() {
   const router = useRouter();
   return (
-    <Loaded title={t.title} onBack={() => router.replace('/')}>
+    <Loaded title={t.title}>
       {({ offerings }) => (
         <OfferingList
           offerings={offerings}
           onOpen={(id) => router.push(`/offerings/${id}`)}
           onAdd={() => router.push('/offerings/add')}
           onCertificates={() => router.push('/certificates')}
-          onHome={() => router.replace('/')}
         />
       )}
     </Loaded>
@@ -398,12 +390,11 @@ export function MyOfferingsPage() {
 export function AddCategoryPage() {
   const router = useRouter();
   return (
-    <Loaded title={t.addTitle} catalogueFor onBack={() => router.back()}>
+    <Loaded title={t.addTitle} catalogueFor>
       {({ offerings, categories }) => (
         <AddCategoryView
           categories={categories.filter((x) => !offerings.some((o) => o.category_id === x.id))}
           onPick={(id) => router.push(`/offerings/${id}`)}
-          onBack={() => router.back()}
         />
       )}
     </Loaded>
@@ -412,9 +403,14 @@ export function AddCategoryPage() {
 
 export function EditOfferingPage() {
   const router = useRouter();
+  const navigation = useNavigation();
+  const back = useBack();
   const { categoryId } = useLocalSearchParams<{ categoryId: string }>();
+  // `dismissTo` would replace only this page when My categories is not below it.
+  const saved = () => navigation.getState()?.routes.some((route) => route.name === 'offerings/index')
+    ? router.dismissTo('/offerings') : back();
   return (
-    <Loaded title={t.editTitle} catalogueFor={categoryId} onBack={() => router.replace('/offerings')}>
+    <Loaded title={t.editTitle} catalogueFor={categoryId}>
       {({ offerings, categories }, client) => {
         const existing = offerings.find((o) => o.category_id === categoryId);
         const name = existing?.category_name ?? categories.find((x) => x.id === categoryId)?.name;
@@ -423,7 +419,7 @@ export function EditOfferingPage() {
             <Screen>
               <Title>{t.editTitle}</Title>
               <ErrorText>{t.notFound}</ErrorText>
-              <Button quiet label={t.back} onPress={() => router.replace('/offerings')} />
+              <Back />
             </Screen>
           );
         }
@@ -434,8 +430,7 @@ export function EditOfferingPage() {
             categoryId={categoryId}
             categoryName={name}
             existing={existing}
-            onSaved={() => router.replace('/offerings')}
-            onBack={() => router.replace('/offerings')}
+            onSaved={saved}
           />
         );
       }}

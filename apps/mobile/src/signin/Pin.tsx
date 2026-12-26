@@ -10,7 +10,7 @@ import { useSession } from '../session';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 
 /** S-03 */
-export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void } = {}) {
+export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () => void; onBack?: () => void } = {}) {
   const router = useRouter();
   const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, token: sessionToken } = useSession();
   const email = !onPhoneVerified && pinMethod === 'email';
@@ -44,7 +44,8 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
       }
       const { token } = await createSession(client, identity, pin, keyFor(identity, pin));
       await signIn(token);
-      router.replace('/');
+      // Returns to `/`, so that no sign-in page stays below it.
+      router.dismissTo('/');
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
       setError(email && code === 'invalid_pin' ? en.signIn.emailCodeInvalid
@@ -104,6 +105,7 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
         onPress={resend}
         disabled={wait > 0 || busy || sending}
       />
+      {onBack && <Button quiet label={en.push.back} onPress={onBack} />}
     </Screen>
   );
 }

@@ -7,6 +7,7 @@ import { APPLICATION_STATUSES, formatJobStart, myApplicationHref, type MyApplica
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
+import PageLink from './components/PageLink';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -131,7 +132,7 @@ export default function MyApplications() {
   const { token } = useSession();
   return (
     <Screen>
-      <Link href="/" style={{ color: c('link') }}>{t.back}</Link>
+      <PageLink href="/profile" />
       <Title>{t.title}</Title>
       {token === undefined ? <LoadingState label={en.signIn.loadingSession} /> :
         token ? <Applications key={token} token={token} /> : <Body>{en.errors.unauthenticated}</Body>}

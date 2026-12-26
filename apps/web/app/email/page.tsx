@@ -21,8 +21,11 @@ export default function EmailPage() {
       : <NotAllowedState message={en.errors.unauthenticated} href="/phone" label={en.signIn.start} />}
   </Screen>;
 
-  return <EmailForm client={client} onDone={() => {
-    if (new URLSearchParams(window.location.search).get('from') === 'action' && window.history.length > 1) router.back();
+  // An action opened this page, so there is a page to return to.
+  const fromAction = new URLSearchParams(window.location.search).get('from') === 'action' && window.history.length > 1;
+  const leave = () => {
+    if (fromAction) router.back();
     else router.replace('/');
-  }} />;
+  };
+  return <EmailForm client={client} onDone={leave} onBack={fromAction ? leave : undefined} backLabel={en.push.back} />;
 }

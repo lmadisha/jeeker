@@ -2,17 +2,19 @@ import { createSettingsEditor } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, SUPPORTED_LANGUAGES, supportFaq } from '@jeeker/i18n';
 import { CANCELLATION, isPermitted, isRequiredNotice, NOTIFICATION_KINDS } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
+import { Back } from '../src/components/Back';
 import { EmailForm } from '../src/EmailForm';
 import BasicDetails from '../src/BasicDetails';
 import { LoadingState, NotAllowedState, RequestState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useOffline } from '../src/connectivity';
 import RoleChoice from '../src/RoleChoice';
+import { useMe } from '../src/me';
 import { useSession } from '../src/session';
+import SignOutButton from '../src/signin/SignOutButton';
 import { Body, Button, Screen, Title, useTheme } from '../src/signin/ui';
 
 const t = en.settings;
@@ -28,7 +30,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeletion: () => void }) {
-  const router = useRouter();
+  const { reload } = useMe();
   const offline = useOffline();
   const { colours } = useTheme();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token }), [token]);
@@ -44,7 +46,8 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
   const settings = me?.settings;
   const blocked = offline || state.saving || !!state.error;
   const closeForm = () => setView(undefined);
-  const finishForm = () => { closeForm(); void editor.load(); };
+  // The menu and the other pages take the new roles and details from the account provider.
+  const finishForm = () => { closeForm(); void editor.load(); void reload().catch(() => {}); };
 
   if (me && view === 'details') return <BasicDetails client={client} firstName={me.first_name ?? ''} onDone={finishForm} onBack={closeForm} />;
   if (me && view === 'roles') return <RoleChoice client={client} initialTypes={me.types} onDone={finishForm} onBack={closeForm} />;
@@ -140,9 +143,10 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
         })}
         {linkFailed && <RequestState error="unknown" fallback={t.linkFailed} />}
       </Section>}
-      <Button quiet label={t.deletion.title} disabled={blocked} onPress={() => setView('delete')} />
     </>}
-    <Button quiet label={en.signIn.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+    <SignOutButton />
+    {allowed && settings && <Button quiet label={t.deletion.title} disabled={blocked} onPress={() => setView('delete')} />}
+    <Back />
   </Screen>;
 }
 

@@ -15,5 +15,5 @@ export default function Index() {
       </Screen>
     );
   }
-  return token ? <SignedIn token={token} /> : <Welcome />;
+  return token ? <SignedIn /> : <Welcome />;
 }

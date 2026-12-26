@@ -14,6 +14,7 @@ import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import PageLink from './components/PageLink';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { DateField } from './components/DateField';
 import { NumberField } from './components/NumberField';
@@ -251,6 +252,7 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
   const chosen = Array.isArray(categories) ? categories.find((x) => x.id === draft.categoryId) : undefined;
   return (
     <Screen>
+      {!original && step === firstStep && <PageLink href="/jobs" />}
       <form
         ref={form}
         onSubmit={(e) => {

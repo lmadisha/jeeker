@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, FlatList, Image, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
@@ -114,7 +115,6 @@ export function ApplicantScreen({ shortlist = false }: { shortlist?: boolean }) 
         })
       }
       onMessage={(applicationId) => router.push({ pathname: '/chats/[applicationId]', params: { applicationId } })}
-      onBack={() => router.navigate({ pathname: shortlist ? '/jobs/[id]/applicants' : '/jobs/[id]', params: { id } })}
       onOpenShortlist={() => router.push({ pathname: '/jobs/[id]/shortlist', params: { id } })}
       onProfile={(workerId) => router.push({ pathname: '/workers/[id]', params: { id: workerId } })}
     />
@@ -126,7 +126,6 @@ function Applicants({
   token,
   shortlist,
   onOpenShortlist,
-  onBack,
   onHire,
   onMessage,
   onProfile,
@@ -135,7 +134,6 @@ function Applicants({
   token: string | null | undefined;
   shortlist: boolean;
   onOpenShortlist(): void;
-  onBack(): void;
   onHire(applicationId: string): void;
   onMessage(applicationId: string): void;
   onProfile(workerId: string): void;
@@ -353,7 +351,7 @@ function Applicants({
           />
         </View>
       )}
-      <Button quiet label={shortlist ? s.back : t.back} onPress={onBack} />
+      <Back />
     </View>
   );
 

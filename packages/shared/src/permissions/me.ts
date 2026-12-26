@@ -75,3 +75,8 @@ export function isPermitted(me: Pick<MeResponse, 'permissions'> | null | undefin
   const scope = me?.permissions[permission];
   return scope === 'yes' || scope === 'own';
 }
+
+/** Whether to offer the ID check: a level 1 account that may still take it. */
+export function canVerifyId(me: Pick<MeResponse, 'level' | 'permissions'> | null | undefined): boolean {
+  return me?.level === 1 && isPermitted(me, 'account.verify_id');
+}

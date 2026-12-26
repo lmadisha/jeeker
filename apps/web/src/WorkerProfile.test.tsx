@@ -6,7 +6,12 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 
+// MeProvider reads the path, and its poll stays off so that the account request is the first fetch.
+vi.mock('next/navigation', () => ({ usePathname: () => '/profile' }));
+vi.mock('./useChatVisible', () => ({ useChatVisible: () => false }));
+
 import MyProfilePage, { MyProfileView, profilePrompts } from './MyProfile';
+import { MeProvider } from './me';
 import { SessionProvider } from './session';
 import { clearToken, writeToken } from './token-storage';
 import { ProfileBody } from './WorkerProfile';
@@ -76,6 +81,11 @@ test('loading, not found and error states', () => {
   expect(renderToStaticMarkup(<ProfileBody result="unknown" onRetry={() => {}} />)).toContain('Try again');
 });
 
+const account = {
+  id: 'worker', types: ['worker' as const], level: 1 as const, admin_level: null, suspended: false, details_complete: true,
+  permissions: {}, first_name: 'Sam', photo_url: null, email: null, email_verified: false, phone: null, pendingEmail: null,
+};
+
 test('W-09 prompts for a missing photo, category and rate, each linking to where it is fixed', () => {
   expect(profilePrompts({ ...profile, offerings: [] }).map((p) => p.href)).toEqual([
     '/basic-details',
@@ -88,7 +98,7 @@ test('W-09 prompts for a missing photo, category and rate, each linking to where
 });
 
 test('W-09 shows the note and the edit links', () => {
-  const html = renderToStaticMarkup(<MyProfileView result={profile} />);
+  const html = renderToStaticMarkup(<MyProfileView me={account} result={profile} />);
   expect(html).toContain('This is what clients see.');
   expect(html).toContain('href="/basic-details"');
   expect(html).toContain('href="/offerings"');
@@ -109,7 +119,7 @@ test('W-09 renders the profile after retrying a failed account lookup', async ()
   const root = createRoot(container);
 
   try {
-    await act(async () => root.render(<SessionProvider><MyProfilePage /></SessionProvider>));
+    await act(async () => root.render(<SessionProvider><MeProvider><MyProfilePage /></MeProvider></SessionProvider>));
     const retry = container.querySelector('button');
     expect(retry?.textContent).toBe('Try again');
     await act(async () => retry!.click());
@@ -127,7 +137,7 @@ test('S-10 and W-09 show category clips with native playback controls', () => {
     ...profile,
     offerings: [{ ...offering, media: [{ id: 'clip', kind: 'clip', url: 'https://example.test/clip.mp4' }] }],
   };
-  for (const view of [<ProfileBody result={result} />, <MyProfileView result={result} />]) {
+  for (const view of [<ProfileBody result={result} />, <MyProfileView me={account} result={result} />]) {
     const container = document.createElement('div');
     container.innerHTML = renderToStaticMarkup(view);
     const video = container.querySelector('video');

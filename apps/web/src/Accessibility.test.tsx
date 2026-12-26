@@ -45,7 +45,7 @@ const views: Record<string, ReactElement> = {
   pin: <Pin />,
   browse: <BrowseJobsView
     state={{ kind: 'ready', page: { jobs: [job], next_cursor: null } }}
-    query="" onQuery={noop} onSearch={noop} onRetry={noop} onMore={noop} onHome={noop}
+    query="" onQuery={noop} onSearch={noop} onRetry={noop} onMore={noop}
     filterPanel={{ draft: emptyOpenJobsFilterDraft, categories: [], onChange: noop, onApply: noop,
       onClear: noop, onRetryCategories: noop }} onToggleFilters={noop}
   />,

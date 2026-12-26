@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import { useCompleteAccount } from './me';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Field, Screen, Title } from './signin/ui';
 
@@ -42,11 +43,12 @@ export async function compressPhoto(image: ImageBitmap, maxSide = PROFILE_PHOTO_
 }
 
 /** S-05 on web. Saves the details and optional profile photo independently. */
-export function BasicDetailsForm({ client, onDone, firstName = '', onBack }: {
+export function BasicDetailsForm({ client, onDone, firstName = '', onBack, backLabel = en.settings.back }: {
   client: ClientOptions;
   onDone: (me: AccountResponse) => void;
   firstName?: string;
   onBack?: () => void;
+  backLabel?: string;
 }) {
   const [values, setValues] = useState({ firstName, surname: '', dateOfBirth: '' });
   const [saving, setSaving] = useState(false);
@@ -162,7 +164,7 @@ export function BasicDetailsForm({ client, onDone, firstName = '', onBack }: {
           disabled={!complete || saving || uploading}
           label={saving ? en.details.saving : problem ? en.details.retry : en.details.save}
         />
-        {onBack && <Button quiet label={en.settings.back} onClick={onBack} disabled={saving} />}
+        {onBack && <Button quiet label={backLabel} onClick={onBack} disabled={saving} />}
       </form>
     </Screen>
   );
@@ -172,10 +174,13 @@ export default function BasicDetails() {
   const router = useRouter();
   const { token } = useSession();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
+  const complete = useCompleteAccount();
   return (
     <BasicDetailsForm
       client={client}
-      onDone={() => router.replace('/')}
+      onDone={() => router.replace(complete ? '/profile' : '/')}
+      onBack={complete ? () => router.replace('/profile') : undefined}
+      backLabel={en.push.back}
     />
   );
 }

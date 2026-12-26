@@ -24,8 +24,8 @@
     "sendError": "We couldn’t send your request. Please try again.",
     "faq": [
       { "question": "How do I sign up?", "answer": "Enter your mobile number and the PIN we send you. Choose whether to find work, hire workers, or do both, then add your basic details." },
-      { "question": "How do I verify my ID?", "answer": "Open Verify your ID from your home screen and take or upload a clear photo of your ID document. You can check your review status there." },
-      { "question": "How do I apply for a job?", "answer": "Verify your ID first. As a worker, browse jobs, open one that suits you and select Apply. You can check your applications from your home screen." },
+      { "question": "How do I verify my ID?", "answer": "Open Verify your ID from your Profile and take or upload a clear photo of your ID document. You can check your review status there." },
+      { "question": "How do I apply for a job?", "answer": "Verify your ID first. As a worker, browse jobs, open one that suits you and select Apply. You can check your applications from your Profile." },
       { "question": "How much will I earn?", "answer": "You earn the agreed job price for a completed job. The client pays a {feePercent}% service fee on top of that price. Add a payout account to receive your earnings." },
       { "question": "When is my payment released?", "answer": "Payment is held after the client pays at hire. Mark the job done when you finish. Payment is released when the client confirms, or {autoReleaseHours} hours after you mark it done if the client hasn’t confirmed or raised a dispute." },
       { "topic": "cancellation", "question": "What happens if a client cancels?", "answer": "Before work starts, clients get a full refund if they cancel within {graceMinutes} minutes of paying or more than {fullRefundHours} hours before the original start. Otherwise the refund is {partialRefundPercent}% if more than {lateHours} hours remain, or {lateRefundPercent}% from that point until the start. Once work starts, raise a dispute for a refund." },
@@ -955,7 +955,6 @@
     "addPhoneTitle": "Add a mobile number",
     "addPhoneBody": "Confirm a mobile number to continue with this action.",
     "workerPhoneRequired": "The worker needs to add a mobile number before you can continue.",
-    "back": "Back",
     "phoneTitle": "Your phone number",
     "phoneBody": "Choose how to receive your one-time PIN.",
     "sendSms": "Send by SMS",
@@ -980,6 +979,24 @@
     "signOut": "Sign out",
     "loadingSession": "Checking your sign-in",
     "postJob": "Post a job"
+  },
+  "nav": {
+    "label": "Main menu",
+    "skip": "Skip to content",
+    "myJobs": "My jobs",
+    "forYou": "For you",
+    "browse": "Browse",
+    "browseJobs": "Browse jobs",
+    "bookings": "Bookings",
+    "chats": "Chats",
+    "notifications": "Notifications",
+    "payments": "Payments",
+    "earnings": "Earnings",
+    "profile": "Profile",
+    "client": "Hiring",
+    "worker": "Finding work",
+    "toClient": "Switch to hiring",
+    "toWorker": "Switch to finding work"
   },
   "chat": {
     "messages": "Messages",
@@ -1528,7 +1545,6 @@
   "myApplications": {
     "title": "My applications",
     "loading": "Loading applications…",
-    "back": "Back to home",
     "retry": "Try again",
     "empty": "You haven’t applied to any jobs yet.",
     "loadFailed": "Could not load your applications.",
@@ -1565,7 +1581,6 @@
     "applyNotAllowed": "Only workers can apply for jobs.",
     "backToJob": "Back to job details",
     "empty": "No jobs yet.",
-    "home": "Back to home",
     "backToJobs": "Back to My jobs",
     "statuses": {
       "open": "Open",
@@ -1686,11 +1701,9 @@
     "title": "My profile",
     "note": "This is what clients see.",
     "editDetails": "Edit details",
-    "manageCategories": "Manage categories",
     "addPhoto": "Add a photo so clients can see who you are.",
     "addCategory": "Add a category so clients can find you.",
-    "setRate": "Set your rate for {category}.",
-    "notWorker": "Only workers have a profile."
+    "setRate": "Set your rate for {category}."
   },
   "offeringMedia": {
     "title": "Photos and clips",
@@ -1755,7 +1768,6 @@
     "saving": "Saving",
     "saved": "Saved.",
     "back": "Back to my categories",
-    "home": "Back to home",
     "retry": "Try again",
     "invalid": "Check the details and try again.",
     "invalidFields": {
@@ -1782,7 +1794,6 @@
     "error": "Could not load your earnings.",
     "offline": "You are offline. Check your connection and try again.",
     "retry": "Try again",
-    "home": "Back to home",
     "fallbackJob": "Job",
     "paid": "Released",
     "held": "Held",

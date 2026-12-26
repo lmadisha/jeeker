@@ -8,12 +8,13 @@ import { Body, Button, Field, Screen, Title } from './signin/ui';
 
 const t = en.email;
 
-export function EmailForm({ client, mode = 'verify', initial, onDone, onBack }: {
+export function EmailForm({ client, mode = 'verify', initial, onDone, onBack, backLabel = en.settings.back }: {
   client: ClientOptions;
   mode?: 'change' | 'verify';
   initial?: MeResponse;
   onDone: () => void;
   onBack?: () => void;
+  backLabel?: string;
 }) {
   const editor = useMemo(() => createEmailEditor(client, mode, initial), [client, initial, mode]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
@@ -67,6 +68,6 @@ export function EmailForm({ client, mode = 'verify', initial, onDone, onBack }: 
           <Button quiet label={t.later} disabled={busy} onPress={onDone} />
         </>}
       </>}
-    {onBack && <Button quiet label={en.settings.back} disabled={busy} onPress={onBack} />}
+    {onBack && <Button quiet label={backLabel} disabled={busy} onPress={onBack} />}
   </Screen>;
 }

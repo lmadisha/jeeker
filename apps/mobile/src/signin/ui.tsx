@@ -12,12 +12,13 @@ export function useTheme() {
   return { scheme, colours: themes[scheme] } as const;
 }
 
-export function Screen({ children, scroll }: { children: ReactNode; scroll?: boolean }) {
+/** `tab`: the content runs up to the tab bar, and the bottom margin scrolls with it. */
+export function Screen({ children, scroll, tab }: { children: ReactNode; scroll?: boolean; tab?: boolean }) {
   const { colours } = useTheme();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colours.canvas, padding: size.screenMargin }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colours.canvas, padding: size.screenMargin, ...(tab && { paddingBottom: 0 }) }}>
       {scroll
-        ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4] }}>{children}</ScrollView>
+        ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: tab ? size.screenMargin : 0 }}>{children}</ScrollView>
         : <View style={{ flex: 1, gap: space[4] }}>{children}</View>}
     </SafeAreaView>
   );

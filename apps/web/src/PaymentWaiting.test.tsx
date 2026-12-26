@@ -63,6 +63,7 @@ test('FR-14 polls while awaiting and only confirms after the API returns funded'
   load.mockResolvedValue(booking);
   await render(async (container) => {
     expect(container.textContent).toContain(waiting);
+    expect(container.querySelector('a[href="/bookings/booking-id"]')?.textContent).toBe('View booking');
     await advance();
     expect(container.textContent).toContain(waiting);
     expect(container.textContent).not.toContain(confirmed);
@@ -93,6 +94,7 @@ test('FR-14 stops after five minutes and Check again restarts polling', async ()
   await render(async (container) => {
     await advance(PAYMENT_WAIT.timeoutMs);
     expect(container.textContent).toContain('Still waiting for confirmation');
+    expect(container.querySelector('a[href="/bookings/booking-id"]')?.textContent).toBe('View booking');
     const calls = load.mock.calls.length;
     await advance();
     expect(load).toHaveBeenCalledTimes(calls);

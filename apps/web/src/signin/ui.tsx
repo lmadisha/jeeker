@@ -26,14 +26,15 @@ export function Screen({ children }: { children: ReactNode }) {
         }
       }}
       style={{
-        minHeight: '100dvh',
+        // The menu frame sets these two, so that its pages start at the top.
+        minHeight: 'var(--jk-page-min-height, 100dvh)',
         boxSizing: 'border-box',
         padding: size.screenMargin,
         display: 'flex',
         justifyContent: 'center',
       }}
     >
-      <div style={{ width: '100%', maxWidth: size.formMax, display: 'flex', flexDirection: 'column', gap: space[4], justifyContent: 'center', minWidth: 0, overflowWrap: 'anywhere' }}>
+      <div style={{ width: '100%', maxWidth: size.formMax, display: 'flex', flexDirection: 'column', gap: space[4], justifyContent: 'var(--jk-page-align, center)', minWidth: 0, overflowWrap: 'anywhere' }}>
         {children}
       </div>
     </main>

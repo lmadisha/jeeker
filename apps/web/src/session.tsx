@@ -5,7 +5,7 @@ import { type PhoneChannel, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { apiBaseUrl } from './config';
-import { clearToken, offlineQueueStorage, offlineStorage, OFFLINE_WRITES_PREFIX, readSessionSlot, SESSION_TOKEN_KEY, writeDeletionSession, writeToken } from './token-storage';
+import { clearSide, clearToken, offlineQueueStorage, offlineStorage, OFFLINE_WRITES_PREFIX, readSessionSlot, SESSION_TOKEN_KEY, writeDeletionSession, writeToken } from './token-storage';
 
 interface Session {
   /** undefined until the stored token has been read, null when signed out. */
@@ -40,6 +40,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { activeQueue.current = queue; }, [queue]);
 
   const clearQueue = useCallback((scope: string) => {
+    clearSide();
     if (previousSession.current?.scope === scope && activeQueue.current) {
       activeQueue.current.clear();
     } else {

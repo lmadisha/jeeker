@@ -208,7 +208,7 @@ test('My jobs groups visible statuses in order and omits cancelled and expired j
   const jobs = (['completed', 'filled', 'cancelled', 'in_review', 'expired', 'open'] as const).map((status) => ({
     id: status, title: `Fixture ${status}`, status, starts_at: '2030-01-01T08:00:00Z', price_cents: 25000, currency: 'ZAR' as const, area: null,
   }));
-  const html = renderToStaticMarkup(<MyJobsView jobs={jobs} onOpen={noop} onPost={noop} onHome={noop} />);
+  const html = renderToStaticMarkup(<MyJobsView jobs={jobs} onOpen={noop} onPost={noop} />);
   const positions = ['open', 'in_review', 'filled', 'completed'].map((status) => html.indexOf(`Fixture ${status}`));
   expect(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1]!))).toBe(true);
   expect(html).not.toContain('Fixture cancelled');

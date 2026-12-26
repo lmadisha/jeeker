@@ -5,6 +5,7 @@ import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { DateField } from './components/DateField';
 import { NumberField } from './components/NumberField';
@@ -305,6 +306,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
           label={step < finalStep ? t.next : posting ? (editing ? en.myJobs.saving : t.posting) : problem ? t.retry : editing ? en.myJobs.save : t.post}
         />
         {step > firstStep && <Button quiet label={t.back} onPress={() => setStep(step - 1)} />}
+        {step === firstStep && !editing && <Back />}
         {editing && <Button quiet label={en.myJobs.discard} onPress={onDone} />}
       </ScrollView>
     </Screen>

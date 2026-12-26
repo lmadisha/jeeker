@@ -17,6 +17,8 @@ import { BookingDetailPage, MyBookingsPage } from './src/Bookings';
 const { createRoot } = createRequire(resolve('apps/web/package.json'))('react-dom/client');
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const account = vi.hoisted(() => ({ side: undefined as string | undefined, setSide: vi.fn() }));
+vi.mock('./src/me', () => ({ useMe: () => ({ side: account.side, setSide: account.setSide }) }));
 vi.mock('@jeeker/api-client', async (load) => {
   const actual = await load<typeof import('@jeeker/api-client')>();
   return {
@@ -229,4 +231,47 @@ test('S-11 counts down to expiry and hides checkout at the deadline', async () =
   } finally {
     vi.useRealTimers();
   }
+});
+
+const bothSides = async () => {
+  vi.mocked(getMe).mockResolvedValue({ types: ['client', 'worker'] } as MeResponse);
+  vi.mocked(listBookings).mockResolvedValue([]);
+};
+const selected = (container: HTMLElement, label: string) => button(container, label).getAttribute('aria-pressed');
+
+test('the list follows the side while it stays mounted, and a choice holds until then', async () => {
+  await bothSides();
+  account.side = 'client';
+  try {
+    await render(<MyBookingsPage />, async (container) => {
+      expect(selected(container, en.bookings.client)).toBe('true');
+      await act(async () => button(container, en.bookings.worker).click());
+      expect(selected(container, en.bookings.worker)).toBe('true');
+    });
+    const view = document.createElement('div');
+    const root = createRoot(view);
+    await act(async () => root.render(<MyBookingsPage />));
+    expect(selected(view, en.bookings.client)).toBe('true');
+    account.side = 'worker';
+    await act(async () => root.render(<MyBookingsPage />));
+    expect(selected(view, en.bookings.worker)).toBe('true');
+    await act(async () => button(view, en.bookings.client).click());
+    await act(async () => root.render(<MyBookingsPage />));
+    expect(selected(view, en.bookings.client)).toBe('true');
+    account.side = 'client';
+    await act(async () => root.render(<MyBookingsPage />));
+    account.side = 'worker';
+    await act(async () => root.render(<MyBookingsPage />));
+    expect(selected(view, en.bookings.worker)).toBe('true');
+    await act(async () => root.unmount());
+  } finally {
+    account.side = undefined;
+  }
+});
+
+test('an opened booking brings up the side the person has in it', async () => {
+  vi.mocked(getBooking).mockResolvedValue({ ...booking, role: 'worker', status: 'funded' });
+  await render(<BookingDetailPage />, async () => {
+    expect(account.setSide).toHaveBeenCalledWith('worker');
+  });
 });

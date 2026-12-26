@@ -4,10 +4,10 @@ import { ApiError, getMyCertificates, uploadCertificate, type ClientOptions } fr
 import { fontFamily, radius, space, type } from '@jeeker/design-tokens';
 import { certificateErrorText, en } from '@jeeker/i18n';
 import type { CertificateRequirement } from '@jeeker/shared';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { LoadingState, RequestState } from './components/ScreenState';
+import PageLink from './components/PageLink';
 import { apiBaseUrl } from './config';
 import { PrivateImageUpload } from './PrivateImageUpload';
 import { useSession } from './session';
@@ -16,7 +16,7 @@ import { Body, Button, c, Screen, text, Title } from './signin/ui';
 const t = en.certificates;
 const actions = en.verifyId;
 
-export function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: () => void }) {
+export function CertificatesView({ client }: { client: ClientOptions }) {
   const [requirements, setRequirements] = useState<CertificateRequirement[]>();
   const [error, setError] = useState<string | ApiError>();
   const [loading, setLoading] = useState(true);
@@ -54,6 +54,7 @@ export function CertificatesView({ client, onBack }: { client: ClientOptions; on
 
   return (
     <Screen>
+      <PageLink href="/offerings" />
       <Title>{t.title}</Title>
       {loading && <LoadingState label={t.loading} />}
       {error && <RequestState error={error} fallback={certificateErrorText('', false)} retry={refresh} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
@@ -92,23 +93,20 @@ export function CertificatesView({ client, onBack }: { client: ClientOptions; on
       {!error && requirements?.some(({ certificate }) => certificate?.status === 'pending') && (
         <Button label={actions.refresh} disabled={loading} onClick={refresh} />
       )}
-      {onBack && <Button quiet label={en.offerings.title} onClick={onBack} />}
     </Screen>
   );
 }
 
 export default function Certificates() {
   const { token } = useSession();
-  const router = useRouter();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
-  const onBack = () => router.push('/offerings');
 
-  if (token) return <CertificatesView key={token} client={client} onBack={onBack} />;
+  if (token) return <CertificatesView key={token} client={client} />;
   return (
     <Screen>
+      <PageLink href="/offerings" />
       <Title>{t.title}</Title>
       <Body>{token === undefined ? en.signIn.loadingSession : en.errors.unauthenticated}</Body>
-      <Button quiet label={en.myJobs.home} onClick={() => router.push('/')} />
     </Screen>
   );
 }

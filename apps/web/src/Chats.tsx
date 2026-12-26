@@ -49,9 +49,6 @@ export function ChatsView({ threads, error, onRetry }: {
           </li>
         ))}
       </ul>}
-      <Link href="/" className="jk-btn" style={{ ...text(type.button), minHeight: size.touchMin, lineHeight: `${size.touchMin}px`, color: c('link') }}>
-        {en.myJobs.home}
-      </Link>
     </Screen>
   );
 }

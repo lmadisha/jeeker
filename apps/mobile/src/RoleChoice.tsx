@@ -14,11 +14,12 @@ const options: { type: UserType; label: string; hint: string }[] = [
 ];
 
 /** S-04 on mobile. Calls POST /v1/me/roles and hands the updated account to `onDone`. */
-export default function RoleChoice({ client, onDone, initialTypes = [], onBack }: {
+export default function RoleChoice({ client, onDone, initialTypes = [], onBack, backLabel = en.settings.back }: {
   client: ClientOptions;
   onDone: (me: AccountResponse) => void;
   initialTypes?: UserType[];
   onBack?: () => void;
+  backLabel?: string;
 }) {
   const { colours: c } = useTheme();
   const [chosen, setChosen] = useState<UserType[]>(initialTypes);
@@ -84,7 +85,7 @@ export default function RoleChoice({ client, onDone, initialTypes = [], onBack }
       )}
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
       <Button action="write" label={submitLabel} disabled={disabled} onPress={save} />
-      {onBack && <Button quiet label={en.settings.back} onPress={onBack} disabled={status === 'saving'} />}
+      {onBack && <Button quiet label={backLabel} onPress={onBack} disabled={status === 'saving'} />}
     </Screen>
   );
 }

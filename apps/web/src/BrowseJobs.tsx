@@ -5,7 +5,6 @@ import { size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
   OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobCard, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
@@ -40,7 +39,6 @@ interface ViewProps {
   onSearch(): void;
   onRetry(): void;
   onMore(): void;
-  onHome(): void;
   filterPanel?: FilterProps;
   filterCount?: number;
   onToggleFilters?(): void;
@@ -95,7 +93,7 @@ export function BrowseFilters({ draft, categories, onChange, onApply, onClear, o
   );
 }
 
-export function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, onHome, filterPanel, filterCount, onToggleFilters }: ViewProps) {
+export function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, filterPanel, filterCount, onToggleFilters }: ViewProps) {
   const page = 'page' in state ? state.page : undefined;
   const loading = state.kind === 'loading';
   const readyForSearch = loading || state.kind === 'ready' || state.kind === 'error';
@@ -128,7 +126,6 @@ export function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMor
         <OpenJobList jobs={page.jobs} />
       )}
       {state.kind === 'ready' && state.page.next_cursor !== null && <Button quiet label={t.loadMore} onClick={onMore} />}
-      <Button quiet label={en.myJobs.home} onClick={onHome} />
     </Screen>
   );
 }
@@ -141,11 +138,10 @@ interface FeedRequest {
 
 export default function BrowseJobs() {
   const { token } = useSession();
-  const router = useRouter();
-  return <BrowseFeed key={token} token={token} onHome={() => router.push('/')} />;
+  return <BrowseFeed key={token} token={token} />;
 }
 
-function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHome(): void }) {
+function BrowseFeed({ token }: { token: string | null | undefined }) {
   const [query, setQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [draft, setDraft] = useState(emptyOpenJobsFilterDraft);
@@ -234,7 +230,6 @@ function BrowseFeed({ token, onHome }: { token: string | null | undefined; onHom
           retryLocation();
         } else load({ ...request });
       }}
-      onHome={onHome}
     />
   );
 }

@@ -85,14 +85,13 @@ test('the list shows each category with its rate and paused state, and an empty 
       ]}
       onOpen={noop}
       onAdd={noop}
-      onHome={noop}
     />,
   );
   expect(html).toContain('R150.50');
   expect(html).toContain(en.offerings.rateNotSet);
   expect(html).toContain(en.offerings.paused);
   expect(
-    renderToStaticMarkup(<OfferingList offerings={[]} onOpen={noop} onAdd={noop} onHome={noop} />),
+    renderToStaticMarkup(<OfferingList offerings={[]} onOpen={noop} onAdd={noop} />),
   ).toContain(en.offerings.empty);
 });
 

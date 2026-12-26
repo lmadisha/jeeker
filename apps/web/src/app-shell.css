@@ -1,0 +1,361 @@
+/* The menu frame. Colours, sizes and type are the token variables on <html>.
+   The two widths below are `breakpoint.md` and `breakpoint.lg`; AppShell.test.tsx compares them. */
+
+.jk-shell-menu {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.jk-shell-menu > .jk-content {
+  flex: 1 0 auto;
+  min-width: 0;
+  --jk-page-min-height: auto;
+  --jk-page-align: flex-start;
+}
+
+.jk-skip {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.jk-skip:focus {
+  clip-path: none;
+  z-index: 2;
+  padding: var(--jk-space-3) var(--jk-space-4);
+  background-color: var(--jk-elevated);
+  color: var(--jk-link);
+}
+
+/* The skip link moves the focus here. A ring around the whole page would point at nothing. */
+.jk-content:focus {
+  outline: none;
+}
+
+.jk-menu {
+  display: none;
+  box-sizing: border-box;
+  background-color: var(--jk-canvas);
+  z-index: 1;
+}
+.jk-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+}
+.jk-nav-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--jk-text);
+  text-decoration: none;
+}
+.jk-nav-row > svg {
+  flex-shrink: 0;
+}
+.jk-nav-item[aria-current] {
+  font-weight: 700;
+}
+.jk-nav-count {
+  padding-inline: var(--jk-space-1);
+  border-radius: var(--jk-radius-full);
+  background-color: var(--jk-link);
+  color: var(--jk-canvas);
+  font-size: var(--jk-caption-size);
+  line-height: var(--jk-caption-line);
+  font-weight: 600;
+}
+
+/* A phone: tabs at the bottom, on the pages that have them. */
+@media not all and (min-width: 640px) {
+  .jk-tabs > .jk-menu {
+    display: block;
+    order: 1;
+    position: sticky;
+    bottom: 0;
+    min-height: var(--jk-tab-bar);
+    border-top: 1px solid var(--jk-border);
+  }
+  html:has(.jk-tabs) {
+    scroll-padding-bottom: var(--jk-tab-bar);
+  }
+  .jk-shell:not(.jk-tabs) > .jk-skip,
+  .jk-menu .jk-wide {
+    display: none;
+  }
+  .jk-nav-list li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .jk-nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: calc(var(--jk-space-1) / 2);
+    min-height: calc(var(--jk-tab-bar) - 1px);
+    color: var(--jk-text-secondary);
+    text-align: center;
+    overflow-wrap: anywhere;
+    font-size: var(--jk-caption-size);
+    line-height: var(--jk-caption-line);
+    font-weight: 600;
+  }
+  .jk-nav-item[aria-current] {
+    color: var(--jk-link);
+  }
+}
+
+@media (min-width: 640px) {
+  .jk-menu .jk-narrow,
+  .jk-phone-only {
+    display: none !important;
+  }
+
+  .jk-shell-menu {
+    display: grid;
+    grid-template-columns: var(--jk-nav-rail) minmax(0, 1fr);
+  }
+  .jk-shell-menu > .jk-menu {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--jk-space-4);
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    padding-block: var(--jk-space-3);
+    border-inline-end: 1px solid var(--jk-border);
+  }
+  .jk-nav-list {
+    flex-direction: column;
+    gap: var(--jk-space-1);
+  }
+  .jk-nav-row {
+    justify-content: center;
+    gap: var(--jk-space-4);
+    min-width: var(--jk-control-md);
+    min-height: calc(var(--jk-control-md) + var(--jk-space-1));
+    border-radius: var(--jk-radius-full);
+    font-size: var(--jk-row-size);
+    line-height: var(--jk-row-line);
+  }
+  .jk-nav-row:hover {
+    background-color: var(--jk-surface);
+  }
+  .jk-nav-home {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    padding: var(--jk-space-2);
+    color: var(--jk-text);
+    text-decoration: none;
+  }
+  .jk-nav-post {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--jk-space-2);
+    min-height: var(--jk-control-lg);
+    min-width: var(--jk-control-lg);
+    box-sizing: border-box;
+    border: 1px solid var(--jk-action);
+    border-radius: var(--jk-radius-full);
+    background-color: var(--jk-action);
+    color: var(--jk-on-action);
+    font-size: var(--jk-button-size);
+    line-height: var(--jk-button-line);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .jk-nav-post:hover {
+    background-color: var(--jk-action-hover);
+  }
+  /* One filled button per view (docs/design.md 8.3): the page's own wins. */
+  .jk-shell:has(.jk-content .jk-btn-primary:not(.jk-phone-only *)) .jk-nav-post {
+    border-color: var(--jk-interactive-boundary);
+    background-color: var(--jk-clear);
+    color: var(--jk-text);
+  }
+  .jk-shell:has(.jk-content .jk-btn-primary:not(.jk-phone-only *)) .jk-nav-post:hover {
+    background-color: var(--jk-surface);
+  }
+  /* The rail has no switch link; Profile has one. */
+  .jk-nav-foot .jk-nav-switch {
+    display: none;
+  }
+  .jk-nav-foot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jk-space-1);
+    margin-top: auto;
+  }
+  .jk-nav-person {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--jk-space-3);
+  }
+  .jk-nav-initial {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: var(--jk-control-md);
+    height: var(--jk-control-md);
+    border-radius: var(--jk-radius-full);
+    background-color: var(--jk-selected);
+    color: var(--jk-on-selected);
+    font-weight: 700;
+  }
+  .jk-nav-count {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+  }
+}
+
+/* The rail shows icons only. Names stay for assistive technology and appear on hover and focus. */
+@media (min-width: 640px) {
+  .jk-nav-name,
+  .jk-nav-word,
+  .jk-nav-who {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .jk-nav-row:hover .jk-nav-name,
+  .jk-nav-row:focus-visible .jk-nav-name,
+  .jk-nav-post:hover .jk-nav-name,
+  .jk-nav-post:focus-visible .jk-nav-name {
+    clip-path: none;
+    inset-inline-start: calc(100% + var(--jk-space-2));
+    padding: var(--jk-space-1) var(--jk-space-3);
+    border: 1px solid var(--jk-border-strong);
+    border-radius: var(--jk-radius-md);
+    background-color: var(--jk-elevated);
+    color: var(--jk-text);
+    font-size: var(--jk-label-size);
+    line-height: var(--jk-label-line);
+  }
+}
+
+/* A rail that scrolls would cut those names off, so it scrolls only in a window too low for it. */
+@media (min-width: 640px) and (max-height: 40rem) {
+  .jk-shell-menu > .jk-menu {
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .jk-shell-menu {
+    grid-template-columns: var(--jk-nav-sidebar) var(--jk-feed-max) minmax(0, 1fr);
+    max-width: var(--jk-content-max);
+    margin-inline: auto;
+  }
+  .jk-shell-menu > .jk-content {
+    box-sizing: border-box;
+    border-inline: 1px solid var(--jk-border);
+  }
+  .jk-shell-menu > .jk-menu {
+    align-items: stretch;
+    overflow-y: auto;
+    padding: var(--jk-space-3);
+    border-inline-end: 0;
+  }
+  .jk-nav-row {
+    justify-content: flex-start;
+    padding-inline: var(--jk-space-4);
+  }
+  .jk-nav-home {
+    justify-content: flex-start;
+    padding: var(--jk-space-2) var(--jk-space-4);
+  }
+  .jk-nav-post {
+    width: 100%;
+  }
+  .jk-nav-post > svg {
+    display: none;
+  }
+  .jk-nav-name,
+  .jk-nav-word,
+  .jk-nav-who,
+  .jk-nav-row:hover .jk-nav-name,
+  .jk-nav-row:focus-visible .jk-nav-name,
+  .jk-nav-post:hover .jk-nav-name,
+  .jk-nav-post:focus-visible .jk-nav-name {
+    position: static;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    padding: 0;
+    border: 0;
+    background-color: var(--jk-clear);
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  /* Large browser text: a long name breaks before it pushes out its icon or its count. */
+  .jk-nav-item .jk-nav-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .jk-nav-word {
+    font-family: var(--jk-display);
+    font-size: 1.625rem;
+    line-height: var(--jk-space-8);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    text-transform: lowercase;
+  }
+  .jk-nav-person {
+    justify-content: flex-start;
+    padding-inline: var(--jk-space-4);
+  }
+  .jk-nav-who {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .jk-nav-first {
+    font-size: var(--jk-label-size);
+    line-height: var(--jk-label-line);
+    font-weight: 600;
+  }
+  .jk-nav-side {
+    color: var(--jk-text-secondary);
+    font-size: var(--jk-caption-size);
+    line-height: var(--jk-caption-line);
+  }
+  .jk-nav-foot .jk-nav-switch {
+    display: flex;
+    font-size: var(--jk-label-size);
+    line-height: var(--jk-label-line);
+    color: var(--jk-link);
+  }
+  .jk-nav-count {
+    position: static;
+    margin-inline-start: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jk-nav-row,
+  .jk-nav-post {
+    transition: background-color var(--jk-motion-fast);
+  }
+}
+
+@media print {
+  .jk-shell-menu {
+    display: block;
+    min-height: 0;
+  }
+  .jk-shell-menu > .jk-menu,
+  .jk-skip {
+    display: none;
+  }
+}
