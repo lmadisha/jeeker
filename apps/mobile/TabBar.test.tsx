@@ -59,7 +59,8 @@ vi.mock('react-native', () => ({
   ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   StyleSheet: { hairlineWidth: 1 },
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-  View: ({ children, accessibilityRole }: { children?: ReactNode; accessibilityRole?: string }) => <div role={accessibilityRole}>{children}</div>,
+  View: ({ children, accessibilityRole, collapsable }: { children?: ReactNode; accessibilityRole?: string; collapsable?: boolean }) =>
+    <div role={accessibilityRole} data-collapsable={String(collapsable !== false)}>{children}</div>,
 }));
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -106,6 +107,14 @@ test('each side has its five tabs', async () => {
   const client = await mount(<TabBar />);
   expect(names(client)).toEqual([myJobs, bookings, chats, payments, profile]);
   expect(selected(client)).toEqual([myJobs]);
+});
+
+test('on iOS the bar and its tabs use the roles that VoiceOver knows', async () => {
+  mocks.os = 'ios';
+  const { forYou, browse, bookings, chats, profile } = en.nav;
+  const items = [...(await mount(<TabBar />)).querySelectorAll('[role="tabbar"][data-collapsable="false"] > [role="button"]')];
+  expect(items.map((item) => item.getAttribute('aria-label'))).toEqual([forYou, browse, bookings, chats, profile]);
+  expect(items.map((item) => item.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false']);
 });
 
 test('the tab group holds and declares the eight main screens of both sides', async () => {

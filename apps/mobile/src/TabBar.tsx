@@ -29,8 +29,11 @@ export default function TabBar() {
   }, []);
   if (!side || typing) return null;
   const current = currentItem(pathname, side, true);
+  // React Native passes `tablist` and `tab` on to Android only. iOS wants a tab bar with buttons inside it,
+  // and `collapsable={false}` keeps them inside.
+  const ios = Platform.OS === 'ios';
   return (
-    <View accessibilityRole="tablist" style={{
+    <View collapsable={false} accessibilityRole={ios ? 'tabbar' : 'tablist'} style={{
       flexDirection: 'row', paddingBottom: bottom, backgroundColor: colours.canvas,
       borderTopWidth: StyleSheet.hairlineWidth, borderColor: colours.border,
     }}>
@@ -39,7 +42,7 @@ export default function TabBar() {
         const label = en.nav[item.tabText ?? item.text];
         const colour = selected ? colours.link : colours.textSecondary;
         return (
-          <Pressable key={item.href} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
+          <Pressable key={item.href} accessibilityRole={ios ? 'button' : 'tab'} accessibilityLabel={label} accessibilityState={{ selected }}
             onPress={() => router.navigate(item.href as Href)}
             style={{ flex: 1, minWidth: size.touchMin, minHeight: size.tabBar, alignItems: 'center', justifyContent: 'center', gap: space[1] / 2 }}>
             <Icon name={item.icon} colour={colour} filled={selected} />

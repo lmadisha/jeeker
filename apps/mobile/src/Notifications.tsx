@@ -154,7 +154,7 @@ export function NotificationBell() {
           position: 'absolute', top: space[1], right: 0, paddingHorizontal: space[1],
           backgroundColor: colours.link, borderRadius: radius.full,
         }}>
-          <Text style={{ ...type.caption, color: colours.canvas }}>{unread > 99 ? '99+' : unread}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={{ ...type.caption, color: colours.canvas }}>{unread > 99 ? '99+' : unread}</Text>
         </View>}
       </Pressable>
     </Link>
