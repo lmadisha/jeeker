@@ -2,7 +2,7 @@ import { hasPhoneIn, requirePhone } from '../accounts/phone-gate';
 import { requireVerifiedEmail, verifyEmailIn } from '../accounts/email-gate';
 import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
-import { isBlockedBetween } from '../blocks/block.repository.postgres';
+import { blockedPeers, isBlockedBetween } from '../blocks/block.repository.postgres';
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
@@ -87,6 +87,26 @@ const categoryColumns = `id, name, needs_review,
         where r.category_id = categories.id and r.is_active
         order by r.name, r.id) as requirements`;
 
+async function requirementsByCategory(tx: Tx, workerId: string, categoryIds: string[]) {
+  const requirements = new Map<string, JobRequirement[]>();
+  if (!categoryIds.length) return requirements;
+  const { rows } = await tx.query<JobRequirement & { category_id: string }>(
+    `select r.category_id, r.id, r.name, case
+              when exists (select 1 from public.certificates c where c.worker_id = $1 and c.requirement_id = r.id and c.status = 'approved') then 'approved'
+              when exists (select 1 from public.certificates c where c.worker_id = $1 and c.requirement_id = r.id and c.status = 'pending') then 'pending'
+              else 'needed' end as status
+       from public.category_requirements r
+      where r.category_id = any($2::uuid[]) and r.is_active
+      order by r.name, r.id`, [workerId, categoryIds],
+  );
+  for (const { category_id, ...requirement } of rows) {
+    const category = requirements.get(category_id);
+    if (category) category.push(requirement);
+    else requirements.set(category_id, [requirement]);
+  }
+  return requirements;
+}
+
 /** Names of the category's active requirements without an approved certificate for the worker. */
 async function missingRequirements(tx: Tx, workerId: string, categoryId: string) {
   const { rows } = await tx.query<{ name: string }>(
@@ -167,6 +187,7 @@ export class PostgresJobRepository implements JobRepository {
   listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]> {
     return this.db.asUser(userId, async (tx) => {
       const { rows } = await tx.query<OpenJobRow & {
+        client_id: string;
         distance_km: number;
         max_distance_km: number;
         availability: { days?: string[] };
@@ -175,7 +196,7 @@ export class PostgresJobRepository implements JobRepository {
         jobs_completed: number;
         cancellations: number;
       }>(
-        `select ${openJobFields}, j.starts_at <= $3::timestamptz as urgent,
+        `select ${openJobFields}, j.client_id, j.starts_at <= $3::timestamptz as urgent,
                 round(d.metres / 100) * 100 as distance_m, d.metres / 1000 as distance_km,
                 o.max_distance_km, o.availability, o.rating_avg, o.jobs_completed, o.cancellations,
                 case when o.rating_avg is null then ${categoryAverageRating} end as category_average_rating
@@ -186,9 +207,12 @@ export class PostgresJobRepository implements JobRepository {
            and not exists (select 1 from public.applications a where a.job_id = j.id and a.worker_id = $1)`,
         [userId, new Date(now).toISOString(), new Date(now + URGENT_WINDOW_MS).toISOString()],
       );
-      return rows.map(({ distance_km, max_distance_km, availability, rating_avg, category_average_rating,
-        jobs_completed, cancellations, ...job }) => ({
+      const blocked = await blockedPeers(tx, [...new Set(rows.map(({ client_id }) => client_id))]);
+      const requirements = await requirementsByCategory(tx, userId, [...new Set(rows.map(({ category_id }) => category_id))]);
+      return rows.flatMap(({ client_id, distance_km, max_distance_km, availability, rating_avg, category_average_rating,
+        jobs_completed, cancellations, ...job }) => blocked.has(client_id) ? [] : [{
         job: toOpenJob(job),
+        requirements: requirements.get(job.category_id) ?? [],
         match: {
           sameCategory: true,
           distanceKm: distance_km,
@@ -200,7 +224,7 @@ export class PostgresJobRepository implements JobRepository {
           jobsCompleted: jobs_completed,
           cancellations,
         },
-      }));
+      }]);
     });
   }
 
@@ -220,15 +244,7 @@ export class PostgresJobRepository implements JobRepository {
       const { rows: [offering] } = await tx.query<OfferingRow>(
         `select rate_cents, currency, jobs_completed, rating_avg ${activeOffering}`, [userId, job.category_id],
       );
-      const { rows: requirements } = await tx.query<JobRequirement>(
-        `select r.id, r.name, case
-                  when exists (select 1 from public.certificates c where c.worker_id = $1 and c.requirement_id = r.id and c.status = 'approved') then 'approved'
-                  when exists (select 1 from public.certificates c where c.worker_id = $1 and c.requirement_id = r.id and c.status = 'pending') then 'pending'
-                  else 'needed' end as status
-           from public.category_requirements r
-          where r.category_id = $2 and r.is_active
-          order by r.name, r.id`, [userId, job.category_id],
-      );
+      const requirements = (await requirementsByCategory(tx, userId, [job.category_id])).get(job.category_id) ?? [];
       const { client_rating, application_id, ...fields } = job;
       return {
         ...toOpenJob(fields), requirements, client_rating, applied: application_id !== null,

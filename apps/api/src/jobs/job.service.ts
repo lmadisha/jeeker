@@ -112,12 +112,15 @@ export class JobService {
   async recommend(userId: string, now: number) {
     const candidates = await this.jobs!.listRecommendationCandidates(userId, now);
     const jobs = candidates
-      .map(({ job, match }) => ({ job, score: scoreMatch(match) }))
+      .map(({ job, match, requirements }) => ({
+        job, requirements, score: scoreMatch(match),
+        needsCertificate: requirements.some(({ status }) => status !== 'approved'),
+      }))
       .filter(({ score }) => score > 0)
-      .sort((a, b) => b.score - a.score
+      .sort((a, b) => Number(a.needsCertificate) - Number(b.needsCertificate) || b.score - a.score
         || a.job.starts_at.localeCompare(b.job.starts_at) || a.job.id.localeCompare(b.job.id))
       .slice(0, RECOMMENDATIONS_LIMIT)
-      .map(({ job }) => job);
+      .map(({ job, requirements }) => ({ ...job, requirements }));
     const aiReasons = await this.aiReasons(
       userId, jobs.slice(0, AI_REASON_JOBS), [...new Set(candidates.map(({ job }) => job.category_name))],
     );

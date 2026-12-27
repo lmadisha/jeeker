@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { ApiError, getHirePreview, getMe, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles, updateDetails } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import type { MeResponse, WorkerProfile } from '@jeeker/shared';
+import type { MeResponse, OpenJobCard, RecommendedJobCard, WorkerProfile } from '@jeeker/shared';
 import { fireEvent, getByLabelText, queryByLabelText } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -40,10 +40,13 @@ vi.mock('@jeeker/api-client', async (load) => ({
   listCategories: vi.fn(), listMyJobs: vi.fn(), listMyOfferings: vi.fn(), pollBooking: vi.fn(), saveOffering: vi.fn(), setRoles: vi.fn(),
 }));
 vi.mock('expo-router', async () => {
-  const { useEffect } = await import('react');
+  const { isValidElement, useEffect } = await import('react');
   return {
-    Link: ({ children, href, dismissTo }: { children: ReactNode; href: unknown; dismissTo?: boolean }) =>
-      <a data-href={String(href)} data-dismiss={String(!!dismissTo)}>{children}</a>,
+    Link: ({ children, href, dismissTo, asChild }: { children: ReactNode; href: unknown; dismissTo?: boolean; asChild?: boolean }) => {
+      // Expo Router throws on this too: it cannot merge an array of styles into the child.
+      if (asChild && isValidElement<{ style?: unknown }>(children) && Array.isArray(children.props.style)) throw new Error('Link asChild: style is an array');
+      return <a data-href={String(href)} data-dismiss={String(!!dismissTo)}>{children}</a>;
+    },
     Redirect: () => null,
     useRouter: () => ({ ...mocks.router, canGoBack: () => mocks.behind }),
     useNavigation: () => ({ getState: () => ({ routes: mocks.stack.map((name) => ({ name })) }) }),
@@ -64,8 +67,10 @@ vi.mock('react-native', () => ({
   Alert: {},
   Image: () => null,
   AppState: { addEventListener: () => ({ remove() {} }) },
-  FlatList: ({ ListHeaderComponent, ListFooterComponent }: { ListHeaderComponent?: ReactNode; ListFooterComponent?: ReactNode }) =>
-    <div>{ListHeaderComponent}{ListFooterComponent}</div>,
+  FlatList: ({ ListHeaderComponent, ListFooterComponent, data, renderItem, keyExtractor }: {
+    ListHeaderComponent?: ReactNode; ListFooterComponent?: ReactNode; data?: OpenJobCard[];
+    renderItem?: (row: { item: OpenJobCard }) => ReactNode; keyExtractor?: (item: OpenJobCard) => string;
+  }) => <div>{ListHeaderComponent}{data?.map((item) => <div key={keyExtractor?.(item)}>{renderItem?.({ item })}</div>)}{ListFooterComponent}</div>,
   Pressable: ({ children, onPress, accessibilityLabel, accessibilityState }: {
     children: ReactNode; onPress?: () => void; accessibilityLabel?: string; accessibilityState?: { checked?: boolean };
   }) => <div role="link" aria-label={accessibilityLabel} aria-checked={accessibilityState?.checked} onClick={onPress}>{children}</div>,
@@ -175,6 +180,32 @@ test.each([[account(), true], [account({ level: 2 }), false], [account({ permiss
     await mount(<ForYou />, me);
     expect(!!view.querySelector('[data-href="/verify-id"]')).toBe(offered);
   });
+
+test.each(['needed', 'pending', 'approved', 'none', 'saved'] as const)('For you shows certificate actions for %s requirements', async (status) => {
+  const name = 'First aid $& certificate';
+  const savedJob = {
+    id: 'job', title: 'Set out tables', starts_at: '2030-01-01T08:00:00Z', category_name: 'Events',
+    price_cents: 25000, currency: 'ZAR', distance_m: 0, urgent: false,
+    reason: { source: 'rules', code: 'near_you', params: { distance_m: 0 } },
+  } as const;
+  // An older cached row predates the required requirements field.
+  vi.mocked(getRecommendedJobs).mockResolvedValue(status === 'saved' ? [savedJob as RecommendedJobCard] : [{
+    ...savedJob, requirements: status === 'none' ? [] : [{ id: 'first-aid', name, status }],
+  }]);
+  await mount(<ForYou />);
+  const jobLink = view.querySelector('a[data-href="[object Object]"]')!;
+  const certificates = view.querySelector('a[data-href="/certificates"]');
+  expect(jobLink.textContent).toContain(savedJob.title);
+  if (status === 'needed' || status === 'pending') {
+    const label = status === 'needed' ? en.browseJobs.requirementNeeded : en.browseJobs.requirementPending;
+    expect(jobLink.textContent?.endsWith(`${name}: ${label}`)).toBe(true);
+    expect(certificates?.textContent).toBe(en.browseJobs.manageCertificates);
+    expect(jobLink.nextElementSibling).toBe(certificates);
+  } else {
+    expect(jobLink.textContent).not.toContain(name);
+    expect(certificates).toBeNull();
+  }
+});
 
 test('Profile offers a retry when the account cannot be loaded, with the gear', async () => {
   mocks.reload.mockRejectedValueOnce(new ApiError(500, 'unknown', 'Failed'));

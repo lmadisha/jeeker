@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- For you now shows jobs you can apply for first. A job that needs a certificate you do not have yet comes after them and says which one, with a link to your certificates. Jobs of someone you blocked, or who blocked you, no longer show there (#356).
+
 - On the web, the page where you choose client or worker fits on one screen again. Before, each choice was about as high as a phone screen (#368).
 
 - Jeeker now has a menu: tabs at the bottom on a phone, and a bar at the side on wider web pages. Workers start on For you and clients on My jobs. Your Profile leads to everything else, with Settings behind the gear and Sign out inside Settings. If you both hire and work, switch sides on your Profile (#361).

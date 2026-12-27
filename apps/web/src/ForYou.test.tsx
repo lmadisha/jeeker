@@ -1,10 +1,14 @@
+// @vitest-environment jsdom
+
+import { en } from '@jeeker/i18n';
+import type { RecommendedJobCard } from '@jeeker/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
 import { ForYouView } from './ForYou';
 
 const onRetry = () => {};
-const job = {
+const savedJob = {
   id: 'first',
   category_id: 'events',
   category_name: 'Event setup',
@@ -19,6 +23,7 @@ const job = {
   area: null,
   reason: { source: 'rules' as const, code: 'near_you' as const, params: { distance_m: 1200 } },
 };
+const job = { ...savedJob, requirements: [] };
 
 test('shows recommendations in API order with the browse detail links', () => {
   const html = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{
@@ -27,6 +32,29 @@ test('shows recommendations in API order with the browse detail links', () => {
   for (const text of ['For you', 'Set out tables', 'Event setup', 'Gardening', 'R250.00', '1.2 km',
     'href="/browse/first"', 'href="/browse/second"']) expect(html).toContain(text);
   expect(html.indexOf('Set out tables')).toBeLessThan(html.indexOf('Plant seedlings'));
+});
+
+test.each(['needed', 'pending', 'approved', 'none', 'saved'] as const)('For you shows certificate actions for %s requirements', (status) => {
+  const name = 'First aid $& certificate';
+  // An older cached row predates the required requirements field.
+  const row: RecommendedJobCard = status === 'saved' ? savedJob as typeof job : {
+    ...job, requirements: status === 'none' ? [] : [{ id: 'first-aid', name, status }],
+  };
+  const screen = document.createElement('div');
+  screen.innerHTML = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{ kind: 'ready', jobs: [row] }} />);
+  const jobLink = screen.querySelector('a[href="/browse/first"]')!;
+  const certificates = screen.querySelector<HTMLAnchorElement>('a[href="/certificates"]');
+  expect(jobLink.textContent).toContain(job.title);
+  if (status === 'needed' || status === 'pending') {
+    const label = status === 'needed' ? en.browseJobs.requirementNeeded : en.browseJobs.requirementPending;
+    expect(jobLink.textContent?.endsWith(`${name}: ${label}`)).toBe(true);
+    expect(certificates?.textContent).toBe(en.browseJobs.manageCertificates);
+    expect(jobLink.nextElementSibling).toBe(certificates);
+    expect(parseFloat(certificates!.style.minHeight)).toBeGreaterThanOrEqual(48);
+  } else {
+    expect(jobLink.textContent).not.toContain(name);
+    expect(certificates).toBeNull();
+  }
 });
 
 test('offers both places to go when there are no recommendations', () => {

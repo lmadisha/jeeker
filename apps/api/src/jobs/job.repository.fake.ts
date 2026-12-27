@@ -131,7 +131,7 @@ export class InMemoryJobRepository implements JobRepository {
     for (const job of this.jobs) {
       if (!isOpenFor(job, userId, now) || !job.accepting_applications || this.hasApplication(userId, job.id)) continue;
       const offering = this.activeOffering(userId, job.category_id);
-      if (!offering) continue;
+      if (!offering || this.blocks?.isBlockedBetween(userId, job.client_id)) continue;
       const distance = offering.nextDoor ? 0 : distanceMetres(job.location, offering.base_location);
       const { days } = normalizeAvailability(offering.availability);
       const ratings = this.offerings
@@ -140,6 +140,7 @@ export class InMemoryJobRepository implements JobRepository {
       const categoryAverageRating = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null;
       candidates.push({
         job: this.toOpenJob(job, now, distance),
+        requirements: await this.requirements?.requirementsFor(userId, job.category_id) ?? [],
         match: {
           maxDistanceKm: offering.max_distance_km, availableDays: days.length ? days : [...WEEK_DAYS],
           ratingAvg: offering.rating_avg, categoryAverageRating, jobsCompleted: offering.jobs_completed, cancellations: 0,

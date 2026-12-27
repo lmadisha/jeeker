@@ -43,7 +43,7 @@ export type JobApplicantRow = Omit<JobApplicant, 'worker' | 'reason'> & {
   category_name: string;
 };
 
-export type JobRecommendationCandidate = { job: OpenJob; match: MatchInput };
+export type JobRecommendationCandidate = { job: OpenJob; match: MatchInput; requirements: JobRequirement[] };
 
 export type OpenJobCursor = Pick<OpenJob, 'urgent' | 'distance_m' | 'id'>;
 

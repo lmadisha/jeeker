@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
 
 import { feeCents, type Job } from '@jeeker/shared';
 import { Client } from 'pg';
 import { describe, expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
+import { FakeAuthAdapter } from '../adapters/auth.fake';
+import { PostgresBlockRepository } from '../blocks/block.repository.postgres';
+import { createApiServer } from '../server';
 import { sanitize, type Db } from '../db';
 import { PostgresJobRepository } from './job.repository.postgres';
 import type { NewJob } from './job.repository';
@@ -149,6 +154,78 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     ]);
     expect(results.jobs[0]).not.toHaveProperty('address');
     expect(results.jobs[0]).not.toHaveProperty('match');
+  });
+
+  test.skipIf(!ownerUrl)('recommendations return certificate status and exclude blocks in either direction under RLS', async () => {
+    const { client, db, newClient, users, phone, repo } = jobFixture(ownerUrl);
+    const workerPhone = phone();
+    const now = Date.parse('2030-01-01T00:00:00Z');
+    const server = createApiServer({ auth: new FakeAuthAdapter({ worker: workerPhone }), users, jobs: repo, now: () => now });
+    const requirement = { id: randomUUID(), name: 'First aid certificate' };
+    try {
+      await client.connect();
+      await client.query('begin');
+      const { rows: [required, plain] } = await client.query<{ id: string }>(
+        'insert into public.categories (name) values ($1), ($2) returning id', [randomUUID(), randomUUID()],
+      );
+      await client.query(
+        `insert into public.category_requirements (id, category_id, name, is_active)
+         values ($1, $2, $3, true), ($4, $2, 'Retired certificate', false)`,
+        [requirement.id, required!.id, requirement.name, randomUUID()],
+      );
+
+      await client.query('set local role jeeker_app');
+      const { id: worker } = await users.findOrCreateByPhone(workerPhone);
+      await users.updateTypes(worker, ['worker']);
+      const free = await newClient();
+      const incoming = await newClient();
+      const outgoing = await newClient();
+      const blocks = new PostgresBlockRepository(db);
+      expect(await blocks.set(incoming, worker, true)).toBe(true);
+      expect(await blocks.set(worker, outgoing, true)).toBe(true);
+      await db.asUser(worker, (tx) => tx.query(
+        `insert into public.offerings (worker_id, category_id, base_location)
+         values ($1, $2, 'SRID=4326;POINT(18.42 -33.92)'), ($1, $3, 'SRID=4326;POINT(18.42 -33.92)')`,
+        [worker, required!.id, plain!.id],
+      ));
+      const near = await repo.create(free, job(required!.id));
+      const far = await repo.create(free, { ...job(plain!.id), location: { lat: -33.91, lng: 18.42 } });
+      await repo.create(incoming, job(plain!.id));
+      await repo.create(outgoing, job(plain!.id));
+
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      for (const status of ['needed', 'pending', 'approved'] as const) {
+        if (status === 'pending') await db.asUser(worker, (tx) => tx.query(
+          'insert into public.certificates (worker_id, requirement_id, storage_path) values ($1, $2, $3)',
+          [worker, requirement.id, `certificates/${worker}/fixture`],
+        ));
+        if (status === 'approved') {
+          await client.query('reset role');
+          await client.query('delete from public.certificates where worker_id = $1 and requirement_id = $2', [worker, requirement.id]);
+          await client.query(
+            `insert into public.certificates (worker_id, requirement_id, storage_path, status, decided_at, decided_by)
+             values ($1, $2, $3, 'approved', now(), $4)`,
+            [worker, requirement.id, `certificates/${worker}/approved`, free],
+          );
+          await client.query('set local role jeeker_app');
+        }
+        const nearby = { id: near.id, distance_m: 0, requirements: [{ ...requirement, status }] };
+        const farther = { id: far.id, distance_m: 1100, requirements: [] };
+        expect((await repo.findOpen(worker, near.id, { ...near.location, now }))?.requirements).toEqual(nearby.requirements);
+        for (const view of ['', '?view=card']) {
+          const response = await fetch(`${base}/v1/recommendations/jobs${view}`, { headers: { Authorization: 'Bearer worker' } });
+          expect(response.status).toBe(200);
+          const { jobs } = await response.json() as { jobs: object[] };
+          expect(jobs).toMatchObject(status === 'approved' ? [nearby, farther] : [farther, nearby]);
+          for (const row of jobs) expect(row).not.toHaveProperty('client_id');
+        }
+      }
+    } finally {
+      server.close();
+      await client.end();
+    }
   });
 
   jobTest('FR-08 withdraws as the worker and keeps only their application history under RLS', async ({ fixture: { newClient, categories, repo, apply, db } }) => {

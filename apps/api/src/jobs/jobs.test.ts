@@ -12,6 +12,7 @@ import { FakeAiAdapter } from '../adapters/ai.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import type { StorageAdapter } from '../adapters/storage';
+import { InMemoryBlockRepository } from '../blocks/block.repository.fake';
 import { InMemoryCertificateRepository } from '../certificates/certificate.repository.fake';
 import { InMemoryChatRepository } from '../chat/chat.repository.fake';
 import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
@@ -62,8 +63,9 @@ function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW, requir
     { id: INACTIVE, name: 'Retired', needs_review: false, is_active: false },
   ];
   const offerings = new InMemoryOfferingRepository(categories);
+  const blocks = new InMemoryBlockRepository(users);
   const certificates = new InMemoryCertificateRepository(offerings, requirements);
-  const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings, undefined, undefined, certificates);
+  const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings, undefined, blocks, certificates);
   const server = createApiServer({
     auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', workerWithoutVerification: 'worker-without-verification', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
     users,
@@ -75,7 +77,7 @@ function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW, requir
     ai,
     now,
   }).listen(0, '127.0.0.1');
-  return { jobs, offerings, users, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
+  return { jobs, offerings, users, blocks, certificates, requirements, server, port: once(server, 'listening').then(() => (server.address() as AddressInfo).port) };
 }
 
 interface Body {
@@ -879,7 +881,7 @@ test('recommendations rank across active categories and return only eligible pub
     id: job.id, category_id: job.category_id, category_name: index === 0 ? 'Other' : 'Event setup',
     title: job.title, description: job.description, starts_at: job.starts_at,
     currency: job.currency, price_cents: job.price_cents, workers_needed: job.workers_needed,
-    area: null, urgent: false, distance_m: index === 0 ? 0 : 1100,
+    area: null, urgent: false, distance_m: index === 0 ? 0 : 1100, requirements: [],
     reason: { source: 'rules', code: 'near_you', params: { distance_m: index === 0 ? 0 : 1100 } },
   })) });
   const cards = await call('GET', `${recommendations}?view=card`, { token: 'both' }, env);
@@ -887,9 +889,42 @@ test('recommendations rank across active categories and return only eligible pub
   expect(cards.body.jobs).toEqual((body.jobs as Record<string, unknown>[]).map((row) => ({
     id: row.id, title: row.title, category_name: row.category_name, starts_at: row.starts_at,
     currency: row.currency, price_cents: row.price_cents, distance_m: row.distance_m,
-    urgent: row.urgent, reason: row.reason,
+    urgent: row.urgent, reason: row.reason, requirements: row.requirements,
   })));
   expect((await call('GET', recommendations, { token: 'unverifiedWorker' }, env)).body).toEqual({ jobs: [] });
+});
+
+test('recommendations rank certificate-ready jobs first and omit clients blocked in either direction', async () => {
+  const requirement = { id: randomUUID(), name: 'First aid certificate' };
+  const env = setup();
+  env.requirements.push(
+    { ...requirement, categoryId: OPEN, isActive: true },
+    { id: randomUUID(), name: 'Retired certificate', categoryId: OPEN, isActive: false },
+  );
+  const { jobs, blocks, certificates } = env;
+  for (const category of [OPEN, REVIEW]) jobs.seedOffering('w1', category, offering, true, {}, valid.location);
+  const seed = (owner: string, change: Partial<NewJob> = {}) =>
+    jobs.create(owner, { ...valid, status: 'open', ...change });
+  const near = await seed('c1');
+  const far = await seed('c1', { category_id: REVIEW, location: { ...valid.location, lat: -33.91 } });
+  await seed('c2');
+  await seed('b1');
+  expect(await blocks.set('w1', 'c2', true)).toBe(true);
+  expect(await blocks.set('b1', 'w1', true)).toBe(true);
+
+  for (const status of ['needed', 'pending', 'approved'] as const) {
+    if (status !== 'needed') certificates.certificates.set(`w1:${requirement.id}`, {
+      status, submittedAt: new Date(NOW).toISOString(), rejectionReason: null,
+    });
+    const nearby = { id: near.id, distance_m: 0, requirements: [{ ...requirement, status }] };
+    const farther = { id: far.id, distance_m: 1100, requirements: [] };
+    for (const view of ['', '?view=card']) {
+      const result = await call('GET', recommendations + view, { token: 'worker' }, env);
+      expect(result.status).toBe(200);
+      expect(result.body.jobs).toMatchObject(status === 'approved' ? [nearby, farther] : [farther, nearby]);
+      for (const row of result.body.jobs as object[]) expect(row).not.toHaveProperty('client_id');
+    }
+  }
 });
 
 test('recommendations use the saved offering distance and available days', async () => {

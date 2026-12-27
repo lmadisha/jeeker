@@ -506,7 +506,8 @@ owns and can insert or delete its own rows while active. The migrator-owned
 `block_pair_status` view exposes one boolean for the active actor and the
 peer set in the transaction. The security-invoker `is_blocked_between()`
 function reads that boolean. The API uses the same pair lock for block
-changes and protected writes.
+changes and protected writes. Recommended jobs ask it for each client in one
+query, without the lock (#356).
 
 `reports` stores a reporter, exactly one user or job target, a typed reason,
 optional details of up to 500 characters, status and creation time. New
