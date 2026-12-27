@@ -15,12 +15,13 @@ const t = en.payments;
 const code = (e: unknown) => (e instanceof ApiError ? e : 'unknown');
 const kindText = (kind: PaymentItem['kind']) => (kind === 'charge' ? t.charge : t.refund);
 
-function BackLink({ href, label }: { href: '/bookings' | '/payments'; label: string }) {
+/** Returns to the Payments tab, which is below the receipt. */
+function BackLink() {
   const { colours } = useTheme();
   return (
-    <Link href={href} asChild>
+    <Link href="/payments" dismissTo asChild>
       <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center', alignSelf: 'flex-start' }}>
-        <Text style={{ ...type.button, color: colours.link }}>{label}</Text>
+        <Text style={{ ...type.button, color: colours.link }}>{t.back}</Text>
       </Pressable>
     </Link>
   );
@@ -38,12 +39,12 @@ function Badge({ kind }: { kind: PaymentItem['kind'] }) {
 export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentItem[]; error?: string | ApiError; onRetry?: () => void }) {
   const { colours } = useTheme();
   return (
-    <Screen>
-      <BackLink href="/bookings" label={en.bookings.title} />
+    <Screen tab>
       <Title>{t.title}</Title>
       {!payments && !error && <LoadingState label={t.loading} />}
       {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
       {payments && <FlatList data={payments} keyExtractor={(p) => p.id}
+        contentContainerStyle={{ paddingBottom: size.screenMargin }}
         ListEmptyComponent={<><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
         renderItem={({ item: p }) => (
           <Link href={{ pathname: '/payments/[id]', params: { id: p.id } }} asChild>
@@ -79,7 +80,7 @@ export function ReceiptView({ receipt, error, onRetry }: { receipt?: PaymentRece
   ] : [];
   return (
     <Screen>
-      <BackLink href="/payments" label={t.back} />
+      <BackLink />
       <Title>{t.receipt}</Title>
       {!receipt && !error && <LoadingState label={t.loadingReceipt} />}
       {error && <RequestState error={error} fallback={error === 'not_found' ? t.receiptMissing : t.receiptError} retry={onRetry} />}

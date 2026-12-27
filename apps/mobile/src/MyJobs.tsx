@@ -8,6 +8,9 @@ import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import MainTitle from './MainTitle';
+import { useMe } from './me';
+import { NotificationBell } from './Notifications';
 import PostJob, { JobAmounts } from './PostJob';
 import { useSession } from './session';
 import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
@@ -16,17 +19,17 @@ const t = en.myJobs;
 const groups = ['open', 'in_review', 'filled', 'completed'] as const;
 const codeOf = (error: unknown) => error instanceof ApiError ? error.code : 'unknown';
 
-function MyJobsView({ jobs, onOpen, onPost, onHome }: {
-  jobs: JobSummary[]; onOpen(id: string): void; onPost(): void; onHome(): void;
+function MyJobsView({ jobs, client, onOpen, onPost }: {
+  jobs: JobSummary[]; client: boolean; onOpen(id: string): void; onPost(): void;
 }) {
   const { colours } = useTheme();
   const visible = groups.map((status) => ({ status, jobs: jobs.filter((job) => job.status === status) }));
   return (
-    <Screen>
+    <Screen tab>
       <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
-        <Title>{t.title}</Title>
+        <MainTitle action={<NotificationBell />}>{t.title}</MainTitle>
+        {client && <Button label={en.signIn.postJob} onPress={onPost} />}
         {visible.every((group) => group.jobs.length === 0) && <Body>{t.empty}</Body>}
-        <Button label={en.signIn.postJob} onPress={onPost} />
         {visible.map(({ status, jobs: items }) => items.length > 0 && (
           <View key={status} style={{ gap: space[2] }}>
             <Text accessibilityRole="header" style={{ ...type.title3, fontFamily: fontFamily.display, color: colours.text }}>
@@ -45,7 +48,6 @@ function MyJobsView({ jobs, onOpen, onPost, onHome }: {
             ))}
           </View>
         ))}
-        <Button quiet label={t.home} onPress={onHome} />
       </ScrollView>
     </Screen>
   );
@@ -77,12 +79,13 @@ export function MyJobsPage() {
   const { token } = useSession();
   const router = useRouter();
   return <JobList key={token} token={token} onOpen={(id) => router.push({ pathname: '/jobs/[id]', params: { id } })}
-    onPost={() => router.push('/post-job')} onHome={() => router.push('/')} />;
+    onPost={() => router.push('/post-job')} />;
 }
 
-function JobList({ token, onOpen, onPost, onHome }: {
-  token: string | null | undefined; onOpen(id: string): void; onPost(): void; onHome(): void;
+function JobList({ token, onOpen, onPost }: {
+  token: string | null | undefined; onOpen(id: string): void; onPost(): void;
 }) {
+  const { me } = useMe();
   const [result, setResult] = useState<JobSummary[] | string | ApiError>();
   const focused = useIsFocused();
   const [attempt, setAttempt] = useState(0);
@@ -96,14 +99,18 @@ function JobList({ token, onOpen, onPost, onHome }: {
     return () => { active = false; };
   }, [token, attempt, focused]);
 
-  if (Array.isArray(result)) return <MyJobsView jobs={result} onOpen={onOpen} onPost={onPost} onHome={onHome} />;
-  const error = token === null ? 'unauthenticated' : result;
+  const error = token === null ? 'unauthenticated' : Array.isArray(result) ? undefined : result;
+  const refused = error instanceof ApiError && error.status === 403;
+  // Someone who is not a client gets the "not allowed" state alone.
+  const client = me ? me.types.includes('client') : !refused;
+  if (Array.isArray(result)) return <MyJobsView jobs={result} client={client} onOpen={onOpen} onPost={onPost} />;
   return (
-    <Screen>
-      <Title>{t.title}</Title>
+    <Screen tab>
+      <MainTitle action={<NotificationBell />}>{t.title}</MainTitle>
+      {/* That state has a filled button of its own, and a screen has one (docs/design.md 1.3). */}
+      {client && <Button quiet={refused} label={en.signIn.postJob} onPress={onPost} />}
       <RequestState error={error} loading={!error} label={t.loading} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.clientRoleRequired }}
         retry={token ? () => { setResult(undefined); setAttempt((n) => n + 1); } : undefined} />
-      <Button quiet label={t.home} onPress={onHome} />
     </Screen>
   );
 }
@@ -112,7 +119,7 @@ export function JobDetailPage() {
   const { token } = useSession();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <JobDetails key={`${id}:${token}`} id={id} token={token} onBack={() => router.navigate('/jobs')}
+  return <JobDetails key={`${id}:${token}`} id={id} token={token} onBack={() => router.dismissTo('/jobs')}
     onApplicants={() => router.push({ pathname: '/jobs/[id]/applicants', params: { id } })} />;
 }
 

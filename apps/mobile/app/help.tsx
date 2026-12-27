@@ -5,10 +5,10 @@ import {
   AUTO_RELEASE_HOURS, CANCELLATION, FEE_RATE_BPS, SUPPORT_CATEGORIES, SUPPORT_MESSAGE_MAX_LENGTH,
   type SupportCategory, validSupportMessage,
 } from '@jeeker/shared';
-import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Back } from '../src/components/Back';
 import { ErrorState, LoadingState, NotAllowedState, OfflineState, RequestState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useOffline } from '../src/connectivity';
@@ -115,7 +115,6 @@ function SupportForm({ token }: { token: string }) {
 
 export default function Help() {
   const { token } = useSession();
-  const router = useRouter();
   const { colours } = useTheme();
   return <Screen scroll>
     <Title>{t.title}</Title>
@@ -124,6 +123,6 @@ export default function Help() {
     {token === undefined ? <LoadingState label={en.signIn.loadingSession} rows={1} />
       : token === null ? <NotAllowedState message={t.signedOut} href="/phone" label={en.signIn.start} />
       : <SupportForm key={token} token={token} />}
-    <Button quiet label={en.signIn.back} onPress={() => router.replace('/')} />
+    <Back />
   </Screen>;
 }

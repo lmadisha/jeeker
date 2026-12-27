@@ -65,7 +65,7 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
         {onRetry && (state.kind === 'locationError' || state.kind === 'error') && (
           <Button label={en.postJob.retry} onPress={onRetry} />
         )}
-        <Link href="/browse" asChild>
+        <Link href="/browse" dismissTo asChild>
           <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center', alignItems: 'center' }}>
             <Text style={{ ...type.button, color: colours.link }}>{t.backToBrowse}</Text>
           </Pressable>

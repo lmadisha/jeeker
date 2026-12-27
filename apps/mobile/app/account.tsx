@@ -1,16 +1,16 @@
 import { ApiError, newIdempotencyKey, sendTestPush } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
 import { PUSH_TEST_COOLDOWN_SECONDS } from '@jeeker/shared';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useRef, useState } from 'react';
 
+import { Back } from '../src/components/Back';
 import { LoadingState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useSession } from '../src/session';
 import { Body, Button, ErrorText, Screen, Title } from '../src/signin/ui';
 
 export default function Account() {
-  const router = useRouter();
   const { token, pushPending } = useSession();
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string>();
@@ -55,9 +55,7 @@ export default function Account() {
       {pushPending && <Body>{en.push.registering}</Body>}
       {message && <Body live>{message}</Body>}
       <ErrorText>{problem}</ErrorText>
-      <Button quiet label={en.settings.title} onPress={() => router.push('/settings')} />
-      <Button quiet label={en.help.title} onPress={() => router.push('/help')} />
-      <Button quiet label={en.push.back} onPress={() => router.replace('/')} />
+      <Back />
     </Screen>
   );
 }

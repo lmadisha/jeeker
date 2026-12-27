@@ -7,6 +7,7 @@ import { formatMoney, type EarningsResponse } from '@jeeker/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import PageLink from './components/PageLink';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -30,6 +31,7 @@ export function EarningsView({ earnings, error, onRetry }: {
 }) {
   return (
     <Screen>
+      <PageLink href="/profile" className="jk-phone-only" />
       <Title>{t.title}</Title>
       {!earnings && !error && <LoadingState label={t.loading} />}
       {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
@@ -62,9 +64,6 @@ export function EarningsView({ earnings, error, onRetry }: {
           ))}
         </ul>}
       </>}
-      <Link href="/" className="jk-btn" style={{ ...text(type.button), minHeight: size.touchMin, lineHeight: `${size.touchMin}px`, color: c('link') }}>
-        {t.home}
-      </Link>
     </Screen>
   );
 }

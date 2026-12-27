@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- Jeeker now has a menu: tabs at the bottom on a phone, and a bar at the side on wider web pages. Workers start on For you and clients on My jobs. Your Profile leads to everything else, with Settings behind the gear and Sign out inside Settings. If you both hire and work, switch sides on your Profile (#361).
+
 - When a client cancels a job, or Jeeker removes it, applications that were still waiting now move to "Job no longer available" and their chats become read-only. Before, they kept waiting for an answer that could not come (#351).
 
 - While a client's account is suspended, workers can no longer see that client's open jobs or apply to them. If the account is restored, jobs that have not started yet come back (#351).
@@ -51,7 +53,7 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - Screen readers can shortlist or reject applicants from the mobile card, larger text fits more controls, and staff overview buttons have room to wrap (#155).
 
-- Help is now on the home screen. It answers common questions, even offline, and lets you send a message to the support team. Staff see your message in the admin console (#161).
+- Help is on your Profile. It answers common questions, even offline, and lets you send a message to the support team. Staff see your message in the admin console (#161).
 - Jeeker and the staff console follow your device's light or dark setting, with clearer links, fields and controls in dark mode (#154).
 
 - Workers can see the exact job address while their paid booking is active. The address disappears from their booking when the job is completed (#158).
@@ -71,7 +73,7 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - Workers can open Earnings to see the money already released to them and the money still held for jobs that are not finished, with a line for each booking (#101).
 - Clients can open Payments and receipts from My bookings to see every charge and refund. Tap one to see its receipt, and on the web print it (#96).
-- Workers can add a payout account from home or My profile. Enter your bank details once and Jeeker passes them straight to the payment provider. Jeeker never keeps them. You then see "Payout account saved" and can replace it at any time (#100).
+- Workers can add a payout account from My profile. Enter your bank details once and Jeeker passes them straight to the payment provider. Jeeker never keeps them. You then see "Payout account saved" and can replace it at any time (#100).
 - Super admins can now read a list of every staff action and money movement, newest first, and filter it. They can also give someone an admin level, change it or take it away (#120).
 - Moderators can now approve or reject certificates in the same list as ID documents. Workers are told the result, and can apply for jobs that need a certificate once it is approved. Job pages show which certificates a job needs and whether yours is approved, pending or still needed (#72).
 - Moderators can see jobs held for review, release them so workers can find them, or remove them with a reason. The client is told either way (#117).

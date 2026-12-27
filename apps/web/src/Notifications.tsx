@@ -3,13 +3,17 @@
 import { ApiError, blocksOfflineAction, listNotifications, markNotificationsRead, watchChat } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, notificationText } from '@jeeker/i18n';
-import { formatJobStart, NOTIFICATIONS_POLL_SECONDS, type AppNotification } from '@jeeker/shared';
+import { firstScreen, formatJobStart, NOTIFICATIONS_POLL_SECONDS, type AppNotification } from '@jeeker/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import PageLink from './components/PageLink';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
+import Icon from './Icon';
+import { iconLinkStyle } from './MainTitle';
+import { useMe } from './me';
 import { useSession } from './session';
 import { Body, Button, c, Screen, text, Title } from './signin/ui';
 import { useChatVisible } from './useChatVisible';
@@ -27,8 +31,10 @@ export function NotificationsView({ items, unread = 0, error, hasMore, loadingMo
   onLoadMore?: () => void;
   onRetry?: () => void;
 }) {
+  const { side } = useMe();
   return (
     <Screen>
+      <PageLink href={side ? firstScreen(side) : '/'} className="jk-phone-only" />
       <Title>{t.title}</Title>
       {!items && !error && <LoadingState label={t.loading} />}
       {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
@@ -64,9 +70,6 @@ export function NotificationsView({ items, unread = 0, error, hasMore, loadingMo
         })}
       </ul>}
       {hasMore && <Button quiet label={t.loadMore} disabled={loadingMore} onClick={onLoadMore} />}
-      <Link href="/" className="jk-btn" style={{ ...text(type.button), minHeight: size.touchMin, lineHeight: `${size.touchMin}px`, color: c('link') }}>
-        {en.myJobs.home}
-      </Link>
     </Screen>
   );
 }
@@ -131,6 +134,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
   const { first, older, cursor, error, loadingMore, loadMore, refresh, setFirst, setOlder, setError } = useNotifications(token);
   const items = first && [...first.notifications, ...(older?.items ?? [])];
   const client = { baseUrl: apiBaseUrl, getToken: () => token ?? null };
+  const { refreshUnread } = useMe();
 
   function open(item: AppNotification) {
     if (disableWrites || item.read_at !== null) return;
@@ -138,7 +142,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
     const mark = (row: AppNotification) => row.id === item.id ? { ...row, read_at: readAt } : row;
     setFirst((f) => f && { ...f, unread: Math.max(0, f.unread - 1), notifications: f.notifications.map(mark) });
     setOlder((o) => o && { ...o, items: o.items.map(mark) });
-    void markNotificationsRead(client, { ids: [item.id] }).catch(() => undefined);
+    void markNotificationsRead(client, { ids: [item.id] }).then(refreshUnread).catch(() => undefined);
   }
 
   async function markAll() {
@@ -148,6 +152,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
       const mark = (row: AppNotification) => ({ ...row, read_at: row.read_at ?? readAt });
       setFirst((f) => f && { ...f, unread: 0, notifications: f.notifications.map(mark) });
       setOlder((o) => o && { ...o, items: o.items.map(mark) });
+      void refreshUnread();
     } catch (e) {
       setError(e instanceof ApiError ? e : 'unknown');
     }
@@ -158,27 +163,20 @@ function NotificationList({ token }: { token: string | null | undefined }) {
     onLoadMore={() => void loadMore()} onRetry={token ? refresh : undefined} />;
 }
 
-/** The bell in the signed-in navigation. Polls the unread count while the page is visible. */
-export function NotificationBell({ token }: { token: string }) {
-  const visible = useChatVisible();
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (!visible) return;
-    return watchChat(async (active) => {
-      const page = await listNotifications({ baseUrl: apiBaseUrl, getToken: () => token });
-      if (active()) setUnread(page.unread);
-    }, NOTIFICATIONS_POLL_SECONDS);
-  }, [token, visible]);
-  return <BellLink unread={unread} />;
+/** The bell in the signed-in navigation. */
+export function NotificationBell() {
+  return <BellLink unread={useMe().unread} />;
 }
 
 export function BellLink({ unread }: { unread: number }) {
   return (
-    <Link href="/notifications" className="jk-btn" aria-label={unread ? t.bellUnread.replace('{count}', String(unread)) : t.bell}
-      style={{ ...text(type.button), minHeight: size.touchMin, display: 'inline-flex', alignItems: 'center', gap: space[2], color: c('link') }}>
-      {t.bell}{unread > 0 && <span style={{ ...text(type.caption), background: c('link'), color: c('canvas'), borderRadius: radius.full, paddingInline: space[2] }}>
-        {unread > 99 ? '99+' : unread}
-      </span>}
+    <Link href="/notifications" className="jk-btn jk-phone-only" aria-label={unread ? t.bellUnread.replace('{count}', String(unread)) : t.bell}
+      style={iconLinkStyle}>
+      <Icon name="notifications" />
+      {unread > 0 && <span style={{
+        ...text(type.caption), position: 'absolute', top: 0, insetInlineEnd: 0, background: c('link'), color: c('canvas'),
+        borderRadius: radius.full, paddingInline: space[1],
+      }}>{unread > 99 ? '99+' : unread}</span>}
     </Link>
   );
 }

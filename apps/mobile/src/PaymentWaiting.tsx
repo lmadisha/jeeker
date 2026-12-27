@@ -66,7 +66,7 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
         <Body>{t.missing}</Body>
         <Button
           label={t.backToJobs}
-          onPress={() => router.navigate('/jobs')}
+          onPress={() => router.dismissTo('/jobs')}
         />
       </>
     );
@@ -90,16 +90,15 @@ function PaymentStatus({ id, token }: { id: string; token: string | null | undef
         <Button
           label={t.backToJob}
           onPress={() =>
-            router.navigate({ pathname: '/jobs/[id]', params: { id: booking.job_id } })
+            router.dismissTo({ pathname: '/jobs/[id]', params: { id: booking.job_id } })
           }
         />
       )}
-      {booking && status === 'confirmed' && (
-        <Button
-          label={en.bookings.bookingLink}
-          onPress={() => router.navigate({ pathname: '/bookings/[id]', params: { id: booking.id } })}
-        />
-      )}
+      {/* Takes the place of this page, so Back from the booking does not return here. */}
+      <Button
+        label={en.bookings.bookingLink}
+        onPress={() => router.dismissTo({ pathname: '/bookings/[id]', params: { id } })}
+      />
     </>
   );
 }

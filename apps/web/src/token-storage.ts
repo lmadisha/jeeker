@@ -1,9 +1,11 @@
 import { decodeOfflineSession, isAccountDeletionSession, newIdempotencyKey, type OfflineQueueStorage, type OfflineStorage } from '@jeeker/api-client';
+import type { UserType } from '@jeeker/shared';
 
 // The one place the web app keeps the session token.
 // Open decision (docs/decisions.md): move to an httpOnly cookie once the API and web share a domain.
 export const SESSION_TOKEN_KEY = 'jeeker.session_token';
 const OFFLINE_KEY = 'jeeker.offline-reads.v1';
+const SIDE_KEY = 'jeeker.side';
 export const OFFLINE_WRITES_PREFIX = 'jeeker.offline-writes.v1.';
 const writePrefix = (scope: string) => `${OFFLINE_WRITES_PREFIX}${scope}.`;
 
@@ -76,5 +78,31 @@ export function clearToken(expected?: string): boolean {
   } catch {
     // nothing stored
     return false;
+  }
+}
+
+/** The menu side of someone who is both client and worker. */
+export function readSide(): UserType | undefined {
+  try {
+    const side = globalThis.localStorage?.getItem(SIDE_KEY);
+    return side === 'client' || side === 'worker' ? side : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeSide(side: UserType): void {
+  try {
+    globalThis.localStorage?.setItem(SIDE_KEY, side);
+  } catch {
+    // Remembered for this page only.
+  }
+}
+
+export function clearSide(): void {
+  try {
+    globalThis.localStorage?.removeItem(SIDE_KEY);
+  } catch {
+    // nothing stored
   }
 }

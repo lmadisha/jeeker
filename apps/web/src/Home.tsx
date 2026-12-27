@@ -17,5 +17,5 @@ export default function Home() {
       </Screen>
     );
   }
-  return token ? <SignedIn token={token} /> : <Welcome />;
+  return token ? <SignedIn /> : <Welcome />;
 }

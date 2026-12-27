@@ -32,14 +32,14 @@ test('switches the notification only after saving and retries the same change wh
     .mockResolvedValueOnce(result({ settings: { language: 'en', notifications: { ...defaults, message: false } } }));
 
   try {
-    await act(() => root.render(<SettingsForm confirmDeletion={() => {}} client={{ baseUrl: 'http://api', getToken: () => 'token', fetch: send }} />));
+    await act(() => root.render(<SessionProvider><SettingsForm confirmDeletion={() => {}} client={{ baseUrl: 'http://api', getToken: () => 'token', fetch: send }} /></SessionProvider>));
     const switches = container.querySelectorAll<HTMLInputElement>('input[role="switch"]');
     expect(switches).toHaveLength(NOTIFICATION_KINDS.length);
     const message = [...switches].find((input) => input.labels?.[0]?.textContent === en.notifications.message.title)!;
     expect(message.checked).toBe(true);
     expect(container.querySelector('select')?.selectedOptions[0]?.textContent).toBe(en.settings.languages.en);
     expect(container.querySelector('details summary')?.textContent).toBe(en.settings.cancellation);
-    expect(container.querySelector('a')).toBeNull();
+    expect(container.querySelector('section a')).toBeNull();
 
     await act(() => message.click());
     expect(message.checked).toBe(true);
@@ -74,7 +74,7 @@ test('shows payment and cancellation switches as on and locked with an explanati
   });
 
   try {
-    await act(() => root.render(<SettingsForm confirmDeletion={() => {}} client={{ baseUrl: 'http://api', getToken: () => 'token', fetch: send }} />));
+    await act(() => root.render(<SessionProvider><SettingsForm confirmDeletion={() => {}} client={{ baseUrl: 'http://api', getToken: () => 'token', fetch: send }} /></SessionProvider>));
     const switches = [...container.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
     for (const kind of ['payment', 'cancellation'] as const) {
       const input = switches.find((control) => control.labels?.[0]?.textContent === en.notifications[kind].title)!;
@@ -103,8 +103,8 @@ test('shows the configured policy links and replaces the cancellation summary wi
   });
 
   try {
-    await act(() => root.render(<SettingsForm confirmDeletion={() => {}} client={{ baseUrl: 'http://api', getToken: () => 'token', fetch: send }} />));
-    expect([...container.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    await act(() => root.render(<SessionProvider><SettingsForm confirmDeletion={() => {}} client={{ baseUrl: 'http://api', getToken: () => 'token', fetch: send }} /></SessionProvider>));
+    expect([...container.querySelectorAll('section a')].map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       [en.settings.terms, policy_urls.terms],
       [en.settings.privacy, policy_urls.privacy],
       [en.settings.cancellation, policy_urls.cancellation],

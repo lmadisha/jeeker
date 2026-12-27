@@ -10,11 +10,11 @@ import {
 import { radius, space } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { parsePayoutAccountInput, type PayoutAccountStatus } from '@jeeker/shared';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { LoadingState, RequestState } from './components/ScreenState';
 import { Select } from './components/Select';
+import PageLink from './components/PageLink';
 import { apiBaseUrl } from './config';
 import { NotVerified } from './NotVerified';
 import { useSession } from './session';
@@ -30,10 +30,8 @@ const typeOptions = [
 /** W-14 on web. The bank details go to the provider through the API and are cleared once saved. */
 export function PayoutAccountView({
   client,
-  onBack,
 }: {
   client: ClientOptions;
-  onBack?: () => void;
 }) {
   const [status, setStatus] = useState<PayoutAccountStatus>();
   const [loadError, setLoadError] = useState<ApiError | string>();
@@ -105,6 +103,7 @@ export function PayoutAccountView({
   const fieldError = (name: string) => (problem?.field === name ? t.fieldInvalid : undefined);
   return (
     <Screen>
+      <PageLink href="/profile" />
       <Title>{t.title}</Title>
       {!status && !loadError && (
         <LoadingState label={t.loading} />
@@ -191,23 +190,20 @@ export function PayoutAccountView({
           )}
         </form>
       )}
-      {onBack && <Button quiet label={en.myJobs.home} onClick={onBack} />}
     </Screen>
   );
 }
 
 export default function PayoutAccount() {
   const { token } = useSession();
-  const router = useRouter();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
-  const onBack = () => router.push('/');
 
-  if (token) return <PayoutAccountView key={token} client={client} onBack={onBack} />;
+  if (token) return <PayoutAccountView key={token} client={client} />;
   return (
     <Screen>
+      <PageLink href="/profile" />
       <Title>{t.title}</Title>
       <Body>{token === undefined ? en.signIn.loadingSession : en.errors.unauthenticated}</Body>
-      <Button quiet label={en.myJobs.home} onClick={onBack} />
     </Screen>
   );
 }

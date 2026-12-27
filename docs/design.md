@@ -425,8 +425,8 @@ needs to repeat its state.
 | ID verified | A small check icon in `link` after the name, plus the words "ID verified" on the profile |
 | Rating | One star icon, the number and the job count: "4.9 · 12 jobs". No row of five stars in lists |
 | Price block | Three lines as in section 4.3. The total uses `title2`, or `display` on Confirm hire |
-| Bottom tabs | Five at most, height 64, icon plus label. Selected tab uses `link` and a filled icon |
-| Web sidebar | Rows 52 high, `radius.full` hover area, icon plus 18 label. Selected is bold with a filled icon. The client's "Post a job" button is filled only on screens with no other primary action; otherwise it is the secondary style |
+| Bottom tabs | Five at most, height 64, icon plus label. Selected tab uses `link` and a filled icon. The label grows 1.2 times at most, so that all five fit. On Android the tabs give way to the keyboard. [Items](screens.md#menu-361) |
+| Web sidebar | Rows 52 high, `radius.full` hover area, icon plus 18 label. Selected is bold with a filled icon. The client's "Post a job" button is filled only on screens with no other primary action; otherwise it is the secondary style. [Items](screens.md#menu-361) |
 | Sheet | Slides up from the bottom, `radius.xl` top corners, a grab handle, `elevated`, `scrim` behind |
 | Popover and menu | Web only. `elevated`, `radius.md` (menus) or `radius.lg` (calendar), 1 dp `borderStrong`, the one shadow |
 | Toast | Bottom of the screen above the tab bar, `text` fill with `canvas` text, one line, optional "Undo" |

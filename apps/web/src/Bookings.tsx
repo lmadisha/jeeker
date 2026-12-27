@@ -12,9 +12,11 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import PageLink from './components/PageLink';
 import { LoadingState, EmptyState, RequestState, NotAllowedState } from './components/ScreenState';
 import { BookingReview } from './BookingReview';
 import { apiBaseUrl } from './config';
+import { useMe } from './me';
 import { useOffline } from './connectivity';
 import { useQueueSnapshot } from './offline-writes';
 import { useSession } from './session';
@@ -348,17 +350,16 @@ function BookingDetail({ booking, token, queue, waiting, onChange }: {
 
 function BookingList({ bookings, availableRoles }: { bookings: BookingListItem[]; availableRoles: BookingRole[] }) {
   const [role, setRole] = useState<BookingRole>();
-  const selectedRole = role && availableRoles.includes(role) ? role : availableRoles[0];
+  const { side } = useMe();
+  // The person's own choice, else the side they are on.
+  const selectedRole = [role, side].find((choice) => choice && availableRoles.includes(choice)) ?? availableRoles[0];
   const [group, setGroup] = useState<BookingGroup>('upcoming');
   const visible = bookings.filter((item) => item.role === selectedRole && bookingGroup(item.status, item.role) === group);
 
   return (
     <>
       <Title>{t.title}</Title>
-      {availableRoles.includes('client') && <Link className="jk-btn" href="/payments" style={{
-        ...text(type.button), alignSelf: 'flex-start', display: 'grid', alignItems: 'center',
-        minHeight: size.touchMin, color: c('link'),
-      }}>{en.payments.link}</Link>}
+      {availableRoles.includes('client') && <PageLink href="/payments">{en.payments.link}</PageLink>}
       {availableRoles.length > 1 && (
         <div role="group" aria-label={t.roleLabel} style={{ display: 'flex', gap: space[2] }}>
           {availableRoles.map((role) => (
@@ -455,6 +456,10 @@ function BookingRead({ token, id, queue, reviewing = false }: {
   }, [sent]);
 
   const displayed = result && 'booking' in result ? result.booking : undefined;
+  // Opening a booking brings up the side the person has in it, so that Back leads to a list that has it.
+  const { setSide } = useMe();
+  const openedRole = displayed?.role;
+  useEffect(() => { if (openedRole) setSide(openedRole); }, [openedRole, setSide]);
   const reviewDeadline = displayed?.status === 'completed' ? displayed.review?.window_ends_at : null;
   const [, updateReviewTime] = useState(0);
   useEffect(() => {
@@ -489,10 +494,7 @@ function BookingRead({ token, id, queue, reviewing = false }: {
   return (
     <Screen>
       {id !== undefined && (
-        <Link className="jk-btn" href={reviewing ? `/bookings/${id}` : "/bookings"} style={{
-          ...text(type.button), alignSelf: 'flex-start', display: 'grid', alignItems: 'center',
-          minHeight: size.touchMin, color: c('link'),
-        }}>{reviewing ? t.backToBooking : t.title}</Link>
+        <PageLink href={reviewing ? `/bookings/${id}` : "/bookings"}>{reviewing ? t.backToBooking : t.title}</PageLink>
       )}
       {error || !result ? (
         <>

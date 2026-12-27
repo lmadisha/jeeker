@@ -2,17 +2,18 @@ import { ApiError, getWorkerProfile } from '@jeeker/api-client';
 import { fontFamily, space, type } from '@jeeker/design-tokens';
 import { en, reviewStars } from '@jeeker/i18n';
 import { formatMoney, type WorkerProfile } from '@jeeker/shared';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { OfferingMediaGrid } from './OfferingMedia';
 import { ReportLink } from './ReportOrBlock';
 import { useSession } from './session';
-import { Body, Button, Screen, Title, useTheme } from './signin/ui';
+import { Body, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.workerProfile;
 
@@ -44,9 +45,9 @@ export function useWorkerProfile(id: string | undefined, token: string | null | 
   return { result: token === null ? 'unauthenticated' : result, retry };
 }
 
-export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetry?: () => void }) {
+/** `back`: the public page offers a way back where there is nothing to show. */
+export function ProfileBody({ result, onRetry, back }: { result: ProfileResult; onRetry?: () => void; back?: boolean }) {
   const { colours } = useTheme();
-  const router = useRouter();
   const heading = { ...type.title3, fontFamily: fontFamily.display, color: colours.text };
   if (result === undefined) {
     return (
@@ -77,7 +78,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
           <Body>{t.newHint.replace('{name}', name)}</Body>
         </View>
       )}
-      {result.offerings.length === 0 && <EmptyState message={t.noCategories} action={<Button quiet label={t.back} onPress={() => router.back()} />} />}
+      {result.offerings.length === 0 && <EmptyState message={t.noCategories} action={back && <Back />} />}
       {result.offerings.map((offering) => (
         <View key={offering.category_id} style={{ gap: space[1] }}>
           <Text accessibilityRole="header" style={heading}>
@@ -99,7 +100,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
             </>
           )}
           <OfferingMediaGrid items={offering.media} />
-          {offering.recent_reviews.length === 0 ? <EmptyState message={t.noReviews} action={<Button quiet label={t.back} onPress={() => router.back()} />} /> : offering.recent_reviews.map((review) => (
+          {offering.recent_reviews.length === 0 ? <EmptyState message={t.noReviews} action={back && <Back />} /> : offering.recent_reviews.map((review) => (
             <View key={review.created_at}>
               <Body>{reviewStars(review.stars)}</Body>
               {review.comment && <Body>{review.comment}</Body>}
@@ -115,17 +116,16 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
 /** S-10: any signed-in user, public fields only. */
 export default function WorkerProfilePage() {
   const { token } = useSession();
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { result, retry } = useWorkerProfile(id, token);
   return (
     <Screen key={`${id}:${token}`}>
       <Title>{t.title}</Title>
       <ScrollView contentContainerStyle={{ gap: space[3] }}>
-        <ProfileBody result={result} onRetry={token ? retry : undefined} />
+        <ProfileBody back result={result} onRetry={token ? retry : undefined} />
         {token && typeof result === 'object' && !(result instanceof ApiError) && <ReportLink targetType="user" targetId={result.id} />}
       </ScrollView>
-      <Button quiet label={t.back} onPress={() => router.back()} />
+      <Back />
     </Screen>
   );
 }

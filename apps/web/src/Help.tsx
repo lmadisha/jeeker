@@ -7,10 +7,10 @@ import {
   AUTO_RELEASE_HOURS, CANCELLATION, FEE_RATE_BPS, SUPPORT_CATEGORIES, SUPPORT_MESSAGE_MAX_LENGTH,
   type SupportCategory, validSupportMessage,
 } from '@jeeker/shared';
-import Link from 'next/link';
 import { useRef, useState } from 'react';
 
 import { ErrorState, LoadingState, NotAllowedState, OfflineState, RequestState } from './components/ScreenState';
+import PageLink from './components/PageLink';
 import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
 import { useSession } from './session';
@@ -95,6 +95,7 @@ function SupportForm({ token }: { token: string }) {
 
 export function HelpScreen({ token }: { token: string | null | undefined }) {
   return <Screen>
+    <PageLink href={token === null ? '/' : '/profile'} />
     <Title>{t.title}</Title>
     <section aria-labelledby="help-questions" style={{ display: 'grid', gap: space[2] }}>
       <h2 id="help-questions" style={headingStyle}>{t.questions}</h2>
@@ -113,9 +114,6 @@ export function HelpScreen({ token }: { token: string | null | undefined }) {
         : token === null ? <NotAllowedState message={t.signedOut} href="/phone" label={en.signIn.start} />
         : <SupportForm key={token} token={token} />}
     </section>
-    <Link className="jk-btn" href="/" style={{ ...text(type.button), color: c('link'), minHeight: size.touchMin, alignContent: 'center' }}>
-      {en.push.back}
-    </Link>
   </Screen>;
 }
 

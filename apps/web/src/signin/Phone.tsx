@@ -22,9 +22,11 @@ const countryOptions = PHONE_COUNTRIES.map(({ country, dialCode }) => ({
   || a.name.localeCompare(b.name, 'en'));
 
 /** S-02 */
-export default function Phone({ email = false, onPhoneCode }: {
+export default function Phone({ email = false, onPhoneCode, onBack }: {
   email?: boolean;
   onPhoneCode?: () => void;
+  /** Not given during sign-in. */
+  onBack?: () => void;
 } = {}) {
   const router = useRouter();
   const { phone: sentTo, phoneChannel, startPin, token } = useSession();
@@ -105,6 +107,7 @@ export default function Phone({ email = false, onPhoneCode }: {
         <Button action="write" submit label={email ? en.email.send : t.sendSms} disabled={busy} />
         {!email && <Button action="write" quiet label={t.sendWhatsApp} onClick={() => submit('whatsapp')} disabled={busy} />}
       </form>
+      {onBack && <Button quiet label={en.push.back} onClick={onBack} />}
     </Screen>
   );
 }

@@ -47,11 +47,12 @@ function ChatList({ token }: { token: string | null | undefined }) {
 
   const failure = token === null ? 'unauthenticated' : error;
   return (
-    <Screen>
+    <Screen tab>
       <Title>{t.messages}</Title>
       {!threads && !failure && <LoadingState label={t.loading} />}
       {failure && <RequestState error={failure} retry={token ? () => setAttempt((n) => n + 1) : undefined} />}
       {threads && <FlatList data={threads} keyExtractor={(thread) => thread.application_id}
+        contentContainerStyle={{ paddingBottom: size.screenMargin }}
         ListEmptyComponent={<EmptyState message={t.emptyList} action={<Link href="/bookings" asChild><Button quiet label={en.screenState.viewBookings} onPress={() => {}} /></Link>} />}
         renderItem={({ item: { application_id, job, other, last_message } }) => (
           <Link href={{ pathname: '/chats/[applicationId]', params: { applicationId: application_id } }} asChild>
@@ -72,11 +73,6 @@ function ChatList({ token }: { token: string | null | undefined }) {
           </Link>
         )}
       />}
-      <Link href="/" asChild>
-        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
-          <Text style={{ ...type.button, color: colours.link }}>{en.myJobs.home}</Text>
-        </Pressable>
-      </Link>
     </Screen>
   );
 }

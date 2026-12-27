@@ -2,10 +2,11 @@ import { ApiError, blocksOfflineAction, blockUser, createReport, getBlock, newId
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { blockErrorText, en, reportErrorText } from '@jeeker/i18n';
 import { parseReportTarget, REPORT_DETAILS_MAX_CHARS, REPORT_REASONS, type ReportReason, type ReportTarget } from '@jeeker/shared';
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
@@ -182,11 +183,10 @@ function ReportForm({ targetType, targetId, token }: {
 export default function ReportOrBlock() {
   const { token } = useSession();
   const { targetType, targetId } = useLocalSearchParams();
-  const router = useRouter();
   return (
     <Screen>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
-        <Button quiet label={t.back} onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+        <Back />
         <ReportForm key={JSON.stringify([targetType, targetId, token])}
           token={token} targetType={targetType} targetId={targetId} />
       </ScrollView>

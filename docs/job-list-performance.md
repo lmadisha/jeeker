@@ -2,7 +2,7 @@
 
 ## 3G benchmark (#151)
 
-The target for For you (W-01) and Browse jobs (W-02) is a visible job within 3 seconds in three consecutive runs per screen. The lab profile uses Chrome's DevTools Protocol at 750 kbit/s download, 250 kbit/s upload and 300 ms added latency. Each sample opens a fresh 360 × 800 browser context with HTTP caching disabled. Signed-in home is ready when throttling starts. Timing runs from the actual button click through the first visible job heading and two animation frames. The fixture grants Browse device location in Cape Town, so this test includes the app's location flow with a ready fix. It measures opening a job list from home. First launch, permission prompts, real GPS acquisition, CPU throttling and hosted network or database latency require separate measurements.
+The target for For you (W-01) and Browse jobs (W-02) is a visible job within 3 seconds in three consecutive runs per screen. The lab profile uses Chrome's DevTools Protocol at 750 kbit/s download, 250 kbit/s upload and 300 ms added latency. Each sample opens a fresh 360 × 800 browser context with HTTP caching disabled. Throttling starts before the first page loads, because the menu loads pages ahead and they share the connection. For each screen, a signed-in worker starts on Profile and timing runs from the actual click on the menu link through the first visible job heading and two animation frames. Three more runs start on `/`, which opens For you, and are timed from the account request. The download of the app itself is not part of that time. The fixture grants Browse device location in Cape Town, so this test includes the app's location flow with a ready fix. First launch, permission prompts, real GPS acquisition, CPU throttling and hosted network or database latency require separate measurements.
 
 The loopback fixture uses the same API handlers as the app with 24 in-memory jobs, a verified worker with a matching offering and 2,000-character descriptions. The benchmark checks the 20-row page and opens the first job to verify its description loads. It reports JSON body sizes and counts job-detail and media requests before the first job is visible. The current job records have no photo or clip attachments. If job attachments are added later, the card route will need thumbnail links and the detail route can supply originals after selection.
 
@@ -23,6 +23,18 @@ PLAYWRIGHT_MODULE="$jobBenchTools/node_modules/playwright/index.mjs" node script
 ```
 
 Pass a directory argument to the final command to save light and dark screenshots. The command exits with failure if a sample takes 3 seconds or more, receives a page other than 20 cards, or requests a detail route or media before the first job is visible.
+
+### Results on 2026-12-26, with the menu (#361)
+
+Chrome 159.0.8154.113 on the same workstation, with a production web build and the loopback API.
+
+| Screen | Three runs (seconds) | JSON body (bytes) |
+| --- | --- | --- |
+| For you, from the menu | 1.221, 1.175, 1.171 | 5,781 |
+| Browse jobs, from the menu | 1.143, 1.191, 1.161 | 4,460 |
+| For you, as the first screen | 1.566, 1.552, 1.562 | 5,781 |
+
+Loading the menu's pages ahead did not make the lists slower. All nine samples received 20 cards, with no job-detail or media requests before the first visible job.
 
 ### Results on 2026-12-14
 

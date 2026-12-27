@@ -45,7 +45,7 @@ export function useWorkerProfile(id: string | undefined, token: string | null | 
   return { result: token === null ? 'unauthenticated' : result, retry };
 }
 
-export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetry?: () => void }) {
+export function ProfileBody({ result, onRetry, onBack }: { result: ProfileResult; onRetry?: () => void; onBack?: () => void }) {
   if (result === undefined) {
     return (
       <LoadingState label={t.loading} />
@@ -58,6 +58,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
       retry={code !== 'not_found' && code !== 'permission_denied' ? onRetry : undefined} />;
   }
   const name = result.first_name ?? t.fallbackName;
+  const back = onBack && <Button quiet label={t.back} onClick={onBack} />;
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: space[2] }}>
@@ -71,7 +72,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
           <Body>{t.newHint.replace('{name}', name)}</Body>
         </section>
       )}
-      {result.offerings.length === 0 && <EmptyState message={t.noCategories} action={<Button quiet label={t.back} onClick={() => history.back()} />} />}
+      {result.offerings.length === 0 && <EmptyState message={t.noCategories} action={back} />}
       {result.offerings.map((offering) => (
         <section key={offering.category_id} style={{ display: 'grid', gap: space[1] }}>
           <h2 style={{ ...text(type.title3), margin: 0 }}>{offering.category_name}</h2>
@@ -91,7 +92,7 @@ export function ProfileBody({ result, onRetry }: { result: ProfileResult; onRetr
             </>
           )}
           <OfferingMediaGrid items={offering.media} />
-          {offering.recent_reviews.length === 0 ? <EmptyState message={t.noReviews} action={<Button quiet label={t.back} onClick={() => history.back()} />} /> : offering.recent_reviews.map((review) => (
+          {offering.recent_reviews.length === 0 ? <EmptyState message={t.noReviews} action={back} /> : offering.recent_reviews.map((review) => (
             <div key={review.created_at}>
               <Body>{reviewStars(review.stars)}</Body>
               {review.comment && <Body>{review.comment}</Body>}
@@ -116,7 +117,7 @@ function WorkerProfileScreen({ id, token }: { id: string; token: string | null |
   return (
     <Screen>
       <Title>{t.title}</Title>
-      <ProfileBody result={result} onRetry={token ? retry : undefined} />
+      <ProfileBody result={result} onRetry={token ? retry : undefined} onBack={() => history.back()} />
       {token && typeof result === 'object' && !(result instanceof ApiError) && <ReportLink targetType="user" targetId={result.id} />}
       <Button quiet label={t.back} onClick={() => history.back()} />
     </Screen>

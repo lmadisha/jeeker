@@ -26,6 +26,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 
 import { LoadingState, RequestState } from './components/ScreenState';
 import { NumberField } from './components/NumberField';
+import PageLink from './components/PageLink';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { OfferingMediaEditor } from './OfferingMedia';
@@ -233,17 +234,16 @@ export function OfferingList({
   offerings,
   onOpen,
   onAdd,
-  onHome,
   onCertificates,
 }: {
   offerings: Offering[];
   onOpen(categoryId: string): void;
   onAdd(): void;
-  onHome(): void;
   onCertificates?(): void;
 }) {
   return (
     <Screen>
+      <PageLink href="/profile" />
       <Title>{t.title}</Title>
       {offerings.length === 0 && <Body>{t.empty}</Body>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: space[2] }}>
@@ -266,7 +266,6 @@ export function OfferingList({
       </ul>
       <Button label={t.add} onClick={onAdd} />
       {onCertificates && <Button quiet label={en.certificates.title} onClick={onCertificates} />}
-      <Button quiet label={t.home} onClick={onHome} />
     </Screen>
   );
 }
@@ -316,12 +315,12 @@ interface Data {
 function Loaded({
   title,
   catalogueFor,
-  onBack,
+  back,
   children,
 }: {
   title: string;
   catalogueFor?: true | string;
-  onBack(): void;
+  back: ReactNode;
   children(data: Data, client: ClientOptions): ReactNode;
 }) {
   const { token } = useSession();
@@ -353,10 +352,10 @@ function Loaded({
     token === null ? 'unauthenticated' : typeof result === 'string' || result instanceof ApiError ? result : undefined;
   return (
     <Screen>
+      {back}
       <Title>{title}</Title>
       <RequestState error={error} loading={!error} label={t.loading} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }}
         retry={token ? () => { setResult(undefined); setAttempt((n) => n + 1); } : undefined} />
-      <Button quiet label={t.home} onClick={onBack} />
     </Screen>
   );
 }
@@ -364,14 +363,13 @@ function Loaded({
 export function MyOfferingsPage() {
   const router = useRouter();
   return (
-    <Loaded title={t.title} onBack={() => router.push('/')}>
+    <Loaded title={t.title} back={<PageLink href="/profile" />}>
       {({ offerings }) => (
         <OfferingList
           offerings={offerings}
           onOpen={(id) => router.push(`/offerings/${id}`)}
           onAdd={() => router.push('/offerings/add')}
           onCertificates={() => router.push('/certificates')}
-          onHome={() => router.push('/')}
         />
       )}
     </Loaded>
@@ -381,7 +379,7 @@ export function MyOfferingsPage() {
 export function AddCategoryPage() {
   const router = useRouter();
   return (
-    <Loaded title={t.addTitle} catalogueFor onBack={() => router.push('/offerings')}>
+    <Loaded title={t.addTitle} catalogueFor back={<PageLink href="/offerings">{t.back}</PageLink>}>
       {({ offerings, categories }) => (
         <AddCategoryView
           categories={categories.filter((x) => !offerings.some((o) => o.category_id === x.id))}
@@ -397,7 +395,7 @@ export function EditOfferingPage() {
   const router = useRouter();
   const { categoryId } = useParams<{ categoryId: string }>();
   return (
-    <Loaded title={t.editTitle} catalogueFor={categoryId} onBack={() => router.push('/offerings')}>
+    <Loaded title={t.editTitle} catalogueFor={categoryId} back={<PageLink href="/offerings">{t.back}</PageLink>}>
       {({ offerings, categories }, client) => {
         const existing = offerings.find((o) => o.category_id === categoryId);
         const name = existing?.category_name ?? categories.find((x) => x.id === categoryId)?.name;

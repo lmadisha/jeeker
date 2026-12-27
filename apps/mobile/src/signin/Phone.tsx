@@ -4,6 +4,7 @@ import { DEFAULT_PHONE_COUNTRY, PIN_RESEND_WAIT_SECONDS, PHONE_COUNTRIES, detect
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+import { Back } from '../components/Back';
 import { LoadingState } from '../components/ScreenState';
 import { Select } from '../components/Select';
 import { apiBaseUrl } from '../config';
@@ -101,6 +102,7 @@ export default function Phone({ email = false, onPhoneCode }: {
       {busy && <LoadingState label={t.sending} rows={1} />}
       <Button action="write" label={email ? en.email.send : t.sendSms} onPress={() => submit('sms')} disabled={busy} />
       {!email && <Button action="write" quiet label={t.sendWhatsApp} onPress={() => submit('whatsapp')} disabled={busy} />}
+      {onPhoneCode && <Back />}
     </Screen>
   );
 }

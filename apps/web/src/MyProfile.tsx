@@ -1,40 +1,22 @@
 'use client';
 
-import { ApiError, getMe } from '@jeeker/api-client';
+import { ApiError } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import type { WorkerProfile } from '@jeeker/shared';
+import { canVerifyId, firstScreen, type MeResponse, type WorkerProfile } from '@jeeker/shared';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 
-import { NotAllowedState } from './components/ScreenState';
-import { apiBaseUrl } from './config';
+import PageLink from './components/PageLink';
+import { LoadingState, RequestState } from './components/ScreenState';
+import Icon from './Icon';
+import MainTitle, { iconLinkStyle } from './MainTitle';
+import { useMe } from './me';
 import { useSession } from './session';
-import { Body, c, Screen, text, Title } from './signin/ui';
+import { Body, c, Screen, text } from './signin/ui';
 import { ProfileBody, useWorkerProfile, type ProfileResult } from './WorkerProfile';
 
 const t = en.myProfile;
-
-function LinkButton({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="jk-btn"
-      style={{
-        ...text(type.button),
-        display: 'grid',
-        placeItems: 'center',
-        justifySelf: 'start',
-        minHeight: size.touchMin,
-        minWidth: size.touchMin,
-        paddingInline: space[3],
-        color: c('link'),
-      }}
-    >
-      {children}
-    </Link>
-  );
-}
 
 /** What is missing from the profile, each with the screen that fixes it. */
 export function profilePrompts({ photo_url, offerings }: WorkerProfile) {
@@ -52,59 +34,98 @@ export function profilePrompts({ photo_url, offerings }: WorkerProfile) {
   return prompts;
 }
 
-/** W-09: the worker's own public profile, what clients see, and what to fix. */
-export function MyProfileView({ result, onRetry }: { result: ProfileResult; onRetry?: () => void }) {
+/** The pages that are reached from Profile. */
+function Rows({ me }: { me: MeResponse }) {
+  const { side } = useMe();
+  const worker = me.types.includes('worker');
+  const client = me.types.includes('client');
+  const other = side === 'client' ? 'worker' : 'client';
+  const rows: [href: string, label: string][] = [];
+  if (canVerifyId(me)) rows.push(['/verify-id', en.verifyId.title]);
+  if (worker) rows.push(
+    ['/applications', en.myApplications.title], ['/offerings', en.offerings.title],
+    ['/earnings', en.earnings.title], ['/payout-account', en.payoutAccount.title],
+  );
+  if (client && worker) rows.push(['/payments', en.payments.title]);
+  rows.push(['/help', en.help.title]);
+  if (client && worker) rows.push([firstScreen(other), other === 'client' ? en.nav.toClient : en.nav.toWorker]);
+  return (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {rows.map(([href, label], index) => (
+        <li key={href} style={{ borderTop: index ? `1px solid ${c('border')}` : undefined }}>
+          <Link href={href} className="jk-btn" style={{
+            ...text(type.bodyLg), display: 'flex', alignItems: 'center', minHeight: size.touchMin,
+            paddingBlock: space[2], color: c('text'), textDecoration: 'none',
+          }}>{label}</Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** W-09: the rows to everything else and, for a worker, their public profile and what to fix. */
+export function MyProfileView({ me, error, result, onRetry }: {
+  me?: MeResponse; error?: string | ApiError; result?: ProfileResult; onRetry?: () => void;
+}) {
   const profile = typeof result === 'object' && !(result instanceof ApiError) ? result : undefined;
+  const worker = me?.types.includes('worker');
   return (
     <Screen>
-      <Title>{t.title}</Title>
-      <Body>{t.note}</Body>
-      <ProfileBody result={result} onRetry={onRetry} />
-      {profile && (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: space[1] }}>
-          {profilePrompts(profile).map((prompt) => (
-            <li key={prompt.href}>
-              <LinkButton href={prompt.href}>{prompt.text}</LinkButton>
-            </li>
-          ))}
-        </ul>
-      )}
-      <LinkButton href="/basic-details">{t.editDetails}</LinkButton>
-      <LinkButton href="/offerings">{t.manageCategories}</LinkButton>
-      <LinkButton href="/payout-account">{en.payoutAccount.title}</LinkButton>
+      <MainTitle action={
+        <Link href="/settings" className="jk-btn" aria-label={en.settings.title} style={iconLinkStyle}>
+          <Icon name="settings" />
+        </Link>
+      }>{t.title}</MainTitle>
+      {!me ? (error ? <RequestState error={error} retry={onRetry} /> : <LoadingState label={en.workerProfile.loading} />) : <>
+        {/* A worker's public profile, below the rows, starts with the name. */}
+        {!worker && me.first_name && <h2 style={{ ...text(type.title2), margin: 0 }}>{me.first_name}</h2>}
+        <Rows me={me} />
+        {worker && <>
+          <Body>{t.note}</Body>
+          <ProfileBody result={result} onRetry={onRetry} />
+        </>}
+        {profile && (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: space[1] }}>
+            {profilePrompts(profile).map((prompt) => (
+              <li key={prompt.href} style={{ display: 'grid' }}>
+                <PageLink href={prompt.href}>{prompt.text}</PageLink>
+              </li>
+            ))}
+          </ul>
+        )}
+        <PageLink href="/basic-details">{t.editDetails}</PageLink>
+      </>}
     </Screen>
   );
 }
 
 export default function MyProfilePage() {
   const { token } = useSession();
-  const [me, setMe] = useState<{ id: string; worker: boolean } | string>();
-  const [meAttempt, setMeAttempt] = useState(0);
+  const { reload } = useMe();
+  // Always the account as it is now, never the stored copy.
+  const [account, setAccount] = useState<MeResponse | ApiError | 'unknown'>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!token) return;
-    getMe({ baseUrl: apiBaseUrl, getToken: () => token }).then(
-      ({ id, types }) => setMe({ id, worker: types.includes('worker') }),
-      () => setMe('unknown'),
+    let active = true;
+    reload().then(
+      (me) => { if (active) setAccount(me); },
+      (error: unknown) => { if (active) setAccount(error instanceof ApiError ? error : 'unknown'); },
     );
-  }, [token, meAttempt]);
-  const id = typeof me === 'object' && me.worker ? me.id : undefined;
-  const { result, retry } = useWorkerProfile(id, token);
-  const retryMe = () => {
-    setMe(undefined);
-    setMeAttempt((previous) => previous + 1);
+    return () => { active = false; };
+  }, [token, attempt, reload]);
+  const me = typeof account === 'object' && !(account instanceof ApiError) ? account : undefined;
+  const { result, retry } = useWorkerProfile(me?.types.includes('worker') ? me.id : undefined, token);
+  const retryAccount = () => {
+    setAccount(undefined);
+    setAttempt((previous) => previous + 1);
   };
-  if (typeof me === 'object' && !me.worker) {
-    return (
-      <Screen>
-        <Title>{t.title}</Title>
-        <NotAllowedState message={t.notWorker} href="/choose-role" label={en.screenState.chooseRole} />
-      </Screen>
-    );
-  }
   return (
     <MyProfileView
-      result={token === null ? 'unauthenticated' : typeof me === 'string' ? me : result}
-      onRetry={token ? (typeof me === 'string' ? retryMe : retry) : undefined}
+      me={token ? me : undefined}
+      error={token === null ? 'unauthenticated' : typeof account === 'string' || account instanceof ApiError ? account : undefined}
+      result={result}
+      onRetry={token ? (me ? retry : retryAccount) : undefined}
     />
   );
 }

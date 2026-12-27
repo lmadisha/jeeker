@@ -2,10 +2,11 @@ import { ApiError, listMyApplications, newIdempotencyKey, withdrawApplication } 
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
 import { en, myApplicationsErrorText } from '@jeeker/i18n';
 import { APPLICATION_STATUSES, formatJobStart, myApplicationHref, type MyApplication } from '@jeeker/shared';
-import { Link, useIsFocused, useRouter } from 'expo-router';
+import { Link, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
@@ -84,7 +85,7 @@ function Applications({ token }: { token: string }) {
           prerequisite={{ href: '/choose-role', label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />
       )}
       {!rows && !loadError && <LoadingState label={t.loading} />}
-      {rows?.length === 0 && !loadError && <EmptyState message={t.empty} action={<Link href="/browse" asChild><Button quiet label={en.screenState.browseJobs} onPress={() => {}} /></Link>} />}
+      {rows?.length === 0 && !loadError && <EmptyState message={t.empty} action={<Link href="/browse" dismissTo asChild><Button quiet label={en.screenState.browseJobs} onPress={() => {}} /></Link>} />}
       {rows && APPLICATION_STATUSES.map((status) => {
         const group = rows.filter((row) => row.status === status);
         if (!group.length) return null;
@@ -134,10 +135,9 @@ function Applications({ token }: { token: string }) {
 
 export default function MyApplications() {
   const { token } = useSession();
-  const router = useRouter();
   return (
     <Screen scroll>
-      <Button quiet label={t.back} onPress={() => router.dismissTo('/')} />
+      <Back />
       <Title>{t.title}</Title>
       {token === undefined ? <LoadingState label={en.signIn.loadingSession} /> :
         token ? <Applications key={token} token={token} /> : <Body>{en.errors.unauthenticated}</Body>}

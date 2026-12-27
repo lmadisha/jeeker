@@ -1,0 +1,317 @@
+// @vitest-environment jsdom
+
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+
+import { ApiError, getHirePreview, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles } from '@jeeker/api-client';
+import { en } from '@jeeker/i18n';
+import type { MeResponse, WorkerProfile } from '@jeeker/shared';
+import { act, type ReactNode } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+import AddPhone from './app/add-phone';
+import BasicDetailsRoute from './app/basic-details';
+import ChooseRole from './app/choose-role';
+import ConfirmHirePage from './src/ConfirmHire';
+import ForYou from './src/ForYou';
+import { MyJobsPage } from './src/MyJobs';
+import MyProfile from './src/MyProfile';
+import { EditOfferingPage, MyOfferingsPage } from './src/Offerings';
+import PaymentWaiting from './src/PaymentWaiting';
+import { PaymentReceiptPage } from './src/Payments';
+import Phone from './src/signin/Phone';
+
+const { createRoot } = createRequire(resolve('apps/web/package.json'))('react-dom/client') as typeof import('react-dom/client');
+
+const mocks = vi.hoisted(() => ({
+  me: undefined as unknown,
+  side: 'worker' as string,
+  behind: true,
+  focused: true,
+  stack: ['(tabs)'] as string[],
+  router: { push: vi.fn(), navigate: vi.fn(), replace: vi.fn(), back: vi.fn(), dismissTo: vi.fn(), canGoBack: () => true },
+  details: {} as { onBack?: () => void; onDone: () => void },
+  reload: vi.fn(),
+}));
+
+vi.mock('@jeeker/api-client', async (load) => ({
+  ...await load<typeof import('@jeeker/api-client')>(),
+  getHirePreview: vi.fn(), getPaymentReceipt: vi.fn(), getRecommendedJobs: vi.fn(), getWorkerProfile: vi.fn(),
+  listCategories: vi.fn(), listMyJobs: vi.fn(), listMyOfferings: vi.fn(), pollBooking: vi.fn(), saveOffering: vi.fn(), setRoles: vi.fn(),
+}));
+vi.mock('expo-router', async () => {
+  const { useEffect } = await import('react');
+  return {
+    Link: ({ children, href, dismissTo }: { children: ReactNode; href: unknown; dismissTo?: boolean }) =>
+      <a data-href={String(href)} data-dismiss={String(!!dismissTo)}>{children}</a>,
+    Redirect: () => null,
+    useRouter: () => ({ ...mocks.router, canGoBack: () => mocks.behind }),
+    useNavigation: () => ({ getState: () => ({ routes: mocks.stack.map((name) => ({ name })) }) }),
+    useIsFocused: () => mocks.focused,
+    useLocalSearchParams: () => ({ id: 'id', applicationId: 'application', categoryId: 'events' }),
+    useFocusEffect: (callback: () => void | (() => void)) => { useEffect(() => callback(), [callback]); },
+  };
+});
+vi.mock('expo-secure-store', () => ({ getItemAsync: vi.fn(), setItemAsync: vi.fn(), deleteItemAsync: vi.fn() }));
+vi.mock('expo-image-picker', () => ({}));
+vi.mock('expo-file-system', () => ({}));
+vi.mock('expo-image-manipulator', () => ({}));
+vi.mock('expo-constants', () => ({ default: {}, ExecutionEnvironment: {} }));
+vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: () => null, useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock('expo-web-browser', () => ({ openAuthSessionAsync: vi.fn() }));
+vi.mock('expo-linking', () => ({ createURL: (path: string) => path }));
+vi.mock('react-native', () => ({
+  Alert: {},
+  Image: () => null,
+  AppState: { addEventListener: () => ({ remove() {} }) },
+  FlatList: ({ ListHeaderComponent, ListFooterComponent }: { ListHeaderComponent?: ReactNode; ListFooterComponent?: ReactNode }) =>
+    <div>{ListHeaderComponent}{ListFooterComponent}</div>,
+  Pressable: ({ children, onPress, accessibilityLabel, accessibilityState }: {
+    children: ReactNode; onPress?: () => void; accessibilityLabel?: string; accessibilityState?: { checked?: boolean };
+  }) => <div role="link" aria-label={accessibilityLabel} aria-checked={accessibilityState?.checked} onClick={onPress}>{children}</div>,
+  ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  StyleSheet: { hairlineWidth: 1 },
+  Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
+vi.mock('./src/me', () => ({
+  useMe: () => ({
+    me: mocks.me, side: mocks.side, unread: 0, setSide: () => {}, refreshUnread: () => {},
+    reload: mocks.reload,
+  }),
+  useCompleteAccount: () => !!(mocks.me as { complete?: boolean } | undefined)?.complete,
+}));
+vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
+vi.mock('./src/connectivity', () => ({ useOffline: () => false }));
+vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session', phone: '', startPin: () => {} }) }));
+vi.mock('./src/BasicDetails', () => ({ default: (props: typeof mocks.details) => { mocks.details = props; return null; } }));
+vi.mock('./src/components/NumberField', () => ({ NumberField: () => null, default: () => null }));
+vi.mock('./src/components/Select', () => ({ Select: () => null, default: () => null }));
+vi.mock('./src/OfferingMedia', () => ({ OfferingMediaEditor: () => null, OfferingMediaGrid: () => null }));
+vi.mock('./src/location', () => ({ getDeviceLocation: vi.fn() }));
+vi.mock('./src/signin/ui', () => ({
+  Body: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  Button: ({ label, onPress, disabled, quiet }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean }) =>
+    <button disabled={disabled} className={quiet ? 'quiet' : undefined} onClick={onPress}>{label}</button>,
+  ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  Field: () => null,
+  Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  ThemedSwitch: () => null,
+  Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
+  useTheme: () => ({ colours: {} }),
+}));
+
+const account = (change: object = {}) => ({
+  id: 'me', first_name: 'Lebo', types: ['worker'], level: 1, permissions: { 'account.verify_id': 'own' },
+  suspended: false, details_complete: true, email: 'l@example.test', complete: true, ...change,
+}) as unknown as MeResponse;
+const worker: WorkerProfile = {
+  id: 'me', first_name: 'Lebo', photo_url: 'photo', badges: { id_verified: false }, new_worker: true, offerings: [],
+};
+let view: HTMLElement;
+let root: ReturnType<typeof createRoot>;
+
+async function mount(node: ReactNode, me: MeResponse | undefined = account()) {
+  mocks.me = me;
+  mocks.reload.mockResolvedValue(me);
+  view = document.createElement('div');
+  root = createRoot(view);
+  await act(async () => root.render(node));
+}
+const all = () => [...view.querySelectorAll<HTMLElement>('button, [role="link"]')];
+const texts = () => all().map((item) => item.textContent);
+const press = (label: string) => act(async () => all().find((item) => item.textContent === label)!.click());
+const count = (label: string) => texts().filter((text) => text === label).length;
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.clearAllMocks();
+  mocks.behind = true;
+  mocks.focused = true;
+  mocks.side = 'worker';
+  mocks.stack = ['(tabs)'];
+  vi.mocked(getWorkerProfile).mockResolvedValue(worker);
+});
+afterEach(() => act(async () => root.unmount()));
+
+const workerRows = [en.myApplications.title, en.offerings.title, en.earnings.title, en.payoutAccount.title];
+
+test('a client sees first name, gear, rows and Edit details', async () => {
+  await mount(<MyProfile />, account({ types: ['client'] }));
+  expect(view.textContent).toContain('Lebo');
+  expect(view.querySelector(`[aria-label="${en.settings.title}"]`)).not.toBeNull();
+  expect(texts().filter(Boolean)).toEqual([en.verifyId.title, en.push.account, en.help.title, en.myProfile.editDetails]);
+  expect(getWorkerProfile).not.toHaveBeenCalled();
+});
+
+test('a worker sees the rows and the public profile, with no Back inside it', async () => {
+  await mount(<MyProfile />);
+  expect(texts().filter(Boolean)).toEqual([en.verifyId.title, ...workerRows, en.push.account, en.help.title,
+    en.myProfile.addCategory, en.myProfile.editDetails]);
+  expect(view.textContent).toContain(en.workerProfile.noCategories);
+  // The name is in the public profile only, and the note stands right above that.
+  const page = view.textContent!;
+  expect(page.indexOf(en.myProfile.note)).toBeGreaterThan(page.indexOf(en.help.title));
+  expect(page.indexOf('Lebo')).toBeGreaterThan(page.indexOf(en.myProfile.note));
+  await press(en.earnings.title);
+  expect(mocks.router.navigate).toHaveBeenLastCalledWith('/earnings');
+});
+
+test.each(['client', 'worker'])('someone who is both sees the same rows on the %s side, and can switch', async (side) => {
+  mocks.side = side;
+  await mount(<MyProfile />, account({ types: ['client', 'worker'] }));
+  for (const row of [...workerRows, en.payments.title]) expect(texts()).toContain(row);
+  await press(side === 'client' ? en.nav.toWorker : en.nav.toClient);
+  expect(mocks.router.navigate).toHaveBeenLastCalledWith(side === 'client' ? '/for-you' : '/jobs');
+});
+
+test.each([[account(), true], [account({ level: 2 }), false], [account({ permissions: {} }), false]])(
+  'Verify your ID shows only to someone who may still verify (%#)', async (me, offered) => {
+    vi.mocked(getRecommendedJobs).mockResolvedValue([]);
+    await mount(<MyProfile />, me);
+    expect(texts().includes(en.verifyId.title)).toBe(offered);
+    await act(async () => root.unmount());
+    await mount(<ForYou />, me);
+    expect(!!view.querySelector('[data-href="/verify-id"]')).toBe(offered);
+  });
+
+test('Profile offers a retry when the account cannot be loaded, with the gear', async () => {
+  mocks.reload.mockRejectedValueOnce(new ApiError(500, 'unknown', 'Failed'));
+  view = document.createElement('div');
+  root = createRoot(view);
+  await act(async () => root.render(<MyProfile />));
+  expect(view.querySelector(`[aria-label="${en.settings.title}"]`)).not.toBeNull();
+  mocks.reload.mockResolvedValue(account());
+  await press(en.screenState.retry);
+  expect(view.textContent).toContain('Lebo');
+});
+
+test('Profile keeps its rows when a later refresh fails', async () => {
+  await mount(<MyProfile />);
+  mocks.focused = false;
+  await act(async () => root.render(<MyProfile />));
+  mocks.reload.mockRejectedValue(new ApiError(0, 'network_error', 'Offline'));
+  mocks.focused = true;
+  await act(async () => root.render(<MyProfile />));
+  expect(mocks.reload).toHaveBeenCalledTimes(2);
+  expect(texts()).toContain(en.earnings.title);
+});
+
+test('My jobs shows one Post a job while it loads, after it failed and with a list', async () => {
+  const client = account({ types: ['client'] });
+  vi.mocked(listMyJobs).mockReturnValueOnce(new Promise(() => {}));
+  await mount(<MyJobsPage />, client);
+  expect(count(en.signIn.postJob)).toBe(1);
+  for (const answer of [() => Promise.reject(new ApiError(500, 'unknown', 'Failed')), () => Promise.resolve([])]) {
+    await act(async () => root.unmount());
+    vi.mocked(listMyJobs).mockImplementationOnce(answer);
+    await mount(<MyJobsPage />, client);
+    expect(count(en.signIn.postJob)).toBe(1);
+  }
+  await act(async () => root.unmount());
+  vi.mocked(listMyJobs).mockRejectedValueOnce(new ApiError(403, 'permission_denied', 'No'));
+  await mount(<MyJobsPage />, account());
+  expect(count(en.signIn.postJob)).toBe(0);
+});
+
+test('My jobs fills only Verify your ID for a client who cannot post yet', async () => {
+  vi.mocked(listMyJobs).mockRejectedValueOnce(new ApiError(403, 'id_not_verified', 'No'));
+  await mount(<MyJobsPage />, account({ types: ['client'] }));
+  expect(count(en.signIn.postJob)).toBe(1);
+  expect([...view.querySelectorAll('button:not(.quiet)')].map((b) => b.textContent)).toEqual([en.notVerified.action]);
+});
+
+test('My categories and a category go back with one Back each', async () => {
+  vi.mocked(listMyOfferings).mockResolvedValue([]);
+  await mount(<MyOfferingsPage />);
+  await press(en.push.back);
+  expect(mocks.router.back).toHaveBeenCalledOnce();
+  expect(mocks.router.push).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['below it', ['(tabs)', 'offerings/index', 'offerings/[categoryId]'], true],
+  ['not in the stack', ['(tabs)', 'offerings/[categoryId]'], false],
+])('saving a category with My categories %s', async (_, stack, returnsToList) => {
+  mocks.stack = stack;
+  vi.mocked(listMyOfferings).mockResolvedValue([{
+    id: 'offering', category_id: 'events', category_name: 'Events', rate_cents: 10000, currency: 'ZAR',
+    base_location: { lat: -26, lng: 28 }, max_distance_km: 10, availability: { days: ['mon'] }, is_active: true, media: [],
+  } as never]);
+  vi.mocked(listCategories).mockResolvedValue([]);
+  vi.mocked(saveOffering).mockResolvedValue(undefined as never);
+  await mount(<EditOfferingPage />);
+  await press(en.offerings.save);
+  expect(saveOffering).toHaveBeenCalledOnce();
+  expect(mocks.router.dismissTo.mock.calls).toEqual(returnsToList ? [['/offerings']] : []);
+  expect(mocks.router.back).toHaveBeenCalledTimes(returnsToList ? 0 : 1);
+});
+
+test('a receipt returns to the Payments tab', async () => {
+  vi.mocked(getPaymentReceipt).mockReturnValue(new Promise(() => {}));
+  await mount(<PaymentReceiptPage />);
+  expect(view.querySelector('[data-href="/payments"]')!.getAttribute('data-dismiss')).toBe('true');
+});
+
+test.each([true, false])('Back on Confirm hire adds no page (something behind: %s)', async (behind) => {
+  mocks.behind = behind;
+  vi.mocked(getHirePreview).mockReturnValue(new Promise(() => {}));
+  await mount(<ConfirmHirePage />);
+  await press(en.push.back);
+  if (behind) expect(mocks.router.back).toHaveBeenCalledOnce();
+  else expect(mocks.router.replace).toHaveBeenCalledExactlyOnceWith('/');
+  expect(mocks.router.push).not.toHaveBeenCalled();
+  expect(mocks.router.navigate).not.toHaveBeenCalled();
+});
+
+test.each([{}, { timedOut: true }, { offline: true }])('payment waiting shows View booking (%o)', async (snapshot) => {
+  vi.mocked(pollBooking).mockImplementation((_, update) => {
+    update(snapshot);
+    return () => {};
+  });
+  await mount(<PaymentWaiting />);
+  await press(en.bookings.bookingLink);
+  expect(mocks.router.dismissTo).toHaveBeenCalledExactlyOnceWith({ pathname: '/bookings/[id]', params: { id: 'id' } });
+});
+
+test('role choice has the roles of the account chosen, and returns where it was opened from', async () => {
+  vi.mocked(setRoles).mockResolvedValue(account({ types: ['client'] }));
+  await mount(<ChooseRole />, account({ types: ['client'] }));
+  expect([...view.querySelectorAll('[aria-checked="true"]')].map((item) => item.textContent)).toEqual([expect.stringContaining(en.roleClient)]);
+  expect(count(en.push.back)).toBe(1);
+  await press(en.roleContinue);
+  expect(mocks.router.back).toHaveBeenCalledOnce();
+  // Once to open the form and once so that the menu has the new roles.
+  expect(mocks.reload).toHaveBeenCalledTimes(2);
+});
+
+test('role choice during sign-up has no Back and goes to /', async () => {
+  vi.mocked(setRoles).mockResolvedValue(account({ types: ['client'] }));
+  await mount(<ChooseRole />, account({ types: [] }));
+  expect(count(en.push.back)).toBe(0);
+  await act(async () => (view.querySelector<HTMLElement>('[aria-checked]')!).click());
+  await press(en.roleContinue);
+  expect(mocks.router.replace).toHaveBeenCalledExactlyOnceWith('/');
+});
+
+test('details return to where they were opened from, and to / during sign-up', async () => {
+  await mount(<BasicDetailsRoute />);
+  expect(mocks.details.onBack).toBeDefined();
+  mocks.details.onDone();
+  expect(mocks.router.back).toHaveBeenCalledOnce();
+  await act(async () => root.unmount());
+  await mount(<BasicDetailsRoute />, account({ complete: false }));
+  expect(mocks.details.onBack).toBeUndefined();
+  mocks.details.onDone();
+  expect(mocks.router.replace).toHaveBeenCalledExactlyOnceWith('/');
+});
+
+test('adding a phone number has a Back, and signing in has none', async () => {
+  await mount(<AddPhone />);
+  await press(en.push.back);
+  expect(mocks.router.back).toHaveBeenCalledOnce();
+  await act(async () => root.unmount());
+  await mount(<Phone />);
+  expect(count(en.push.back)).toBe(0);
+});

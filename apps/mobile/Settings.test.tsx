@@ -14,13 +14,13 @@ import { SessionProvider } from './src/session';
 
 const { createRoot } = createRequire(resolve('apps/web/package.json'))('react-dom/client') as typeof import('react-dom/client');
 const mocks = vi.hoisted(() => ({
-  replace: vi.fn(),
+  router: { replace: vi.fn(), push: vi.fn(), canDismiss: () => true, dismissAll: vi.fn() },
   removePushDevices: vi.fn(),
   storage: new Map<string, string>(),
   files: new Map<string, string>(),
 }));
 
-vi.mock('expo-router', () => ({ useRouter: () => ({ replace: mocks.replace }) }));
+vi.mock('expo-router', () => ({ useRouter: () => mocks.router }));
 vi.mock('expo-file-system', () => {
   class Directory {
     readonly path: string;
@@ -97,6 +97,8 @@ test('keeps an account with open bookings, resumes cleanup after restart and byp
     .mockResolvedValueOnce(result(200, profile))
     .mockResolvedValueOnce(result(409, { error: { code: 'account_deletion_bookings_open' } }))
     .mockResolvedValueOnce(result(200, profile))
+    .mockResolvedValueOnce(result(409, { error: { code: 'account_deletion_bookings_open' } }))
+    .mockResolvedValueOnce(result(200, profile))
     .mockResolvedValueOnce(result(503, { error: { code: 'account_deletion_cleanup_pending' } }))
     .mockResolvedValueOnce(result(200, { deleted: true }));
   vi.stubGlobal('fetch', send);
@@ -115,10 +117,18 @@ test('keeps an account with open bookings, resumes cleanup after restart and byp
     expect(container.textContent).toContain(t.states.blocked);
     expect(button(t.retry)).toBeUndefined();
     await act(() => button(t.bookings).click());
-    expect(mocks.replace).toHaveBeenLastCalledWith('/bookings');
+    expect(mocks.router.dismissAll).toHaveBeenCalledOnce();
+    expect(mocks.router.replace).toHaveBeenCalledExactlyOnceWith('/bookings');
     expect(mocks.storage.get('session_token')).toBe(session);
     expect(mocks.files.has(cache)).toBe(true);
     expect(mocks.files.has(queued)).toBe(true);
+
+    // Settings opens on top of Profile again, whatever page the tabs restarted on.
+    await act(() => button(t.title).click());
+    await act(() => button(t.confirm).click());
+    await act(() => button(en.settings.back).click());
+    expect(mocks.router.replace).toHaveBeenLastCalledWith('/profile');
+    expect(mocks.router.push).toHaveBeenCalledExactlyOnceWith('/settings');
 
     await act(() => button(t.title).click());
     await act(() => button(t.confirm).click());
@@ -128,9 +138,9 @@ test('keeps an account with open bookings, resumes cleanup after restart and byp
     root = createRoot(container);
     await act(() => root.render(screen()));
     expect(container.textContent).toContain(t.states.pending);
-    expect(send).toHaveBeenCalledTimes(4);
+    expect(send).toHaveBeenCalledTimes(6);
     await act(() => button(t.retry).click());
-    expect(send.mock.calls[3]).toEqual(send.mock.calls[4]);
+    expect(send.mock.calls[5]).toEqual(send.mock.calls[6]);
     expect(container.textContent).toContain(t.states.complete);
     expect(mocks.storage.has('session_token')).toBe(false);
     expect(mocks.files.has(cache)).toBe(false);
@@ -139,5 +149,27 @@ test('keeps an account with open bookings, resumes cleanup after restart and byp
   } finally {
     await act(() => root.unmount());
     vi.unstubAllGlobals();
+  }
+});
+
+test('Sign out is there once while the settings load, when they cannot be loaded and when they can', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  mocks.storage.set('session_token', JSON.stringify({ token: 'session', scope: 'scope' }));
+  mocks.files.clear();
+  const profile = { first_name: 'Demo', types: ['client'], permissions: { 'account.manage': 'own' }, settings: { language: 'en', notifications: {} } };
+  for (const answer of [
+    () => new Promise<never>(() => {}),
+    async () => ({ ok: false, status: 500, json: async () => ({ error: { code: 'unknown' } }) }),
+    async () => ({ ok: true, status: 200, json: async () => profile }),
+  ]) {
+    vi.stubGlobal('fetch', vi.fn<FetchLike>(answer));
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      await act(() => root.render(<SessionProvider><Settings /></SessionProvider>));
+      expect([...container.querySelectorAll('button')].filter((item) => item.textContent === en.signIn.signOut)).toHaveLength(1);
+    } finally {
+      await act(() => root.unmount());
+    }
   }
 });

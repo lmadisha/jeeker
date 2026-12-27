@@ -2,10 +2,11 @@ import { ApiError, getMyCertificates, uploadCertificate, type ClientOptions } fr
 import { fontFamily, radius, space, type } from '@jeeker/design-tokens';
 import { certificateErrorText, en } from '@jeeker/i18n';
 import type { CertificateRequirement } from '@jeeker/shared';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { PrivateImageUpload } from './PrivateImageUpload';
@@ -15,7 +16,7 @@ import { Body, Button, Screen, Title, useTheme } from './signin/ui';
 const t = en.certificates;
 const actions = en.verifyId;
 
-function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: () => void }) {
+function CertificatesView({ client }: { client: ClientOptions }) {
   const { colours } = useTheme();
   const [requirements, setRequirements] = useState<CertificateRequirement[]>();
   const [error, setError] = useState<string | ApiError>();
@@ -92,23 +93,21 @@ function CertificatesView({ client, onBack }: { client: ClientOptions; onBack?: 
       {!error && requirements?.some(({ certificate }) => certificate?.status === 'pending') && (
         <Button label={actions.refresh} disabled={loading} onPress={refresh} />
       )}
-      {onBack && <Button quiet label={en.offerings.title} onPress={onBack} />}
+      <Back />
     </Screen>
   );
 }
 
 export default function Certificates() {
   const { token } = useSession();
-  const router = useRouter();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
-  const onBack = () => router.replace('/offerings');
 
-  if (token) return <CertificatesView key={token} client={client} onBack={onBack} />;
+  if (token) return <CertificatesView key={token} client={client} />;
   return (
     <Screen>
       <Title>{t.title}</Title>
       <Body>{token === undefined ? en.signIn.loadingSession : en.errors.unauthenticated}</Body>
-      <Button quiet label={en.myJobs.home} onPress={() => router.replace('/')} />
+      <Back />
     </Screen>
   );
 }

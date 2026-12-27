@@ -56,6 +56,7 @@ These are records of past work, not rules.
 | [First design review](design/review-notes.md) | The first screens and their [gallery](design/review.html), 11 November 2026 |
 | [Workflow friction review](engineering/friction-review-2026-11-13.md) and its [Codex part](engineering/codex-friction-review-2026-11-13.md) | How the coding agents worked, 13 November 2026 |
 | [First API draft](api-foundation.md) and [first pseudocode](pseudocode-foundation.md) | Replaced where they disagree with `api.md` and `pseudocode.md` |
+| [App navigation plan](plans/2026-12-25-2119-feat-app-navigation-plan.md) | How the menu of both apps (#361) was planned, 25 December 2026. The rules are in [`screens.md`](screens.md#menu-361) |
 | [Changelog](archive/changelog.md) | Changes until 25 December 2026. Later ones are in their pull requests |
 | [Decisions log](archive/decisions-log.md) | Every decision with its date until 25 December 2026. The rules that hold today are in [`decisions.md`](decisions.md) |
 | [Business decisions](archive/business-decisions.md) | The story behind decisions until 25 December 2026. Later ones are in [`decisions.md`](decisions.md) |

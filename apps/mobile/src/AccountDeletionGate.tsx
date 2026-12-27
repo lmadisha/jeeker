@@ -23,8 +23,11 @@ export default function AccountDeletionGate({ children }: { children: ReactNode 
 
   async function leave(href: '/bookings' | '/settings' | '/') {
     setFailed(false);
-    if (await dismissDeletion()) router.replace(href);
-    else setFailed(true);
+    if (!(await dismissDeletion())) return setFailed(true);
+    // This screen took the place of the tabs, which start again on a page of either side. So open a known one.
+    if (router.canDismiss()) router.dismissAll();
+    router.replace(href === '/settings' ? '/profile' : href);
+    if (href === '/settings') router.push(href);
   }
 
   return (

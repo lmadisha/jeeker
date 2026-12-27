@@ -12,7 +12,7 @@ import { useSession } from '../session';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 
 /** S-03 */
-export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void } = {}) {
+export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () => void; onBack?: () => void } = {}) {
   const router = useRouter();
   const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, token: sessionToken } = useSession();
   const email = !onPhoneVerified && pinMethod === 'email';
@@ -111,6 +111,7 @@ export default function Pin({ onPhoneVerified }: { onPhoneVerified?: () => void 
           disabled={wait > 0 || busy || sending}
         />
       </form>
+      {onBack && <Button quiet label={en.push.back} onClick={onBack} />}
     </Screen>
   );
 }

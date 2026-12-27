@@ -83,9 +83,9 @@ caller's devices. Its `remove_device` access lets any signed-in user, including
 a suspended user, remove their own device only. A suspended user is otherwise refused by the API with `403 account_suspended` on every route except `GET /v1/me` (#118). The permissions returned by
 `GET /v1/me` continue to describe ordinary account access.
 
-S-07 (#115) also uses `account.manage` on the caller's own account: reading the
-notification list is read access, so a suspended user can still read it, and
-marking notifications read is a write. No new permission was added.
+S-07 (#115) also uses `account.manage` on the caller's own account, for reading
+the notification list and for marking notifications read. A suspended user is
+refused both. No new permission was added.
 
 S-16 settings reads and writes (#159) reuse `account.manage` on the caller’s
 own account. `GET /v1/me` includes preferences only when the caller can manage

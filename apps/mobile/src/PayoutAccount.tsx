@@ -8,10 +8,11 @@ import {
 import { radius, space } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { parsePayoutAccountInput, type PayoutAccountStatus } from '@jeeker/shared';
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, RequestState } from './components/ScreenState';
 import { Select } from './components/Select';
 import { apiBaseUrl } from './config';
@@ -27,7 +28,7 @@ const typeOptions = [
 ];
 
 /** W-14 on mobile. The bank details go to the provider through the API and are cleared once saved. */
-function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?: () => void }) {
+function PayoutAccountView({ client }: { client: ClientOptions }) {
   const { colours } = useTheme();
   const [status, setStatus] = useState<PayoutAccountStatus>();
   const [loadError, setLoadError] = useState<ApiError | string>();
@@ -186,23 +187,21 @@ function PayoutAccountView({ client, onBack }: { client: ClientOptions; onBack?:
           )}
         </View>
       )}
-      {onBack && <Button quiet label={en.myJobs.home} onPress={onBack} />}
+      <Back />
     </Screen>
   );
 }
 
 export default function PayoutAccount() {
   const { token } = useSession();
-  const router = useRouter();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
-  const onBack = () => router.replace('/');
 
-  if (token) return <PayoutAccountView key={token} client={client} onBack={onBack} />;
+  if (token) return <PayoutAccountView key={token} client={client} />;
   return (
     <Screen>
       <Title>{t.title}</Title>
       <Body>{token === undefined ? en.signIn.loadingSession : en.errors.unauthenticated}</Body>
-      <Button quiet label={en.myJobs.home} onPress={onBack} />
+      <Back />
     </Screen>
   );
 }

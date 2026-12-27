@@ -33,7 +33,6 @@ function Badge({ kind }: { kind: PaymentItem['kind'] }) {
 export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentItem[]; error?: string | ApiError; onRetry?: () => void }) {
   return (
     <Screen>
-      <Link href="/bookings" className="jk-btn" style={{ ...linkStyle, alignSelf: 'flex-start' }}>{en.bookings.title}</Link>
       <Title>{t.title}</Title>
       {!payments && !error && <LoadingState label={t.loading} />}
       {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}

@@ -10,6 +10,7 @@ import AccountDeletionGate from '../src/AccountDeletionGate';
 import { OfflineState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useOffline } from '../src/connectivity';
+import { MeProvider, PageGuard } from '../src/me';
 import { OfflineWriteNotice } from '../src/offline-writes';
 import { SessionProvider, useSession } from '../src/session';
 import { usePushNavigation } from '../src/usePushNavigation';
@@ -21,7 +22,7 @@ void SplashScreen.preventAutoHideAsync();
 const fill = { flex: 1 };
 
 function PushNavigation() {
-  usePushNavigation(!!useSession().token);
+  usePushNavigation();
   return null;
 }
 
@@ -49,30 +50,33 @@ export default function RootLayout() {
 
   return (
     <SessionProvider>
-      <PushNavigation />
-      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
-      <View style={[fill, background]} onLayout={SplashScreen.hide}>
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: background }}
-          screenLayout={({ children }) => (
-            // The starter uses system fonts, so the first screen layout is the readiness signal.
-            <View
-              style={fill}
-              onLayout={ready ? undefined : () => setReady(true)}
-              importantForAccessibility={ready ? 'auto' : 'no-hide-descendants'}
-              accessibilityElementsHidden={!ready}
-            >
-              <SessionScreen>
-                <AccountDeletionGate>
-                  {ready && <ConnectionNotice />}
-                  {children}
-                </AccountDeletionGate>
-              </SessionScreen>
-            </View>
-          )}
-        />
-        {!ready && <StartupScreen />}
-      </View>
+      <MeProvider>
+        <PushNavigation />
+        <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+        <View style={[fill, background]} onLayout={SplashScreen.hide}>
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: background }}
+            screenLayout={({ children }) => (
+              // The starter uses system fonts, so the first screen layout is the readiness signal.
+              <View
+                style={fill}
+                onLayout={ready ? undefined : () => setReady(true)}
+                importantForAccessibility={ready ? 'auto' : 'no-hide-descendants'}
+                accessibilityElementsHidden={!ready}
+              >
+                <SessionScreen>
+                  <AccountDeletionGate>
+                    {ready && <ConnectionNotice />}
+                    {children}
+                  </AccountDeletionGate>
+                </SessionScreen>
+              </View>
+            )}
+          />
+          {!ready && <StartupScreen />}
+        </View>
+        <PageGuard />
+      </MeProvider>
     </SessionProvider>
   );
 }

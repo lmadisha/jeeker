@@ -10,6 +10,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
+import MainTitle from './MainTitle';
+import { useMe } from './me';
+import { NotificationBell } from './Notifications';
 import { JobAmounts, PostJobForm } from './PostJob';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, Title } from './signin/ui';
@@ -18,15 +21,20 @@ const t = en.myJobs;
 const groups = ['open', 'in_review', 'filled', 'completed'] as const;
 const codeOf = (error: unknown) => error instanceof ApiError ? error.code : 'unknown';
 
-export function MyJobsView({ jobs, onOpen, onPost, onHome }: {
-  jobs: JobSummary[]; onOpen(id: string): void; onPost(): void; onHome(): void;
+/** The rail and the sidebar have this button from 640 px. */
+function PostButton({ onPost, quiet }: { onPost(): void; quiet?: boolean }) {
+  return <div className="jk-phone-only" style={{ display: 'grid' }}><Button quiet={quiet} label={en.signIn.postJob} onClick={onPost} /></div>;
+}
+
+export function MyJobsView({ jobs, onOpen, onPost }: {
+  jobs: JobSummary[]; onOpen(id: string): void; onPost(): void;
 }) {
   const visible = groups.map((status) => ({ status, jobs: jobs.filter((job) => job.status === status) }));
   return (
     <Screen>
-      <Title>{t.title}</Title>
+      <MainTitle action={<NotificationBell />}>{t.title}</MainTitle>
+      <PostButton onPost={onPost} />
       {visible.every((group) => group.jobs.length === 0) && <Body>{t.empty}</Body>}
-      <Button label={en.signIn.postJob} onClick={onPost} />
       {visible.map(({ status, jobs: items }) => items.length > 0 && (
         <section key={status}>
           <h2 style={{ ...text(type.title3), margin: 0 }}>{t.statuses[status]}</h2>
@@ -47,7 +55,6 @@ export function MyJobsView({ jobs, onOpen, onPost, onHome }: {
           </ul>
         </section>
       ))}
-      <Button quiet label={t.home} onClick={onHome} />
     </Screen>
   );
 }
@@ -80,12 +87,13 @@ export function MyJobsPage() {
   const { token } = useSession();
   const router = useRouter();
   return <JobList key={token} token={token} onOpen={(id) => router.push(`/jobs/${id}`)}
-    onPost={() => router.push('/post-job')} onHome={() => router.push('/')} />;
+    onPost={() => router.push('/post-job')} />;
 }
 
-function JobList({ token, onOpen, onPost, onHome }: {
-  token: string | null | undefined; onOpen(id: string): void; onPost(): void; onHome(): void;
+function JobList({ token, onOpen, onPost }: {
+  token: string | null | undefined; onOpen(id: string): void; onPost(): void;
 }) {
+  const { me } = useMe();
   const [result, setResult] = useState<JobSummary[] | string | ApiError>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -98,14 +106,18 @@ function JobList({ token, onOpen, onPost, onHome }: {
     return () => { active = false; };
   }, [token, attempt]);
 
-  if (Array.isArray(result)) return <MyJobsView jobs={result} onOpen={onOpen} onPost={onPost} onHome={onHome} />;
+  if (Array.isArray(result)) return <MyJobsView jobs={result} onOpen={onOpen} onPost={onPost} />;
   const error = token === null ? 'unauthenticated' : result;
+  const refused = error instanceof ApiError && error.status === 403;
+  // Someone who is not a client gets the "not allowed" state alone.
+  const client = me ? me.types.includes('client') : !refused;
   return (
     <Screen>
-      <Title>{t.title}</Title>
+      <MainTitle action={<NotificationBell />}>{t.title}</MainTitle>
+      {/* That state has a filled button of its own, and a screen has one (docs/design.md 1.3). */}
+      {client && <PostButton onPost={onPost} quiet={refused} />}
       <RequestState error={error} loading={!error} label={t.loading} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.clientRoleRequired }}
         retry={token ? () => { setResult(undefined); setAttempt((n) => n + 1); } : undefined} />
-      <Button quiet label={t.home} onClick={onHome} />
     </Screen>
   );
 }

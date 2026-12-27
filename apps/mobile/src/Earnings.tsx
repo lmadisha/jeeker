@@ -44,7 +44,7 @@ export default function Earnings() {
 
   const failure = token === null ? 'unauthenticated' : error;
   return (
-    <Screen scroll>
+    <Screen scroll tab>
       <Title>{t.title}</Title>
       {!earnings && !failure && <LoadingState label={t.loading} />}
       {failure && <RequestState error={failure} fallback={t.error} retry={token ? () => setAttempt((n) => n + 1) : undefined} />}
@@ -78,11 +78,8 @@ export default function Earnings() {
           </Pressable>
         ))}
       </>}
-      <Link href="/" asChild>
-        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
-          <Text style={{ ...type.button, color: colours.link }}>{t.home}</Text>
-        </Pressable>
-      </Link>
+      {/* Earnings is a tab without a place in the bar, so this is a change of tab. */}
+      <Button quiet label={en.push.back} onPress={() => router.navigate('/profile')} />
     </Screen>
   );
 }

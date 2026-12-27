@@ -12,12 +12,13 @@ import { useConnectionState } from './connectivity';
 
 const t = en.email;
 
-export function EmailForm({ client, mode = 'verify', initial, onDone, onBack }: {
+export function EmailForm({ client, mode = 'verify', initial, onDone, onBack, backLabel = en.settings.back }: {
   client: ClientOptions;
   mode?: 'change' | 'verify';
   initial?: MeResponse;
   onDone: () => void;
   onBack?: () => void;
+  backLabel?: string;
 }) {
   const editor = useMemo(() => createEmailEditor(client, mode, initial), [client, initial, mode]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
@@ -76,6 +77,6 @@ export function EmailForm({ client, mode = 'verify', initial, onDone, onBack }: 
           <Button quiet label={t.later} disabled={busy} onClick={onDone} />
         </>}
       </form>}
-    {onBack && <Button quiet label={en.settings.back} disabled={busy} onClick={onBack} />}
+    {onBack && <Button quiet label={backLabel} disabled={busy} onClick={onBack} />}
   </Screen>;
 }

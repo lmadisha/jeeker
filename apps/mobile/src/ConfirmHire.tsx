@@ -15,6 +15,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { Back } from './components/Back';
 import { LoadingState, RequestState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
@@ -118,7 +119,6 @@ function ConfirmHire({
 
 export default function ConfirmHirePage() {
   const { token } = useSession();
-  const router = useRouter();
   const { id, applicationId } = useLocalSearchParams<{ id: string; applicationId: string }>();
   return (
     <HirePage
@@ -126,7 +126,6 @@ export default function ConfirmHirePage() {
       id={id}
       applicationId={applicationId}
       token={token}
-      onBack={() => router.navigate({ pathname: '/jobs/[id]/applicants', params: { id } })}
     />
   );
 }
@@ -135,12 +134,10 @@ function HirePage({
   id,
   applicationId,
   token,
-  onBack,
 }: {
   id: string;
   applicationId: string;
   token: string | null | undefined;
-  onBack: () => void;
 }) {
   const [result, setResult] = useState<HirePreview | string>();
   const [attempt, setAttempt] = useState(0);
@@ -193,7 +190,7 @@ function HirePage({
             />
           )
         )}
-        <Button quiet label={t.back} onPress={onBack} />
+        <Back />
       </ScrollView>
     </Screen>
   );
