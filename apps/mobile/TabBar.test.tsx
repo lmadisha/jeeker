@@ -61,6 +61,7 @@ vi.mock('react-native', () => ({
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   View: ({ children, accessibilityRole, collapsable }: { children?: ReactNode; accessibilityRole?: string; collapsable?: boolean }) =>
     <div role={accessibilityRole} data-collapsable={String(collapsable !== false)}>{children}</div>,
+  useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -74,7 +75,7 @@ vi.mock('./src/signin/ui', () => ({
     <button disabled={disabled} onClick={onPress}>{label}</button>,
   ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   Field: () => null,
-  Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  Screen: ({ children, action }: { children: ReactNode; action?: ReactNode }) => <main>{children}{action}</main>,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
   useTheme: () => ({ colours: {} }),
 }));
@@ -177,7 +178,7 @@ test('View bookings returns to the tabs, and other pages still open on top', asy
 test('after an application was sent, Back to Browse returns to the tabs', async () => {
   vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
   vi.mocked(getOpenJob).mockResolvedValue({
-    id: 'job', title: 'Set up chairs', price_cents: 10000, currency: 'ZAR', applied: false, requirements: [],
+    id: 'job', title: 'Set up chairs', starts_at: '2026-12-20T12:00:00Z', price_cents: 10000, currency: 'ZAR', applied: false, requirements: [],
     my_offering: { rate_cents: null, currency: 'ZAR', jobs_completed: 0, rating_avg: null },
   } as unknown as OpenJobDetail);
   vi.mocked(applyToJob).mockResolvedValue({ id: 'application' } as never);

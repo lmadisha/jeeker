@@ -19,9 +19,9 @@ const dispute = {
 const reply = (body: unknown) => new Response(JSON.stringify(body));
 
 test.each([
-  ['Release', ['R0.00', 'R100.00', 'R15.00'], { decision: 'release' }],
-  ['Refund', ['R115.00', 'R0.00'], { decision: 'refund' }],
-  ['Split', ['R64.99', 'R35.01', 'R15.00'], { decision: 'split', workerCents: 3501 }],
+  ['Release', ['R0', 'R100', 'R15'], { decision: 'release' }],
+  ['Refund', ['R115', 'R0'], { decision: 'refund' }],
+  ['Split', ['R64.99', 'R35.01', 'R15'], { decision: 'split', workerCents: 3501 }],
 ])('finance reviews the detail and confirms %s with the exact amounts', async (choice, amounts, body) => {
   const div = document.createElement('div');
   document.body.append(div);
@@ -49,7 +49,7 @@ test.each([
     await click('Review Mow the lawn');
     expect(div.textContent).toContain(dispute.messages[0]!.body);
     expect(div.textContent).toContain(dispute.reason);
-    expect(div.textContent).toContain('R115.00');
+    expect(div.innerHTML).toContain('>R115<');
     expect(div.querySelector('a')?.href).toBe(dispute.evidence[0]!.url);
     await click(choice);
     if (choice === 'Split') {
@@ -63,7 +63,7 @@ test.each([
     }
     await click('Review decision');
     const confirmation = div.querySelector('[aria-labelledby=dispute-confirm-title]');
-    for (const amount of amounts) expect(confirmation?.textContent).toContain(amount);
+    for (const amount of amounts) expect(confirmation?.innerHTML).toContain(`>${amount}<`);
     expect(fetch).toHaveBeenCalledTimes(5);
     await click('Confirm decision');
     expect(div.querySelector('[role=alert]')?.textContent).toContain('You are offline');

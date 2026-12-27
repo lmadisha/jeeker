@@ -1,36 +1,63 @@
 import { fontFamily, size, space, type } from '@jeeker/design-tokens';
-import { browseDistance, en, jobReasonText } from '@jeeker/i18n';
-import { formatJobStart, formatMoney, type OpenJobCard, type RecommendedJobCard } from '@jeeker/shared';
+import { en, jobReasonText, jobRowDetails } from '@jeeker/i18n';
+import { formatMoney, jobStartLabel, type OpenJobCard, type RecommendedJobCard } from '@jeeker/shared';
 import { Link } from 'expo-router';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
-import { Body, useTheme } from './signin/ui';
+import Icon from './Icon';
+import { useTheme } from './signin/ui';
 
 const t = en.browseJobs;
 
-export function OpenJobListSeparator() {
-  return <View style={{ height: space[4] }} />;
+/** A job's title and price on one line: the head of a row and of Apply. */
+export function JobHeading({ job }: { job: Pick<OpenJobCard, 'title' | 'price_cents' | 'currency'> }) {
+  const { colours } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space[4] }}>
+      {/* The basis is six times the font size: with less room than that, the price goes to the next line.
+          The system font until the headline font ships (#366): Android draws weight 600 of a missing font as regular. */}
+      <Text accessibilityRole="header" style={{
+        ...type.title3, fontFamily: fontFamily.text, color: colours.text,
+        flexGrow: 1, flexShrink: 1, flexBasis: type.title3.fontSize * 6 * fontScale,
+      }}>{job.title}</Text>
+      <Text style={{ ...type.title3, fontWeight: '700', fontVariant: ['tabular-nums'], color: colours.text }}>
+        {formatMoney(job.price_cents, job.currency)}
+      </Text>
+    </View>
+  );
 }
 
 export const OpenJobRow = memo(function OpenJobRow({ job }: { job: OpenJobCard | RecommendedJobCard }) {
   const { colours } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const missing = 'reason' in job ? (job.requirements ?? []).filter(({ status }) => status !== 'approved') : [];
-  const divider = { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colours.borderStrong };
+  const divider = { borderBottomWidth: 1, borderColor: colours.border };
+  const line = { ...type.body, color: colours.textSecondary };
   const jobLink = (
     <Link href={{ pathname: '/browse/[id]', params: { id: job.id } }} asChild>
       <Pressable accessibilityRole="link" style={{
-        minHeight: space[16], gap: space[1], paddingBottom: space[3], ...(missing.length ? {} : divider),
+        minHeight: space[16], justifyContent: 'center', gap: space[1], paddingVertical: space[4], paddingHorizontal: space[5],
+        ...(missing.length ? {} : divider),
       }}>
-        <Text accessibilityRole="header" style={{ ...type.label, fontFamily: fontFamily.text, color: colours.text }}>{job.title}</Text>
-        <Body>{job.category_name}</Body>
-        <Body>{formatJobStart(job.starts_at)}</Body>
-        <Body>{formatMoney(job.price_cents, job.currency)}</Body>
-        <Body>{browseDistance(job.distance_m)}</Body>
-        {'reason' in job && <Body>{jobReasonText(job.reason)}</Body>}
-        {job.urgent && <Body>{t.urgent}</Body>}
+        <JobHeading job={job} />
+        <Text style={line}>{jobRowDetails({
+          start: jobStartLabel(job.starts_at), metres: job.distance_m, area: job.area, urgent: job.urgent,
+        })}</Text>
+        {'reason' in job ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] / 2 }}>
+            {job.reason.source === 'ai' && (
+              <View style={{ marginTop: (type.body.lineHeight - space[4]) / 2 }}>
+                <Icon name="spark" size={space[4]} colour={colours.link} />
+              </View>
+            )}
+            {/* One line, unless the phone's text is enlarged: then nothing may be cut off. */}
+            <Text numberOfLines={fontScale > 1 ? undefined : 1} style={{ ...line, flexShrink: 1 }}>{jobReasonText(job.reason)}</Text>
+          </View>
+        ) : <Text style={line}>{job.category_name}</Text>}
         {missing.map(({ id, name, status }) => (
-          <Body key={id}>{t.requirementStatus.replace('{status}', status === 'pending' ? t.requirementPending : t.requirementNeeded).replace('{name}', () => name)}</Body>
+          <Text key={id} style={line}>{t.requirementStatus.replace('{status}', status === 'pending' ? t.requirementPending : t.requirementNeeded).replace('{name}', () => name)}</Text>
         ))}
       </Pressable>
     </Link>
@@ -40,7 +67,7 @@ export const OpenJobRow = memo(function OpenJobRow({ job }: { job: OpenJobCard |
     <View style={divider}>
       {jobLink}
       <Link href="/certificates" asChild>
-        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center', paddingHorizontal: size.screenMargin }}>
           <Text style={{ ...type.button, color: colours.link }}>{t.manageCertificates}</Text>
         </Pressable>
       </Link>

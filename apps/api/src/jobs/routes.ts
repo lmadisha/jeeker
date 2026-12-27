@@ -50,8 +50,8 @@ const denied = (response: ServerResponse, me: PermissionUser, permission: Permis
 const missing = (response: ServerResponse) =>
   sendError(response, 404, 'not_found', 'Job not found.');
 
-function jobCard({ id, title, category_name, starts_at, price_cents, currency, distance_m, urgent }: OpenJob): OpenJobCard {
-  return { id, title, category_name, starts_at, price_cents, currency, distance_m, urgent };
+function jobCard({ id, title, category_name, starts_at, price_cents, currency, distance_m, urgent, area }: OpenJob): OpenJobCard {
+  return { id, title, category_name, starts_at, price_cents, currency, distance_m, urgent, area };
 }
 
 export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: JobDeps) {

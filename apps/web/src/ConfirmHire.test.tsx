@@ -44,8 +44,9 @@ test('shows the worker and amounts and opens checkout after one request for two 
       }),
   );
   await render(hire, async (container, openCheckout) => {
-    for (const label of ['Lebo', 'R1,000.00', 'R150.00', 'R1,150.00'])
-      expect(container.textContent).toContain(label);
+    expect(container.textContent).toContain('Lebo');
+    for (const amount of [/R1,000(?![.,]?\d)/, /R150(?![.,]?\d)/, /R1,150(?![.,]?\d)/])
+      expect(container.textContent).toMatch(amount);
     expect(container.textContent).toContain('Cancel within 10 minutes of paying');
     expect(container.textContent).not.toMatch(/\{\w+\}/);
     const button = container.querySelector('button')!;

@@ -1,9 +1,9 @@
 'use client';
 
 import { ApiError, applyToJob, draftApplicationNote, getMe, getOpenJob, newIdempotencyKey, type OfflineQueue } from '@jeeker/api-client';
-import { size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
-import { formatMoney, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
+import { fontFamily, size, space, type } from '@jeeker/design-tokens';
+import { en, errorText, jobRowDetails } from '@jeeker/i18n';
+import { formatMoney, jobStartLabel, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +13,7 @@ import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { JobRequirements } from './JobRequirements';
 import { NotVerified } from './NotVerified';
+import { JobHeading } from './OpenJobList';
 import { useQueueSnapshot } from './offline-writes';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Screen, text, TextArea, Title } from './signin/ui';
@@ -56,10 +57,26 @@ export function ApplyToJobView({ id, state, note, draft, queued, onNote, onDraft
   const unmet = job?.requirements.some(({ status }) => status !== 'approved') ?? false;
   const applicationId = state.kind === 'sent' ? state.applicationId : job?.application_id;
   const back = state.kind === 'sent' || state.kind === 'notFound';
+  const details = job && jobRowDetails({ start: jobStartLabel(job.starts_at), area: job.area });
+  const detailsStyle = { ...text(type.body), margin: 0, color: c('textSecondary') };
   return (
-    <Screen>
+    <Screen
+      summary={job && <>
+        <p style={detailsStyle}>{t.applyingFor}</p>
+        <p style={{ ...text(type.title3), fontFamily: fontFamily.displayWeb, margin: 0 }}>{job.title}</p>
+        <p style={detailsStyle}>{details}</p>
+        <p style={{ ...text(type.title2), fontFamily: fontFamily.displayWeb, margin: 0, marginTop: space[2] }}>{formatMoney(job.price_cents, job.currency)}</p>
+      </>}
+      action={ready && job && !job.applied && !queued && (
+        <Button action="apply" label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
+          disabled={!offering || unmet || ready.sending || draft === 'loading'} onClick={onSend} />
+      )}
+    >
       <Title>{t.apply}</Title>
-      {job && <Body>{`${job.title} · ${formatMoney(job.price_cents, job.currency)}`}</Body>}
+      {job && <div className="jk-no-column">
+        <JobHeading job={job} />
+        <p style={detailsStyle}>{details}</p>
+      </div>}
       {queued && <div role="status"><Body>{en.offlineQueue.applicationWaiting}</Body></div>}
       {ready && job && !job.applied && !queued && <>
         {offering ? (
@@ -83,9 +100,7 @@ export function ApplyToJobView({ id, state, note, draft, queued, onNote, onDraft
         {draft === 'suggested' && note && <Body>{t.draftNoteSuggested}</Body>}
         {draft === 'failed' && <ErrorText>{t.draftNoteFailed}</ErrorText>}
         {draft === 'rate_limited' && <ErrorText>{t.draftNoteRateLimited}</ErrorText>}
-        {ready.failed && <ErrorText>{errorText(ready.failureCode ?? 'unknown')}</ErrorText>}
-        <Button action="apply" label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
-          disabled={!offering || unmet || ready.sending || draft === 'loading'} onClick={onSend} />
+        {ready.failed && <ErrorText reveal={!ready.sending}>{errorText(ready.failureCode ?? 'unknown')}</ErrorText>}
       </>}
       {state.kind === 'loading' && <LoadingState label={t.loadingDetail} />}
       {state.kind === 'sent' && <div role="status"><Body>{t.applicationSent}</Body></div>}

@@ -204,7 +204,7 @@ test.each(['accepted', 'refused'])('restores a flight-mode application, replays 
   let root = createRoot(container);
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   const job = {
-    id: 'tables', title: 'Set out tables', price_cents: 25000, currency: 'ZAR',
+    id: 'tables', title: 'Set out tables', price_cents: 25000, currency: 'ZAR', starts_at: '2026-12-20T12:00:00Z',
     applied: false, my_offering: { rate_cents: null, jobs_completed: 0, rating_avg: null }, requirements: [],
   };
   const fetch = vi.fn(async (url: string, init: { method: string; headers: Record<string, string> }) => {

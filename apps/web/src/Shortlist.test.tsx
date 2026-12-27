@@ -50,7 +50,7 @@ test('shortlist shows only shortlisted pending applicants with Hire and Remove',
     );
     expect(container.querySelectorAll('li')).toHaveLength(1);
     expect(container.textContent).toContain('Lebo');
-    expect(container.textContent).toContain('R200.00');
+    expect(container.textContent).toMatch(/R200(?![.,]?\d)/);
     expect(container.textContent).toContain('Rating: 4.5');
     expect(container.querySelector('a[href="/jobs/job/applicants/application/hire"]')?.textContent).toBe('Hire');
     const remove = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Remove');

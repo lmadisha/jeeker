@@ -23,6 +23,8 @@ test('formats local parts and compares inclusive optional bounds', () => {
   expect(dateInRange('2026-01-03', undefined, '2026-01-02')).toBe(false);
   expect(dateInRange('1980-01-01')).toBe(true);
   expect(calendarDayLabel('2026-11-14')).toBe('Sat 14 Nov');
+  expect(calendarDayLabel('2026-12-04')).toBe('Fri 4 Dec');
+  expect(calendarDayLabel('2026-12-04', true)).toBe('Friday 4 December 2026');
 });
 
 test('lists every half-hour slot in order', () => {

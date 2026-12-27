@@ -1,3 +1,7 @@
+// @vitest-environment jsdom
+
+import { en } from '@jeeker/i18n';
+import { jobStartLabel } from '@jeeker/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
@@ -12,7 +16,42 @@ const openJob = {
 
 test('renders the public area, rounded distance and rating placeholder', () => {
   const html = renderToStaticMarkup(<BrowseJobDetailView state={{ kind: 'ready', job: openJob }} />);
-  for (const label of ['Gardens', '400 m', 'No reviews yet']) expect(html).toContain(label);
+  for (const label of ['Gardens', '400 m', 'No reviews yet', jobStartLabel(openJob.starts_at)]) expect(html).toContain(label);
+});
+
+const page = (state: Parameters<typeof BrowseJobDetailView>[0]['state']) => {
+  const screen = document.createElement('div');
+  screen.innerHTML = renderToStaticMarkup(<BrowseJobDetailView state={state} />);
+  return screen;
+};
+
+test('the price stands under the title, hidden beside a column, and again in the column', () => {
+  const screen = page({ kind: 'ready', job: openJob });
+  expect(screen.querySelector('h1')!.nextElementSibling!.textContent).toBe('R250');
+  expect(screen.querySelector('h1')!.nextElementSibling!.classList).toContain('jk-no-column');
+  const summary = screen.querySelector('.jk-action-summary')!;
+  expect(summary.textContent).toBe(`R250${en.browseJobs.workerReceives}`);
+  expect(screen.textContent!.split('R250')).toHaveLength(3);
+});
+
+test('Apply is the one main button, after the content, in the bar', () => {
+  const screen = page({ kind: 'ready', job: openJob });
+  expect(screen.querySelectorAll('.jk-btn-primary')).toHaveLength(1);
+  const apply = screen.querySelector('a[href="/browse/job/apply"]')!;
+  expect(apply.closest('.jk-action-button')).not.toBeNull();
+  const back = screen.querySelector('a[href="/browse"]')!;
+  expect(back.compareDocumentPosition(apply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('after applying there is no button, and the price stays', () => {
+  const screen = page({ kind: 'ready', job: { ...openJob, applied: true } });
+  expect(screen.querySelector('.jk-action-button')).toBeNull();
+  expect(screen.querySelector('h1')!.nextElementSibling!.textContent).toBe('R250');
+  expect(screen.querySelector('.jk-action-summary')!.textContent).toContain('R250');
+});
+
+test.each(['loading', 'locating', 'notFound', 'locationError'] as const)('no button and no column while %s', (kind) => {
+  expect(page({ kind }).querySelector('.jk-action')).toBeNull();
 });
 
 test('offers a way back when the job is no longer open', () => {

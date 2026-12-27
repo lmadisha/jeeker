@@ -1,16 +1,17 @@
 import { ApiError, applyToJob, draftApplicationNote, getMe, getOpenJob, newIdempotencyKey, type OfflineQueue } from '@jeeker/api-client';
 import { size, space, type } from '@jeeker/design-tokens';
-import { en, errorText } from '@jeeker/i18n';
-import { formatMoney, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
+import { en, errorText, jobRowDetails } from '@jeeker/i18n';
+import { formatMoney, jobStartLabel, MAX_APPLICATION_NOTE_LENGTH, type OpenJobDetail } from '@jeeker/shared';
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { JobRequirements } from './JobRequirements';
 import { useQueueSnapshot } from './offline-writes';
+import { JobHeading } from './OpenJobRow';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
@@ -56,63 +57,65 @@ function ApplyToJobView({ id, state, note, draft, queued, onNote, onDraft, onSen
   const applicationId = state.kind === 'sent' ? state.applicationId : job?.application_id;
   const back = state.kind === 'sent' || state.kind === 'notFound';
   return (
-    <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
-        <Title>{t.apply}</Title>
-        {job && <Body>{`${job.title} · ${formatMoney(job.price_cents, job.currency)}`}</Body>}
-        {queued && <Body live>{en.offlineQueue.applicationWaiting}</Body>}
-        {ready && job && !job.applied && !queued && <>
-          {offering ? (
-            // ponytail: preview is name and offering numbers only. Photos, clips and badges arrive with the profile tasks.
-            <View style={{ gap: space[2] }}>
-              <Text accessibilityRole="header" style={{ ...type.title2, color: colours.text }}>{t.applicationPreview}</Text>
-              {ready.firstName && <Body>{ready.firstName}</Body>}
-              {offering.rate_cents !== null && <Body>{t.offeringRate.replace('{rate}', formatMoney(offering.rate_cents, offering.currency))}</Body>}
-              <Body>{t.offeringJobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
-              <Body>{offering.rating_avg === null ? t.noReviews : t.offeringRating.replace('{rating}', offering.rating_avg.toFixed(1))}</Body>
-            </View>
-          ) : <NotAllowedState message={errorText('offering_missing')} href="/offerings/add" label={en.forYou.addCategory} />}
-          <JobRequirements requirements={job.requirements} />
-          {unmet && <ErrorText>{errorText('requirement_missing')}</ErrorText>}
-          {ready.sending && <LoadingState label={t.sendingApplication} rows={1} />}
-          {draft === 'loading' && <LoadingState label={t.draftingNote} rows={1} />}
-          {offering && !note && !ready.sending && !ready.failed &&
-            <Button action="write" label={draft === 'loading' ? t.draftingNote : t.draftNote} compact disabled={draft === 'loading'} onPress={onDraft} />}
-          <Field label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
-            multiline textAlignVertical="top" style={{ minHeight: size.controlLg * 2, paddingVertical: space[3] }}
-            onChangeText={onNote} editable={Boolean(offering) && !ready.sending && !ready.failed && draft !== 'loading'} />
-          {draft === 'suggested' && note && <Body>{t.draftNoteSuggested}</Body>}
-          {draft === 'failed' && <ErrorText>{t.draftNoteFailed}</ErrorText>}
-          {draft === 'rate_limited' && <ErrorText>{t.draftNoteRateLimited}</ErrorText>}
-          {ready.failed && <ErrorText>{errorText(ready.failureCode ?? 'unknown')}</ErrorText>}
-          <Button action="apply" label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
-            disabled={!offering || unmet || ready.sending || draft === 'loading'} onPress={onSend} />
-        </>}
-        {state.kind === 'loading' && <LoadingState label={t.loadingDetail} />}
-        {state.kind === 'sent' && <View accessibilityLiveRegion="polite"><Body>{t.applicationSent}</Body></View>}
-        {state.kind === 'notFound' && <View accessibilityLiveRegion="polite"><Body>{t.notOpen}</Body></View>}
-        {(state.kind === 'alreadyApplied' || job?.applied) && <View accessibilityLiveRegion="polite"><Body>{errorText('already_applied')}</Body></View>}
-        {applicationId && <Link href={{ pathname: '/chats/[applicationId]', params: { applicationId } }} asChild>
-          <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
-            <Text style={{ ...type.button, color: colours.link }}>{en.chat.message}</Text>
-          </Pressable>
-        </Link>}
-        {state.kind === 'denied' && <ErrorText>{t.locationError}</ErrorText>}
-        {state.kind === 'unavailable' && <ErrorText>{en.screenState.locationUnavailable}</ErrorText>}
-        {state.kind === 'blocked' && (state.code === 'id_not_verified' ? <NotVerified /> : <RequestState error={state.code === 'permission_denied' ? state.code : { status: 403, code: state.code }}
+    <Screen toEnd={Boolean(ready?.failed && !ready.sending)} action={ready && job && !job.applied && !queued ? (
+      <Button action="apply" label={ready.sending ? t.sendingApplication : ready.failed ? en.postJob.retry : t.sendApplication}
+        disabled={!offering || unmet || ready.sending || draft === 'loading'} onPress={onSend} />
+    ) : null}>
+      <Title>{t.apply}</Title>
+      {job && <View style={{ gap: space[1] }}>
+        <JobHeading job={job} />
+        <Text style={{ ...type.body, color: colours.textSecondary }}>{jobRowDetails({ start: jobStartLabel(job.starts_at), area: job.area })}</Text>
+      </View>}
+      {queued && <Body live>{en.offlineQueue.applicationWaiting}</Body>}
+      {ready && job && !job.applied && !queued && <>
+        {offering ? (
+          // ponytail: preview is name and offering numbers only. Photos, clips and badges arrive with the profile tasks.
+          <View style={{ gap: space[2] }}>
+            <Text accessibilityRole="header" style={{ ...type.title2, color: colours.text }}>{t.applicationPreview}</Text>
+            {ready.firstName && <Body>{ready.firstName}</Body>}
+            {offering.rate_cents !== null && <Body>{t.offeringRate.replace('{rate}', formatMoney(offering.rate_cents, offering.currency))}</Body>}
+            <Body>{t.offeringJobsCompleted.replace('{count}', String(offering.jobs_completed))}</Body>
+            <Body>{offering.rating_avg === null ? t.noReviews : t.offeringRating.replace('{rating}', offering.rating_avg.toFixed(1))}</Body>
+          </View>
+        ) : <NotAllowedState message={errorText('offering_missing')} href="/offerings/add" label={en.forYou.addCategory} />}
+        <JobRequirements requirements={job.requirements} />
+        {unmet && <ErrorText>{errorText('requirement_missing')}</ErrorText>}
+        {ready.sending && <LoadingState label={t.sendingApplication} rows={1} />}
+        {draft === 'loading' && <LoadingState label={t.draftingNote} rows={1} />}
+        {offering && !note && !ready.sending && !ready.failed &&
+          <Button action="write" label={draft === 'loading' ? t.draftingNote : t.draftNote} compact disabled={draft === 'loading'} onPress={onDraft} />}
+        <Field label={t.applicationNote} value={note} maxLength={MAX_APPLICATION_NOTE_LENGTH}
+          multiline textAlignVertical="top" style={{ minHeight: size.controlLg * 2, paddingVertical: space[3] }}
+          onChangeText={onNote} editable={Boolean(offering) && !ready.sending && !ready.failed && draft !== 'loading'} />
+        {draft === 'suggested' && note && <Body>{t.draftNoteSuggested}</Body>}
+        {draft === 'failed' && <ErrorText>{t.draftNoteFailed}</ErrorText>}
+        {draft === 'rate_limited' && <ErrorText>{t.draftNoteRateLimited}</ErrorText>}
+        {ready.failed && <ErrorText>{errorText(ready.failureCode ?? 'unknown')}</ErrorText>}
+      </>}
+      {state.kind === 'loading' && <LoadingState label={t.loadingDetail} />}
+      {state.kind === 'sent' && <View accessibilityLiveRegion="polite"><Body>{t.applicationSent}</Body></View>}
+      {state.kind === 'notFound' && <View accessibilityLiveRegion="polite"><Body>{t.notOpen}</Body></View>}
+      {(state.kind === 'alreadyApplied' || job?.applied) && <View accessibilityLiveRegion="polite"><Body>{errorText('already_applied')}</Body></View>}
+      {applicationId && <Link href={{ pathname: '/chats/[applicationId]', params: { applicationId } }} asChild>
+        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center' }}>
+          <Text style={{ ...type.button, color: colours.link }}>{en.chat.message}</Text>
+        </Pressable>
+      </Link>}
+      {state.kind === 'denied' && <ErrorText>{t.locationError}</ErrorText>}
+      {state.kind === 'unavailable' && <ErrorText>{en.screenState.locationUnavailable}</ErrorText>}
+      {state.kind === 'blocked' && (state.code === 'id_not_verified' ? <NotVerified /> : <RequestState error={state.code === 'permission_denied' ? state.code : { status: 403, code: state.code }}
         fallback={applyErrors[state.code]} prerequisite={state.code === 'requirement_missing'
           ? { href: '/certificates', label: en.certificates.title } : state.code === 'offering_missing'
             ? { href: '/offerings/add', label: en.forYou.addCategory } : { href: '/browse', label: en.screenState.browseJobs }} />)}
-        {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
-        {onRetry && (state.kind === 'denied' || state.kind === 'unavailable' || state.kind === 'error') && (
-          <Button label={en.postJob.retry} onPress={onRetry} />
-        )}
-        <Link href={back ? '/browse' : `/browse/${id}`} dismissTo asChild>
-          <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ ...type.button, color: colours.link }}>{back ? t.backToBrowse : t.backToJob}</Text>
-          </Pressable>
-        </Link>
-      </ScrollView>
+      {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
+      {onRetry && (state.kind === 'denied' || state.kind === 'unavailable' || state.kind === 'error') && (
+        <Button label={en.postJob.retry} onPress={onRetry} />
+      )}
+      <Link href={back ? '/browse' : `/browse/${id}`} dismissTo asChild>
+        <Pressable accessibilityRole="link" style={{ minHeight: size.touchMin, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ ...type.button, color: colours.link }}>{back ? t.backToBrowse : t.backToJob}</Text>
+        </Pressable>
+      </Link>
     </Screen>
   );
 }

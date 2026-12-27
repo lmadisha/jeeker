@@ -1,8 +1,23 @@
-import type { OpenJobDetail } from '@jeeker/shared';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+// @vitest-environment jsdom
 
-import { ApplyToJobView } from './ApplyToJob';
+import { ApiError, applyToJob, getMe, getOpenJob } from '@jeeker/api-client';
+import { en } from '@jeeker/i18n';
+import { jobStartLabel, type MeResponse, type OpenJobDetail } from '@jeeker/shared';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test, vi } from 'vitest';
+
+import ApplyToJob, { ApplyToJobView } from './ApplyToJob';
+
+vi.mock('@jeeker/api-client', async (load) => ({
+  ...await load<typeof import('@jeeker/api-client')>(), applyToJob: vi.fn(), getMe: vi.fn(), getOpenJob: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'job' }), useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('./session', () => ({ useSession: () => ({ token: 'session' }) }));
+vi.mock('./location', () => ({
+  getDeviceLocation: (load: (point: { lat: number; lng: number }) => void) => load({ lat: -26, lng: 28 }),
+}));
 
 const job: OpenJobDetail = {
   id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables',
@@ -17,9 +32,83 @@ const render = (state: Parameters<typeof ApplyToJobView>[0]['state']) =>
 test('previews the job, first name and offering numbers and limits the optional note', () => {
   const html = render({ kind: 'ready', job, firstName: 'Lebo' });
   for (const label of [
-    'Set out tables', 'R250.00', 'What the client will see', 'Lebo', 'R100.00',
+    'Set out tables', 'What the client will see', 'Lebo',
     'Jobs completed: 4', 'No reviews yet', 'optional', 'maxLength="500"', 'href="/browse/job"',
   ]) expect(html).toContain(label);
+  for (const amount of [/R250(?![.,]?\d)/, /R100(?![.,]?\d)/]) expect(html).toMatch(amount);
+});
+
+const page = (state: Parameters<typeof ApplyToJobView>[0]['state'], queued?: boolean) => {
+  const screen = document.createElement('div');
+  screen.innerHTML = renderToStaticMarkup(<ApplyToJobView id={job.id} state={state} note="" queued={queued} />);
+  return screen;
+};
+const ready = { kind: 'ready', job: { ...job, area: 'Gardens' }, firstName: 'Lebo' } as const;
+
+test('the job heads the page under Apply, and the column repeats it', () => {
+  const screen = page(ready);
+  const details = `${jobStartLabel(job.starts_at)} · Gardens`;
+  const head = screen.querySelector('h1')!.nextElementSibling!;
+  expect(head.classList).toContain('jk-no-column');
+  expect(head.querySelector('h2')!.textContent).toBe('Set out tables');
+  expect(head.textContent).toBe(`Set out tablesR250${details}`);
+  expect(screen.querySelector('.jk-action-summary')!.textContent).toBe(`${en.browseJobs.applyingFor}Set out tables${details}R250`);
+});
+
+test('Send is the one main button, in the bar', () => {
+  const screen = page(ready);
+  expect(screen.querySelectorAll('.jk-btn-primary')).toHaveLength(1);
+  expect(screen.querySelector('.jk-action-button button')!.textContent).toBe(en.browseJobs.sendApplication);
+});
+
+test('there is no button while queued, sent, applied, blocked, missing or loading', () => {
+  const send: string[] = [en.browseJobs.sendApplication, en.browseJobs.sendingApplication, en.postJob.retry];
+  for (const [screen, instead] of [
+    [page(ready, true), en.offlineQueue.applicationWaiting],
+    [page({ kind: 'sent', applicationId: 'application' }), en.browseJobs.applicationSent],
+    [page({ ...ready, job: { ...job, applied: true } }), en.errors.already_applied],
+    [page({ kind: 'alreadyApplied' }), en.errors.already_applied],
+    [page({ kind: 'blocked', code: 'job_not_open' }), en.browseJobs.notOpen],
+    [page({ kind: 'notFound' }), en.browseJobs.notOpen],
+    [page({ kind: 'loading' }), en.browseJobs.loadingDetail],
+  ] as const) {
+    expect([...screen.querySelectorAll('button')].filter((button) => send.includes(button.textContent!))).toEqual([]);
+    expect(screen.textContent).toContain(instead);
+  }
+});
+
+test('each failed send scrolls its text into view', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
+  vi.mocked(getOpenJob).mockResolvedValue(job);
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(applyToJob).mockRejectedValue(new ApiError(500, 'unknown', 'Failed'));
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<ApplyToJob />));
+    const button = container.querySelector<HTMLButtonElement>('.jk-action-button button')!;
+    await act(async () => button.click());
+    expect(button.textContent).toBe(en.postJob.retry);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    await act(async () => button.click());
+    expect(applyToJob).toHaveBeenCalledTimes(2);
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    expect(scrolled.mock.contexts[1]).toBe(container.querySelector('[role="alert"]'));
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+test('a failed send keeps its text before the back link, and the button says Try again', () => {
+  const screen = page({ ...ready, failed: true });
+  const error = screen.querySelector('[role="alert"]')!;
+  expect(error.nextElementSibling!.getAttribute('href')).toBe('/browse/job');
+  expect(screen.querySelector('.jk-action-button button')!.textContent).toBe(en.postJob.retry);
+  expect(screen.querySelector('textarea')!.disabled).toBe(true);
 });
 
 test('disables Send when the worker has no active offering', () => {

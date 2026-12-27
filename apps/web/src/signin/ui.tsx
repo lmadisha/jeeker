@@ -3,7 +3,7 @@
 import { blocksOfflineAction, type OfflineAction } from '@jeeker/api-client';
 import { cssColour as c, fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { useId, type CSSProperties, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, type CSSProperties, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 
 import { useOffline } from '../connectivity';
 
@@ -15,9 +15,15 @@ export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
   letterSpacing: `${t.letterSpacing / t.fontSize}em`,
 });
 
-export function Screen({ children }: { children: ReactNode }) {
+/**
+ * `action` is the page's one main button: it stays in view, in a bar at the bottom or in the right-hand column
+ * under `summary` (app-shell.css).
+ */
+export function Screen({ children, action, summary }: { children: ReactNode; action?: ReactNode; summary?: ReactNode }) {
+  const bar = !!(action || summary);
   return (
     <main
+      className={bar ? 'jk-screen-action' : undefined}
       onSubmitCapture={(event) => {
         const form = event.target;
         if (form instanceof HTMLFormElement && form.querySelector('[data-offline-submit]')) {
@@ -25,7 +31,7 @@ export function Screen({ children }: { children: ReactNode }) {
           event.stopPropagation();
         }
       }}
-      style={{
+      style={bar ? undefined : {
         // The menu frame sets these two, so that its pages start at the top.
         minHeight: 'var(--jk-page-min-height, 100dvh)',
         boxSizing: 'border-box',
@@ -34,9 +40,15 @@ export function Screen({ children }: { children: ReactNode }) {
         justifyContent: 'center',
       }}
     >
-      <div style={{ width: '100%', maxWidth: size.formMax, display: 'flex', flexDirection: 'column', gap: space[4], justifyContent: 'var(--jk-page-align, center)', minWidth: 0, overflowWrap: 'anywhere' }}>
+      <div className={bar ? 'jk-screen-body' : undefined} style={{ width: '100%', maxWidth: bar ? size.formMax + 2 * size.screenMargin : size.formMax, display: 'flex', flexDirection: 'column', gap: space[4], justifyContent: 'var(--jk-page-align, center)', minWidth: 0, overflowWrap: 'anywhere' }}>
         {children}
       </div>
+      {bar && (
+        <div className={action ? 'jk-action' : 'jk-action jk-action-summary-only'}>
+          {summary && <div className="jk-action-summary">{summary}</div>}
+          {action && <div className="jk-action-button">{action}</div>}
+        </div>
+      )}
     </main>
   );
 }
@@ -182,10 +194,15 @@ export function Field({ id: inputId, label, error, hint, prefix, style, ...input
   );
 }
 
-export function ErrorText({ children, id }: { children?: string; id?: string }) {
+/** `reveal`: when this turns true, or the text changes while it is, the line scrolls into view. The focus stays. */
+export function ErrorText({ children, id, reveal }: { children?: string; id?: string; reveal?: boolean }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (reveal) line.current?.scrollIntoView({ block: 'nearest' });
+  }, [reveal, children]);
   if (!children) return null;
   return (
-    <p id={id} role="alert" style={{ ...text(type.body), margin: 0, color: c('error') }}>
+    <p ref={line} id={id} role="alert" style={{ ...text(type.body), margin: 0, color: c('error') }}>
       <span aria-hidden="true">⚠ </span>{children}
     </p>
   );

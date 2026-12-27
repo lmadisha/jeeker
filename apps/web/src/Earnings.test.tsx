@@ -26,8 +26,9 @@ const render = (props: Parameters<typeof EarningsView>[0]) => renderToStaticMark
 
 test('shows the two totals and a row per booking with status and amounts', () => {
   const html = render({ earnings });
-  for (const content of ['Released to you', 'R2,500.00', 'Held for you', 'R1,234.56', 'Mow lawn', 'Client: Sam',
+  for (const content of ['Released to you', 'Held for you', 'R1,234.56', 'Mow lawn', 'Client: Sam',
     'Held until the job is done', 'Released', 'href="/bookings/b1"']) expect(html).toContain(content);
+  expect(html).toMatch(/R2,500(?![.,]?\d)/);
   expect(html).toContain('Job');
 });
 
@@ -44,7 +45,7 @@ test('loads the earnings for the signed-in worker', async () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(async () => root.render(<Earnings />));
-  expect(container.textContent).toContain('R2,500.00');
+  expect(container.textContent).toMatch(/R2,500(?![.,]?\d)/);
   vi.mocked(getEarnings).mockRejectedValueOnce(new ApiError(0, 'network_error', 'offline'));
   await act(async () => root.render(<Earnings key="again" />));
   expect(container.textContent).toContain('Could not connect. Check your connection and try again.');

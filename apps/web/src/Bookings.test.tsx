@@ -92,7 +92,7 @@ test('S-11 shows client amounts and opens resumed checkout after one request for
     expect(container.textContent).toContain('Address: Shown once payment is confirmed');
     expect(container.textContent).toContain('Contact details appear once the booking is paid.');
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
-    expect(container.textContent).toContain('115.00');
+    expect(container.textContent).toMatch(/R115(?![.,]?\d)/);
     const button = [...container.querySelectorAll('button')].find((item) => item.textContent === 'Continue to payment')!;
     await act(async () => {
       button.click();
@@ -117,8 +117,8 @@ test('S-11 shows a funded worker the address and job price', async () => {
     expect(container.textContent).toContain('Client: Lebo');
     expect(container.textContent).toContain('Contact: Lebo');
     expect(container.querySelector('a[href="tel:+12025550101"]')?.textContent).toBe('+12025550101');
-    expect(container.textContent).toContain('100.00');
-    expect(container.textContent).not.toMatch(/115\.00|15\.00/);
+    expect(container.textContent).toMatch(/R100(?![.,]?\d)/);
+    expect(container.textContent).not.toMatch(/R115|R15/);
     expect(container.textContent).not.toContain('Continue to payment');
   });
 });
@@ -180,13 +180,13 @@ test('W-07 and C-08 switch roles, open booking detail, and show closed statuses 
     expect(container.querySelector('a[href="/bookings/booking-id"]')).toBeNull();
     await choose(container, 'Awaiting confirmation');
     const row = container.querySelector('a[href="/bookings/done-id"]');
-    expect(row?.textContent).toContain('100.00');
+    expect(row?.textContent).toMatch(/R100(?![.,]?\d)/);
     expect(row?.textContent).toContain('Lebo');
 
     await choose(container, 'Client');
     expect(container.textContent).toContain('To confirm');
     await choose(container, 'Completed');
-    expect(container.querySelector('a[href="/bookings/cancelled-id"]')?.textContent).toMatch(/Cancelled.*115\.00/);
+    expect(container.querySelector('a[href="/bookings/cancelled-id"]')?.textContent).toMatch(/Cancelled.*R115(?![.,]?\d)/);
     expect(container.querySelector('a[href="/bookings/refunded-id"]')?.textContent).toContain('Refunded');
     await choose(container, 'Disputed');
     expect(container.textContent).toContain('No disputed bookings');
@@ -435,7 +435,7 @@ test('S-12 loads a quote and shows the policy and all three amounts above one ca
     const rows = [...container.querySelectorAll('dl > div')].map((row) => row.textContent);
     expect(rows).toEqual([
       expect.stringMatching(/You get back.*862\.50/),
-      expect.stringMatching(/The worker receives.*250\.00/),
+      expect.stringMatching(/The worker receives.*R250$/),
       expect.stringMatching(/Jeeker keeps.*37\.50/),
     ]);
     expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Cancel booking']);
@@ -503,9 +503,9 @@ test('S-12 tells the worker the client is refunded and the job is open again', a
   });
   await render(<CancellationQuotePage />, async (container) => {
     await choose(container, 'Cancel booking');
-    expect(container.textContent).toMatch(/The client gets back .*1[ \u00a0,]?150\.00.* the job opens again/);
+    expect(container.textContent).toMatch(/The client gets back .*1[ \u00a0,]?150(?![.,]?\d).* the job opens again/);
     await choose(container, 'Yes, cancel booking');
-    expect(container.textContent).toMatch(/The client’s refund of .*1[ \u00a0,]?150\.00.* the job is open again/);
+    expect(container.textContent).toMatch(/The client’s refund of .*1[ \u00a0,]?150(?![.,]?\d).* the job is open again/);
   });
 });
 
@@ -519,10 +519,10 @@ test('S-12 shows the new amounts when the quote changed and asks again with a ne
     await choose(container, 'Cancel booking');
     await choose(container, 'Yes, cancel booking');
     expect(container.textContent).toContain('The amounts changed');
-    expect(container.textContent).toContain('575.00');
+    expect(container.textContent).toMatch(/R575(?![.,]?\d)/);
     expect(container.textContent).not.toContain('Cancel this booking?');
     await choose(container, 'Cancel booking');
-    expect(container.textContent).toMatch(/You get back .*575\.00/);
+    expect(container.textContent).toMatch(/You get back .*R575(?![.,]?\d)/);
     await choose(container, 'Yes, cancel booking');
     expect(vi.mocked(cancelBooking).mock.calls.map((call) => call[2])).toEqual([86250, 57500]);
     expect(vi.mocked(cancelBooking).mock.calls[0]![3]).not.toBe(vi.mocked(cancelBooking).mock.calls[1]![3]);

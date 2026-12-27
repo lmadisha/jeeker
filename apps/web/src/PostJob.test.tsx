@@ -13,7 +13,7 @@ const noop = () => {};
 test('the price step shows the worker amount, the 15% fee and the total, from cents', () => {
   const html = renderToStaticMarkup(<PriceStep price="250" workers="2" onPrice={noop} onWorkers={noop} />);
   expect(html).toContain(en.postJob.fee);
-  expect(html).toContain('R250.00');
+  expect(html).toMatch(/R250(?![.,]?\d)/);
   expect(html).toContain('R37.50');
   expect(html).toContain('R287.50');
 });
@@ -213,7 +213,7 @@ test('My jobs groups visible statuses in order and omits cancelled and expired j
   expect(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[index - 1]!))).toBe(true);
   expect(html).not.toContain('Fixture cancelled');
   expect(html).not.toContain('Fixture expired');
-  expect(html).toContain('R250.00');
+  expect(html).toMatch(/R250(?![.,]?\d)/);
 });
 
 test('detail displays applicants and only offers eligible actions', async () => {
@@ -251,7 +251,7 @@ test('edit is prefilled and sends a partial update without changing a past start
   expect(form.find('maxLength', MAX_JOB_AREA_LENGTH).value).toBe('Gardens');
   form.type('maxLength', MAX_JOB_AREA_LENGTH, '');
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
-  expect(form.find('inputMode', 'decimal').value).toBe('250.00');
+  expect(form.find('inputMode', 'decimal').value).toBe('250');
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
   await vi.waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
   expect(fetcher).toHaveBeenCalledOnce();

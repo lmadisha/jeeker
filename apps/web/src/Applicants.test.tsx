@@ -54,7 +54,6 @@ test('renders compact cards with only the available details', () => {
   for (const label of [
     'Lebo',
     'ID verified',
-    'R200.00',
     'Jobs completed: 3',
     'Rating: 4.5',
     'I can help.',
@@ -65,6 +64,7 @@ test('renders compact cards with only the available details', () => {
     'Rejected',
   ])
     expect(html).toContain(label);
+  expect(html).toMatch(/R200(?![.,]?\d)/);
   expect(html.match(/<li[ >]/g)).toHaveLength(3);
   const [, fallback] = html.split(/<li[ >]/).slice(1);
   expect(fallback).not.toMatch(/ID verified|Rate:|I can help/);

@@ -29,9 +29,59 @@ test('shows recommendations in API order with the browse detail links', () => {
   const html = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{
     kind: 'ready', jobs: [job, { ...job, id: 'second', category_name: 'Gardening', title: 'Plant seedlings' }],
   }} />);
-  for (const text of ['For you', 'Set out tables', 'Event setup', 'Gardening', 'R250.00', '1.2 km',
+  for (const text of ['For you', 'Set out tables', '1.2 km',
     'href="/browse/first"', 'href="/browse/second"']) expect(html).toContain(text);
+  expect(html).toMatch(/R250(?![.,]?\d)/);
   expect(html.indexOf('Set out tables')).toBeLessThan(html.indexOf('Plant seedlings'));
+  // For you says why, not which category.
+  expect(html).not.toContain('Event setup');
+});
+
+test('a row reads title, price, details and reason inside one job link with an h2', () => {
+  const screen = document.createElement('div');
+  screen.innerHTML = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{
+    kind: 'ready', jobs: [{ ...job, urgent: true, area: 'Gardens' }],
+  }} />);
+  const links = screen.querySelectorAll('a[href="/browse/first"]');
+  expect(links).toHaveLength(1);
+  const link = links[0]!;
+  expect(link.querySelector('h2')!.textContent).toBe('Set out tables');
+  const read = link.textContent!;
+  const order = ['Set out tables', 'R250', `${en.browseJobs.urgent} · `, '1.2 km · Gardens', 'Close to you']
+    .map((part) => read.indexOf(part));
+  expect(order).not.toContain(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+});
+
+test('a saved card without a suburb or requirements draws, with no empty part', () => {
+  const screen = document.createElement('div');
+  const old = { ...savedJob, area: undefined };
+  screen.innerHTML = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{
+    kind: 'ready', jobs: [old as unknown as RecommendedJobCard],
+  }} />);
+  const read = screen.querySelector('a[href="/browse/first"]')!.textContent!;
+  expect(read).toContain('1.2 kmClose to you');
+  expect(read).not.toContain('undefined');
+  expect(screen.querySelector('a[href="/certificates"]')).toBeNull();
+});
+
+test.each([['', true], ['32px', false]])('at a root text size of "%s" the reason is held to one line: %s', (fontSize, oneLine) => {
+  document.documentElement.style.fontSize = fontSize;
+  const screen = document.createElement('div');
+  screen.innerHTML = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{ kind: 'ready', jobs: [job] }} />);
+  document.documentElement.style.fontSize = '';
+  expect(screen.querySelector('.jk-job-reason') !== null).toBe(oneLine);
+});
+
+test('only an AI reason has the spark, hidden from screen readers', () => {
+  const screen = document.createElement('div');
+  screen.innerHTML = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{
+    kind: 'ready', jobs: [job, { ...job, id: 'second', reason: { source: 'ai', text: 'Matches your table work' } }],
+  }} />);
+  expect(screen.querySelector('a[href="/browse/first"] svg')).toBeNull();
+  const spark = screen.querySelector('a[href="/browse/second"] svg')!;
+  expect(spark.getAttribute('aria-hidden')).toBe('true');
+  expect(spark.getAttribute('width')).toBe('16');
 });
 
 test.each(['needed', 'pending', 'approved', 'none', 'saved'] as const)('For you shows certificate actions for %s requirements', (status) => {

@@ -246,10 +246,10 @@ Web uses the same rows and components in a three-column social layout:
 | --- | --- |
 | Under 640 | The phone layout: one column, bottom tabs |
 | 640 to 1023 | A 72 icon rail on the left, one content column |
-| 1024 and wider | A 260 sidebar (wordmark, labelled nav, the one blue button, the signed-in person), a 640 feed column with hairline sides, and a 340 context column for search, filters or a summary |
+| 1024 and wider | A 260 sidebar (wordmark, labelled nav, the one blue button, the signed-in person), a feed column of at most 640 with hairline sides, and a 340 context column for search, filters or a summary |
 
 - Columns are divided by hairlines on a white (or black) page. No grey panels, no shadows.
-- The context column holds what the bottom action bar holds on a phone: the price and the one primary button.
+- The context column holds the price and the one primary button. On narrower screens the price is in the content, and the bottom action bar holds only the button.
 - Forms stay at 680 wide at most. The whole layout stops growing at 1240.
 
 ### 4.3 Layout sketches
@@ -258,7 +258,7 @@ A job row in a list. No card, only a hairline below.
 
 ```
 | DJ for a 21st birthday                          R1,500 |
-| Sat 14 Nov, 19:00    4 km away                         |
+| Sat 14 Nov, 19:00 · 4 km · Rosebank                    |
 | [spark] Fits you: 12 DJ jobs done, rated 4.9           |
 |--------------------------------------------------------|
 ```
@@ -421,7 +421,7 @@ needs to repeat its state.
 | List row | Minimum height 64, no background, hairline below, the whole row is tappable. On web it takes a `surface` fill on hover |
 | Chip | A filter you can tap. Height 36 in a 48 touch area, `radius.full`, 1 dp `borderStrong`. Selected: `action` fill, `onAction` label and a check icon. A fact about a job or person is plain text, never a chip |
 | Tabs | Text labels, 52 high. The selected tab is `text` with a 3 dp `action` underline |
-| AI reason | Spark icon in `link` plus one sentence in `body`, `textSecondary`. Never more than one line on a row |
+| AI reason | Spark icon in `link` plus one sentence in `body`, `textSecondary`. One line on a row, cut off with "…" when it is longer. Enlarged text wraps instead |
 | ID verified | A small check icon in `link` after the name, plus the words "ID verified" on the profile |
 | Rating | One star icon, the number and the job count: "4.9 · 12 jobs". No row of five stars in lists |
 | Price block | Three lines as in section 4.3. The total uses `title2`, or `display` on Confirm hire |

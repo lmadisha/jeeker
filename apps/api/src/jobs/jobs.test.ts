@@ -422,7 +422,7 @@ test('workers get only public job fields, default to 20, and can page or request
   const env = setup();
   open.push(env);
   const saved = await Promise.all(Array.from({ length: 101 }, () =>
-    env.jobs.create('c1', { ...valid, currency: 'ZAR', status: 'open' })));
+    env.jobs.create('c1', { ...valid, area: 'Gardens', currency: 'ZAR', status: 'open' })));
   const first = await browse(point, 'worker', env);
   expect(first.status).toBe(200);
   expect(first.body.jobs).toHaveLength(20);
@@ -441,7 +441,9 @@ test('workers get only public job fields, default to 20, and can page or request
   expect(cards.body.jobs).toEqual(rows.map((row) => ({
     id: row.id, title: row.title, category_name: row.category_name, starts_at: row.starts_at,
     currency: row.currency, price_cents: row.price_cents, distance_m: row.distance_m, urgent: row.urgent,
+    area: row.area,
   })));
+  expect((cards.body.jobs as object[])[0]).toHaveProperty('area', 'Gardens');
   const more = await browse(`${point}&cursor=${first.body.next_cursor}`, 'worker', env);
   expect(more.status).toBe(200);
   expect((more.body.jobs as Record<string, unknown>[]).map((row) => row.id))
@@ -889,8 +891,9 @@ test('recommendations rank across active categories and return only eligible pub
   expect(cards.body.jobs).toEqual((body.jobs as Record<string, unknown>[]).map((row) => ({
     id: row.id, title: row.title, category_name: row.category_name, starts_at: row.starts_at,
     currency: row.currency, price_cents: row.price_cents, distance_m: row.distance_m,
-    urgent: row.urgent, reason: row.reason, requirements: row.requirements,
+    urgent: row.urgent, reason: row.reason, requirements: row.requirements, area: row.area,
   })));
+  expect((cards.body.jobs as object[])[0]).toHaveProperty('area', null);
   expect((await call('GET', recommendations, { token: 'unverifiedWorker' }, env)).body).toEqual({ jobs: [] });
 });
 

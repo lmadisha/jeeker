@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import {
-  centsToRands, feeCents, formatMoney, localToIso, myApplicationHref, offeringInputFrom, randsToCents, toggleDay,
+  centsToRands, feeCents, formatMoney, jobStartLabel, localToIso, myApplicationHref, offeringInputFrom, randsToCents, toggleDay,
 } from '.';
 
 test('feeCents is 15% in whole cents, halves round up', () => {
@@ -16,12 +16,20 @@ test('feeCents is 15% in whole cents, halves round up', () => {
   expect(Number.isInteger(feeCents(99_999_999_999))).toBe(true);
 });
 
-test('formatMoney shows cents with a thousands comma', () => {
-  expect(formatMoney(0)).toBe('R0.00');
+test('formatMoney shows a whole amount without cents, with a thousands comma', () => {
+  expect(formatMoney(0)).toBe('R0');
   expect(formatMoney(5)).toBe('R0.05');
-  expect(formatMoney(25000)).toBe('R250.00');
-  expect(formatMoney(115000)).toBe('R1,150.00');
+  expect(formatMoney(17250)).toBe('R172.50');
+  expect(formatMoney(25000)).toBe('R250');
+  expect(formatMoney(115000)).toBe('R1,150');
+  expect(formatMoney(100000000)).toBe('R1,000,000');
   expect(formatMoney(123456789)).toBe('R1,234,567.89');
+  expect(formatMoney(115000, 'USD')).toBe('USD 1,150');
+});
+
+test('jobStartLabel is the short day and the local time', () => {
+  expect(jobStartLabel(new Date(2026, 10, 14, 19, 0).toISOString())).toBe('Sat 14 Nov, 19:00');
+  expect(jobStartLabel(new Date(2026, 11, 20, 8, 5).toISOString())).toBe('Sun 20 Dec, 08:05');
 });
 
 test('randsToCents reads rands without floats', () => {
