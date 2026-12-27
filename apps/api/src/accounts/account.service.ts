@@ -12,7 +12,7 @@ import type { UserAccount, UserDetails, UserRepository } from './user.repository
 /** A refused code request. Without a reason it is only the wait between two codes to one destination. */
 export interface CodeWait {
   retryAfterSeconds: number;
-  reason?: 'too_many_codes' | 'sms_paused';
+  reason?: 'new_pin_required' | 'too_many_codes' | 'sms_paused';
 }
 
 /**
@@ -51,6 +51,11 @@ export class AccountService {
     const { perVisitor = CODES_PER_VISITOR, smsTotal = SMS_CODES_TOTAL } = this.codeLimits;
     const reservation = await this.attempts!.use(this.key(subject), this.now(), async (prior, save, useRelated) => {
       const now = this.now();
+      const codeWindow = Math.floor(now / CODE_WINDOW_MS);
+      // Keep destination and its code window ahead of the visitor and SMS total locks.
+      const locked = await useRelated(this.key(subject, codeWindow), async (attempt) =>
+        (attempt?.wrongCount ?? 0) >= MAX_PIN_ATTEMPTS ? pinLockWait(codeWindow, prior?.nextSendAt, now) : undefined);
+      if (locked) return locked;
       const wait = waitSeconds(prior?.nextSendAt, now);
       if (wait) return { retryAfterSeconds: wait };
 
@@ -59,7 +64,6 @@ export class AccountService {
       const end = (window + 1) * windowMs;
       const counted = (count: number) => ({ nextSendAt: end, wrongCount: count, expiresAt: end });
       const refused = (reason: CodeWait['reason']): CodeWait => ({ retryAfterSeconds: Math.max(1, waitSeconds(end, now)), reason });
-      // Locks are always taken destination, visitor, total, so transactions cannot deadlock.
       const limited = await useRelated(this.key(`code-visitor:${address}`, window), async (visitor, saveVisitor) => {
         const used = visitor?.wrongCount ?? 0;
         if (used >= perVisitor) return refused('too_many_codes');
@@ -118,7 +122,7 @@ export class AccountService {
       const window = Math.floor(sentAt / CODE_WINDOW_MS);
 
       return useRelated(this.key(attemptSubject, window), async (prior, saveAttempts) => {
-        if ((prior?.wrongCount ?? 0) >= MAX_PIN_ATTEMPTS) return limited;
+        if ((prior?.wrongCount ?? 0) >= MAX_PIN_ATTEMPTS) return pinLockWait(window, sent.nextSendAt, checkedAt);
         if (await check(sentAt)) {
           saveChallenge({ ...sent, expiresAt: checkedAt });
           if (redeemed) {
@@ -233,4 +237,9 @@ function digest(value: string) {
 
 function waitSeconds(nextSendAt: number | undefined, now: number) {
   return Math.max(0, Math.ceil(((nextSendAt ?? now) - now) / 1000));
+}
+
+function pinLockWait(window: number, nextSendAt: number | undefined, now: number): CodeWait {
+  const end = Math.max((window + 1) * CODE_WINDOW_MS, nextSendAt ?? now);
+  return { reason: 'new_pin_required', retryAfterSeconds: Math.max(1, waitSeconds(end, now)) };
 }

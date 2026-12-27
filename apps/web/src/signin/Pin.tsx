@@ -1,7 +1,7 @@
 'use client';
 
 import { createSession, keyPerRequest, me, requestPin } from '@jeeker/api-client';
-import { codeLimitText, en, errorText } from '@jeeker/i18n';
+import { codeLimitText, en, errorText, resendWaitText } from '@jeeker/i18n';
 import { PIN_LENGTH, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -27,7 +27,9 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
 
   useEffect(() => {
     if (wait <= 0) return;
-    const timer = setTimeout(() => setWait(wait - 1), 1000);
+    // By the clock: timers stop while the app is in the background, and a wait can last ten minutes.
+    const end = Date.now() + wait * 1000;
+    const timer = setTimeout(() => setWait(Math.max(0, Math.min(wait - 1, Math.ceil((end - Date.now()) / 1000)))), 1000);
     return () => clearTimeout(timer);
   }, [wait]);
 
@@ -53,9 +55,9 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
       router.replace('/');
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
-      setError(email && code === 'invalid_pin' ? en.signIn.emailCodeInvalid
-        : email && code === 'rate_limited' ? en.email.newCodeRequired
-        : errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
+      const details = (e as { details?: { reason?: string; retry_after_seconds?: number } }).details;
+      if (details?.reason === 'new_pin_required' && details.retry_after_seconds) setWait(details.retry_after_seconds);
+      setError(codeLimitText(e, email) ?? (email && code === 'invalid_pin' ? en.signIn.emailCodeInvalid : errorText(code)));
       setBusy(false);
     }
   }
@@ -72,10 +74,11 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
       setWait(PIN_RESEND_WAIT_SECONDS);
     } catch (e) {
       const code = (e as { code?: string }).code ?? 'unknown';
-      const left = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
-      // A code limit can be an hour away: say so instead of counting it down.
-      const limit = codeLimitText(e);
-      if (!limit && code === 'rate_limited' && left) setWait(left);
+      const details = (e as { details?: { reason?: string; retry_after_seconds?: number } }).details;
+      const limit = codeLimitText(e, email);
+      if (code === 'rate_limited' && details?.retry_after_seconds && (!limit || details.reason === 'new_pin_required')) {
+        setWait(details.retry_after_seconds);
+      }
       setError(limit ?? (email && code === 'rate_limited' ? en.signIn.emailCodeResendTooSoon
         : !email && code === 'sign_in_unavailable'
           ? (phoneChannel === 'sms' ? en.signIn.smsUnavailable : en.signIn.whatsAppUnavailable).replace('{seconds}', String(PIN_RESEND_WAIT_SECONDS))
@@ -105,7 +108,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
         <Button action="write"
           quiet
           label={sending ? en.signIn.sending : wait > 0
-            ? (email ? en.signIn.emailCodeResendIn : en.signIn.resendIn).replace('{seconds}', String(wait))
+            ? resendWaitText(wait, email)
             : email ? en.signIn.emailCodeResend : en.signIn.resend}
           onClick={resend}
           disabled={wait > 0 || busy || sending}

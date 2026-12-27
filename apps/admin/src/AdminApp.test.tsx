@@ -119,3 +119,17 @@ test.each(['too_many_codes', 'sms_paused'])('%s keeps staff sign-in on the numbe
   expect(container.querySelector('input[type="tel"]')).toBeTruthy();
   expect(container.querySelector('[autocomplete="one-time-code"]')).toBeNull();
 });
+
+test('a locked staff PIN check shows the time and disables resend', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 27, 14, 22).getTime());
+  try {
+    api.mockImplementationOnce(() => reply(202)).mockImplementationOnce(() => reply(429, {
+      error: { code: 'rate_limited', details: { retry_after_seconds: 480, reason: 'new_pin_required' } },
+    }));
+    await signIn();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Too many wrong PINs. You can ask for a new PIN from 14:30.');
+    expect([...container.querySelectorAll('button')].find((button) => button.textContent === 'Send a new PIN in 8 min')?.disabled).toBe(true);
+  } finally {
+    now.mockRestore();
+  }
+});

@@ -23,6 +23,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - To stop abuse, one internet connection can now ask for 10 sign-in or confirmation codes an hour, and SMS codes pause for a while if unusually many are requested. WhatsApp and email keep working (#323).
 
+- After five wrong PINs or email codes, Jeeker now tells you from what time you can ask for a new one. Before, it told you to ask straight away, and that did not work (#353).
+
 - If an SMS code cannot be confirmed as sent, Jeeker sends it through a second SMS service, so you may occasionally get the same code twice (#322).
 
 - Replies to Jeeker emails now go to support@jeeker.co.za (#320).

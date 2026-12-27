@@ -48,10 +48,26 @@ export function errorText(code: string): string {
   return (en.errors as Record<string, string>)[code] ?? en.errors.unknown;
 }
 
-/** The message when a code limit refused the request, so no code was sent. Otherwise undefined. */
-export function codeLimitText(error: unknown): string | undefined {
-  const reason = (error as { details?: { reason?: unknown } }).details?.reason;
+/** The message for a code lock or a send limit. Otherwise undefined. */
+export function codeLimitText(error: unknown, email = false): string | undefined {
+  const { reason, retry_after_seconds: seconds } =
+    (error as { details?: { reason?: unknown; retry_after_seconds?: unknown } }).details ?? {};
+  if (reason === 'new_pin_required' && typeof seconds === 'number' && Number.isFinite(seconds)) {
+    // Rounded up, so the time is never too early. Usually the wait ends on a whole minute, and
+    // the answer took a moment to arrive: 5 seconds less keep that minute.
+    const end = new Date(Math.ceil((Date.now() + (seconds - 5) * 1000) / 60_000) * 60_000);
+    const time = [end.getHours(), end.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':');
+    return (email ? en.signIn.emailCodeLocked : en.signIn.pinLocked).replace('{time}', time);
+  }
   return reason === 'too_many_codes' || reason === 'sms_paused' ? errorText(reason) : undefined;
+}
+
+export function resendWaitText(seconds: number, email = false): string {
+  if (seconds <= 60) {
+    return (email ? en.signIn.emailCodeResendIn : en.signIn.resendIn).replace('{seconds}', String(seconds));
+  }
+  return (email ? en.signIn.emailCodeResendInMinutes : en.signIn.resendInMinutes)
+    .replace('{minutes}', String(Math.ceil(seconds / 60)));
 }
 
 export function offlineRefusalText(kind: 'apply' | 'sendMessage' | 'markDone', code: string, reason?: string) {

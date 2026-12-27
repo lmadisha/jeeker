@@ -73,7 +73,8 @@ export function emailEditor({ mode, initial, read, save, verify, newKey, request
       // A code limit sent nothing and can be an hour away, so it starts no resend countdown.
       const limit = reason === 'too_many_codes' || reason === 'sms_paused' ? reason : undefined;
       const wait = error.details?.retry_after_seconds;
-      const resendWait = operation === 'save' && !limit && typeof wait === 'number' ? Date.now() + wait * 1000 : undefined;
+      const resendWait = (operation === 'save' || reason === 'new_pin_required') && !limit && typeof wait === 'number'
+        ? Date.now() + wait * 1000 : undefined;
       update({
         error: limit ?? (reason === 'new_pin_required' ? reason : error.code ?? 'unknown'),
         ...(resendWait !== undefined && { resendAt: resendWait }),
