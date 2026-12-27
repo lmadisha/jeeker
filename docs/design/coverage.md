@@ -168,7 +168,7 @@ Every built screen was put beside its board, in light and dark: the web app in C
 | [C-03](../evidence/363/c-03.jpg) Job detail | 8 | 8 | No large price, plain lines, a blue "Cancel job" | #392, #387, #389, #388, #386 |
 | [C-04](../evidence/363/c-04.jpg) Applicants | 6 | 6 | Web: cards instead of rows. Mobile: a small picture and small buttons | #392, #387, #389, #388 |
 | [C-05](../evidence/363/c-05.jpg) Shortlist | 6 | 5 | Tall cards instead of rows | #392, #387, #389 |
-| [C-06](../evidence/363/c-06.jpg) Confirm hire | 6 | 6 | The job is not named, no large total | #392, #387, #389 |
+| [C-06](../evidence/363/c-06.jpg) Confirm hire | 6 | 6 | The job is not named. The large total came later (#362) | #392, #387, #389 |
 | [C-07](../evidence/363/c-07.jpg) Payment | 5 | 4 | Nothing moves while it waits | #392, #389 |
 | [C-08](../evidence/363/c-08.jpg) My bookings, [Completed](../evidence/363/c-08-completed.jpg) | 8 | 8 | Status words instead of what comes next, no pictures. Mobile: the tabs do not fit | #393, #389, #386 |
 | [C-09](../evidence/363/c-09.jpg) Confirm job done | 8 | 8 | The title does not ask the question, and the time limit is one grey line | #393, #387, #389, #388, #386 |

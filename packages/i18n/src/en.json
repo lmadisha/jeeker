@@ -1273,7 +1273,7 @@
     "fee": "Jeeker fee ({rate}%)",
     "total": "You pay",
     "cancellation": "Cancel within {graceMinutes} minutes of paying or more than {fullRefundHours} hours before the start for a full refund. After that, you get {partialRefundPercent}% back until {lateHours} hours before the start, then {lateRefundPercent}% until the work begins.",
-    "pay": "Hire and pay",
+    "pay": "Pay {amount}",
     "openingCheckout": "Opening checkout…",
     "conflict": "This job already has a hire or the applicant is no longer available.",
     "back": "Back to applicants"
