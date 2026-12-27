@@ -11,10 +11,11 @@ import { useRef, useState } from 'react';
 
 import { ErrorState, LoadingState, NotAllowedState, OfflineState, RequestState } from './components/ScreenState';
 import PageLink from './components/PageLink';
+import { Select } from './components/Select';
 import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
 import { useSession } from './session';
-import { Body, Button, c, fieldSurface, Screen, text, TextArea, Title } from './signin/ui';
+import { Body, Button, c, Screen, text, TextArea, Title } from './signin/ui';
 
 const t = en.help;
 const faq = supportFaq({ ...CANCELLATION, feePercent: FEE_RATE_BPS / 100, autoReleaseHours: AUTO_RELEASE_HOURS });
@@ -72,15 +73,10 @@ function SupportForm({ token }: { token: string }) {
     {offline && <OfflineState message={t.offline} />}
     <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}
       style={{ display: 'grid', gap: space[3] }}>
-      <label style={{ display: 'grid', gap: space[2], ...text(type.label) }}>
-        {t.category}
-        <select className="jk-input" value={category} aria-invalid={invalid === 'category' || undefined}
-          disabled={sending || offline} style={{ ...fieldSurface(invalid === 'category', sending || offline), ...text(type.body) }}
-          onChange={(event) => { setCategory(event.target.value as SupportCategory | ''); edited(); }}>
-          <option value="">{t.chooseCategory}</option>
-          {SUPPORT_CATEGORIES.map((option) => <option key={option} value={option}>{t.categories[option]}</option>)}
-        </select>
-      </label>
+      <Select label={t.category} value={category} error={invalid === 'category'} disabled={sending || offline}
+        onChange={(value) => { setCategory(value as SupportCategory | ''); edited(); }}
+        options={[{ value: '', label: t.chooseCategory },
+          ...SUPPORT_CATEGORIES.map((option) => ({ value: option, label: t.categories[option] }))]} />
       <TextArea label={t.message} value={message} error={invalid === 'message'} disabled={sending || offline}
         onChange={(event) => { setMessage(event.target.value); edited(); }} />
       {invalid && <ErrorState message={invalid === 'category' ? t.categoryError : messageError} />}

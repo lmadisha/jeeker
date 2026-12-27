@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import AccountDeletionGate from '../src/AccountDeletionGate';
 import AppShell from '../src/AppShell';
 import { ConnectionNotice } from '../src/components/ScreenState';
+import { documentTheme } from '../src/document-theme';
 import { MeProvider } from '../src/me';
 import { SessionProvider } from '../src/session';
 import StartupScreen from '../src/StartupScreen';
@@ -39,18 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      style={{
-        colorScheme: 'light dark',
-        backgroundColor: cssColour('canvas'),
-        color: cssColour('text'),
-        accentColor: cssColour('action'),
-        fontFamily: fontFamily.textWeb,
-        '--jk-touch-min': `${size.touchMin}px`,
-        '--jk-focus': cssColour('focus'),
-        '--jk-action-hover': cssColour('actionHover'),
-        '--jk-placeholder': cssColour('textSecondary'),
-        ...menuTokens,
-      } as CSSProperties}
+      style={{ ...documentTheme, ...menuTokens } as CSSProperties}
     >
       <body style={{ margin: 'unset' }}>
         <StartupScreen />

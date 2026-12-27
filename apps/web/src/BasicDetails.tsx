@@ -5,8 +5,9 @@ import { radius, size, space } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { MIN_AGE_YEARS, PROFILE_PHOTO_JPEG_QUALITY, PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_MAX_SIDE, type AccountResponse, type MeResponse } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { DateField } from './components/DateField';
 import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useCompleteAccount, useMe } from './me';
@@ -63,6 +64,7 @@ export function BasicDetailsForm({ client, onDone, me, onBack, backLabel = en.se
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const request = useRef<{ body: string; key: string }>(undefined);
+  const problemId = useId();
   const photoInput = useRef<HTMLInputElement>(null);
   const photoChanged = useRef(false);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -105,8 +107,8 @@ export function BasicDetailsForm({ client, onDone, me, onBack, backLabel = en.se
     }
   };
 
-  const edit = (name: keyof typeof values) => (e: { target: { value: string } }) => {
-    setEdits((now) => ({ ...now, [name]: e.target.value }));
+  const edit = (name: keyof typeof values) => (value: string) => {
+    setEdits((now) => ({ ...now, [name]: value }));
   };
 
   const submit = async () => {
@@ -138,17 +140,18 @@ export function BasicDetailsForm({ client, onDone, me, onBack, backLabel = en.se
       >
         <Title>{en.details.title}</Title>
         {!dateSaved && <Body>{en.details.hint}</Body>}
-        <Field label={en.details.firstName} autoComplete="given-name" value={values.firstName} onChange={edit('firstName')} error={problem?.field === 'first_name'} />
-        <Field label={en.details.surname} autoComplete="family-name" value={values.surname} onChange={edit('surname')} error={problem?.field === 'surname'} />
+        <Field label={en.details.firstName} autoComplete="given-name" value={values.firstName} onChange={(event) => edit('firstName')(event.target.value)} error={problem?.field === 'first_name'} />
+        <Field label={en.details.surname} autoComplete="family-name" value={values.surname} onChange={(event) => edit('surname')(event.target.value)} error={problem?.field === 'surname'} />
         {dateSaved ? <Body>{en.details.dateOfBirthSaved}</Body> : (
-          <Field
+          <DateField
+            yearFirst
             label={en.details.dateOfBirth}
-            type="date"
-            autoComplete="bday"
+            min="1900-01-01"
             max={new Date().toISOString().slice(0, 10)}
             value={values.dateOfBirth}
             onChange={edit('dateOfBirth')}
             error={problem?.field === 'date_of_birth'}
+            describedBy={problem?.field === 'date_of_birth' ? problemId : undefined}
           />
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
@@ -174,8 +177,8 @@ export function BasicDetailsForm({ client, onDone, me, onBack, backLabel = en.se
         {uploading && <LoadingState label={en.details.photoUploading} rows={1} />}
         <ErrorText>{photoError}</ErrorText>
         {problem?.underAge
-          ? <NotAllowedState message={problem.message} retry={() => setProblem(undefined)} retryLabel={en.screenState.editDetails} />
-          : <ErrorText>{problem?.message}</ErrorText>}
+          ? <NotAllowedState id={problemId} message={problem.message} retry={() => setProblem(undefined)} retryLabel={en.screenState.editDetails} />
+          : <ErrorText id={problemId}>{problem?.message}</ErrorText>}
         {saving && <LoadingState label={en.details.saving} rows={1} />}
         <Button action="write"
           submit

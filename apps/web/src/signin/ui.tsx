@@ -107,14 +107,15 @@ export function Button({
 
 export function FieldFrame({ id, label, hint, error, children }: {
   id: string;
-  label: string;
+  /** Without one, the control names itself. */
+  label?: string;
   hint?: string;
   error?: boolean | string;
   children: ReactNode;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: space[2] }}>
-      <label id={`${id}-label`} htmlFor={id} style={{ ...text(type.label), color: c('text') }}>{label}</label>
+      {label && <label id={`${id}-label`} htmlFor={id} style={{ ...text(type.label), color: c('text') }}>{label}</label>}
       {children}
       {hint && <p id={`${id}-hint`} style={{ ...text(type.body), margin: 0, color: c('textSecondary') }}>{hint}</p>}
       {typeof error === 'string' && <ErrorText id={`${id}-error`}>{error}</ErrorText>}

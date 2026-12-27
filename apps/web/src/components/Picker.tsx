@@ -10,18 +10,27 @@ export interface PickerFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  error?: string;
+  /** true: marked invalid, the message stands elsewhere on the page. */
+  error?: boolean | string;
   hint?: string;
   inline?: boolean;
+  /** The normal field, its label only spoken. */
+  hideLabel?: boolean;
+  disabled?: boolean;
+  /** Id of a text elsewhere on the page. */
+  describedBy?: string;
 }
 
-export function Picker({ label, display, placeholder, error, hint, inline, role, children }: {
+export function Picker({ label, display, placeholder, error, hint, inline, hideLabel, disabled, describedBy, role, children }: {
   label: string;
   display?: string;
   placeholder: string;
-  error?: string;
+  error?: boolean | string;
   hint?: string;
   inline?: boolean;
+  hideLabel?: boolean;
+  disabled?: boolean;
+  describedBy?: string;
   role: 'listbox' | 'dialog';
   children: (close: () => void, id: string) => ReactNode;
 }) {
@@ -30,6 +39,7 @@ export function Picker({ label, display, placeholder, error, hint, inline, role,
   const trigger = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
+  const spokenLabel = inline || hideLabel;
 
   const close = () => {
     setOpen(false);
@@ -49,6 +59,13 @@ export function Picker({ label, display, placeholder, error, hint, inline, role,
     return () => document.removeEventListener('pointerdown', onOutside);
   }, [open]);
 
+  // The popup is still there when this runs, so the focus is too. A disabled button cannot take it.
+  useLayoutEffect(() => {
+    if (!open || !disabled) return;
+    if (root.current?.contains(document.activeElement)) root.current.focus();
+    setOpen(false);
+  }, [open, disabled]);
+
   useLayoutEffect(() => {
     if (!open || !overlay.current) return;
     const popup = overlay.current;
@@ -58,12 +75,13 @@ export function Picker({ label, display, placeholder, error, hint, inline, role,
       popup.style.left = `${Math.min(0, document.documentElement.clientWidth - space[2] - right)}px`;
     };
     place();
+    popup.scrollIntoView({ block: 'nearest' });
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   }, [open]);
 
   const control = (
-    <div ref={root} style={{ position: 'relative' }} onBlur={(event) => {
+    <div ref={root} tabIndex={-1} style={{ position: 'relative' }} onBlur={(event) => {
       if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }} onKeyDown={(event) => {
       if (open && event.key === 'Escape') {
@@ -76,21 +94,22 @@ export function Picker({ label, display, placeholder, error, hint, inline, role,
         id={id}
         ref={trigger}
         type="button"
+        disabled={disabled}
         className="jk-field-trigger"
         aria-haspopup={role}
         aria-expanded={open}
         aria-controls={open ? `${id}-picker` : undefined}
-        aria-label={inline ? `${label}, ${display || placeholder}` : undefined}
-        aria-labelledby={inline ? undefined : `${id}-label ${id}-value`}
+        aria-label={spokenLabel ? `${label}, ${display || placeholder}` : undefined}
+        aria-labelledby={spokenLabel ? undefined : `${id}-label ${id}-value`}
         aria-invalid={Boolean(error) || undefined}
-        aria-describedby={fieldDescription(id, hint, error)}
+        aria-describedby={[fieldDescription(id, hint, error), describedBy].filter(Boolean).join(' ') || undefined}
         onClick={() => {
           if (open) close();
           else setOpen(true);
         }}
-        style={{ ...fieldSurface(error), ...(inline ? { border: 0, padding: 0, minHeight: size.touchMin, minWidth: size.touchMin, gap: space[2] } : {}), cursor: 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left' }}
+        style={{ ...fieldSurface(error, disabled), ...(inline ? { border: 0, padding: 0, minHeight: size.touchMin, minWidth: size.touchMin, gap: space[2] } : {}), cursor: disabled ? 'default' : 'pointer', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left' }}
       >
-        <span id={`${id}-value`} style={{ minWidth: 0, overflowWrap: 'anywhere', color: c(display ? 'text' : 'textSecondary') }}>{display || placeholder}</span>
+        <span id={`${id}-value`} style={{ minWidth: 0, overflowWrap: 'anywhere', color: c(display && !disabled ? 'text' : 'textSecondary') }}>{display || placeholder}</span>
         <span aria-hidden="true">⌄</span>
       </button>
       {open && (
@@ -112,5 +131,5 @@ export function Picker({ label, display, placeholder, error, hint, inline, role,
       )}
     </div>
   );
-  return inline ? control : <FieldFrame id={id} label={label} hint={hint} error={error}>{control}</FieldFrame>;
+  return inline ? control : <FieldFrame id={id} label={hideLabel ? undefined : label} hint={hint} error={error}>{control}</FieldFrame>;
 }

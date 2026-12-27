@@ -1617,7 +1617,19 @@
     "close": "Close {label}",
     "decrease": "Decrease {label}",
     "increase": "Increase {label}",
-    "randPrefix": "R"
+    "randPrefix": "R",
+    "chooseYear": "Choose a year",
+    "chooseMonth": "Choose a month",
+    "searchYears": "Search years",
+    "changeYear": "{month}, change year"
+  },
+  "webError": {
+    "logoAlt": "Jeeker logo with a red cross",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "Check the address, or go back to Jeeker.",
+    "errorTitle": "Something went wrong",
+    "errorBody": "This page could not load. Try again, or go back to Jeeker.",
+    "home": "Back to Jeeker"
   },
   "postJob": {
     "title": "Post a job",

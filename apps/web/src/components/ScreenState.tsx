@@ -49,12 +49,13 @@ export function ErrorState({ message, retry }: { message: string; retry?: () => 
   </div>;
 }
 
-export function NotAllowedState({ title = t.notAllowed, message, href, label, retry, retryLabel = t.checkAgain }: {
-  title?: string; message: string; href?: string; label?: string; retry?: () => void; retryLabel?: string;
+export function NotAllowedState({ id, title = t.notAllowed, message, href, label, retry, retryLabel = t.checkAgain }: {
+  /** For the title and message, to describe a field. */
+  id?: string; title?: string; message: string; href?: string; label?: string; retry?: () => void; retryLabel?: string;
 }) {
   return (
     <div style={{ display: 'grid', gap: space[3] }}>
-      <div role="alert">
+      <div id={id} role="alert">
         <h2 style={{ ...text(type.title2), margin: 0 }}>{title}</h2>
         <Body>{message}</Body>
       </div>

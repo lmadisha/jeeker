@@ -7,6 +7,8 @@ const config: NextConfig = {
     staleTimes: { static: 24 * 60 * 60 },
     // A page that cannot be fetched waits for the connection, instead of the browser's error page.
     useOffline: true,
+    // app/global-not-found.tsx answers unknown addresses without the layout.
+    globalNotFound: true,
   },
 };
 

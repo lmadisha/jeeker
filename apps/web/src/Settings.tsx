@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import { EmailForm } from './EmailForm';
 import { BasicDetailsForm } from './BasicDetails';
 import PageLink from './components/PageLink';
+import { Select } from './components/Select';
 import { LoadingState, NotAllowedState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useMe } from './me';
@@ -16,7 +17,7 @@ import SignOutButton from './signin/SignOutButton';
 import { useOffline } from './connectivity';
 import RoleChoice from './RoleChoice';
 import { useSession } from './session';
-import { Body, Button, c, fieldSurface, Screen, text, Title } from './signin/ui';
+import { Body, Button, c, Screen, text, Title } from './signin/ui';
 
 const t = en.settings;
 const cancellation = supportFaq(CANCELLATION, 'cancellation');
@@ -110,11 +111,9 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
         <Button quiet label={t.changeRoles} disabled={blocked} onClick={() => setView('roles')} />
       </Section>}
       <Section label={t.language}>
-        <select aria-label={t.language} aria-describedby={offline ? offlineReasonId : undefined}
-          value={language ?? settings.language} disabled={blocked}
-          onChange={(event) => setLanguage(event.target.value)} style={fieldSurface(undefined, blocked)}>
-          {SUPPORTED_LANGUAGES.map((code) => <option key={code} value={code}>{t.languages[code]}</option>)}
-        </select>
+        <Select hideLabel label={t.language} describedBy={offline ? offlineReasonId : undefined}
+          value={language ?? settings.language} disabled={blocked} onChange={setLanguage}
+          options={SUPPORTED_LANGUAGES.map((code) => ({ value: code, label: t.languages[code] }))} />
         <Button quiet label={t.saveLanguage} disabled={blocked} onClick={() => editor.save({ language: language ?? settings.language })} />
       </Section>
       <Section label={en.notifications.title}>

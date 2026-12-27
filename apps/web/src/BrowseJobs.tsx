@@ -8,11 +8,12 @@ import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_K
 import { useEffect, useState } from 'react';
 
 import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
+import { Select } from './components/Select';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { OpenJobList } from './OpenJobList';
 import { useSession } from './session';
-import { Body, Button, c, ErrorText, Field, fieldSurface, Screen, text, Title } from './signin/ui';
+import { Body, Button, c, ErrorText, Field, Screen, text, Title } from './signin/ui';
 
 const t = en.browseJobs;
 type JobCardsPage = OpenJobsPage<OpenJobCard>;
@@ -46,44 +47,27 @@ interface ViewProps {
 
 export function BrowseFilters({ draft, categories, onChange, onApply, onClear, onRetryCategories }: FilterProps) {
   const filters = openJobsFilters(draft);
-  const fieldStyle = { display: 'grid', gap: space[2], ...text(type.label) };
   return (
     <form style={{ display: 'grid', gap: space[3] }} onSubmit={(event) => {
       event.preventDefault();
       const submitted = openJobsFilters(draft);
       if (submitted) onApply(submitted);
     }}>
-      <label style={fieldStyle}>
-        {t.category}
-        <select className="jk-field-trigger" style={fieldSurface()} value={draft.category}
-          onChange={(event) => onChange({ ...draft, category: event.target.value })}>
-          <option value="">{t.allCategories}</option>
-          {Array.isArray(categories) ? categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)
-            : draft.category && <option value={draft.category}>{t.category}</option>}
-        </select>
-      </label>
+      <Select label={t.category} value={draft.category} onChange={(category) => onChange({ ...draft, category })}
+        options={[{ value: '', label: t.allCategories },
+          ...(Array.isArray(categories) ? categories.map(({ id, name }) => ({ value: id, label: name }))
+            : draft.category ? [{ value: draft.category, label: t.category }] : [])]} />
       {categories === 'loading' && <LoadingState label={en.postJob.categoriesLoading} rows={1} />}
       {categories === 'error' && <>
         <ErrorText>{en.postJob.loadFailed}</ErrorText>
         <Button quiet label={en.postJob.retry} onClick={onRetryCategories} />
       </>}
-      <label style={fieldStyle}>
-        {t.distance}
-        <select className="jk-field-trigger" style={fieldSurface()} value={draft.distance}
-          onChange={(event) => onChange({ ...draft, distance: event.target.value })}>
-          <option value="">{t.any}</option>
-          {OPEN_JOBS_DISTANCE_CHOICES_KM.map((km) => <option key={km} value={km}>{t.distanceChoice.replace('{distance}', String(km))}</option>)}
-        </select>
-      </label>
-      <label style={fieldStyle}>
-        {t.date}
-        <select className="jk-field-trigger" style={fieldSurface()} value={draft.date}
-          onChange={(event) => onChange({ ...draft, date: event.target.value as OpenJobsFilterDraft['date'] })}>
-          <option value="">{t.any}</option>
-          <option value="today">{t.today}</option>
-          <option value="week">{t.week}</option>
-        </select>
-      </label>
+      <Select label={t.distance} value={draft.distance} onChange={(distance) => onChange({ ...draft, distance })}
+        options={[{ value: '', label: t.any },
+          ...OPEN_JOBS_DISTANCE_CHOICES_KM.map((km) => ({ value: String(km), label: t.distanceChoice.replace('{distance}', String(km)) }))]} />
+      <Select label={t.date} value={draft.date}
+        onChange={(date) => onChange({ ...draft, date: date as OpenJobsFilterDraft['date'] })}
+        options={[{ value: '', label: t.any }, { value: 'today', label: t.today }, { value: 'week', label: t.week }]} />
       <Field label={t.minimumPay} inputMode="numeric" value={draft.minimumPay}
         onChange={(event) => onChange({ ...draft, minimumPay: event.target.value })}
         error={filters === null ? t.invalidMinimumPay : undefined} />
