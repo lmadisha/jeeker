@@ -7,7 +7,7 @@ import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
 
 import { LoadingState } from './components/ScreenState';
-import { Button } from './signin/ui';
+import { Button, text, Title } from './signin/ui';
 
 const options: { type: UserType; label: string; hint: string }[] = [
   { type: 'client', label: en.roleClient, hint: en.roleClientHint },
@@ -46,12 +46,8 @@ export default function RoleChoice({ client, onDone, initialTypes = [], onBack, 
 
   return (
     <main style={{ maxWidth: size.formMax, margin: '0 auto', padding: size.screenMargin, color: c('text') }}>
-      <h1 style={{ ...type.title1, fontFamily: fontFamily.displayWeb, lineHeight: `${type.title1.lineHeight}px` }}>
-        {en.roleChoiceTitle}
-      </h1>
-      <p style={{ ...type.bodyLg, lineHeight: `${type.bodyLg.lineHeight}px`, color: c('textSecondary') }}>
-        {en.roleChoiceHint}
-      </p>
+      <Title>{en.roleChoiceTitle}</Title>
+      <p style={{ ...text(type.bodyLg), color: c('textSecondary') }}>{en.roleChoiceHint}</p>
       <div role="group" aria-label={en.roleChoiceTitle} style={{ display: 'grid', gap: space[3] }}>
         {options.map(({ type: t, label, hint }) => {
           const on = chosen.includes(t);
@@ -74,13 +70,13 @@ export default function RoleChoice({ client, onDone, initialTypes = [], onBack, 
                 font: 'inherit',
               }}
             >
-              <strong style={{ ...type.title3, fontFamily: fontFamily.displayWeb, display: 'block' }}>{label}</strong>
-              <span style={type.body}>{hint}</span>
+              <strong style={{ ...text(type.title3), fontFamily: fontFamily.displayWeb, display: 'block' }}>{label}</strong>
+              <span style={text(type.body)}>{hint}</span>
             </button>
           );
         })}
       </div>
-      <p role="alert" style={{ ...type.body, color: c('error'), minHeight: type.body.lineHeight }}>
+      <p role="alert" style={{ ...text(type.body), color: c('error'), minHeight: `${type.body.lineHeight / 16}rem` }}>
         {message}
       </p>
       {status === 'saving' && <LoadingState label={en.roleSaving} rows={1} />}
