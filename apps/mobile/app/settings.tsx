@@ -49,7 +49,7 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
   // The menu and the other pages take the new roles and details from the account provider.
   const finishForm = () => { closeForm(); void editor.load(); void reload().catch(() => {}); };
 
-  if (me && view === 'details') return <BasicDetails client={client} firstName={me.first_name ?? ''} onDone={finishForm} onBack={closeForm} />;
+  if (me && view === 'details') return <BasicDetails client={client} me={me} onDone={finishForm} onBack={closeForm} />;
   if (me && view === 'roles') return <RoleChoice client={client} initialTypes={me.types} onDone={finishForm} onBack={closeForm} />;
 
   const allowed = me && !me.suspended && isPermitted(me, 'account.manage');

@@ -54,12 +54,15 @@ export class InMemoryUserRepository implements UserRepository {
 
   async updateDetails(id: string, details: UserDetails, settings?: SettingsPatch) {
     const user = this.users.find((user) => user.id === id);
-    if (!user) return null;
+    if (!user || (details.dateOfBirth === undefined && !user.detailsComplete)) return null;
     const saved = this.details.get(id);
-    if (saved && saved.dateOfBirth !== details.dateOfBirth) return 'dob_locked' as const;
-    this.details.set(id, details);
+    if (details.dateOfBirth !== undefined && saved?.dateOfBirth !== undefined && saved.dateOfBirth !== details.dateOfBirth) {
+      return 'dob_locked' as const;
+    }
+    this.details.set(id, { ...details, dateOfBirth: details.dateOfBirth ?? saved?.dateOfBirth });
     user.detailsComplete = true;
     user.firstName = details.firstName;
+    user.surname = details.surname;
     return settings ? { ...user, settings: await this.updateSettings(id, settings) } : user;
   }
 

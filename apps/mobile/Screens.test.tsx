@@ -3,9 +3,10 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, getHirePreview, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles } from '@jeeker/api-client';
+import { ApiError, getHirePreview, getMe, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles, updateDetails } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import type { MeResponse, WorkerProfile } from '@jeeker/shared';
+import { fireEvent, getByLabelText, queryByLabelText } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -30,13 +31,12 @@ const mocks = vi.hoisted(() => ({
   focused: true,
   stack: ['(tabs)'] as string[],
   router: { push: vi.fn(), navigate: vi.fn(), replace: vi.fn(), back: vi.fn(), dismissTo: vi.fn(), canGoBack: () => true },
-  details: {} as { onBack?: () => void; onDone: () => void },
   reload: vi.fn(),
 }));
 
 vi.mock('@jeeker/api-client', async (load) => ({
   ...await load<typeof import('@jeeker/api-client')>(),
-  getHirePreview: vi.fn(), getPaymentReceipt: vi.fn(), getRecommendedJobs: vi.fn(), getWorkerProfile: vi.fn(),
+  getHirePreview: vi.fn(), getMe: vi.fn(), updateDetails: vi.fn(), getPaymentReceipt: vi.fn(), getRecommendedJobs: vi.fn(), getWorkerProfile: vi.fn(),
   listCategories: vi.fn(), listMyJobs: vi.fn(), listMyOfferings: vi.fn(), pollBooking: vi.fn(), saveOffering: vi.fn(), setRoles: vi.fn(),
 }));
 vi.mock('expo-router', async () => {
@@ -85,7 +85,6 @@ vi.mock('./src/me', () => ({
 vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
 vi.mock('./src/connectivity', () => ({ useOffline: () => false }));
 vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session', phone: '', startPin: () => {} }) }));
-vi.mock('./src/BasicDetails', () => ({ default: (props: typeof mocks.details) => { mocks.details = props; return null; } }));
 vi.mock('./src/components/NumberField', () => ({ NumberField: () => null, default: () => null }));
 vi.mock('./src/components/Select', () => ({ Select: () => null, default: () => null }));
 vi.mock('./src/OfferingMedia', () => ({ OfferingMediaEditor: () => null, OfferingMediaGrid: () => null }));
@@ -95,7 +94,8 @@ vi.mock('./src/signin/ui', () => ({
   Button: ({ label, onPress, disabled, quiet }: { label: string; onPress: () => void; disabled?: boolean; quiet?: boolean }) =>
     <button disabled={disabled} className={quiet ? 'quiet' : undefined} onClick={onPress}>{label}</button>,
   ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
-  Field: () => null,
+  Field: ({ label, value, onChangeText }: { label: string; value: string; onChangeText?: (value: string) => void }) =>
+    <input aria-label={label} value={value} onChange={(event) => onChangeText?.(event.target.value)} />,
   Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   ThemedSwitch: () => null,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
@@ -295,15 +295,56 @@ test('role choice during sign-up has no Back and goes to /', async () => {
   expect(mocks.router.replace).toHaveBeenCalledExactlyOnceWith('/');
 });
 
-test('details return to where they were opened from, and to / during sign-up', async () => {
-  await mount(<BasicDetailsRoute />);
-  expect(mocks.details.onBack).toBeDefined();
-  mocks.details.onDone();
+test.each(['complete', 'cached'] as const)('edits details from Profile with a %s account response', async (initial) => {
+  const saved = account({ surname: 'Nkosi' });
+  let finish: (me: MeResponse) => void = () => {};
+  vi.mocked(getMe).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  vi.mocked(updateDetails).mockResolvedValueOnce(saved);
+  await mount(<BasicDetailsRoute />, initial === 'complete' ? saved : account({ first_name: undefined }));
+  const field = (label: string) => getByLabelText<HTMLInputElement>(view, label);
+
+  expect(field(en.details.firstName).value).toBe(initial === 'complete' ? 'Lebo' : '');
+  expect(field(en.details.surname).value).toBe(initial === 'complete' ? 'Nkosi' : '');
+  expect(count(en.push.back)).toBe(1);
+  if (initial === 'complete') {
+    expect(queryByLabelText(view, en.details.dateOfBirth)).toBeNull();
+    expect(view.textContent).toContain('Your date of birth is saved and cannot be changed.');
+  }
+
+  await act(async () => { fireEvent.input(field(en.details.firstName), { target: { value: 'Lebogang' } }); });
+  await act(async () => finish(saved));
+  expect(field(en.details.firstName).value).toBe('Lebogang');
+  expect(field(en.details.surname).value).toBe('Nkosi');
+  expect(queryByLabelText(view, en.details.dateOfBirth)).toBeNull();
+  expect(view.textContent).toContain('Your date of birth is saved and cannot be changed.');
+  mocks.reload.mockReturnValueOnce(new Promise(() => {}));
+  await press(en.details.save);
+  expect(updateDetails).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+    firstName: 'Lebogang', surname: 'Nkosi',
+  }, expect.any(String));
+  expect(mocks.reload).toHaveBeenCalledOnce();
   expect(mocks.router.back).toHaveBeenCalledOnce();
-  await act(async () => root.unmount());
-  await mount(<BasicDetailsRoute />, account({ complete: false }));
-  expect(mocks.details.onBack).toBeUndefined();
-  mocks.details.onDone();
+});
+
+test('details during sign-up start empty, require all three fields and go to /', async () => {
+  const blank = account({ complete: false, details_complete: false, first_name: null, surname: null });
+  vi.mocked(getMe).mockResolvedValueOnce(blank);
+  vi.mocked(updateDetails).mockResolvedValueOnce(account());
+  await mount(<BasicDetailsRoute />, blank);
+  expect(count(en.push.back)).toBe(0);
+  const save = all().find((item) => item.textContent === en.details.save) as HTMLButtonElement;
+  for (const [label, value] of [
+    [en.details.firstName, 'Lebo'], [en.details.surname, 'Nkosi'], [en.details.dateOfBirth, '2000-05-17'],
+  ]) {
+    const input = getByLabelText<HTMLInputElement>(view, label);
+    expect(input.value).toBe('');
+    expect(save.disabled).toBe(true);
+    await act(async () => { fireEvent.input(input, { target: { value } }); });
+  }
+  await press(en.details.save);
+  expect(updateDetails).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+    firstName: 'Lebo', surname: 'Nkosi', dateOfBirth: '2000-05-17',
+  }, expect.any(String));
   expect(mocks.router.replace).toHaveBeenCalledExactlyOnceWith('/');
 });
 

@@ -170,17 +170,18 @@ export async function handleGetMe(request: IncomingMessage, response: ServerResp
     });
   }
   response.setHeader('Cache-Control', 'no-store');
-  sendJson(response, 200, await fullMeBody(user, deps));
+  sendJson(response, 200, await fullMeBody(user, deps, true));
 }
 
-async function fullMeBody(user: UserAccount, deps: MeDeps): Promise<MeResponse> {
+async function fullMeBody(user: UserAccount, deps: MeDeps, includeSurname = false): Promise<MeResponse> {
   // /v1/me is the app's first call: a storage fault must cost the photo, not the sign-in.
   const photoUrl = user.photoPath && deps.storage
     ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS).catch(() => null)
     : null;
   const { email, emailVerified, pendingEmail } = await deps.service.readEmail(user.id);
   const body: MeResponse = {
-    ...meBody(user), first_name: user.firstName ?? null, photo_url: photoUrl, email, email_verified: emailVerified, pendingEmail, phone: user.phone ?? null,
+    ...meBody(user), first_name: user.firstName ?? null, ...(includeSurname && { surname: user.surname ?? null }),
+    photo_url: photoUrl, email, email_verified: emailVerified, pendingEmail, phone: user.phone ?? null,
   };
   if (can(user, 'account.manage', { ownerId: user.id })) {
     body.settings = settingsBody(await deps.service.readSettings(user.id));
@@ -385,11 +386,14 @@ export async function handlePatchMe(
     const surname = typeof input.surname === 'string' ? input.surname.trim() : '';
     if (!firstName || firstName.length > MAX_NAME_LENGTH) return invalid(response, 'first_name');
     if (!surname || surname.length > MAX_NAME_LENGTH) return invalid(response, 'surname');
-    const born = parseIsoDate(input.date_of_birth);
-    const today = new Date((deps.now ?? Date.now)());
-    if (!born || Date.UTC(born.year, born.month - 1, born.day) > today.getTime()) return invalid(response, 'date_of_birth');
-    if (ageInYears(born, today) < MIN_AGE_YEARS) return invalid(response, 'date_of_birth', 'under_minimum_age');
-    details = { firstName, surname, dateOfBirth: input.date_of_birth as string };
+    details = { firstName, surname };
+    if (Object.hasOwn(input, 'date_of_birth') || !user.detailsComplete) {
+      const born = parseIsoDate(input.date_of_birth);
+      const today = new Date((deps.now ?? Date.now)());
+      if (!born || Date.UTC(born.year, born.month - 1, born.day) > today.getTime()) return invalid(response, 'date_of_birth');
+      if (ageInYears(born, today) < MIN_AGE_YEARS) return invalid(response, 'date_of_birth', 'under_minimum_age');
+      details.dateOfBirth = input.date_of_birth as string;
+    }
   }
 
   async function save(account: UserAccount) {

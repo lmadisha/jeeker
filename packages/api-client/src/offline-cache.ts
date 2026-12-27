@@ -116,6 +116,8 @@ export function offlineReadKey(path: string): string | undefined {
 function deviceCopy(path: string, data: unknown): unknown {
   return JSON.parse(JSON.stringify(data, (key, value) => {
     switch (key) {
+      case 'surname':
+        return undefined;
       case 'photo_url':
       case 'contact':
       case 'dispute':

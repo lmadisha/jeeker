@@ -607,10 +607,10 @@ export async function setRoles(
   );
 }
 
-/** PATCH /v1/me: basic details (S-05). `dateOfBirth` is YYYY-MM-DD. Pass the same key when retrying the same details. */
+/** PATCH /v1/me: basic details (S-05). `dateOfBirth` is YYYY-MM-DD and optional for saved details. Pass the same key when retrying the same details. */
 export async function updateDetails(
   options: ClientOptions,
-  details: { firstName: string; surname: string; dateOfBirth: string },
+  details: { firstName: string; surname: string; dateOfBirth?: string },
   idempotencyKey: string,
 ): Promise<AccountResponse> {
   const token = await options.getToken();

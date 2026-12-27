@@ -64,7 +64,7 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
     reload().catch(() => {});
   };
 
-  if (me && view === 'details') return <BasicDetailsForm client={client} firstName={me.first_name ?? ''} onDone={finishForm} onBack={closeForm} />;
+  if (me && view === 'details') return <BasicDetailsForm client={client} me={me} onDone={finishForm} onBack={closeForm} />;
   if (me && view === 'roles') return <RoleChoice client={client} initialTypes={me.types} onDone={finishForm} onBack={closeForm} />;
 
   const allowed = me && !me.suspended && isPermitted(me, 'account.manage');

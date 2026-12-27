@@ -77,7 +77,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - An email address is one plain ASCII mailbox of at most 254 characters, stored trimmed and in lower case. International addresses are refused for now. With a looser rule, two accounts could verify the same inbox. (#306, #309)
 - Only a verified address must be unique (`409 email_taken`). Several accounts may save the same unverified one, so that nobody can block or test someone else's address by saving it. (#306)
 - When someone changes a verified email address, the old one stays until the new one is confirmed, so that they can still sign in. (#307)
-- An account can exist before its details do: first name, surname and date of birth are saved together later. The date of birth is set once, because changing it would defeat the age check. Names may change. (Owner, #192)
+- An account can exist before its details do: first name, surname and date of birth are saved together later. The date of birth is set once, because changing it would defeat the age check. Names may change, so Edit details opens with both of them filled in. It says that the date of birth is saved and does not show it, because the API never returns it, not even to its owner. (Owner, #192, #372)
 - Age counts in whole years on the server's UTC date, and the birthday counts as the new age. For the minimum age, see [Open](#open). (Owner, #57)
 - A new account picks client, worker or both with `POST /v1/me/roles`. Later changes need `roles.switch`. Suspended and staff-only accounts cannot pick. (2026-12-08)
 - `GET /v1/me` answers every signed-in account, so that the app can send each one to the right screen. A new account has no types yet, and a staff account only its staff permissions. (#63)
