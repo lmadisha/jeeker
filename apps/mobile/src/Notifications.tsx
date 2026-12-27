@@ -127,7 +127,7 @@ function NotificationList({ token }: { token: string | null | undefined }) {
                 backgroundColor: unread ? colours.link : colours.clear,
               }} />
               <View style={{ flex: 1, gap: space[1] }}>
-                <Text style={{ ...type.title3, fontWeight: unread ? '700' : '400', color: colours.text }}>{title}</Text>
+                <Text style={{ ...(unread ? type.label : type.body), color: colours.text }}>{title}</Text>
                 <Text style={{ ...type.body, color: colours.text }}>{body}</Text>
                 <Text style={{ ...type.caption, color: colours.textSecondary }}>{formatJobStart(item.created_at)}</Text>
               </View>

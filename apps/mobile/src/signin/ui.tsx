@@ -53,7 +53,7 @@ export function Screen({ children, scroll, tab, action, toEnd }: {
 export function Title({ children }: { children: string }) {
   const { colours } = useTheme();
   return (
-    <Text accessibilityRole="header" style={{ ...type.title1, fontFamily: fontFamily.display, color: colours.text }}>
+    <Text accessibilityRole="header" style={{ ...type.title1, color: colours.text }}>
       {children}
     </Text>
   );

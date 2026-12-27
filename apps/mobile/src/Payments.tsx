@@ -55,7 +55,7 @@ export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentI
             }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[3] }}>
                 <Badge kind={p.kind} />
-                <Text style={{ ...type.title3, color: colours.text }}>{formatMoney(p.amountCents, p.currency)}</Text>
+                <Text style={{ ...type.title3, fontVariant: ['tabular-nums'], color: colours.text }}>{formatMoney(p.amountCents, p.currency)}</Text>
               </View>
               <Text style={{ ...type.bodyLg, color: colours.text }}>{p.jobTitle ?? t.unknownJob}</Text>
               <Text style={{ ...type.caption, color: colours.textSecondary }}>{formatJobStart(p.createdAt)}</Text>

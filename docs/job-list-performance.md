@@ -24,6 +24,18 @@ PLAYWRIGHT_MODULE="$jobBenchTools/node_modules/playwright/index.mjs" node script
 
 Pass a directory argument to the final command to save light and dark screenshots. The command exits with failure if a sample takes 3 seconds or more, receives a page other than 20 cards, or requests a detail route or media before the first job is visible.
 
+### Results on 2026-12-27, with the headline typeface (#366)
+
+Chrome 159.0.8154.113 on the same workstation, with a production web build and the loopback API. Before is `develop` at `6b8ace8` with the Confirm hire change of #362, which does not touch these screens.
+
+| Screen | Before (seconds) | After, first round (seconds) | After, second round (seconds) |
+| --- | --- | --- | --- |
+| For you, from the menu | 1.166, 1.174, 1.205 | 1.178, 1.175, 1.172 | 1.175, 1.171, 1.169 |
+| Browse jobs, from the menu | 1.196, 1.179, 1.203 | 1.277, 1.531, 1.253 | 1.166, 1.175, 1.167 |
+| For you, as the first screen | 1.531, 1.516, 1.518 | 1.619, 1.600, 1.597 | 1.605, 1.610, 1.601 |
+
+The second round was run because Browse jobs was slower in the first. The two font files (52 kB together) make the first screen about 0.08 seconds slower. From the menu there is no lasting difference. All samples received 20 cards, with no job-detail or media requests before the first visible job.
+
 ### Results on 2026-12-26, with the menu (#361)
 
 Chrome 159.0.8154.113 on the same workstation, with a production web build and the loopback API.

@@ -46,6 +46,8 @@ const variables = {
   'title-small': `${type.title3.fontSize / 16}rem`,
   title: `${type.title1.fontSize / 16}rem`,
   'title-line': String(type.title1.lineHeight / type.title1.fontSize),
+  'title-weight': type.title1.fontWeight,
+  'subtitle-weight': type.title3.fontWeight,
   'label-weight': type.label.fontWeight,
   'count-weight': type.display.fontWeight,
   'count-size': `${type.display.fontSize / 16}rem`,
