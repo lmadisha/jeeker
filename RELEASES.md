@@ -7,7 +7,7 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
-- After five wrong PINs or email codes, Jeeker now tells you from what time you can ask for a new one. Before, it told you to ask straight away, and that did not work (#353).
+- On the web, the page where you choose client or worker fits on one screen again. Before, each choice was about as high as a phone screen (#368).
 
 - Jeeker now has a menu: tabs at the bottom on a phone, and a bar at the side on wider web pages. Workers start on For you and clients on My jobs. Your Profile leads to everything else, with Settings behind the gear and Sign out inside Settings. If you both hire and work, switch sides on your Profile (#361).
 
@@ -20,6 +20,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 - Clients can edit or cancel a job again after a payment ran out of time or a worker cancelled, and can also change its price and start time. Before, the job stayed online and could not be changed. A booking that was not paid in time now says that you can hire again while the job is open (#352).
 
 - To stop abuse, one internet connection can now ask for 10 sign-in or confirmation codes an hour, and SMS codes pause for a while if unusually many are requested. WhatsApp and email keep working (#323).
+
+- After five wrong PINs or email codes, Jeeker now tells you from what time you can ask for a new one. Before, it told you to ask straight away, and that did not work (#353).
 
 - If an SMS code cannot be confirmed as sent, Jeeker sends it through a second SMS service, so you may occasionally get the same code twice (#322).
 
