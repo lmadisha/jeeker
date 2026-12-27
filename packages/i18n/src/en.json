@@ -69,6 +69,7 @@
     "checkNotifications": "Check for notifications",
     "editDetails": "Edit your details",
     "openSettings": "Open device settings",
+    "locationUnavailable": "Your phone has no location right now. Turn on Location in your phone's settings, then try again.",
     "waitingForCompletion": "The worker needs to mark the job done before you can confirm."
   },
   "emails": {

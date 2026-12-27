@@ -138,7 +138,7 @@ export function OfferingForm({
 }) {
   const { colours } = useTheme();
   const [draft, setDraft] = useState(() => draftOf(existing));
-  const [locating, setLocating] = useState<'idle' | 'busy' | 'denied'>('idle');
+  const [locating, setLocating] = useState<'idle' | 'busy' | 'denied' | 'unavailable'>('idle');
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<{ message: string; field?: string; error?: ApiError }>();
   const key = useRef(newIdempotencyKey());
@@ -168,7 +168,7 @@ export function OfferingForm({
   const locate = async () => {
     setLocating('busy');
     const location = await getDeviceLocation();
-    if (!location) return setLocating('denied');
+    if (typeof location === 'string') return setLocating(location);
     edit(location);
     setLocating('idle');
   };
@@ -202,8 +202,9 @@ export function OfferingForm({
           disabled={locating === 'busy'}
           onPress={() => void locate()}
         />
-        {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
+        {draft.lat !== undefined && locating !== 'denied' && locating !== 'unavailable' && <Body>{t.locationSet}</Body>}
         {locating === 'denied' && <ErrorText>{t.locationDenied}</ErrorText>}
+        {locating === 'unavailable' && <ErrorText>{en.screenState.locationUnavailable}</ErrorText>}
         {fieldError('base_location') && <ErrorText>{fieldError('base_location')}</ErrorText>}
         <NumberField
           label={t.distance}

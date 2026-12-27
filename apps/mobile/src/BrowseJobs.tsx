@@ -2,7 +2,7 @@ import { ApiError, browseJobsFeed, listCategories } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { emptyOpenJobsFilterDraft, openJobsFilters, OPEN_JOBS_DISTANCE_CHOICES_KM,
-  OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type JobInput, type OpenJobCard, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
+  OPEN_JOBS_MAX_QUERY_LENGTH, type Category, type OpenJobCard, type OpenJobsFilterDraft, type OpenJobsFilters, type OpenJobsPage } from '@jeeker/shared';
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -19,7 +19,7 @@ const t = en.browseJobs;
 type JobCardsPage = OpenJobsPage<OpenJobCard>;
 
 type State =
-  | { kind: 'locating' | 'locationError' | 'signedOut' }
+  | { kind: 'locating' | 'denied' | 'unavailable' | 'signedOut' }
   | { kind: 'loading'; page?: JobCardsPage }
   | { kind: 'error'; code: string; failure?: ApiError; page?: JobCardsPage }
   | { kind: 'ready'; page: JobCardsPage };
@@ -140,7 +140,10 @@ function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, filt
             <LoadingState label={loading ? t.loading : t.locating} />
           )}
           {state.kind === 'signedOut' && <ErrorText>{errorText('unauthenticated')}</ErrorText>}
-          {state.kind === 'locationError' && <NotAllowedState message={t.locationError} action={<Button quiet label={en.screenState.openSettings} onPress={() => void Linking.openSettings()} />} retry={onRetry} />}
+          {(state.kind === 'denied' || state.kind === 'unavailable') && <NotAllowedState
+            message={state.kind === 'denied' ? t.locationError : en.screenState.locationUnavailable}
+            action={state.kind === 'denied' ? <Button quiet label={en.screenState.openSettings} onPress={() => void Linking.openSettings()} /> : undefined}
+            retry={onRetry} />}
           {state.kind === 'error' && <RequestState error={state.failure ?? state.code} retry={onRetry} prerequisite={{ href: "/choose-role", label: en.screenState.chooseRole, message: en.screenState.workerRoleRequired }} />}
           {state.kind === 'ready' && !state.page.jobs.length && (
             <View accessibilityLiveRegion="polite"><Body>{t.empty}</Body></View>
@@ -182,7 +185,7 @@ function BrowseFeed({ token }: { token: string | null | undefined }) {
     );
     return () => { active = false; };
   }, [token, shouldLoadCategories, categoryAttempt]);
-  const [location, setLocation] = useState<JobInput['location'] | null>();
+  const [location, setLocation] = useState<Awaited<ReturnType<typeof getDeviceLocation>>>();
   const [locationAttempt, setLocationAttempt] = useState(0);
   const [request, setRequest] = useState<FeedRequest>({ q: '' });
   const [state, setState] = useState<State>({ kind: 'locating' });
@@ -203,9 +206,9 @@ function BrowseFeed({ token }: { token: string | null | undefined }) {
     if (!token || location === undefined || !focused) return;
     let active = true;
     const { previous, q, filters } = request;
-    browseJobsFeed({ baseUrl: apiBaseUrl, getToken: () => token }, location, { ...filters, q }, previous).then(
+    browseJobsFeed({ baseUrl: apiBaseUrl, getToken: () => token }, typeof location === 'string' ? null : location, { ...filters, q }, previous).then(
       (page) => {
-        if (active) setState(page ? { kind: 'ready', page } : { kind: 'locationError' });
+        if (active) setState(page ? { kind: 'ready', page } : { kind: location === 'denied' ? 'denied' : 'unavailable' });
       },
       (error: unknown) => {
         if (active) setState({ kind: 'error', code: error instanceof ApiError ? error.code : 'unknown', page: previous, failure: error instanceof ApiError ? error : undefined });
@@ -221,7 +224,7 @@ function BrowseFeed({ token }: { token: string | null | undefined }) {
 
   const load = (next: FeedRequest) => {
     setState({ kind: 'loading', page: next.previous });
-    if (!location) retryLocation();
+    if (!location || typeof location === 'string') retryLocation();
     setRequest(next);
   };
 
@@ -248,7 +251,7 @@ function BrowseFeed({ token }: { token: string | null | undefined }) {
         if (state.kind === 'ready' && state.page.next_cursor) load({ ...request, previous: state.page });
       }}
       onRetry={() => {
-        if (state.kind === 'locationError') {
+        if (state.kind === 'denied' || state.kind === 'unavailable') {
           setState({ kind: 'locating' });
           retryLocation();
         } else load({ ...request });

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { ApiError, applyToJob, getEarnings, getJobApplicants, getMe, getOpenJob, rejectApplication, setOfflineSession, setShortlisted } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import type { JobApplicant, JobInput, MeResponse, OpenJobDetail } from '@jeeker/shared';
+import type { JobApplicant, MeResponse, OpenJobDetail } from '@jeeker/shared';
 import { act, useEffect, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 
@@ -77,7 +77,7 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
-vi.mock('./src/location', () => ({ getDeviceLocation: vi.fn(async (): Promise<JobInput['location'] | null> => ({ lat: -26, lng: 28 })) }));
+vi.mock('./src/location', () => ({ getDeviceLocation: vi.fn<typeof getDeviceLocation>(async () => ({ lat: -26, lng: 28 })) }));
 vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session' }) }));
 vi.mock('./src/signin/ui', () => ({
   Body: ({ children }: { children: ReactNode }) => <p>{children}</p>,
@@ -124,9 +124,9 @@ async function withScreen(Screen: () => ReactNode, verify: (
 const button = (view: HTMLElement, label: string) =>
   Array.from(view.querySelectorAll('button')).find((item) => item.textContent === label)!;
 
-test('Browse rechecks repeated location denials and then loads live or saved cards', async () => {
+test('Browse distinguishes denied and unavailable location and then loads live or saved cards', async () => {
   const locate = vi.mocked(getDeviceLocation);
-  locate.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce({ lat: -26, lng: 28 });
+  locate.mockResolvedValueOnce('denied').mockResolvedValueOnce('unavailable').mockResolvedValueOnce({ lat: -26, lng: 28 });
   const card = {
     id: 'tables', category_name: 'Events', title: 'Set out tables',
     starts_at: '2026-12-20T12:00:00Z', currency: 'ZAR', price_cents: 25000,
@@ -149,18 +149,21 @@ test('Browse rechecks repeated location denials and then loads live or saved car
   try {
     await withScreen(BrowseJobs, async (view) => {
       expect(view.textContent).toContain(en.browseJobs.locationError);
+      expect(button(view, en.screenState.openSettings)).toBeDefined();
       await act(async () => button(view, en.screenState.checkAgain).click());
-      expect(view.textContent).toContain(en.browseJobs.locationError);
+      expect(view.textContent).toContain(en.screenState.locationUnavailable);
+      expect(view.textContent).not.toContain(en.browseJobs.locationError);
+      expect(button(view, en.screenState.openSettings)).toBeUndefined();
       expect(fetch).toHaveBeenCalledTimes(2);
       await act(async () => button(view, en.screenState.checkAgain).click());
       expect(view.textContent).toContain(card.title);
       expect(view.textContent).toContain(en.browseJobs.loadMore);
     });
 
-    locate.mockResolvedValue(null);
+    locate.mockResolvedValue('unavailable');
     vi.stubGlobal('fetch', fetch);
     await withScreen(BrowseJobs, async (view, setFocused) => {
-      expect(view.textContent).toContain(en.browseJobs.locationError);
+      expect(view.textContent).toContain(en.screenState.locationUnavailable);
       reachable = false;
       await act(async () => button(view, en.screenState.checkAgain).click());
       expect(view.textContent).toContain(card.title);
@@ -171,7 +174,7 @@ test('Browse rechecks repeated location denials and then loads live or saved car
       reachable = true;
       await setFocused(false);
       await setFocused(true);
-      expect(view.textContent).toContain(en.browseJobs.locationError);
+      expect(view.textContent).toContain(en.screenState.locationUnavailable);
     });
   } finally {
     setOfflineSession(null, storage);
