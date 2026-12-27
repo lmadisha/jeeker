@@ -119,7 +119,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       const result = await jobs.recommend(me.id, now());
       const params = new URL(request.url ?? '', 'http://localhost').searchParams;
       sendJson(response, 200, params.get('view') === 'card'
-        ? { jobs: result.jobs.map((job) => ({ ...jobCard(job), reason: job.reason })) }
+        ? { jobs: result.jobs.map((job) => ({ ...jobCard(job), reason: job.reason, requirements: job.requirements })) }
         : result);
     } catch {
       if (!response.destroyed) sendError(response, 503, 'jobs_unavailable', 'Jobs are unavailable.');

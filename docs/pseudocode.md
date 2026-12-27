@@ -378,7 +378,6 @@ Scoring is plain arithmetic on job-related fields. The language model only write
 ```
 function scoreMatch(offering, job):                      // 0 to 1, needs no AI model
     if offering.categoryId != job.categoryId: return 0
-    if not offering.hasApprovedAll(job.category.requirements): return 0
     if distance(offering.areaServed, job.location) > offering.maxDistance: return 0
     if not offering.isAvailable(job.startsAt): return 0
 
@@ -393,8 +392,11 @@ function scoreMatch(offering, job):                      // 0 to 1, needs no AI 
 ```
 function recommendJobs(workerId):                        // FR-24
     jobs = OPEN jobs in every category the worker offers, within range
+    remove jobs whose client has blocked the worker or is blocked by them
     ranked = sort jobs by scoreMatch(the worker's offering for that category, job), highest first
+    ranked = jobs the worker can apply for now, then those that need a certificate not approved yet (#356)
     for each of the first 20: job.reason = explain(offering, job)
+                              job.requirements = each required certificate and its status for the worker
     return ranked
 
 function rankApplicants(clientId, jobId):                // FR-26

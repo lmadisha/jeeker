@@ -20,6 +20,17 @@ export async function isBlockedBetween(tx: Tx, actorId: string, peerId: string):
   return status!.blocked;
 }
 
+export async function blockedPeers(tx: Tx, peerIds: string[]): Promise<Set<string>> {
+  if (!peerIds.length) return new Set();
+  // CASE makes Postgres set the peer before is_blocked_between() reads the setting.
+  const { rows } = await tx.query<{ id: string }>(
+    `select p.id from unnest($1::uuid[]) p(id)
+      where case when set_config('app.block_peer_id', p.id::text, true) <> '' then public.is_blocked_between() end`,
+    [peerIds],
+  );
+  return new Set(rows.map(({ id }) => id));
+}
+
 export class PostgresBlockRepository implements BlockRepository {
   constructor(private readonly db: Db) {}
 

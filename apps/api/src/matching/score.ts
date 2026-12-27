@@ -40,7 +40,6 @@ export function scoreMatch(input: MatchInput): number {
     jobsCompleted,
     cancellations,
   } = input;
-  // TODO(#119): category requirements are not modelled yet, so they count as met.
   if (!sameCategory || distanceKm === null || distanceKm > maxDistanceKm) return 0;
   if (!availableDays.includes(weekdayFormat.format(jobStartsAt).toLowerCase())) return 0;
 
