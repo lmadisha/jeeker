@@ -5,12 +5,13 @@ import { resolve } from 'node:path';
 
 import { ApiError, applyToJob, getEarnings, getJobApplicants, getMe, getOpenJob, rejectApplication, setOfflineSession, setShortlisted } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import type { JobApplicant, MeResponse, OpenJobDetail } from '@jeeker/shared';
+import { jobStartLabel, type JobApplicant, type MeResponse, type OpenJobDetail } from '@jeeker/shared';
 import { act, useEffect, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 
 import Applicants from './src/Applicants';
 import ApplyToJob from './src/ApplyToJob';
+import BrowseJobDetail from './src/BrowseJobDetail';
 import BrowseJobs from './src/BrowseJobs';
 import Earnings from './src/Earnings';
 import { getDeviceLocation } from './src/location';
@@ -75,10 +76,13 @@ vi.mock('react-native', () => ({
   StyleSheet: { hairlineWidth: 1 },
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useWindowDimensions: () => ({ fontScale: 1 }),
 }));
+vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
 vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
 vi.mock('./src/location', () => ({ getDeviceLocation: vi.fn<typeof getDeviceLocation>(async () => ({ lat: -26, lng: 28 })) }));
-vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session' }) }));
+const session = vi.hoisted(() => ({ offlineQueue: undefined as unknown }));
+vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session', offlineQueue: session.offlineQueue }) }));
 vi.mock('./src/signin/ui', () => ({
   Body: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   Button: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) =>
@@ -86,7 +90,8 @@ vi.mock('./src/signin/ui', () => ({
   ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   Field: ({ value, onChangeText }: { value: string; onChangeText: (value: string) => void }) =>
     <textarea value={value} onChange={(event) => onChangeText(event.target.value)} />,
-  Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  Screen: ({ children, action, toEnd }: { children: ReactNode; action?: ReactNode; toEnd?: boolean }) =>
+    <main data-to-end={String(!!toEnd)}><div data-content>{children}</div>{action && <footer>{action}</footer>}</main>,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
   useTheme: () => ({ colours: {} }),
 }));
@@ -94,6 +99,8 @@ vi.mock('./src/signin/ui', () => ({
 const eligibleJob = {
   id: 'job',
   title: 'Set up chairs',
+  starts_at: '2026-12-20T12:00:00Z',
+  area: 'Gardens',
   price_cents: 10000,
   currency: 'ZAR',
   applied: false,
@@ -232,6 +239,80 @@ test('Apply checks certificate approval again on return', async () => {
     await setFocused(false);
     await setFocused(true);
     expect(button(view, en.browseJobs.sendApplication).disabled).toBe(false);
+  });
+});
+
+test('Apply keeps Send in the bar, and a failed send brings its text into view', async () => {
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(getOpenJob).mockResolvedValue(eligibleJob);
+  vi.mocked(applyToJob).mockRejectedValue(new ApiError(500, 'unknown', 'Failed'));
+
+  await withScreen(ApplyToJob, async (view) => {
+    const main = view.querySelector('main')!;
+    expect(view.textContent).toContain('Set up chairsR100');
+    expect(view.textContent).toContain(jobStartLabel(eligibleJob.starts_at));
+    expect(view.textContent).toContain(' · Gardens');
+    expect(view.querySelector('footer')!.textContent).toBe(en.browseJobs.sendApplication);
+    expect(main.dataset.toEnd).toBe('false');
+    await act(async () => button(view, en.browseJobs.sendApplication).click());
+    expect(main.dataset.toEnd).toBe('true');
+    expect(view.querySelector('footer')!.textContent).toBe(en.postJob.retry);
+    const content = view.querySelector('[data-content]')!.textContent!;
+    expect(content.endsWith(`${en.errors.unknown}${en.browseJobs.backToJob}`)).toBe(true);
+    await act(async () => button(view, en.postJob.retry).click());
+    expect(vi.mocked(applyToJob).mock.calls[0]![3]).toBe(vi.mocked(applyToJob).mock.calls[1]![3]);
+  });
+});
+
+test.each([
+  ['applied', en.errors.already_applied],
+  ['missing', en.browseJobs.notOpen],
+  ['blocked', en.browseJobs.notOpen],
+  ['loading', en.browseJobs.loadingDetail],
+  ['queued', en.offlineQueue.applicationWaiting],
+])('Apply has no button when the job is %s', async (state, instead) => {
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(getOpenJob).mockResolvedValue({ ...eligibleJob, applied: state === 'applied' });
+  if (state === 'missing') vi.mocked(getOpenJob).mockRejectedValue(new ApiError(404, 'not_found', 'No'));
+  if (state === 'loading') vi.mocked(getOpenJob).mockReturnValue(new Promise(() => {}));
+  vi.mocked(applyToJob).mockRejectedValue(new ApiError(409, 'job_not_open', 'No'));
+  if (state === 'queued') {
+    const snapshot = { waiting: [{ kind: 'apply', target: 'job' }], sent: [], refused: [] };
+    session.offlineQueue = { subscribe: () => () => {}, getSnapshot: () => snapshot };
+  }
+  try {
+    await withScreen(ApplyToJob, async (view) => {
+      if (state === 'blocked') await act(async () => button(view, en.browseJobs.sendApplication).click());
+      const send: string[] = [en.browseJobs.sendApplication, en.browseJobs.sendingApplication, en.postJob.retry];
+      expect([...view.querySelectorAll('button')].filter((item) => send.includes(item.textContent!))).toEqual([]);
+      expect(view.querySelector('footer')).toBeNull();
+      expect(view.textContent).toContain(instead);
+    });
+  } finally {
+    session.offlineQueue = undefined;
+  }
+});
+
+test('Apply shows a disabled Sending application in the bar while the send runs', async () => {
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(getOpenJob).mockResolvedValue(eligibleJob);
+  vi.mocked(applyToJob).mockReturnValue(new Promise(() => {}));
+
+  await withScreen(ApplyToJob, async (view) => {
+    await act(async () => button(view, en.browseJobs.sendApplication).click());
+    const sending = view.querySelector<HTMLButtonElement>('footer button')!;
+    expect(sending.textContent).toBe(en.browseJobs.sendingApplication);
+    expect(sending.disabled).toBe(true);
+  });
+});
+
+test.each([false, true])('job detail shows the price under the title, with Apply in the bar unless applied (%s)', async (applied) => {
+  vi.mocked(getOpenJob).mockResolvedValue({ ...eligibleJob, applied, distance_m: 0, workers_needed: 1, client_rating: null });
+  await withScreen(BrowseJobDetail, async (view) => {
+    expect(view.querySelector('h1')!.nextElementSibling!.textContent).toBe('R100');
+    expect(view.textContent!.split('R100')).toHaveLength(2);
+    expect(view.textContent).toContain(jobStartLabel(eligibleJob.starts_at));
+    expect(view.querySelector('footer a[href="/browse/job/apply"]') !== null).toBe(!applied);
   });
 });
 

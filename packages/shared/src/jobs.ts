@@ -1,4 +1,4 @@
-import { localDateValue } from './calendar';
+import { calendarDayLabel, localDateValue } from './calendar';
 import {
   type APPLICATION_STATUSES,
   FEE_RATE_BPS,
@@ -46,12 +46,12 @@ export interface Job extends Omit<JobInput, 'area'> {
   created_at: string;
 }
 
-/** "R1,150.00" from whole cents. Integer maths only: no floats near money. */
+/** "R1,150" or "R172.50" from whole cents. Integer maths only: no floats near money. */
 export function formatMoney(cents: number, currency: string = JOB_CURRENCY): string {
   const whole = Math.floor(cents / 100)
     .toString()
     .replace(/\B(?=(\d{3})+$)/g, ',');
-  return `${currency === JOB_CURRENCY ? 'R' : `${currency} `}${whole}.${String(cents % 100).padStart(2, '0')}`;
+  return `${currency === JOB_CURRENCY ? 'R' : `${currency} `}${whole}${cents % 100 ? `.${String(cents % 100).padStart(2, '0')}` : ''}`;
 }
 
 /** Cents from what a person types as rands: "250" or "250.5" or "250.50". Null for anything else, zero included. */
@@ -110,7 +110,7 @@ export type ApplicantReason =
 
 export type RecommendedJob = OpenJob & { reason: JobReason; requirements: JobRequirement[] };
 export type OpenJobCard = Pick<OpenJob, 'id' | 'title' | 'category_name' | 'starts_at'
-  | 'price_cents' | 'currency' | 'distance_m' | 'urgent'>;
+  | 'price_cents' | 'currency' | 'distance_m' | 'urgent' | 'area'>;
 export type RecommendedJobCard = OpenJobCard & Pick<RecommendedJob, 'reason' | 'requirements'>;
 
 export interface JobApplication {
@@ -235,6 +235,11 @@ export function jobLocalTime(instant: string): string {
 
 export function formatJobStart(start: string): string {
   return `${localDateValue(new Date(start))} ${jobLocalTime(start)}`;
+}
+
+/** "Sat 14 Nov, 19:00" in local time, for job rows. */
+export function jobStartLabel(start: string): string {
+  return `${calendarDayLabel(localDateValue(new Date(start)))}, ${jobLocalTime(start)}`;
 }
 
 export function jobEditChanges(job: Job, input: JobInput): JobUpdate {

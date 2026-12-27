@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { ApiError, getHirePreview, getMe, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles, updateDetails } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import type { MeResponse, OpenJobCard, RecommendedJobCard, WorkerProfile } from '@jeeker/shared';
+import { jobStartLabel, type MeResponse, type OpenJobCard, type RecommendedJobCard, type WorkerProfile } from '@jeeker/shared';
 import { fireEvent, getByLabelText, queryByLabelText } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   stack: ['(tabs)'] as string[],
   router: { push: vi.fn(), navigate: vi.fn(), replace: vi.fn(), back: vi.fn(), dismissTo: vi.fn(), canGoBack: () => true },
   reload: vi.fn(),
+  fontScale: 1,
 }));
 
 vi.mock('@jeeker/api-client', async (load) => ({
@@ -71,15 +72,18 @@ vi.mock('react-native', () => ({
     ListHeaderComponent?: ReactNode; ListFooterComponent?: ReactNode; data?: OpenJobCard[];
     renderItem?: (row: { item: OpenJobCard }) => ReactNode; keyExtractor?: (item: OpenJobCard) => string;
   }) => <div>{ListHeaderComponent}{data?.map((item) => <div key={keyExtractor?.(item)}>{renderItem?.({ item })}</div>)}{ListFooterComponent}</div>,
-  Pressable: ({ children, onPress, accessibilityLabel, accessibilityState }: {
-    children: ReactNode; onPress?: () => void; accessibilityLabel?: string; accessibilityState?: { checked?: boolean };
-  }) => <div role="link" aria-label={accessibilityLabel} aria-checked={accessibilityState?.checked} onClick={onPress}>{children}</div>,
+  Pressable: ({ children, onPress, accessibilityRole, accessibilityLabel, accessibilityState }: {
+    children: ReactNode; onPress?: () => void; accessibilityRole?: string; accessibilityLabel?: string; accessibilityState?: { checked?: boolean };
+  }) => <div data-pressable role={accessibilityRole} aria-label={accessibilityLabel} aria-checked={accessibilityState?.checked} onClick={onPress}>{children}</div>,
   ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   StyleSheet: { hairlineWidth: 1 },
-  Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Text: ({ children, numberOfLines, accessibilityRole }: { children: ReactNode; numberOfLines?: number; accessibilityRole?: string }) =>
+    <span data-lines={numberOfLines} role={accessibilityRole}>{children}</span>,
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  useWindowDimensions: () => ({ fontScale: mocks.fontScale }),
 }));
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
+vi.mock('./src/Icon', () => ({ default: ({ name }: { name: string }) => <i data-icon={name} /> }));
 vi.mock('./src/me', () => ({
   useMe: () => ({
     me: mocks.me, side: mocks.side, unread: 0, setSide: () => {}, refreshUnread: () => {},
@@ -101,7 +105,7 @@ vi.mock('./src/signin/ui', () => ({
   ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   Field: ({ label, value, onChangeText }: { label: string; value: string; onChangeText?: (value: string) => void }) =>
     <input aria-label={label} value={value} onChange={(event) => onChangeText?.(event.target.value)} />,
-  Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  Screen: ({ children, action }: { children: ReactNode; action?: ReactNode }) => <main>{children}{action}</main>,
   ThemedSwitch: () => null,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
   useTheme: () => ({ colours: {} }),
@@ -124,7 +128,7 @@ async function mount(node: ReactNode, me: MeResponse | undefined = account()) {
   root = createRoot(view);
   await act(async () => root.render(node));
 }
-const all = () => [...view.querySelectorAll<HTMLElement>('button, [role="link"]')];
+const all = () => [...view.querySelectorAll<HTMLElement>('button, [data-pressable]')];
 const texts = () => all().map((item) => item.textContent);
 const press = (label: string) => act(async () => all().find((item) => item.textContent === label)!.click());
 const count = (label: string) => texts().filter((text) => text === label).length;
@@ -136,6 +140,7 @@ beforeEach(() => {
   mocks.focused = true;
   mocks.side = 'worker';
   mocks.stack = ['(tabs)'];
+  mocks.fontScale = 1;
   vi.mocked(getWorkerProfile).mockResolvedValue(worker);
 });
 afterEach(() => act(async () => root.unmount()));
@@ -205,6 +210,38 @@ test.each(['needed', 'pending', 'approved', 'none', 'saved'] as const)('For you 
     expect(jobLink.textContent).not.toContain(name);
     expect(certificates).toBeNull();
   }
+});
+
+const row = {
+  id: 'job', title: 'Set out tables', starts_at: new Date(2030, 0, 1, 8).toISOString(), category_name: 'Events',
+  price_cents: 25000, currency: 'ZAR', distance_m: 4000, urgent: true, area: 'Gardens', requirements: [],
+} as const;
+
+test('a row is one link that reads title, price, details and reason, with the reason on one line', async () => {
+  vi.mocked(getRecommendedJobs).mockResolvedValue([
+    { ...row, reason: { source: 'ai', text: 'Matches your table work' } } as unknown as RecommendedJobCard,
+  ]);
+  await mount(<ForYou />);
+  const link = view.querySelector('a[data-href="[object Object]"]')!;
+  expect(link.querySelectorAll('[data-pressable]')).toHaveLength(1);
+  expect(link.querySelector('[data-pressable]')!.getAttribute('role')).toBe('link');
+  expect(link.querySelector('[data-icon="spark"]')).not.toBeNull();
+  expect(link.textContent).toBe(`Set out tablesR250${en.browseJobs.urgent} · ${jobStartLabel(row.starts_at)} · 4 km · GardensSuggested: Matches your table work`);
+  expect(link.querySelector('[role="header"]')!.textContent).toBe('Set out tables');
+  expect(link.querySelector('[data-lines="1"]')!.textContent).toBe('Suggested: Matches your table work');
+});
+
+test('enlarged text lets the reason wrap, and a saved card without a suburb draws', async () => {
+  mocks.fontScale = 2;
+  const old = { ...row, area: undefined, requirements: undefined };
+  vi.mocked(getRecommendedJobs).mockResolvedValue([
+    { ...old, reason: { source: 'rules', code: 'near_you', params: { distance_m: 4000 } } } as unknown as RecommendedJobCard,
+  ]);
+  await mount(<ForYou />);
+  const link = view.querySelector('a[data-href="[object Object]"]')!;
+  expect(link.textContent).toContain('4 kmClose to you');
+  expect(link.querySelector('[data-lines]')).toBeNull();
+  expect(link.querySelector('[data-icon]')).toBeNull();
 });
 
 test('Profile offers a retry when the account cannot be loaded, with the gear', async () => {

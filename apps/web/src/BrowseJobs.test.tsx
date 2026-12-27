@@ -17,8 +17,9 @@ test('shows job rows with category, local start, pay, distance, and urgency', ()
   const html = renderToStaticMarkup(<BrowseJobsView {...props} state={{
     kind: 'ready', page: { jobs: [job, { ...job, id: 'second', distance_m: 1200, urgent: false }], next_cursor: 'next' },
   }} />);
-  for (const label of ['Set out tables', 'Event setup', '2026-12-20', 'R250.00', '400 m', '1.2 km',
+  for (const label of ['Set out tables', 'Event setup', 'Sun 20 Dec, 12:00', '400 m', '1.2 km',
     en.browseJobs.urgent, en.browseJobs.loadMore]) expect(html).toContain(label);
+  expect(html).toMatch(/R250(?![.,]?\d)/);
 });
 
 test('shows an empty state once location and the feed have loaded', () => {

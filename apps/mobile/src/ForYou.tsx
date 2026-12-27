@@ -11,7 +11,7 @@ import { apiBaseUrl } from './config';
 import MainTitle from './MainTitle';
 import { useMe } from './me';
 import { NotificationBell } from './Notifications';
-import { OpenJobListSeparator, OpenJobRow } from './OpenJobRow';
+import { OpenJobRow } from './OpenJobRow';
 import { useSession } from './session';
 import { ErrorText, Screen, useTheme } from './signin/ui';
 
@@ -64,9 +64,10 @@ function Recommendations({ token }: { token: string | null | undefined }) {
         renderItem={({ item }) => <OpenJobRow job={item} />}
         initialNumToRender={6}
         windowSize={7}
-        ItemSeparatorComponent={OpenJobListSeparator}
+        // The rows run to both edges of the screen. The header keeps the page margin.
+        style={{ marginHorizontal: -size.screenMargin }}
         contentContainerStyle={{ paddingBottom: space[6] }}
-        ListHeaderComponent={<View style={{ gap: space[4], paddingBottom: space[4] }}>
+        ListHeaderComponent={<View style={{ gap: space[4], paddingBottom: space[4], paddingHorizontal: size.screenMargin }}>
           <MainTitle action={<NotificationBell />}>{t.title}</MainTitle>
           {canVerifyId(me) && <ActionLink href="/verify-id" label={en.verifyId.title} />}
           {token === null ? <ErrorText>{errorText('unauthenticated')}</ErrorText> : (

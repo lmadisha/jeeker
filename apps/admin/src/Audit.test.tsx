@@ -121,7 +121,7 @@ test('shows the log and staff, filters, loads more, and retries offline', async 
     expect(container.textContent).toContain('From no access to Support');
     expect(container.textContent).toContain('Mo · Approved an ID document');
     await click('Load more');
-    expect(container.textContent).toContain('Payment held · R250.00 · 12345678');
+    expect(container.textContent).toContain('Payment held · R250 · 12345678');
     expect(String(fetch.mock.calls.at(-1)?.[0])).toContain('cursor=next');
     expect(
       [...container.querySelectorAll('button')].some(

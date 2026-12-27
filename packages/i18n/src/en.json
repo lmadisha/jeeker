@@ -1210,6 +1210,8 @@
     "applyFilters": "Apply",
     "clear": "Clear",
     "backToBrowse": "Back to Browse",
+    "workerReceives": "You receive all of it. The client pays the fee.",
+    "applyingFor": "You're applying for",
     "loadingDetail": "Loading job",
     "apply": "Apply",
     "sendApplication": "Send application",

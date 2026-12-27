@@ -67,14 +67,14 @@ test('shows loading, empty, offline and error states', async () => {
 
 test('lists a charge and a refund with badges and amounts', async () => {
   const container = await mount(<PaymentsView payments={[{ ...charge, id: 'r', kind: 'refund', amountCents: 5000 }, charge]} />);
-  for (const content of ['Refund', 'Charge', 'R50.00', 'R115.00', 'Set out tables']) expect(container.textContent).toContain(content);
+  for (const content of ['Refund', 'Charge', '>R50<', '>R115<', 'Set out tables']) expect(container.innerHTML).toContain(content);
 });
 
 test('the pages load the payments and the receipt for the signed-in client', async () => {
   vi.mocked(listPayments).mockResolvedValue([charge]);
-  expect((await mount(<PaymentsPage />)).textContent).toContain('R115.00');
+  expect((await mount(<PaymentsPage />)).innerHTML).toContain('>R115<');
   vi.mocked(getPaymentReceipt).mockResolvedValue(receipt);
   const container = await mount(<PaymentReceiptPage />);
   expect(getPaymentReceipt).toHaveBeenCalledWith(expect.anything(), 'charge-id');
-  for (const content of ['JK-AAAAAAAA', 'Includes service fee', 'R15.00', 'Amount paid']) expect(container.textContent).toContain(content);
+  for (const content of ['JK-AAAAAAAA', 'Includes service fee', '>R15<', 'Amount paid']) expect(container.innerHTML).toContain(content);
 });

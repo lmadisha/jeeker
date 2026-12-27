@@ -1,9 +1,9 @@
 'use client';
 
 import { ApiError, getOpenJob } from '@jeeker/api-client';
-import { radius, size, type } from '@jeeker/design-tokens';
+import { fontFamily, radius, size, type } from '@jeeker/design-tokens';
 import { browseDistance, en, errorText } from '@jeeker/i18n';
-import { formatJobStart, formatMoney, type OpenJobDetail } from '@jeeker/shared';
+import { formatMoney, jobStartLabel, type OpenJobDetail } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -25,17 +25,30 @@ type State =
 
 export function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () => void }) {
   const job = state.kind === 'ready' ? state.job : null;
+  const price = job && formatMoney(job.price_cents, job.currency);
+  const priceStyle = { ...text(type.display), fontFamily: fontFamily.displayWeb, margin: 0 };
   return (
-    <Screen>
+    <Screen
+      summary={job && <>
+        <p style={priceStyle}>{price}</p>
+        <p style={{ ...text(type.body), margin: 0, color: c('textSecondary') }}>{t.workerReceives}</p>
+      </>}
+      action={job && !job.applied && (
+        <Link href={`/browse/${job.id}/apply`} className="jk-btn jk-btn-primary" style={{
+          ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.controlLg,
+          borderRadius: radius.full, color: c('onAction'), backgroundColor: c('action'),
+        }}>{t.apply}</Link>
+      )}
+    >
       {job && <>
         <Title>{job.title}</Title>
+        <p className="jk-no-column" style={priceStyle}>{price}</p>
         <Body>{job.category_name}</Body>
         {job.urgent && <Body>{t.urgent}</Body>}
         <Body>{job.description}</Body>
-        <Body>{formatJobStart(job.starts_at)}</Body>
+        <Body>{jobStartLabel(job.starts_at)}</Body>
         {job.area && <Body>{job.area}</Body>}
         <Body>{browseDistance(job.distance_m)}</Body>
-        <Body>{formatMoney(job.price_cents, job.currency)}</Body>
         <Body>{t.workersNeeded.replace('{count}', String(job.workers_needed))}</Body>
         <Body>{job.client_rating === null ? t.noReviews : t.clientRating.replace('{rating}', job.client_rating.toFixed(1))}</Body>
         {job.application_id && <Link href={`/chats/${job.application_id}`} className="jk-btn" style={{
@@ -43,12 +56,7 @@ export function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?
         }}>{en.chat.message}</Link>}
         <JobRequirements requirements={job.requirements} />
         <ReportLink targetType="job" targetId={job.id} />
-        {job.applied ? <div role="status"><Body>{errorText('already_applied')}</Body></div> : (
-          <Link href={`/browse/${job.id}/apply`} className="jk-btn jk-btn-primary" style={{
-            ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.controlLg,
-            borderRadius: radius.full, color: c('onAction'), backgroundColor: c('action'),
-          }}>{t.apply}</Link>
-        )}
+        {job.applied && <div role="status"><Body>{errorText('already_applied')}</Body></div>}
       </>}
       {(state.kind === 'locating' || state.kind === 'loading') && (
         <LoadingState label={state.kind === 'locating' ? t.locating : t.loadingDetail} />

@@ -37,8 +37,9 @@ const profile: WorkerProfile = {
 
 test('shows rate, jobs, New in place of a rating, and no reviews yet for a worker with jobs', () => {
   const html = renderToStaticMarkup(<ProfileBody result={profile} />);
-  for (const label of ['Sam', 'ID verified', 'Gardening', 'R150.00', 'Jobs completed: 3', 'New', 'No reviews yet'])
+  for (const label of ['Sam', 'ID verified', 'Gardening', 'Jobs completed: 3', 'New', 'No reviews yet'])
     expect(html).toContain(label);
+  expect(html).toMatch(/R150(?![.,]?\d)/);
   expect(html).not.toContain('New on Jeeker');
 });
 
@@ -69,7 +70,7 @@ test('a new worker gets a note instead of empty stats', () => {
     />,
   );
   expect(html).toContain('New on Jeeker');
-  expect(html).toContain('R150.00');
+  expect(html).toMatch(/R150(?![.,]?\d)/);
   expect(html).not.toContain('Jobs completed');
 });
 

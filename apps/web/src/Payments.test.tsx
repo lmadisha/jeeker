@@ -37,14 +37,14 @@ test('shows loading, empty, offline and error states', () => {
 
 test('lists charges and refunds with badges, amounts and a link to each receipt', () => {
   const html = renderToStaticMarkup(<PaymentsView payments={[refund, charge]} />);
-  for (const content of ['>Refund<', '>Charge<', 'R50.00', 'R115.00', 'Set out tables', 'href="/payments/refund-id"', 'href="/payments/charge-id"']) {
+  for (const content of ['>Refund<', '>Charge<', '>R50<', '>R115<', 'Set out tables', 'href="/payments/refund-id"', 'href="/payments/charge-id"']) {
     expect(html).toContain(content);
   }
 });
 
 test('the receipt shows its details, the fee for a charge and a print button; states cover loading, offline, missing', () => {
   const html = renderToStaticMarkup(<ReceiptView receipt={receipt} />);
-  for (const content of ['JK-AAAAAAAA', 'Thandi', 'booking-id', 'Includes service fee', 'R15.00', 'Amount paid', 'R115.00', 'Print receipt']) {
+  for (const content of ['JK-AAAAAAAA', 'Thandi', 'booking-id', 'Includes service fee', '>R15<', 'Amount paid', '>R115<', 'Print receipt']) {
     expect(html).toContain(content);
   }
   expect(html).toContain('@media print');
@@ -67,7 +67,7 @@ async function mount(node: React.ReactNode) {
 test('the page loads the payments for the signed-in client', async () => {
   vi.mocked(listPayments).mockResolvedValue([charge]);
   const container = await mount(<PaymentsPage />);
-  expect(container.textContent).toContain('R115.00');
+  expect(container.innerHTML).toContain('>R115<');
 });
 
 test('opening a receipt loads it and Print calls window.print', async () => {

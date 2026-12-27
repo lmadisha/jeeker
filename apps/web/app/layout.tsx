@@ -21,7 +21,10 @@ const menuTokens = {
     .map((role) => [`--jk-${role.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}`, cssColour(role)])),
   ...Object.fromEntries(([['caption', type.caption], ['label', type.label], ['button', type.button], ['row', type.title3]] as const)
     .flatMap(([name, t]) => [[`--jk-${name}-size`, `${t.fontSize / 16}rem`], [`--jk-${name}-line`, `${t.lineHeight / 16}rem`]])),
-  ...Object.fromEntries(([1, 2, 3, 4, 8] as const).map((step) => [`--jk-space-${step}`, `${space[step]}px`])),
+  ...Object.fromEntries(([1, 2, 3, 4, 5, 6, 8] as const).map((step) => [`--jk-space-${step}`, `${space[step]}px`])),
+  '--jk-screen-margin': `${size.screenMargin}px`,
+  '--jk-form-max': `${size.formMax}px`,
+  '--jk-context-column': `${size.contextColumn}px`,
   '--jk-radius-md': `${radius.md}px`,
   '--jk-radius-full': `${radius.full}px`,
   '--jk-control-md': `${size.controlMd}px`,

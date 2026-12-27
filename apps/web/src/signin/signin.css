@@ -24,6 +24,9 @@ a[href]:focus-visible,
 .jk-btn:not(:disabled) {
   cursor: pointer;
 }
+.jk-btn-primary {
+  text-decoration: none;
+}
 .jk-btn-primary:not(:disabled):hover {
   background-color: var(--jk-action-hover) !important;
 }

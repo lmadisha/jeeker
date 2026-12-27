@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- Job lists fit more on the screen: the pay beside the title, then the day, time, distance and suburb on one line. The buttons to open the application form and to send it stay in view while you scroll. Amounts without cents no longer end in ".00" (#362).
+
 - For you now shows jobs you can apply for first. A job that needs a certificate you do not have yet comes after them and says which one, with a link to your certificates. Jobs of someone you blocked, or who blocked you, no longer show there (#356).
 
 - On the web, the page where you choose client or worker fits on one screen again. Before, each choice was about as high as a phone screen (#368).

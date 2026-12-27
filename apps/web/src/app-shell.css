@@ -342,6 +342,104 @@
   }
 }
 
+/* A job row. The list leaves the reason's class off when text is enlarged, so that it wraps. */
+.jk-job-row > a:focus-visible {
+  outline-offset: -2px;
+}
+.jk-job-reason {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A page with a main button. The button stays in view, in a bar at the bottom of the window. */
+.jk-screen-action {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--jk-page-min-height, 100dvh);
+}
+.jk-screen-body {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: var(--jk-screen-margin);
+}
+.jk-content:has(> .jk-screen-action) {
+  display: flex;
+  flex-direction: column;
+}
+.jk-content > .jk-screen-action {
+  flex: 1 0 auto;
+}
+.jk-action {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: var(--jk-space-3) var(--jk-screen-margin) max(var(--jk-space-5), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--jk-border);
+  background-color: var(--jk-canvas);
+}
+.jk-action-button {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--jk-form-max);
+  margin-inline: auto;
+}
+.jk-action-summary,
+.jk-action-summary-only {
+  display: none;
+}
+/* A field that gets the focus is not behind the bar. */
+html:has(.jk-action-button) {
+  /* Room for a button whose text takes two lines. */
+  scroll-padding-bottom: calc(max(var(--jk-control-lg), 2 * var(--jk-button-line) + 2 * var(--jk-space-2)) + var(--jk-space-8) + var(--jk-space-2) + env(safe-area-inset-bottom));
+}
+
+/* Inside the menu frame the bar becomes a column beside the feed, with the summary above the button. */
+@media screen and (min-width: 1024px) {
+  .jk-shell-menu:has(.jk-screen-action) {
+    grid-template-columns: var(--jk-nav-sidebar) minmax(0, 1fr);
+  }
+  .jk-shell-menu > .jk-content:has(> .jk-screen-action) {
+    border-inline-end: 0;
+  }
+  .jk-shell-menu .jk-screen-action {
+    display: grid;
+    grid-template-columns: minmax(0, var(--jk-feed-max)) var(--jk-context-column);
+  }
+  .jk-shell-menu .jk-screen-body {
+    border-inline-end: 1px solid var(--jk-border);
+  }
+  .jk-shell-menu .jk-action {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jk-space-6);
+    align-self: start;
+    top: 0;
+    bottom: auto;
+    max-height: 100dvh;
+    overflow-y: auto;
+    /* The room around the button also keeps its focus ring from being cut off. */
+    padding: var(--jk-space-4) var(--jk-space-4) var(--jk-space-4) var(--jk-space-6);
+    border-top: 0;
+    overflow-wrap: anywhere;
+  }
+  .jk-shell-menu .jk-action-button {
+    max-width: none;
+    margin-inline: 0;
+  }
+  .jk-shell-menu .jk-action-summary {
+    display: block;
+  }
+  .jk-shell-menu .jk-screen-action .jk-no-column {
+    display: none !important;
+  }
+  html:has(.jk-shell-menu .jk-action-button) {
+    scroll-padding-bottom: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .jk-nav-row,
   .jk-nav-post {
@@ -355,7 +453,12 @@
     min-height: 0;
   }
   .jk-shell-menu > .jk-menu,
-  .jk-skip {
+  .jk-skip,
+  .jk-action {
     display: none;
+  }
+  .jk-screen-action {
+    display: block;
+    min-height: 0;
   }
 }

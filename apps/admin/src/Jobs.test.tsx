@@ -54,7 +54,7 @@ test('a moderator opens the queue from the tile, retries offline, and retries a 
     expect(container.textContent).toContain('Mow the lawn');
     await click('Review Mow the lawn');
     expect(container.textContent).toContain('Sea Point');
-    expect(container.textContent).toContain('R250.00');
+    expect(container.textContent).toMatch(/R250(?![.,]?\d)/);
     expect(container.textContent).not.toContain('Private Road');
     expect(container.textContent).not.toContain('Status:');
     await click('Remove');

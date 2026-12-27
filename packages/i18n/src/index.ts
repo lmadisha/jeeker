@@ -113,7 +113,15 @@ export function bookingCheckoutErrorText(code: string): string {
 export function browseDistance(metres: number): string {
   return metres < 1000
     ? en.browseJobs.metres.replace('{distance}', String(metres))
-    : en.browseJobs.kilometres.replace('{distance}', (metres / 1000).toFixed(1));
+    : en.browseJobs.kilometres.replace('{distance}', (metres / 1000).toFixed(1).replace(/\.0$/, ''));
+}
+
+/** The line under a job's title: urgent, start, distance and suburb. Cards saved on a phone may have no suburb. */
+export function jobRowDetails({ start, metres, area, urgent }: {
+  start: string; metres?: number; area?: string | null; urgent?: boolean;
+}): string {
+  return [urgent && en.browseJobs.urgent, start, metres !== undefined && browseDistance(metres), area?.trim()]
+    .filter(Boolean).join(' · ');
 }
 
 

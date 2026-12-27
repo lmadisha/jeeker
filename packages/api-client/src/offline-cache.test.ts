@@ -279,7 +279,7 @@ test('reopens compact Browse results while keeping full job details in their own
   const card: OpenJobCard = {
     id: 'tables', category_name: 'Events', title: 'Set out tables',
     starts_at: '2026-12-20T12:00:00Z', currency: 'ZAR', price_cents: 25000,
-    urgent: false, distance_m: 1200,
+    urgent: false, distance_m: 1200, area: 'Gardens',
   };
   const second = { ...card, id: 'chairs', title: 'Set out chairs' };
   const detail = { ...card, description: 'Set out twenty numbered tables.' };

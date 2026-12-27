@@ -10,7 +10,7 @@ import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-nati
 import { LoadingState, RequestState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
-import { OpenJobListSeparator, OpenJobRow } from './OpenJobRow';
+import { OpenJobRow } from './OpenJobRow';
 import { useSession } from './session';
 
 import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
@@ -117,10 +117,11 @@ function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, filt
         renderItem={({ item }) => <OpenJobRow job={item} />}
         initialNumToRender={6}
         windowSize={7}
-        ItemSeparatorComponent={OpenJobListSeparator}
         keyboardShouldPersistTaps="handled"
+        // The rows run to both edges of the screen. The header and the footer keep the page margin.
+        style={{ marginHorizontal: -size.screenMargin }}
         contentContainerStyle={{ paddingBottom: space[6] }}
-        ListHeaderComponent={<View style={{ gap: space[4], paddingBottom: space[4] }}>
+        ListHeaderComponent={<View style={{ gap: space[4], paddingBottom: space[4], paddingHorizontal: size.screenMargin }}>
           <Title>{t.title}</Title>
           {readyForSearch && (
             <View style={{ gap: space[2] }}>
@@ -149,7 +150,7 @@ function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, filt
             <View accessibilityLiveRegion="polite"><Body>{t.empty}</Body></View>
           )}
         </View>}
-        ListFooterComponent={<View style={{ gap: space[4], paddingTop: page?.jobs.length ? space[4] : 0 }}>
+        ListFooterComponent={<View style={{ gap: space[4], paddingTop: page?.jobs.length ? space[4] : 0, paddingHorizontal: size.screenMargin }}>
           {state.kind === 'ready' && state.page.next_cursor !== null && <Button quiet label={t.loadMore} onPress={onMore} />}
         </View>}
       />

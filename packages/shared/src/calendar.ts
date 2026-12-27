@@ -79,7 +79,9 @@ export function calendarMonthLabel({ year, month }: CalendarMonth): string {
 export function calendarDayLabel(value: string, full = false): string {
   const { year, month } = monthOf(value);
   const parts = (full ? fullDateFormat : shortDateFormat).formatToParts(calendarDate(year, month, Number(value.slice(8, 10))));
-  return parts.filter(({ type }) => type !== 'literal').map(({ value }) => value).join(' ');
+  // en-ZA writes the day with two digits even when asked for 'numeric'.
+  return parts.filter(({ type }) => type !== 'literal')
+    .map(({ type, value }) => (type === 'day' ? String(Number(value)) : value)).join(' ');
 }
 
 export const halfHourSlots = Array.from({ length: 48 }, (_, index) =>
