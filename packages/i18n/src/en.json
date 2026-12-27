@@ -297,6 +297,7 @@
     "firstName": "First name",
     "surname": "Surname",
     "dateOfBirth": "Date of birth",
+    "dateOfBirthSaved": "Your date of birth is saved and cannot be changed.",
     "dateOfBirthHint": "Year-month-day, for example 2002-05-17.",
     "dateOfBirthLocked": "Enter the date of birth you saved when you set up your account.",
     "addPhoto": "Add a photo",

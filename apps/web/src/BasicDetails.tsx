@@ -3,13 +3,13 @@
 import { ApiError, getMe, newIdempotencyKey, updateDetails, uploadProfilePhoto, type ClientOptions } from '@jeeker/api-client';
 import { radius, size, space } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import { MIN_AGE_YEARS, PROFILE_PHOTO_JPEG_QUALITY, PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_MAX_SIDE, type AccountResponse } from '@jeeker/shared';
+import { MIN_AGE_YEARS, PROFILE_PHOTO_JPEG_QUALITY, PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_MAX_SIDE, type AccountResponse, type MeResponse } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
-import { useCompleteAccount } from './me';
+import { useCompleteAccount, useMe } from './me';
 import { useSession } from './session';
 import { Body, Button, c, ErrorText, Field, Screen, Title } from './signin/ui';
 
@@ -43,17 +43,26 @@ export async function compressPhoto(image: ImageBitmap, maxSide = PROFILE_PHOTO_
 }
 
 /** S-05 on web. Saves the details and optional profile photo independently. */
-export function BasicDetailsForm({ client, onDone, firstName = '', onBack, backLabel = en.settings.back }: {
+export function BasicDetailsForm({ client, onDone, me, onBack, backLabel = en.settings.back }: {
   client: ClientOptions;
   onDone: (me: AccountResponse) => void;
-  firstName?: string;
+  me?: MeResponse;
   onBack?: () => void;
   backLabel?: string;
 }) {
-  const [values, setValues] = useState({ firstName, surname: '', dateOfBirth: '' });
+  const [edits, setEdits] = useState<{ firstName?: string; surname?: string; dateOfBirth?: string }>({});
+  const [loadedMe, setLoadedMe] = useState<MeResponse>();
+  const account = loadedMe ?? me;
+  const dateSaved = account?.details_complete;
+  const savedSurname = account?.surname === undefined ? me?.surname : account.surname;
+  const values = {
+    firstName: edits.firstName ?? (dateSaved ? account?.first_name ?? '' : ''),
+    surname: edits.surname ?? (dateSaved ? savedSurname ?? '' : ''),
+    dateOfBirth: edits.dateOfBirth ?? '',
+  };
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<Problem>();
-  const key = useRef(newIdempotencyKey());
+  const request = useRef<{ body: string; key: string }>(undefined);
   const photoInput = useRef<HTMLInputElement>(null);
   const photoChanged = useRef(false);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -62,9 +71,11 @@ export function BasicDetailsForm({ client, onDone, firstName = '', onBack, backL
 
   useEffect(() => {
     let active = true;
-    void getMe(client).then((me) => {
-      if (active && !photoChanged.current) setPhoto(me.photo_url);
-    }).catch(() => { /* The form stays usable if the current photo cannot be loaded. */ });
+    void getMe(client).then((current) => {
+      if (!active) return;
+      setLoadedMe(current);
+      if (!photoChanged.current) setPhoto(current.photo_url);
+    }).catch(() => { /* The form stays usable if the account cannot be loaded. */ });
     return () => { active = false; };
   }, [client]);
 
@@ -95,22 +106,27 @@ export function BasicDetailsForm({ client, onDone, firstName = '', onBack, backL
   };
 
   const edit = (name: keyof typeof values) => (e: { target: { value: string } }) => {
-    key.current = newIdempotencyKey(); // different details are a different request
-    setValues((now) => ({ ...now, [name]: e.target.value }));
+    setEdits((now) => ({ ...now, [name]: e.target.value }));
   };
 
   const submit = async () => {
     setSaving(true);
     setProblem(undefined);
     try {
-      onDone(await updateDetails(client, values, key.current));
+      const details = {
+        firstName: values.firstName, surname: values.surname,
+        ...(!dateSaved && { dateOfBirth: values.dateOfBirth }),
+      };
+      const body = JSON.stringify(details);
+      if (request.current?.body !== body) request.current = { body, key: newIdempotencyKey() };
+      onDone(await updateDetails(client, details, request.current.key));
     } catch (error) {
       setProblem(problemFor(error));
       setSaving(false);
     }
   };
 
-  const complete = values.firstName.trim() && values.surname.trim() && values.dateOfBirth;
+  const complete = values.firstName.trim() && values.surname.trim() && (dateSaved || values.dateOfBirth);
   return (
     <Screen>
       <form
@@ -121,18 +137,20 @@ export function BasicDetailsForm({ client, onDone, firstName = '', onBack, backL
         style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
       >
         <Title>{en.details.title}</Title>
-        <Body>{en.details.hint}</Body>
+        {!dateSaved && <Body>{en.details.hint}</Body>}
         <Field label={en.details.firstName} autoComplete="given-name" value={values.firstName} onChange={edit('firstName')} error={problem?.field === 'first_name'} />
         <Field label={en.details.surname} autoComplete="family-name" value={values.surname} onChange={edit('surname')} error={problem?.field === 'surname'} />
-        <Field
-          label={en.details.dateOfBirth}
-          type="date"
-          autoComplete="bday"
-          max={new Date().toISOString().slice(0, 10)}
-          value={values.dateOfBirth}
-          onChange={edit('dateOfBirth')}
-          error={problem?.field === 'date_of_birth'}
-        />
+        {dateSaved ? <Body>{en.details.dateOfBirthSaved}</Body> : (
+          <Field
+            label={en.details.dateOfBirth}
+            type="date"
+            autoComplete="bday"
+            max={new Date().toISOString().slice(0, 10)}
+            value={values.dateOfBirth}
+            onChange={edit('dateOfBirth')}
+            error={problem?.field === 'date_of_birth'}
+          />
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
           {photo ? (
             <img src={photo} alt={en.details.photoLabel} referrerPolicy="no-referrer" onError={() => setPhoto(null)}
@@ -175,10 +193,15 @@ export default function BasicDetails() {
   const { token } = useSession();
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token ?? null }), [token]);
   const complete = useCompleteAccount();
+  const { me, reload } = useMe();
   return (
     <BasicDetailsForm
       client={client}
-      onDone={() => router.replace(complete ? '/profile' : '/')}
+      me={me}
+      onDone={() => {
+        if (complete) reload().catch(() => {});
+        router.replace(complete ? '/profile' : '/');
+      }}
       onBack={complete ? () => router.replace('/profile') : undefined}
       backLabel={en.push.back}
     />

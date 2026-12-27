@@ -106,6 +106,8 @@ test('updateDetails patches snake_case details with an idempotency key and surfa
     headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json', 'Idempotency-Key': 'k1' },
     body: '{"first_name":"Thandi","surname":"Nkosi","date_of_birth":"2000-05-17"}',
   });
+  await updateDetails({ ...options, fetch: ok }, { firstName: 'Thandiwe', surname: 'Nkosi' }, 'names');
+  expect(seen?.body).toBe('{"first_name":"Thandiwe","surname":"Nkosi"}');
   const under: FetchLike = async () => ({
     ok: false,
     status: 422,
