@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- When you add a category, Jeeker now shows which certificates it needs before you save it, both in the list and on the form. Before, you found out only afterwards (#355).
+
 - Jeeker now has a menu: tabs at the bottom on a phone, and a bar at the side on wider web pages. Workers start on For you and clients on My jobs. Your Profile leads to everything else, with Settings behind the gear and Sign out inside Settings. If you both hire and work, switch sides on your Profile (#361).
 
 - When a client cancels a job, or Jeeker removes it, applications that were still waiting now move to "Job no longer available" and their chats become read-only. Before, they kept waiting for an answer that could not come (#351).

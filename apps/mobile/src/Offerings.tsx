@@ -127,12 +127,14 @@ export function OfferingForm({
   client,
   categoryId,
   categoryName,
+  categoryRequirements,
   existing,
   onSaved,
 }: {
   client: ClientOptions;
   categoryId: string;
   categoryName: string;
+  categoryRequirements?: string[];
   existing?: OfferingWithMedia;
   onSaved(): void;
 }) {
@@ -181,6 +183,12 @@ export function OfferingForm({
       >
         <Title>{t.editTitle}</Title>
         <Body>{categoryName}</Body>
+        {!existing && !!categoryRequirements?.length && (
+          <>
+            <Body>{t.requires.replace('{names}', () => categoryRequirements.join(', '))}</Body>
+            <Body>{t.requiresHint}</Body>
+          </>
+        )}
         <NumberField
           label={t.rate}
           prefix={en.formControls.randPrefix}
@@ -306,12 +314,18 @@ export function AddCategoryView({
         <Title>{t.addTitle}</Title>
         <Body>{t.addHint}</Body>
         {categories.length === 0 && <Body>{t.addEmpty}</Body>}
-        {categories.map((category) => (
-          <Choice key={category.id} label={category.needs_review ? `${category.name}. ${t.needsReview}` : category.name} onPress={() => onPick(category.id)}>
-            <Line>{category.name}</Line>
-            {category.needs_review && <Line secondary>{t.needsReview}</Line>}
-          </Choice>
-        ))}
+        {categories.map((category) => {
+          const requires = category.requirements?.length
+            ? t.requires.replace('{names}', () => category.requirements.join(', ')) : '';
+          const label = [category.name, requires, category.needs_review && t.needsReview].filter(Boolean).join('. ');
+          return (
+            <Choice key={category.id} label={label} onPress={() => onPick(category.id)}>
+              <Line>{category.name}</Line>
+              {!!requires && <Line secondary>{requires}</Line>}
+              {category.needs_review && <Line secondary>{t.needsReview}</Line>}
+            </Choice>
+          );
+        })}
         <Back />
       </ScrollView>
     </Screen>
@@ -413,7 +427,8 @@ export function EditOfferingPage() {
     <Loaded title={t.editTitle} catalogueFor={categoryId}>
       {({ offerings, categories }, client) => {
         const existing = offerings.find((o) => o.category_id === categoryId);
-        const name = existing?.category_name ?? categories.find((x) => x.id === categoryId)?.name;
+        const category = categories.find((x) => x.id === categoryId);
+        const name = existing?.category_name ?? category?.name;
         if (!name) {
           return (
             <Screen>
@@ -429,6 +444,7 @@ export function EditOfferingPage() {
             client={client}
             categoryId={categoryId}
             categoryName={name}
+            categoryRequirements={category?.requirements}
             existing={existing}
             onSaved={saved}
           />

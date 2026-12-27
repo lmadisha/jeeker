@@ -183,6 +183,33 @@ describe.skipIf(!url)('PostgresJobRepository (jeeker_app, row-level security on)
     expect(await repo.findCategory(me, '00000000-0000-4000-8000-00000000dead')).toBeNull();
   });
 
+  test.skipIf(!ownerUrl)('lists and finds categories with only active requirement names in order', async () => {
+    const { client, newClient, repo } = jobFixture(ownerUrl);
+    const [required, plain] = [randomUUID(), randomUUID()];
+    await client.connect();
+    try {
+      await client.query('begin');
+      await client.query(
+        'insert into public.categories (id, name) values ($1::uuid, $1::uuid::text), ($2::uuid, $2::uuid::text)',
+        [required, plain],
+      );
+      await client.query(
+        `insert into public.category_requirements (category_id, name, is_active)
+         values ($1, 'Safety certificate', true), ($1, 'Old certificate', false), ($1, 'First aid', true)`,
+        [required],
+      );
+      await client.query('set local role jeeker_app');
+      const me = await newClient();
+      const categories = await repo.listCategories(me);
+      for (const [id, requirements] of [[required, ['First aid', 'Safety certificate']], [plain, []]] as const) {
+        expect(categories.find((category) => category.id === id)?.requirements).toEqual(requirements);
+        expect((await repo.findCategory(me, id))?.requirements).toEqual(requirements);
+      }
+    } finally {
+      await client.end();
+    }
+  });
+
   jobTest('create saves the job for the signed-in client and returns it with the place as lat and lng', async ({ fixture: { newClient, categories, repo, db } }) => {
     const me = await newClient();
     const { plain } = await categories(me);

@@ -16,7 +16,7 @@ import ConfirmHirePage from './src/ConfirmHire';
 import ForYou from './src/ForYou';
 import { MyJobsPage } from './src/MyJobs';
 import MyProfile from './src/MyProfile';
-import { EditOfferingPage, MyOfferingsPage } from './src/Offerings';
+import { AddCategoryPage, EditOfferingPage, MyOfferingsPage } from './src/Offerings';
 import PaymentWaiting from './src/PaymentWaiting';
 import { PaymentReceiptPage } from './src/Payments';
 import Phone from './src/signin/Phone';
@@ -230,6 +230,34 @@ test('My categories and a category go back with one Back each', async () => {
   expect(mocks.router.push).not.toHaveBeenCalled();
 });
 
+const categoryRequirements = ['First aid', 'Safety $& certificate'];
+const certificates = 'Certificates needed: First aid, Safety $& certificate';
+const certificateHint = 'After you save, add them under Certificates. You can apply for these jobs once they are approved.';
+
+test('W-10 lists required certificates in the row and its accessibility label', async () => {
+  vi.mocked(listMyOfferings).mockResolvedValue([]);
+  vi.mocked(listCategories).mockResolvedValue([
+    { id: 'events', name: 'Events', needs_review: true, requirements: categoryRequirements },
+    { id: 'mow', name: 'Mowing', needs_review: false, requirements: [] },
+  ]);
+  await mount(<AddCategoryPage />);
+  const label = `Events. ${certificates}. ${en.offerings.needsReview}`;
+  const row = all().find((item) => item.textContent?.startsWith('Events'));
+  expect(row?.textContent ?? '').toContain(certificates);
+  expect(row?.getAttribute('aria-label')).toBe(label);
+  expect(view.querySelector('[aria-label="Mowing"]')?.textContent).toBe('Mowing');
+});
+
+test.each([true, false])('W-11 shows certificate guidance when a new category requires it (%s)', async (required) => {
+  vi.mocked(listMyOfferings).mockResolvedValue([]);
+  vi.mocked(listCategories).mockResolvedValue([
+    { id: 'events', name: 'Events', needs_review: false, requirements: required ? categoryRequirements : [] },
+  ]);
+  await mount(<EditOfferingPage />);
+  expect(view.textContent?.includes(certificates)).toBe(required);
+  expect(view.textContent?.includes(certificateHint)).toBe(required);
+});
+
 test.each([
   ['below it', ['(tabs)', 'offerings/index', 'offerings/[categoryId]'], true],
   ['not in the stack', ['(tabs)', 'offerings/[categoryId]'], false],
@@ -242,6 +270,8 @@ test.each([
   vi.mocked(listCategories).mockResolvedValue([]);
   vi.mocked(saveOffering).mockResolvedValue(undefined as never);
   await mount(<EditOfferingPage />);
+  expect(view.textContent).not.toContain('Certificates needed:');
+  expect(view.textContent).not.toContain(certificateHint);
   await press(en.offerings.save);
   expect(saveOffering).toHaveBeenCalledOnce();
   expect(mocks.router.dismissTo.mock.calls).toEqual(returnsToList ? [['/offerings']] : []);

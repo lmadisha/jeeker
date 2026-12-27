@@ -117,8 +117,11 @@ test('updateDetails patches snake_case details with an idempotency key and surfa
   });
 });
 
-test('listCategories gets the list with the bearer token', async () => {
-  const categories = [{ id: 'c1', name: 'Event setup', needs_review: false }];
+test('listCategories gets category requirements with the bearer token', async () => {
+  const categories = [
+    { id: 'c1', name: 'Event setup', needs_review: false, requirements: ['First aid', 'Safety certificate'] },
+    { id: 'c2', name: 'Other', needs_review: true, requirements: [] },
+  ];
   const { seen, fetch } = recorder(200, { categories });
   expect(await listCategories({ baseUrl: 'http://api', getToken: () => 't', fetch })).toEqual(categories);
   expect(seen[0]).toMatchObject({ url: 'http://api/v1/categories', method: 'GET', headers: { Authorization: 'Bearer t' } });

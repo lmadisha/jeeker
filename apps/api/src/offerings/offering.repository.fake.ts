@@ -22,7 +22,7 @@ export class InMemoryOfferingRepository implements OfferingRepository {
   private readonly media: (OfferingMediaRow & { offering_id: string })[] = [];
   private readonly pending = new Map<string, number>();
 
-  constructor(private readonly categories: (Category & { is_active?: boolean })[] = []) {}
+  constructor(private readonly categories: (Omit<Category, 'requirements'> & { is_active?: boolean })[] = []) {}
 
   async list(workerId: string) {
     return this.offerings
