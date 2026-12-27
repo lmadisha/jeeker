@@ -239,9 +239,19 @@ test.each([
   expect(buttons('Back')).toHaveLength(backs);
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => container.querySelectorAll<HTMLInputElement>('input:not([type="file"])').forEach((input) => {
-    setValue.call(input, input.type === 'date' ? '1990-01-01' : 'Lebo');
+    setValue.call(input, 'Lebo');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }));
+  if (!me.details_complete) {
+    HTMLElement.prototype.scrollIntoView = () => {};
+    const click = (find: () => HTMLElement) => act(async () => find().click());
+    const option = (label: string) => () => [...container.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((item) => item.textContent === label)!;
+    await click(() => container.querySelector<HTMLElement>('button[aria-haspopup="dialog"]')!);
+    await click(option('1990'));
+    await click(option('January 1990'));
+    await click(() => container.querySelector<HTMLElement>('button[data-date^="1990-01"]:not(:disabled)')!);
+  }
   await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
   expect(router.replace).toHaveBeenCalledWith(href);
 });

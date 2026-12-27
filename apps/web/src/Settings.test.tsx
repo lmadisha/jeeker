@@ -37,7 +37,8 @@ test('switches the notification only after saving and retries the same change wh
     expect(switches).toHaveLength(NOTIFICATION_KINDS.length);
     const message = [...switches].find((input) => input.labels?.[0]?.textContent === en.notifications.message.title)!;
     expect(message.checked).toBe(true);
-    expect(container.querySelector('select')?.selectedOptions[0]?.textContent).toBe(en.settings.languages.en);
+    const language = container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!;
+    expect(language.getAttribute('aria-label')).toBe(`${en.settings.language}, ${en.settings.languages.en}`);
     expect(container.querySelector('details summary')?.textContent).toBe(en.settings.cancellation);
     expect(container.querySelector('section a')).toBeNull();
 
