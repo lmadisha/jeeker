@@ -4,6 +4,15 @@ import { expect, test } from 'vitest';
 
 import RoleChoice from './RoleChoice';
 
+test('sizes its text in rem, with line heights in proportion', () => {
+  const html = renderToStaticMarkup(
+    <RoleChoice client={{ baseUrl: '', getToken: () => null }} onDone={() => {}} />,
+  );
+  const values = (property: string) => [...html.matchAll(new RegExp(`${property}:([^;"]+)`, 'g'))].map((match) => match[1]!);
+  expect(values('line-height').filter((value) => !(Number(value) <= 2))).toEqual([]);
+  expect(values('font-size').filter((value) => !value.endsWith('rem'))).toEqual([]);
+});
+
 test('renders both choices, themed, with Continue disabled until one is picked', () => {
   const html = renderToStaticMarkup(
     <RoleChoice client={{ baseUrl: '', getToken: () => null }} onDone={() => {}} />,
