@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 
 import { BrowseFilters, BrowseJobsView } from './BrowseJobs';
+import { Select, type SelectProps } from './components/Select';
 
 const noop = () => {};
 const props = { query: '', onQuery: noop, onSearch: noop, onRetry: noop, onMore: noop };
@@ -39,12 +40,19 @@ test('the filter panel lets workers apply or clear their draft', () => {
   const draft = { category: 'event', distance: '5', date: 'today' as const, minimumPay: '250' };
   const onApply = vi.fn();
   const onClear = vi.fn();
+  const onChange = vi.fn();
   const panel = BrowseFilters({
     draft, categories: [{ id: 'event', name: 'Event setup', needs_review: false, requirements: [] }],
-    onChange: noop, onApply, onClear, onRetryCategories: noop,
+    onChange, onApply, onClear, onRetryCategories: noop,
   });
   expect(renderToStaticMarkup(panel)).toContain('Event setup');
   panel.props.onSubmit({ preventDefault: noop });
+  const [category, distance, date] = selects(panel.props.children);
+  expect(category!.props.options.map((option) => option.value)).toEqual(['', 'event']);
+  expect(distance!.props.options[0]).toEqual({ value: '', label: en.browseJobs.any });
+  expect(date!.props.options.map((option) => option.value)).toEqual(['', 'today', 'week']);
+  distance!.props.onChange('10');
+  expect(onChange).toHaveBeenCalledWith({ ...draft, distance: '10' });
   expect(onApply).toHaveBeenCalledWith({
     category_id: 'event', max_distance_km: 5, starts_before: expect.any(String), min_price_cents: 25000,
   });
@@ -53,6 +61,10 @@ test('the filter panel lets workers apply or clear their draft', () => {
   clear?.props.onClick();
   expect(onClear).toHaveBeenCalledOnce();
 });
+
+function selects(children: ReactNode): ReactElement<SelectProps>[] {
+  return Children.toArray(children).filter((child): child is ReactElement<SelectProps> => isValidElement(child) && child.type === Select);
+}
 
 function findButton(children: ReactNode, label: string): ReactElement<{ label: string; onClick(): void }> | undefined {
   for (const child of Children.toArray(children)) {

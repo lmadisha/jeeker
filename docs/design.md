@@ -466,7 +466,7 @@ on top. The live versions are on the design system canvas.
 | Money field | A text field with an "R" prefix. The amount is in the display face |
 | Long text | Minimum height 128, a character count, and the AI line when a draft was suggested |
 | Select | A field that opens Jeeker's own menu: a popover on web, a sheet on a phone. Rows 48 high; the chosen row is `selected` with a check |
-| Date picker | A field that opens a calendar: popover on web, sheet on a phone. Monday first. Day cells are 44 circles. Today: 1 dp `interactiveBoundary` ring. Chosen: `action` fill. Past days: `textTertiary`, struck through, not tappable. Previous month is disabled when it is the current month. The sheet's button says the date: "Set Sat 14 Nov" |
+| Date picker | A field that opens a calendar: popover on web, sheet on a phone. Monday first. Day cells are 44 circles. Today: 1 dp `interactiveBoundary` ring. Chosen: `action` fill. Past days: `textTertiary`, struck through, not tappable. Previous month is disabled when it is the current month. The sheet's button says the date: "Set Sat 14 Nov". A birth date on web asks for the year first, in a list with a search field, then the month, then the day. Only the day sets the date, shown as "14 March 2004" |
 | Time picker | A field that opens a list of half-hour slots on a 24-hour clock, scrolled to the chosen one |
 | Checkbox | 24, `radius.sm`, 1.5 dp `interactiveBoundary`. Checked: `action` fill with a white tick |
 | Radio | 24 circle. Checked: a 7 dp `action` ring |

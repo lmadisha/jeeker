@@ -2,7 +2,7 @@
 
 import { size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { c, fieldSurface, text } from '../signin/ui';
 import { Picker, type PickerFieldProps } from './Picker';
@@ -20,7 +20,8 @@ export function Select({ options, searchable, placeholder = en.formControls.choo
     <Picker {...field} display={selected?.display ?? selected?.label} placeholder={placeholder} role="listbox">
       {(close, id) => (
         <OptionList id={id} label={field.label} options={options} value={field.value} searchable={searchable} choose={(value) => {
-          field.onChange(value);
+          // Like the browser's menu: the chosen option again is not a change.
+          if (value !== field.value) field.onChange(value);
           close();
         }} />
       )}
@@ -28,7 +29,7 @@ export function Select({ options, searchable, placeholder = en.formControls.choo
   );
 }
 
-function OptionList({ id, label, options, value, searchable, choose }: {
+export function OptionList({ id, label, options, value, searchable, choose }: {
   id: string;
   label: string;
   options: readonly Option[];
@@ -45,7 +46,8 @@ function OptionList({ id, label, options, value, searchable, choose }: {
   const current = matches[index];
 
   useLayoutEffect(() => { (search.current ?? list.current)?.focus({ preventScroll: true }); }, []);
-  useLayoutEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [current]);
+  // Not a layout effect: Picker must have moved the popup inside the window first.
+  useEffect(() => { active.current?.scrollIntoView({ block: 'nearest' }); }, [current]);
 
   return (
     <>

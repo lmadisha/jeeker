@@ -47,6 +47,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Which AI provider do we use, and which personal data may it see? | None. Rules write every reason. The AI interface has no field for personal data, but it passes job titles as the client typed them | #57, #304 |
 | What does the logo look like in small sizes, below about 24 to 32 px? | The normal logo | |
 | Does Bricolage Grotesque have every character for the languages that follow English? | English only | |
+| Where the app differs from its boards without a written reason, or `screens.md` and `design.md` disagree, which one holds? Which things do we build that only the boards show? | The app stays as it is. The lists and a proposal are in [the comparison](design/coverage.md#comparison-with-the-app-27-december-2026) | #363 |
 | How does the staff console look? | Built: the same tokens, headings in Bricolage Grotesque, buttons and fields at least 48 px high. The design boards show the system font throughout, 40 px buttons and 44 px fields | |
 | When do repeated requests get a shared store? They need one before the API runs on more than one instance | Each API process remembers its own, except for sign-in codes. A retry that reaches another process, or comes after a restart, can post a second job | #73 |
 | When does the `app.system` session flag go? It still unlocks staff level, payout recipient and private fields in `users`, offering statistics and job status | Unchanged, because sign-in needs it | #206 |
@@ -303,7 +304,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 
 - There is one set of tokens, in `packages/design-tokens`. Colour, type and shape follow [the design guide](design.md): ultramarine, Bricolage Grotesque with the system font, pill buttons and true black. (Owner, 2026-11-15)
 - There are no badges, gradients or template looks. A status is a line of text, with colour and an icon only when it needs attention. (Owner, 2026-11-15)
-- Jeeker draws every form control itself, on top of a real input, so that it looks the same on every phone and browser. No browser or system pickers. The web app still has some (#357). (Owner, 2026-11-15)
+- Jeeker draws every form control itself, on top of a real input, so that it looks the same on every phone and browser. No browser or system pickers. Only choosing a file or a photo opens the window of the device. (Owner, 2026-11-15, #357)
 - The web has three columns from 1024 px, an icon rail from 640 px and bottom tabs below that. The right-hand column holds the pay and the main button of Job detail and Apply. On other screens it is still empty. (Owner, 2026-11-15, #361, #362)
 - A job row has the title and the pay, then one line with the start, the distance and the suburb. The last line is the category in Browse and the reason in For you. "Urgent" comes first in the middle line. The boards leave it out, but Browse lists urgent jobs first, and without the word nobody sees why. (#362)
 - An amount shows cents only when it has any: R1,150 and R172.50. (#362)
@@ -311,12 +312,12 @@ The owner answers these questions. When one is answered, delete its row and writ
 - Someone who is both client and worker sees the menu of one side at a time, because the two together need more than five tabs. No board shows such a person. (Owner, 2026-12-25, #361)
 - On a phone, only the main screens and Earnings have tabs. Job detail, Apply and Confirm hire need the bottom of the screen for their main button. When a send fails, the page scrolls to the message, because the button is always in view and the message may not be. (Owner, 2026-12-25, #361, #362)
 - For you links to Verify your ID while a worker can still verify. Otherwise a new worker hears of the check only when an application is refused. (Owner, 2026-12-25, #361)
-- The web loads the menu's pages ahead and keeps them for 24 hours, as long as saved reads last, so that the menu works offline. This uses two experimental Next.js settings, `staleTimes` and `useOffline`. Check both when Next.js is updated. (#149, #361)
+- The web loads the menu's pages ahead and keeps them for 24 hours, as long as saved reads last, so that the menu works offline. This uses two experimental Next.js settings, `staleTimes` and `useOffline`. The page for an unknown address uses a third, `globalNotFound`. Check all three when Next.js is updated. (#149, #361, #357)
 - A disabled control has a quiet fill and readable text, not 40% opacity. (2026-11-15)
 - All three apps follow the light or dark setting of the device. `pnpm test` finds colours that bypass the tokens. (#51, #154)
 - The logo shows two profile cards under a magnifying glass, with the name in lower case. (Owner, 2026-11)
 - While the app starts, the dot of the j winks and the magnifier passes over it. It stops when the first screen is ready. (Owner, #168)
-- A web error page plays `logo-error.svg` once and then holds the last picture. With reduced motion it stays still. The owner preferred it to a magnifier that searches and finds nothing. Not built yet (#357). (Owner, 2026-11-18)
+- A web error page plays `logo-error.svg` once and then holds the last picture. With reduced motion it stays still. The owner preferred it to a magnifier that searches and finds nothing. An unknown address shows Page not found at once, also to someone who is not signed in. (Owner, 2026-11-18, #357)
 - Shared controls are in the `src/components/` of each app, and the calendar and time helpers in `packages/shared`. Money and numbers use `NumberField`, counts use `Stepper`. (2026-12-08)
 - Offline, an application, a chat message or "mark done" is saved on the device, and the open app sends it with its first key when the connection is back. There is no background service. (#148)
 - All other writes are off while offline. Most lists and pages that were loaded stay readable for 24 hours per sign-in. ID checks, payout accounts, receipts, categories and staff data are never stored. (#149)

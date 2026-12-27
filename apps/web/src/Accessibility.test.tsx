@@ -63,6 +63,8 @@ const views: Record<string, ReactElement> = {
 test.each(Object.entries(views))('%s gives every exposed control an accessible name', (_, view) => {
   const container = document.createElement('div');
   container.innerHTML = renderToStaticMarkup(view);
+  // Names from aria-labelledby are looked up in the document.
+  document.body.replaceChildren(container);
   const roles = getRoles(container);
   const queries = within(container);
   const controls = ['button', 'link', 'textbox', 'searchbox', 'combobox', 'spinbutton', 'radio', 'checkbox'];
@@ -111,6 +113,31 @@ test('mobile pressables expose a role and a label or readable text', () => {
           if (!hidden && (!prop('accessibilityRole') || (!prop('accessibilityLabel') && !hasText))) {
             const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
             problems.push(`${path}:${line}`);
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+    }
+  }
+  expect(problems).toEqual([]);
+});
+
+test('no web screen opens a browser picker or menu', () => {
+  const problems: string[] = [];
+  for (const dir of ['apps/web/app', 'apps/web/src']) {
+    for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+      if (!name.endsWith('.tsx') || name.endsWith('.test.tsx')) continue;
+      const path = join(dir, name);
+      const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      const visit = (node: ts.Node) => {
+        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+          const tag = node.tagName.getText(source);
+          const inputType = node.attributes.properties.filter(ts.isJsxAttribute)
+            .find((attribute) => attribute.name.getText(source) === 'type')?.initializer?.getText(source) ?? '';
+          if (tag === 'select' || tag === 'datalist' || ((tag === 'input' || tag === 'Field')
+            && /["'](date|datetime-local|time|month|week|color)["']/.test(inputType))) {
+            problems.push(`${path}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`);
           }
         }
         ts.forEachChild(node, visit);
