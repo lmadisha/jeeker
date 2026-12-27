@@ -32,17 +32,22 @@ import { createMutationReplay, mutationKey } from '../mutate';
 import { EmailDeliveryError } from '../email/codes';
 import type { AccountService, CodeWait } from './account.service';
 import type { UserAccount, UserDetails } from './user.repository';
+import { CODE_WINDOW_MS } from './verification-code';
 
 export interface AuthDeps {
   service: AccountService;
   /** The header this deployment's proxy sets to the visitor's address. Unset: the socket address. */
   clientIpHeader?: string;
+  now?: () => number;
 }
 
 /** A visitor can request a challenge and exchange a correct code for a session. */
-export function createAuthRoutes({ service, clientIpHeader }: AuthDeps) {
+export function createAuthRoutes({ service, clientIpHeader, now }: AuthDeps) {
   type Result = Awaited<ReturnType<AccountService['signIn']>> | CodeWait | 'sign_in_unavailable' | null;
-  const mutate = createMutationReplay<Result>((result) => result === null || (typeof result === 'object' && 'token' in result));
+  const mutate = createMutationReplay<Result>(
+    (result) => result === null || (typeof result === 'object' && 'token' in result),
+    { now, ttlMs: CODE_WINDOW_MS },
+  );
   const replaySecret = randomBytes(32);
 
   return async function handle(request: IncomingMessage, response: ServerResponse, path: string) {
@@ -196,6 +201,7 @@ export function createEmailRoutes(deps: MeDeps) {
   const replaySecret = randomBytes(32);
   const mutate = createMutationReplay<EmailResult>(
     (result) => typeof result === 'object' && !('retryAfterSeconds' in result),
+    { now: deps.now, ttlMs: CODE_WINDOW_MS },
   );
   const pending = new Map<string, Promise<EmailResult>>();
 
@@ -264,7 +270,8 @@ export function createPhoneRoutes(deps: MeDeps) {
   type Result = MeResponse | CodeWait | 'invalid_pin' | 'phone_taken' | 'phone_exists' | 'sign_in_unavailable' | null;
   const secret = randomBytes(32);
   const mutate = createMutationReplay<Result>((result) => result === null
-    || result === 'phone_taken' || result === 'phone_exists' || (typeof result === 'object' && !('retryAfterSeconds' in result)));
+    || result === 'phone_taken' || result === 'phone_exists' || (typeof result === 'object' && !('retryAfterSeconds' in result)),
+  { now: deps.now, ttlMs: CODE_WINDOW_MS });
 
   return async (request: IncomingMessage, response: ServerResponse, verify: boolean) => {
     if (request.method !== 'POST') {

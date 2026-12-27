@@ -17,7 +17,7 @@ export function mutationKey(request: IncomingMessage) {
 
 export function createMutationReplay<Result>(
   isReplayable: (result: Result) => boolean,
-  { now = Date.now }: { now?: () => number } = {},
+  { now = Date.now, ttlMs = REPLAY_TTL_MS }: { now?: () => number; ttlMs?: number } = {},
 ) {
   type Entry = { fingerprint: string; operation: string; pending: Promise<Result> };
   const inFlight = new Map<string, Entry>();
@@ -86,7 +86,7 @@ export function createMutationReplay<Result>(
       inFlight.delete(replayId);
       if (replayable) {
         const instant = now();
-        completed.set(replayId, { fingerprint, operation, pending, expiresAt: instant + REPLAY_TTL_MS });
+        completed.set(replayId, { fingerprint, operation, pending, expiresAt: instant + ttlMs });
         prune(instant);
       }
     }

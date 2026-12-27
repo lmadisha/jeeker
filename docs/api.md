@@ -36,10 +36,11 @@ Product API requests carry the session token returned by sign-in, and requests t
 The app decides what to do from `code` and shows the matching text from `packages/i18n`, keyed by `code`. `message` is an English fallback for developers and logs; the API does not import the language files (`docs/repo-map.md`).
 
 Shared in-process response replays expire 24 hours after completion and can
-be evicted sooner when a store reaches 10,000 entries. The oldest completed
-entries are evicted first. In-flight requests keep their replay entries until
-they finish. After eviction, a retry runs through the endpoint's normal
-checks, including any durable idempotency or state checks.
+be evicted sooner when a store reaches 10,000 entries. Answers of the sign-in,
+phone and email code endpoints expire after 10 minutes, the life of a code (#288).
+The oldest completed entries are evicted first. In-flight requests keep their
+replay entries until they finish. After eviction, a retry runs through the
+endpoint's normal checks, including any durable idempotency or state checks.
 
 ## Sign-in
 

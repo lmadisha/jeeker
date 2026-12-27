@@ -303,9 +303,9 @@ export function createApiHandler({
     ? postgresSignInAttempts(systemDb) : requireDurableSignInAttempts ? null : undefined);
   const service = new AccountService(users, auth, now, emailCodes, attemptStore, signInAttemptSecret, phoneCodes, codeLimits);
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
-  const authRoutes = createAuthRoutes({ service, clientIpHeader });
-  const phoneRoutes = createPhoneRoutes({ service, clientIpHeader, policyUrls, storage });
-  const emailRoutes = createEmailRoutes({ service, clientIpHeader, policyUrls, storage });
+  const authRoutes = createAuthRoutes({ service, clientIpHeader, now });
+  const phoneRoutes = createPhoneRoutes({ service, clientIpHeader, policyUrls, storage, now });
+  const emailRoutes = createEmailRoutes({ service, clientIpHeader, policyUrls, storage, now });
   const deviceRoute = createDeviceRoutes(service, devices, push, now);
   const payoutAccountRoute = createPayoutAccountRoute(service, payoutAccounts, paymentProvider);
   const uploadPhoto = createPhotoRoute({ service, storage });

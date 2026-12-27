@@ -6,9 +6,9 @@ import { expect, test } from 'vitest';
 
 import { createMutationReplay } from './mutate';
 
-function setup() {
+function setup(options?: { ttlMs: number }) {
   let now = 0;
-  const mutate = createMutationReplay<number>(() => true, { now: () => now });
+  const mutate = createMutationReplay<number>(() => true, { now: () => now, ...options });
   const request = new IncomingMessage(new Socket());
   function run(key: string, work: () => Promise<number>) {
     request.headers['idempotency-key'] = key;
@@ -32,6 +32,18 @@ test('expires completed replays from completion and runs the retry again', async
   expect(await run('key', work)).toBe('true');
   advance(1);
   expect(has('key')).toBe(false);
+  expect(await run('key', work)).toBeUndefined();
+  expect(calls).toBe(2);
+});
+
+test('a store can keep its answers for a shorter time', async () => {
+  const { run, advance } = setup({ ttlMs: 1000 });
+  let calls = 0;
+  const work = async () => ++calls;
+  await run('key', work);
+  advance(999);
+  expect(await run('key', work)).toBe('true');
+  advance(1);
   expect(await run('key', work)).toBeUndefined();
   expect(calls).toBe(2);
 });

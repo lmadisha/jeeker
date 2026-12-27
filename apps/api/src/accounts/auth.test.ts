@@ -14,6 +14,7 @@ import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { memorySignInAttempts } from './sign-in-attempts';
 import { InMemoryUserRepository } from './user.repository.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
+import { CODE_WINDOW_MS } from './verification-code';
 import { clientAddress } from '../http';
 
 const PIN = '424242';
@@ -859,4 +860,125 @@ test.skipIf(!systemDatabaseUrl)('Postgres counts codes per visitor and SMS in to
     await databaseA.end();
     await databaseB.end();
   }
+});
+
+test('a sign-in answer is forgotten after the life of its code', async () => {
+  const { requestPin, verify } = await start();
+  expect((await requestPin(phone)).status).toBe(202);
+  const first = await verify(phone, PIN, 'k');
+  expect(first.status).toBe(200);
+
+  clock += CODE_WINDOW_MS - 1;
+  const replay = await verify(phone, PIN, 'k');
+  expect(replay.status).toBe(200);
+  expect(replay.body.token).toBe(first.body.token);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+
+  clock += 1;
+  const late = await verify(phone, PIN, 'k');
+  expect(late.status).toBe(401);
+  expect(late.body.error.code).toBe('invalid_pin');
+  expect(late.headers.get('idempotency-replayed')).toBeNull();
+});
+
+test.each([
+  ['phone', phonePath, { phone }, 202],
+  ['email', '/v1/me/email', { email: 'next@example.net' }, 200],
+])('%s: a code request answer is forgotten after the life of its code', async (_, path, body, status) => {
+  const sms = new FakePhoneMessageAdapter();
+  const smsSend = vi.spyOn(sms, 'send');
+  const { send, verifyEmail, deliveredCode, post, emailAdapter } = await startWithEmail({
+    phoneCodes: new PhoneCodes({ sms }, phoneSecret, PIN),
+  });
+  await send(email, 'send-email');
+  const { body: { token } } = await verifyEmail(email, deliveredCode(), 'session');
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const sent = () => smsSend.mock.calls.length + emailAdapter.sent.length;
+  const request = async () => {
+    const response = await post(path, body, 'k', token);
+    return [response.status, response.headers.get('idempotency-replayed')];
+  };
+
+  expect(await request()).toEqual([status, null]);
+  clock += CODE_WINDOW_MS - 1;
+  expect(await request()).toEqual([status, 'true']);
+  const before = sent();
+  clock += 1;
+  expect(await request()).toEqual([status, null]);
+  expect(sent()).toBe(before + 1);
+});
+
+test('409 when a used sign-in key comes back with another PIN', async () => {
+  const { requestPin, verify } = await start();
+  await requestPin(phone);
+  const first = await verify(phone, PIN, 'k');
+  expect(first.status).toBe(200);
+  const changed = await verify(phone, '111111', 'k');
+  expect(changed.status).toBe(409);
+  expect(changed.body.error.code).toBe('idempotency_conflict');
+  expect((await verify(phone, PIN, 'k')).body).toEqual(first.body);
+});
+
+type Stored = { fingerprint: string; operation: string; pending: Promise<unknown> };
+
+/** Every answer any replay store keeps while `work` runs. */
+async function storedAnswers(work: () => Promise<void>) {
+  const stored: [string, Stored][] = [];
+  const original = Map.prototype.set;
+  Map.prototype.set = function (this: Map<unknown, unknown>, key: unknown, value: unknown) {
+    if (typeof value === 'object' && value !== null && 'fingerprint' in value) stored.push([String(key), value as Stored]);
+    return original.call(this, key, value);
+  };
+  try {
+    await work();
+  } finally {
+    Map.prototype.set = original;
+  }
+  return stored;
+}
+
+test('the answer store never holds a PIN', async () => {
+  const { send, deliveredCode, post } = await startWithEmail();
+  const other = 'next@example.net';
+  const not = (code: string) => (code === '111111' ? '222222' : '111111');
+  const pins: string[] = [];
+  const stored = await storedAnswers(async () => {
+    // Each route that takes a PIN: a wrong one, then the right one.
+    const attempt = async (path: string, body: object, pin: string, token?: string) => {
+      pins.push(not(pin), pin);
+      expect((await post(path, { ...body, pin: not(pin) }, `${path}-wrong`, token)).status).toBe(401);
+      const right = await post(path, { ...body, pin }, `${path}-right`, token);
+      expect(right.status).toBe(200);
+      return right.body;
+    };
+    await send(email, 'send-email');
+    const { token } = await attempt('/v1/auth/session', { email }, deliveredCode());
+    expect((await post(phonePath, { phone }, 'send-phone', token)).status).toBe(202);
+    await attempt(verifyPhonePath, { phone }, PIN, token);
+    clock += PIN_RESEND_WAIT_SECONDS * 1000;
+    expect((await post('/v1/me/email', { email: other }, 'save', token)).status).toBe(200);
+    await attempt('/v1/me/email/verify', {}, deliveredCode(), token);
+  });
+
+  expect(stored.map(([, entry]) => entry.operation)).toEqual(
+    expect.arrayContaining(['/v1/auth/session', 'me.phone.verify', 'me.email.pin']),
+  );
+  // A random UUID can hold six digits by chance.
+  const withoutUuids = (text: string) => text.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '');
+  for (const [key, { fingerprint, operation, pending }] of stored) {
+    expect(fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    const answer = JSON.stringify(await pending, (name, value) => (name === 'token' ? undefined : value)) ?? '';
+    for (const pin of pins) for (const text of [withoutUuids(key), operation, withoutUuids(answer)]) expect(text).not.toContain(pin);
+  }
+});
+
+test('two API processes give different fingerprints for the same sign-in', async () => {
+  const first = await start();
+  const second = await start();
+  const stored = await storedAnswers(async () => {
+    await first.verify(phone, PIN, 'k');
+    await second.verify(phone, PIN, 'k');
+  });
+  expect(stored).toHaveLength(2);
+  expect(stored[0]![1].fingerprint).not.toBe(stored[1]![1].fingerprint);
 });
