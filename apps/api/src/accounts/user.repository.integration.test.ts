@@ -202,6 +202,18 @@ describe.skipIf(!url)('PostgresUserRepository (jeeker_app, row-level security on
     expect(dob.rows[0]).toEqual({ dob: '2000-05-17' });
   });
 
+  test('updates names and settings without resending the saved date of birth', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' });
+    const names = { firstName: 'Thandiwe', surname: 'Tester' };
+    const settings = { notifications: { message: false } };
+    expect(await repo.updateDetails(id, names, settings)).toMatchObject({ ...names, settings, detailsComplete: true });
+    expect(await repo.findById(id)).toMatchObject(names);
+    expect(await repo.readSettings(id)).toEqual({ language: 'en', ...settings });
+    const dob = await db.asSystem((tx) => tx.query('select date_of_birth::text as dob from public.user_private_fields($1)', [id]));
+    expect(dob.rows[0]).toEqual({ dob: '2000-05-17' });
+  });
+
   test('database errors carry a code and constraint but no phone, name or date of birth', async () => {
     const p = phone();
     const { id } = await repo.findOrCreateByPhone(p);

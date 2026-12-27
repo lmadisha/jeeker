@@ -9,17 +9,27 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - For you now shows jobs you can apply for first. A job that needs a certificate you do not have yet comes after them and says which one, with a link to your certificates. Jobs of someone you blocked, or who blocked you, no longer show there (#356).
 
+- On the web, the page where you choose client or worker fits on one screen again. Before, each choice was about as high as a phone screen (#368).
+
 - Jeeker now has a menu: tabs at the bottom on a phone, and a bar at the side on wider web pages. Workers start on For you and clients on My jobs. Your Profile leads to everything else, with Settings behind the gear and Sign out inside Settings. If you both hire and work, switch sides on your Profile (#361).
+
+- Edit details now opens with your saved first name and surname, so you can correct one without typing everything again. It no longer asks for your date of birth, which stays as you saved it (#372).
 
 - When a client cancels a job, or Jeeker removes it, applications that were still waiting now move to "Job no longer available" and their chats become read-only. Before, they kept waiting for an answer that could not come (#351).
 
 - While a client's account is suspended, workers can no longer see that client's open jobs or apply to them. If the account is restored, jobs that have not started yet come back (#351).
 
+- When you add a category, Jeeker now shows which certificates it needs before you save it, both in the list and on the form. Before, you found out only afterwards (#355).
+
 - Moderators can open a job from a report about it and take it down while it is still open, unless someone is hired or the client is paying. The client gets a notice (#351).
 
 - Clients can edit or cancel a job again after a payment ran out of time or a worker cancelled, and can also change its price and start time. Before, the job stayed online and could not be changed. A booking that was not paid in time now says that you can hire again while the job is open (#352).
 
+- On Android, Jeeker now finds your location even if you said no to Google's Location Accuracy. If your phone has no location at all, Jeeker says so, instead of asking for access you already gave (#367).
+
 - To stop abuse, one internet connection can now ask for 10 sign-in or confirmation codes an hour, and SMS codes pause for a while if unusually many are requested. WhatsApp and email keep working (#323).
+
+- After five wrong PINs or email codes, Jeeker now tells you from what time you can ask for a new one. Before, it told you to ask straight away, and that did not work (#353).
 
 - If an SMS code cannot be confirmed as sent, Jeeker sends it through a second SMS service, so you may occasionally get the same code twice (#322).
 

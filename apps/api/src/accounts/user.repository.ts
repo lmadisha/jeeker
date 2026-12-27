@@ -11,6 +11,7 @@ export interface UserAccount {
   email?: string | null;
   emailVerified?: boolean;
   firstName?: string | null;
+  surname?: string | null;
   photoPath?: string | null;
   settings?: SettingsPatch;
   types: UserType[];
@@ -26,8 +27,8 @@ export interface UserAccount {
 export interface UserDetails {
   firstName: string;
   surname: string;
-  /** YYYY-MM-DD */
-  dateOfBirth: string;
+  /** YYYY-MM-DD. Optional when updating saved names. */
+  dateOfBirth?: string;
 }
 
 export type ErasureTask = { id: string; paths: string[]; bookings?: { id: string; worker: boolean }[] };

@@ -18,7 +18,7 @@ import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signi
 const t = en.browseJobs;
 
 type State =
-  | { kind: 'loading' | 'locationError' | 'notFound' | 'alreadyApplied' }
+  | { kind: 'loading' | 'denied' | 'unavailable' | 'notFound' | 'alreadyApplied' }
   | { kind: 'sent'; applicationId: string }
   | { kind: 'error' | 'blocked'; code: string }
   | { kind: 'ready'; job: OpenJobDetail; firstName: string | null; sending?: boolean; failed?: boolean; failureCode?: string };
@@ -97,13 +97,14 @@ function ApplyToJobView({ id, state, note, draft, queued, onNote, onDraft, onSen
             <Text style={{ ...type.button, color: colours.link }}>{en.chat.message}</Text>
           </Pressable>
         </Link>}
-        {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
+        {state.kind === 'denied' && <ErrorText>{t.locationError}</ErrorText>}
+        {state.kind === 'unavailable' && <ErrorText>{en.screenState.locationUnavailable}</ErrorText>}
         {state.kind === 'blocked' && (state.code === 'id_not_verified' ? <NotVerified /> : <RequestState error={state.code === 'permission_denied' ? state.code : { status: 403, code: state.code }}
         fallback={applyErrors[state.code]} prerequisite={state.code === 'requirement_missing'
           ? { href: '/certificates', label: en.certificates.title } : state.code === 'offering_missing'
             ? { href: '/offerings/add', label: en.forYou.addCategory } : { href: '/browse', label: en.screenState.browseJobs }} />)}
         {state.kind === 'error' && <ErrorText>{errorText(state.code)}</ErrorText>}
-        {onRetry && (state.kind === 'locationError' || state.kind === 'error') && (
+        {onRetry && (state.kind === 'denied' || state.kind === 'unavailable' || state.kind === 'error') && (
           <Button label={en.postJob.retry} onPress={onRetry} />
         )}
         <Link href={back ? '/browse' : `/browse/${id}`} dismissTo asChild>
@@ -142,8 +143,8 @@ function Application({ id, token, queue }: { id: string; token: string | null | 
     void getDeviceLocation().then((point) => {
       if (!active) return;
       const options = { baseUrl: apiBaseUrl, getToken: () => token };
-      Promise.all([getOpenJob(options, id, point), getMe(options)]).then(
-        ([job, me]) => { if (active) setState(job ? { kind: 'ready', job, firstName: me.first_name ?? null } : { kind: 'locationError' }); },
+      Promise.all([getOpenJob(options, id, typeof point === 'string' ? null : point), getMe(options)]).then(
+        ([job, me]) => { if (active) setState(job ? { kind: 'ready', job, firstName: me.first_name ?? null } : { kind: point === 'denied' ? 'denied' : 'unavailable' }); },
         (error: unknown) => {
           if (!active) return;
           const code = error instanceof ApiError ? error.code : 'unknown';

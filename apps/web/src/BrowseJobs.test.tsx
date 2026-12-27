@@ -39,7 +39,7 @@ test('the filter panel lets workers apply or clear their draft', () => {
   const onApply = vi.fn();
   const onClear = vi.fn();
   const panel = BrowseFilters({
-    draft, categories: [{ id: 'event', name: 'Event setup', needs_review: false }],
+    draft, categories: [{ id: 'event', name: 'Event setup', needs_review: false, requirements: [] }],
     onChange: noop, onApply, onClear, onRetryCategories: noop,
   });
   expect(renderToStaticMarkup(panel)).toContain('Event setup');

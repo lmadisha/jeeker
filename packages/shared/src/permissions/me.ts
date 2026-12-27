@@ -16,6 +16,7 @@ export interface AccountSettings {
 export interface AccountResponse {
   id: string;
   first_name?: string | null;
+  surname?: string | null;
   types: UserType[];
   level: AppLevel;
   admin_level: AdminLevel | null;

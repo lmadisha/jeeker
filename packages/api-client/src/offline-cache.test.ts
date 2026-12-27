@@ -31,6 +31,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test('returns the surname online and leaves it out of the account saved to the device', async () => {
+  setOfflineSession(session, storage);
+  const me = { id: 'me', first_name: 'Thandi', surname: 'Nkosi', details_complete: true };
+  await expect(getMe(client(async () => response(me)))).resolves.toEqual(me);
+  expect(disk).toContain('Thandi');
+  expect(disk).not.toContain('surname');
+  expect(disk).not.toContain('Nkosi');
+  setOfflineSession(session, storage);
+  await expect(getMe(client(unreachable))).resolves.toEqual({
+    id: 'me', first_name: 'Thandi', details_complete: true,
+  });
+});
+
 test('reads the previous successful list on a network failure, including after reload', async () => {
   setOfflineSession(session, storage);
   await expect(getEarnings(client(async () => response(result)))).resolves.toEqual(result);

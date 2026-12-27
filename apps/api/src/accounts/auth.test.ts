@@ -273,30 +273,46 @@ test('CORS: allows the configured web origin only', async () => {
   expect(pre.headers.get('access-control-allow-headers')).toContain('Idempotency-Key');
 });
 
+function expectPinLock(result: { status: number; body: { error?: unknown }; headers: Headers }, seconds: number) {
+  expect(result.status).toBe(429);
+  expect(result.body.error).toMatchObject({
+    code: 'rate_limited',
+    message: 'Too many wrong PINs. Ask for a new PIN after the wait.',
+    details: { reason: 'new_pin_required', retry_after_seconds: seconds },
+  });
+  expect(result.headers.get('Retry-After')).toBe(String(seconds));
+}
+
 test('phone resend wait and wrong-code cap are shared across channels', async () => {
-  const { requestPin, verify } = await start();
-  await requestPin(phone);
+  const { requestPin, verify, sent } = await startLimited();
+  expect((await requestPin(phone)).status).toBe(202);
   for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) expect((await verify(phone, '111111')).status).toBe(401);
-  const locked = await verify(phone, PIN);
-  expect(locked.status).toBe(429);
-  expect(locked.body.error).toMatchObject({
-    code: 'rate_limited',
-    details: { reason: 'new_pin_required', retry_after_seconds: PIN_RESEND_WAIT_SECONDS },
-  });
-  expect(locked.headers.get('Retry-After')).toBe(String(PIN_RESEND_WAIT_SECONDS));
-  // a new PIN still waits out the resend wait
-  expect((await requestPin(phone, undefined, 'whatsapp')).status).toBe(429);
-  clock += PIN_RESEND_WAIT_SECONDS * 1000;
-  const readyToResend = await verify(phone, PIN);
-  expect(readyToResend.status).toBe(429);
-  expect(readyToResend.body.error).toMatchObject({
-    code: 'rate_limited',
-    details: { reason: 'new_pin_required', retry_after_seconds: 1 },
-  });
-  expect(readyToResend.headers.get('Retry-After')).toBe('1');
+  const wait = (2 * EMAIL_CODE_WINDOW_MS - clock) / 1000;
+  expectPinLock(await verify(phone, PIN), wait);
+  for (const channel of ['sms', 'whatsapp']) {
+    expectPinLock(await requestPin(phone, undefined, channel), wait);
+  }
+  clock += (wait - 1) * 1000;
+  expectPinLock(await requestPin(phone), 1);
+  expect(sent).toHaveBeenCalledTimes(1);
+  clock += 1000;
   expect((await requestPin(phone, undefined, 'whatsapp')).status).toBe(202);
-  expect((await verify(phone, PIN)).status).toBe(429);
-  clock += EMAIL_CODE_WINDOW_MS;
+  expect((await verify(phone, PIN)).status).toBe(200);
+});
+
+test('a code locked after its issue window ends still waits out the resend interval', async () => {
+  clock = 2 * EMAIL_CODE_WINDOW_MS - 5000;
+  const { requestPin, verify } = await start();
+  expect((await requestPin(phone)).status).toBe(202);
+  clock += 10_000;
+  for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) expect((await verify(phone, '111111')).status).toBe(401);
+  const wait = PIN_RESEND_WAIT_SECONDS - 10;
+  expectPinLock(await verify(phone, PIN), wait);
+  clock += (wait - 1) * 1000;
+  const early = await requestPin(phone);
+  expect(early.status).toBe(429);
+  expect(early.headers.get('Retry-After')).toBe('1');
+  clock += 1000;
   expect((await requestPin(phone)).status).toBe(202);
   expect((await verify(phone, PIN)).status).toBe(200);
 });
@@ -326,7 +342,7 @@ async function startWithEmail(options?: Partial<ApiServerOptions>) {
     expect(response.status).toBe(200);
     return response.json() as Promise<{ id: string }>;
   };
-  return { ...env, send, verifyEmail, deliveredCode, me };
+  return { ...env, send, verifyEmail, deliveredCode, me, emailAdapter };
 }
 
 test('email sign-up creates a verified account and both verified identities reach it', async () => {
@@ -374,6 +390,7 @@ test('an email sign-in code only authorizes one session across distinct requests
     verifyEmail(email, code, 'session-two'),
   ]);
   expect(results.map(({ status }) => status).sort()).toEqual([200, 429]);
+  expectPinLock(results.find(({ status }) => status === 429)!, PIN_RESEND_WAIT_SECONDS);
   expect((await send(email, 'early-resend')).status).toBe(429);
 });
 
@@ -486,15 +503,21 @@ test('an email code delivered just before a window boundary remains valid after 
 });
 
 test('an email sign-in resend keeps the wrong-attempt cap for the issue window', async () => {
-  const { send, verifyEmail, deliveredCode } = await startWithEmail();
+  const { send, verifyEmail, deliveredCode, emailAdapter } = await startWithEmail();
   expect((await send(email, 'send')).status).toBe(202);
   const wrong = deliveredCode() === '000000' ? '000001' : '000000';
   for (let index = 0; index < MAX_PIN_ATTEMPTS; index += 1) {
     expect((await verifyEmail(email, wrong, `wrong-${index}`)).status).toBe(401);
   }
-  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const wait = (2 * EMAIL_CODE_WINDOW_MS - clock) / 1000;
+  expectPinLock(await verifyEmail(email, deliveredCode(), 'locked'), wait);
+  expectPinLock(await send(email, 'early'), wait);
+  clock += (wait - 1) * 1000;
+  expectPinLock(await send(email, 'last-second'), 1);
+  expect(emailAdapter.sent).toHaveLength(1);
+  clock += 1000;
   expect((await send(email, 'resend')).status).toBe(202);
-  expect((await verifyEmail(email, deliveredCode(), 'locked')).status).toBe(429);
+  expect((await verifyEmail(email, deliveredCode(), 'fresh')).status).toBe(200);
 });
 
 test('an email sign-in code expires exactly ten minutes after sending', async () => {
@@ -638,11 +661,12 @@ test.skipIf(!systemDatabaseUrl)('Postgres shares code consumption and resend lim
       const attempt = await instance.post('/v1/auth/session', { email: address, pin: wrong }, `try-${index}`);
       expect(attempt.status).toBe(401);
     }
-    for (const instance of [first, second]) {
-      const locked = await instance.post('/v1/auth/session', { email: address, pin: valid }, 'locked');
-      expect(locked.status).toBe(429);
-      expect(locked.body.error).toMatchObject({ code: 'rate_limited', details: { reason: 'new_pin_required' } });
+    for (const [index, instance] of [first, second].entries()) {
+      const wait = EMAIL_CODE_WINDOW_MS / 1000 - 60;
+      expectPinLock(await instance.post('/v1/auth/session', { email: address, pin: valid }, `locked-${index}`), wait);
+      expectPinLock(await instance.post('/v1/auth/pin', { email: address }, `resend-${index}`), wait);
     }
+    expect(adapter.sent).toHaveLength(1);
 
     const usable = `${randomUUID()}@example.net`;
     expect((await first.post('/v1/auth/pin', { email: usable }, 'send-usable')).status).toBe(202);
@@ -721,6 +745,16 @@ test('one address gets a shared allowance of codes an hour across every channel 
 
   clock = CODE_LIMIT_WINDOW_SECONDS * 1000;
   expect((await code({ phone: number(102) }, at)).status).toBe(202);
+});
+
+test('a wrong-code lock uses none of the visitor or SMS allowance', async () => {
+  const { code, verify, sent } = await startLimited({ codeLimits: { perVisitor: 2, smsTotal: 2 } });
+  expect((await code({ phone })).status).toBe(202);
+  for (let i = 0; i < MAX_PIN_ATTEMPTS; i++) expect((await verify(phone, '111111')).status).toBe(401);
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  expectPinLock(await code({ phone }), (2 * EMAIL_CODE_WINDOW_MS - clock) / 1000);
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect((await code({ phone: number(1) })).status).toBe(202);
 });
 
 test('resend-wait refusals and idempotent replays do not use the allowance', async () => {

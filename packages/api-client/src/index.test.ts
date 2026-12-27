@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { ApiError, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
+import { ApiError, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -106,6 +106,8 @@ test('updateDetails patches snake_case details with an idempotency key and surfa
     headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json', 'Idempotency-Key': 'k1' },
     body: '{"first_name":"Thandi","surname":"Nkosi","date_of_birth":"2000-05-17"}',
   });
+  await updateDetails({ ...options, fetch: ok }, { firstName: 'Thandiwe', surname: 'Nkosi' }, 'names');
+  expect(seen?.body).toBe('{"first_name":"Thandiwe","surname":"Nkosi"}');
   const under: FetchLike = async () => ({
     ok: false,
     status: 422,
@@ -117,8 +119,11 @@ test('updateDetails patches snake_case details with an idempotency key and surfa
   });
 });
 
-test('listCategories gets the list with the bearer token', async () => {
-  const categories = [{ id: 'c1', name: 'Event setup', needs_review: false }];
+test('listCategories gets category requirements with the bearer token', async () => {
+  const categories = [
+    { id: 'c1', name: 'Event setup', needs_review: false, requirements: ['First aid', 'Safety certificate'] },
+    { id: 'c2', name: 'Other', needs_review: true, requirements: [] },
+  ];
   const { seen, fetch } = recorder(200, { categories });
   expect(await listCategories({ baseUrl: 'http://api', getToken: () => 't', fetch })).toEqual(categories);
   expect(seen[0]).toMatchObject({ url: 'http://api/v1/categories', method: 'GET', headers: { Authorization: 'Bearer t' } });
@@ -261,4 +266,21 @@ test('keyPerRequest keeps one key while the request is unchanged', () => {
   const other = keyFor({ email: 'a@example.net' }, '654321');
   expect(other).not.toBe(first);
   expect(keyFor({ email: 'a@example.net' }, '123456')).not.toBe(first);
+});
+
+test('the email editor delays resend after a locked check', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  try {
+    const { fetch } = recorder(429, {
+      error: { code: 'rate_limited', details: { reason: 'new_pin_required', retry_after_seconds: 480 } },
+    });
+    const editor = createEmailEditor({ baseUrl: 'http://api', getToken: () => 't', fetch }, 'change', {
+      email: null, email_verified: false, suspended: false, pendingEmail: 'next@example.net',
+    });
+    editor.setPin('123456');
+    expect(await editor.verify()).toBe(false);
+    expect(editor.snapshot()).toMatchObject({ error: 'new_pin_required', resendAt: 1_480_000 });
+  } finally {
+    now.mockRestore();
+  }
 });

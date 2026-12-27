@@ -53,7 +53,7 @@ export class InMemoryJobRepository implements JobRepository {
   }[] = [];
 
   constructor(
-    private readonly categories: (Category & { is_active?: boolean })[] = [],
+    private readonly categories: (Omit<Category, 'requirements'> & { is_active?: boolean })[] = [],
     private readonly now = Date.now,
     private readonly users?: Pick<UserRepository, 'findById'>,
     private readonly offerings: ScoredOffering[] = [],
@@ -88,12 +88,15 @@ export class InMemoryJobRepository implements JobRepository {
     return this.applications.some((application) => application.job_id === jobId && application.worker_id === workerId);
   }
 
-  async listCategories() {
-    return this.categories.filter((c) => c.is_active !== false).map(({ id, name, needs_review }) => ({ id, name, needs_review }));
+  async listCategories(userId = ''): Promise<Category[]> {
+    return Promise.all(this.categories.filter((c) => c.is_active !== false).map(async ({ id, name, needs_review }) => ({
+      id, name, needs_review,
+      requirements: (await this.requirements?.requirementsFor(userId, id) ?? []).map(({ name }) => name),
+    })));
   }
 
-  async findCategory(_userId: string, id: string) {
-    return (await this.listCategories()).find((c) => c.id === id) ?? null;
+  async findCategory(userId: string, id: string) {
+    return (await this.listCategories(userId)).find((c) => c.id === id) ?? null;
   }
 
   async create(clientId: string, job: NewJob) {

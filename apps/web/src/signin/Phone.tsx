@@ -57,7 +57,7 @@ export default function Phone({ email = false, onPhoneCode, onBack }: {
       const code = (e as { code?: string }).code ?? 'unknown';
       const wait = (e as { details?: { retry_after_seconds?: number } }).details?.retry_after_seconds;
       // A code limit sent nothing, so stay here whatever wait it names.
-      const limit = codeLimitText(e);
+      const limit = codeLimitText(e, email);
       // An account-wide linking wait sends nothing, so only a number just sent to goes on.
       if (!limit && code === 'rate_limited' && wait && target !== failed && (!onPhoneCode || target === sentTo)) {
         // A PIN was sent a moment ago: go on to the PIN screen and count down the rest.

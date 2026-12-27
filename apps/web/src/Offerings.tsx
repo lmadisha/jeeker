@@ -83,6 +83,7 @@ export function OfferingForm({
   client,
   categoryId,
   categoryName,
+  categoryRequirements,
   existing,
   onSaved,
   onBack,
@@ -90,6 +91,7 @@ export function OfferingForm({
   client: ClientOptions;
   categoryId: string;
   categoryName: string;
+  categoryRequirements?: string[];
   existing?: OfferingWithMedia;
   onSaved(): void;
   onBack(): void;
@@ -133,6 +135,12 @@ export function OfferingForm({
       >
         <Title>{t.editTitle}</Title>
         <Body>{categoryName}</Body>
+        {!existing && !!categoryRequirements?.length && (
+          <>
+            <Body>{t.requires.replace('{names}', () => categoryRequirements.join(', '))}</Body>
+            <Body>{t.requiresHint}</Body>
+          </>
+        )}
         <NumberField
           label={t.rate}
           prefix={en.formControls.randPrefix}
@@ -294,6 +302,11 @@ export function AddCategoryView({
           onClick={() => onPick(category.id)}
         >
           {category.name}
+          {!!category.requirements?.length && (
+            <span style={{ ...text(type.caption), display: 'block', color: c('textSecondary') }}>
+              {t.requires.replace('{names}', () => category.requirements.join(', '))}
+            </span>
+          )}
           {category.needs_review && (
             <span style={{ ...text(type.caption), display: 'block', color: c('textSecondary') }}>
               {t.needsReview}
@@ -398,7 +411,8 @@ export function EditOfferingPage() {
     <Loaded title={t.editTitle} catalogueFor={categoryId} back={<PageLink href="/offerings">{t.back}</PageLink>}>
       {({ offerings, categories }, client) => {
         const existing = offerings.find((o) => o.category_id === categoryId);
-        const name = existing?.category_name ?? categories.find((x) => x.id === categoryId)?.name;
+        const category = categories.find((x) => x.id === categoryId);
+        const name = existing?.category_name ?? category?.name;
         if (!name) {
           return (
             <Screen>
@@ -414,6 +428,7 @@ export function EditOfferingPage() {
             client={client}
             categoryId={categoryId}
             categoryName={name}
+            categoryRequirements={category?.requirements}
             existing={existing}
             onSaved={() => router.replace('/offerings')}
             onBack={() => router.push('/offerings')}

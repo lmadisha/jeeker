@@ -1,5 +1,5 @@
 import { LoadingState, EmptyState, ErrorState, RequestState, NotAllowedState } from './ScreenState';
-import { codeLimitText, en, errorText } from '@jeeker/i18n';
+import { codeLimitText, en, errorText, resendWaitText } from '@jeeker/i18n';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 // Use the workspace entry points without adding dependencies to the frozen lockfile.
@@ -81,7 +81,9 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
 
   useEffect(() => {
     if (!wait) return;
-    const timer = window.setTimeout(() => setWait(wait - 1), 1000);
+    // By the clock: a browser slows the timers of a hidden tab, and a wait can last ten minutes.
+    const end = Date.now() + wait * 1000;
+    const timer = window.setTimeout(() => setWait(Math.max(0, Math.min(wait - 1, Math.ceil((end - Date.now()) / 1000)))), 1000);
     return () => window.clearTimeout(timer);
   }, [wait]);
 
@@ -89,8 +91,7 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
     const code = failure instanceof ApiError ? failure.code : 'unknown';
     setError(code === 'network_error' ? t.offline
       : emailMode && code === 'invalid_pin' ? en.signIn.emailCodeInvalid
-      : emailMode && code === 'rate_limited' ? en.email.newCodeRequired
-      : errorText(code === 'rate_limited' ? 'too_many_attempts' : code));
+      : errorText(code));
   }
 
   async function sendPin(target: string) {
@@ -101,11 +102,13 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
       setPhone(target);
       setWait(PIN_RESEND_WAIT_SECONDS);
     } catch (failure) {
-      const limit = codeLimitText(failure);
-      if (limit) return setError(limit);
-      const seconds = failure instanceof ApiError && failure.code === 'rate_limited'
-        ? failure.details?.retry_after_seconds
-        : undefined;
+      const details = failure instanceof ApiError && failure.code === 'rate_limited' ? failure.details : undefined;
+      const seconds = details?.retry_after_seconds;
+      const limit = codeLimitText(failure, emailMode);
+      if (limit) {
+        if (phone && details?.reason === 'new_pin_required' && typeof seconds === 'number') setWait(seconds);
+        return setError(limit);
+      }
       if (typeof seconds === 'number' && seconds > 0) {
         setPhone(target);
         setWait(seconds);
@@ -133,7 +136,13 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
       const { token } = await createSession(publicClient, identity, pin, keyFor(identity, pin));
       onToken(token);
     } catch (failure) {
-      showError(failure);
+      const details = failure instanceof ApiError ? failure.details : undefined;
+      if (details?.reason === 'new_pin_required' && typeof details.retry_after_seconds === 'number') {
+        setWait(details.retry_after_seconds);
+      }
+      const limit = codeLimitText(failure, emailMode);
+      if (limit) setError(limit);
+      else showError(failure);
     } finally {
       setBusy(false);
     }
@@ -173,7 +182,7 @@ function SignIn({ refusal, onToken }: { refusal?: string; onToken: (token: strin
           <div className="console-actions">
             <button disabled={busy || wait > 0} type="button" onClick={() => void sendPin(phone)}>
               {wait > 0
-                ? (emailMode ? en.signIn.emailCodeResendIn : t.resendIn).replace('{seconds}', String(wait))
+                ? resendWaitText(wait, emailMode)
                 : emailMode ? en.signIn.emailCodeResend : t.resend}
             </button>
             <button disabled={busy} type="button" onClick={() => {

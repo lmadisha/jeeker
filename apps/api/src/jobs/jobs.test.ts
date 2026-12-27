@@ -44,7 +44,7 @@ const secondPhotoPath = 'profile-photos/b1/second.jpg';
 const applicantPhone = '+12025550102';
 const clientPhone = '+12025550101';
 
-function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW) {
+function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW, requirements: ConstructorParameters<typeof InMemoryCertificateRepository>[1] = []) {
   const users = new InMemoryUserRepository([
     user('c1'),
     user('c2'),
@@ -64,7 +64,6 @@ function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW) {
   ];
   const offerings = new InMemoryOfferingRepository(categories);
   const blocks = new InMemoryBlockRepository(users);
-  const requirements: ConstructorParameters<typeof InMemoryCertificateRepository>[1] = [];
   const certificates = new InMemoryCertificateRepository(offerings, requirements);
   const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings, undefined, blocks, certificates);
   const server = createApiServer({
@@ -216,14 +215,18 @@ test('the same Idempotency-Key and body replays the first job; another body is 4
   expect(env.jobs.jobs).toHaveLength(2);
 });
 
-test('GET /v1/categories lists active categories for any signed-in user', async () => {
-  const env = setup();
+test('GET /v1/categories lists active categories and their active requirements for any signed-in user', async () => {
+  const env = setup(undefined, undefined, undefined, [
+    { id: 'safety', name: 'Safety certificate', categoryId: OPEN, isActive: true },
+    { id: 'old', name: 'Old certificate', categoryId: OPEN, isActive: false },
+    { id: 'first-aid', name: 'First aid', categoryId: OPEN, isActive: true },
+  ]);
   for (const token of ['client', 'worker', 'unverified']) {
     const { status, body } = await call('GET', '/v1/categories', { token }, env);
     expect(status).toBe(200);
     expect(body.categories).toEqual([
-      { id: OPEN, name: 'Event setup', needs_review: false },
-      { id: REVIEW, name: 'Other', needs_review: true },
+      { id: OPEN, name: 'Event setup', needs_review: false, requirements: ['First aid', 'Safety certificate'] },
+      { id: REVIEW, name: 'Other', needs_review: true, requirements: [] },
     ]);
   }
 });

@@ -67,7 +67,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 
 - People sign in with a six-digit code, sent to a phone number by SMS or WhatsApp, or to a verified email address. They pick the channel, and SMS is the default. (#306, #307, #317)
 - Jeeker makes and checks every code itself, because neither TextBee nor WAHA does. So one rule holds for every channel: a code lasts 10 minutes, and a new code replaces it. (Owner, #307, #317)
-- After 5 wrong codes, the person needs a new code from the next 10-minute window. Asking earlier or through another channel does not reset the count, because guessing would then have no limit. (#309, #317)
+- After 5 wrong codes, the person needs a new code from the next 10-minute window. Asking earlier or through another channel does not reset the count, because guessing would then have no limit. The message names the time from which a new code can be asked for, on both screens. (#309, #317, #353)
 - SMS goes through TextBee, with Twilio as the fallback. If TextBee refuses a message or has not reported it sent after 6 seconds, Twilio sends the same code: that TextBee accepts a message does not prove that its phone sent it. 6 seconds keeps the worst case under the API's 30-second limit. (Owner, #322)
 - WhatsApp goes through WAHA. A channel that is not set up answers `503 sign_in_unavailable` and does not start the resend wait, so the other channel still works. (Owner, #317)
 - One internet connection can ask for 10 codes an hour over all channels, and everyone together for 200 SMS codes. WhatsApp and email go on when SMS is full. SMS stays open to every country, because the aim is to limit the SMS bill without shutting out foreign numbers. (Owner, #323)
@@ -77,7 +77,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - An email address is one plain ASCII mailbox of at most 254 characters, stored trimmed and in lower case. International addresses are refused for now. With a looser rule, two accounts could verify the same inbox. (#306, #309)
 - Only a verified address must be unique (`409 email_taken`). Several accounts may save the same unverified one, so that nobody can block or test someone else's address by saving it. (#306)
 - When someone changes a verified email address, the old one stays until the new one is confirmed, so that they can still sign in. (#307)
-- An account can exist before its details do: first name, surname and date of birth are saved together later. The date of birth is set once, because changing it would defeat the age check. Names may change. (Owner, #192)
+- An account can exist before its details do: first name, surname and date of birth are saved together later. The date of birth is set once, because changing it would defeat the age check. Names may change, so Edit details opens with both of them filled in. It says that the date of birth is saved and does not show it, because the API never returns it, not even to its owner. (Owner, #192, #372)
 - Age counts in whole years on the server's UTC date, and the birthday counts as the new age. For the minimum age, see [Open](#open). (Owner, #57)
 - A new account picks client, worker or both with `POST /v1/me/roles`. Later changes need `roles.switch`. Suspended and staff-only accounts cannot pick. (2026-12-08)
 - `GET /v1/me` answers every signed-in account, so that the app can send each one to the right screen. A new account has no types yet, and a staff account only its staff permissions. (#63)

@@ -96,7 +96,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   } : emptyDraft);
   const [categories, setCategories] = useState<Category[] | 'loading' | { failed: string }>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [locating, setLocating] = useState<'idle' | 'busy' | 'denied'>('idle');
+  const [locating, setLocating] = useState<'idle' | 'busy' | 'denied' | 'unavailable'>('idle');
   const [posting, setPosting] = useState(false);
   const [problem, setProblem] = useState<{ message: string; field?: string; notVerified?: boolean; error?: ApiError }>();
   const [posted, setPosted] = useState<Job>();
@@ -131,7 +131,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   const locate = async () => {
     setLocating('busy');
     const location = await getDeviceLocation();
-    if (!location) return setLocating('denied');
+    if (typeof location === 'string') return setLocating(location);
     edit(location);
     setLocating('idle');
   };
@@ -260,8 +260,9 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
               onChangeText={(area) => edit({ area })} error={problem?.field === 'area' ? problem.message : undefined} />
             <Field label={t.address} autoComplete="street-address" value={draft.address} onChangeText={(address) => edit({ address })} error={problem?.field === 'address' ? ' ' : undefined} />
             <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onPress={() => void locate()} />
-            {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
+            {draft.lat !== undefined && locating !== 'denied' && locating !== 'unavailable' && <Body>{t.locationSet}</Body>}
             {locating === 'denied' && <ErrorText>{t.locationDenied}</ErrorText>}
+            {locating === 'unavailable' && <ErrorText>{en.screenState.locationUnavailable}</ErrorText>}
             {problem?.field === 'location' && <ErrorText>{problem.message}</ErrorText>}
           </>
         )}

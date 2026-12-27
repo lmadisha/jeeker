@@ -1,4 +1,4 @@
-import { me, requestPin } from '@jeeker/api-client';
+import { createSession, me, requestPin } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
 import { PHONE_COUNTRIES } from '@jeeker/shared';
 import { isValidElement, type ReactNode } from 'react';
@@ -12,7 +12,7 @@ const { push, session } = vi.hoisted(() => ({
   session: { startPin: vi.fn(), phone: '', phoneChannel: 'sms', pinMethod: 'phone', resendWait: 0 },
 }));
 
-vi.mock('@jeeker/api-client', async (load) => ({ ...await load<typeof import('@jeeker/api-client')>(), requestPin: vi.fn() }));
+vi.mock('@jeeker/api-client', async (load) => ({ ...await load<typeof import('@jeeker/api-client')>(), createSession: vi.fn(), requestPin: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('../session', () => ({ useSession: () => session }));
 
@@ -188,4 +188,42 @@ test.each(['too_many_codes', 'sms_paused'])('a resend refused with %s says why a
   await find('children', en.signIn.resend).onClick!();
   expect(find('role', 'alert').children).toContain(errorText(reason));
   expect(find('children', en.signIn.resend)).toBeTruthy();
+});
+
+test('requesting a locked email code shows the time and stays on entry', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 27, 14, 22).getTime());
+  try {
+    phoneForm = <Phone email />;
+    find('type', 'email').onChange!({ target: { value: 'owner@example.net' } });
+    vi.mocked(requestPin).mockRejectedValueOnce({
+      code: 'rate_limited', details: { retry_after_seconds: 480, reason: 'new_pin_required' },
+    });
+    await find('tag', 'form').onSubmit!({ preventDefault: noop });
+    expect(find('role', 'alert').children).toContain('Too many wrong codes. You can ask for a new code from 14:30.');
+    expect(session.startPin).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  } finally {
+    now.mockRestore();
+  }
+});
+
+test.each(['check', 'resend'] as const)('a locked PIN %s shows the time and disables resend', async (operation) => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 27, 14, 22).getTime());
+  try {
+    Object.assign(session, { phone: '+27294924995', pinMethod: 'phone', phoneChannel: 'sms' });
+    phoneForm = <Pin />;
+    const refusal = { code: 'rate_limited', details: { retry_after_seconds: 480, reason: 'new_pin_required' } };
+    if (operation === 'check') {
+      vi.mocked(createSession).mockRejectedValueOnce(refusal);
+      find('autoComplete', 'one-time-code').onChange!({ target: { value: '123456' } });
+      await find('tag', 'form').onSubmit!({ preventDefault: noop });
+    } else {
+      vi.mocked(requestPin).mockRejectedValueOnce(refusal);
+      await find('children', en.signIn.resend).onClick!();
+    }
+    expect(find('role', 'alert').children).toContain('Too many wrong PINs. You can ask for a new PIN from 14:30.');
+    expect(find('children', 'Send a new PIN in 8 min').disabled).toBe(true);
+  } finally {
+    now.mockRestore();
+  }
 });

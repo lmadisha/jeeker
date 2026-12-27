@@ -349,7 +349,7 @@ lets an active actor check their own phone or that of anyone who applied to one 
 ### Sign-in attempts
 
 `sign_in_attempts` stores HMAC keys, the next send time, wrong-code count and
-expiry. Attempt keys domain-separate their HMAC input from email codes. An email challenge expires 10 minutes after sending. Its resend deadline gives the send timestamp. Successful verification expires the challenge in place and preserves its resend deadline. Wrong email codes count against the send’s 10-minute window in a separate attempt row. Phone linking locks both destination and account resend keys.
+expiry. Attempt keys domain-separate their HMAC input from email codes. An email challenge expires 10 minutes after sending. Its resend deadline gives the send timestamp. Successful verification expires the challenge in place and preserves its resend deadline. Wrong codes, by phone or email, count against the send’s 10-minute window in a separate attempt row. Once that row holds the limit, a request for a new code is refused until the window ends (#353). Phone linking locks both destination and account resend keys.
 The code limits (#323, 2026-12-22) keep one count row per visitor and one for SMS in total, per fixed hour: `wrong_count` holds the count and both times hold the hour's end. Locks are taken destination, visitor, total.
 The API removes expired state on access. RLS grants read and write access to
 `jeeker_system` only.

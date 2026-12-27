@@ -79,7 +79,8 @@ test('returns types, level, admin level and permissions', async () => {
 
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'email', 'email_verified', 'first_name', 'id', 'level', 'pendingEmail', 'permissions', 'phone', 'photo_url', 'settings', 'suspended', 'types']);
+  expect(body).toHaveProperty('surname', null);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'email', 'email_verified', 'first_name', 'id', 'level', 'pendingEmail', 'permissions', 'phone', 'photo_url', 'settings', 'surname', 'suspended', 'types']);
 });
 
 test.each([
@@ -238,14 +239,33 @@ describe('PATCH /v1/me', () => {
     return { status: response.status, text: await response.clone().text(), body: (await response.json()) as Body };
   }
 
-  test('200 saves the details and makes the first name available on GET /v1/me', async () => {
+  test('200 saves the details and makes the names available only on GET /v1/me', async () => {
     const options = withClock();
     const { status, body } = await patch(options, 't5', { ...valid, first_name: '  Thandi ' });
     expect(status).toBe(200);
     expect(body).toMatchObject({ id: 'u5', details_complete: true });
     expect(options.users.details.get('u5')).toEqual({ firstName: 'Thandi', surname: 'Nkosi', dateOfBirth: '2000-05-17' });
-    expect((await get(options, 't5')).body).toMatchObject({ details_complete: true, first_name: 'Thandi' });
-    expect(JSON.stringify(body)).not.toMatch(/Thandi|2000-05-17/);
+    expect((await get(options, 't5')).body).toMatchObject({ details_complete: true, first_name: 'Thandi', surname: 'Nkosi' });
+    expect(body).not.toHaveProperty('surname');
+    expect(JSON.stringify(body)).not.toMatch(/Thandi|Nkosi|2000-05-17/);
+    const roles = await post(options, 't5', { types: ['client'] });
+    expect(roles.status).toBe(200);
+    expect(roles.body).not.toHaveProperty('surname');
+  });
+
+  test('a complete account can change names without resending its date of birth', async () => {
+    const options = withClock();
+    await patch(options, 't5', valid);
+    const names = { first_name: 'Thandiwe', surname: 'Nkosi' };
+    const first = await patch(options, 't5', names, 'names');
+    expect(first.status).toBe(200);
+    expect(first.body).not.toHaveProperty('surname');
+    expect((await get(options, 't5')).body).toMatchObject(names);
+    expect(options.users.details.get('u5')?.dateOfBirth).toBe(valid.date_of_birth);
+
+    expect((await patch(options, 't5', { ...names, first_name: 'Thandi' }, 'other-names')).status).toBe(200);
+    expect(await patch(options, 't5', names, 'names')).toEqual(first);
+    expect((await get(options, 't5')).body).toMatchObject({ first_name: 'Thandi' });
   });
 
   test('the date of birth is set once: another date is 422 locked, the same date only updates names', async () => {
