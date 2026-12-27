@@ -47,6 +47,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Which AI provider do we use, and which personal data may it see? | None. Rules write every reason. The AI interface has no field for personal data, but it passes job titles as the client typed them | #57, #304 |
 | What does the logo look like in small sizes, below about 24 to 32 px? | The normal logo | |
 | Does Bricolage Grotesque have every character for the languages that follow English? | English only | |
+| Where the app differs from its boards without a written reason, or `screens.md` and `design.md` disagree, which one holds? Which things do we build that only the boards show? | The app stays as it is. The lists and a proposal are in [the comparison](design/coverage.md#comparison-with-the-app-27-december-2026) | #363 |
 | How does the staff console look? | Built: the same tokens, headings in Bricolage Grotesque, buttons and fields at least 48 px high. The design boards show the system font throughout, 40 px buttons and 44 px fields | |
 | When do repeated requests get a shared store? They need one before the API runs on more than one instance | Each API process remembers its own, except for sign-in codes. A retry that reaches another process, or comes after a restart, can post a second job | #73 |
 | When does the `app.system` session flag go? It still unlocks staff level, payout recipient and private fields in `users`, offering statistics and job status | Unchanged, because sign-in needs it | #206 |

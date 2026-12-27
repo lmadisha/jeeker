@@ -124,6 +124,127 @@ Ten more generation requests (S-03, W-04, S-10, C-02, S-11 mobile and W-01 web, 
 
 **Not verified:** the boards were not viewed inside the canvas page itself (it needs the owner's sign-in). Nothing here was tested on a device, with a screen reader, or on an entry-level Android phone.
 
+### Comparison with the app, 27 December 2026
+
+Every built screen was put beside its board, in light and dark: the web app in Chrome at the size of its board, the mobile app on an Android 16 emulator at 390 × 844. The app was `develop` with the pull requests 383 (own pickers) and 385 (job rows, fixed button), with test data only. (#363)
+
+**Result:** all 43 views are built, and none looks fully like its board. The dark theme has one fault of its own: on mobile, a switch that is off loses its knob (#396). The numbers count the differences, without those that the app keeps for now (the lists "on purpose" and "no reason is written down"). The pictures are in [docs/evidence/363](../evidence/363), one per view: web on the left, mobile on the right, dark below, and in each pair the board comes first.
+
+| Screen | Web | Mobile | What differs most | Issues |
+| --- | --- | --- | --- | --- |
+| [S-01](../evidence/363/s-01.jpg) Welcome | 6 | 5 | No logo and no photos, a smaller headline | #390 |
+| [S-02](../evidence/363/s-02.jpg) Phone number | 4 | 3 | Web: a wide form in the middle of the window. Mobile: the button is not at the bottom | #390, #388 |
+| [S-03](../evidence/363/s-03.jpg) One-time PIN | 7 | 6 | One wide field instead of six boxes, and the number is not shown | #390, #388 |
+| [S-04](../evidence/363/s-04.jpg) Role choice | 5 | 4 | Cards instead of rows to choose from | #390, #389, #388 |
+| [S-05](../evidence/363/s-05.jpg) Basic details | 7 | 7 | The photo comes last. Mobile: the date of birth is typed | #390, #388 |
+| [S-06](../evidence/363/s-06.jpg) ID verification | 4 | 4 | Which documents count and what makes a good photo is missing | #390, #387, #388 |
+| [S-07](../evidence/363/s-07.jpg) Notifications | 6 | 6 | Rows do not reach the edge, dates in the old form | #395, #387, #389, #386 |
+| [S-08](../evidence/363/s-08.jpg) Chats | 6 | 5 | "Messages" as the title, rows do not reach the edge | #394, #389, #386 |
+| [S-09](../evidence/363/s-09.jpg) Chat thread | 8 | 7 | The title names no person and no job. Web: the message field moves away, and the list is gone | #394, #387, #386 |
+| [S-10](../evidence/363/s-10.jpg) Public profile | 7 | 7 | A small photo, categories one below the other, a Back button after each one without reviews | #391, #387, #396 |
+| [S-11](../evidence/363/s-11.jpg) Booking detail | 11 | 13 | Plain lines, "Funded", and "Action unavailable" on a healthy booking | #393, #387, #389, #388, #386, #396 |
+| [S-12](../evidence/363/s-12.jpg) Cancel booking | 9 | 9 | "Cancellation quote" as the title, no large amount, a blue button | #393, #387, #389, #388 |
+| [S-13](../evidence/363/s-13.jpg) Raise a dispute | 5 | 6 | Photos without tiles, no person and no job under the title | #393, #387, #388 |
+| [S-14](../evidence/363/s-14.jpg) Leave a review | 6 | 7 | Small outlined stars, the title names nobody | #393, #387, #388, #386 |
+| [S-15](../evidence/363/s-15.jpg) Report or block | 7 | 10 | Does not name the person, and the switch comes first | #395, #387, #389, #388, #396 |
+| [S-16](../evidence/363/s-16.jpg) Settings | 7 | 5 | Grey boxes with buttons in the middle instead of rows | #395, #387, #389 |
+| [S-17](../evidence/363/s-17.jpg) Help | 3 | 3 | Grey boxes instead of rows | #395, #387, #389 |
+| [W-01](../evidence/363/w-01.jpg) For you | 3 | 2 | Web: an empty right-hand column | #391 |
+| [W-02](../evidence/363/w-02.jpg) Browse jobs | 3 | 2 | The search field has a wide button of its own | #391 |
+| [W-03](../evidence/363/w-03.jpg) Filters | 3 | 3 | Web: lists instead of chips. Mobile: no tick on a chosen filter | #391, #388 |
+| [W-04](../evidence/363/w-04.jpg) Job detail | 6 | 6 | Plain lines instead of rows with icons | #391, #387 |
+| [W-05](../evidence/363/w-05.jpg) Apply | 6 | 5 | What the client will see is four grey lines | #391, #387 |
+| [W-06](../evidence/363/w-06.jpg) My applications | 6 | 5 | No price in the rows, dates in the old form | #391, #387, #389, #386 |
+| [W-07](../evidence/363/w-07.jpg) My bookings, [Completed](../evidence/363/w-07-completed.jpg) | 8 | 8 | Status words instead of what comes next. Mobile: the tabs do not fit | #393, #389, #386, #396 |
+| [W-08](../evidence/363/w-08.jpg) Mark job done | 8 | 8 | No summary of the job, and not what happens next | #393, #387, #388 |
+| [W-09](../evidence/363/w-09.jpg) My profile | 6 | 5 | The menu rows come before the photo and the name | #391, #389 |
+| [W-10](../evidence/363/w-10.jpg) Add a category | 6 | 6 | Cards that choose at the first tap | #391, #387, #388 |
+| [W-11](../evidence/363/w-11.jpg) Edit offering | 7 | 8 | A number field instead of the slider, no photo tiles | #391, #387, #388, #395, #396 |
+| [W-12](../evidence/363/w-12.jpg) Certificates | 3 | 3 | Grey boxes, no introduction | #391, #387, #389, #396 |
+| [W-13](../evidence/363/w-13.jpg) Earnings | 2 | 3 | Rows without a date and with small amounts | #393, #387, #389 |
+| [W-14](../evidence/363/w-14.jpg) Payout account | 2 | 2 | The button stands in the page | #393, #387, #388 |
+| [C-01](../evidence/363/c-01.jpg) My jobs | 5 | 5 | Cards on one long page instead of rows under tabs | #389, #388, #386 |
+| [C-02](../evidence/363/c-02.jpg) Post a job | 4 | 5 | No progress bar and no way to close it | #392, #387, #388 |
+| [C-03](../evidence/363/c-03.jpg) Job detail | 8 | 8 | No large price, plain lines, a blue "Cancel job" | #392, #387, #389, #388, #386 |
+| [C-04](../evidence/363/c-04.jpg) Applicants | 6 | 6 | Web: cards instead of rows. Mobile: a small picture and small buttons | #392, #387, #389, #388 |
+| [C-05](../evidence/363/c-05.jpg) Shortlist | 6 | 5 | Tall cards instead of rows | #392, #387, #389 |
+| [C-06](../evidence/363/c-06.jpg) Confirm hire | 6 | 6 | The job is not named, no large total | #392, #387, #389 |
+| [C-07](../evidence/363/c-07.jpg) Payment | 5 | 4 | Nothing moves while it waits | #392, #389 |
+| [C-08](../evidence/363/c-08.jpg) My bookings, [Completed](../evidence/363/c-08-completed.jpg) | 8 | 8 | Status words instead of what comes next, no pictures. Mobile: the tabs do not fit | #393, #389, #386 |
+| [C-09](../evidence/363/c-09.jpg) Confirm job done | 8 | 8 | The title does not ask the question, and the time limit is one grey line | #393, #387, #389, #388, #386 |
+| [C-10](../evidence/363/c-10.jpg) Payments and receipts | 5 | 4 | The fee is not split. Web: the receipt is not beside the list | #393, #389, #386 |
+
+W-15 Job alerts and C-11 Rehire are a later release and not built. Built without a board: the email step of sign-up (S-05a), sign-in by email, Add a phone number, Account on mobile, My categories, and one receipt. The headline typeface is #366 and not counted. The staff console was not compared.
+
+**The app differs on purpose.** The board is older than the rule. Merging the pull request of #363 confirms this list.
+
+| Screen | The app keeps | Rule |
+| --- | --- | --- |
+| S-01 | "Seek. Job. Work.", and "Continue with phone" or "Continue with email" | `docs/decisions.md`, `docs/screens.md` |
+| S-02 | A choice of country code, and of SMS or WhatsApp | `docs/screens.md` |
+| S-02 to S-05 | No way back in the steps of sign-in and sign-up | `docs/screens.md`, Menu |
+| S-05 | Does not say that others see the first letter of the surname | `docs/decisions.md` (#70): they do not see it |
+| S-06 | One photo, not front and back, the current status, and Back instead of "Do this later" | `docs/screens.md`: it is not a step of sign-up |
+| S-07 | The number of unread notices in the menu | `docs/plans/2026-12-25-2119-feat-app-navigation-plan.md`, R6 |
+| S-08, S-09, C-04 to C-07 | First names only | `docs/screens.md`, `docs/api.md`; for applicants `docs/decisions.md` (#82, #211) |
+| S-09 | No attachments. A Report link | `docs/decisions.md` (#109, #112) |
+| S-10 | No place and no rating over all categories. A Report link | `docs/decisions.md` (#70, #107, #109) |
+| S-12 | Shows what Jeeker keeps | `docs/screens.md` |
+| S-13 | The reason is a text of 10 to 1,000 characters. That the payout is frozen stands on the second step. Does not say that the other person is told, because a dispute sends no notice | `docs/decisions.md` (#105, #115), `docs/screens.md` |
+| S-14, S-15 | A counter at the text field | `docs/design.md`, 8.4 |
+| S-15 | Six other reasons, and the switch blocks at once | `docs/decisions.md` (#109), `docs/screens.md` |
+| S-16 | Account details and email, roles on a page of their own, one switch per notice. No choice of light or dark | `docs/screens.md`, `docs/decisions.md` (#51, #154) |
+| S-16, S-17 | No links to the terms and the privacy policy | `docs/decisions.md`, Open: they have no web address yet (#159) |
+| S-17 | Its own questions, and the form on the page | `docs/screens.md` |
+| W-01 | No spark before a reason that comes from a rule | `docs/design.md`: the spark is for AI |
+| W-02 | The category in the row, not the number of applicants | `docs/screens.md`, `docs/decisions.md` (#362) |
+| W-04 | No photo | `docs/screens.md`: a job post has none |
+| W-04, W-05 | The menu marks Browse jobs | `docs/screens.md`, Menu |
+| W-05 | The preview shows first name, rate, jobs done and rating | `docs/decisions.md` (#79) |
+| W-07 | "Awaiting confirmation" | `docs/screens.md` |
+| W-09 | The whole public profile, and rows for My categories, Payout account and Help | `docs/screens.md` |
+| W-10 | What a category needs stands in its row | `docs/screens.md` (#355) |
+| W-11 | The area served, and a category can be paused | `docs/screens.md`, `docs/decisions.md` (#70) |
+| W-12 | An upload for each certificate, and no expiry date | `docs/screens.md`, `docs/decisions.md` (#71, #72) |
+| W-13 | "Released to you", and two totals | `docs/decisions.md` (#101), `docs/screens.md` |
+| W-14 | A form for the bank details instead of a page of the provider | `docs/screens.md` (#100) |
+| C-02 | Also a description, an address and the current location | FR-05, `docs/screens.md` |
+| C-03 | Three price lines | `docs/screens.md` |
+| C-04 | Rate, note and a Message button | `docs/decisions.md` (#82), `docs/screens.md` |
+| C-07 | "Check again" after five minutes, and until when to pay | `docs/decisions.md` (#92), `docs/screens.md` |
+| C-08 | The total with the fee | `docs/screens.md` |
+| C-09 | The first button says "Confirm", because the question with the amount comes after it. "Raise a dispute" is not red | `docs/screens.md`; `docs/design.md`, 8.1: red is for cancelling and deleting |
+
+**Planned, not built yet:** job alerts (W-02, #9), "Hire again" (C-01, C-08, #15) and a limit on applicants (C-03, #81).
+
+**No reason is written down.** The app stays as it is until the owner decides.
+
+- Links to the terms, the privacy policy and the cancellation policy on S-01, S-02 and S-12. Proposal: add them before the launch, as soon as these pages have a web address (`docs/decisions.md`, Open, #159). NFR-07 asks for consent.
+- Finding jobs: "Filters" opens in the page with "Apply" and "Clear", one category at a time, and fixed steps for distance and date (W-02, W-03). About the client W-04 shows only the rating, and W-05 nothing: no name, photo or number of jobs. W-04 does not say why the job fits. A start time and no end time (W-04, C-02).
+- Lists: headings instead of tabs in My applications, one list instead of tabs in Earnings (W-06, W-13). The link to payments above the tabs of the bookings (C-08).
+- People: no bio, no join date and no total of jobs on a public profile (S-10). An applicant's distance only when it is the reason (C-04).
+- Other: an ID photo is sent as soon as it is chosen (S-06), each message shows its time and there is no button to call (S-09; the number is on the booking), nobody is asked why they cancel (S-12), a dispute has no list of reasons to choose from (S-13), Help has no search (S-17).
+
+**Two documents disagree.** The owner decides; the app follows the first one.
+
+| Screen | One says | The other says | Proposal |
+| --- | --- | --- | --- |
+| C-04 | `docs/screens.md`: "Reject". The API sends a distance only as the reason | `docs/design.md`, 4.3: "Skip", and the distance in every row | Correct `docs/design.md` |
+| C-05 | `docs/screens.md`: "on each card" | `docs/design.md`, 1.2: rows, and cards only for the swipe deck and for media | Rows. Correct `docs/screens.md` |
+| W-07, C-08 | `docs/screens.md`: "Completed". `docs/decisions.md` (#101): not "Paid", because the payout can still be on its way | `docs/design.md`, 8.2: "Paid" | Correct `docs/design.md` |
+| C-10 | `docs/screens.md`: a badge "Charge" or "Refund" | `docs/design.md`, 1.3: no badges | Text, as on the board |
+
+On S-01, web, the board has two columns and `docs/screens.md` says one centred column. Proposal: the board, for Welcome only.
+
+**In a design document or only on the boards.** No requirement and no issue asks for these, so they are not in the issues above. The owner decides:
+
+- Described in a design document, proposed to build: the steps of a booking from paid to released (S-11; `docs/design/brief.md`, `docs/api-foundation.md`), and the stars given or a link to leave a review on past bookings (W-07, C-08; Job history above).
+- Only on the boards, proposed to build: "Open in maps" and a link to the chat for the client (S-11; the worker has one), "You hired Lerato" in the chat (S-09), "Waiting on you" beside My jobs (C-01, web), and when you applied (W-06; the API sends it).
+- Described in a design document, proposed to leave out: that an applicant is free on the day (C-04; `docs/design.md`, 4.3), because the board of W-11 tells workers that clients do not see their days.
+- Only on the boards, proposed to leave out: a filter button and category chips on For you (W-01), the count above the list (W-02), status, number of applicants and age of a job for workers (W-04, W-06), that a worker is shortlisted (W-06), what a job needs beside certificates (W-04), "Save for later", sharing and a "…" menu (W-04, C-03, S-11), "Show older jobs" (W-07), categories you already have in the list to add, and a line about each (W-10), "4 new since yesterday" (C-03), sums beside the bookings (C-08), marks for unread and delivered messages (S-08, S-09; a new message gives a notice already), the application and its actions on a public profile (S-10).
+
+**Limits:** one browser, Chrome, and one emulator. No iPhone and no real phone. Parts below the first screen height on mobile were read from the code. A script compared each light picture with its dark one for parts that disappear. The test data has no refund, no reviews with text and no photos of past work, so those rows were not compared.
+
 ## Remaining work (v1 notes, superseded by the section above)
 
 Apply the current specification to the consolidated layouts, finish missing exports/pages, verify the revised copy and both themes, then present the completed visual pack for owner review. Exact colour values and fonts are proposed; navigation/API mapping remains a separate stage.
