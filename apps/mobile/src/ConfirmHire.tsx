@@ -1,5 +1,5 @@
 import { ApiError, getHirePreview, hireApplication, newIdempotencyKey } from '@jeeker/api-client';
-import { space } from '@jeeker/design-tokens';
+import { space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import {
   feeCents,
@@ -12,8 +12,8 @@ import {
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Text, View } from 'react-native';
 
 import { Back } from './components/Back';
 import { LoadingState, RequestState } from './components/ScreenState';
@@ -21,7 +21,7 @@ import { ApplicantAvatar } from './Applicants';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
-import { Body, Button, ErrorText, Screen, Title } from './signin/ui';
+import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.confirmHire;
 const blocked = ['not_found', 'permission_denied', 'id_not_verified', 'forbidden', 'invalid_state', 'blocked'];
@@ -34,13 +34,16 @@ function hireError(code: string) {
 }
 
 function ConfirmHire({
+  title,
   preview,
   onHire,
 }: {
+  title: ReactNode;
   preview: HirePreview;
   onHire: (key: string) => Promise<HireApplicationResponse>;
 }) {
   const router = useRouter();
+  const { colours } = useTheme();
   const [key] = useState(newIdempotencyKey);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
@@ -73,13 +76,24 @@ function ConfirmHire({
   }
 
   const retry = error && !workerEmail && !blocked.includes(error) && error !== 'payment_provider_unavailable';
+  const total = formatMoney(price_cents + fee, currency);
   const amounts = [
-    [t.price, price_cents],
-    [t.fee.replace('{rate}', String(FEE_RATE_BPS / 100)), fee],
-    [t.total, price_cents + fee],
+    [t.price, formatMoney(price_cents, currency)],
+    [t.fee.replace('{rate}', String(FEE_RATE_BPS / 100)), formatMoney(fee, currency)],
+    [t.total, total],
   ] as const;
   return (
-    <>
+    <Screen
+      toEnd={!!error}
+      action={!error || retry ? (
+        <Button action="write"
+          label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay.replace('{amount}', total)}
+          disabled={sending}
+          onPress={() => void send()}
+        />
+      ) : null}
+    >
+      {title}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
         <ApplicantAvatar photoUrl={worker.photo_url} name={name} />
         <View style={{ flexShrink: 1 }}>
@@ -92,12 +106,15 @@ function ConfirmHire({
           style={{
             flexDirection: 'row',
             flexWrap: 'wrap',
+            alignItems: 'baseline',
             justifyContent: 'space-between',
             gap: space[2],
           }}
         >
           <Body>{label}</Body>
-          <Body>{formatMoney(amount, currency)}</Body>
+          {label === t.total
+            ? <Text style={{ ...type.display, fontVariant: ['tabular-nums'], color: colours.text, marginStart: 'auto' }}>{amount}</Text>
+            : <Body>{amount}</Body>}
         </View>
       ))}
       <Body>{cancellationSummary(t.cancellation)}</Body>
@@ -106,14 +123,8 @@ function ConfirmHire({
         ? <RequestState error={{ code: error, details: { party: workerEmail ? 'worker' : undefined } }} />
         : error === 'phone_required' && workerEmail ? <ErrorText>{en.signIn.workerPhoneRequired}</ErrorText>
         : error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
-      {(!error || retry) && (
-        <Button action="write"
-          label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay}
-          disabled={sending}
-          onPress={() => void send()}
-        />
-      )}
-    </>
+      <Back />
+    </Screen>
   );
 }
 
@@ -160,38 +171,38 @@ function HirePage({
     };
   }, [id, applicationId, token, attempt]);
 
+  const title = <Title>{t.title}</Title>;
+
+  if (!error && token && typeof result === 'object') {
+    return (
+      <ConfirmHire
+        title={title}
+        preview={result}
+        onHire={(key) =>
+          hireApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, key, 'app')
+        }
+      />
+    );
+  }
+
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={{ gap: space[4] }}>
-        <Title>{t.title}</Title>
-        {error ? (
-          <>
-            {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>}
-            {token && !blocked.includes(error) && (
-              <Button
-                label={en.applicants.retry}
-                onPress={() => {
-                  setResult(undefined);
-                  setAttempt((previous) => previous + 1);
-                }}
-              />
-            )}
-          </>
-        ) : result === undefined ? (
-          <LoadingState label={t.loading} />
-        ) : (
-          token &&
-          typeof result !== 'string' && (
-            <ConfirmHire
-              preview={result}
-              onHire={(key) =>
-                hireApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, key, 'app')
-              }
+    <Screen scroll>
+      {title}
+      {error ? (
+        <>
+          {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>}
+          {token && !blocked.includes(error) && (
+            <Button
+              label={en.applicants.retry}
+              onPress={() => {
+                setResult(undefined);
+                setAttempt((previous) => previous + 1);
+              }}
             />
-          )
-        )}
-        <Back />
-      </ScrollView>
+          )}
+        </>
+      ) : result === undefined && <LoadingState label={t.loading} />}
+      <Back />
     </Screen>
   );
 }

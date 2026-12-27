@@ -56,7 +56,7 @@ const views: Record<string, ReactElement> = {
   price: <PriceStep price="250" workers="2" onPrice={noop} onWorkers={noop} />,
   review: <ApplicantsView id={job.id} result={[applicant]} onShortlist={noop} />,
   shortlist: <ApplicantsView id={job.id} result={[{ ...applicant, shortlisted: true }]} shortlist onShortlist={noop} />,
-  hire: <ConfirmHire preview={{ ...job, worker: applicant.worker }}
+  hire: <ConfirmHire title={null} back={null} preview={{ ...job, worker: applicant.worker }}
     onHire={async () => ({ checkout_url: '/checkout' })} onCheckout={noop} />,
 };
 

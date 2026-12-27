@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiError, getHirePreview, hireApplication, newIdempotencyKey } from '@jeeker/api-client';
-import { size, space, type } from '@jeeker/design-tokens';
+import { fontFamily, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import {
   feeCents,
@@ -12,7 +12,7 @@ import {
 } from '@jeeker/shared';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { LoadingState, RequestState } from './components/ScreenState';
 import { ApplicantAvatar } from './Applicants';
@@ -32,11 +32,15 @@ function hireError(code: string) {
 }
 
 export function ConfirmHire({
+  title,
+  back,
   preview,
   onHire,
   onCheckout,
   onPhoneRequired,
 }: {
+  title: ReactNode;
+  back: ReactNode;
   preview: HirePreview;
   onPhoneRequired?: () => void;
   onHire: (key: string) => Promise<{ checkout_url: string }>;
@@ -47,6 +51,10 @@ export function ConfirmHire({
   const [error, setError] = useState<string>();
   const [workerEmail, setWorkerEmail] = useState(false);
   const inFlight = useRef(false);
+  const errorBlock = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorBlock.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
   const { worker, price_cents, currency } = preview;
   const name = worker.first_name ?? en.applicants.fallbackName;
   const fee = feeCents(price_cents);
@@ -74,42 +82,50 @@ export function ConfirmHire({
   }
 
   const retry = error && !workerEmail && !blocked.includes(error) && error !== 'payment_provider_unavailable';
+  const total = formatMoney(price_cents + fee, currency);
+  const amounts = (
+    <dl style={{ ...text(type.bodyLg), margin: 0, display: 'grid', gap: space[2], fontVariantNumeric: 'tabular-nums' }}>
+      {[
+        [t.price, formatMoney(price_cents, currency)],
+        [t.fee.replace('{rate}', String(FEE_RATE_BPS / 100)), formatMoney(fee, currency)],
+        [t.total, total],
+      ].map(([label, amount]) => (
+        <div key={label} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: space[2] }}>
+          <dt>{label}</dt>
+          <dd style={{ ...(label === t.total && { ...text(type.display), fontFamily: fontFamily.displayWeb }), margin: 0, marginInlineStart: 'auto' }}>{amount}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: space[2] }}>
-        <ApplicantAvatar photoUrl={worker.photo_url} name={name} />
-        <Body>{name}</Body>
-      </div>
-      <dl
-        style={{
-          ...text(type.bodyLg),
-          margin: 0,
-          display: 'grid',
-          gridTemplateColumns: '1fr auto',
-          gap: space[2],
-        }}
-      >
-        <dt>{t.price}</dt>
-        <dd style={{ margin: 0 }}>{formatMoney(price_cents, currency)}</dd>
-        <dt>{t.fee.replace('{rate}', String(FEE_RATE_BPS / 100))}</dt>
-        <dd style={{ margin: 0 }}>{formatMoney(fee, currency)}</dd>
-        <dt>{t.total}</dt>
-        <dd style={{ margin: 0 }}>{formatMoney(price_cents + fee, currency)}</dd>
-      </dl>
-      <Body>{cancellationSummary(t.cancellation)}</Body>
-      {sending && <LoadingState label={t.openingCheckout} rows={1} />}
-      {error === 'email_unverified'
-        ? <RequestState error={{ code: error, details: { party: workerEmail ? 'worker' : undefined } }} />
-        : error === 'phone_required' && workerEmail ? <ErrorText>{en.signIn.workerPhoneRequired}</ErrorText>
-        : error && (error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>)}
-      {(!error || retry) && (
+    <Screen
+      summary={amounts}
+      action={(!error || retry) && (
         <Button action="write"
-          label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay}
+          label={sending ? t.openingCheckout : retry ? en.applicants.retry : t.pay.replace('{amount}', total)}
           disabled={sending}
           onClick={() => void send()}
         />
       )}
-    </>
+    >
+      {title}
+      <div style={{ display: 'flex', alignItems: 'center', gap: space[2] }}>
+        <ApplicantAvatar photoUrl={worker.photo_url} name={name} />
+        <Body>{name}</Body>
+      </div>
+      <div className="jk-no-column">{amounts}</div>
+      <Body>{cancellationSummary(t.cancellation)}</Body>
+      {sending && <LoadingState label={t.openingCheckout} rows={1} />}
+      {error && (
+        <div ref={errorBlock}>
+          {error === 'email_unverified'
+            ? <RequestState error={{ code: error, details: { party: workerEmail ? 'worker' : undefined } }} />
+            : error === 'phone_required' && workerEmail ? <ErrorText>{en.signIn.workerPhoneRequired}</ErrorText>
+            : error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>}
+        </div>
+      )}
+      {back}
+    </Screen>
   );
 }
 
@@ -157,9 +173,41 @@ function HirePage({
     };
   }, [id, applicationId, token, attempt]);
 
+  const title = <Title>{t.title}</Title>;
+  const back = (
+    <Link
+      href={`/jobs/${id}/applicants`}
+      className="jk-btn"
+      style={{
+        ...text(type.button),
+        display: 'grid',
+        placeItems: 'center',
+        minHeight: size.touchMin,
+        color: c('link'),
+      }}
+    >
+      {t.back}
+    </Link>
+  );
+
+  if (!error && token && typeof result === 'object') {
+    return (
+      <ConfirmHire
+        title={title}
+        back={back}
+        preview={result}
+        onPhoneRequired={() => router.push('/add-phone')}
+        onHire={(key) =>
+          hireApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, key)
+        }
+        onCheckout={(url) => window.location.assign(url)}
+      />
+    );
+  }
+
   return (
     <Screen>
-      <Title>{t.title}</Title>
+      {title}
       {error ? (
         <>
           {error === 'id_not_verified' ? <NotVerified /> : <ErrorText>{hireError(error)}</ErrorText>}
@@ -173,34 +221,8 @@ function HirePage({
             />
           )}
         </>
-      ) : result === undefined ? (
-        <LoadingState label={t.loading} />
-      ) : (
-        token &&
-        typeof result !== 'string' && (
-          <ConfirmHire
-            preview={result}
-            onPhoneRequired={() => router.push('/add-phone')}
-            onHire={(key) =>
-              hireApplication({ baseUrl: apiBaseUrl, getToken: () => token }, applicationId, key)
-            }
-            onCheckout={(url) => window.location.assign(url)}
-          />
-        )
-      )}
-      <Link
-        href={`/jobs/${id}/applicants`}
-        className="jk-btn"
-        style={{
-          ...text(type.button),
-          display: 'grid',
-          placeItems: 'center',
-          minHeight: size.touchMin,
-          color: c('link'),
-        }}
-      >
-        {t.back}
-      </Link>
+      ) : result === undefined && <LoadingState label={t.loading} />}
+      {back}
     </Screen>
   );
 }
