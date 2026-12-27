@@ -67,7 +67,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 
 - People sign in with a six-digit code, sent to a phone number by SMS or WhatsApp, or to a verified email address. They pick the channel, and SMS is the default. (#306, #307, #317)
 - Jeeker makes and checks every code itself, because neither TextBee nor WAHA does. So one rule holds for every channel: a code lasts 10 minutes, and a new code replaces it. (Owner, #307, #317)
-- After 5 wrong codes, the person needs a new code from the next 10-minute window. Asking earlier or through another channel does not reset the count, because guessing would then have no limit. (#309, #317)
+- After 5 wrong codes, the person needs a new code from the next 10-minute window. Asking earlier or through another channel does not reset the count, because guessing would then have no limit. The message names the time from which a new code can be asked for, on both screens. (#309, #317, #353)
 - SMS goes through TextBee, with Twilio as the fallback. If TextBee refuses a message or has not reported it sent after 6 seconds, Twilio sends the same code: that TextBee accepts a message does not prove that its phone sent it. 6 seconds keeps the worst case under the API's 30-second limit. (Owner, #322)
 - WhatsApp goes through WAHA. A channel that is not set up answers `503 sign_in_unavailable` and does not start the resend wait, so the other channel still works. (Owner, #317)
 - One internet connection can ask for 10 codes an hour over all channels, and everyone together for 200 SMS codes. WhatsApp and email go on when SMS is full. SMS stays open to every country, because the aim is to limit the SMS bill without shutting out foreign numbers. (Owner, #323)

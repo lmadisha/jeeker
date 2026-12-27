@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
-import { ApiError, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
+import { ApiError, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -261,4 +261,21 @@ test('keyPerRequest keeps one key while the request is unchanged', () => {
   const other = keyFor({ email: 'a@example.net' }, '654321');
   expect(other).not.toBe(first);
   expect(keyFor({ email: 'a@example.net' }, '123456')).not.toBe(first);
+});
+
+test('the email editor delays resend after a locked check', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  try {
+    const { fetch } = recorder(429, {
+      error: { code: 'rate_limited', details: { reason: 'new_pin_required', retry_after_seconds: 480 } },
+    });
+    const editor = createEmailEditor({ baseUrl: 'http://api', getToken: () => 't', fetch }, 'change', {
+      email: null, email_verified: false, suspended: false, pendingEmail: 'next@example.net',
+    });
+    editor.setPin('123456');
+    expect(await editor.verify()).toBe(false);
+    expect(editor.snapshot()).toMatchObject({ error: 'new_pin_required', resendAt: 1_480_000 });
+  } finally {
+    now.mockRestore();
+  }
 });

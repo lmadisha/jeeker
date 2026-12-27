@@ -230,13 +230,14 @@ test('enforces the resend wait and limits attempts until a new code is sent', as
   expect(locked.body.error.code).toBe('rate_limited');
   expect(verify).toHaveBeenCalledTimes(MAX_PIN_ATTEMPTS);
 
-  // A resend in the same window keeps the wrong-attempt count.
   resendReady();
   const retried = await save(address, 'early');
-  expect(retried.status).toBe(200);
-  expect(retried.headers.get('idempotency-replayed')).toBeNull();
-  expect(send).toHaveBeenCalledTimes(2);
-  expect((await confirm(validPin, 'same-window')).status).toBe(429);
+  expect(retried.status).toBe(429);
+  expect(retried.body.error).toMatchObject({
+    code: 'rate_limited',
+    details: { reason: 'new_pin_required', retry_after_seconds: 600 - PIN_RESEND_WAIT_SECONDS },
+  });
+  expect(send).toHaveBeenCalledTimes(1);
 
   nextWindow();
   expect((await save(address, 'next-window')).status).toBe(200);

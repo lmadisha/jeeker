@@ -113,8 +113,9 @@ const signInUnavailable = (response: ServerResponse) =>
 
 const pinWait = (response: ServerResponse, { retryAfterSeconds, reason }: CodeWait, verify: boolean) =>
   sendRateLimited(response, retryAfterSeconds,
-    reason === 'sms_paused' ? 'SMS codes are paused.' : reason ? 'Too many codes were requested.'
-      : verify ? 'Too many wrong PINs. Ask for a new PIN.' : 'Wait before asking for another PIN.',
+    reason === 'sms_paused' ? 'SMS codes are paused.' : reason === 'too_many_codes' ? 'Too many codes were requested.'
+      : reason === 'new_pin_required' || verify ? 'Too many wrong PINs. Ask for a new PIN after the wait.'
+        : 'Wait before asking for another PIN.',
     reason ?? (verify ? 'new_pin_required' : undefined));
 
 export interface MeDeps {
