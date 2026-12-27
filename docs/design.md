@@ -184,11 +184,33 @@ Two limits to respect:
 | Text | The system font: Roboto on Android, San Francisco on iOS | Nothing to download, renders well at small sizes, and feels native |
 
 Only two weights of one custom family ship with the app, which keeps the
-download small.
+download small. The files and their license are in
+`packages/design-tokens/fonts`. The phone app holds one TTF for each weight.
+Web and console load WOFF2 files from our own address, never from a font
+service: about 26 kB for each weight, and 10 kB more only for a letter of Latin
+Extended. Until they arrive, text shows in Arial or Roboto, scaled to the same
+width, so the page does not jump. If they never arrive, it stays that way.
 
-Bricolage Grotesque covers Latin and Latin Extended. If a character is
-missing for one of South Africa's languages, the app falls back to the system
-font. Test this before adding a new language.
+The WOFF2 files are cut from the TTF files, so web and phone draw the same
+letters. The ready web files on npm are a narrower cut and do not match the
+boards. After a change of a TTF file, make them again with
+[fontTools](https://github.com/fonttools/fonttools) (needs its `brotli` module),
+once for each weight. This is the Latin file:
+
+```
+pyftsubset BricolageGrotesque-600.ttf --output-file=bricolage-grotesque-latin-600.woff2 \
+  --flavor=woff2 --layout-features='*' --name-IDs='*' --name-languages='*' --notdef-outline \
+  --unicodes=U+0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+304,U+308,U+329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD
+```
+
+The Latin Extended file takes `--unicodes=U+100-2BA,U+2BD-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-2FF,U+304,U+308,U+329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF`.
+The options keep the figures of equal width and the license notice inside each
+file.
+
+Bricolage Grotesque covers Latin and most of Latin Extended. A missing letter
+shows in the system font. As of 2026-12-27 it has every letter of English,
+Afrikaans (except the old ŉ), Sepedi and Setswana. For Tshivenda, ḓ, ḽ, ṅ, ṋ and
+ṱ are missing. Test this before adding a new language.
 
 ### 3.2 Type scale
 
@@ -212,7 +234,7 @@ Sizes are in scalable points, so they follow the phone's text-size setting.
 - Sentence case everywhere. No text in all capitals.
 - Left aligned. Centre only the two blue moments and empty states.
 - A price is always in the display face: `R1,150`.
-- Columns of amounts (receipts, earnings) use the text face with tabular figures so digits line up.
+- Columns of amounts (receipts, earnings) use the text face with tabular figures so digits line up. Prices in lists have tabular figures too.
 - Text scales with the phone's setting up to 1.5 times for text and 1.2 times for display sizes.
 - Never set text below 12.
 
@@ -509,7 +531,7 @@ on top. The live versions are on the design system canvas.
 - No blur, backdrop filters or gradients.
 - At most one shadow on screen, and none in dark mode.
 - Thumbnails first. Lists never load full-size images.
-- Two custom font files in total.
+- Two custom font files in total on a phone, one for each weight.
 - Animations change only position, scale and opacity.
 - No animated illustrations or large vector files.
 

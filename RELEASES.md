@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- Headings and prices now use the typeface of the Jeeker design on the web, on phones and in the staff console. On a slow connection the web shows them at once in a plain font (#366).
+
 - Job lists fit more on the screen: the pay beside the title, then the day, time, distance and suburb on one line. The buttons to open the application form and to send it stay in view while you scroll. Amounts without cents no longer end in ".00" (#362).
 
 - On the web, lists and dates now look and work the same in every browser, and you pick your date of birth by year, month and day. A wrong address or a page that fails now shows a Jeeker page with a way back (#357).

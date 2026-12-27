@@ -79,3 +79,13 @@ test('a poll replaces older pages and Load more uses the refreshed cursor', asyn
     vi.useRealTimers();
   }
 });
+
+test('titles are in the text face: label when unread, body when read', () => {
+  const view = document.createElement('div');
+  view.innerHTML = renderToStaticMarkup(<NotificationsView items={[
+    { ...base, id: '1', kind: 'hire', path: '/bookings/b1', params: { job_title: 'Mow lawn' } },
+    { ...base, id: '2', kind: 'payment', path: '/bookings/b2', params: {}, read_at: '2026-12-11T12:00:00Z' },
+  ]} />);
+  const titles = [...view.querySelectorAll('strong')].map(({ style }) => [style.fontSize, style.fontWeight, style.fontFamily]);
+  expect(titles).toEqual([['0.875rem', '600', ''], ['0.875rem', '400', '']]);
+});

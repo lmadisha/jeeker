@@ -55,7 +55,7 @@ export function NotificationsView({ items, unread = 0, error, hasMore, loadingMo
                   background: isUnread ? c('link') : c('clear'),
                 }} />
                 <div style={{ minWidth: 0, flex: 1, display: 'grid', gap: space[1] }}>
-                  <strong style={{ ...text(type.title3), fontWeight: isUnread ? 700 : 400 }}>
+                  <strong style={text(isUnread ? type.label : type.body)}>
                     {isUnread && <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{t.unread}: </span>}
                     {title}
                   </strong>

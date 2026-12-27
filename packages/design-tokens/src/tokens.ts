@@ -113,19 +113,23 @@ export const radius = {
 } as const;
 
 export const fontFamily = {
-  display: 'BricolageGrotesque', // ship weights 600 and 700 only
+  // Weights 600 and 700 only. A phone finds a weight by its family name: Android 8 and 9 hold one file per name.
+  display: 'BricolageGrotesque', // weight 600
+  displayBold: 'BricolageGrotesqueBold', // weight 700
   text: undefined, // undefined = the system font on native
-  displayWeb: '"Bricolage Grotesque", system-ui, sans-serif',
+  // The two middle families are device fonts, sized to match until the typeface arrives (fonts/fonts.css).
+  displayWeb: '"Bricolage Grotesque", "Bricolage Arial", "Bricolage Roboto", system-ui, sans-serif',
   textWeb: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
 } as const;
 
 const d = fontFamily.display;
+const b = fontFamily.displayBold;
 const t = fontFamily.text;
 
 export const type = {
-  hero: { fontFamily: d, fontSize: 48, lineHeight: 52, fontWeight: '700', letterSpacing: -1 }, // web welcome at 1024 and wider
-  display: { fontFamily: d, fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5 },
-  title1: { fontFamily: d, fontSize: 28, lineHeight: 32, fontWeight: '700', letterSpacing: -0.4 },
+  hero: { fontFamily: b, fontSize: 48, lineHeight: 52, fontWeight: '700', letterSpacing: -1 }, // web welcome at 1024 and wider
+  display: { fontFamily: b, fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5 },
+  title1: { fontFamily: b, fontSize: 28, lineHeight: 32, fontWeight: '700', letterSpacing: -0.4 },
   title2: { fontFamily: d, fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.2 },
   title3: { fontFamily: d, fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: 0 },
   bodyLg: { fontFamily: t, fontSize: 16, lineHeight: 24, fontWeight: '400', letterSpacing: 0 },

@@ -1,5 +1,5 @@
 import { ApiError, newIdempotencyKey, setRoles, type ClientOptions } from '@jeeker/api-client';
-import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
+import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
@@ -47,7 +47,7 @@ export default function RoleChoice({ client, onDone, initialTypes = [], onBack, 
 
   return (
     <Screen scroll>
-      <Text accessibilityRole="header" style={{ ...type.title1, fontFamily: fontFamily.text, color: c.text }}>
+      <Text accessibilityRole="header" style={{ ...type.title1, color: c.text }}>
         {en.roleChoiceTitle}
       </Text>
       <Text style={{ ...type.bodyLg, color: c.textSecondary, marginVertical: space[3] }}>{en.roleChoiceHint}</Text>
@@ -70,7 +70,7 @@ export default function RoleChoice({ client, onDone, initialTypes = [], onBack, 
                 backgroundColor: on ? c.selected : c.canvas,
               }}
             >
-              <Text style={{ ...type.title3, fontFamily: fontFamily.text, color: on ? c.onSelected : c.text }}>
+              <Text style={{ ...type.title3, color: on ? c.onSelected : c.text }}>
                 {label}
               </Text>
               <Text style={{ ...type.body, color: on ? c.onSelected : c.textSecondary }}>{hint}</Text>

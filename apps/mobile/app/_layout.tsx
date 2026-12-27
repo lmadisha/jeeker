@@ -1,5 +1,9 @@
 import { getMe } from '@jeeker/api-client';
+import { fontFamily } from '@jeeker/design-tokens';
+import display600 from '@jeeker/design-tokens/fonts/BricolageGrotesque-600.ttf';
+import display700 from '@jeeker/design-tokens/fonts/BricolageGrotesque-700.ttf';
 import { en } from '@jeeker/i18n';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Fragment, useState, type ReactNode } from 'react';
@@ -47,6 +51,12 @@ export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const { scheme, colours } = useTheme();
   const background = { backgroundColor: colours.canvas };
+  const [fontsLoaded, fontError] = useFonts({
+    [fontFamily.display]: display600,
+    [fontFamily.displayBold]: display700,
+  });
+  // The native splash stays until then. After a failure the headlines show in the system font.
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <SessionProvider>
@@ -57,7 +67,7 @@ export default function RootLayout() {
           <Stack
             screenOptions={{ headerShown: false, contentStyle: background }}
             screenLayout={({ children }) => (
-              // The starter uses system fonts, so the first screen layout is the readiness signal.
+              // The fonts have loaded or failed before anything is drawn, so the first screen layout is the readiness signal.
               <View
                 style={fill}
                 onLayout={ready ? undefined : () => setReady(true)}

@@ -46,7 +46,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 | How long do we keep payment records, audit entries, disputes, support requests, private uploads, and the copies that providers hold? | Account deletion removes [what it can](database.md#account-erasure). Nothing else has a time limit | #135 |
 | Which AI provider do we use, and which personal data may it see? | None. Rules write every reason. The AI interface has no field for personal data, but it passes job titles as the client typed them | #57, #304 |
 | What does the logo look like in small sizes, below about 24 to 32 px? | The normal logo | |
-| Does Bricolage Grotesque have every character for the languages that follow English? | English only | |
+| Bricolage Grotesque has every letter of Afrikaans, Sepedi and Setswana, but not ḓ, ḽ, ṅ, ṋ and ṱ of Tshivenda. What do we do when Tshivenda comes? | English only. A missing letter shows in the system font | #366 |
 | Where the app differs from its boards without a written reason, or `screens.md` and `design.md` disagree, which one holds? Which things do we build that only the boards show? | The app stays as it is. The lists and a proposal are in [the comparison](design/coverage.md#comparison-with-the-app-27-december-2026) | #363 |
 | How does the staff console look? | Built: the same tokens, headings in Bricolage Grotesque, buttons and fields at least 48 px high. The design boards show the system font throughout, 40 px buttons and 44 px fields | |
 | When do repeated requests get a shared store? They need one before the API runs on more than one instance | Each API process remembers its own, except for sign-in codes. A retry that reaches another process, or comes after a restart, can post a second job | #73 |
@@ -303,6 +303,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 ## Design and app behaviour
 
 - There is one set of tokens, in `packages/design-tokens`. Colour, type and shape follow [the design guide](design.md): ultramarine, Bricolage Grotesque with the system font, pill buttons and true black. (Owner, 2026-11-15)
+- Web, phone and the staff console carry the files of Bricolage Grotesque themselves, so no request goes to an outside font service. On the web, text shows at once in a system font and stays readable if the files never arrive. (#366)
 - There are no badges, gradients or template looks. A status is a line of text, with colour and an icon only when it needs attention. (Owner, 2026-11-15)
 - Jeeker draws every form control itself, on top of a real input, so that it looks the same on every phone and browser. No browser or system pickers. Only choosing a file or a photo opens the window of the device. (Owner, 2026-11-15, #357)
 - The web has three columns from 1024 px, an icon rail from 640 px and bottom tabs below that. The right-hand column holds the pay and the main button of Job detail and Apply. On other screens it is still empty. (Owner, 2026-11-15, #361, #362)

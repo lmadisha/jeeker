@@ -16,13 +16,12 @@ export function JobHeading({ job }: { job: Pick<OpenJobCard, 'title' | 'price_ce
   const { fontScale } = useWindowDimensions();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space[4] }}>
-      {/* The basis is six times the font size: with less room than that, the price goes to the next line.
-          The system font until the headline font ships (#366): Android draws weight 600 of a missing font as regular. */}
+      {/* The basis is six times the font size: with less room than that, the price goes to the next line. */}
       <Text accessibilityRole="header" style={{
-        ...type.title3, fontFamily: fontFamily.text, color: colours.text,
+        ...type.title3, color: colours.text,
         flexGrow: 1, flexShrink: 1, flexBasis: type.title3.fontSize * 6 * fontScale,
       }}>{job.title}</Text>
-      <Text style={{ ...type.title3, fontWeight: '700', fontVariant: ['tabular-nums'], color: colours.text }}>
+      <Text style={{ ...type.title3, fontFamily: fontFamily.displayBold, fontWeight: '700', fontVariant: ['tabular-nums'], color: colours.text }}>
         {formatMoney(job.price_cents, job.currency)}
       </Text>
     </View>

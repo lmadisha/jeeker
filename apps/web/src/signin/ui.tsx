@@ -9,6 +9,7 @@ import { useOffline } from '../connectivity';
 
 export { c };
 export const text = (t: (typeof type)[keyof typeof type]): CSSProperties => ({
+  ...(t.fontFamily && { fontFamily: fontFamily.displayWeb }),
   fontSize: `${t.fontSize / 16}rem`,
   lineHeight: t.lineHeight / t.fontSize,
   fontWeight: Number(t.fontWeight),

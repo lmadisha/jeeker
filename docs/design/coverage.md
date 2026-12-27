@@ -174,7 +174,7 @@ Every built screen was put beside its board, in light and dark: the web app in C
 | [C-09](../evidence/363/c-09.jpg) Confirm job done | 8 | 8 | The title does not ask the question, and the time limit is one grey line | #393, #387, #389, #388, #386 |
 | [C-10](../evidence/363/c-10.jpg) Payments and receipts | 5 | 4 | The fee is not split. Web: the receipt is not beside the list | #393, #389, #386 |
 
-W-15 Job alerts and C-11 Rehire are a later release and not built. Built without a board: the email step of sign-up (S-05a), sign-in by email, Add a phone number, Account on mobile, My categories, and one receipt. The headline typeface is #366 and not counted. The staff console was not compared.
+W-15 Job alerts and C-11 Rehire are a later release and not built. Built without a board: the email step of sign-up (S-05a), sign-in by email, Add a phone number, Account on mobile, My categories, and one receipt. The headline typeface came later (#366) and is not counted. The staff console was not compared.
 
 **The app differs on purpose.** The board is older than the rule. Merging the pull request of #363 confirms this list.
 
