@@ -53,13 +53,13 @@ test('requests high accuracy without the dialog after a decline', async () => {
   expect(lastKnown).not.toHaveBeenCalled();
 });
 
-test('uses the last known location if the request without the dialog also fails', async () => {
+test('uses the last known location, at most 10 minutes old, if the request without the dialog also fails', async () => {
   lastKnown.mockResolvedValueOnce(position);
   const { getDeviceLocation } = await import('./src/location');
 
   await expect(getDeviceLocation()).resolves.toEqual(point);
   expect(current.mock.calls).toEqual([[{}], [withoutDialog]]);
-  expect(lastKnown).toHaveBeenCalledOnce();
+  expect(lastKnown.mock.calls).toEqual([[{ maxAge: 600_000 }]]);
 });
 
 test('returns unavailable when there is no current or last known location', async () => {
