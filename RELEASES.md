@@ -17,6 +17,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - While a client's account is suspended, workers can no longer see that client's open jobs or apply to them. If the account is restored, jobs that have not started yet come back (#351).
 
+- When you add a category, Jeeker now shows which certificates it needs before you save it, both in the list and on the form. Before, you found out only afterwards (#355).
+
 - Moderators can open a job from a report about it and take it down while it is still open, unless someone is hired or the client is paying. The client gets a notice (#351).
 
 - Clients can edit or cancel a job again after a payment ran out of time or a worker cancelled, and can also change its price and start time. Before, the job stayed online and could not be changed. A booking that was not paid in time now says that you can hire again while the job is open (#352).

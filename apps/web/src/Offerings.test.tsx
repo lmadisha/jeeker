@@ -25,6 +25,9 @@ const offering: OfferingWithMedia = {
   media: [],
 };
 const client = { baseUrl: '', getToken: () => 'fixture' };
+const requirements = ['First aid', 'Safety $& certificate'];
+const certificates = 'Certificates needed: First aid, Safety $& certificate';
+const certificateHint = 'After you save, add them under Certificates. You can apply for these jobs once they are approved.';
 
 test('W-11 shows a saved rate in rands, pressed days and an enabled Save', () => {
   const html = renderToStaticMarkup(
@@ -56,6 +59,20 @@ test('W-11 for a new category cannot be saved until a place and a day are chosen
   );
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Save<\/button>/);
   expect(html).not.toContain('Photos and clips');
+});
+
+test.each([
+  { categoryRequirements: requirements, existing: undefined, shown: true },
+  { categoryRequirements: [], existing: undefined, shown: false },
+  { categoryRequirements: requirements, existing: offering, shown: false },
+])('W-11 shows certificate guidance only when adding a category that requires it ($shown)', ({ categoryRequirements, existing, shown }) => {
+  const html = renderToStaticMarkup(
+    <OfferingForm client={client} categoryId="mow" categoryName="Mowing"
+      categoryRequirements={categoryRequirements} existing={existing} onSaved={noop} onBack={noop} />,
+  );
+  const text = new DOMParser().parseFromString(html, 'text/html').body.textContent;
+  expect(text.includes(certificates)).toBe(shown);
+  expect(text.includes(certificateHint)).toBe(shown);
 });
 
 test('the rate typed in rands is sent as integer cents and days toggle in week order', () => {
@@ -98,13 +115,19 @@ test('the list shows each category with its rate and paused state, and an empty 
 test('W-10 lists the categories offered and shows an empty state', () => {
   const html = renderToStaticMarkup(
     <AddCategoryView
-      categories={[{ id: 'p', name: 'Painting', needs_review: true }]}
+      categories={[
+        { id: 'p', name: 'Painting', needs_review: true, requirements },
+        { id: 'mow', name: 'Mowing', needs_review: false, requirements: [] },
+      ]}
       onPick={noop}
       onBack={noop}
     />,
   );
   expect(html).toContain('Painting');
   expect(html).toContain(en.offerings.needsReview);
+  const buttons = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('button')];
+  expect(buttons[0]?.textContent).toContain(certificates);
+  expect(buttons[1]?.textContent).toBe('Mowing');
   expect(
     renderToStaticMarkup(<AddCategoryView categories={[]} onPick={noop} onBack={noop} />),
   ).toContain(en.offerings.addEmpty);

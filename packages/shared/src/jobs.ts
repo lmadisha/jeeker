@@ -21,6 +21,7 @@ export interface Category {
   id: string;
   name: string;
   needs_review: boolean;
+  requirements: string[];
 }
 
 /** The body of POST /v1/jobs. `starts_at` is ISO 8601. */

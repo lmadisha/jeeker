@@ -82,7 +82,10 @@ function toOffering({ rate_cents, currency, jobs_completed, rating_avg }: Offeri
 
 const activeOffering = `from public.offerings where worker_id = $1 and category_id = $2 and is_active`;
 
-const categoryColumns = 'id, name, needs_review';
+const categoryColumns = `id, name, needs_review,
+  array(select r.name from public.category_requirements r
+        where r.category_id = categories.id and r.is_active
+        order by r.name, r.id) as requirements`;
 
 /** Names of the category's active requirements without an approved certificate for the worker. */
 async function missingRequirements(tx: Tx, workerId: string, categoryId: string) {

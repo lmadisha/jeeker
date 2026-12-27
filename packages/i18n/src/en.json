@@ -1743,6 +1743,8 @@
     "addTitle": "Add a category",
     "addHint": "Pick a kind of job you want to be hired for.",
     "addEmpty": "You already have every category that is available.",
+    "requires": "Certificates needed: {names}",
+    "requiresHint": "After you save, add them under Certificates. You can apply for these jobs once they are approved.",
     "needsReview": "Checked by our team first",
     "editTitle": "Edit offering",
     "rate": "Your rate, in rand",
