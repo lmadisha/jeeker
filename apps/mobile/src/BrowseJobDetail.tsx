@@ -17,7 +17,7 @@ import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
 const t = en.browseJobs;
 
 type State =
-  | { kind: 'locating' | 'loading' | 'locationError' | 'notFound' }
+  | { kind: 'locating' | 'loading' | 'denied' | 'unavailable' | 'notFound' }
   | { kind: 'error'; code: string; failure?: ApiError }
   | { kind: 'ready'; job: OpenJobDetail };
 
@@ -60,9 +60,10 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
           <LoadingState label={state.kind === 'locating' ? t.locating : t.loadingDetail} />
         )}
         {state.kind === 'notFound' && <View accessibilityLiveRegion="polite"><Body>{t.notOpen}</Body></View>}
-        {state.kind === 'locationError' && <ErrorText>{t.locationError}</ErrorText>}
+        {state.kind === 'denied' && <ErrorText>{t.locationError}</ErrorText>}
+        {state.kind === 'unavailable' && <ErrorText>{en.screenState.locationUnavailable}</ErrorText>}
         {state.kind === 'error' && <RequestState error={state.failure ?? state.code} />}
-        {onRetry && (state.kind === 'locationError' || state.kind === 'error') && (
+        {onRetry && (state.kind === 'denied' || state.kind === 'unavailable' || state.kind === 'error') && (
           <Button label={en.postJob.retry} onPress={onRetry} />
         )}
         <Link href="/browse" dismissTo asChild>
@@ -91,8 +92,8 @@ function JobDetails({ id, token }: { id: string; token: string | null | undefine
     void getDeviceLocation().then((point) => {
       if (!active) return;
       setState({ kind: 'loading' });
-      getOpenJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, point).then(
-        (job) => { if (active) setState(job ? { kind: 'ready', job } : { kind: 'locationError' }); },
+      getOpenJob({ baseUrl: apiBaseUrl, getToken: () => token }, id, typeof point === 'string' ? null : point).then(
+        (job) => { if (active) setState(job ? { kind: 'ready', job } : { kind: point === 'denied' ? 'denied' : 'unavailable' }); },
         (error: unknown) => {
           if (!active) return;
           const code = error instanceof ApiError ? error.code : 'unknown';
