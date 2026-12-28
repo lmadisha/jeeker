@@ -1,5 +1,5 @@
 import {
-  getLevel, maskPhone, USER_SEARCH_LIMIT, type AdminLevel, type AdminUserDetail, type AdminUserSummary,
+  getLevel, maskPhone, type AdminLevel, type AdminUserDetail, type AdminUserSummary,
 } from '@jeeker/shared';
 
 import type { Db } from '../db';
@@ -18,9 +18,6 @@ interface Row {
   created_at: Date;
 }
 
-const columns = `id, first_name, surname, phone, is_client, is_worker, id_verified, admin_level,
-  suspended_at, created_at`;
-
 // Errors raised by public.set_user_suspended, by SQLSTATE (the API sanitises messages away).
 const outcomes: Record<string, SuspendOutcome> = {
   '42501': 'forbidden',
@@ -29,8 +26,6 @@ const outcomes: Record<string, SuspendOutcome> = {
   JK003: 'staff_target',
   '22023': 'invalid',
 };
-
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, '\\$&');
 
 function summary(row: Row): AdminUserSummary {
   return {
@@ -50,14 +45,10 @@ export class PostgresAdminUserRepository implements AdminUserRepository {
   search(actorId: string, query: UserSearch) {
     return this.db.asUser(actorId, async (tx) => {
       const byPhone = 'phone' in query;
-      const pattern = byPhone ? null : `${escapeLike(query.prefix.toLowerCase())}%`;
       const { rows } = await tx.query<Row>(
-        `select ${columns} from public.users
-          where ($1::text is not null and phone = $1)
-             or ($2::text is not null and (lower(first_name) like $2 escape '\\' or lower(surname) like $2 escape '\\'))
-          order by first_name nulls last, id
-          limit $3`,
-        [byPhone ? query.phone : null, pattern, USER_SEARCH_LIMIT],
+        'select * from public.admin_find_users(null, $1, $2)',
+        // Small letters as JavaScript writes them: PostgreSQL gives ΝΙΚΟΣ another last letter than Νικος has.
+        [byPhone ? query.phone : null, byPhone ? null : query.prefix.toLowerCase()],
       );
       return rows.map(summary);
     });
@@ -65,7 +56,7 @@ export class PostgresAdminUserRepository implements AdminUserRepository {
 
   get(actorId: string, id: string) {
     return this.db.asUser(actorId, async (tx): Promise<AdminUserDetail | null> => {
-      const { rows: [row] } = await tx.query<Row>(`select ${columns} from public.users where id = $1`, [id]);
+      const { rows: [row] } = await tx.query<Row>('select * from public.admin_find_users($1, null, null)', [id]);
       if (!row) return null;
       const { rows: [h] } = await tx.query<Record<string, string | boolean>>(
         'select * from public.admin_user_history($1)', [id],

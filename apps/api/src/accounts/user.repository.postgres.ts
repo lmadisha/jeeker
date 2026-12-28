@@ -28,12 +28,12 @@ const erasureTask = (row: ErasureRow): ErasureTask => ({
   id: row.account_id, paths: row.object_paths, bookings: row.booking_scopes,
 });
 
-// date_of_birth and payout_recipient have no column grant: current_user_private_fields() answers for the
-// signed-in user, and only booleans leave this query.
-const columns = `u.id, u.phone, u.first_name, u.surname, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
+// date_of_birth, payout_recipient, phone and surname have no column grant: current_user_private_fields() answers
+// for the signed-in user. Of the first two, only booleans leave this query.
+const columns = `u.id, p.phone, u.first_name, p.surname, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
   u.suspended_at is not null as suspended,
   p.payout_recipient is not null as has_payout,
-  (u.first_name is not null and u.surname is not null and p.date_of_birth is not null) as details_complete`;
+  (u.first_name is not null and p.surname is not null and p.date_of_birth is not null) as details_complete`;
 const ownSelect = `select ${columns} from public.users u
   left join public.current_user_private_fields() p on true`;
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
+import { USER_SEARCH_LIMIT } from '@jeeker/shared';
 import { expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
@@ -126,3 +127,27 @@ test.skipIf(!hasTestDatabase)(
     }
   },
 );
+
+test.skipIf(!hasTestDatabase)('a Postgres name search stops at the search limit and reads capitals as small letters', async () => {
+  const { client, db } = testDatabase();
+  const support = randomUUID();
+  const name = `Q${randomUUID().slice(0, 8)}`;
+  await client.connect();
+  try {
+    await client.query('begin');
+    await client.query(
+      `insert into public.users (id, phone, first_name, surname, date_of_birth, admin_level)
+       values ($1::uuid, 'test:' || $1::text, 'Νικος', 'Fixture', '1990-01-01', 'support')`, [support],
+    );
+    await client.query(
+      `insert into public.users (id, phone, first_name, surname, date_of_birth)
+       select id, 'test:' || id, $1, 'Fixture', '1990-01-01' from (select gen_random_uuid() as id from generate_series(1, 21)) as people`,
+      [name],
+    );
+    const people = new PostgresAdminUserRepository(db);
+    expect(await people.search(support, { prefix: name })).toHaveLength(USER_SEARCH_LIMIT);
+    expect((await people.search(support, { prefix: 'ΝΙΚΟΣ' })).map(({ id }) => id)).toContain(support);
+  } finally {
+    await client.query('rollback').finally(() => client.end());
+  }
+});
