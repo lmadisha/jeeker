@@ -43,6 +43,8 @@ export const MIN_AGE_YEARS = 18;
 export const MAX_NAME_LENGTH = 60;
 
 export const PUSH_TEST_COOLDOWN_SECONDS = 60;
+/** Changes one account may send a minute: eight photos in a row are about 10 requests, a very fast chat about 30. */
+export const ACCOUNT_WRITES_PER_MINUTE = 120;
 export const PUSH_TOKEN_MAX_LENGTH = 200;
 export const EXPO_PUSH_BATCH_SIZE = 100;
 export const EXPO_PUSH_TIMEOUT_MS = 10_000;

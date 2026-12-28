@@ -1,7 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
+import { LoadingState, EmptyState, RequestState, NotAllowedState, requestFailure } from './ScreenState';
 import {
   ApiError, getAdminDispute, listAdminDisputes, newIdempotencyKey, resolveAdminDispute,
 } from '../../../packages/api-client/src';
@@ -18,12 +18,11 @@ type Decision = DisputeResolutionRequest['decision'];
 function failureText(failure: unknown, onExit: Exit, fallback: string) {
   if (!(failure instanceof ApiError)) return fallback;
   if (failure.status === 401) onExit(t.expired);
-  if (failure.status === 0) return t.offline;
   if (failure.status === 403) return d.forbidden;
   if (failure.status === 404) return d.missing;
   if (failure.code === 'already_resolved') return d.alreadyResolved;
   if (failure.code === 'invalid_state') return d.invalidState;
-  return fallback;
+  return requestFailure(failure, fallback);
 }
 
 function dateText(value: string) {

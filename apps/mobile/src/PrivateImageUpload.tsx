@@ -1,4 +1,4 @@
-import { ApiError, newIdempotencyKey } from '@jeeker/api-client';
+import { ApiError, canSendAgain, newIdempotencyKey } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { ID_DOCUMENT_MAX_BYTES, ID_DOCUMENT_MAX_SIDE } from '@jeeker/shared';
 import { File, Paths } from 'expo-file-system';
@@ -48,7 +48,7 @@ export function PrivateImageUpload({ copy, rejected, onUpload, onConflict, error
     } catch (error) {
       if (!mounted.current) return;
       const code = error instanceof ApiError ? error.code : '';
-      setRetryUpload(error instanceof ApiError && (error.status === 0 || error.status >= 500) ? selection : undefined);
+      setRetryUpload(error instanceof ApiError && canSendAgain(error) ? selection : undefined);
       if (!onConflict(code)) setUploadError(errorText(code));
     } finally {
       setBusy(undefined);

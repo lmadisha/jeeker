@@ -150,7 +150,7 @@ test('ties the under-age message to the date field, without the button', async (
   }
 });
 
-test.each([200, 413])('uploads a picked photo and handles status %i', async (status) => {
+test.each([200, 413, 429])('uploads a picked photo and handles status %i', async (status) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -186,7 +186,7 @@ test.each([200, 413])('uploads a picked photo and handles status %i', async (sta
       body: await output.arrayBuffer(),
     });
     if (status === 200) expect(container.querySelector('img')?.getAttribute('src')).toBe(photoUrl);
-    else expect(container.querySelector('[role=alert]')?.textContent).toContain(en.details.photoTooLarge);
+    else expect(container.querySelector('[role=alert]')?.textContent).toContain(status === 429 ? en.errors.rate_limited : en.details.photoTooLarge);
   } finally {
     await act(async () => root.unmount());
     vi.restoreAllMocks();

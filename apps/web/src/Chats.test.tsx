@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { en } from '@jeeker/i18n';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
@@ -37,4 +38,12 @@ test('FR-02 shows Not allowed yet with a link to S-06 for id_not_verified', () =
   expect(html).toContain('Verify your ID to do this');
   expect(html).toContain('href="/verify-id"');
   expect(html).not.toContain('Try again');
+});
+
+test('a message refused for too many changes stays, with a retry', () => {
+  const html = renderToStaticMarkup(<ChatThreadView value="" writable messages={[]} me="me"
+    pending={{ key: 'k', body: 'Kept message', error: 'rate_limited' }} />);
+  expect(html).toContain('Kept message');
+  expect(html).toContain(en.errors.rate_limited);
+  expect(html).toContain(en.chat.retrySend);
 });

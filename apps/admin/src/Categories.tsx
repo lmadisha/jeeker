@@ -1,7 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { LoadingState, EmptyState, RequestState } from './ScreenState';
+import { LoadingState, EmptyState, RequestState, requestFailure } from './ScreenState';
 import {
   ApiError,
   listAdminCategories,
@@ -30,7 +30,7 @@ function failureText(failure: unknown, onExit: Exit, fallback: string) {
   if (failure.status === 403) return c.forbidden;
   if (failure.status === 404) return c.notFound;
   if (failure.status === 409 && failure.code === 'name_taken') return c.nameTaken;
-  return failure.status === 0 ? t.offline : fallback;
+  return requestFailure(failure, fallback);
 }
 
 const lengthOk = (name: string, max: number) => {

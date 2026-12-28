@@ -71,6 +71,12 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 With a database-backed sign-in attempt store, phone sign-in also requires
 `EMAIL_CODE_SECRET`. An absent or shorter secret returns `503 sign_in_unavailable`.
 
+The limits on [changes per account](api.md#changes-per-account), drafts and test
+notifications use the same store, so they need `SYSTEM_DATABASE_URL` and
+`EMAIL_CODE_SECRET` too. Without them each API process counts for itself. The
+firewall's own `429` has no body of ours and no CORS header, so a browser on
+another origin shows it as "no connection" (#406).
+
 Routed delivery requires both API keys and all three senders. Each sender must
 be a single mailbox, optionally written as `Name <mailbox>`.
 

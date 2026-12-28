@@ -32,11 +32,16 @@ test('the first step starts with loading placeholders, themed, and a disabled Ne
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Next<\/button>/);
 });
 
-test('posts using a calendar date, a half-hour slot, a typed amount and the workers stepper', async () => {
+test.each([false, true])('posts using a calendar date, a half-hour slot, a typed amount and the workers stepper (refused first: %s)', async (refused) => {
   const t = en.postJob;
   const category = { id: 'event', name: 'Event setup', needs_review: false };
+  let refuse = refused;
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith('/categories')) return Response.json({ categories: [category] });
+    if (refuse) {
+      refuse = false;
+      return new Response('', { status: 429 });
+    }
     const input = JSON.parse(String(init?.body));
     return Response.json({ ...input, id: 'job', status: 'open' }, { status: 201 });
   });
@@ -66,8 +71,20 @@ test('posts using a calendar date, a half-hour slot, a typed amount and the work
   expect(form.find('tag', 'output').children).toBe(2);
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  if (refused) {
+    await vi.waitFor(() => expect(form.nodes().some(({ children }) =>
+      Array.isArray(children) && children.includes(en.errors.rate_limited))).toBe(true));
+    // Still on the summary, with what was typed.
+    expect(form.find('children', 'Set out tables').tag).toBe('dd');
+    expect(form.find('children', 'Example address').tag).toBe('dd');
+    form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  }
   await vi.waitFor(() => form.find('children', t.postedTitle));
-  const request = fetcher.mock.calls[1]?.[1];
+  if (refused) {
+    const [first, second] = fetcher.mock.calls.slice(1).map(([, init]) => init);
+    expect(second).toEqual(first);
+  }
+  const request = fetcher.mock.calls.at(-1)?.[1];
   expect(JSON.parse(String(request?.body))).toEqual({
     category_id: category.id, title: 'Set out tables', description: 'Set out ten tables',
     starts_at: localToIso(date, '08:30'), location: { lat: -26, lng: 28 }, address: 'Example address', area: 'Gardens',

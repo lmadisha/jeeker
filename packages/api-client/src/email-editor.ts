@@ -1,6 +1,6 @@
 import { normaliseEmail, PIN_LENGTH, PIN_RESEND_WAIT_SECONDS, type MeResponse } from '@jeeker/shared';
 
-import type { RequestError } from './request-state';
+import { canSendAgain, type RequestError } from './request-state';
 
 export type EmailAccount = Pick<MeResponse, 'email' | 'email_verified' | 'suspended'> & Pick<Partial<MeResponse>, 'pendingEmail'>;
 export type EmailMode = 'change' | 'verify';
@@ -68,12 +68,13 @@ export function emailEditor({ mode, initial, read, save, verify, newKey, request
       return operation === 'verify' && account.email_verified && !account.pendingEmail;
     } catch (failure) {
       const error = requestError(failure);
-      retry = error.status === 0 || (error.status ?? 0) >= 500 ? { operation, value, key } : undefined;
+      retry = canSendAgain(error) ? { operation, value, key } : undefined;
       const reason = error.details?.reason;
       // A code limit sent nothing and can be an hour away, so it starts no resend countdown.
       const limit = reason === 'too_many_codes' || reason === 'sms_paused' ? reason : undefined;
       const wait = error.details?.retry_after_seconds;
-      const resendWait = (operation === 'save' || reason === 'new_pin_required') && !limit && typeof wait === 'number'
+      const resendWait = (operation === 'save' || reason === 'new_pin_required') && !limit && reason !== 'too_many_requests'
+        && typeof wait === 'number'
         ? Date.now() + wait * 1000 : undefined;
       update({
         error: limit ?? (reason === 'new_pin_required' ? reason : error.code ?? 'unknown'),

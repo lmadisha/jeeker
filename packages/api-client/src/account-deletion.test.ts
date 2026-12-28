@@ -172,3 +172,21 @@ test('a retry supersedes a prior service refusal before its outcome becomes unkn
   expect(reopened.snapshot()).toBe('complete');
   expect(fetch.mock.calls.every((call) => call[1].headers['Idempotency-Key'] === fetch.mock.calls[0]?.[1].headers['Idempotency-Key'])).toBe(true);
 });
+
+test('a deletion refused for too many changes can be left', async () => {
+  const storage = setup(vi.fn<FetchLike>().mockResolvedValue(response(429)));
+  const deletion = storage.create();
+  await deletion.confirm('original-session');
+  expect(deletion.snapshot()).toBe('unavailable');
+  const restore = vi.fn();
+  expect(await deletion.dismiss(restore)).toBe(true);
+  expect(restore).toHaveBeenCalledWith('original-session');
+});
+
+test('too many changes after a lost answer leaves the result unknown', async () => {
+  const fetch = vi.fn<FetchLike>().mockRejectedValueOnce(new Error('lost')).mockResolvedValueOnce(response(429));
+  const deletion = setup(fetch).create();
+  await deletion.confirm('original-session');
+  await deletion.retry();
+  expect(deletion.snapshot()).toBe('unknown');
+});

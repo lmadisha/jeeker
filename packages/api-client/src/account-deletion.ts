@@ -21,6 +21,7 @@ const errorStates: Record<string, AccountDeletionState> = {
   permission_denied: 'denied',
   validation_failed: 'invalid',
   unauthenticated: 'expired',
+  rate_limited: 'unavailable',
 };
 
 export function isAccountDeletionSession(value: string | null) {

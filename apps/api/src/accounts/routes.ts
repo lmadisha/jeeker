@@ -146,8 +146,19 @@ function meBody(user: UserAccount): AccountResponse {
   };
 }
 
+/** Counts a change against the account's limit. Over it: answers 429 and returns true. */
+export async function tooManyChanges(
+  request: IncomingMessage, response: ServerResponse, service: AccountService, userId: string,
+) {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method ?? '')) return false;
+  const seconds = await service.writeWait(userId);
+  if (seconds === undefined) return false;
+  sendRateLimited(response, seconds, 'Too many changes. Wait before the next one.', 'too_many_requests');
+  return true;
+}
+
 /**
- * The signed-in account, or null after sending 401, 503 or 403 `account_suspended`. A suspended
+ * The signed-in account, or null after sending 401, 503, 403 `account_suspended` or 429. A suspended
  * account is refused here for every route; only GET /v1/me and removing a push device pass `allowSuspended`.
  */
 export async function signedIn(
@@ -160,6 +171,7 @@ export async function signedIn(
   if (user.suspended && !allowSuspended) {
     return void sendError(response, 403, 'account_suspended', 'Your account is suspended.');
   }
+  if (await tooManyChanges(request, response, service, user.id)) return;
   return user;
 }
 

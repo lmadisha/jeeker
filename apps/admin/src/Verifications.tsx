@@ -1,7 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
-import { LoadingState, EmptyState, RequestState } from './ScreenState';
+import { LoadingState, EmptyState, RequestState, requestFailure } from './ScreenState';
 import {
   ApiError, decideVerification, getVerificationImage, listVerifications, newIdempotencyKey,
 } from '../../../packages/api-client/src';
@@ -24,7 +24,7 @@ function failureText(failure: unknown, onExit: (message?: string) => void, fallb
   // The staff permission was checked first, so a 403 on one item is the conflict-of-interest rule.
   if (failure.status === 403) return v.ownRecord;
   if (failure.status === 409) return v.alreadyDecided;
-  return failure.status === 0 ? t.offline : fallback;
+  return requestFailure(failure, fallback);
 }
 
 export function Verifications({ options, onBack, onExit }: {

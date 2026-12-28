@@ -72,7 +72,7 @@ export function ChatThreadView({ me, otherId, messages, writable, pending, waiti
           {pending && <li style={bubble(true)}>
             <Body>{pending.body}</Body>
             {pending.error ? <>
-              <ErrorText>{['network_error', 'blocked', 'offline_queue_unavailable'].includes(pending.error) ? errorText(pending.error) : t.sendFailed}</ErrorText>
+              <ErrorText>{['network_error', 'blocked', 'offline_queue_unavailable', 'rate_limited'].includes(pending.error) ? errorText(pending.error) : t.sendFailed}</ErrorText>
               {writable && <Button action="sendMessage" quiet label={t.retrySend} onClick={onRetrySend} />}
             </> : <Body>{t.sending}</Body>}
           </li>}

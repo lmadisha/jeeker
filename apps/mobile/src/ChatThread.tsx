@@ -88,7 +88,7 @@ function Thread({ applicationId, token, queue }: { applicationId: string; token:
           {pending && <View style={bubble(true)}>
             <Body secondary={false}>{pending.body}</Body>
             {pending.error ? <>
-              <ErrorText>{['network_error', 'blocked', 'offline_queue_unavailable'].includes(pending.error) ? errorText(pending.error) : t.sendFailed}</ErrorText>
+              <ErrorText>{['network_error', 'blocked', 'offline_queue_unavailable', 'rate_limited'].includes(pending.error) ? errorText(pending.error) : t.sendFailed}</ErrorText>
               {writable && <Button action="sendMessage" quiet label={t.retrySend} onPress={thread.retry} />}
             </> : <Body>{t.sending}</Body>}
           </View>}

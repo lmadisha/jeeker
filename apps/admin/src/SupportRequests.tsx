@@ -6,7 +6,7 @@ import {
 } from '../../../packages/api-client/src';
 import type { SupportRequest } from '../../../packages/shared/src';
 import type { AdminLevel } from '../../../packages/shared/src';
-import { EmptyState, ErrorState, OfflineState, RequestState } from './ScreenState';
+import { EmptyState, ErrorState, OfflineState, requestFailure, RequestState } from './ScreenState';
 import { Users } from './Users';
 
 const t = en.help.staff;
@@ -62,7 +62,7 @@ export function SupportRequests({ options, selfId, adminLevel, onBack, onExit }:
   return <section className="console-overview" aria-labelledby="support-title">
     <h1 id="support-title">{t.title}</h1>
     <button type="button" disabled={!!closing} onClick={onBack}>{t.back}</button>
-    {writeError instanceof ApiError && writeError.status === 0 ? <OfflineState request /> : writeError && <ErrorState message={t.closeError} />}
+    {writeError instanceof ApiError && writeError.status === 0 ? <OfflineState request /> : writeError && <ErrorState message={requestFailure(writeError instanceof ApiError ? writeError : {}, t.closeError)} />}
     {items ? items.length ? <ul className="console-list">
       {items.map((item) => <li className="console-panel" key={item.id} style={{ overflowWrap: 'anywhere' }}>
         <h2>{en.help.categories[item.category]}</h2>

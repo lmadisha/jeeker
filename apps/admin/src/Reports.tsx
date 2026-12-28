@@ -2,7 +2,7 @@ import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
 import { JobById } from './Jobs';
-import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
+import { LoadingState, EmptyState, RequestState, NotAllowedState, requestFailure } from './ScreenState';
 import { ApiError, decideReport, listOpenReports, newIdempotencyKey } from '../../../packages/api-client/src';
 import { REPORT_NOTE_MAX_LENGTH, type ReportQueueItem } from '../../../packages/shared/src';
 
@@ -18,7 +18,7 @@ function failureText(failure: unknown, onExit: (message?: string) => void, fallb
   // The staff permission was checked first, so a 403 on one item is the conflict-of-interest rule.
   if (failure.status === 403) return r.ownRecord;
   if (failure.status === 409) return r.alreadyDecided;
-  return failure.status === 0 ? t.offline : fallback;
+  return requestFailure(failure, fallback);
 }
 
 const targetName = (item: ReportQueueItem) => item.target.type === 'job'

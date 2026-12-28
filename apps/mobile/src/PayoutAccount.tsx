@@ -90,7 +90,7 @@ function PayoutAccountView({ client }: { client: ClientOptions }) {
         const field = failure instanceof ApiError ? String(failure.details?.field ?? '') : '';
         setProblem({ message: t.fieldInvalid, field });
       } else if (code === 'id_not_verified') setProblem({ message: '', notVerified: true });
-      else if (code === 'network_error' || code === 'provider_unavailable')
+      else if (code === 'network_error' || code === 'provider_unavailable' || code === 'rate_limited')
         setProblem({ message: errorText(code) });
       else setProblem({ message: t.failed });
     } finally {

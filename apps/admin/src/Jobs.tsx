@@ -1,7 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
-import { LoadingState, EmptyState, RequestState, NotAllowedState } from './ScreenState';
+import { LoadingState, EmptyState, RequestState, NotAllowedState, requestFailure } from './ScreenState';
 import { ApiError, decideJob, getJobForReview, listJobsInReview, newIdempotencyKey } from '../../../packages/api-client/src';
 import { formatMoney, JOB_REVIEW_REASON_MAX_LENGTH, type JobReviewDetail, type JobReviewItem } from '../../../packages/shared/src';
 
@@ -20,7 +20,7 @@ function failureText(failure: unknown, onExit: (message?: string) => void, fallb
     if (failure.code === 'job_not_open') return j.notRemovable;
     return failure.code === 'job_expired' ? j.expired : j.alreadyDecided;
   }
-  return failure.status === 0 ? t.offline : fallback;
+  return requestFailure(failure, fallback);
 }
 
 /** A-04: jobs held for review, with release and remove. */

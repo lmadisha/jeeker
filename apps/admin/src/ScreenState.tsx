@@ -1,5 +1,5 @@
 import { radius, size, space } from '@jeeker/design-tokens';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 import { apiUnreachable, requestState, subscribeToApiReachability } from '../../../packages/api-client/src';
@@ -47,6 +47,12 @@ export function NotAllowedState({ message, onExit, exitLabel }: { message: strin
   );
 }
 
+/** Staff-facing text for a failed request: no connection and too many requests have their own. */
+export function requestFailure({ status }: { status?: number }, fallback: string): string {
+  if (status === 0) return en.admin.offline;
+  return status === 429 ? errorText('rate_limited') : fallback;
+}
+
 export function RequestState({ error, loading, retry, onExit, exitLabel }: {
   error?: { status?: number; code?: string; message?: string };
   loading: string;
@@ -57,7 +63,7 @@ export function RequestState({ error, loading, retry, onExit, exitLabel }: {
   switch (requestState({ error, loading: true })) {
     case 'notAllowed': return <NotAllowedState message={error?.message ?? t.notAllowed} onExit={onExit} exitLabel={exitLabel} />;
     case 'offline': return <OfflineState retry={retry} request />;
-    case 'error': return <ErrorState message={error?.message ?? t.error} retry={retry} />;
+    case 'error': return <ErrorState message={requestFailure(error!, error?.message ?? t.error)} retry={retry} />;
     default: return <LoadingState label={loading} />;
   }
 }

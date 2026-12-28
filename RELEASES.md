@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- To protect the service, an account that sends a very large number of changes in one minute is now asked to wait a moment. What you typed or chose stays where it is (#382).
+
 - When you hire someone, the button now says what you pay, for example "Pay R1,725", and stays in view while you scroll. The total is shown in large figures (#362).
 
 - Headings and prices now use the typeface of the Jeeker design on the web, on phones and in the staff console. On a slow connection the web shows them at once in a plain font (#366).

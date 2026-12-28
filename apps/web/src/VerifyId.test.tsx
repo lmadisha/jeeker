@@ -81,3 +81,24 @@ test('retries the same selected image and idempotency key after a network failur
     expect(container.textContent).toContain(t.pending);
   });
 });
+
+test('a photo refused for too many changes can be sent again without choosing it again', async () => {
+  await render(async (container, show) => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 100, height: 100, close: vi.fn() })));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => callback(new Blob(['jpeg'], { type: 'image/jpeg' })));
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ idDocument: null }) })
+      .mockResolvedValueOnce({ ok: false, status: 429, json: async () => null })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ idDocument: { status: 'pending', submittedAt, rejectionReason: null } }) });
+    await show(fetch);
+    const input = container.querySelector('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['source'], 'fixture.png', { type: 'image/png' })] });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(container.querySelector('[role=alert]')?.textContent).toContain(en.errors.rate_limited);
+    const retry = [...container.querySelectorAll('button')].find((button) => button.textContent === t.retry)!;
+    await act(async () => retry.click());
+    expect(fetch.mock.calls[1]).toEqual(fetch.mock.calls[2]);
+    expect(container.textContent).toContain(t.pending);
+  });
+});
