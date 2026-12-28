@@ -721,6 +721,32 @@ $$;
 
 
 --
+-- Name: check_application_requirements(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.check_application_requirements() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if exists (
+    select 1
+    from public.jobs j
+    join public.category_requirements r on r.category_id = j.category_id and r.is_active
+    where j.id = new.job_id
+      and not exists (
+        select 1 from public.certificates c
+        where c.worker_id = new.worker_id and c.requirement_id = r.id and c.status = 'approved'
+      )
+  ) then
+    raise exception 'a required certificate is missing' using errcode = 'JK006';
+  end if;
+  return null;
+end
+$$;
+
+
+--
 -- Name: check_ledger_currency(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4090,6 +4116,13 @@ CREATE UNIQUE INDEX users_verified_email_unique ON public.users USING btree (ema
 
 
 --
+-- Name: applications applications_check_requirements; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER applications_check_requirements AFTER INSERT ON public.applications FOR EACH ROW WHEN ((CURRENT_USER = 'jeeker_app'::name)) EXECUTE FUNCTION public.check_application_requirements();
+
+
+--
 -- Name: applications applications_guard_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -5756,4 +5789,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261219175032'),
     ('20261225120720'),
     ('20261225143035'),
+    ('20261228062802'),
     ('20261228070500');

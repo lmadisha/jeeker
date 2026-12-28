@@ -116,7 +116,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - IDs and certificates share one queue. All staff see how many wait, and only moderators and super admins see the documents. (#66, #72)
 - Only an approved certificate meets a requirement. After a rejection the worker can upload again. An approval blocks new uploads until expiry and renewal are built. (#71, #72)
 - Workers see what each of their categories requires, also a paused one, so that they can prepare. They open it from My categories. Every signed-in active account may read the requirements. (#71)
-- Applying without a required certificate answers `409 requirement_missing` with the names, checked in the transaction that saves the application. The job page shows what is missing, and Send stays off until everything is approved. (#72)
+- Applying without a required certificate answers `409 requirement_missing` with the names, checked in the transaction that saves the application. The job page shows what is missing, and Send stays off until everything is approved. The database refuses it too, so a mistake in the API cannot let one through. (#72, #263)
 
 ## Jobs and search
 

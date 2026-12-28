@@ -11,6 +11,10 @@ test.skipIf(!hasTestDatabase)('reads and sends under RLS, including after the jo
   await conn.connect();
   try {
     await conn.query('begin');
+    // An own category without requirements.
+    const { rows: [own] } = await conn.query<{ id: string }>(
+      'insert into public.categories (name) values ($1) returning id', [randomUUID()],
+    );
     const users = new PostgresUserRepository(db, systemDb);
     async function user(role: 'client' | 'worker') {
       const { id } = await users.findOrCreateByPhone('test:' + randomUUID());
@@ -23,8 +27,8 @@ test.skipIf(!hasTestDatabase)('reads and sends under RLS, including after the jo
     const { id: job, category_id: category } = await db.asUser(client, async (tx) => {
       const { rows } = await tx.query<{ id: string; category_id: string }>(
         `insert into jobs (client_id, category_id, title, description, starts_at, location, address, price_cents)
-         select $1, id, 'Tables', 'Set up tables', now() + interval '1 day', 'SRID=4326;POINT(18 -33)', 'Private', 10000
-         from categories where not needs_review limit 1 returning id, category_id`, [client],
+         values ($1, $2, 'Tables', 'Set up tables', now() + interval '1 day', 'SRID=4326;POINT(18 -33)', 'Private', 10000)
+         returning id, category_id`, [client, own!.id],
       );
       return rows[0]!;
     });

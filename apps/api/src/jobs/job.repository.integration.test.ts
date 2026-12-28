@@ -3,12 +3,13 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { feeCents, type Job } from '@jeeker/shared';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { PostgresBlockRepository } from '../blocks/block.repository.postgres';
 import { createApiServer } from '../server';
+import type { Db, Tx } from '../db';
 import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresJobRepository } from './job.repository.postgres';
 import type { NewJob } from './job.repository';
@@ -31,9 +32,17 @@ function jobFixture() {
     await users.updateTypes(id, ['client']);
     return id;
   };
+  // Own categories without requirements, so that no test depends on what else is in the database.
+  const ownNames = [randomUUID(), randomUUID(), randomUUID()];
+  const createCategories = async () => {
+    await client.query(
+      'insert into public.categories (name, needs_review) values ($1, false), ($2, false), ($3, true)', ownNames,
+    );
+  };
   const categories = async (userId: string) => {
     const all = await repo.listCategories(userId);
-    return { plain: all.find((c) => !c.needs_review)!, review: all.find((c) => c.needs_review)! };
+    const [plain, second, review] = ownNames.map((name) => all.find((c) => c.name === name)!);
+    return { plain: plain!, second: second!, review: review! };
   };
 
   const rawInsert = (userId: string, ownerId: string, categoryId: string) =>
@@ -72,7 +81,7 @@ function jobFixture() {
     return rows[0]!.id;
   }
 
-  return { client, db, users, repo, phone, newClient, categories, rawInsert, apply, book, verifyWorkerAddress };
+  return { client, db, users, repo, phone, newClient, createCategories, categories, rawInsert, apply, book, verifyWorkerAddress };
 }
 
 const jobTest = test.extend<{ fixture: ReturnType<typeof jobFixture> }>({
@@ -81,6 +90,7 @@ const jobTest = test.extend<{ fixture: ReturnType<typeof jobFixture> }>({
     try {
       await fixture.client.connect();
       await fixture.client.query('begin');
+      await fixture.createCategories();
       await use(fixture);
     } finally {
       // Closing also aborts the transaction if the test was interrupted.
@@ -102,13 +112,13 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     workers_needed: 2,
     status,
   });
-  jobTest('recommends jobs from each offering base and excludes withdrawn applications under RLS', async ({ fixture: { newClient, users, phone, repo, db } }) => {
+  jobTest('recommends jobs from each offering base and excludes withdrawn applications under RLS', async ({ fixture: { newClient, users, phone, repo, db, categories } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(worker, ['worker']);
-    const [first, second] = (await repo.listCategories(worker)).filter((category) => !category.needs_review);
-    const a = first!.id;
-    const b = second!.id;
+    const { plain, second } = await categories(worker);
+    const a = plain.id;
+    const b = second.id;
     const { rows: [offering] } = await db.asUser(worker, (tx) => tx.query<{ id: string }>(
       `insert into offerings (worker_id, category_id, base_location, max_distance_km, availability)
        values ($1, $2, 'SRID=4326;POINT(24 -31)', 2, '{"days":["tue"]}'),
@@ -463,10 +473,11 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
   });
 
   test('an ended booking unlocks the job until the next hire', async () => {
-    const { client, newClient, categories, repo, apply, book } = jobFixture();
+    const { client, newClient, createCategories, categories, repo, apply, book } = jobFixture();
     try {
       await client.connect();
       await client.query('begin');
+      await createCategories();
       const me = await newClient();
       const { plain } = await categories(me);
       const saved = await repo.create(me, job(plain.id));
@@ -626,14 +637,11 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     expect(await repo.listApplications(earlier.worker)).toMatchObject([{ id: earlier.id, status: 'pending' }]);
   });
 
-  jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { client, newClient, users, phone, repo, db, verifyWorkerAddress } }) => {
+  jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { client, newClient, users, phone, repo, db, categories, verifyWorkerAddress } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(worker, ['worker']);
-    const { plain } = await (async () => {
-      const all = await repo.listCategories(owner);
-      return { plain: all.find((c) => !c.needs_review)! };
-    })();
+    const { plain } = await categories(owner);
     const saved = await repo.create(owner, job(plain.id));
     const count = () => db.asUser(worker, (tx) =>
       tx.query<{ n: string }>('select count(*) as n from applications where job_id = $1 and worker_id = $2', [saved.id, worker])).then(({ rows }) => Number(rows[0]!.n));
@@ -652,5 +660,41 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     expect(await repo.apply(worker, saved.id, null)).toMatchObject({ status: 'pending' });
     expect(await repo.draftFacts(worker, saved.id)).toBe('already_applied');
     expect(await count()).toBe(1);
+  });
+
+  jobTest('names a requirement that arrives between the check and the insert', async ({ fixture: { client, newClient, users, phone, repo, db, categories, verifyWorkerAddress } }) => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByPhone(phone());
+    await users.updateTypes(worker, ['worker']);
+    await verifyWorkerAddress(worker);
+    const { plain } = await categories(owner);
+    const saved = await repo.create(owner, job(plain.id));
+    await db.asUser(worker, (tx) => tx.query(
+      "insert into offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18 -33)')",
+      [worker, plain.id],
+    ));
+    await client.query(
+      "insert into public.category_requirements (category_id, name) values ($1, 'Safety certificate'), ($1, 'First aid')",
+      [plain.id],
+    );
+    // The first look at the requirements finds none, as if they were added just after it.
+    let checked = false;
+    const racing: Db = {
+      ...db,
+      asUser: (userId, fn) => db.asUser(userId, (tx) => fn({
+        query: ((sql: string, values?: unknown[]) => {
+          if (checked || !sql.includes('from public.category_requirements r')) return tx.query(sql, values);
+          checked = true;
+          return Promise.resolve({ rows: [], rowCount: 0 });
+        }) as Tx['query'],
+      })),
+    };
+    const sink = vi.fn(async () => {});
+
+    expect(await new PostgresJobRepository(racing, sink).apply(worker, saved.id, null))
+      .toEqual({ kind: 'requirement_missing', names: ['First aid', 'Safety certificate'] });
+    expect(checked).toBe(true);
+    expect((await db.asUser(worker, (tx) => tx.query('select id from applications where job_id = $1', [saved.id]))).rowCount).toBe(0);
+    expect(sink).not.toHaveBeenCalled();
   });
 });

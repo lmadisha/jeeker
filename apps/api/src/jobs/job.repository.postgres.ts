@@ -256,6 +256,7 @@ export class PostgresJobRepository implements JobRepository {
 
   async apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult> {
     const notices: Notice[] = [];
+    let categoryId = '';
     try {
       const result = await this.db.asUser(userId, async (tx): Promise<ApplyResult> => {
         const { rows: [job] } = await tx.query<{
@@ -276,6 +277,7 @@ export class PostgresJobRepository implements JobRepository {
           `select id ${activeOffering}`, [userId, job.category_id],
         );
         if (!offering) return 'offering_missing';
+        categoryId = job.category_id;
         // In the transaction that inserts the application. A pending or rejected certificate does not count.
         const names = await missingRequirements(tx, userId, job.category_id);
         if (names.length) return { kind: 'requirement_missing', names };
@@ -298,6 +300,11 @@ export class PostgresJobRepository implements JobRepository {
     } catch (error) {
       // asUser rolls back the failed insert before mapping the concurrent duplicate.
       if (error instanceof DbError && error.code === '23505') return 'already_applied';
+      // The insert trigger refused: a requirement arrived after the check above.
+      if (error instanceof DbError && error.code === 'JK006') {
+        const names = await this.db.asUser(userId, (tx) => missingRequirements(tx, userId, categoryId));
+        return { kind: 'requirement_missing', names };
+      }
       // The insert policy refuses when the job closed or paused between the checks above and the insert.
       if (error instanceof DbError && error.code === '42501') return 'job_not_open';
       throw error;
