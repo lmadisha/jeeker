@@ -318,8 +318,6 @@ before opening the insert transaction and attempts to delete the object if
 the insert fails. The integration test checks the photo count and size
 limits against the shared constants. See [proof upload inputs and responses](api.md#upload-a-booking-proof-photo).
 
-The daily payment check is pending.
-
 ## Account email
 
 The `users.email` column is nullable, trimmed and lower-case. It accepts
@@ -634,7 +632,7 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `payouts` | `jeeker_system` can read payouts and update dispatch fields on pending rows. The new state can be pending, sent or failed. Sent and failed rows are terminal. An active worker can read the payout status for their booking through `booking_payout_status()`. |
 | `booking_refunds` | One refund owed to the client after a cancellation (#104) or dispute decision (#106), with the `refund:<id>` key and who requested the cancellation or raised the dispute. `jeeker_system` can read it, insert only the refund the ledger already records for a refunded booking, and update dispatch fields on pending rows. Either booking party can read the amount and status through `jeeker_app`, never the provider's operation or error. |
 | `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
-| `reconciliation_runs`, `reconciliation_differences` | Daily check summary per UTC period and its child differences (#121). Active finance and super admins can select through `jeeker_app`. `jeeker_system` upserts the period and replaces its differences in one transaction. The check reads the append-only ledger. |
+| `reconciliation_runs`, `reconciliation_differences` | Daily check summary per UTC period and its child differences (#121). Active finance and super admins can select through `jeeker_app`. `jeeker_system` upserts the period and replaces its differences in one transaction. The check reads the append-only ledger, and `booking_refunds` and `payouts` for the day a refund or payout was sent. One run can hold several differences of one kind for one booking (#431). |
 | `payout_accounts` | Own row only, for an active worker: select, insert and update, no delete. The provider's token column is not readable by `jeeker_app`. `jeeker_system` reads it in a later change (the payout dispatcher). Bank details are never stored. `users.payout_recipient` is superseded and will be dropped later. |
 
 On a booking, the worker can mark it done after the job has started and must

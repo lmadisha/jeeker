@@ -29,10 +29,10 @@ select throws_ok($$
   insert into public.reconciliation_runs (period_from, period_to, started_at, finished_at, status, checked_count, difference_count)
   values ('2098-12-13', '2098-12-14', now(), now(), 'ok', 1, 1)
 $$, '23514', null, 'a run needs differences exactly when its status says so');
-select throws_ok($$
+select lives_ok($$
   insert into public.reconciliation_differences (run_id, kind, reference, ledger_cents, provider_cents, currency)
   values (md5('reconciliation-run')::uuid, 'amount_mismatch', 'booking-fixture', 1000, 900, 'ZAR')
-$$, '23505', null, 'the same difference twice in one run is rejected');
+$$, 'the system can keep two equal differences of one run');
 select throws_ok($$
   insert into public.reconciliation_differences (run_id, kind, reference, ledger_cents, provider_cents, currency)
   values (md5('reconciliation-run')::uuid, 'missing_in_ledger', 'booking-two', 500, 500, 'ZAR')
