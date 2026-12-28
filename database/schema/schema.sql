@@ -713,6 +713,32 @@ $$;
 
 
 --
+-- Name: check_application_requirements(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.check_application_requirements() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  if exists (
+    select 1
+    from public.jobs j
+    join public.category_requirements r on r.category_id = j.category_id and r.is_active
+    where j.id = new.job_id
+      and not exists (
+        select 1 from public.certificates c
+        where c.worker_id = new.worker_id and c.requirement_id = r.id and c.status = 'approved'
+      )
+  ) then
+    raise exception 'a required certificate is missing' using errcode = 'JK006';
+  end if;
+  return null;
+end
+$$;
+
+
+--
 -- Name: check_ledger_currency(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1329,24 +1355,10 @@ CREATE FUNCTION public.guard_application_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-declare
-  job_category uuid;
 begin
-  select category_id into job_category from public.jobs where id = new.job_id and status = 'open' for share;
+  perform 1 from public.jobs where id = new.job_id and status = 'open' for share;
   if not found then
     raise exception 'job is not open' using errcode = '42501';
-  end if;
-  -- Only for the person who applies. The insert policy refuses an application in another name, and the
-  -- answer must not tell whether that worker has the certificate.
-  if exists (select 1 from public.current_api_actor() a where a.actor_id = new.worker_id) and exists (
-    select 1 from public.category_requirements r
-    where r.category_id = job_category and r.is_active
-      and not exists (
-        select 1 from public.certificates c
-        where c.worker_id = new.worker_id and c.requirement_id = r.id and c.status = 'approved'
-      )
-  ) then
-    raise exception 'a required certificate is missing' using errcode = 'JK006';
   end if;
   return new;
 end
@@ -4090,6 +4102,13 @@ CREATE INDEX support_requests_user_created_idx ON public.support_requests USING 
 --
 
 CREATE UNIQUE INDEX users_verified_email_unique ON public.users USING btree (email) WHERE (email_verified_at IS NOT NULL);
+
+
+--
+-- Name: applications applications_check_requirements; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER applications_check_requirements AFTER INSERT ON public.applications FOR EACH ROW WHEN ((CURRENT_USER = 'jeeker_app'::name)) EXECUTE FUNCTION public.check_application_requirements();
 
 
 --

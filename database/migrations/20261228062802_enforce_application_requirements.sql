@@ -1,20 +1,15 @@
 -- migrate:up
 -- JK006: the worker lacks an approved certificate for an active requirement of the job's category.
--- The API names what is missing.
-create or replace function public.guard_application_insert() returns trigger
+-- The API names what is missing. It runs after the insert, so that the insert policy refuses first: the
+-- answer tells nothing about another worker or about a job that the worker cannot see.
+create function public.check_application_requirements() returns trigger
 language plpgsql security definer set search_path = pg_catalog as $$
-declare
-  job_category uuid;
 begin
-  select category_id into job_category from public.jobs where id = new.job_id and status = 'open' for share;
-  if not found then
-    raise exception 'job is not open' using errcode = '42501';
-  end if;
-  -- Only for the person who applies. The insert policy refuses an application in another name, and the
-  -- answer must not tell whether that worker has the certificate.
-  if exists (select 1 from public.current_api_actor() a where a.actor_id = new.worker_id) and exists (
-    select 1 from public.category_requirements r
-    where r.category_id = job_category and r.is_active
+  if exists (
+    select 1
+    from public.jobs j
+    join public.category_requirements r on r.category_id = j.category_id and r.is_active
+    where j.id = new.job_id
       and not exists (
         select 1 from public.certificates c
         where c.worker_id = new.worker_id and c.requirement_id = r.id and c.status = 'approved'
@@ -22,18 +17,13 @@ begin
   ) then
     raise exception 'a required certificate is missing' using errcode = 'JK006';
   end if;
-  return new;
+  return null;
 end
 $$;
+revoke execute on function public.check_application_requirements() from public;
+create trigger applications_check_requirements after insert on public.applications
+  for each row when (current_user = 'jeeker_app') execute function public.check_application_requirements();
 
 -- migrate:down
-create or replace function public.guard_application_insert() returns trigger
-language plpgsql security definer set search_path = pg_catalog as $$
-begin
-  perform 1 from public.jobs where id = new.job_id and status = 'open' for share;
-  if not found then
-    raise exception 'job is not open' using errcode = '42501';
-  end if;
-  return new;
-end
-$$;
+drop trigger applications_check_requirements on public.applications;
+drop function public.check_application_requirements();

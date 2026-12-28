@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(12);
 \ir core_access_fixture.sql
 
 insert into category_requirements (id, category_id, name, is_active)
@@ -18,11 +18,14 @@ set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 \set apply 'insert into applications (job_id, worker_id, offering_id) values (md5(''fresh-job'')::uuid, md5(''worker'')::uuid, md5(''worker-offering'')::uuid)'
 \set apply_as_another 'insert into applications (job_id, worker_id, offering_id) values (md5(''fresh-job'')::uuid, md5(''stranger'')::uuid, md5(''worker-offering'')::uuid)'
+\set apply_to_hidden_job 'insert into applications (job_id, worker_id, offering_id) values (md5(''suspended-job'')::uuid, md5(''worker'')::uuid, md5(''worker-offering'')::uuid)'
 
 set local role jeeker_app;
 select throws_ok(:'apply', 'JK006', 'a required certificate is missing', 'no certificate');
 select throws_ok(:'apply_as_another', '42501', 'new row violates row-level security policy for table "applications"',
   'an application in the name of a worker without the certificate');
+select throws_ok(:'apply_to_hidden_job', '42501', 'new row violates row-level security policy for table "applications"',
+  'a job that the worker cannot see, without the certificate');
 
 reset role;
 select pg_temp.certificate('worker', 'first-aid', 'pending');
@@ -66,6 +69,8 @@ reset role;
 delete from certificates;
 select pg_temp.certificate('worker', 'first-aid', 'approved'), pg_temp.certificate('worker', 'safety', 'approved');
 set local role jeeker_app;
+select throws_ok(:'apply_to_hidden_job', '42501', 'new row violates row-level security policy for table "applications"',
+  'the same refusal with the certificate');
 select isnt_empty(
   :'apply' || ' returning id',
   'saved when every active requirement is approved; an inactive one needs no certificate'
