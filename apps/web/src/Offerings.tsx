@@ -9,7 +9,7 @@ import {
   type ClientOptions,
 } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import {
   centsToRands,
   formatMoney,
@@ -59,7 +59,7 @@ function problemFor(error: unknown): { message: string; field?: string; error?: 
   }
   if (error.status === 403) return { message: t.notAllowed, error };
   if (error.status === 404) return { message: t.notFound };
-  return { message: error.message };
+  return { message: error.code === 'rate_limited' ? errorText(error.code) : error.message };
 }
 
 /** The editable fields of W-11, from a saved offering or empty for a new category. */

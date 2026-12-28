@@ -354,6 +354,7 @@ expiry. Attempt keys domain-separate their HMAC input from email codes. An email
 The code limits (#323, 2026-12-22) keep one count row per visitor and one for SMS in total, per fixed hour: `wrong_count` holds the count and both times hold the hour's end. Locks are taken destination, visitor, total.
 The API removes expired state on access. RLS grants read and write access to
 `jeeker_system` only.
+The limits on changes, drafts and test notifications per account (#382) use the same table with their own HMAC keys: `wrong_count` holds the count, `expires_at` the end of the window.
 
 ## Event email outbox
 

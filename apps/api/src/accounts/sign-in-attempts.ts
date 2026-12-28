@@ -22,6 +22,8 @@ type AttemptWork<T> = (
 export interface SignInAttempts {
   // A second key shares the send wait and is saved atomically with the destination.
   use<T>(key: string, now: number, work: AttemptWork<T>, throttleKey?: string): Promise<T>;
+  /** Counts one more in the running window, or starts a new one at `now`. `used` includes this one. */
+  count(key: string, now: number, windowMs: number): Promise<{ used: number; endsAt: number }>;
 }
 
 export function postgresSignInAttempts(db: SystemDb): SignInAttempts {
@@ -58,6 +60,19 @@ export function postgresSignInAttempts(db: SystemDb): SignInAttempts {
       )`, [instant, new Date(now - replayRetentionMs)]);
       return result;
     }),
+    // use() removes the old rows.
+    count: (key, now, windowMs) => db.transaction(async (tx) => {
+      const { rows: [row] } = await tx.query<{ wrong_count: number; expires_at: Date }>(
+        `insert into public.sign_in_attempts as a (key, next_send_at, wrong_count, expires_at) values ($1, $2, 1, $3)
+        on conflict (key) do update set
+          wrong_count = case when a.expires_at > excluded.next_send_at then a.wrong_count + 1 else 1 end,
+          expires_at = case when a.expires_at > excluded.next_send_at then a.expires_at else excluded.expires_at end,
+          next_send_at = excluded.next_send_at
+        returning wrong_count, expires_at`,
+        [key, new Date(now), new Date(now + windowMs)],
+      );
+      return { used: row!.wrong_count, endsAt: +row!.expires_at };
+    }),
   };
 }
 
@@ -84,6 +99,13 @@ export function memorySignInAttempts(): SignInAttempts {
       } finally {
         for (const id of keys) if (pending.get(id) === next) pending.delete(id);
       }
+    },
+    async count(key, now, windowMs) {
+      const row = rows.get(key);
+      const running = row && row.expiresAt > now;
+      const next = { nextSendAt: now, wrongCount: running ? row.wrongCount + 1 : 1, expiresAt: running ? row.expiresAt : now + windowMs };
+      rows.set(key, next);
+      return { used: next.wrongCount, endsAt: next.expiresAt };
     },
   };
   return store;

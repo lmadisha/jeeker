@@ -725,6 +725,124 @@ describe('public and service', () => {
   });
 });
 
+const writes = (method: string) => method !== 'GET';
+
+describe('the limit on changes per account', () => {
+  const cases = Object.values(groups).flat();
+
+  async function send(entry: EndpointCase, accountWrites: number) {
+    const f = await fixture(entry.booking);
+    const request = await serve({
+      ...f.options, codeLimits: { accountWrites }, ...(entry.afterStart && { now: () => Date.parse(start) }),
+    });
+    const [method, template] = entry.endpoint.split(' ') as [string, string];
+    const body = typeof entry.payload === 'function' ? entry.payload(f) : entry.payload;
+    return { method, response: await request(method, entry.path?.(f) ?? template, entry.actor, body) };
+  }
+
+  test.each(cases)('with no changes left: $endpoint', async (entry) => {
+    const { method, response } = await send(entry, 0);
+    if (!writes(method)) return expect(response.status).not.toBe(429);
+    expect(response.status).toBe(429);
+    const { error } = await response.json() as { error: { code: string; details: { reason: string; retry_after_seconds: number } } };
+    expect(error).toMatchObject({ code: 'rate_limited', details: { reason: 'too_many_requests' } });
+    expect(response.headers.get('Retry-After')).toBe(String(error.details.retry_after_seconds));
+    expect(error.details.retry_after_seconds).toBeGreaterThanOrEqual(1);
+    expect(error.details.retry_after_seconds).toBeLessThanOrEqual(60);
+  });
+
+  // One change is allowed, so a request that counted twice would be refused.
+  test.each(cases.filter(({ endpoint }) => !endpoint.startsWith('GET ')))('counts once: $endpoint', async (entry) => {
+    expect((await send(entry, 1)).response.status).not.toBe(429);
+  });
+
+  test.each(publicEndpoints)('does not limit $endpoint', async ({ endpoint, payload }) => {
+    const request = await serve({ ...accounts(), codeLimits: { accountWrites: 0 } });
+    const [method, path] = endpoint.split(' ') as [string, string];
+    expect((await request(method, path, undefined, payload)).status).not.toBe(429);
+  });
+
+  test.each(serviceEndpoints)('does not limit $endpoint', async ({ endpoint }) => {
+    const { options } = await fixture();
+    const request = await serve({ ...options, codeLimits: { accountWrites: 0 } });
+    const [method, path] = endpoint.split(' ') as [string, string];
+    const body = JSON.stringify({ id: 'fixture-event', type: 'CHARGE_FAILED', reference: 'unrelated', amount: { cents: 28750, currency: 'ZAR' } });
+    const headers = path === '/v1/webhooks/payments' ? options.paymentProvider.signMessage(Buffer.from(body)) : undefined;
+    expect((await request(method, path, options.tasksSecret, body, headers)).status).toBe(200);
+  });
+});
+
+describe('a refused change moves no money', () => {
+  async function limited(status?: BookingStatus) {
+    const f = await fixture(status);
+    let clock = now;
+    const request = await serve({ ...f.options, codeLimits: { accountWrites: 1 }, now: () => clock });
+    const useUp = async (actor: Actor) => assertStatus(
+      await request('PATCH', '/v1/me', actor, { settings: { notifications: { message: false } } }), 200, 'another change');
+    const refused = async (response: Promise<Response>) => assertStatus(await response, 429, 'over the limit');
+    return { f, request, useUp, refused, wait: () => { clock += 60_000; } };
+  }
+  const key = { 'Idempotency-Key': 'money-fixture' };
+
+  test('hire', async () => {
+    const { f, request, useUp, refused, wait } = await limited();
+    const checkout = vi.spyOn(f.options.paymentProvider, 'createCheckout');
+    const send = () => request('POST', `/v1/applications/${f.applicationId}/hire`, 'client', undefined, key);
+    await useUp('client');
+    await refused(send());
+    expect(checkout).not.toHaveBeenCalled();
+    expect(f.options.bookings.bookings.size).toBe(0);
+    wait();
+    await assertStatus(await send(), 201, 'after the wait');
+  });
+
+  test('checkout', async () => {
+    const { f, request, useUp, refused, wait } = await limited('awaiting_payment');
+    f.options.bookings.bookings.get(f.bookingId)!.booking.expires_at = new Date(now + 600_000).toISOString();
+    const checkout = vi.spyOn(f.options.paymentProvider, 'createCheckout');
+    const send = () => request('POST', `/v1/bookings/${f.bookingId}/checkout`, 'client', undefined, key);
+    await useUp('client');
+    await refused(send());
+    expect(checkout).not.toHaveBeenCalled();
+    expect(f.options.bookings.bookings.get(f.bookingId)!.booking.status).toBe('awaiting_payment');
+    wait();
+    const paid = await send();
+    expect(paid.status).toBe(200);
+    const answer = await paid.json();
+    await refused(send());
+    wait();
+    const again = await send();
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual(answer);
+    expect(checkout).toHaveBeenCalledTimes(1);
+  });
+
+  test('cancel', async () => {
+    const { f, request, useUp, refused, wait } = await limited('funded');
+    const cancel = vi.spyOn(f.options.cancellations, 'cancel');
+    const send = () => request('POST', `/v1/bookings/${f.bookingId}/cancel`, 'worker', { refund_cents: 28750 }, key);
+    await useUp('worker');
+    await refused(send());
+    expect(cancel).not.toHaveBeenCalled();
+    expect(f.options.bookings.bookings.get(f.bookingId)!.booking.status).toBe('funded');
+    wait();
+    await assertStatus(await send(), 200, 'after the wait');
+  });
+
+  test('payout account', async () => {
+    const { f, request, useUp, refused, wait } = await limited();
+    const register = vi.spyOn(f.options.paymentProvider, 'registerPayoutAccount');
+    const send = () => request('POST', '/v1/me/payout-account', 'worker',
+      { accountHolder: 'Fixture User', bankCode: '000', accountNumber: '000000', accountType: 'savings' }, key);
+    await useUp('worker');
+    await refused(send());
+    expect(register).not.toHaveBeenCalled();
+    expect(await f.options.payoutAccounts.find(actorIds.worker)).toBeNull();
+    wait();
+    await assertStatus(await send(), 200, 'after the wait');
+  });
+});
+
 test('the email outbox task requires a key, drains once per key and reports missing configuration', async () => {
   const { options } = await fixture();
   const drain = vi.spyOn(options.emailOutbox, 'drain');

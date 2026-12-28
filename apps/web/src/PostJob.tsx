@@ -8,7 +8,7 @@ import {
   updateJob,
   type ClientOptions,
 } from '@jeeker/api-client';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { addressInText, feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
@@ -123,7 +123,7 @@ function problemFor(error: unknown): { message: string; field?: string; notVerif
   }
   if (error.code === 'id_not_verified') return { message: en.notVerified.body, notVerified: true };
   if (error.status === 403) return { message: t.notAllowed, error };
-  return { message: error.message };
+  return { message: error.code === 'rate_limited' ? errorText(error.code) : error.message };
 }
 
 /** C-02 on web: category, details, price, summary, then the posted state. Calls GET /v1/categories and POST /v1/jobs. */

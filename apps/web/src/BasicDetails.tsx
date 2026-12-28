@@ -101,7 +101,8 @@ export function BasicDetailsForm({ client, onDone, me, onBack, backLabel = en.se
       setPhoto(result.photo_url);
     } catch (error) {
       const status = error instanceof ApiError ? error.status : undefined;
-      setPhotoError(status === 413 ? en.details.photoTooLarge : status === 415 ? en.details.photoWrongType : en.details.photoFailed);
+      setPhotoError(status === 413 ? en.details.photoTooLarge : status === 415 ? en.details.photoWrongType
+        : status === 429 ? errorText('rate_limited') : en.details.photoFailed);
     } finally {
       setUploading(false);
     }

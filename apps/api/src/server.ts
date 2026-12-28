@@ -6,6 +6,7 @@ import { Buffer } from 'node:buffer';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import type { PaymentProvider } from '@jeeker/payments';
+import { AI_DRAFT_LIMIT, AI_LIMIT_WINDOW_MS } from '@jeeker/shared';
 
 import type { EmailCodes } from './email/codes';
 import type { EmailOutbox } from './email/outbox';
@@ -170,7 +171,7 @@ export interface ApiServerOptions {
   /** Header the proxy in front sets to the visitor's address, for the code limits. */
   clientIpHeader?: string;
   /** Overrides the code limits in packages/shared, for tests. */
-  codeLimits?: { perVisitor?: number; smsTotal?: number };
+  codeLimits?: { perVisitor?: number; smsTotal?: number; accountWrites?: number };
   payouts?: PayoutDispatcher;
   refunds?: RefundDispatcher;
   /** Applies a cancellation. Defaults to the Postgres repository when systemDb is set. */
@@ -306,14 +307,15 @@ export function createApiHandler({
   const authRoutes = createAuthRoutes({ service, clientIpHeader, now });
   const phoneRoutes = createPhoneRoutes({ service, clientIpHeader, policyUrls, storage, now });
   const emailRoutes = createEmailRoutes({ service, clientIpHeader, policyUrls, storage, now });
-  const deviceRoute = createDeviceRoutes(service, devices, push, now);
+  const deviceRoute = createDeviceRoutes(service, devices, push);
   const payoutAccountRoute = createPayoutAccountRoute(service, payoutAccounts, paymentProvider);
   const uploadPhoto = createPhotoRoute({ service, storage });
   const certificateRoutes = createCertificateRoutes({ service, storage }, certificates);
   const idDocumentRoute = createIdDocumentRoute({ service, storage }, idDocuments);
   const jobRoutes = createJobRoutes({
     accounts: service,
-    jobs: new JobService(jobs, ai, now),
+    jobs: new JobService(jobs, ai, now,
+      (userId) => service.waitFor('draft-note', userId, AI_DRAFT_LIMIT, AI_LIMIT_WINDOW_MS)),
     storage,
     now,
   });

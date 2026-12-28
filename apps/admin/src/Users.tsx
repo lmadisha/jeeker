@@ -1,7 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { LoadingState, EmptyState, RequestState } from './ScreenState';
+import { LoadingState, EmptyState, RequestState, requestFailure } from './ScreenState';
 import {
   ApiError,
   getAdminUser,
@@ -29,7 +29,7 @@ function failureText(failure: unknown, onExit: Exit, fallback: string) {
   if (failure.status === 401) onExit(t.expired);
   if (failure.status === 403) return u.forbidden;
   if (failure.status === 404) return u.notFound;
-  return failure.status === 0 ? t.offline : fallback;
+  return requestFailure(failure, fallback);
 }
 
 const displayName = (user: AdminUserSummary) =>

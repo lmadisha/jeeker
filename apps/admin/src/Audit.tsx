@@ -1,7 +1,7 @@
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { LoadingState, EmptyState, ErrorState, RequestState } from './ScreenState';
+import { LoadingState, EmptyState, ErrorState, RequestState, requestFailure } from './ScreenState';
 import {
   ApiError,
   listAuditLog,
@@ -39,7 +39,7 @@ function failureText(
   if (failure.status === 403) return forbidden;
   if (failure.status === 404) return a.notFound;
   if (failure.status === 409) return a.notStaff;
-  return failure.status === 0 ? t.offline : fallback;
+  return requestFailure(failure, fallback);
 }
 
 function entryText(entry: AuditLogItem) {
@@ -169,7 +169,7 @@ function Log({ options, onExit }: { options: Options; onExit: Exit }) {
               </li>
             ))}
           </ul>
-          {error && <ErrorState message={error.message} />}
+          {error && <ErrorState message={requestFailure(error, error.message)} />}
           {more && <LoadingState label={a.loadingMore} />}
           {cursor && (
             <button

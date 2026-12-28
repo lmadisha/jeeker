@@ -1,12 +1,13 @@
 import {
   ApiError,
+  canSendAgain,
   deleteOfferingMedia,
   newIdempotencyKey,
   uploadOfferingMedia,
   type ClientOptions,
 } from '@jeeker/api-client';
 import { fontFamily, radius, space, type } from '@jeeker/design-tokens';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import {
   OFFERING_CLIP_MAX_BYTES,
   OFFERING_CLIP_MAX_SECONDS,
@@ -87,6 +88,7 @@ type Upload = { file: ArrayBuffer; contentType: string; key: string };
 function problemFor(error: unknown) {
   if (!(error instanceof ApiError)) return t.failed;
   if (error.code === 'network_error') return t.offline;
+  if (error.code === 'rate_limited') return errorText(error.code);
   if (error.code === 'media_limit_reached') return t.limit;
   if (error.details?.field === 'clip_duration') {
     return t.tooLong.replace('{seconds}', String(OFFERING_CLIP_MAX_SECONDS));
@@ -120,7 +122,7 @@ export function OfferingMediaEditor({
       setPending(undefined);
     } catch (error) {
       setProblem(problemFor(error));
-      setPending(error instanceof ApiError && (error.status === 0 || error.status >= 500) ? next : undefined);
+      setPending(error instanceof ApiError && canSendAgain(error) ? next : undefined);
     } finally {
       setBusy(undefined);
     }

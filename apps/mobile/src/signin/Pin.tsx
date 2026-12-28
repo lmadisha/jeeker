@@ -74,10 +74,11 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
       if (code === 'rate_limited' && details?.retry_after_seconds && (!limit || details.reason === 'new_pin_required')) {
         setWait(details.retry_after_seconds);
       }
-      setError(limit ?? (email && code === 'rate_limited' ? en.signIn.emailCodeResendTooSoon
+      const tooSoon = code === 'rate_limited' && !!details?.retry_after_seconds;
+      setError(limit ?? (email && tooSoon ? en.signIn.emailCodeResendTooSoon
         : !email && code === 'sign_in_unavailable'
           ? (phoneChannel === 'sms' ? en.signIn.smsUnavailable : en.signIn.whatsAppUnavailable).replace('{seconds}', String(PIN_RESEND_WAIT_SECONDS))
-          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code)));
+          : errorText(tooSoon ? 'pin_resend_too_soon' : code)));
     } finally {
       setSending(false);
     }

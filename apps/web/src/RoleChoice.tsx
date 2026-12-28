@@ -2,7 +2,7 @@
 
 import { newIdempotencyKey, setRoles, ApiError, type ClientOptions } from '@jeeker/api-client';
 import { cssColour as c, fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
-import { en } from '@jeeker/i18n';
+import { en, errorText } from '@jeeker/i18n';
 import type { AccountResponse, UserType } from '@jeeker/shared';
 import { useRef, useState } from 'react';
 
@@ -23,7 +23,7 @@ export default function RoleChoice({ client, onDone, initialTypes = [], onBack, 
   backLabel?: string;
 }) {
   const [chosen, setChosen] = useState<UserType[]>(initialTypes);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'offline' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'offline' | 'limited' | 'failed'>('idle');
   const key = useRef(newIdempotencyKey());
 
   const toggle = (t: UserType) => {
@@ -37,11 +37,13 @@ export default function RoleChoice({ client, onDone, initialTypes = [], onBack, 
       onDone(await setRoles(client, chosen, key.current));
     } catch (error) {
       // A rejected fetch (no ApiError) means the request never got an answer.
-      setStatus(error instanceof ApiError && error.code !== 'network_error' ? 'failed' : 'offline');
+      setStatus(!(error instanceof ApiError) || error.code === 'network_error' ? 'offline'
+        : error.code === 'rate_limited' ? 'limited' : 'failed');
     }
   };
 
-  const message = status === 'offline' ? en.roleErrorOffline : status === 'failed' ? en.roleErrorFailed : null;
+  const message = status === 'offline' ? en.roleErrorOffline : status === 'failed' ? en.roleErrorFailed
+    : status === 'limited' ? errorText('rate_limited') : null;
   const disabled = chosen.length === 0 || status === 'saving';
 
   return (

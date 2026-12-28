@@ -35,6 +35,12 @@ Product API requests carry the session token returned by sign-in, and requests t
 
 The app decides what to do from `code` and shows the matching text from `packages/i18n`, keyed by `code`. `message` is an English fallback for developers and logs; the API does not import the language files (`docs/repo-map.md`).
 
+### Changes per account
+
+An account can send 120 requests a minute that change something (`ACCOUNT_WRITES_PER_MINUTE`, #382). Every authenticated `POST`, `PUT`, `PATCH` and `DELETE` counts, also one that is then refused or that repeats an earlier key. The window is a fixed minute that starts with the first counted request. The count is in PostgreSQL, so all API processes share it and it lasts through a restart. Without the counter's settings each process counts for itself (`docs/environments.md`). A request that gets `403 account_suspended` is not counted. Over the limit the answer is `429 rate_limited` with `details.reason` `too_many_requests`, `Retry-After` and `details.retry_after_seconds`, and nothing else happens: send the same request with the same key after the wait.
+
+This limit does not cover `GET` requests, `GET /health`, the [payment webhook](#payment-webhook), `/v1/tasks/*` or `/v1/auth/*`, which has [its own limits](#sign-in).
+
 Shared in-process response replays expire 24 hours after completion and can
 be evicted sooner when a store reaches 10,000 entries. Answers of the sign-in,
 phone and email code endpoints expire after 10 minutes, the life of a code (#288).
@@ -198,7 +204,7 @@ FR-09 applicant cap auto-close is deferred. See [Block a user](#block-a-user-fr-
 
 The endpoint writes no application, notification, booking or ledger rows and takes no `Idempotency-Key`. The worker edits the note and sends it with `POST /v1/jobs/{id}/applications`. Nothing is sent on the worker's behalf (rule 12).
 
-Each authenticated worker can request 10 drafts per fixed one-hour window on an API instance. The window starts with the first eligible request. Requests that fail authentication, permission or eligibility checks do not use the allowance. Further eligible requests return `429 rate_limited` with `Retry-After` in whole seconds, rounded up, and skip the AI call.
+Each authenticated worker can request 10 drafts per fixed one-hour window, counted for all API processes. The window starts with the first eligible request. Requests that fail authentication, permission or eligibility checks do not use the allowance. Further eligible requests return `429 rate_limited` with `Retry-After` in whole seconds, rounded up, and skip the AI call.
 
 The AI sees only the job's category and title and the worker's own completed jobs and rating in that category. No name, phone, address, photo, ID data or client details. Its reply is untrusted: it is trimmed and must be non-empty and at most 500 characters within 2 seconds. When the AI is off, fails, is slow or returns anything else, the response is a template note from `packages/i18n` with `source: "template"`.
 
@@ -1315,7 +1321,7 @@ All three mutations require a bearer session and an `Idempotency-Key`. A retry w
 
 - `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction.
 - `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
-- `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds in the same API instance returns `429 rate_limited` with `Retry-After` and `details.retry_after_seconds`.
+- `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds, counted for all API processes, returns `429 rate_limited` with `Retry-After` and `details.retry_after_seconds`.
 
 Missing keys, invalid tokens and unsupported platforms return `422 validation_failed`. A suspended caller gets `403 account_suspended` for registration and test sends. The API returns `503 devices_unavailable` when the device repository is unavailable.
 
@@ -1473,7 +1479,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `jobs_unavailable`             | 503      | No job store is wired in this environment                                                                                          |
 | `bookings_unavailable`         | 503      | No booking store or payment provider is wired in this environment                                                                  |
 | `payment_provider_unavailable` | 502, 503 | Checkout could not start (502), or the webhook is missing its provider or system database (503)                                    |
-| `rate_limited`                 | 429      | Too many requests. `Retry-After` and `details.retry_after_seconds` give the delay in whole seconds. Code requests add `details.reason` `new_pin_required`, `too_many_codes` or `sms_paused` |
+| `rate_limited`                 | 429      | Too many requests. `Retry-After` and `details.retry_after_seconds` give the delay in whole seconds. Code requests add `details.reason` `new_pin_required`, `too_many_codes` or `sms_paused`. The [limit on changes per account](#changes-per-account) adds `too_many_requests` |
 | permission_denied              | 403      | The caller's type or level does not hold the permission the endpoint needs. The details name the permission and the level required |
 
 Every refused `can()` goes through `sendDenied` in `apps/api/src/http.ts`. It answers `id_not_verified` when `denialReason` in `packages/shared` finds the user would pass at level 2, and `permission_denied` otherwise. A level-1 user opening a chat thread gets `id_not_verified` too, not `not_found`.

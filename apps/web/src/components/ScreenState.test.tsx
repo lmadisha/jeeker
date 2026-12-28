@@ -85,3 +85,11 @@ test('shows an API connection failure and clears it after an HTTP response', asy
   expect(container.textContent).toBe('');
   await act(() => root.unmount());
 });
+
+test('a refusal for too many requests shows our own text', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(() => root.render(<RequestState error={new ApiError(429, 'rate_limited', 'Too many changes.')} retry={() => {}} />));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain(en.errors.rate_limited);
+  await act(() => root.unmount());
+});

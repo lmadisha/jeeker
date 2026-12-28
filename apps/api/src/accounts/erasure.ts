@@ -8,6 +8,7 @@ import { disputePhotoPrefix } from '../bookings/dispute-evidence';
 import { readJson, sendError, sendJson } from '../http';
 import { mutationKey } from '../mutate';
 import type { AccountService } from './account.service';
+import { tooManyChanges } from './routes';
 import type { ErasureTask, UserRepository } from './user.repository';
 
 export function accountErasure(service: AccountService, users?: UserRepository, storage?: StorageAdapter) {
@@ -71,6 +72,7 @@ export function accountErasure(service: AccountService, users?: UserRepository, 
     const user = token && await service.authenticate(token);
     if (token === null) return unauthenticated(response);
     if (user === 'unavailable') return unavailable(response);
+    if (user && await tooManyChanges(request, response, service, user.id)) return;
     if (user && !can(user, 'account.manage', { ownerId: user.id })) return forbidden(response);
     const key = mutationKey(request);
     if (!key) return sendError(response, 422, 'validation_failed', 'Send an Idempotency-Key.', { field: 'idempotency_key' });

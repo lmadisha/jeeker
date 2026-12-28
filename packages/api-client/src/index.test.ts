@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { ApiError, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
+import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -283,4 +283,38 @@ test('the email editor delays resend after a locked check', async () => {
   } finally {
     now.mockRestore();
   }
+});
+
+test.each([
+  ['an empty body', async () => { throw new SyntaxError('empty'); }],
+  ['a page', async () => JSON.parse('<html>Too many requests</html>')],
+  ['another code', async () => ({ error: { code: 'firewall_blocked', message: 'Blocked.' } })],
+])('a 429 with %s is rate_limited', async (_name, json) => {
+  const fetch: FetchLike = async () => ({ ok: false, status: 429, json });
+  await expect(getMe({ baseUrl: 'http://api', getToken: () => 't', fetch })).rejects.toMatchObject({
+    status: 429, code: 'rate_limited',
+  });
+});
+
+test.each([0, 429, 500, 503])('the same request may go again after status %i', (status) => {
+  expect(canSendAgain({ status })).toBe(true);
+});
+
+test.each([undefined, 401, 409, 422])('the same request may not go again after status %s', (status) => {
+  expect(canSendAgain({ status })).toBe(false);
+});
+
+test('the email editor keeps its key after too many changes, and starts no countdown', async () => {
+  const keys: string[] = [];
+  const editor = createEmailEditor({ baseUrl: 'http://api', getToken: () => 't', fetch: async (_url, init) => {
+    keys.push(init.headers['Idempotency-Key']!);
+    return { ok: false, status: 429, json: async () => ({ error: {
+      code: 'rate_limited', message: 'x', details: { reason: 'too_many_requests', retry_after_seconds: 30 },
+    } }) };
+  } }, 'change', { ...me, email: null, email_verified: false } as unknown as Parameters<typeof createEmailEditor>[2]);
+  editor.setEmail('next@example.net');
+  await editor.save();
+  await editor.save();
+  expect(keys[1]).toBe(keys[0]);
+  expect(editor.snapshot()).toMatchObject({ error: 'rate_limited', resendAt: 0, step: 'address' });
 });

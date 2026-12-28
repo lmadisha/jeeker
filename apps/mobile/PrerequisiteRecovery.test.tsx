@@ -264,6 +264,27 @@ test('Apply keeps Send in the bar, and a failed send brings its text into view',
   });
 });
 
+test('Apply asks to wait after too many changes, keeps the note and retries with the same key', async () => {
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(getOpenJob).mockResolvedValue(eligibleJob);
+  vi.mocked(applyToJob).mockRejectedValue(new ApiError(429, 'rate_limited', 'Too many changes.'));
+
+  await withScreen(ApplyToJob, async (view) => {
+    const field = view.querySelector('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'Kept note');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => button(view, en.browseJobs.sendApplication).click());
+    expect(view.textContent).toContain(en.errors.rate_limited);
+    expect(view.querySelector('textarea')!.value).toBe('Kept note');
+    await act(async () => button(view, en.postJob.retry).click());
+    const [first, second] = vi.mocked(applyToJob).mock.calls;
+    expect(second![3]).toBe(first![3]);
+    expect(second![2]).toEqual({ note: 'Kept note' });
+  });
+});
+
 test.each([
   ['applied', en.errors.already_applied],
   ['missing', en.browseJobs.notOpen],

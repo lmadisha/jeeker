@@ -1,6 +1,11 @@
 /** The UI states derived from a request, independent of its renderer. */
 export type RequestError = { status?: number; code?: string; message?: string; details?: Record<string, unknown> };
 
+/** No answer, a refusal for too many requests, or a server fault: the same request may go again with the same key. */
+export function canSendAgain({ status }: { status?: number }) {
+  return status === 0 || status === 429 || (status ?? 0) >= 500;
+}
+
 export function requestState({ error, loading, empty }: {
   error?: RequestError;
   loading?: boolean;

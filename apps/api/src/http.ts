@@ -19,7 +19,7 @@ export function sendRateLimited(
   response: ServerResponse,
   seconds: number,
   message: string,
-  reason?: 'new_pin_required' | 'too_many_codes' | 'sms_paused',
+  reason?: 'new_pin_required' | 'too_many_codes' | 'sms_paused' | 'too_many_requests',
 ) {
   response.setHeader('Retry-After', String(seconds));
   sendError(response, 429, 'rate_limited', message, {

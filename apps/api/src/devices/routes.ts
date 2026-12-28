@@ -32,13 +32,9 @@ export function createDeviceRoutes(
   service: AccountService,
   devices: DeviceRepository | undefined,
   push: PushAdapter,
-  now = Date.now,
 ) {
   const notifyUser = devices && createNotifyUser(devices, push);
   const mutate = createMutationReplay<Result>((result) => result.status !== 429);
-  // ponytail: the cooldown is per API instance. Multiple instances allow one send per user per instance per minute.
-  const nextTestAt = new Map<string, number>();
-  const cooldownMs = PUSH_TEST_COOLDOWN_SECONDS * 1000;
 
   return async function deviceRoute(
     request: IncomingMessage, response: ServerResponse, segment: string | undefined,
@@ -84,14 +80,8 @@ export function createDeviceRoutes(
         } };
       }
       return { run: async () => {
-        const time = now();
-        const remaining = (nextTestAt.get(user.id) ?? time) - time;
-        if (remaining > 0) return { status: 429, seconds: Math.ceil(remaining / 1000) };
-        const until = time + cooldownMs;
-        nextTestAt.set(user.id, until);
-        setTimeout(() => {
-          if (nextTestAt.get(user.id) === until) nextTestAt.delete(user.id);
-        }, cooldownMs).unref();
+        const seconds = await service.waitFor('test-push', user.id, 1, PUSH_TEST_COOLDOWN_SECONDS * 1000);
+        if (seconds !== undefined) return { status: 429, seconds };
         const sent = await notifyUser(user.id, { title: messages.push.testTitle });
         return { status: 200, sent };
       } };

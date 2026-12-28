@@ -66,7 +66,7 @@ export default function Phone({ email = false, onPhoneCode, onBack }: {
         if (code === 'sign_in_unavailable') setFailed(target);
         setError(limit ?? (!email && code === 'sign_in_unavailable'
           ? (channel === 'sms' ? t.smsUnavailable : t.whatsAppUnavailable).replace('{seconds}', String(PIN_RESEND_WAIT_SECONDS))
-          : errorText(code === 'rate_limited' ? 'pin_resend_too_soon' : code)));
+          : errorText(code === 'rate_limited' && wait ? 'pin_resend_too_soon' : code)));
       }
     } finally {
       setBusy(false);

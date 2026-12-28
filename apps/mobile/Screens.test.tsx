@@ -13,6 +13,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import AddPhone from './app/add-phone';
 import BasicDetailsRoute from './app/basic-details';
 import ChooseRole from './app/choose-role';
+import { RequestState } from './src/components/ScreenState';
 import ConfirmHirePage from './src/ConfirmHire';
 import ForYou from './src/ForYou';
 import { MyJobsPage } from './src/MyJobs';
@@ -453,4 +454,10 @@ test('adding a phone number has a Back, and signing in has none', async () => {
   await act(async () => root.unmount());
   await mount(<Phone />);
   expect(count(en.push.back)).toBe(0);
+});
+
+test('a refusal for too many requests shows our own text', async () => {
+  await mount(<RequestState error={new ApiError(429, 'rate_limited', 'Too many changes.')} retry={() => {}} />);
+  expect(view.textContent).toContain(en.errors.rate_limited);
+  expect(view.textContent).not.toContain('Too many changes.');
 });

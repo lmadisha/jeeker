@@ -111,6 +111,36 @@ test('a failed send keeps its text before the back link, and the button says Try
   expect(screen.querySelector('textarea')!.disabled).toBe(true);
 });
 
+test('a send refused for too many changes asks to wait, keeps the note and retries with the same key', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.mocked(getOpenJob).mockResolvedValue(job);
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(applyToJob).mockReset().mockRejectedValue(new ApiError(429, 'rate_limited', 'Too many changes.'));
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<ApplyToJob />));
+    const field = container.querySelector('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'Kept note');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const button = container.querySelector<HTMLButtonElement>('.jk-action-button button')!;
+    await act(async () => button.click());
+    expect(container.querySelector('[role="alert"]')!.textContent).toContain(en.errors.rate_limited);
+    expect(container.querySelector('textarea')!.value).toBe('Kept note');
+    await act(async () => button.click());
+    const [first, second] = vi.mocked(applyToJob).mock.calls;
+    expect(second![3]).toBe(first![3]);
+    expect(second![2]).toEqual({ note: 'Kept note' });
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
 test('disables Send when the worker has no active offering', () => {
   const html = render({ kind: 'ready', job: { ...job, my_offering: null }, firstName: 'Lebo' });
   expect(html).toContain('Add this job type to your profile first.');

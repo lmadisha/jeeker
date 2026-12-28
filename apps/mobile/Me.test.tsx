@@ -290,6 +290,15 @@ test('a failed sign-out shows the error and stays', async () => {
   expect(mocks.router.replace).not.toHaveBeenCalled();
 });
 
+test('a sign-out refused for too many changes asks to wait and stays', async () => {
+  vi.mocked(getMe).mockResolvedValue(account({ suspended: true }));
+  mocks.removePushDevices.mockRejectedValue(refusal(429, 'rate_limited'));
+  await render(<Start />);
+  await act(async () => button(en.signIn.signOut).click());
+  expect(view.textContent).toContain(en.errors.rate_limited);
+  expect(session.token).toBe('first');
+});
+
 test('a 401 whose sign-out fails says so', async () => {
   vi.mocked(getMe).mockRejectedValue(refusal(401, 'unauthenticated'));
   mocks.removePushDevices.mockRejectedValue(new Error('push unavailable'));

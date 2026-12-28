@@ -1,6 +1,5 @@
 import {
   addressInText,
-  AI_DRAFT_LIMIT,
   AI_LIMIT_WINDOW_MS,
   AI_REASON_APPLICANTS,
   AI_REASON_JOBS,
@@ -23,8 +22,8 @@ import { applicantRulesReason, scoreMatch } from '../matching/score';
 
 import type { AddressInText, DraftFacts, DraftFactsResult, JobApplicantRow, JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
-// ponytail: counters live in process memory, so the ceilings are per container instance.
-// Move the counters to Postgres or Redis when the API scales out.
+// ponytail: the AI reason counters live in process memory, so that ceiling is per container instance.
+// Count them with AccountService.waitFor() when the API scales out (#277).
 class AiRequestLimit {
   private readonly windows = new Map<string, { used: number; endsAt: number }>();
   private nextSweep = 0;
@@ -65,7 +64,6 @@ function rulesReason(job: OpenJob): JobReason {
  * Never log a job: the address and description are personal data.
  */
 export class JobService {
-  private readonly draftLimit = new AiRequestLimit(AI_DRAFT_LIMIT);
   private readonly reasonsLimit = new AiRequestLimit(AI_REASONS_LIMIT);
 
   constructor(
@@ -73,6 +71,8 @@ export class JobService {
     /** Optional: without it, or when it fails, every reason is built from the rules. */
     private readonly ai?: AiAdapter,
     private readonly now: () => number = Date.now,
+    /** Counts one draft. Over the limit: the seconds to wait. */
+    private readonly draftWait: (userId: string) => Promise<number | undefined> = async () => undefined,
   ) {}
 
   /** False in production until the database is wired in. */
@@ -177,11 +177,11 @@ export class JobService {
     return { application };
   }
 
-  /** Reads only. The AI sees the job's category and title and the worker's own numbers, never a person. */
+  /** Saves nothing but the count for the limit. The AI sees the job's category and title and the worker's own numbers, never a person. */
   async draftNote(userId: string, id: string): Promise<DraftNoteResult> {
     const facts = await this.jobs!.draftFacts(userId, id);
     if (typeof facts === 'string' || 'kind' in facts) return facts;
-    const retryAfterSeconds = this.draftLimit.take(userId, this.now());
+    const retryAfterSeconds = await this.draftWait(userId);
     if (retryAfterSeconds !== undefined) return { kind: 'rate_limited', retryAfterSeconds };
     const { title, category_name: category, jobs_completed, rating_avg: rating } = facts;
     const ai = this.ai;

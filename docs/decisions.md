@@ -296,7 +296,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - The AI writes reasons for the first 5 recommended jobs and the first 10 pending applicants. All others get a rule's reason. (#123, #126)
 - Without the AI, an applicant's reason is "new" for someone without completed jobs, otherwise the strongest part of the score. "Well rated" needs at least 4 stars. (#126)
 - A drafted note is only a start: the worker edits and sends it. (#124)
-- A person gets 10 drafts and 60 AI calls for reasons an hour in each API process. After that a draft answers `429`, and the lists show the rule's reasons. (#277)
+- A person gets 10 drafts an hour, counted for all API processes, and 60 AI calls for reasons an hour in each API process. After that a draft answers `429`, and the lists show the rule's reasons. (#277, #382)
 - A test with fixed data checks the ranking: name, photo, gender and age change nothing, a newcomer reaches the first five, and the order is the same with the AI on, off or failing. (#126)
 
 ## Design and app behaviour
@@ -341,6 +341,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - Reading your own records needs no new permission: notices use `account.manage`, and earnings and payments use `bookings.view`. So the permission matrix stays short. (#96, #101, #115)
 - An error's `message` is English for developers. The apps show their own text for its `code`, from the language files. (#63)
 - Every `429` is `rate_limited` with `Retry-After`, so that callers can treat all limits the same. (#158)
+- An account can send 120 requests a minute that change something (`ACCOUNT_WRITES_PER_MINUTE`), counted in the database for all API processes. Reading is not counted. The payment provider's messages and the scheduled tasks have no limit, because a refused payment message could leave a paid booking unfunded. The firewall limits requests per connection from the first deployment on (#406). (Owner, #382)
 - API code is grouped by feature in `apps/api/src/<feature>/`, with service, repository, fake and routes. Shared parts stay in `src/`. There are no base classes and no dependency injection framework. (Owner, #192)
 - The API uses Node's own HTTP server without a framework. Admin is React on Vite, ESLint checks the import rules, and Vitest runs the tests. An API framework or Turborepo comes only when it is needed. (#42)
 - The repository is one pnpm workspace, so that types and the permission matrix are shared. (2026-11)

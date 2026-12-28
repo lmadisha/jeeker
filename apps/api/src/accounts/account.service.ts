@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 
-import { CODE_LIMIT_WINDOW_SECONDS, CODES_PER_VISITOR, MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, SMS_CODES_TOTAL, type PhoneChannel, type SettingsPatch, type UserType } from '@jeeker/shared';
+import { ACCOUNT_WRITES_PER_MINUTE, CODE_LIMIT_WINDOW_SECONDS, CODES_PER_VISITOR, MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, SMS_CODES_TOTAL, type PhoneChannel, type SettingsPatch, type UserType } from '@jeeker/shared';
 
 import type { AuthAdapter } from '../adapters/auth';
 import type { EmailCodes } from '../email/codes';
@@ -21,6 +21,9 @@ export interface CodeWait {
  * Phone sign-in and email verification have independent providers.
  */
 export class AccountService {
+  // Without the settings for a shared counter, sign-in is off and each process counts changes for itself.
+  private readonly counters: SignInAttempts;
+
   constructor(
     private readonly users?: UserRepository,
     private readonly auth?: AuthAdapter,
@@ -29,8 +32,10 @@ export class AccountService {
     private readonly attempts: SignInAttempts | null = memorySignInAttempts(),
     private readonly attemptSecret: string | Buffer = randomBytes(32),
     private readonly phoneCodes?: PhoneCodes,
-    private readonly codeLimits: { perVisitor?: number; smsTotal?: number } = {},
-  ) {}
+    private readonly codeLimits: { perVisitor?: number; smsTotal?: number; accountWrites?: number } = {},
+  ) {
+    this.counters = attempts ?? memorySignInAttempts();
+  }
 
   get signInAvailable() {
     return Boolean(this.users && this.phoneCodes && this.attempts);
@@ -42,6 +47,17 @@ export class AccountService {
 
   private key(subject: string, window?: number | string) {
     return createHmac('sha256', this.attemptSecret).update(JSON.stringify(['sign-in-attempts', subject, window])).digest('hex');
+  }
+
+  /** Counts one more for this account. Over the limit: the seconds until the window ends. */
+  async waitFor(name: string, userId: string, limit: number, windowMs: number): Promise<number | undefined> {
+    const now = this.now();
+    const { used, endsAt } = await this.counters.count(this.key(`${name}:${userId}`), now, windowMs);
+    return used > limit ? Math.max(1, waitSeconds(endsAt, now)) : undefined;
+  }
+
+  writeWait(userId: string) {
+    return this.waitFor('account-writes', userId, this.codeLimits.accountWrites ?? ACCOUNT_WRITES_PER_MINUTE, 60_000);
   }
 
   /** `address` is the visitor's, from clientAddress(). Only its HMAC is stored. */

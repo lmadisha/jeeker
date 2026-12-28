@@ -17,7 +17,7 @@ export default function SignOutButton() {
     try {
       await signOut();
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'network_error' ? errorText(e.code) : en.push.signOutFailed);
+      setError(e instanceof ApiError && (e.code === 'network_error' || e.code === 'rate_limited') ? errorText(e.code) : en.push.signOutFailed);
     } finally {
       setSigningOut(false);
     }

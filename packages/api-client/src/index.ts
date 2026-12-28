@@ -12,7 +12,7 @@ export { blocksOfflineAction, decodeOfflineSession, setOfflineSession, suspendOf
 
 export { emptyOfflineQueue, type OfflineQueue, type OfflineQueueStorage } from './offline-queue';
 
-export { accountPrerequisite, apiUnreachable, requestState, subscribeToApiReachability, type RequestError } from './request-state';
+export { accountPrerequisite, apiUnreachable, canSendAgain, requestState, subscribeToApiReachability, type RequestError } from './request-state';
 
 import { PAYMENT_WAIT, paymentWaitState, PROFILE_PHOTO_MAX_BYTES } from '@jeeker/shared';
 import type {
@@ -207,7 +207,8 @@ async function call<T>(
     }
     throw new ApiError(
       response.status,
-      error?.code ?? 'unknown',
+      // The firewall's 429 has an empty body, a page or a code of its own.
+      response.status === 429 ? 'rate_limited' : error?.code ?? 'unknown',
       error?.message ?? 'Request failed.',
       error?.details,
     );

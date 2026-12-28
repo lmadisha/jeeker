@@ -1,6 +1,10 @@
 import { expect, test, vi } from 'vitest';
 
-import { codeLimitText, en, errorText, myApplicationsErrorText, resendWaitText } from '.';
+import {
+  blockErrorText, bookingCompletionErrorText, bookingConfirmErrorText, cancelBookingErrorText, cancellationQuoteErrorText,
+  certificateErrorText, codeLimitText, disputeErrorText, en, errorText, idDocumentErrorText, myApplicationsErrorText,
+  reportErrorText, resendWaitText,
+} from '.';
 
 test('errorText maps codes and falls back', () => {
   expect(errorText('invalid_pin')).toBe(en.errors.invalid_pin);
@@ -31,4 +35,20 @@ test('resend labels switch from seconds to rounded-up minutes after 60 seconds',
   expect(resendWaitText(60)).toBe('Send a new PIN in 60s');
   expect(resendWaitText(61)).toBe('Send a new PIN in 2 min');
   expect(resendWaitText(421, true)).toBe('Send a new code in 8 min');
+});
+
+test.each([
+  ['myApplicationsErrorText', () => myApplicationsErrorText('rate_limited', 'fallback')],
+  ['cancellationQuoteErrorText', () => cancellationQuoteErrorText('rate_limited')],
+  ['cancelBookingErrorText', () => cancelBookingErrorText('rate_limited')],
+  ['bookingConfirmErrorText', () => bookingConfirmErrorText('rate_limited')],
+  ['bookingCompletionErrorText', () => bookingCompletionErrorText('rate_limited', undefined, '', true, 0)],
+  ['disputeErrorText', () => disputeErrorText('rate_limited')],
+  ['reportErrorText', () => reportErrorText('rate_limited')],
+  ['blockErrorText', () => blockErrorText('rate_limited', 'save')],
+  ['idDocumentErrorText', () => idDocumentErrorText('rate_limited', true)],
+  ['certificateErrorText', () => certificateErrorText('rate_limited', true)],
+  ['codeLimitText', () => codeLimitText({ details: { reason: 'too_many_requests', retry_after_seconds: 5 } })],
+])('%s asks the person to wait after too many changes', (_name, text) => {
+  expect(text()).toBe(en.errors.rate_limited);
 });

@@ -64,7 +64,7 @@ function Applications({ token }: { token: string }) {
       setFeedback({ text: t.withdrawn });
     } catch (error) {
       const code = error instanceof ApiError ? error.code : '';
-      const message = error instanceof ApiError && code !== 'network_error' ? error.message : myApplicationsErrorText(code, t.withdrawFailed);
+      const message = error instanceof ApiError && code !== 'network_error' && code !== 'rate_limited' ? error.message : myApplicationsErrorText(code, t.withdrawFailed);
       if (code === 'already_hired' || code === 'not_pending' || code === 'booking_pending') {
         keys.current.delete(id);
         setSelected(undefined);

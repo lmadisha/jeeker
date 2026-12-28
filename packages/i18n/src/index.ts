@@ -59,6 +59,8 @@ export function codeLimitText(error: unknown, email = false): string | undefined
     const time = [end.getHours(), end.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':');
     return (email ? en.signIn.emailCodeLocked : en.signIn.pinLocked).replace('{time}', time);
   }
+  // Without this the pages that send a code would take the refusal for "a code was sent".
+  if (reason === 'too_many_requests') return errorText('rate_limited');
   return reason === 'too_many_codes' || reason === 'sms_paused' ? errorText(reason) : undefined;
 }
 
@@ -81,8 +83,11 @@ export function offlineRefusalText(kind: 'apply' | 'sendMessage' | 'markDone', c
   return `${en.offlineQueue[kind]} ${detail}`;
 }
 
+/** Codes that mean the same on every screen. */
+const SHARED_ERRORS = ['network_error', 'unauthenticated', 'permission_denied', 'rate_limited'];
+
 export function myApplicationsErrorText(code: string, fallback: string): string {
-  if (['network_error', 'unauthenticated', 'permission_denied', 'already_hired', 'not_pending', 'booking_pending'].includes(code))
+  if ([...SHARED_ERRORS, 'already_hired', 'not_pending', 'booking_pending'].includes(code))
     return errorText(code);
   return fallback;
 }
@@ -90,14 +95,14 @@ export function myApplicationsErrorText(code: string, fallback: string): string 
 export function cancellationQuoteErrorText(code: string): string {
   if (code === 'not_cancellable') return en.cancellationQuote.notCancellable;
   if (code === 'not_found') return en.bookings.missing;
-  if (['network_error', 'unauthenticated', 'permission_denied'].includes(code)) return errorText(code);
+  if (SHARED_ERRORS.includes(code)) return errorText(code);
   return en.cancellationQuote.unavailable;
 }
 
 export function cancelBookingErrorText(code: string): string {
   if (code === 'not_cancellable') return en.cancellationQuote.notCancellable;
   if (code === 'not_found') return en.bookings.missing;
-  if (['network_error', 'unauthenticated', 'permission_denied'].includes(code)) return errorText(code);
+  if (SHARED_ERRORS.includes(code)) return errorText(code);
   return en.cancellationQuote.failed;
 }
 
@@ -136,7 +141,7 @@ export function bookingCompletionErrorText(code: string, reason: unknown, starts
   if (code === 'payload_too_large') return en.details.photoTooLarge;
   if (code === 'unsupported_media_type') return en.details.photoWrongType;
   if (code === 'storage_unavailable') return en.bookings.proofUnavailable;
-  if (code === 'permission_denied' || code === 'unauthenticated') return errorText(code);
+  if (code === 'permission_denied' || code === 'unauthenticated' || code === 'rate_limited') return errorText(code);
   return photo ? en.details.photoFailed : en.bookings.completionFailed;
 }
 
@@ -160,7 +165,7 @@ export function bookingPaymentTime(deadline: string, now: number) {
 export function bookingConfirmErrorText(code: string) {
   if (code === 'not_found') return en.bookings.missing;
   if (code === 'invalid_state') return en.bookings.confirmChanged;
-  if (['network_error', 'unauthenticated', 'permission_denied'].includes(code)) return errorText(code);
+  if (SHARED_ERRORS.includes(code)) return errorText(code);
   return en.bookings.confirmFailed;
 }
 
@@ -179,7 +184,7 @@ export function disputeErrorText(code: string, field?: unknown) {
   if (code === 'storage_unavailable') return t.storageUnavailable;
   if (code === 'unsupported_media_type' || code === 'payload_too_large') return t.photoFailed;
   if (code === 'not_found') return en.bookings.missing;
-  if (['network_error', 'permission_denied', 'unauthenticated'].includes(code)) return errorText(code);
+  if (SHARED_ERRORS.includes(code)) return errorText(code);
   return t.error;
 }
 
@@ -188,14 +193,14 @@ export function idDocumentErrorText(code: string, uploading: boolean) {
   if (code === 'network_error') return t.offline;
   if (code === 'payload_too_large') return t.tooLarge;
   if (code === 'unsupported_media_type') return t.badImage;
-  if (code === 'unauthenticated' || code === 'permission_denied') return errorText(code);
+  if (code === 'unauthenticated' || code === 'permission_denied' || code === 'rate_limited') return errorText(code);
   return uploading ? t.uploadFailed : t.loadFailed;
 }
 
 export function reportErrorText(code: string) {
   if (code === 'cannot_report_self') return en.reports.cannotReportSelf;
   if (code === 'not_found') return en.reports.missing;
-  if (['network_error', 'unauthenticated', 'permission_denied', 'validation_failed'].includes(code))
+  if ([...SHARED_ERRORS, 'validation_failed'].includes(code))
     return errorText(code);
   return en.reports.failed;
 }
@@ -205,13 +210,13 @@ export function certificateErrorText(code: string, uploading: boolean) {
   if (code === 'network_error') return en.verifyId.offline;
   if (code === 'payload_too_large') return t.tooLarge;
   if (code === 'unsupported_media_type') return en.verifyId.badImage;
-  if (code === 'unauthenticated' || code === 'permission_denied') return errorText(code);
+  if (code === 'unauthenticated' || code === 'permission_denied' || code === 'rate_limited') return errorText(code);
   return uploading ? t.uploadFailed : t.loadFailed;
 }
 
 export function blockErrorText(code: string, action: 'read' | 'save') {
   if (code === 'not_found') return en.blocks.missing;
-  if (['network_error', 'unauthenticated', 'permission_denied', 'cannot_block_self'].includes(code))
+  if ([...SHARED_ERRORS, 'cannot_block_self'].includes(code))
     return errorText(code);
   return action === 'read' ? en.blocks.readFailed : en.blocks.saveFailed;
 }
