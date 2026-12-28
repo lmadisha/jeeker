@@ -239,11 +239,11 @@ CREATE TYPE public.report_status AS ENUM (
 
 CREATE FUNCTION public.account_data_open(p_id uuid) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
-  if p_id::text is distinct from current_setting('app.user_id', true) then
-    return false;
+  if p_id is null or p_id is distinct from (select actor_id from public.current_api_actor()) then
+    raise exception 'the current user has no valid proof' using errcode = 'JK007';
   end if;
   perform pg_advisory_xact_lock_shared(hashtextextended(p_id::text, 160));
   return not exists (select 1 from public.users where id = p_id and erased_at is not null);
@@ -257,7 +257,7 @@ $$;
 
 CREATE FUNCTION public.account_for_session(p_digest text) RETURNS TABLE(id uuid, phone text, first_name text, surname text, photo_path text, is_client boolean, is_worker boolean, id_verified boolean, admin_level public.admin_level, suspended boolean, has_payout boolean, details_complete boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select u.id, u.phone, u.first_name, u.surname, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
     u.suspended_at is not null, u.payout_recipient is not null,
@@ -272,7 +272,7 @@ $$;
 
 CREATE FUNCTION public.account_session_user(p_digest text) RETURNS uuid
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select s.user_id from public.account_sessions s join public.users u on u.id = s.user_id
   where s.digest = p_digest and s.expires_at > now() and u.erased_at is null
@@ -285,7 +285,7 @@ $$;
 
 CREATE FUNCTION public.admin_open_reports() RETURNS TABLE(id uuid, reason public.report_reason, details text, created_at timestamp with time zone, reporter_first_name text, target_user_id uuid, target_user_first_name text, target_job_id uuid, target_job_title text, open_for_target bigint)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select q.id, q.reason, q.details, q.created_at, ru.first_name, q.target_user_id, tu.first_name,
          q.target_job_id, j.title, q.open_for_target
@@ -312,7 +312,7 @@ $$;
 
 CREATE FUNCTION public.admin_pending_certificate_count() RETURNS bigint
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select case when (select is_active and admin_level is not null from public.current_api_actor())
     then (select count(*) from public.certificates where status = 'pending') end
@@ -325,7 +325,7 @@ $$;
 
 CREATE FUNCTION public.admin_pending_id_document_count() RETURNS bigint
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select case when (select is_active and admin_level is not null from public.current_api_actor())
     then (select count(*) from public.id_documents where status = 'pending') end
@@ -338,7 +338,7 @@ $$;
 
 CREATE FUNCTION public.admin_user_history(p_target uuid) RETURNS TABLE(jobs_posted bigint, bookings_as_client bigint, bookings_as_worker bigint, completed_bookings bigint, open_disputes bigint, reports_against bigint, has_payout_account boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select
     (select count(*) from public.jobs where client_id = p_target),
@@ -362,7 +362,7 @@ $$;
 
 CREATE FUNCTION public.begin_account_erasure(p_session text, p_request text, p_allow_start boolean DEFAULT true) RETURNS TABLE(state text, account_id uuid, object_paths text[], booking_scopes jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor uuid;
@@ -499,7 +499,7 @@ $$;
 
 CREATE FUNCTION public.booking_auto_release_hours() RETURNS integer
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select auto_release_hours from public.money_config;
 $$;
@@ -511,7 +511,7 @@ $$;
 
 CREATE FUNCTION public.booking_payment_window_minutes() RETURNS integer
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select payment_window_minutes from public.money_config;
 $$;
@@ -523,7 +523,7 @@ $$;
 
 CREATE FUNCTION public.booking_payout_status(booking_id uuid) RETURNS text
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $_$
   select p.status
   from public.payouts p
@@ -539,7 +539,7 @@ $_$;
 
 CREATE FUNCTION public.can_notify(p_user uuid, p_kind text, p_path text) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $_$
   select
     (p_kind = 'message' and exists (
@@ -578,7 +578,7 @@ $_$;
 
 CREATE FUNCTION public.can_notify_certificate(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select p_kind in ('certificate_approved', 'certificate_rejected')
     and p_path = '/certificates'
@@ -609,7 +609,7 @@ $$;
 
 CREATE FUNCTION public.can_notify_id_document(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select p_kind in ('id_document_approved', 'id_document_rejected')
     and p_path = '/verify-id' and p_params = '{}'::jsonb
@@ -638,7 +638,7 @@ $$;
 
 CREATE FUNCTION public.can_notify_job_review(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $_$
   select p_kind in ('job_released', 'job_removed')
     and exists (
@@ -668,7 +668,7 @@ $_$;
 
 CREATE FUNCTION public.certificate_storage_path(certificate_id uuid) RETURNS text
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select c.storage_path
   from public.certificates c
@@ -683,7 +683,7 @@ $$;
 
 CREATE FUNCTION public.chat_thread(p_application_id uuid) RETURNS TABLE(application_id uuid, applied_at timestamp with time zone, job_id uuid, title text, other_id uuid, is_client boolean, writable boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select a.id, a.created_at, j.id, j.title,
          case when actor.actor_id = j.client_id then a.worker_id else j.client_id end,
@@ -702,7 +702,7 @@ $$;
 
 CREATE FUNCTION public.chat_threads() RETURNS TABLE(application_id uuid, applied_at timestamp with time zone, job_id uuid, title text, other_id uuid, is_client boolean, writable boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select a.id, a.created_at, j.id, j.title,
          case when actor.actor_id = j.client_id then a.worker_id else j.client_id end,
@@ -726,7 +726,7 @@ $$;
 
 CREATE FUNCTION public.check_application_requirements() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if exists (
@@ -752,7 +752,7 @@ $$;
 
 CREATE FUNCTION public.check_ledger_currency() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if exists (
@@ -772,7 +772,7 @@ $$;
 
 CREATE FUNCTION public.clear_finished_email_payload() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   new.params := '{}';
@@ -788,7 +788,7 @@ $$;
 
 CREATE FUNCTION public.clear_user_email_verification() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if new.erased_at is not null then
@@ -814,7 +814,7 @@ $$;
 
 CREATE FUNCTION public.close_applications_of_cancelled_job() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   update public.applications set status = 'closed', shortlisted = false
@@ -830,7 +830,7 @@ $$;
 
 CREATE FUNCTION public.close_review_windows() RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   due_id uuid;
@@ -886,7 +886,7 @@ CREATE TABLE public.support_requests (
 
 CREATE FUNCTION public.close_support_request(p_id uuid, p_key text) RETURNS TABLE(item public.support_requests, replayed boolean)
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   caller uuid;
@@ -930,7 +930,7 @@ $$;
 
 CREATE FUNCTION public.confirm_account_phone(p_id uuid, p_phone text) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   update public.users u set phone = p_phone from public.current_api_actor() a
@@ -950,7 +950,7 @@ $$;
 
 CREATE FUNCTION public.confirm_own_email(p_email text) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   update public.users u
@@ -976,7 +976,7 @@ $$;
 
 CREATE FUNCTION public.create_account_session(p_id uuid, p_digest text) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   -- The lock of account_data_open(): no session appears while the account is being erased.
@@ -995,15 +995,22 @@ $$;
 --
 
 CREATE FUNCTION public.current_api_actor() RETURNS TABLE(actor_id uuid, is_client boolean, is_worker boolean, admin_level public.admin_level, is_active boolean, is_system boolean)
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    LANGUAGE sql STABLE SECURITY DEFINER ROWS 1
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $_$
-  with context as (select nullif(current_setting('app.user_id', true), '') as user_id)
+  with context as (
+    select current_setting('app.user_id', true) as user_id, current_setting('app.user_proof', true) as proof
+  )
   select u.id, u.is_client, u.is_worker, u.admin_level, u.suspended_at is null, false
   from context c
+  cross join public.api_actor_key k
   join public.users u on u.id = case
     when c.user_id ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then c.user_id::uuid
   end
+  -- Hashes are compared, not the proofs: how long that takes tells nothing about the right proof.
+  where sha256(convert_to(c.proof, 'UTF8')) = sha256(convert_to(encode(
+    sha256(k.outer_pad || sha256(k.inner_pad || convert_to(
+      c.user_id || '|' || pg_backend_pid() || '|' || extract(epoch from now()), 'UTF8'))), 'hex'), 'UTF8'))
 $_$;
 
 
@@ -1013,7 +1020,7 @@ $_$;
 
 CREATE FUNCTION public.current_user_email() RETURNS TABLE(email text, email_verified boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select u.email, u.email_verified_at is not null
   from public.current_api_actor() a
@@ -1028,7 +1035,7 @@ $$;
 
 CREATE FUNCTION public.current_user_pending_email() RETURNS text
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select u.pending_email from public.current_api_actor() a
   join public.users u on u.id = a.actor_id where u.erased_at is null
@@ -1041,7 +1048,7 @@ $$;
 
 CREATE FUNCTION public.current_user_private_fields() RETURNS TABLE(date_of_birth date, payout_recipient text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select u.date_of_birth, u.payout_recipient
   from public.current_api_actor() a
@@ -1055,7 +1062,7 @@ $$;
 
 CREATE FUNCTION public.decide_report(p_report uuid, p_decision text, p_note text) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -1112,7 +1119,7 @@ $$;
 
 CREATE FUNCTION public.email_for_account() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if new.erased_at is not null then
@@ -1138,7 +1145,7 @@ $$;
 
 CREATE FUNCTION public.email_for_booking() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   title text;
@@ -1162,7 +1169,7 @@ $$;
 
 CREATE FUNCTION public.email_for_dispute() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   booking record;
@@ -1193,7 +1200,7 @@ $$;
 
 CREATE FUNCTION public.email_for_notification() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   booking record;
@@ -1232,7 +1239,7 @@ $$;
 
 CREATE FUNCTION public.email_for_report() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   perform public.enqueue_event_email(new.reporter_id, 'report_outcome', new.id::text,
@@ -1250,7 +1257,7 @@ $$;
 
 CREATE FUNCTION public.email_for_settlement() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   booking record;
@@ -1277,7 +1284,7 @@ $$;
 
 CREATE FUNCTION public.enqueue_event_email(recipient uuid, email_kind text, event_key text, email_params jsonb, deleted_address text DEFAULT NULL::text) RETURNS void
     LANGUAGE sql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   insert into public.email_outbox (user_id, kind, dedupe_key, params, to_email)
   select recipient, email_kind, email_kind || ':' || event_key || ':' || recipient, email_params, deleted_address
@@ -1296,7 +1303,7 @@ $$;
 
 CREATE FUNCTION public.expire_unpaid_bookings() RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   due_id uuid;
@@ -1323,7 +1330,7 @@ $$;
 
 CREATE FUNCTION public.finish_account_erasure(p_id uuid) RETURNS void
     LANGUAGE sql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   update public.account_erasures set paths = '{}', bookings = '[]', finished_at = statement_timestamp()
   where user_id = p_id and finished_at is null
@@ -1336,7 +1343,7 @@ $$;
 
 CREATE FUNCTION public.freeze_disputed_booking() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   update public.bookings set status = 'disputed'
@@ -1355,7 +1362,7 @@ $$;
 
 CREATE FUNCTION public.guard_application_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   perform 1 from public.jobs where id = new.job_id and status = 'open' for share;
@@ -1373,7 +1380,7 @@ $$;
 
 CREATE FUNCTION public.guard_application_update() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -1406,7 +1413,7 @@ $$;
 
 CREATE FUNCTION public.guard_audit_log() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   raise exception 'The audit log is append-only' using errcode = '42501';
@@ -1420,7 +1427,7 @@ $$;
 
 CREATE FUNCTION public.guard_booking_erasure() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   perform pg_advisory_xact_lock_shared(hashtextextended(least(new.client_id, new.worker_id)::text, 160));
@@ -1439,7 +1446,7 @@ $$;
 
 CREATE FUNCTION public.guard_booking_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if not exists (
@@ -1480,7 +1487,7 @@ $$;
 
 CREATE FUNCTION public.guard_booking_proof_photo_insert() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   -- Lock the parent before counting. Mark-done and other inserts take the same lock.
@@ -1510,7 +1517,7 @@ $$;
 
 CREATE FUNCTION public.guard_booking_update() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -1557,7 +1564,7 @@ $$;
 
 CREATE FUNCTION public.guard_certificate_update() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if (new.id, new.worker_id, new.requirement_id, new.storage_path, new.created_at)
@@ -1586,7 +1593,7 @@ $$;
 
 CREATE FUNCTION public.guard_id_document_update() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if (new.id, new.user_id, new.storage_path, new.created_at)
@@ -1615,7 +1622,7 @@ $$;
 
 CREATE FUNCTION public.guard_job_price() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if exists (
@@ -1634,7 +1641,7 @@ $$;
 
 CREATE FUNCTION public.guard_job_update() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -1675,7 +1682,7 @@ $$;
 
 CREATE FUNCTION public.guard_ledger_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   booking_state public.booking_status;
@@ -1728,7 +1735,7 @@ $$;
 
 CREATE FUNCTION public.guard_offering_update() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if current_user <> 'jeeker_app' then
@@ -1749,7 +1756,7 @@ $$;
 
 CREATE FUNCTION public.guard_system_job_transition() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if current_user = 'jeeker_system' and new.status is distinct from old.status
@@ -1770,7 +1777,7 @@ $$;
 
 CREATE FUNCTION public.guard_user_update() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -1807,7 +1814,7 @@ $$;
 
 CREATE FUNCTION public.id_document_storage_path(document_id uuid) RETURNS text
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select d.storage_path
   from public.id_documents d
@@ -1822,7 +1829,7 @@ $$;
 
 CREATE FUNCTION public.is_blocked_between() RETURNS boolean
     LANGUAGE sql STABLE
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$ select blocked from public.block_pair_status $$;
 
 
@@ -1832,7 +1839,7 @@ CREATE FUNCTION public.is_blocked_between() RETURNS boolean
 
 CREATE FUNCTION public.job_decided_by_actor(p_job uuid, p_action text) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select p_action in ('job.release', 'job.remove') and exists (
     select 1
@@ -1850,7 +1857,7 @@ $$;
 
 CREATE FUNCTION public.my_application_jobs() RETURNS TABLE(id uuid, title text, starts_at timestamp with time zone, area text)
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select j.id, j.title, j.starts_at, j.area
   from public.current_api_actor() actor
@@ -1866,7 +1873,7 @@ $$;
 
 CREATE FUNCTION public.notice_enabled(p_user uuid, p_kind text, p_path text, p_params jsonb) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select case
     when p_kind in ('payment', 'cancellation') then true
@@ -1887,7 +1894,7 @@ $$;
 
 CREATE FUNCTION public.pending_account_erasures() RETURNS TABLE(account_id uuid, object_paths text[], booking_scopes jsonb)
     LANGUAGE sql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   delete from public.account_erasures where finished_at < now() - interval '1 day';
   with batch as (
@@ -1906,7 +1913,7 @@ $$;
 
 CREATE FUNCTION public.publish_reviews(booking_id uuid) RETURNS void
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $_$
 declare
   worker uuid;
@@ -1936,7 +1943,7 @@ $_$;
 
 CREATE FUNCTION public.read_admin_disputes(p_dispute uuid) RETURNS TABLE(id uuid, title text, created_at timestamp with time zone, detail jsonb)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -2006,7 +2013,7 @@ $$;
 
 CREATE FUNCTION public.reject_ledger_mutation() RETURNS trigger
     LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   raise exception 'ledger entries are append-only' using errcode = '55000';
@@ -2020,7 +2027,7 @@ $$;
 
 CREATE FUNCTION public.release_booking(booking_id uuid) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $_$
 declare
   booking public.bookings%rowtype;
@@ -2055,7 +2062,7 @@ $_$;
 
 CREATE FUNCTION public.release_device_token(p_token text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   -- Serialize claims for this token even while there is no row to lock.
@@ -2072,7 +2079,7 @@ $$;
 
 CREATE FUNCTION public.release_due_bookings() RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   due_id uuid;
@@ -2097,12 +2104,34 @@ $$;
 
 
 --
+-- Name: renew_api_actor_key(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.renew_api_actor_key() RETURNS void
+    LANGUAGE sql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  delete from public.api_actor_key;
+  with fresh as materialized (
+    select sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())) as key
+  ), padded as (
+    select key, key || decode(repeat('00', 32), 'hex') as block from fresh
+  )
+  insert into public.api_actor_key (key, inner_pad, outer_pad)
+  select key,
+    (select string_agg(set_byte('\x00', 0, get_byte(block, i) # 54), '' order by i) from generate_series(0, 63) i),
+    (select string_agg(set_byte('\x00', 0, get_byte(block, i) # 92), '' order by i) from generate_series(0, 63) i)
+  from padded;
+$$;
+
+
+--
 -- Name: report_job_is_own(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
 CREATE FUNCTION public.report_job_is_own(p_job_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select j.client_id = a.actor_id
   from public.jobs j cross join public.current_api_actor() a
@@ -2116,7 +2145,7 @@ $$;
 
 CREATE FUNCTION public.require_booking_settlement() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   hold_cents bigint;
@@ -2176,7 +2205,7 @@ $$;
 
 CREATE FUNCTION public.require_verified_booking_hold() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if new.status is distinct from 'funded' then
@@ -2210,7 +2239,7 @@ $$;
 
 CREATE FUNCTION public.resolve_dispute(p_dispute uuid, p_decision public.dispute_decision, p_worker_cents bigint) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -2317,7 +2346,7 @@ $$;
 
 CREATE FUNCTION public.save_category(p_id uuid, p_name text, p_needs_review boolean, p_is_active boolean) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -2401,7 +2430,7 @@ $$;
 
 CREATE FUNCTION public.save_category_requirement(p_id uuid, p_category uuid, p_name text, p_is_active boolean) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -2476,7 +2505,7 @@ $$;
 
 CREATE FUNCTION public.set_admin_level(target uuid, level public.admin_level) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -2527,7 +2556,7 @@ $$;
 
 CREATE FUNCTION public.set_booking_review_window() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
   if new.status = 'completed' and old.status <> 'completed' then
@@ -2546,7 +2575,7 @@ $$;
 
 CREATE FUNCTION public.set_user_suspended(p_target uuid, p_suspend boolean, p_reason text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   actor record;
@@ -2598,7 +2627,7 @@ $$;
 
 CREATE FUNCTION public.sign_in_by_email(p_email text) RETURNS uuid
     LANGUAGE sql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   insert into public.users (email, email_verified_at) values (p_email, now())
     on conflict (email) where email_verified_at is not null
@@ -2612,7 +2641,7 @@ $$;
 
 CREATE FUNCTION public.sign_in_by_phone(p_phone text) RETURNS uuid
     LANGUAGE sql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   insert into public.users (phone) values (p_phone)
     on conflict (phone) do update set phone = excluded.phone returning id
@@ -2644,7 +2673,7 @@ CREATE TABLE public.reviews (
 
 CREATE FUNCTION public.submit_review(booking_id uuid, stars integer, comment text) RETURNS public.reviews
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $_$
 declare
   booking public.bookings;
@@ -2696,7 +2725,7 @@ $_$;
 
 CREATE FUNCTION public.user_email_verified(p_user_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select exists (
     select 1
@@ -2721,7 +2750,7 @@ $$;
 
 CREATE FUNCTION public.user_has_phone(p_user_id uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
+    SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select exists (
     select 1
@@ -2765,6 +2794,22 @@ CREATE TABLE public.account_sessions (
     user_id uuid NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     CONSTRAINT account_sessions_digest_check CHECK ((digest ~ '^[a-f0-9]{64}$'::text))
+);
+
+
+--
+-- Name: api_actor_key; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.api_actor_key (
+    only_row boolean DEFAULT true NOT NULL,
+    key bytea NOT NULL,
+    inner_pad bytea NOT NULL,
+    outer_pad bytea NOT NULL,
+    CONSTRAINT api_actor_key_inner_pad_check CHECK ((length(inner_pad) = 64)),
+    CONSTRAINT api_actor_key_key_check CHECK ((length(key) = 32)),
+    CONSTRAINT api_actor_key_only_row_check CHECK (only_row),
+    CONSTRAINT api_actor_key_outer_pad_check CHECK ((length(outer_pad) = 64))
 );
 
 
@@ -3402,6 +3447,14 @@ ALTER TABLE ONLY public.account_erasures
 
 ALTER TABLE ONLY public.account_sessions
     ADD CONSTRAINT account_sessions_pkey PRIMARY KEY (digest);
+
+
+--
+-- Name: api_actor_key api_actor_key_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.api_actor_key
+    ADD CONSTRAINT api_actor_key_pkey PRIMARY KEY (only_row);
 
 
 --
@@ -4774,6 +4827,19 @@ ALTER TABLE public.account_erasures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.account_sessions ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: api_actor_key; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.api_actor_key ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: api_actor_key api_actor_key_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY api_actor_key_system_select ON public.api_actor_key FOR SELECT TO jeeker_system USING (true);
+
+
+--
 -- Name: applications; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5683,21 +5749,28 @@ ALTER TABLE public.user_settings ENABLE ROW LEVEL SECURITY;
 -- Name: user_settings user_settings_owner_insert; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY user_settings_owner_insert ON public.user_settings FOR INSERT TO jeeker_app WITH CHECK ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+CREATE POLICY user_settings_owner_insert ON public.user_settings FOR INSERT TO jeeker_app WITH CHECK ((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE current_api_actor.is_active)));
 
 
 --
 -- Name: user_settings user_settings_owner_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY user_settings_owner_select ON public.user_settings FOR SELECT TO jeeker_app USING ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+CREATE POLICY user_settings_owner_select ON public.user_settings FOR SELECT TO jeeker_app USING ((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system))));
 
 
 --
 -- Name: user_settings user_settings_owner_update; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY user_settings_owner_update ON public.user_settings FOR UPDATE TO jeeker_app USING ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)) WITH CHECK ((user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
+CREATE POLICY user_settings_owner_update ON public.user_settings FOR UPDATE TO jeeker_app USING ((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE current_api_actor.is_active))) WITH CHECK ((user_id = ( SELECT current_api_actor.actor_id
+   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)
+  WHERE current_api_actor.is_active)));
 
 
 --
@@ -5790,4 +5863,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261225120720'),
     ('20261225143035'),
     ('20261228062802'),
-    ('20261228070500');
+    ('20261228070500'),
+    ('20261228084752');

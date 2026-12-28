@@ -20,8 +20,8 @@ const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one notification under RLS', async () => {
   const admin = new Client({ connectionString: owner });
   await admin.connect();
-  const db = createDb(appUrl!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(appUrl!, systemDb);
   try {
     const [client, worker, stranger, category, offering, job] = Array.from({ length: 6 }, () => randomUUID()) as [string, string, string, string, string, string];
     for (const [id, column] of [[client, 'is_client'], [worker, 'is_worker'], [stranger, 'is_client']] as const) {
@@ -131,8 +131,8 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
 test.skipIf(!owner || !appUrl || !systemUrl)('a notice that cannot be saved never blocks apply, hire, a message or funding', async () => {
   const admin = new Client({ connectionString: owner });
   await admin.connect();
-  const db = createDb(appUrl!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(appUrl!, systemDb);
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   try {
     const [client, worker, category, offering, job] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string];

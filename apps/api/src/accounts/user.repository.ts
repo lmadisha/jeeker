@@ -37,8 +37,9 @@ export type ErasureResult = { state: 'pending'; task: ErasureTask } |
 
 /**
  * The Postgres version (user.repository.postgres.ts) runs calls as the signed-in user; sign-in, sessions
- * and erasure run as jeeker_system. Callers pass only the authenticated user's own id: the database
- * trusts it. Errors never carry a phone, name or date of birth.
+ * and erasure run as jeeker_system. Callers pass only the authenticated user's own id: PostgreSQL
+ * refuses an id without an account (JK007), the fake answers null or false. Errors never carry a phone,
+ * name or date of birth.
  */
 export type ConfirmEmailResult = 'verified' | 'taken' | 'stale';
 

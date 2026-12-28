@@ -157,14 +157,14 @@ select lives_ok(
 -- A party reads only the safe columns of their own booking's refund.
 reset role;
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is((select count(*) from booking_refunds), 1::bigint, 'the client sees their refund');
 select throws_ok(
   $$ select last_error from booking_refunds $$, '42501', null, 'a party cannot read the provider error'
 );
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is((select count(*) from booking_refunds), 1::bigint, 'the worker sees the refund of their booking');
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is((select count(*) from booking_refunds), 0::bigint, 'a stranger sees no refunds');
 select throws_ok(
   $$ update booking_refunds set status = 'sent' $$, '42501', null, 'an app user cannot update a refund'

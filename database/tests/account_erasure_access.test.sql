@@ -80,14 +80,15 @@ select is((select rating_avg from offerings where id = md5('worker-extra-offerin
   'the other category initially has a sole published worker review');
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('erasable')::uuid::text, true);
+select pg_temp.act_as(md5('erasable')::uuid::text);
 
 select throws_ok($$ select * from public.account_sessions $$, '42501', null, 'account sessions are private');
 select throws_ok($$ select * from public.account_erasures $$, '42501', null, 'account erasure records are private');
 select throws_ok($$ select public.account_session_user(repeat('a', 64)) $$, '42501', null, 'normal actor cannot read a session digest');
 select ok(public.account_data_open(md5('erasable')::uuid), 'an account can save its own data');
 select set_config('app.system', 'on', true);
-select ok(not public.account_data_open(md5('client')::uuid), 'the old system flag does not open the data of another account');
+select throws_ok($$ select public.account_data_open(md5('client')::uuid) $$, 'JK007', null,
+  'the old system flag does not open the data of another account');
 select set_config('app.system', '', true);
 
 set local role jeeker_system;
@@ -98,7 +99,7 @@ select is((select id from public.account_for_session(repeat('a', 64))), md5('cli
 set local role jeeker_system;
 select ok(public.create_account_session(md5('erasable')::uuid, repeat('b', 64)), 'can issue a worker session');
 set local role jeeker_app;
-select set_config('app.user_id', md5('erasable')::uuid::text, true);
+select pg_temp.act_as(md5('erasable')::uuid::text);
 update users set email = 'erasable@example.net' where id = md5('erasable')::uuid;
 select is(public.confirm_own_email('erasable@example.net'), 'verified', 'the account has a verified address before erasure');
 set local role jeeker_system;

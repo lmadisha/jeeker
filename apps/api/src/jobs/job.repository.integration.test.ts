@@ -10,7 +10,7 @@ import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { PostgresBlockRepository } from '../blocks/block.repository.postgres';
 import { createApiServer } from '../server';
-import { createDb, type Db, type Tx } from '../db';
+import { createDb, createSystemDb, type Db, type Tx } from '../db';
 import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresJobRepository } from './job.repository.postgres';
 import type { NewJob } from './job.repository';
@@ -702,10 +702,12 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
 
 const url = process.env.TEST_APP_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL;
+const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
-test.skipIf(!url || !ownerUrl)('two edits at the same time cannot leave a job that repeats its address', async () => {
+test.skipIf(!url || !ownerUrl || !systemUrl)('two edits at the same time cannot leave a job that repeats its address', async () => {
   const owner = new Client({ connectionString: ownerUrl });
-  const db = createDb(url!);
+  const system = createSystemDb(systemUrl!);
+  const db = createDb(url!, system);
   const jobs = new PostgresJobRepository(db);
   const client = randomUUID();
   const id = randomUUID();
@@ -741,7 +743,7 @@ test.skipIf(!url || !ownerUrl)('two edits at the same time cannot leave a job th
       await owner.query('delete from public.jobs where id = $1', [id]);
       await owner.query('delete from public.users where id = $1', [client]);
     } finally {
-      await Promise.all([owner.end(), db.end()]);
+      await Promise.all([owner.end(), db.end(), system.end()]);
     }
   }
 });

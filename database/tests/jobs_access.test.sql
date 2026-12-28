@@ -22,7 +22,7 @@ values (md5('fresh-job-ended-booking')::uuid, md5('fresh-job')::uuid, md5('fresh
 set local role jeeker_app;
 
 -- SELECT
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('open-job')::uuid $$,
   'an active actor can see open jobs'
@@ -39,27 +39,27 @@ select is_empty(
   $$ select 1 from jobs where id = md5('closed-job')::uuid $$,
   'an unrelated worker cannot see a closed job'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('closed-job')::uuid $$,
   'the client can see their own closed job'
 );
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('closed-job')::uuid $$,
   'case admins can see a closed job'
 );
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is_empty(
   $$ select 1 from jobs where id = md5('suspended-job')::uuid $$,
   'a worker cannot see an open job posted by a suspended client'
 );
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('suspended-job')::uuid $$,
   'a moderator can see an open job posted by a suspended client'
 );
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('suspended-job')::uuid $$,
   'a suspended client can see their own open job'
@@ -67,7 +67,7 @@ select isnt_empty(
 reset role;
 update users set suspended_at = null where id = md5('suspended')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('suspended-job')::uuid $$,
   'a worker can see the open job once the client is restored'
@@ -82,7 +82,7 @@ select results_eq(
   $$ select md5(job)::uuid from unnest(array['vacant-job', 'funded-job', 'disputed-job', 'cancel-job']) job order by 1 $$,
   'the hired worker still sees the jobs of their unpaid, paid and disputed bookings, and not the job of an ended one'
 );
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is_empty(
   $$ select 1 from jobs where client_id = md5('client')::uuid $$,
   'a worker without a booking sees no job of the suspended client'
@@ -92,7 +92,7 @@ update users set suspended_at = null where id = md5('client')::uuid;
 set local role jeeker_app;
 
 -- INSERT
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select lives_ok(
   $$ insert into jobs (client_id, category_id, title, description, starts_at, location, address, price_cents)
      values (md5('client')::uuid, md5('category')::uuid, 'New job', 'Fixture', now(), 'SRID=4326;POINT(18.42 -33.92)', 'Fixture', 10000) $$,
@@ -118,7 +118,7 @@ select lives_ok(
      values (md5('client')::uuid, md5('extra-category')::uuid, 'New job', 'Fixture', now(), 'SRID=4326;POINT(18.42 -33.92)', 'Fixture', 10000, 'in_review') $$,
   'a client can submit a job for review'
 );
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ insert into jobs (client_id, category_id, title, description, starts_at, location, address, price_cents)
      values (md5('worker')::uuid, md5('category')::uuid, 'New job', 'Fixture', now(), 'SRID=4326;POINT(18.42 -33.92)', 'Fixture', 10000) $$,
@@ -128,7 +128,7 @@ select throws_ok(
 -- UPDATE
 select ok(has_column_privilege(current_user, 'public.jobs', 'area', 'UPDATE'),
   'the app role can update the public area column');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty(
   $$ update jobs set title = 'Edited' where id = md5('closed-job')::uuid returning id $$,
   'the job owner can edit the job'
@@ -184,23 +184,23 @@ select isnt_empty(
   $$ update jobs set price_cents = 11000, starts_at = starts_at + interval '1 hour' where id = md5('refunded-job')::uuid returning id $$,
   'a client can change the price and start time after a refund'
 );
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is_empty(
   $$ update jobs set title = 'Edited' where id = md5('open-job')::uuid returning id $$,
   'an unrelated client cannot edit a visible job'
 );
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select isnt_empty(
   $$ update jobs set status = 'open' where id = md5('closed-job')::uuid returning id $$,
   'a moderator can release a job held for review'
 );
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is_empty(
   $$ update jobs set status = 'cancelled' where id = md5('open-job')::uuid returning id $$,
   'finance cannot moderate jobs'
 );
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty(
   $$ update jobs set status = 'cancelled' where id = md5('fresh-job')::uuid returning id $$,
   'the owner can cancel an open job'

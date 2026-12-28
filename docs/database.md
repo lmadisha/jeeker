@@ -2,7 +2,7 @@
 
 The database is plain PostgreSQL 15 or newer with PostGIS. Supabase is the chosen host and is used only as managed PostgreSQL (2026-12-08, #46). Nothing in the schema is specific to Supabase, so it can move to another managed service. Twelve tables carry the core loop. How the `database/` folder, migrations, roles and tests are laid out is in `database-structure.md`.
 
-> This document started life for Supabase Auth and was changed to be vendor-neutral. `users.id` is now a plain `uuid` and no longer points at a vendor's sign-in table. Access policies read `current_setting('app.user_id', true)`. Jeeker issues sign-in codes and sessions itself: `account_sessions` holds a digest of each session token ([account erasure](#account-erasure)), and `sign_in_attempts` holds the resend waits and wrong-code counts ([sign-in attempts](#sign-in-attempts)).
+> This document started life for Supabase Auth and was changed to be vendor-neutral. `users.id` is now a plain `uuid` and no longer points at a vendor's sign-in table. Access policies read the signed-in account from `current_api_actor()`, which accepts it only with a proof from the API (#403). Jeeker issues sign-in codes and sessions itself: `account_sessions` holds a digest of each session token ([account erasure](#account-erasure)), and `sign_in_attempts` holds the resend waits and wrong-code counts ([sign-in attempts](#sign-in-attempts)).
 
 ## ERD
 
@@ -602,11 +602,10 @@ locks the booking, checks the party and deadline, and publishes both rows
 together when the second review arrives.
 
 The API connects as `jeeker_app` for user requests, checks the permission
-matrix before each endpoint, and sets the request context with
-`set_config(..., true)` inside the transaction. Funding and ledger writes
+matrix before each endpoint, and names the account with a proof inside the
+transaction. Funding and ledger writes
 use a separate API pool as `jeeker_system`, configured with
-`SYSTEM_DATABASE_URL`. Each system transaction sets `app.user_id` to an empty
-string. The payment webhook uses this pool for one
+`SYSTEM_DATABASE_URL`. The payment webhook uses this pool for one
 transaction that locks the booking, appends the hold and updates the booking,
 application and job. Sign-in, new sessions and account erasure use it through
 their own functions (#206). Which account a session belongs to is asked as

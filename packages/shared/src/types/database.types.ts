@@ -24,6 +24,14 @@ export interface Database {
           "expires_at": string;
         };
       };
+      "api_actor_key": {
+        Row: {
+          "only_row": boolean;
+          "key": Uint8Array;
+          "inner_pad": Uint8Array;
+          "outer_pad": Uint8Array;
+        };
+      };
       "applications": {
         Row: {
           "id": string;

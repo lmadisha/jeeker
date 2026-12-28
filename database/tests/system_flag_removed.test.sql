@@ -29,7 +29,7 @@ select is_empty($$
 $$, 'the flag alone changes no job and no profile');
 
 -- With an actor the flag adds nothing to their rights.
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select results_eq($$ select actor_id, is_system from public.current_api_actor() $$,
   $$ values (md5('worker')::uuid, false) $$, 'the actor stays the worker and is not the system');
 select throws_ok($$ update users set admin_level = 'super_admin' where id = md5('worker')::uuid $$,
@@ -52,7 +52,7 @@ select is_empty($$
   select id from job union all select id from person
 $$, 'the flag changes no job and no profile of another account');
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok($$ update jobs set category_id = md5('extra-category')::uuid where id = md5('open-job')::uuid $$,
   '42501', null, 'the flag cannot change the category of a job');
 

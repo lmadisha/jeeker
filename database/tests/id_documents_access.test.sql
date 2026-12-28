@@ -10,7 +10,7 @@ insert into public.id_documents (id, user_id, storage_path)
 values (md5('client-document')::uuid, md5('client')::uuid, 'id-documents/' || md5('client')::uuid || '/private-fixture');
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is_empty($$ select id from id_documents $$, 'owners cannot see another user’s document');
 select lives_ok(
   $$ insert into id_documents (user_id, storage_path)
@@ -40,18 +40,18 @@ select throws_ok(
 select is_empty($$ update id_documents set status = 'approved' returning id $$, 'owners cannot decide a document');
 select throws_ok($$ delete from id_documents $$, '42501', null, 'owners cannot delete');
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select throws_ok(
   $$ insert into id_documents (user_id, storage_path)
      values (md5('suspended')::uuid, 'id-documents/' || md5('suspended')::uuid || '/suspended-fixture') $$,
   '42501', null, 'suspended owners cannot submit'
 );
 
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is_empty($$ select id from id_documents $$, 'support cannot see other users’ documents');
 select is_empty($$ update id_documents set status = 'approved' returning id $$, 'support cannot decide documents');
 
-select set_config('app.user_id', md5('suspended-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('suspended-moderator')::uuid::text);
 select is_empty($$ select id from id_documents $$, 'suspended moderators cannot read submissions');
 select is_empty(
   $$ update id_documents set status = 'approved', decided_at = now(),
@@ -59,7 +59,7 @@ select is_empty(
   'suspended moderators cannot decide submissions'
 );
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select is((select count(*) from id_documents), 2::bigint, 'moderators can see all documents');
 select throws_ok(
   $$ update id_documents set status = 'approved', decided_at = now(), decided_by = md5('super_admin')::uuid
@@ -92,7 +92,7 @@ select throws_ok(
 );
 select throws_ok($$ update id_documents set storage_path = 'different-fixture' $$, '42501', null, 'moderators cannot update storage paths');
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select count(*) from id_documents), 2::bigint, 'super admins can see all documents');
 select isnt_empty(
   $$ update id_documents set status = 'approved', decided_at = now(), decided_by = md5('super_admin')::uuid
@@ -104,18 +104,18 @@ select is(
   'id-documents/' || md5('client')::uuid || '/private-fixture',
   'super admins can retrieve the storage path'
 );
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select is(
   public.id_document_storage_path(md5('client-document')::uuid),
   'id-documents/' || md5('client')::uuid || '/private-fixture',
   'moderators can retrieve the storage path'
 );
-select set_config('app.user_id', md5('suspended-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('suspended-moderator')::uuid::text);
 select is(public.id_document_storage_path(md5('client-document')::uuid), null::text, 'suspended moderators cannot retrieve the storage path');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is(public.id_document_storage_path(md5('client-document')::uuid), null::text, 'owners cannot retrieve the storage path');
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ insert into id_documents (user_id, storage_path)
      values (md5('worker')::uuid, 'id-documents/' || md5('client')::uuid || '/wrong-owner') $$,

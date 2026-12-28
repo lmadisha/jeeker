@@ -17,7 +17,7 @@ update bookings set review_window_ends_at = now() where id = md5('suspended-book
 
 set local role jeeker_app;
 select is((select count(*) from reviews), 0::bigint, 'no actor sees no reviews');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 
 select throws_ok(
   $$select public.submit_review(md5('disputed-job-booking')::uuid, 5, null)$$,
@@ -47,12 +47,12 @@ select throws_ok($$delete from reviews$$, '42501', null, 'no direct deletes');
 select throws_ok($$select public.publish_reviews(md5('funded-job-booking')::uuid)$$,
   '42501', null, 'the app cannot publish directly');
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is((select count(*) from reviews), 0::bigint, 'stranger cannot read hidden reviews');
 select throws_ok(
   $$select public.submit_review(md5('funded-job-booking')::uuid, 5, null)$$,
   'P1901', 'not_found', 'a stranger cannot review');
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select throws_ok(
   $$select public.submit_review(md5('suspended-booking')::uuid, 5, null)$$,
   '42501', 'permission_denied', 'a suspended party cannot review');
@@ -60,21 +60,21 @@ select throws_ok(
 reset role;
 update users set id_verified = false where id = md5('worker')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$select public.submit_review(md5('funded-job-booking')::uuid, 4, null)$$,
   '42501', 'permission_denied', 'an unverified party cannot review');
 reset role;
 update users set id_verified = true where id = md5('worker')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is((select count(*) from reviews), 0::bigint, 'subject cannot read a hidden review about them');
 select is((public.submit_review(md5('funded-job-booking')::uuid, 4, null)).visible,
   true, 'second submission publishes both');
 select is((select count(*) from reviews where visible), 2::bigint, 'both reviews are visible');
 select is((select rating_avg from offerings where id = md5('worker-offering')::uuid),
   5.00::numeric, 'worker offering rating uses only the review of the worker');
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is((select count(*) from published_reviews), 2::bigint, 'published reviews are readable by signed-in strangers');
 select is((select count(*) from reviews), 2::bigint, 'signed-in strangers can read published base rows');
 

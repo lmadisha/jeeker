@@ -29,7 +29,7 @@ where j.id = md5('other-job')::uuid;
 set local role jeeker_app;
 
 -- Audit entries for job decisions.
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path)
      values (md5('client')::uuid, 'job_released', '/jobs/' || md5('closed-job')::uuid) $$,
@@ -176,14 +176,14 @@ select lives_ok(
      values (md5('client')::uuid, 'job_removed', '/jobs/' || md5('fresh-job')::uuid) $$,
   'the deciding moderator can notify the client after removing an open job'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select results_eq(
   $$ select status::text, worker_id, shortlisted from applications where job_id = md5('fresh-job')::uuid order by 1 $$,
   $$ values ('closed'::text, md5('worker')::uuid, false), ('hired', md5('stranger')::uuid, true),
             ('rejected', md5('suspended')::uuid, true), ('withdrawn', md5('withdrawn-worker')::uuid, true) $$,
   'removal closes and unshortlists the pending application and keeps the other applications unchanged'
 );
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 
 -- A status change nobody audited cannot be announced, and the other staff cannot announce it.
 select lives_ok(
@@ -201,7 +201,7 @@ select throws_ok(
   '42501', null, 'staff cannot notify themselves about their own job'
 );
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path)
      values (md5('client')::uuid, 'job_removed', '/jobs/' || md5('closed-job')::uuid) $$,
@@ -218,7 +218,7 @@ select lives_ok(
   'active super admins can decide a held job'
 );
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 -- Open job: a removal notice is refused even with the actor's own removal audit row.
 select lives_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
@@ -272,7 +272,7 @@ select throws_ok(
   '42501', null, 'staff cannot notify themselves about their own cancelled job'
 );
 
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('finance')::uuid, 'job.release', 'job', md5('spare-job')::uuid) $$,
@@ -291,7 +291,7 @@ select throws_ok(
 );
 select is(public.job_decided_by_actor(md5('closed-job')::uuid, 'job.release'), false, 'finance has no decisions');
 
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('support')::uuid, 'job.release', 'job', md5('unaudited-job')::uuid) $$,
@@ -303,13 +303,13 @@ select is_empty(
 );
 select is(public.job_decided_by_actor(md5('closed-job')::uuid, 'job.release'), false, 'support has no decisions');
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is_empty(
   $$ update jobs set status = 'cancelled' where id = md5('open-job')::uuid returning id $$,
   'a worker cannot remove an open job'
 );
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('client')::uuid, 'job.release', 'job', md5('unaudited-job')::uuid) $$,
@@ -326,7 +326,7 @@ select throws_ok(
 );
 select is(public.job_decided_by_actor(md5('closed-job')::uuid, 'job.release'), false, 'app users have no decisions');
 
-select set_config('app.user_id', md5('ex-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('ex-moderator')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('ex-moderator')::uuid, 'job.release', 'job', md5('unaudited-job')::uuid) $$,

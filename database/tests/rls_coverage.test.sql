@@ -35,8 +35,10 @@ select set_eq(
 select bag_eq(
   $$ select tablename::text, policyname::text from pg_policies where schemaname = 'public' $$,
   $$ values
+       -- actor_proof_access.test.sql
+       ('api_actor_key'::text, 'api_actor_key_system_select'::text),
        -- applications_access.test.sql
-       ('applications'::text, 'applications_api_insert'::text),
+       ('applications', 'applications_api_insert'),
        ('applications', 'applications_api_select'),
        ('applications', 'applications_api_update'),
        ('applications', 'applications_system_select'),

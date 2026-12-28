@@ -19,44 +19,44 @@ values (md5('fresh-job-application')::uuid, md5('fresh-job')::uuid,
 set local role jeeker_app;
 
 -- SELECT
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty(
   $$ select 1 from bookings where id = md5('funded-job-booking')::uuid $$,
   'worker can see the booking for their party or case role'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty(
   $$ select 1 from bookings where id = md5('funded-job-booking')::uuid $$,
   'client can see the booking for their party or case role'
 );
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select isnt_empty(
   $$ select 1 from bookings where id = md5('funded-job-booking')::uuid $$,
   'support can see the booking for their party or case role'
 );
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select isnt_empty(
   $$ select 1 from bookings where id = md5('funded-job-booking')::uuid $$,
   'moderator can see the booking for their party or case role'
 );
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select isnt_empty(
   $$ select 1 from bookings where id = md5('funded-job-booking')::uuid $$,
   'finance can see the booking for their party or case role'
 );
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select isnt_empty(
   $$ select 1 from bookings where id = md5('funded-job-booking')::uuid $$,
   'super_admin can see the booking for their party or case role'
 );
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is_empty(
   $$ select 1 from bookings where id = md5('funded-job-booking')::uuid $$,
   'a stranger cannot see the booking'
 );
 
 -- INSERT
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ insert into bookings (
        id, job_id, application_id, client_id, worker_id, price_cents, fee_cents,
@@ -67,7 +67,7 @@ select throws_ok(
      ) $$,
   '42501', null, 'a worker cannot insert a booking'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ insert into bookings (
        id, job_id, application_id, client_id, worker_id, price_cents, fee_cents,
@@ -187,7 +187,7 @@ select throws_ok(
   $$ update bookings set funded_at = now() where id = md5('open-job-booking')::uuid returning id $$,
   '42501', null, 'a party cannot set a funded timestamp'
 );
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'completed' where id = md5('funded-job-booking')::uuid $$,
   '42501', null, 'a worker cannot mark a booking completed'
@@ -212,7 +212,7 @@ select throws_ok(
   $$ update bookings set status = 'completed' where id = md5('funded-job-booking')::uuid $$,
   '42501', null, 'a worker cannot confirm a marked-done booking'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'completed' where id = md5('funded-job-booking')::uuid $$,
   '42501', null, 'a client cannot complete a marked-done booking directly'
@@ -221,7 +221,7 @@ select isnt_empty(
   $$ update bookings set status = status where id = md5('funded-job-booking')::uuid returning id $$,
   'a party can leave the booking status and deadlines unchanged'
 );
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'disputed' where id = md5('funded-job-booking')::uuid $$,
   '42501', null, 'a party cannot dispute without a dispute row (funded-job-booking)'
@@ -236,23 +236,23 @@ select throws_ok(
      where id = md5('funded-job-booking')::uuid $$,
   '42501', null, 'a worker cannot mark a disputed booking done'
 );
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select is_empty(
   $$ update bookings set status = 'marked_done', marked_done_at = now()
      where id = md5('suspended-booking')::uuid returning id $$,
   'a suspended worker cannot mark their booking done'
 );
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is_empty(
   $$ update bookings set expires_at = now() where id = md5('open-job-booking')::uuid returning id $$,
   'a stranger cannot update a booking'
 );
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is_empty(
   $$ update bookings set expires_at = now() where id = md5('open-job-booking')::uuid returning id $$,
   'case read access does not allow support to update'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'completed' where id = md5('disputed-job-booking')::uuid $$,
   '42501', null, 'a party cannot resolve a dispute'
@@ -261,7 +261,7 @@ select throws_ok(
   $$ update bookings set status = 'disputed' where id = md5('suspended-booking')::uuid $$,
   '42501', null, 'a party cannot dispute without a dispute row (suspended-booking)'
 );
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'refunded' where id = md5('disputed-job-booking')::uuid $$,
   '42501', null, 'finance cannot refund a disputed booking directly'
@@ -270,7 +270,7 @@ select throws_ok(
   $$ update bookings set status = 'completed' where id = md5('disputed-job-booking')::uuid $$,
   '42501', null, 'finance cannot complete a disputed booking directly'
 );
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'completed' where id = md5('disputed-job-booking')::uuid $$,
   '42501', null, 'a super admin cannot complete a disputed booking directly'
@@ -279,7 +279,7 @@ select throws_ok(
   $$ update bookings set status = 'refunded' where id = md5('disputed-job-booking')::uuid $$,
   '42501', null, 'a super admin cannot refund a disputed booking directly'
 );
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid returning id $$,
   '42501', null, 'finance cannot set funded status'
@@ -292,7 +292,7 @@ select isnt_empty(
   'system can fund a booking with a verified hold'
 );
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'marked_done', marked_done_at = now() - interval '1 hour'
      where id = md5('open-job-booking')::uuid $$,
@@ -316,7 +316,7 @@ insert into ledger_entries (booking_id, type, amount_cents, currency, provider_e
 values (md5('open-job-booking')::uuid, 'refund', 11500, 'ZAR', 'open-job-refund');
 update bookings set status = 'cancelled' where id = md5('open-job-booking')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select lives_ok(
   $$ insert into bookings (job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
      values (md5('open-job')::uuid, md5('open-job-second-application')::uuid, md5('client')::uuid,

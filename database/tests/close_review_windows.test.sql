@@ -21,7 +21,7 @@ select is((select rating_avg from offerings where id = md5('worker-offering')::u
   'the worker rating uses the published review in its category');
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is((select author_first_name from published_reviews where subject_id = md5('worker')::uuid),
   (select first_name from users where id = md5('client')::uuid), 'a published review carries its author first name');
 select throws_ok($$select public.close_review_windows()$$, '42501', null, 'the app cannot run the sweep');

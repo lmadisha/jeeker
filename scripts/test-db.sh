@@ -14,10 +14,10 @@ fi
 export TEST_DATABASE_URL
 psql "$TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "create extension if not exists pgtap;" >/dev/null
 
-# Pass the full libpq URL directly to psql and check the resulting TAP.
+# Pass the full libpq URL directly to psql and check the resulting TAP. act_as.sql gives each file pg_temp.act_as().
 perl -MTAP::Harness -e '
   my $harness = TAP::Harness->new({
-    exec => ["psql", $ENV{TEST_DATABASE_URL}, "-XqAt", "-v", "ON_ERROR_STOP=1", "-f"]
+    exec => ["psql", $ENV{TEST_DATABASE_URL}, "-XqAt", "-v", "ON_ERROR_STOP=1", "-f", "database/tests/act_as.sql", "-f"]
   });
   exit($harness->runtests(@ARGV)->has_errors ? 1 : 0);
 ' database/tests/*.test.sql

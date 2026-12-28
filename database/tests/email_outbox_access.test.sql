@@ -8,7 +8,7 @@ update users set email_verified_at = now()
 where id in (md5('worker')::uuid, md5('client')::uuid, md5('stranger')::uuid);
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok('select * from public.email_outbox', '42501', null, 'app cannot read outbox');
 select throws_ok('update public.email_outbox set attempts = 1', '42501', null, 'app cannot update outbox');
 select throws_ok('insert into public.email_outbox default values', '42501', null, 'app cannot enqueue directly');

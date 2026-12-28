@@ -17,8 +17,8 @@ const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 describe.skipIf(!url || !appUrl || !systemUrl)('cancelling a funded booking (jeeker_system)', () => {
   const owner = new Client({ connectionString: url });
-  const db = createDb(appUrl!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(appUrl!, systemDb);
   const provider = new FakePaymentProvider(randomUUID());
   const repository = new PostgresCancellationRepository(systemDb, new PostgresLedgerRepository(systemDb));
   const refund = vi.spyOn(provider, 'refund');

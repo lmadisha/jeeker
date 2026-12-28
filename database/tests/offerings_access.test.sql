@@ -5,7 +5,7 @@ select plan(15);
 set local role jeeker_app;
 
 -- SELECT
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty(
   $$ select 1 from offerings where id = md5('worker-offering')::uuid $$,
   'signed-in actors can browse offerings'
@@ -15,7 +15,7 @@ select is_empty(
   $$ select 1 from offerings where id = md5('worker-offering')::uuid $$,
   'anonymous sessions cannot browse offerings'
 );
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select isnt_empty(
   $$ select 1 from offerings where id = md5('suspended-offering')::uuid $$,
   'suspended owners can see their own offering'
@@ -26,7 +26,7 @@ select is_empty(
 );
 
 -- INSERT
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ insert into offerings (worker_id, category_id, base_location)
      values (md5('stranger')::uuid, md5('extra-category')::uuid, 'SRID=4326;POINT(18.42 -33.92)') $$,
@@ -42,7 +42,7 @@ select lives_ok(
      values (md5('worker')::uuid, md5('extra-category')::uuid, 'SRID=4326;POINT(18.42 -33.92)') $$,
   'a worker can create their offering'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ insert into offerings (worker_id, category_id, base_location)
      values (md5('client')::uuid, md5('extra-category')::uuid, 'SRID=4326;POINT(18.42 -33.92)') $$,
@@ -50,7 +50,7 @@ select throws_ok(
 );
 
 -- UPDATE
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty(
   $$ update offerings set rate_cents = 5000 where id = md5('worker-offering')::uuid returning id $$,
   'an owner can edit an offering'

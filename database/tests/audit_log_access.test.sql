@@ -26,7 +26,7 @@ values (md5('stranger')::uuid, 'id-documents/' || md5('stranger')::uuid || '/new
 select set_config('test.pending_id_count', (select count(*) from id_documents where status = 'pending')::text, true);
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select lives_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('moderator')::uuid, 'id_document.approve', 'id_document', md5('verification-document')::uuid) $$,
@@ -39,7 +39,7 @@ select throws_ok(
 );
 select is_empty($$ select id from audit_log $$, 'moderators cannot read the audit log');
 
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('support')::uuid, 'id_document.approve', 'id_document', md5('verification-document')::uuid) $$,
@@ -50,12 +50,12 @@ select is(public.admin_pending_id_document_count(), current_setting('test.pendin
   'support can count pending documents without reading them');
 select is_empty($$ select id from id_documents $$, 'the aggregate does not expose document rows to support');
 
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is(public.admin_pending_id_document_count(), current_setting('test.pending_id_count')::bigint,
   'finance can count pending documents');
 select is_empty($$ select id from audit_log $$, 'finance cannot read the audit log');
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('client')::uuid, 'id_document.approve', 'id_document', md5('verification-document')::uuid) $$,
@@ -64,7 +64,7 @@ select throws_ok(
 select is_empty($$ select id from audit_log $$, 'an app user cannot read the audit log');
 select is(public.admin_pending_id_document_count(), null::bigint, 'app users cannot count pending documents');
 
-select set_config('app.user_id', md5('inactive-staff')::uuid::text, true);
+select pg_temp.act_as(md5('inactive-staff')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('inactive-staff')::uuid, 'id_document.approve', 'id_document', md5('verification-document')::uuid) $$,
@@ -73,7 +73,7 @@ select throws_ok(
 select is_empty($$ select id from audit_log $$, 'a suspended super admin cannot read the audit log');
 select is(public.admin_pending_id_document_count(), null::bigint, 'suspended staff cannot count pending documents');
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path)
      values (md5('client')::uuid, 'id_document_approved', '/verify-id') $$,
@@ -139,20 +139,20 @@ select throws_ok(
   '42501', null, 'only listed actions can be audited'
 );
 
-select set_config('app.user_id', md5('ex-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('ex-moderator')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path)
      values (md5('suspended')::uuid, 'id_document_approved', '/verify-id') $$,
   '42501', null, 'a suspended moderator cannot notify'
 );
-select set_config('app.user_id', md5('demoted')::uuid::text, true);
+select pg_temp.act_as(md5('demoted')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path)
      values (md5('owner-a')::uuid, 'id_document_approved', '/verify-id') $$,
   '42501', null, 'a demoted moderator cannot notify'
 );
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path)
      values (md5('client')::uuid, 'id_document_approved', '/verify-id') $$,

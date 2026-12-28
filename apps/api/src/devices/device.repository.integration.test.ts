@@ -10,8 +10,8 @@ const url = process.env.TEST_APP_DATABASE_URL;
 const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 test.skipIf(!url || !systemUrl)('concurrent registrations keep one owner and a former owner cannot delete it', async () => {
-  const db = createDb(url!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(url!, systemDb);
   const users = new PostgresUserRepository(db, systemDb);
   const devices = new PostgresDeviceRepository(db, systemDb);
   const device = { token: `ExpoPushToken[${randomUUID()}]`, platform: 'android' as const };

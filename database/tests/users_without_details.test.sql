@@ -26,7 +26,7 @@ select throws_ok(
 -- A signed-in user cannot create accounts. They set their date of birth once, with the first details.
 update users set first_name = null, surname = null, date_of_birth = null where id = md5('no-details')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('no-details')::uuid::text, true);
+select pg_temp.act_as(md5('no-details')::uuid::text);
 select throws_ok(
   $$ insert into users (id, phone) values (md5('by-user')::uuid, 'test:by-user') $$,
   '42501', null, 'a signed-in user cannot insert an account'

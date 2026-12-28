@@ -14,12 +14,12 @@ Check: `GET /health` on the API deployment returns `{"status":"ok"}`.
 
 The API function is `apps/api/src/vercel.ts`, bundled to `apps/api/api/index.js` by `pnpm --filter api build:vercel` (git-ignored). `apps/api/vercel.json` rewrites every path to it, so `/health` and `/v1/webhooks/payments` work. The container build (`apps/api/Dockerfile`) stays for portability. Do not read `request.body` in the handler: the webhook needs the raw stream.
 
-Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or its client APIs. Keep plain SQL, dbmate, our four roles and RLS through `app.user_id`.
+Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or its client APIs. Keep plain SQL, dbmate, our four roles and RLS through `current_api_actor()`.
 
 ## One-time setup (owner)
 
 1. **Supabase:** create a project. Enable PostGIS (`create extension if not exists postgis;` as the admin user). Use the direct or session-pooler connection, not the transaction pooler: dbmate and per-session settings need session state.
-2. **Roles:** as the admin user, apply the semantics of `database/roles/roles.sql` with real passwords from your secret store: create `jeeker_migrator`, `jeeker_app`, `jeeker_system` and `jeeker_readonly` (login). Do not run the file as is: it holds dev passwords and grants on a database called `jeeker_dev`. Use the Supabase database name instead. Keep the schema grants and the `spatial_ref_sys` select grant. If Supabase requires it for object ownership, grant `jeeker_migrator` to the admin user.
+2. **Roles:** as the admin user, apply the semantics of `database/roles/roles.sql` with real passwords from your secret store: create `jeeker_migrator`, `jeeker_app`, `jeeker_system` and `jeeker_readonly` (login). Do not run the file as is: it holds dev passwords and grants on a database called `jeeker_dev`. Use the Supabase database name instead. Keep the schema grants and the `spatial_ref_sys` select grant. If Supabase requires it for object ownership, grant `jeeker_migrator` to the admin user. Run `revoke temporary on database <name> from public, jeeker_app`: it is in the file since #403, so an older database needs it once, and the migration stops without it. It also stops when `jeeker_app` may create objects in `public`: then run `revoke create on schema public from public, jeeker_app`. Close the old connections of the API and of the pooler afterwards: a temporary object lives as long as its connection.
 3. **GitHub:** create the environment `test` and add the secret below.
 4. **Vercel:** import the repo twice (web, API) with the root directories above and set the production branch to `develop`. The install command already runs from the repo root. Add the env vars below.
 5. Push to `develop`. Check the workflow run and `/health`.
@@ -172,6 +172,20 @@ For the local environment template, the optional entry would be
 store and give the scheduler the same value. Check scheduler failures in
 Actions and payment differences under **Payment alerts** in the staff console.
 [Task and result contracts](api.md#daily-payment-reconciliation-nfr-06-121)
+
+## The key that proves the signed-in account
+
+The migration makes a random key inside the database, and each API process reads
+it through `SYSTEM_DATABASE_URL`. There is no variable to set. Change it when a
+copy or a backup of the database may have reached somebody else: take the API
+out of service, run `select public.renew_api_actor_key();` as
+`jeeker_migrator`, and start the API again. Not under traffic: a request that
+runs at that moment can be saved in part. A process that still has the old key
+refuses the requests that use it and then reads the new one. Nobody has to sign in again.
+Without the row, signed-in requests fail.
+
+The migration of #403 and the API that signs belong together, on the way in and
+on the way back: with only one of them signed-in requests fail.
 
 ## Local and CI
 

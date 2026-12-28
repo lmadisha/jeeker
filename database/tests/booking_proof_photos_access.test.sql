@@ -19,7 +19,7 @@ values (md5('future-booking')::uuid, 'hold', 11500, 'ZAR', 'proof-test-future-ho
 update bookings set status = 'funded', funded_at = now() where id = md5('future-booking')::uuid;
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'marked_done', marked_done_at = now() where id = md5('funded-job-booking')::uuid $$,
   '42501', null, 'client cannot mark done'
@@ -46,7 +46,7 @@ alter table booking_proof_photos enable trigger booking_proof_photos_guard_inser
 insert into booking_proof_photos (booking_id, uploaded_by, object_path, content_type, size_bytes)
 values (md5('suspended-booking')::uuid, md5('suspended')::uuid, 'suspended-existing', 'image/jpeg', 4);
 set local role jeeker_app;
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select throws_ok(
   $$ insert into booking_proof_photos (booking_id, uploaded_by, object_path, content_type, size_bytes)
      values (md5('suspended-booking')::uuid, md5('suspended')::uuid, 'suspended-new', 'image/jpeg', 4) $$,
@@ -57,7 +57,7 @@ reset role;
 delete from booking_proof_photos where object_path = 'suspended-existing';
 set local role jeeker_app;
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is_empty(
   $$ update bookings set status = 'marked_done', marked_done_at = now() where id = md5('funded-job-booking')::uuid returning id $$,
   'stranger cannot mark done'
@@ -68,7 +68,7 @@ select throws_ok(
   '42501', null, 'stranger cannot upload'
 );
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'marked_done', marked_done_at = now() where id = md5('future-booking')::uuid $$,
   '42501', null, 'worker cannot mark done before the job starts'
@@ -114,9 +114,9 @@ select ok(
   'app cannot modify or delete proof'
 );
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is((select count(*) from booking_proof_photos), 5::bigint, 'client can read proof');
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is_empty($$ select id from booking_proof_photos $$, 'stranger cannot read proof');
 
 reset role;
@@ -125,7 +125,7 @@ values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'proof-test-re
        (md5('funded-job-booking')::uuid, 'fee', 1500, 'ZAR', 'proof-test-fee');
 update bookings set status = 'completed' where id = md5('funded-job-booking')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok(
   $$ insert into booking_proof_photos (booking_id, uploaded_by, object_path, content_type, size_bytes)
      values (md5('funded-job-booking')::uuid, md5('worker')::uuid, 'after-completion', 'image/jpeg', 4) $$,

@@ -17,8 +17,8 @@ const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 describe.skipIf(!url || !appUrl || !systemUrl)('payment webhook (jeeker_system)', () => {
   const owner = new Client({ connectionString: url });
-  const app = createDb(appUrl!);
   const systemDb = createSystemDb(systemUrl!);
+  const app = createDb(appUrl!, systemDb);
   const paymentProvider = new FakePaymentProvider(randomUUID());
   const server = createApiServer({ paymentProvider, systemDb });
 
