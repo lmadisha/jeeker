@@ -58,7 +58,10 @@ test('refuses the write over the limit, and still answers reads', async () => {
 });
 
 test('one account over the limit does not affect another', async () => {
-  const shared = { ...accounts(), signInAttempts: memorySignInAttempts(), codeLimits: { accountWrites: 1 } };
+  // One store and one secret, so only the account can keep the two apart.
+  const shared = {
+    ...accounts(), signInAttempts: memorySignInAttempts(), signInAttemptSecret: randomUUID(), codeLimits: { accountWrites: 1 },
+  };
   const alice = await serve(shared);
   const bob = await serve(shared, 'bob');
   expect((await alice('PATCH', '/v1/me', settings)).status).toBe(200);
