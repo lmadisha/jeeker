@@ -3,13 +3,14 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { feeCents, type Job } from '@jeeker/shared';
+import { Client } from 'pg';
 import { describe, expect, test, vi } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { PostgresBlockRepository } from '../blocks/block.repository.postgres';
 import { createApiServer } from '../server';
-import type { Db, Tx } from '../db';
+import { createDb, type Db, type Tx } from '../db';
 import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresJobRepository } from './job.repository.postgres';
 import type { NewJob } from './job.repository';
@@ -697,4 +698,50 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     expect((await db.asUser(worker, (tx) => tx.query('select id from applications where job_id = $1', [saved.id]))).rowCount).toBe(0);
     expect(sink).not.toHaveBeenCalled();
   });
+});
+
+const url = process.env.TEST_APP_DATABASE_URL;
+const ownerUrl = process.env.TEST_DATABASE_URL;
+
+test.skipIf(!url || !ownerUrl)('two edits at the same time cannot leave a job that repeats its address', async () => {
+  const owner = new Client({ connectionString: ownerUrl });
+  const db = createDb(url!);
+  const jobs = new PostgresJobRepository(db);
+  const client = randomUUID();
+  const id = randomUUID();
+  try {
+    await owner.connect();
+    await owner.query(
+      `insert into public.users (id, phone, first_name, surname, date_of_birth, is_client)
+       values ($1::uuid, 'test:' || $1::text, 'Ari', 'Fixture', '1990-01-01', true)`, [client],
+    );
+    await owner.query(
+      `insert into public.jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
+       select $1, $2, id, 'Set out tables', 'Twenty tables.', '2030-01-01T08:00:00Z',
+              'SRID=4326;POINT(18.42 -33.92)', '1 Fictional Road', 25000, 'open'
+         from public.categories where is_active and not needs_review limit 1`, [id, client],
+    );
+    const results = await Promise.all([
+      jobs.updateOwn(client, id, { title: 'Meet at 14 Side Road' }),
+      jobs.updateOwn(client, id, { address: '14 Side Road' }),
+    ]);
+    const { rows: [saved] } = await owner.query<{ title: string; address: string }>(
+      'select title, address from public.jobs where id = $1', [id],
+    );
+    // Either edit may come first. The other one is refused, and only the first is saved.
+    const refused = { kind: 'address_in_text', field: 'title' };
+    const [first, title, address] = saved!.address === '14 Side Road'
+      ? [1, 'Set out tables', '14 Side Road'] as const
+      : [0, 'Meet at 14 Side Road', '1 Fictional Road'] as const;
+    expect(saved).toEqual({ title, address });
+    expect(results[first]).toMatchObject({ id, title, address });
+    expect(results[1 - first]).toEqual(refused);
+  } finally {
+    try {
+      await owner.query('delete from public.jobs where id = $1', [id]);
+      await owner.query('delete from public.users where id = $1', [client]);
+    } finally {
+      await Promise.all([owner.end(), db.end()]);
+    }
+  }
 });

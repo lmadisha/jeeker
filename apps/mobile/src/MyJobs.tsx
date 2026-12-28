@@ -177,7 +177,8 @@ function JobDetails({ id, token, onBack, onApplicants }: {
   ]);
   const job = typeof result === 'object' && !(result instanceof ApiError) ? result : undefined;
   const error = token === null ? 'unauthenticated' : typeof result === 'string' || result instanceof ApiError ? result : undefined;
-  if (job && editing) return <PostJob client={client} onDone={() => setEditing(false)}
+  // The job may have changed elsewhere since it was read, and the next edit starts from the saved one.
+  if (job && editing) return <PostJob client={client} onDone={() => reload()}
     editing={{ job, onSaved: () => reload(), onUnavailable: () => reload('job_not_open') }} />;
   return (
     <Screen>

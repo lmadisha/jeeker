@@ -105,6 +105,54 @@ test('Select opens on the chosen row and chooses a different option by keyboard'
   expect(field.find('aria-haspopup', 'listbox')['aria-expanded']).toBe(false);
 });
 
+function editWithAddress(fetcher: (url: string, init?: RequestInit) => Promise<Response>, onSaved: () => void = noop) {
+  const job = {
+    id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables', description: 'Fixture description',
+    starts_at: '2030-01-01T08:00:00Z', location: { lat: -26, lng: 28 }, address: '12 Main Road',
+    price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2, status: 'open' as const,
+    created_at: '2026-12-08T00:00:00Z', applicant_count: 0, has_booking: false, area: 'Gardens',
+  };
+  const form = mount(<PostJobForm client={{ baseUrl: '', getToken: () => 'fixture', fetch: fetcher }} onDone={noop}
+    editing={{ job, onSaved, onUnavailable: noop }} />);
+  // The error line holds its sign and its text as two children.
+  const alert = (message: string) =>
+    form.find('role', 'alert', (node) => Array.isArray(node.children) && node.children.includes(message));
+  return { form, alert, next: () => form.find('tag', 'form').onSubmit!({ preventDefault: noop }) };
+}
+
+test('Next refuses the address in the title, stays on the details and sends nothing', () => {
+  const fetcher = vi.fn(async () => Response.json({}));
+  const { form, alert, next } = editWithAddress(fetcher);
+  form.type('tag', 'input', 'Paint at 12 Main Road');
+  next();
+  expect(alert(en.postJob.addressInText.title)).toBeTruthy();
+  expect(form.find('maxLength', MAX_JOB_AREA_LENGTH)).toBeTruthy();
+  expect(fetcher).not.toHaveBeenCalled();
+  form.type('tag', 'input', 'Paint a wall');
+  next();
+  expect(form.find('inputMode', 'decimal')).toBeTruthy();
+});
+
+test('an address_in_text answer brings the client back to the details, and the corrected text is saved', async () => {
+  const error = { code: 'validation_failed', message: 'Check the details and try again.', details: { field: 'description', reason: 'address_in_text' } };
+  const sent: unknown[] = [];
+  const saved = vi.fn();
+  const { form, alert, next } = editWithAddress(async (_url, init) => {
+    sent.push(JSON.parse(String(init?.body)));
+    return sent.length === 1 ? Response.json({ error }, { status: 422 }) : Response.json({});
+  }, saved);
+  form.type('tag', 'input', 'Paint a wall');
+  next();
+  next();
+  await vi.waitFor(() => alert(en.postJob.addressInText.description));
+  expect(form.find('maxLength', MAX_JOB_AREA_LENGTH)).toBeTruthy();
+  form.type('tag', 'textarea', 'Two coats of paint');
+  next();
+  next();
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(sent).toEqual([{ title: 'Paint a wall' }, { title: 'Paint a wall', description: 'Two coats of paint' }]);
+});
+
 // Run component event handlers in the Node test suite without adding a DOM dependency.
 // Browser focus, scrolling and native event dispatch are covered by the walkthrough.
 type ElementProps = {

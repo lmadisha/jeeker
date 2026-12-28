@@ -1489,3 +1489,81 @@ test('FR-25 refuses the same cases as applying: closed, own job, no offering, al
   const closed = await draft();
   expect([closed.status, closed.body.error.code]).toEqual([409, 'job_not_open']);
 });
+
+const refused = (field: string) => ({
+  code: 'validation_failed', message: 'Check the details and try again.', details: { field, reason: 'address_in_text' },
+});
+
+test.each([
+  ['title', { title: 'Paint at 1 Fictional Road' }],
+  ['description', { description: 'Meet at 1 Fictional Rd.' }],
+  ['area', { area: '1 Fictional Road' }],
+])('refuses a post with the address in the %s, saves nothing and leaves the key free', async (field, change) => {
+  const env = setup();
+  const result = await post({ ...valid, ...change }, 'client', env, 'address');
+  expect(result.status).toBe(422);
+  expect(result.body.error).toEqual(refused(field));
+  expect(JSON.stringify(result.body)).not.toContain('Fictional');
+  expect(env.jobs.jobs).toHaveLength(0);
+  expect((await post(valid, 'client', env, 'address')).status).toBe(201);
+});
+
+test.each([
+  ['the title', { title: 'Paint at 1 Fictional Road' }],
+  ['the address alone', { address: '14 Side Road' }],
+])('refuses a patch of %s that makes the saved title repeat the address and leaves the key free', async (_what, change) => {
+  const env = setup();
+  const { body } = await post({ ...valid, title: 'Meet at 14 Side Road' }, 'client', env);
+  const path = `/v1/jobs/${body.id}`;
+  const before = { ...env.jobs.jobs[0] };
+  const edit = (body: object) => call('PATCH', path, { token: 'client', body, key: 'edit' }, env);
+  for (const body of [change, { ...change, price_cents: 30000 }]) {
+    const result = await edit(body);
+    expect(result.status).toBe(422);
+    expect(result.body.error).toEqual(refused('title'));
+    expect(env.jobs.jobs[0]).toEqual(before);
+  }
+  const corrected = { ...change, title: 'Paint a wall', price_cents: 30000 };
+  expect((await edit(corrected)).status).toBe(200);
+  expect(env.jobs.jobs[0]).toMatchObject(corrected);
+});
+
+test('a job that already repeats its address refuses a new price and can still be cancelled', async () => {
+  const env = setup();
+  const saved = await env.jobs.create('c1', { ...valid, title: 'Paint at 1 Fictional Road', currency: 'ZAR', status: 'open' });
+  const path = `/v1/jobs/${saved.id}`;
+  const result = await call('PATCH', path, { token: 'client', body: { price_cents: 30000 } }, env);
+  expect(result.body.error).toEqual(refused('title'));
+  expect(env.jobs.jobs[0]?.price_cents).toBe(valid.price_cents);
+  expect((await call('POST', `${path}/cancel`, { token: 'client' }, env)).status).toBe(200);
+});
+
+test('an edit that puts the address into the title of a cancelled job is still job_not_open', async () => {
+  const env = setup();
+  const { body } = await post(valid, 'client', env);
+  env.jobs.jobs[0]!.status = 'cancelled';
+  const result = await call('PATCH', `/v1/jobs/${body.id}`, { token: 'client', body: { title: 'Paint at 1 Fictional Road' } }, env);
+  expect([result.status, result.body.error.code]).toEqual([409, 'job_not_open']);
+});
+
+test('no answer to a worker or a visitor holds the address of a posted job', async () => {
+  const env = setup();
+  open.push(env);
+  env.jobs.seedOffering('w1', OPEN, offeringPreview, true, {}, valid.location);
+  const { body } = await post({ ...valid, address: '77 Hidden Road, Gardens' }, 'client', env);
+  const id = body.id!;
+  const seen = async (path: string) => {
+    const result = await call('GET', path, { token: 'worker' }, env);
+    expect(result.status).toBe(200);
+    expect(JSON.stringify(result.body)).toContain(id);
+    expect(JSON.stringify(result.body)).not.toContain('Hidden');
+  };
+  await seen(`/v1/jobs/open?${point}`);
+  await seen(`/v1/jobs/open?${point}&view=card`);
+  await seen(`/v1/jobs/open/${id}?${point}`);
+  await seen(recommendations);
+  expect((await call('POST', `/v1/jobs/${id}/applications`, { token: 'worker', body: {}, key: 'apply' }, env)).status).toBe(201);
+  await seen('/v1/applications/mine');
+  expect((await call('GET', `/v1/jobs/open/${id}?${point}`, {}, env)).status).toBe(401);
+  expect((await call('GET', `/v1/jobs/${id}`, { token: 'client' }, env)).body.address).toBe('77 Hidden Road, Gardens');
+});

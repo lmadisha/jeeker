@@ -1,12 +1,19 @@
 import { hasPhoneIn, requirePhone } from '../accounts/phone-gate';
 import { requireVerifiedEmail, verifyEmailIn } from '../accounts/email-gate';
-import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { addressInText, MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob, type PublicJobField } from '@jeeker/shared';
 
 import { blockedPeers, isBlockedBetween } from '../blocks/block.repository.postgres';
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
 import type { ApplicationReviewError, ApplyResult, DraftFactsResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult, WithdrawResult } from './job.repository';
+
+/** Thrown inside the edit's transaction to undo it. The message holds no text of the job. */
+class AddressRefused extends Error {
+  constructor(readonly field: PublicJobField) {
+    super('The job would repeat its private address');
+  }
+}
 
 interface JobRow {
   id: string;
@@ -557,7 +564,7 @@ export class PostgresJobRepository implements JobRepository {
   }
 
   private change(clientId: string, id: string, input?: JobChanges): Promise<JobMutation> {
-    return this.db.asUser(clientId, async (tx) => {
+    return this.db.asUser<JobMutation>(clientId, async (tx) => {
       // Booking inserts lock the same job in guard_booking_insert. Take the lock first so
       // the next statement sees any booking committed while this transaction was waiting.
       const { rowCount } = await tx.query(
@@ -583,7 +590,15 @@ export class PostgresJobRepository implements JobRepository {
           `update public.jobs j set status = 'cancelled'
            where ${unbooked} and j.status = 'open' returning ${jobColumns}`, [clientId, id],
         );
-      return rows[0] ? toJob(rows[0]) : 'job_not_open';
+      if (!rows[0]) return 'job_not_open';
+      const job = toJob(rows[0]);
+      // The saved row, so that two edits at once cannot each pass alone. Cancelling is never checked.
+      const field = input && addressInText(job);
+      if (field) throw new AddressRefused(field);
+      return job;
+    }).catch((error: unknown): JobMutation => {
+      if (error instanceof AddressRefused) return { kind: 'address_in_text', field: error.field };
+      throw error;
     });
   }
 }

@@ -143,6 +143,9 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       prepare,
       (result) => {
         if (typeof result === 'object' && 'kind' in result) {
+          if (result.kind === 'address_in_text') {
+            return sendError(response, 422, 'validation_failed', 'Check the details and try again.', { field: result.field, reason: result.kind });
+          }
           return sendError(response, 409, 'requirement_missing', conflictMessages.requirement_missing, {
             requirements: result.names,
           });

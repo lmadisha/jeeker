@@ -1,4 +1,4 @@
-import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobRequirement, JobSummary, JobUpdate, MyApplication, OpenJob, OpenJobDetail, OpenJobsFilters } from '@jeeker/shared';
+import type { Category, Job, JobApplicant, JobApplication, JobDetail, JobInput, JobRequirement, JobSummary, JobUpdate, MyApplication, OpenJob, OpenJobDetail, OpenJobsFilters, PublicJobField } from '@jeeker/shared';
 import type { MatchInput } from '../matching/score';
 
 /** What gets saved: the validated input plus the status the service chose. */
@@ -6,7 +6,10 @@ export type NewJob = Omit<JobInput, 'area'> & { area?: string | null } & { statu
 
 export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 
-export type JobMutation = Job | 'not_found' | 'job_not_open';
+/** A field open to everyone repeats the job's private address, so nothing was saved. */
+export type AddressInText = { kind: 'address_in_text'; field: PublicJobField };
+
+export type JobMutation = Job | AddressInText | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
   | 'already_applied' | 'offering_missing' | 'blocked' | 'email_unverified' | 'phone_required'

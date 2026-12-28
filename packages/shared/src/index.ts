@@ -164,6 +164,7 @@ export * from './dates';
 export * from './permissions';
 export * from './navigation';
 export * from './jobs';
+export * from './public-address';
 export * from './calendar';
 export * from './phone';
 export * from './email';

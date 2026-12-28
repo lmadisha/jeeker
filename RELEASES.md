@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- When you post or edit a job, Jeeker now tells you if your address is in the title, the description or the area, where every worker can read it (#285).
+
 - When you hire someone, the button now says what you pay, for example "Pay R1,725", and stays in view while you scroll. The total is shown in large figures (#362).
 
 - Headings and prices now use the typeface of the Jeeker design on the web, on phones and in the staff console. On a slow connection the web shows them at once in a plain font (#366).
