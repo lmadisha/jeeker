@@ -186,8 +186,9 @@ Without the row, signed-in requests fail.
 
 The migration of #403 and the API that signs belong together, on the way in and
 on the way back: with only one of them signed-in requests fail. The same holds
-for the migration of #286 and the queries of that change: the older ones read
-columns that are closed now, and the new ones need its functions and points.
+for the migrations of #286 and #214 and the queries of those changes: the older
+ones read columns that are closed now, and the new ones need the functions and
+points that the migrations add.
 With real users: take the API out of service, run the migrations, then start
 the new API. The migration of #286 also locks `jobs` and `offerings` while it
 rewrites them.

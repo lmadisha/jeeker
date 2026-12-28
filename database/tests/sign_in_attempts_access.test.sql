@@ -50,7 +50,7 @@ set local role jeeker_app;
 select ok(public.user_has_phone(md5('worker')::uuid), 'a client can check an applicant phone after a role switch');
 select is(public.confirm_account_phone(md5('client')::uuid, 'test:unused'), 'stale',
   'an existing phone cannot be replaced');
-select is(public.confirm_account_phone(md5('client')::uuid, (select phone from public.users where id = md5('client')::uuid)),
+select is(public.confirm_account_phone(md5('client')::uuid, (select phone from public.current_user_private_fields())),
   'verified', 'confirming the already-linked phone again succeeds');
 
 select pg_temp.act_as(md5('suspended-email')::uuid::text);

@@ -48,7 +48,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Where the app differs from its boards without a written reason, or `screens.md` and `design.md` disagree, which one holds? Which things do we build that only the boards show? | The app stays as it is. The lists and a proposal are in [the comparison](design/coverage.md#comparison-with-the-app-27-december-2026) | #363 |
 | How does the staff console look? | Built: the same tokens, headings in Bricolage Grotesque, buttons and fields at least 48 px high. The design boards show the system font throughout, 40 px buttons and 44 px fields | |
 | When do repeated requests get a shared store? They need one before the API runs on more than one instance | Each API process remembers its own, except for sign-in codes. A retry that reaches another process, or comes after a restart, can post a second job | #73 |
-| Do we narrow which user rows the API role can read? | The API filters them. The database lets every active account read them, and the phone numbers on a booking are read that way | #214 |
 | Must every write carry an `Idempotency-Key`? | Sign-in, picking types, basic details and posting, editing or cancelling a job accept one. The payment webhook needs none. All other writes require one | |
 | Do field names in the API use `snake_case` or `camelCase`? | Both exist. Jobs, applications, bookings and earnings use `snake_case`. Payments, certificates and the staff console use `camelCase` | #101 |
 | Is it right that the test environment follows `develop`? The issue said `main` | It is set up to follow `develop`, but [not deployed yet](environments.md#not-verified) | #46 |
@@ -87,6 +86,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 ## Worker profiles and categories
 
 - A public profile shows the first name, photo and ID-verified mark and, for each category that the worker has not paused, the rate, jobs done, rating, latest reviews, photos and clips. It leaves out surname, phone, date of birth, location, availability, cancellations, staff level and payout data: clients see what helps them choose and nothing private. (#70, #108)
+- In the database, the request of an active signed-in person can read the first name, the photo's path and the ID mark of every account, but no surname and no phone number. Those two come only from functions that check who asks: the person themself, the other side of a paid booking (the phone number only), and staff in their search. Closing the first three to everyone without an application or a booking was rejected: an active worker's profile is open to every active client and worker anyway, and a photo opens only with a link that the API signs. (Owner, #214)
 - An unknown ID, a suspended account and an account that is not a worker give the same `404`, so that nobody learns which accounts exist. (#70)
 - A worker without completed jobs in their active categories shows as "New on Jeeker", not as zeros. (#70)
 - Workers see their own profile through the public endpoint, so they see exactly what clients see. (#70)

@@ -280,6 +280,29 @@ $$;
 
 
 --
+-- Name: admin_find_users(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.admin_find_users(p_id uuid, p_phone text, p_name text) RETURNS TABLE(id uuid, first_name text, surname text, phone text, is_client boolean, is_worker boolean, id_verified boolean, admin_level public.admin_level, suspended_at timestamp with time zone, created_at timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER ROWS 20
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select u.id, u.first_name, u.surname, u.phone, u.is_client, u.is_worker, u.id_verified,
+    u.admin_level, u.suspended_at, u.created_at
+  from public.users u
+  where exists (select from public.current_api_actor() a where a.is_active and a.admin_level is not null)
+    and u.id = any (array(
+      select p_id
+      union all select id from public.users where phone = p_phone and p_phone <> ''
+      union all (select id from public.users where p_name <> ''
+        and (starts_with(lower(first_name), lower(p_name)) or starts_with(lower(surname), lower(p_name)))
+        order by first_name nulls last, id limit 20)))
+  order by u.first_name nulls last, u.id
+  limit 20
+$$;
+
+
+--
 -- Name: admin_open_reports(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -502,6 +525,24 @@ CREATE FUNCTION public.booking_auto_release_hours() RETURNS integer
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select auto_release_hours from public.money_config;
+$$;
+
+
+--
+-- Name: booking_contact_phone(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.booking_contact_phone(p_booking_id uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select u.phone
+  from public.bookings b
+  cross join public.current_api_actor() a
+  join public.users u on u.id = case a.actor_id when b.client_id then b.worker_id when b.worker_id then b.client_id end
+  where b.id = p_booking_id and a.is_active
+    and b.funded_at is not null and b.status in ('funded', 'marked_done', 'completed', 'disputed')
+    and u.erased_at is null
 $$;
 
 
@@ -1046,11 +1087,11 @@ $$;
 -- Name: current_user_private_fields(); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.current_user_private_fields() RETURNS TABLE(date_of_birth date, payout_recipient text)
-    LANGUAGE sql STABLE SECURITY DEFINER
+CREATE FUNCTION public.current_user_private_fields() RETURNS TABLE(date_of_birth date, payout_recipient text, phone text, surname text)
+    LANGUAGE sql STABLE SECURITY DEFINER ROWS 1
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
-  select u.date_of_birth, u.payout_recipient
+  select u.date_of_birth, u.payout_recipient, u.phone, u.surname
   from public.current_api_actor() a
   join public.users u on u.id = a.actor_id
 $$;
@@ -5927,4 +5968,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228062802'),
     ('20261228070500'),
     ('20261228084752'),
-    ('20261228093500');
+    ('20261228093500'),
+    ('20261228101500');

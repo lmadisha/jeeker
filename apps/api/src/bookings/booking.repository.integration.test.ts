@@ -791,7 +791,7 @@ describe.skipIf(!url || !appUrl || !systemUrl)(
   },
 );
 
-describe.skipIf(!hasTestDatabase)('the address on a booking, under row-level security', () => {
+describe.skipIf(!hasTestDatabase)('the address and the contact on a booking, under row-level security', () => {
   test('the worker reads it while a paid booking runs, the client once it is paid', async () => {
     // One connection in an outer transaction, rolled back at the end: the ledger is append-only.
     const { client, db } = testDatabase();
@@ -832,16 +832,25 @@ describe.skipIf(!hasTestDatabase)('the address on a booking, under row-level sec
       const addresses = async () => [
         (await repo.find(workerId, id))?.booking.job.address, (await repo.find(clientId, id))?.booking.job.address,
       ];
+      const contacts = async () => [
+        (await repo.find(workerId, id))?.booking.contact, (await repo.find(clientId, id))?.booking.contact,
+      ];
+      const shared = [
+        { first_name: 'Cleo', phone: `test:${clientId}` }, { first_name: 'Wade', phone: `test:${workerId}` },
+      ];
       const set = (status: string, paid: boolean) => client.query(
         'update bookings set status = $2, funded_at = case when $3 then now() end where id = $1', [id, status, paid],
       );
       const address = '1 Fixture Street';
       expect(await addresses()).toEqual([null, null]); // awaiting_payment
+      expect(await contacts()).toEqual([null, null]);
       for (const status of ['funded', 'marked_done', 'disputed']) {
         await set(status, true);
         expect([status, ...await addresses()]).toEqual([status, address, address]);
+        expect([status, ...await contacts()]).toEqual([status, ...shared]);
         await client.query('update bookings set funded_at = null where id = $1', [id]);
         expect([status, ...await addresses()]).toEqual([status, null, null]);
+        expect([status, ...await contacts()]).toEqual([status, null, null]);
         await client.query('update bookings set funded_at = now() where id = $1', [id]);
       }
       // A booking cannot leave a final status, so each one is undone. It settles only with the ledger to match.
@@ -859,6 +868,7 @@ describe.skipIf(!hasTestDatabase)('the address on a booking, under row-level sec
         }
         await set(status, true);
         expect([status, ...await addresses()]).toEqual([status, worker, payer]);
+        expect([status, ...await contacts()]).toEqual([status, ...(status === 'completed' ? shared : [null, null])]);
         await client.query('rollback to savepoint settled');
       }
     } finally {

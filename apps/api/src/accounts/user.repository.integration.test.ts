@@ -269,6 +269,19 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
     expect((await repo.findById(id))?.detailsComplete).toBe(true);
   });
 
+  test('the owner reads their phone number and surname in every answer about their account', async () => {
+    const p = phone();
+    const { id } = await repo.findOrCreateByPhone(p);
+    const own = { phone: p, surname: 'Test', detailsComplete: true };
+    const updated = await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' });
+    expect(updated).toMatchObject(own);
+    expect(await repo.findById(id)).toMatchObject(own);
+    // The session reads through another function.
+    const digest = randomUUID().replaceAll('-', '').repeat(2);
+    await repo.createSession(id, digest);
+    expect(await repo.findBySession(digest)).toMatchObject(own);
+  });
+
   test('the date of birth is set once: names may change, another date is locked, the same date is a no-op', async () => {
     const { id } = await repo.findOrCreateByPhone(phone());
     await repo.updateDetails(id, { firstName: 'Thandi', surname: 'Test', dateOfBirth: '2000-05-17' });
