@@ -1329,10 +1329,24 @@ CREATE FUNCTION public.guard_application_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
+declare
+  job_category uuid;
 begin
-  perform 1 from public.jobs where id = new.job_id and status = 'open' for share;
+  select category_id into job_category from public.jobs where id = new.job_id and status = 'open' for share;
   if not found then
     raise exception 'job is not open' using errcode = '42501';
+  end if;
+  -- Only for the person who applies. The insert policy refuses an application in another name, and the
+  -- answer must not tell whether that worker has the certificate.
+  if exists (select 1 from public.current_api_actor() a where a.actor_id = new.worker_id) and exists (
+    select 1 from public.category_requirements r
+    where r.category_id = job_category and r.is_active
+      and not exists (
+        select 1 from public.certificates c
+        where c.worker_id = new.worker_id and c.requirement_id = r.id and c.status = 'approved'
+      )
+  ) then
+    raise exception 'a required certificate is missing' using errcode = 'JK006';
   end if;
   return new;
 end
@@ -5739,4 +5753,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261218114103'),
     ('20261219175032'),
     ('20261225120720'),
-    ('20261225143035');
+    ('20261225143035'),
+    ('20261228062802');

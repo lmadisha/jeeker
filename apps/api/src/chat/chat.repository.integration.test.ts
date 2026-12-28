@@ -8,12 +8,18 @@ import type { Db } from '../db';
 import { PostgresChatRepository } from './chat.repository.postgres';
 
 const url = process.env.TEST_APP_DATABASE_URL;
+const ownerUrl = process.env.TEST_DATABASE_URL;
 
-test.skipIf(!url)('reads and sends under RLS, including after the job closes', async () => {
-  const conn = new Client({ connectionString: url });
+test.skipIf(!url || !ownerUrl)('reads and sends under RLS, including after the job closes', async () => {
+  const conn = new Client({ connectionString: ownerUrl });
   await conn.connect();
   try {
     await conn.query('begin');
+    // An own category without requirements, then everything runs as jeeker_app.
+    const { rows: [own] } = await conn.query<{ id: string }>(
+      'insert into public.categories (name) values ($1) returning id', [randomUUID()],
+    );
+    await conn.query('set local role jeeker_app');
     async function scope<T>(id: string, system: boolean, work: (tx: Client) => Promise<T>) {
       await conn.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [id, system ? 'on' : 'off']);
       return work(conn);
@@ -31,8 +37,8 @@ test.skipIf(!url)('reads and sends under RLS, including after the job closes', a
     const { id: job, category_id: category } = await db.asUser(client, async (tx) => {
       const { rows } = await tx.query<{ id: string; category_id: string }>(
         `insert into jobs (client_id, category_id, title, description, starts_at, location, address, price_cents)
-         select $1, id, 'Tables', 'Set up tables', now() + interval '1 day', 'SRID=4326;POINT(18 -33)', 'Private', 10000
-         from categories where not needs_review limit 1 returning id, category_id`, [client],
+         values ($1, $2, 'Tables', 'Set up tables', now() + interval '1 day', 'SRID=4326;POINT(18 -33)', 'Private', 10000)
+         returning id, category_id`, [client, own!.id],
       );
       return rows[0]!;
     });
