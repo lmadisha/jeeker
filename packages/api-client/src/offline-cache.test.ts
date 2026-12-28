@@ -12,7 +12,7 @@ const storage = {
   write: (value: string) => { disk = value; },
   clear: () => { disk = null; },
 };
-const result = { currency: 'ZAR', paid_cents: 0, held_cents: 0, bookings: [] };
+const result = { currency: 'ZAR', paid_cents: 0, on_its_way_cents: 0, held_cents: 0, bookings: [] };
 const response = (value: unknown, status = 200) => ({ ok: status === 200, status, json: async () => value });
 const client = (fetch: FetchLike, token = session.token) => ({ baseUrl, getToken: () => token, fetch });
 const unreachable: FetchLike = async () => { throw new TypeError('Network down'); };
@@ -52,6 +52,12 @@ test('reads the previous successful list on a network failure, including after r
   setOfflineSession(session, storage);
   await expect(getEarnings(client(unreachable))).resolves.toEqual(result);
   await expect(listBookings(client(unreachable))).rejects.toMatchObject({ code: 'network_error' });
+});
+
+test('an Earnings answer saved before it told sent money from money on its way is not shown', async () => {
+  setOfflineSession(session, storage);
+  await getEarnings(client(async () => response({ ...result, on_its_way_cents: undefined })));
+  await expect(getEarnings(client(unreachable))).rejects.toMatchObject({ code: 'network_error' });
 });
 
 test('reopening and polling offline use the booking saved by queued mark-done replay', async () => {

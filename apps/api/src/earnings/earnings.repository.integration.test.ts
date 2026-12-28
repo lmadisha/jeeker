@@ -23,7 +23,9 @@ describe.skipIf(!url || !appUrl || !systemUrl)('PostgresEarningsRepository (jeek
   ) as [string, string, string, string, string, string];
   const price = 10000;
   const fee = 1500;
-  const ids = { held: randomUUID(), paid: randomUUID(), refunded: randomUUID(), split: randomUUID(), other: randomUUID() };
+  const ids = {
+    held: randomUUID(), paid: randomUUID(), refunded: randomUUID(), split: randomUUID(), unsent: randomUUID(), other: randomUUID(),
+  };
 
   async function book(id: string, worker: string, offering: string) {
     const jobId = randomUUID();
@@ -60,7 +62,7 @@ describe.skipIf(!url || !appUrl || !systemUrl)('PostgresEarningsRepository (jeek
     }
     for (const [id, worker, offering] of [
       [ids.held, workerId, offeringId], [ids.paid, workerId, offeringId], [ids.refunded, workerId, offeringId],
-      [ids.split, workerId, offeringId], [ids.other, otherWorkerId, otherOfferingId],
+      [ids.split, workerId, offeringId], [ids.unsent, workerId, offeringId], [ids.other, otherWorkerId, otherOfferingId],
     ] as const) {
       await book(id, worker, offering);
       expect(await append(id, 'hold', price + fee)).toBe('written');
@@ -78,6 +80,20 @@ describe.skipIf(!url || !appUrl || !systemUrl)('PostgresEarningsRepository (jeek
     await append(ids.split, 'release', 7000);
     await append(ids.split, 'fee', 1500);
     await setStatus(ids.split, 'refunded');
+    // released, with no payout row
+    await append(ids.unsent, 'release', price);
+    await append(ids.unsent, 'fee', fee);
+    await setStatus(ids.unsent, 'completed');
+    // The payouts of the two releases above
+    await owner.query(
+      `insert into payouts (booking_id, amount_cents, currency, idempotency_key, status, provider_operation_id)
+       values ($1, $2, 'ZAR', $3, 'sent', $4)`,
+      [ids.paid, price, `payout:${ids.paid}`, randomUUID()],
+    );
+    await owner.query(
+      `insert into payouts (booking_id, amount_cents, currency, idempotency_key) values ($1, 7000, 'ZAR', $2)`,
+      [ids.split, `payout:${ids.split}`],
+    );
   });
 
   afterAll(async () => {
@@ -94,18 +110,36 @@ describe.skipIf(!url || !appUrl || !systemUrl)('PostgresEarningsRepository (jeek
       [workerId],
     );
     const earnings = toEarnings(await repo.forWorker(workerId));
-    expect(earnings.paid_cents).toBe(Number(sums.rows[0]!.release));
-    expect(earnings.paid_cents).toBe(price + 7000);
+    expect(earnings.paid_cents + earnings.on_its_way_cents).toBe(Number(sums.rows[0]!.release));
+    expect(earnings.paid_cents).toBe(price);
+    expect(earnings.on_its_way_cents).toBe(7000 + price);
     // The ledger still holds the held booking's client fee, which is not the worker's money.
     expect(Number(sums.rows[0]!.held)).toBe(price + fee);
     expect(earnings.held_cents).toBe(price);
-    expect(earnings.bookings.map((row) => row.booking_id).sort()).toEqual([ids.held, ids.paid, ids.refunded, ids.split].sort());
+    expect(earnings.bookings.map((row) => row.booking_id).sort())
+      .toEqual([ids.held, ids.paid, ids.refunded, ids.split, ids.unsent].sort());
     expect(earnings.bookings.find((row) => row.booking_id === ids.held)).toMatchObject({
       status: 'held', held_cents: price, paid_cents: 0, client_first_name: 'Sam',
     });
     expect(earnings.bookings.find((row) => row.booking_id === ids.paid)).toMatchObject({ status: 'paid', paid_cents: price, held_cents: 0 });
     expect(earnings.bookings.find((row) => row.booking_id === ids.refunded)).toMatchObject({ status: 'refunded', paid_cents: 0, held_cents: 0 });
-    expect(earnings.bookings.find((row) => row.booking_id === ids.split)).toMatchObject({ status: 'paid', paid_cents: 7000, held_cents: 0 });
+    expect(earnings.bookings.find((row) => row.booking_id === ids.split)).toMatchObject({
+      status: 'on_its_way', paid_cents: 0, on_its_way_cents: 7000, held_cents: 0,
+    });
+    expect(earnings.bookings.find((row) => row.booking_id === ids.unsent)).toMatchObject({
+      status: 'on_its_way', paid_cents: 0, on_its_way_cents: price, held_cents: 0,
+    });
+  });
+
+  test('a failed payout shows as failed, and its amount stays on its way', async () => {
+    const split = (await repo.forWorker(workerId)).find((row) => row.bookingId === ids.split);
+    expect(split!.payoutStatus).toBe('pending');
+    await owner.query(`update payouts set status = 'failed', last_error = 'Fixture' where booking_id = $1`, [ids.split]);
+    const earnings = toEarnings(await repo.forWorker(workerId));
+    expect(earnings).toMatchObject({ paid_cents: price, on_its_way_cents: 7000 + price });
+    expect(earnings.bookings.find((row) => row.booking_id === ids.split)).toMatchObject({
+      status: 'payout_failed', paid_cents: 0, on_its_way_cents: 7000,
+    });
   });
 
   test('another worker sees only their own bookings, and a client sees none', async () => {

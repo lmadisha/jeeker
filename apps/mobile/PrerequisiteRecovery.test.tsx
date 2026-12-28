@@ -211,7 +211,7 @@ test('Apply reloads the job when returning from adding a category', async () => 
 test('Earnings reloads when returning from ID verification', async () => {
   vi.mocked(getEarnings)
     .mockRejectedValueOnce(new ApiError(403, 'id_not_verified', 'Verify your ID.'))
-    .mockResolvedValueOnce({ paid_cents: 0, held_cents: 0, currency: 'ZAR', bookings: [] });
+    .mockResolvedValueOnce({ paid_cents: 0, on_its_way_cents: 0, held_cents: 0, currency: 'ZAR', bookings: [] });
 
   await withScreen(Earnings, async (view, setFocused) => {
     expect(getEarnings).toHaveBeenCalledTimes(1);
@@ -222,6 +222,31 @@ test('Earnings reloads when returning from ID verification', async () => {
     await setFocused(true);
     expect(getEarnings).toHaveBeenCalledTimes(2);
     expect(view.textContent).toContain(en.earnings.empty);
+  });
+});
+
+test('Earnings says whether money was sent, is on its way or could not be sent', async () => {
+  const row = { client_first_name: null, paid_cents: 0, on_its_way_cents: 0, held_cents: 0, updated_at: '2026-12-01T10:00:00Z' };
+  vi.mocked(getEarnings).mockResolvedValueOnce({
+    currency: 'ZAR', paid_cents: 250000, on_its_way_cents: 70000, held_cents: 123456,
+    bookings: [
+      { ...row, booking_id: 'b1', job_title: 'Mow lawn', status: 'paid', paid_cents: 250000 },
+      { ...row, booking_id: 'b2', job_title: 'Wash car', status: 'on_its_way', on_its_way_cents: 30000 },
+      { ...row, booking_id: 'b3', job_title: 'Walk dog', status: 'payout_failed', on_its_way_cents: 40000 },
+    ],
+  });
+
+  await withScreen(Earnings, async (view) => {
+    expect(view.textContent).toContain('Sent to youR2,500On its wayR700Held for youR1,234.56');
+    const textOf = (title: string) => Array.from(view.querySelectorAll('span'))
+      .find((item) => item.textContent === title)!.parentElement!.parentElement!.textContent;
+    expect(textOf('Mow lawn')).toContain('Sent: R2,500');
+    expect(textOf('Wash car')).toContain('On its way: R300');
+    expect(textOf('Walk dog')).toContain('Payout could not be sent');
+    expect(textOf('Walk dog')).toContain('R400');
+    expect(textOf('Walk dog')).not.toContain('On its way');
+    expect(textOf('Walk dog')).not.toContain('Sent');
+    expect(view.textContent).not.toContain('Released');
   });
 });
 

@@ -1,4 +1,4 @@
-import type { BookingStatus, LedgerEntryType } from '@jeeker/shared';
+import type { Booking, BookingStatus, LedgerEntryType } from '@jeeker/shared';
 
 /** One booking's ledger rows, summed per type, as the database or the fake hands them over. */
 export interface EarningsSource {
@@ -10,6 +10,8 @@ export interface EarningsSource {
   bookingFeeCents: number;
   currency: string;
   sums: Record<LedgerEntryType, number>;
+  /** null when nothing is released or no payout is known. */
+  payoutStatus: NonNullable<Booking['payout_status']> | null;
   updatedAt: string;
 }
 

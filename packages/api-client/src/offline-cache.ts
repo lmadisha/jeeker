@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatMessages, NotificationsPage } from '@jeeker/shared';
+import type { ChatMessage, ChatMessages, EarningsResponse, NotificationsPage } from '@jeeker/shared';
 
 import { queueableOfflineAction } from './offline-queue';
 
@@ -196,6 +196,8 @@ export type ChatPage = ChatMessages & { [cachedChatCursor]?: string | null };
 /** A reopened paginated list can follow only the cursors that were loaded before. */
 export function offlineRead<T>(baseUrl: string, token: string | undefined, key: string, saved: T | undefined): T | undefined {
   if (saved === undefined) return;
+  // Saved before #266, when "paid" also meant money that was not sent yet.
+  if (key === '/v1/me/earnings' && (saved as Partial<EarningsResponse>).on_its_way_cents === undefined) return;
   if (key === '/v1/notifications') {
     const first = saved as NotificationsPage;
     const items = new Map(first.notifications.map((item) => [item.id, item]));

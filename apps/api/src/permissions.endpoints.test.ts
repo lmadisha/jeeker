@@ -507,7 +507,7 @@ const bookingsAndMoney: EndpointCase[] = [
     path: (f) => `/v1/bookings/${f.bookingId}/review`, payload: { stars: 5 }, foreign: { actor: 'otherClient', status: 404 } },
   { endpoint: 'GET /v1/me/earnings', actor: 'worker', denied: 'client', deniedBody: roleDenial, scoped: async (request, f) => {
     await assertJson(await request('GET', '/v1/me/earnings', 'worker'), { bookings: [{ booking_id: f.bookingId }] });
-    await assertJson(await request('GET', '/v1/me/earnings', 'otherWorker'), { bookings: [], paid_cents: 0, held_cents: 0 });
+    await assertJson(await request('GET', '/v1/me/earnings', 'otherWorker'), { bookings: [], paid_cents: 0, on_its_way_cents: 0, held_cents: 0 });
   } },
   { endpoint: 'GET /v1/me/payments', actor: 'client', denied: 'worker', deniedBody: roleDenial, scoped: async (request, f) => {
     await assertJson(await request('GET', '/v1/me/payments', 'client'), { payments: [{ id: f.paymentId }] });

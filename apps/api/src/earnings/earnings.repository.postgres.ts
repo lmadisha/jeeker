@@ -1,4 +1,4 @@
-import type { BookingStatus } from '@jeeker/shared';
+import type { Booking, BookingStatus } from '@jeeker/shared';
 
 import type { Db } from '../db';
 import type { EarningsRepository, EarningsSource } from './earnings.repository';
@@ -14,6 +14,7 @@ interface Row {
   release: string;
   fee: string;
   refund: string;
+  payout_status: NonNullable<Booking['payout_status']> | null;
   updated_at: Date;
 }
 
@@ -36,7 +37,8 @@ export class PostgresEarningsRepository implements EarningsRepository {
                 coalesce(sum(l.amount_cents) filter (where l.type = 'release'), 0) as release,
                 coalesce(sum(l.amount_cents) filter (where l.type = 'fee'), 0) as fee,
                 coalesce(sum(l.amount_cents) filter (where l.type = 'refund'), 0) as refund,
-                max(l.created_at) as updated_at
+                max(l.created_at) as updated_at,
+                case when count(*) filter (where l.type = 'release') > 0 then public.booking_payout_status(b.id) end as payout_status
            from public.bookings b
            join public.ledger_entries l on l.booking_id = b.id
            left join public.jobs j on j.id = b.job_id
@@ -53,6 +55,7 @@ export class PostgresEarningsRepository implements EarningsRepository {
         bookingFeeCents: cents(row.fee_cents),
         currency: row.currency,
         sums: { hold: cents(row.hold), release: cents(row.release), fee: cents(row.fee), refund: cents(row.refund) },
+        payoutStatus: row.payout_status,
         updatedAt: row.updated_at.toISOString(),
       }));
     });

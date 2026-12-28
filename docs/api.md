@@ -421,7 +421,7 @@ These endpoints read bookings and move them through their states. Only a verifie
 | `POST /v1/applications/{id}/hire`          | Client           | Creates a booking that awaits payment and returns the amounts and a checkout link                    | FR-14        |
 | `POST /v1/bookings/{id}/checkout`           | Client           | Returns the checkout link during the client’s payment window                                 | FR-14        |
 | `GET /v1/bookings`                         | Client or worker | Lists the caller's bookings in descending job start order                                           | FR-15        |
-| `GET /v1/me/earnings` | Worker | Totals and a row per booking of money paid and still held, from the ledger | FR-15 |
+| `GET /v1/me/earnings` | Worker | Totals and a row per booking of money sent, on its way and still held, from the ledger | FR-15 |
 | `GET /v1/bookings/{id}`                    | Client or worker | Returns one booking, its job and the other party's first name                                       | FR-14, FR-15 |
 | `GET /v1/bookings/{id}/cancellation-quote` | Client or worker | Shows what cancelling right now would refund and pay, before anyone commits                          | FR-17        |
 | `POST /v1/bookings/{id}/cancel`            | Client or worker | Cancels a funded booking and applies the policy                                                      | FR-17        |
@@ -711,11 +711,12 @@ until the unpaid-expiry sweep cancels it.
 
 ### Earnings (FR-15, W-13)
 
-`GET /v1/me/earnings` returns `200 { currency, paid_cents, held_cents, bookings: [...] }` for bookings where the caller is the worker and the ledger has at least one row. It needs `bookings.view` (worker level 2 or 3, own records), is read-only so it takes no `Idempotency-Key`, reads as the caller under `jeeker_app` with row-level security, and sends `Cache-Control: no-store`. Each row has `booking_id`, `job_title`, `client_first_name`, `status` (`held`, `paid`, `refunded` or `disputed`), `paid_cents`, `held_cents` and `updated_at` (the newest ledger row), newest first. Amounts are whole cents.
+`GET /v1/me/earnings` returns `200 { currency, paid_cents, on_its_way_cents, held_cents, bookings: [...] }` for bookings where the caller is the worker and the ledger has at least one row. It needs `bookings.view` (worker level 2 or 3, own records), is read-only so it takes no `Idempotency-Key`, reads as the caller under `jeeker_app` with row-level security, and sends `Cache-Control: no-store`. Each row has `booking_id`, `job_title`, `client_first_name`, `status`, `paid_cents`, `on_its_way_cents`, `held_cents` and `updated_at` (the newest ledger row), newest first. Amounts are whole cents.
 
-- `paid_cents` is the booking's `release` ledger rows: released in the ledger, not necessarily sent by the provider yet.
+- What was released to the worker (the booking's `release` ledger rows) stands in `paid_cents` once its payout is sent. Until then it stands in `on_its_way_cents`, also when the payout failed or none is known. `booking_payout_status()` gives the state of the payout (#266).
 - `held_cents` is the `hold` minus `release`, `fee` and `refund` rows still in the hold, less the booking's fee while no `fee` row exists, so the worker sees only their own share. It is 0 once the booking is settled.
-- The top-level totals are the sums of the rows. Only `ZAR` exists; a booking in another currency is skipped and left out of the totals. `status` is `paid` (shown as Released) when anything was released, even on a cancelled or refunded booking.
+- `status`: released money gives `paid` (shown as Sent), `on_its_way` or `payout_failed`, also on a cancelled or refunded booking. With nothing released it is `disputed`, `refunded` (a refunded or cancelled booking) or `held`.
+- The top-level totals are the sums of the rows. Only `ZAR` exists; a booking in another currency is skipped and left out of the totals.
 
 Errors: `401 unauthenticated`, `403 permission_denied`, `405 method_not_allowed`, `500 internal_error`, `503 earnings_unavailable` when the store is unconfigured.
 

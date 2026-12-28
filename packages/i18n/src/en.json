@@ -1814,20 +1814,24 @@
   "earnings": {
     "title": "Earnings",
     "loading": "Loading your earnings\u2026",
-    "paidTotal": "Released to you",
+    "paidTotal": "Sent to you",
+    "onItsWayTotal": "On its way",
     "heldTotal": "Held for you",
     "empty": "No earnings yet",
-    "emptyHint": "When a client pays for a job you won, the money shows here as held. It moves to paid when the job is done.",
+    "emptyHint": "When a client pays, your money shows here. You can see when it is sent.",
     "error": "Could not load your earnings.",
     "offline": "You are offline. Check your connection and try again.",
     "retry": "Try again",
     "fallbackJob": "Job",
-    "paid": "Released",
+    "paid": "Sent",
+    "onItsWay": "On its way",
     "held": "Held",
     "client": "Client: {name}",
     "status": {
       "held": "Held until the job is done",
-      "paid": "Released",
+      "on_its_way": "On its way",
+      "payout_failed": "Payout could not be sent",
+      "paid": "Sent",
       "refunded": "Refunded",
       "disputed": "In dispute"
     }

@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- Earnings now tells workers whether their money was sent, is on its way or could not be sent. Before, it could say "Released" while the payout was still waiting (#266).
+
 - Distances to jobs and applicants are now whole kilometres, measured from an approximate place, to protect where a job is and where you live (#286, #287, #404).
 
 - To protect the service, an account that sends a very large number of changes in one minute is now asked to wait a moment. What you typed stays where it is (#382).
