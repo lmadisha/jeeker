@@ -12,7 +12,7 @@ Read docs/database-structure.md once if the layout is unfamiliar. Read `database
 1. Read the relevant section of docs/database.md. Do not read the whole file.
 2. Create the file: `dbmate new <verb>_<object>`.
 3. Write the change under `-- migrate:up` and its reverse under `-- migrate:down`. One small change per migration.
-4. For a table holding money or personal data: enable row-level security, add policies that use `current_setting('app.user_id', true)` and `app.system`, and add the grants for `jeeker_app` and `jeeker_readonly`.
+4. For a table holding money or personal data: enable row-level security, add policies that read the actor from `public.current_api_actor()`, and add the grants for `jeeker_app` and `jeeker_readonly`.
 5. Apply it: `dbmate up`. Check that `dbmate rollback && dbmate up` also works.
 6. Add a test for every policy in `database/tests/<table>_<what>.test.sql`: the owner can, a stranger cannot, and an admin or system path can where the access rules say so.
 7. Run `pnpm test:db`, then `pnpm gen:types`.

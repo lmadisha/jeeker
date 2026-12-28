@@ -10,7 +10,6 @@ insert into public.id_documents (id, user_id, storage_path)
 values (md5('client-document')::uuid, md5('client')::uuid, 'id-documents/' || md5('client')::uuid || '/private-fixture');
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select is_empty($$ select id from id_documents $$, 'owners cannot see another user’s document');
 select lives_ok(

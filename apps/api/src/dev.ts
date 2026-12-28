@@ -81,11 +81,12 @@ const port = Number(process.env.PORT ?? 3001);
 const { DATABASE_URL } = process.env;
 const pin = process.env.DEV_SIGN_IN_PIN ?? '123456';
 
-// Postgres when DATABASE_URL is set (the jeeker_app role), else the in-memory fakes.
+// Postgres when DATABASE_URL (the jeeker_app role) and SYSTEM_DATABASE_URL are set, else the in-memory fakes.
 const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
   : undefined;
+if (db && !systemDb) throw new Error('SYSTEM_DATABASE_URL is required with DATABASE_URL.');
 
 // The fake looks up its seeded account by phone, then reuses that ID for the session.
 const fakeUsers = new InMemoryUserRepository([{
@@ -103,7 +104,7 @@ const fakeCategories = [
 ];
 const fakeOfferings = new InMemoryOfferingRepository(fakeCategories);
 const push = configuredPush() ?? new FakePushAdapter();
-const devices = db ? new PostgresDeviceRepository(db) : new InMemoryDeviceRepository();
+const devices = db && systemDb ? new PostgresDeviceRepository(db, systemDb) : new InMemoryDeviceRepository();
 const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
 const emailProvider = process.env.EMAIL_PROVIDER || 'fake';
 const emailAdapter = createEmailAdapter({ ...process.env, EMAIL_PROVIDER: emailProvider }, () => new FakeEmailAdapter());
@@ -178,7 +179,7 @@ const api = createApiHandler({
   adminCategories: db ? new PostgresAdminCategoryRepository(db) : fakeAdminCategories,
   adminUsers: db ? new PostgresAdminUserRepository(db) : fakeAdminUsers,
   notifications: db ? new PostgresNotificationRepository(db) : fakeNotifications,
-  users: db ? new PostgresUserRepository(db) : fakeUsers,
+  users: db && systemDb ? new PostgresUserRepository(db, systemDb) : fakeUsers,
   certificates: db ? new PostgresCertificateRepository(db) : fakeCertificates,
   idDocuments: db ? new PostgresIdDocumentRepository(db) : fakeIdDocuments,
   jobs: db ? new PostgresJobRepository(db, onNotice) : fakeJobs,

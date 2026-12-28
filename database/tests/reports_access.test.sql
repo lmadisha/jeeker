@@ -4,7 +4,6 @@ select plan(22);
 
 update users set suspended_at = now() where id = md5('finance')::uuid;
 set local role jeeker_app;
-select set_config('app.system', 'off', true);
 select set_config('app.user_id', md5('client')::uuid::text, true);
 
 select lives_ok($$insert into reports (reporter_id, target_user_id, reason)

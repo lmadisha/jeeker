@@ -1652,6 +1652,12 @@
     "address": "Address",
     "area": "Area (suburb)",
     "areaHint": "Optional. Workers see the suburb before they are hired. The exact address stays private.",
+    "addressHint": "Only the worker you hire sees this, after you pay.",
+    "addressInText": {
+      "title": "Every worker can read the job title. Take your address out of it.",
+      "description": "Every worker can read the description. Take your address out of it.",
+      "area": "Every worker can read the area. Write only the suburb."
+    },
     "useLocation": "Use my current location",
     "locating": "Finding your location",
     "locationSet": "Location saved from your device.",

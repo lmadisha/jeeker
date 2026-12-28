@@ -42,7 +42,6 @@ select lives_ok(
 
 set local role jeeker_system;
 set local app.user_id = '';
-set local app.system = 'off';
 
 -- The refund can be queued only once the ledger and the booking record it.
 select throws_ok(

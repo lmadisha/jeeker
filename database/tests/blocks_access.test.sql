@@ -3,7 +3,6 @@ select plan(20);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
-select set_config('app.system', 'off', true);
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select set_config('app.block_peer_id', md5('worker')::uuid::text, true);
 select is(public.is_blocked_between(), false, 'no row means no block');

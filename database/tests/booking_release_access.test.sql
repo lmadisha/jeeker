@@ -127,7 +127,6 @@ select throws_ok(
 );
 select throws_ok('select * from payouts', '42501', null, 'app cannot read payout rows');
 select throws_ok('select public.release_due_bookings()', '42501', null, 'app cannot execute the due sweep');
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select is(public.booking_payout_status(md5('manual-release-booking')::uuid), 'sent', 'the active worker sees their payout');
 select set_config('app.user_id', md5('client')::uuid::text, true);

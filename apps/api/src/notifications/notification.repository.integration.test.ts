@@ -84,7 +84,7 @@ test.skipIf(!owner || !appUrl || !systemUrl)('the four events each write one not
       expect.objectContaining({ id: messages[0]!.id, read_at: expect.any(String) }),
       expect.objectContaining({ kind: 'hire', read_at: null }),
     ]));
-    const accounts = new PostgresUserRepository(db);
+    const accounts = new PostgresUserRepository(db, systemDb);
     await accounts.updateSettings(worker, { notifications: { message: false } });
     const listBefore = await notices.list(worker, null);
     expect(await chats.sendMessage(client, application.id, 'Muted', 'muted')).toMatchObject({ body: 'Muted' });

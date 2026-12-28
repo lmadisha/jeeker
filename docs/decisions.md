@@ -32,7 +32,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Which words hold a job post for review, who keeps the list, and does a match block the post or only flag it? | Only the category (`needs_review`) holds a post | |
 | Which service turns a typed address into coordinates? | Coordinates come only from the device: `expo-location` on mobile, the browser on the web | #73 |
 | If a job needs several workers, is the price for the whole job or for each worker? How many workers are allowed? | The screens show price plus fee once, and any number is accepted | #87, #88 |
-| How do we keep addresses out of public job text? Titles also appear in notices | Nothing checks the text | #285 |
 | How exact may a distance be when someone searches many times? | Rounded to 100 m | #287 |
 | Do clients see late cancellations and no-shows of a worker, and do three in 90 days suspend the account? The draft policy says yes | No. The profile leaves cancellations out (#70). They only lower the worker's score, for applicants and for recommended jobs (#122, #125) | #56 |
 | What does TradeSafe answer? Fees per payment method, minimum and payout fees, VAT, and what the fee is based on. Whether it accepts by itself when `daysToInspect` ends, and whether 48 hours is possible. Whether Jeeker as the agent can decide a dispute and pay out or refund a part. Security, retries and events of its callbacks. Sellers under 18 and FICA checks. How long a `checkoutLink` works. Rate limits and a test account | There is only the fake test provider, and live payments are off | #225 |
@@ -50,7 +49,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Where the app differs from its boards without a written reason, or `screens.md` and `design.md` disagree, which one holds? Which things do we build that only the boards show? | The app stays as it is. The lists and a proposal are in [the comparison](design/coverage.md#comparison-with-the-app-27-december-2026) | #363 |
 | How does the staff console look? | Built: the same tokens, headings in Bricolage Grotesque, buttons and fields at least 48 px high. The design boards show the system font throughout, 40 px buttons and 44 px fields | |
 | When do repeated requests get a shared store? They need one before the API runs on more than one instance | Each API process remembers its own, except for sign-in codes. A retry that reaches another process, or comes after a restart, can post a second job | #73 |
-| When does the `app.system` session flag go? It still unlocks staff level, payout recipient and private fields in `users`, offering statistics and job status | Unchanged, because sign-in needs it | #206 |
 | Do we narrow which user rows the API role can read? | The API filters them. The database lets every active account read them, and the phone numbers on a booking are read that way | #214 |
 | Must every write carry an `Idempotency-Key`? | Sign-in, picking types, basic details and posting, editing or cancelling a job accept one. The payment webhook needs none. All other writes require one | |
 | Do field names in the API use `snake_case` or `camelCase`? | Both exist. Jobs, applications, bookings and earnings use `snake_case`. Payments, certificates and the staff console use `camelCase` | #101 |
@@ -117,13 +115,14 @@ The owner answers these questions. When one is answered, delete its row and writ
 - IDs and certificates share one queue. All staff see how many wait, and only moderators and super admins see the documents. (#66, #72)
 - Only an approved certificate meets a requirement. After a rejection the worker can upload again. An approval blocks new uploads until expiry and renewal are built. (#71, #72)
 - Workers see what each of their categories requires, also a paused one, so that they can prepare. They open it from My categories. Every signed-in active account may read the requirements. (#71)
-- Applying without a required certificate answers `409 requirement_missing` with the names, checked in the transaction that saves the application. The job page shows what is missing, and Send stays off until everything is approved. (#72)
+- Applying without a required certificate answers `409 requirement_missing` with the names, checked in the transaction that saves the application. The job page shows what is missing, and Send stays off until everything is approved. The database refuses it too, so a mistake in the API cannot let one through. (#72, #263)
 
 ## Jobs and search
 
 - Posting a job needs a client with an approved ID. A new job is `in_review` if its category needs a review, otherwise `open`. (Owner, #73)
 - Text limits and the highest price are constants in `packages/shared`. The highest price is only technical: it keeps the fee calculation a safe integer. (Owner, #73)
 - Browsing shows the distance, and the page of a job also the suburb that the client typed. Neither shows the address. (#75, #76)
+- A post or an edit is refused when its title, description or area repeats the private address: the number with its street, or the street of an address without a number. The form says so before the next step, and the API checks the saved job together with the change. It catches a copy typed by mistake, not an address that is reworded, nor the name of a building without a number. A post from before this rule is checked at its next edit. (Owner, #285)
 - Distances are rounded to 100 m, and the distance filter uses the rounded value too. With the exact one, someone could move the search point until they find the place. (#75, #76)
 - Browsing shows open jobs of other clients that have not started. Jobs that start within 24 hours come first, then the nearest. The page of a job follows the same rules. (#75, #76)
 - Without a filter there is no distance limit, so that early users see jobs everywhere. The choices are 5, 10, 25 and 50 km, and the API allows up to 100 km. (#75, #76)
@@ -238,7 +237,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - The apps ask for new messages every 3 seconds in an open chat, and every 15 seconds in the list. A live chat provider can replace that later without a new API. (#112)
 - These events give a notice in the app and a push: a new application, a hire, a confirmed payment, a chat message, a cancellation, and staff decisions about an ID, a certificate or a job. (#66, #72, #104, #115, #117, #351)
 - A notice is saved in the same transaction as its event, so that nobody hears of something that did not happen. If the notice or the push fails, the event still goes through, because money and hiring come first. (#115)
-- A push shows the same text as the list. It names the job, but never holds chat text, phone numbers or addresses, because lock screens are public. What a client types into a job title is not checked ([open](#open)). (#115)
+- A push shows the same text as the list. It names the job, but never adds chat text, a phone number or an address, because lock screens are public. A title that repeats the private address is refused when the job is posted or edited (#285), but an older title or a reworded address can still show there. (#115)
 - A chat gives one unread notice, however many messages follow, until the person reads it. (#115)
 - The database lets people create a notice only for the other person in their own event, so that nobody can fill a stranger's list. A staff decision gives one notice, and only from the person who decided. (#72, #115, #117)
 - The apps ask for the number of unread notices every 30 seconds while they are visible. The same request notices a suspension or an ended session, and the person then sees that instead of the page. A tapped push opens only screens inside the app. (#115, #361)
@@ -329,9 +328,9 @@ The owner answers these questions. When one is answered, delete its row and writ
 ## API and database
 
 - The API uses PostgreSQL through the `pg` driver with plain SQL, without an ORM or a query builder. (#192)
-- What a person asks for runs in a transaction that names them. Row-level security limits the rows, and the API decides which fields leave it. Sign-in and system work have their own contexts. (#49, #192)
+- What a person asks for runs in a transaction that names them. Row-level security limits the rows, and the API decides which fields leave it. Sign-in, sessions, account deletion and sending to devices run as `jeeker_system`. No setting gives a request the rights of the system. (#49, #192, #206)
 - The database is plain PostgreSQL with PostGIS and can move to another host. Supabase is only the host. (Owner, #46)
-- `jeeker_app` serves people's requests, `jeeker_system` handles money, and `jeeker_readonly` reads only catalogue data until a reporting view is agreed. (#49, #181)
+- `jeeker_app` serves people's requests, `jeeker_system` handles money, sign-in and account deletion, and `jeeker_readonly` reads only catalogue data until a reporting view is agreed. (#49, #181, #206)
 - `jeeker_system` cannot change price, fee, currency, the two people or the time when a job was marked done. (#181)
 - A trigger that also runs for `jeeker_system` must check the role before it calls `current_api_actor()`, which that role cannot call. (#104)
 - Deadlines on bookings and reviews run in the database with pg_cron, next to the data. The database host must allow that extension. (Owner, #95, #99, #108)

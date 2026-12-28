@@ -7,7 +7,6 @@ set status = 'marked_done', marked_done_at = now() - interval '3 days', auto_rel
 where id = md5('cancel-job-booking')::uuid;
 
 set local role jeeker_app;
-set local app.system = 'off';
 
 select set_config('app.user_id', md5('stranger')::uuid::text, true);
 select throws_ok($$ insert into disputes (booking_id, raised_by, reason)

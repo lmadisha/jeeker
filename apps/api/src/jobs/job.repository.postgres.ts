@@ -1,12 +1,19 @@
 import { hasPhoneIn, requirePhone } from '../accounts/phone-gate';
 import { requireVerifiedEmail, verifyEmailIn } from '../accounts/email-gate';
-import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { addressInText, MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, type Category, type Job, type JobApplication, type JobDetail, type JobRequirement, type MyApplication, type MyOffering, type OpenJob, type PublicJobField } from '@jeeker/shared';
 
 import { blockedPeers, isBlockedBetween } from '../blocks/block.repository.postgres';
 import { DbError, type Db, type Tx } from '../db';
 import { insertNotice } from '../notifications/notification.repository.postgres';
 import { emitNotices, type Notice, type NoticeSink } from '../notifications/notification.repository';
 import type { ApplicationReviewError, ApplyResult, DraftFactsResult, JobApplicantRow, JobChanges, JobMutation, JobRecommendationCandidate, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery, RejectResult, ShortlistResult, WithdrawResult } from './job.repository';
+
+/** Thrown inside the edit's transaction to undo it. The message holds no text of the job. */
+class AddressRefused extends Error {
+  constructor(readonly field: PublicJobField) {
+    super('The job would repeat its private address');
+  }
+}
 
 interface JobRow {
   id: string;
@@ -256,6 +263,7 @@ export class PostgresJobRepository implements JobRepository {
 
   async apply(userId: string, jobId: string, note: string | null): Promise<ApplyResult> {
     const notices: Notice[] = [];
+    let categoryId = '';
     try {
       const result = await this.db.asUser(userId, async (tx): Promise<ApplyResult> => {
         const { rows: [job] } = await tx.query<{
@@ -276,6 +284,7 @@ export class PostgresJobRepository implements JobRepository {
           `select id ${activeOffering}`, [userId, job.category_id],
         );
         if (!offering) return 'offering_missing';
+        categoryId = job.category_id;
         // In the transaction that inserts the application. A pending or rejected certificate does not count.
         const names = await missingRequirements(tx, userId, job.category_id);
         if (names.length) return { kind: 'requirement_missing', names };
@@ -298,6 +307,11 @@ export class PostgresJobRepository implements JobRepository {
     } catch (error) {
       // asUser rolls back the failed insert before mapping the concurrent duplicate.
       if (error instanceof DbError && error.code === '23505') return 'already_applied';
+      // The insert trigger refused: a requirement arrived after the check above.
+      if (error instanceof DbError && error.code === 'JK006') {
+        const names = await this.db.asUser(userId, (tx) => missingRequirements(tx, userId, categoryId));
+        return { kind: 'requirement_missing', names };
+      }
       // The insert policy refuses when the job closed or paused between the checks above and the insert.
       if (error instanceof DbError && error.code === '42501') return 'job_not_open';
       throw error;
@@ -333,33 +347,29 @@ export class PostgresJobRepository implements JobRepository {
   }
 
   async listApplications(workerId: string): Promise<MyApplication[]> {
-    const { rows: applications } = await this.db.asUser(workerId, (tx) =>
-      tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date; booking_id: string | null }>(
+    // Job policies hide filled and cancelled jobs, so the job's summary comes from this function.
+    const { rows } = await this.db.asUser(workerId, (tx) =>
+      tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date; booking_id: string | null;
+        title: string; starts_at: Date; area: MyApplication['job']['area'] }>(
         `select a.id, a.job_id, a.status, a.note, a.created_at,
                 case when a.status = 'hired' then (
                   select b.id from public.bookings b
                   where b.application_id = a.id and b.worker_id = a.worker_id and b.funded_at is not null
                   order by b.funded_at desc, b.id desc limit 1
-                ) end as booking_id
+                ) end as booking_id,
+                j.title, j.starts_at, j.area
            from public.applications a
+           join public.my_application_jobs() j on j.id = a.job_id
           where a.worker_id = $1
           order by a.created_at desc, a.id desc limit $2`, [workerId, MY_APPLICATIONS_LIMIT],
       ),
     );
-    if (applications.length === 0) return [];
-    // Job RLS hides filled and cancelled jobs. Read only the public summary for job IDs
-    // obtained from the worker's own applications above, using the system role.
-    const { rows: jobs } = await this.db.asSystem((tx) =>
-      tx.query<Omit<MyApplication['job'], 'starts_at'> & { starts_at: Date }>(
-        'select id, title, starts_at, area from public.jobs where id = any($1::uuid[])',
-        [applications.map(({ job_id }) => job_id)],
-      ),
-    );
-    const byId = new Map(jobs.map((job) => [job.id, { ...job, starts_at: job.starts_at.toISOString() }]));
-    return applications.flatMap(({ job_id, created_at, booking_id, ...application }) => {
-      const job = byId.get(job_id);
-      return job ? [{ ...application, job, created_at: created_at.toISOString(), ...(booking_id && { booking_id }) }] : [];
-    });
+    return rows.map(({ job_id, created_at, booking_id, title, starts_at, area, ...application }) => ({
+      ...application,
+      job: { id: job_id, title, starts_at: starts_at.toISOString(), area },
+      created_at: created_at.toISOString(),
+      ...(booking_id && { booking_id }),
+    }));
   }
 
   findWorkerApplicationOwner(workerId: string, id: string) {
@@ -554,7 +564,7 @@ export class PostgresJobRepository implements JobRepository {
   }
 
   private change(clientId: string, id: string, input?: JobChanges): Promise<JobMutation> {
-    return this.db.asUser(clientId, async (tx) => {
+    return this.db.asUser<JobMutation>(clientId, async (tx) => {
       // Booking inserts lock the same job in guard_booking_insert. Take the lock first so
       // the next statement sees any booking committed while this transaction was waiting.
       const { rowCount } = await tx.query(
@@ -580,7 +590,15 @@ export class PostgresJobRepository implements JobRepository {
           `update public.jobs j set status = 'cancelled'
            where ${unbooked} and j.status = 'open' returning ${jobColumns}`, [clientId, id],
         );
-      return rows[0] ? toJob(rows[0]) : 'job_not_open';
+      if (!rows[0]) return 'job_not_open';
+      const job = toJob(rows[0]);
+      // The saved row, so that two edits at once cannot each pass alone. Cancelling is never checked.
+      const field = input && addressInText(job);
+      if (field) throw new AddressRefused(field);
+      return job;
+    }).catch((error: unknown): JobMutation => {
+      if (error instanceof AddressRefused) return { kind: 'address_in_text', field: error.field };
+      throw error;
     });
   }
 }

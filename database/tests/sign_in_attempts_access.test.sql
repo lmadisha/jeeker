@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(40);
 \ir core_access_fixture.sql
 
 select throws_ok($$ insert into public.users default values $$,
@@ -23,9 +23,8 @@ select is((select proowner::regrole::text from pg_proc
   'email confirmation runs as the owner required by the verification trigger');
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('email-account')::uuid::text, true);
-select is(public.sign_in_by_email('fresh@example.net'), null::uuid, 'app actor cannot sign in by email');
+select throws_ok($$ select public.sign_in_by_email('fresh@example.net') $$, '42501', null, 'requests cannot sign in by email');
 select ok(not public.user_has_phone(md5('email-account')::uuid), 'a null phone is absent');
 select ok(not public.user_has_phone(md5('worker')::uuid), 'a stranger cannot check a worker phone');
 select is(public.confirm_account_phone(md5('suspended-email')::uuid, 'test:unused'), 'stale',
@@ -64,21 +63,29 @@ select is(public.current_user_pending_email(), null::text, 'an erased actor has 
 
 set local app.user_id = '';
 set local app.system = 'on';
-select ok(public.user_has_phone(md5('worker')::uuid), 'system can check any active phone');
+select ok(not public.user_has_phone(md5('worker')::uuid), 'the old system flag cannot check a phone');
+set local role jeeker_system;
 select is(public.sign_in_by_email('next@example.net'), md5('email-account')::uuid, 'sign-in reuses the verified account');
 select ok(public.sign_in_by_email('identity@example.net') <> md5('identity-fixture')::uuid,
   'sign-in after erasure creates a different account');
 select ok(public.sign_in_by_email('fresh@example.net') is not null, 'system can create an email account');
 reset role;
 select set_config('fixture.email_account_id', (select id::text from public.users where email = 'fresh@example.net'), true);
-set local role jeeker_app;
+set local role jeeker_system;
 select is(public.sign_in_by_email('fresh@example.net'), current_setting('fixture.email_account_id')::uuid,
   'repeat system sign-in returns the same new account');
+select ok(public.sign_in_by_phone('test:new-phone') is not null, 'a new phone number creates an account');
+reset role;
+select set_config('fixture.phone_account_id', (select id::text from public.users where phone = 'test:new-phone'), true);
+set local role jeeker_system;
+select is(public.sign_in_by_phone('test:new-phone'), current_setting('fixture.phone_account_id')::uuid,
+  'the same phone number gives the same account');
+set local role jeeker_app;
+select throws_ok($$ select public.sign_in_by_phone('test:new-phone') $$, '42501', null, 'requests cannot sign in by phone');
 
 reset role;
 select set_config('fixture.duplicate_phone', (select phone from public.users where id = md5('client')::uuid), true);
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('email-account')::uuid::text, true);
 select is(public.confirm_account_phone(md5('email-account')::uuid, current_setting('fixture.duplicate_phone')), 'taken',
   'another account already owns the phone');
@@ -92,7 +99,7 @@ select results_eq($$ select * from public.current_user_email() $$,
 select throws_ok($$ select * from public.sign_in_attempts $$, '42501', null, 'app cannot read attempts');
 set local role jeeker_readonly;
 select ok(not exists (
-  select from unnest(array['current_user_pending_email()', 'sign_in_by_email(text)',
+  select from unnest(array['current_user_pending_email()', 'sign_in_by_email(text)', 'sign_in_by_phone(text)',
     'confirm_account_phone(uuid,text)', 'user_has_phone(uuid)']) as fn(signature)
   where has_function_privilege(current_user, 'public.' || signature, 'EXECUTE')
 ), 'readonly cannot execute the new identity functions');

@@ -151,7 +151,7 @@ A "Yes" or "Own" in the matrix is the starting point. Six rules can still refuse
 | Blocked pair          | Two users where one has blocked the other cannot apply to, shortlist, hire or message each other                                            |
 | Ownership             | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking         |
 | Status                | The record must be in the right state. A worker cannot mark a booking done before it is funded                                   |
-| Category requirements | A worker can apply only if every certificate the category requires has been approved. Certificate checks are deferred beyond #79 |
+| Category requirements | A worker can apply only if every certificate the category requires has been approved. The API and the database both check this (#72, #263) |
 | Conflict of interest  | An admin cannot decide on their own ID, their own report or a dispute they are party to                                          |
 
 Every admin action, including reading a chat, is written to the audit log with the admin's name and the time.
@@ -183,7 +183,7 @@ admins (#121). The daily reconciliation task uses the scheduler's
 `jeeker_system` database role. The scheduler writes reconciliation results,
 and the webhook writes funding and ledger entries. The webhook may
 set the job status to `filled` and the selected application status to `hired`.
-The system role has a column-level update grant on `jobs.status`, and its policy allows only `open` to `filled`. The API
+The system role has a column-level update grant on `jobs.status`, and a trigger allows only `open` to `filled`, and `filled` back to `open` or to `cancelled` after a cancellation. The API
 checks eligibility and applies private response field rules.
 [Database access rules](database.md#access-rules)
 
@@ -216,4 +216,4 @@ Level 2 is required for everything the matrix marks no at level 1 and yes or own
 
 Four questions about access are still [open](decisions.md#open): when ID verification is required, public pages on the web, the four admin levels, and whether support may read chats.
 
-Suspension and restoring go only through `public.set_user_suspended()`, which checks the actor, refuses their own row and writes the audit entry. `guard_user_update` refuses a direct update of `users.suspended_at` by any API role outside system mode (#118).
+Suspension and restoring go only through `public.set_user_suspended()`, which checks the actor, refuses their own row and writes the audit entry. No API role can update `users.suspended_at` directly (#118, #206).

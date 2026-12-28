@@ -5,7 +5,6 @@ select plan(29);
 update users set email = 'owner@example.net', email_verified_at = null where id = md5('client')::uuid;
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select results_eq($$ select * from public.current_user_email() $$,
   $$ values ('owner@example.net'::text, false) $$, 'owner reads the saved address and verification state');
@@ -64,9 +63,9 @@ select set_config('app.user_id', md5('suspended')::uuid::text, true);
 select ok(not public.user_email_verified(md5('client')::uuid), 'a suspended actor sees no verification');
 set local app.user_id = '';
 set local app.system = 'on';
-select ok(public.user_email_verified(md5('client')::uuid), 'API system context can check verification');
+select ok(not public.user_email_verified(md5('client')::uuid), 'the old system flag cannot check verification');
 select throws_ok($$ insert into users (phone, email_verified_at) values ('test:forged', now()) $$,
-  '42501', null, 'API system context cannot insert verification');
+  '42501', null, 'the old system flag cannot insert verification');
 
 set local role jeeker_readonly;
 select throws_ok($$ select * from public.current_user_email() $$,

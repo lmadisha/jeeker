@@ -25,7 +25,6 @@ insert into reports (id, reporter_id, target_user_id, target_job_id, reason, det
 update reports set status = 'closed' where id = md5('r-legacy')::uuid;
 
 set local role jeeker_app;
-set local app.system = 'off';
 
 -- The queue.
 select set_config('app.user_id', md5('moderator')::uuid::text, true);

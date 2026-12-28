@@ -8,7 +8,6 @@ update users set email_verified_at = now()
 where id in (md5('worker')::uuid, md5('client')::uuid, md5('stranger')::uuid);
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select throws_ok('select * from public.email_outbox', '42501', null, 'app cannot read outbox');
 select throws_ok('update public.email_outbox set attempts = 1', '42501', null, 'app cannot update outbox');
@@ -21,7 +20,6 @@ reset role;
 -- Use the same preference gate and runtime identity as insertNotice().
 insert into user_settings (user_id, notifications) values (md5('worker')::uuid, '{"hire":false}');
 set local role jeeker_app;
-set local app.system = 'off';
 insert into notifications (user_id, kind, path)
 select md5('worker')::uuid, 'hire', '/bookings/' || md5('funded-job-booking')::uuid
 where public.notice_enabled(md5('worker')::uuid, 'hire', '/bookings/' || md5('funded-job-booking')::uuid, '{}');
@@ -119,9 +117,7 @@ update users set suspended_at = now() where id = md5('worker')::uuid;
 update users set suspended_at = null where id = md5('worker')::uuid;
 update users set suspended_at = now() + interval '1 second' where id = md5('worker')::uuid;
 update users set suspended_at = null where id in (md5('worker')::uuid, md5('suspended')::uuid);
-set local role jeeker_app;
-set local app.system = 'on';
-set local app.user_id = '';
+set local role jeeker_system;
 do $$ begin
   perform public.create_account_session(md5('stranger')::uuid, repeat('a', 64));
 end $$;

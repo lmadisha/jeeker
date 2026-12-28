@@ -1,5 +1,5 @@
 begin;
-select plan(37);
+select plan(38);
 \ir core_access_fixture.sql
 
 insert into applications (id, job_id, worker_id, offering_id)
@@ -22,7 +22,6 @@ values (md5('fresh-job-ended-booking')::uuid, md5('fresh-job')::uuid, md5('fresh
 set local role jeeker_app;
 
 -- SELECT
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('open-job')::uuid $$,
@@ -40,13 +39,11 @@ select is_empty(
   $$ select 1 from jobs where id = md5('closed-job')::uuid $$,
   'an unrelated worker cannot see a closed job'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('closed-job')::uuid $$,
   'the client can see their own closed job'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('support')::uuid::text, true);
 select isnt_empty(
   $$ select 1 from jobs where id = md5('closed-job')::uuid $$,
@@ -95,7 +92,6 @@ update users set suspended_at = null where id = md5('client')::uuid;
 set local role jeeker_app;
 
 -- INSERT
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select lives_ok(
   $$ insert into jobs (client_id, category_id, title, description, starts_at, location, address, price_cents)
@@ -122,7 +118,6 @@ select lives_ok(
      values (md5('client')::uuid, md5('extra-category')::uuid, 'New job', 'Fixture', now(), 'SRID=4326;POINT(18.42 -33.92)', 'Fixture', 10000, 'in_review') $$,
   'a client can submit a job for review'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select throws_ok(
   $$ insert into jobs (client_id, category_id, title, description, starts_at, location, address, price_cents)
@@ -133,11 +128,18 @@ select throws_ok(
 -- UPDATE
 select ok(has_column_privilege(current_user, 'public.jobs', 'area', 'UPDATE'),
   'the app role can update the public area column');
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select isnt_empty(
   $$ update jobs set title = 'Edited' where id = md5('closed-job')::uuid returning id $$,
   'the job owner can edit the job'
+);
+-- A category without review, so that only the missing column right can refuse.
+reset role;
+insert into categories (id, name) values (md5('plain-category')::uuid, 'Plain access test category');
+set local role jeeker_app;
+select throws_ok(
+  $$ update jobs set category_id = md5('plain-category')::uuid where id = md5('open-job')::uuid $$,
+  '42501', null, 'a client cannot change the category of their job'
 );
 select throws_ok(
   $$ update jobs set status = 'open' where id = md5('closed-job')::uuid $$,
@@ -182,19 +184,16 @@ select isnt_empty(
   $$ update jobs set price_cents = 11000, starts_at = starts_at + interval '1 hour' where id = md5('refunded-job')::uuid returning id $$,
   'a client can change the price and start time after a refund'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('stranger')::uuid::text, true);
 select is_empty(
   $$ update jobs set title = 'Edited' where id = md5('open-job')::uuid returning id $$,
   'an unrelated client cannot edit a visible job'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('moderator')::uuid::text, true);
 select isnt_empty(
   $$ update jobs set status = 'open' where id = md5('closed-job')::uuid returning id $$,
   'a moderator can release a job held for review'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('finance')::uuid::text, true);
 select is_empty(
   $$ update jobs set status = 'cancelled' where id = md5('open-job')::uuid returning id $$,
