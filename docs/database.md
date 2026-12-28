@@ -103,7 +103,9 @@ create table offerings (
   category_id      uuid not null references categories (id),
   rate_cents       bigint check (rate_cents >= 0),
   currency         char(3) not null default 'ZAR',
-  base_location    geography(Point, 4326) not null,
+  base_location    geography(Point, 4326) not null,   -- the worker only, no statistics kept
+  public_base_location geography(Point, 4326) not null       -- what others are measured from, about 1 km grid
+    generated always as (st_snaptogrid(base_location::geometry, 0.01)::geography) stored,
   max_distance_km  int not null default 25,
   availability     jsonb not null default '{}',
   is_active        boolean not null default true,
@@ -148,7 +150,7 @@ keeps `thumb_path` null until thumbnails are built.
 
 A booking stores the job price and the 15% fee as two separate columns, because the worker receives the first in full and the client pays the second on top.
 
-`jobs.area` is a nullable suburb or neighbourhood entered by the client. Workers may see it before hire. The exact `address` remains private. The API role has table-wide SELECT and INSERT and column-level UPDATE on `area`, like the other editable job columns.
+`jobs.area` is a nullable suburb or neighbourhood entered by the client. Workers may see it before hire. The exact `address` remains private. The API role has INSERT on the table, and column-level SELECT and UPDATE: it can select every column of `jobs` and `offerings` except `jobs.address`, `jobs.location` and `offerings.base_location`, so a new column stays closed until a migration grants it.
 
 ```sql
 create table jobs (
@@ -158,7 +160,9 @@ create table jobs (
   title                   text not null,
   description             text not null,
   starts_at               timestamptz not null,
-  location                geography(Point, 4326) not null,
+  location                geography(Point, 4326) not null,   -- client and hired worker only, no statistics kept
+  public_location         geography(Point, 4326) not null    -- what others are measured from, about 1 km grid
+    generated always as (st_snaptogrid(location::geometry, 0.01)::geography) stored,
   address                 text not null,           -- shown only to the hired worker
   area                    text check (char_length(area) between 1 and 80),
   country                 char(2) not null default 'ZA',
@@ -558,9 +562,9 @@ Indexes cover the queries the app runs constantly. The unique constraints in the
 | `reviews_subject`                    | A worker's published reviews in one category                           |
 
 ```sql
-create index jobs_open_location    on jobs using gist (location) where status = 'open';
+create index jobs_open_location    on jobs using gist (public_location) where status = 'open';
 create index jobs_open_category    on jobs (category_id, starts_at) where status = 'open';
-create index offerings_location    on offerings using gist (base_location) where is_active;
+create index offerings_location    on offerings using gist (public_base_location) where is_active;
 create index applications_job      on applications (job_id, status);
 create index bookings_client       on bookings (client_id, status);
 create index bookings_worker       on bookings (worker_id, status);
@@ -698,11 +702,17 @@ The readonly role has access to the core catalogue.
 RLS protects rows. The API must use explicit projections for profiles and browse
 results. Return surname, phone and exact job address only on authorized detail
 paths. The account owner can see their own details and the client can see their
-own job address. A booking qualifies for sharing contact details with the other
-party and showing the worker the address when `funded_at` is populated and
-status is `funded`, `marked_done`, `completed` or `disputed`. Keep these
-details private before funding and after cancellation or refund. Exact coordinates also need authorized field projections. SQL tests cover row access. Endpoint tests must cover the returned
-fields.
+own job address. A booking with `funded_at` populated shows the worker the
+address while its status is `funded`, `marked_done` or `disputed`, and shares
+contact details with the other party in those statuses and in `completed`. Keep
+these details private before funding and after cancellation or refund.
+`jeeker_app` cannot select `jobs.address`, `jobs.location` and
+`offerings.base_location` (#286, #404). `job_private_location()` gives the
+address and the point to the client of the job and to its paid worker, unless
+that worker is suspended. `own_offering_bases()` gives a worker their own bases.
+Only the client can change the address or the point: staff who name one are
+refused, whether it is the right one or not. SQL tests cover row access.
+Endpoint tests must cover the returned fields.
 
 Future tables receive their own access rules when their migrations are added.
 

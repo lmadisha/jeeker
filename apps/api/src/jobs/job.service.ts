@@ -157,7 +157,7 @@ export class JobService {
         applicants: top.map(({ application_id, category_name, match }) => ({
           id: application_id,
           category: category_name,
-          distance_m: match.distanceKm === null ? null : Math.round(match.distanceKm * 10) * 100,
+          distance_m: match.distanceKm === null ? null : Math.round(match.distanceKm) * 1000,
           rating: match.ratingAvg,
           jobs_completed: match.jobsCompleted,
           cancellations: match.cancellations,

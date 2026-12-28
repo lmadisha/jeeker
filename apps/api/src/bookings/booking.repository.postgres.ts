@@ -100,7 +100,8 @@ export class PostgresBookingRepository implements BookingRepository {
 
   private async read(tx: Tx, userId: string, id: string): Promise<BookingRecord | null> {
     const { rows: [row] } = await tx.query<BookingRow>(
-      `select ${listColumns}, b.job_id, b.application_id, b.original_starts_at, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, b.review_window_ends_at, j.area, j.address, u.phone,
+      `select ${listColumns}, b.job_id, b.application_id, b.original_starts_at, b.expires_at, b.funded_at, b.marked_done_at, b.auto_release_at, b.review_window_ends_at, j.area, u.phone,
+              (select address from public.job_private_location(b.job_id)) as address,
               case when b.worker_id = $1 and b.status = 'completed' then public.booking_payout_status(b.id) end as payout_status,
               (select jsonb_build_object('reason', d.reason, 'raised_by', d.raised_by,
                         'created_at', d.created_at, 'status', d.status)

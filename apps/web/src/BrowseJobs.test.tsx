@@ -13,12 +13,12 @@ test('shows job rows with category, local start, pay, distance, and urgency', ()
   const job = {
     id: 'job', title: 'Set out tables', category_id: 'event', category_name: 'Event setup',
     description: 'Twenty tables', starts_at: new Date(2026, 11, 20, 12).toISOString(), currency: 'ZAR' as const,
-    price_cents: 25000, workers_needed: 2, urgent: true, distance_m: 400, area: null,
+    price_cents: 25000, workers_needed: 2, urgent: true, distance_m: 0, area: null,
   };
   const html = renderToStaticMarkup(<BrowseJobsView {...props} state={{
-    kind: 'ready', page: { jobs: [job, { ...job, id: 'second', distance_m: 1200, urgent: false }], next_cursor: 'next' },
+    kind: 'ready', page: { jobs: [job, { ...job, id: 'second', distance_m: 2000, urgent: false }], next_cursor: 'next' },
   }} />);
-  for (const label of ['Set out tables', 'Event setup', 'Sun 20 Dec, 12:00', '400 m', '1.2 km',
+  for (const label of ['Set out tables', 'Event setup', 'Sun 20 Dec, 12:00', 'Less than 1 km', '2 km',
     en.browseJobs.urgent, en.browseJobs.loadMore]) expect(html).toContain(label);
   expect(html).toMatch(/R250(?![.,]?\d)/);
 });

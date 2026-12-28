@@ -12,10 +12,12 @@ interface Row extends Omit<Offering, 'rate_cents' | 'rating_avg' | 'base_locatio
   lng: number;
 }
 
+// The exact base comes from own_offering_bases(): the API role cannot select it from the table.
 const select = `select o.id, o.category_id, c.name as category_name, o.rate_cents, o.currency,
-    ST_Y(o.base_location::geometry) as lat, ST_X(o.base_location::geometry) as lng,
+    ST_Y(b.base_location::geometry) as lat, ST_X(b.base_location::geometry) as lng,
     o.max_distance_km, o.availability, o.is_active, o.jobs_completed, o.rating_avg
-  from public.offerings o join public.categories c on c.id = o.category_id`;
+  from public.offerings o join public.categories c on c.id = o.category_id
+  join public.own_offering_bases() b on b.offering_id = o.id`;
 
 function toOffering({ rate_cents, rating_avg, lat, lng, availability, ...row }: Row): Offering {
   return {
@@ -109,7 +111,7 @@ export class PostgresOfferingRepository implements OfferingRepository {
          from public.categories c where c.id = $2 and c.is_active
          on conflict (worker_id, category_id) do update set
            rate_cents = excluded.rate_cents, currency = excluded.currency,
-           base_location = excluded.base_location, max_distance_km = excluded.max_distance_km,
+           base_location = ST_SetSRID(ST_MakePoint($6, $5), 4326)::geography, max_distance_km = excluded.max_distance_km,
            availability = excluded.availability,
            is_active = coalesce($9::boolean, public.offerings.is_active)
          returning id, (xmax = 0) as created`,

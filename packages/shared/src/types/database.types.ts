@@ -210,6 +210,7 @@ export interface Database {
           "status": Database['public']['Enums']["job_status"];
           "created_at": string;
           "area": string | null;
+          "public_location": string;
         };
       };
       "ledger_entries": {
@@ -277,6 +278,7 @@ export interface Database {
           "rating_avg": string | null;
           "cancellations": number;
           "created_at": string;
+          "public_base_location": string;
         };
       };
       "payout_accounts": {

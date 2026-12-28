@@ -1617,6 +1617,23 @@ $$;
 
 
 --
+-- Name: guard_job_place(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_job_place() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+begin
+  if current_user = 'jeeker_app' and old.client_id is distinct from (select actor_id from public.current_api_actor()) then
+    raise exception 'job update is not allowed for this actor' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+
+--
 -- Name: guard_job_price(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1655,7 +1672,7 @@ begin
   -- Staff change the status and nothing else: release or remove a held job, or remove an open job
   -- without a live booking.
   if actor.admin_level in ('moderator', 'super_admin')
-    and (to_jsonb(new) - 'status') = (to_jsonb(old) - 'status')
+    and (to_jsonb(new) - 'status' - 'public_location') = (to_jsonb(old) - 'status' - 'public_location')
     and (
       (old.status = 'in_review' and new.status in ('open', 'cancelled'))
       or (old.status = 'open' and new.status = 'cancelled' and not exists (
@@ -1852,6 +1869,27 @@ $$;
 
 
 --
+-- Name: job_private_location(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.job_private_location(p_job_id uuid) RETURNS TABLE(address text, location public.geography)
+    LANGUAGE sql STABLE SECURITY DEFINER ROWS 1
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select j.address, j.location
+  from public.jobs j cross join public.current_api_actor() a
+  where j.id = p_job_id and (
+    j.client_id = a.actor_id
+    or (a.is_active and exists (
+      select from public.bookings b
+      where b.job_id = j.id and b.worker_id = a.actor_id
+        and b.funded_at is not null and b.status in ('funded', 'marked_done', 'disputed')
+    ))
+  )
+$$;
+
+
+--
 -- Name: my_application_jobs(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1885,6 +1923,19 @@ CREATE FUNCTION public.notice_enabled(p_user uuid, p_kind text, p_path text, p_p
     then coalesce((select (s.notifications ->> p_kind)::boolean from public.user_settings s where s.user_id = p_user), true)
     else true
   end
+$$;
+
+
+--
+-- Name: own_offering_bases(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.own_offering_bases() RETURNS TABLE(offering_id uuid, base_location public.geography)
+    LANGUAGE sql STABLE SECURITY DEFINER ROWS 10
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select o.id, o.base_location from public.offerings o
+  where o.worker_id = (select actor_id from public.current_api_actor())
 $$;
 
 
@@ -3097,11 +3148,13 @@ CREATE TABLE public.jobs (
     status public.job_status DEFAULT 'open'::public.job_status NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     area text,
+    public_location public.geography(Point,4326) GENERATED ALWAYS AS ((public.st_snaptogrid((location)::public.geometry, (0.01)::double precision))::public.geography) STORED NOT NULL,
     CONSTRAINT jobs_applicant_cap_check CHECK ((applicant_cap > 0)),
     CONSTRAINT jobs_area_check CHECK (((char_length(area) >= 1) AND (char_length(area) <= 80))),
     CONSTRAINT jobs_price_cents_check CHECK ((price_cents > 0)),
     CONSTRAINT jobs_workers_needed_check CHECK ((workers_needed > 0))
 );
+ALTER TABLE ONLY public.jobs ALTER COLUMN location SET STATISTICS 0;
 
 
 --
@@ -3211,8 +3264,10 @@ CREATE TABLE public.offerings (
     rating_avg numeric(3,2),
     cancellations integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    public_base_location public.geography(Point,4326) GENERATED ALWAYS AS ((public.st_snaptogrid((base_location)::public.geometry, (0.01)::double precision))::public.geography) STORED NOT NULL,
     CONSTRAINT offerings_rate_cents_check CHECK ((rate_cents >= 0))
 );
+ALTER TABLE ONLY public.offerings ALTER COLUMN base_location SET STATISTICS 0;
 
 
 --
@@ -3997,7 +4052,7 @@ CREATE INDEX jobs_open_category ON public.jobs USING btree (category_id, starts_
 -- Name: jobs_open_location; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX jobs_open_location ON public.jobs USING gist (location) WHERE (status = 'open'::public.job_status);
+CREATE INDEX jobs_open_location ON public.jobs USING gist (public_location) WHERE (status = 'open'::public.job_status);
 
 
 --
@@ -4067,7 +4122,7 @@ CREATE INDEX offering_media_offering_id ON public.offering_media USING btree (of
 -- Name: offerings_location; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX offerings_location ON public.offerings USING gist (base_location) WHERE is_active;
+CREATE INDEX offerings_location ON public.offerings USING gist (public_base_location) WHERE is_active;
 
 
 --
@@ -4341,6 +4396,13 @@ CREATE TRIGGER id_documents_guard_update BEFORE UPDATE ON public.id_documents FO
 --
 
 CREATE TRIGGER jobs_close_applications AFTER UPDATE OF status ON public.jobs FOR EACH ROW WHEN (((new.status = 'cancelled'::public.job_status) AND (old.status <> 'cancelled'::public.job_status))) EXECUTE FUNCTION public.close_applications_of_cancelled_job();
+
+
+--
+-- Name: jobs jobs_guard_place; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jobs_guard_place BEFORE UPDATE OF address, location ON public.jobs FOR EACH ROW EXECUTE FUNCTION public.guard_job_place();
 
 
 --
@@ -5864,4 +5926,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261225143035'),
     ('20261228062802'),
     ('20261228070500'),
-    ('20261228084752');
+    ('20261228084752'),
+    ('20261228093500');

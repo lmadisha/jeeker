@@ -34,7 +34,9 @@ const isOpenFor = (job: SavedJob, userId: string, now: number) =>
 const compare = (a: OpenJobCursor, b: OpenJobCursor) =>
   Number(b.urgent) - Number(a.urgent) || a.distance_m - b.distance_m || a.id.localeCompare(b.id);
 
-function distanceMetres(a: Job['location'], b: Job['location']) {
+/** `place` is the other person's, so it is measured from its public point. */
+function distanceMetres(place: Job['location'], b: Job['location']) {
+  const a = { lat: Math.round(place.lat * 100) / 100, lng: Math.round(place.lng * 100) / 100 };
   // Spherical approximation for test and local fixtures. Production uses the PostGIS spheroid.
   const radians = Math.PI / 180;
   const h = Math.sin((a.lat - b.lat) * radians / 2) ** 2
@@ -119,7 +121,7 @@ export class InMemoryJobRepository implements JobRepository {
           && (min_price_cents === undefined || job.price_cents >= min_price_cents);
       })
       .map((job) => ({ job, distance: distanceMetres(job.location, query) }))
-      .filter(({ distance }) => max_distance_km === undefined || Math.round(distance / 100) * 100 <= max_distance_km * 1000)
+      .filter(({ distance }) => max_distance_km === undefined || Math.round(distance / 1000) * 1000 <= max_distance_km * 1000)
       .map(({ job, distance }) => this.toOpenJob(job, now, distance))
       .filter((job) => !cursor || compare(job, cursor) > 0)
       .sort(compare)
@@ -215,7 +217,7 @@ export class InMemoryJobRepository implements JobRepository {
       id, category_id, title, description, starts_at, price_cents, currency, workers_needed, area,
       category_name: this.categories.find((category) => category.id === category_id)!.name,
       urgent: Date.parse(starts_at) <= now + URGENT_WINDOW_MS,
-      distance_m: Math.round(distance / 100) * 100,
+      distance_m: Math.round(distance / 1000) * 1000,
     };
   }
 

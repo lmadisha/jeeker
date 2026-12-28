@@ -7,7 +7,7 @@ export interface AiJobFacts {
   title: string;
   price_cents: number;
   currency: string;
-  /** Already rounded to 100 m. */
+  /** Whole kilometres, in metres. */
   distance_m: number;
 }
 
@@ -19,7 +19,7 @@ export interface AiApplicantFacts {
   /** The application id. */
   id: string;
   category: string;
-  /** Rounded to 100 m. Null when unknown. */
+  /** Whole kilometres, in metres. Null when unknown. */
   distance_m: number | null;
   /** Null for a worker with no ratings yet. */
   rating: number | null;

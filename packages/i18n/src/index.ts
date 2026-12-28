@@ -12,7 +12,7 @@ export function jobReasonText(
 ): string {
   if (reason.source === 'ai') return en.forYou.suggested.replace('{reason}', () => reason.text);
   return reason.code === 'near_you'
-    ? en.forYou.nearYou.replace('{distance}', browseDistance(reason.params.distance_m))
+    ? en.forYou.nearYou.replace('{distance}', browseDistance(reason.params.distance_m, true))
     : en.forYou.matchesCategory.replace('{category}', () => reason.params.category);
 }
 
@@ -27,7 +27,7 @@ export function applicantReasonText(
 ): string {
   const t = en.applicants;
   if (reason.source === 'ai') return en.forYou.suggested.replace('{reason}', () => reason.text);
-  if (reason.code === 'close_by') return t.reasonCloseBy.replace('{distance}', browseDistance(reason.params.distance_m));
+  if (reason.code === 'close_by') return t.reasonCloseBy.replace('{distance}', browseDistance(reason.params.distance_m, true));
   if (reason.code === 'well_rated') return t.reasonWellRated.replace('{rating}', String(reason.params.rating));
   if (reason.code === 'experienced') return t.reasonExperienced.replace('{count}', String(reason.params.count));
   return t.reasonNewWorker;
@@ -114,11 +114,12 @@ export function bookingCheckoutErrorText(code: string): string {
   return errorText(code);
 }
 
-/** Distance shown on both the browse row and the worker's job detail. */
-export function browseDistance(metres: number): string {
-  return metres < 1000
-    ? en.browseJobs.metres.replace('{distance}', String(metres))
-    : en.browseJobs.kilometres.replace('{distance}', (metres / 1000).toFixed(1).replace(/\.0$/, ''));
+/** Distance in whole kilometres, on the browse row, the worker's job detail and, `inText`, inside a reason. */
+export function browseDistance(metres: number, inText = false): string {
+  // Cards saved on a phone may still hold steps of 100 m.
+  const km = Math.round(metres / 1000);
+  if (km) return en.browseJobs.kilometres.replace('{distance}', String(km));
+  return inText ? en.browseJobs.lessThanOneKilometreInText : en.browseJobs.lessThanOneKilometre;
 }
 
 /** The line under a job's title: urgent, start, distance and suburb. Cards saved on a phone may have no suburb. */
