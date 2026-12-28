@@ -17,7 +17,6 @@ values (md5('garden-job')::uuid, md5('client')::uuid, md5('gardening')::uuid, 'M
 create temp table before_rows as
   select (select to_jsonb(j) from public.jobs j where id = md5('garden-job')::uuid) as job,
          (select to_jsonb(o) from public.offerings o where id = md5('garden-offering')::uuid) as offering;
-grant select on before_rows to jeeker_app;
 
 set local role jeeker_app;
 
@@ -76,10 +75,13 @@ select is((select needs_review from public.categories where id = md5('gardening'
 select lives_ok($$ select public.save_category(md5('gardening')::uuid, 'GARDENING', false, false) $$, 'a category may change the case of its own name');
 
 select lives_ok($$ select public.save_category(md5('gardening')::uuid, 'GARDENING', true, false) $$, 'needs_review flips on a category in use');
+-- The API role cannot read whole rows.
+reset role;
 select is((select to_jsonb(j) from public.jobs j where id = md5('garden-job')::uuid), (select job from before_rows),
   'an open job in a deactivated category is unchanged');
 select is((select to_jsonb(o) from public.offerings o where id = md5('garden-offering')::uuid), (select offering from before_rows),
   'an offering in a deactivated category is unchanged');
+set local role jeeker_app;
 
 -- Requirements.
 select lives_ok($$ select public.save_category_requirement(null, md5('gardening')::uuid, ' Ladder training ', true) $$, 'a super admin adds a requirement');

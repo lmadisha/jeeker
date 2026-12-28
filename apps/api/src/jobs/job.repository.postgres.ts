@@ -32,8 +32,10 @@ interface JobRow {
   created_at: Date;
 }
 
-const jobColumns = `id, category_id, title, description, starts_at, ST_Y(location::geometry) as lat,
-                    ST_X(location::geometry) as lng, address, area, price_cents, currency, workers_needed, status, created_at`;
+/** The exact place comes from job_private_location(): the API role cannot select it from the table. */
+const jobColumns = `j.id, j.category_id, j.title, j.description, j.starts_at, ST_Y(p.location::geometry) as lat,
+  ST_X(p.location::geometry) as lng, p.address, j.area, j.price_cents, j.currency, j.workers_needed, j.status, j.created_at`;
+const ownJobTables = `from public.jobs j cross join public.job_private_location(j.id) p`;
 /** The job is aliased as `j`. */
 export const hasLiveBooking = `exists (
   select 1 from public.bookings b where b.job_id = j.id and b.status not in ('cancelled', 'refunded')
@@ -44,13 +46,18 @@ function toJob({ starts_at, created_at, lat, lng, price_cents, ...rest }: JobRow
     location: { lat, lng }, price_cents: Number(price_cents) };
 }
 
+async function readOwnJob(tx: Tx, id: string): Promise<Job> {
+  const { rows } = await tx.query<JobRow>(`select ${jobColumns} ${ownJobTables} where j.id = $1`, [id]);
+  return toJob(rows[0]!);
+}
+
 type OpenJobRow = Omit<OpenJob, 'starts_at' | 'price_cents'> & Pick<JobRow, 'starts_at' | 'price_cents'>;
 
 const callerPoint = 'ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography';
 const openJobFields = `j.id, j.category_id, c.name as category_name, j.title, j.description,
   j.starts_at, j.price_cents, j.currency, j.workers_needed, j.area`;
 const openJobColumns = `${openJobFields}, j.starts_at <= $5::timestamptz as urgent,
-  round(ST_Distance(j.location, ${callerPoint}) / 100) * 100 as distance_m`;
+  round(ST_Distance(j.public_location, ${callerPoint}) / 1000) * 1000 as distance_m`;
 const openJobTables = `from public.jobs j join public.categories c on c.id = j.category_id`;
 const openJobVisibility = (timeParameter: '$2' | '$4') =>
   `j.status = 'open' and j.starts_at > ${timeParameter}::timestamptz and j.client_id <> $1`;
@@ -147,17 +154,17 @@ export class PostgresJobRepository implements JobRepository {
   /** The jobs_api_insert policy checks the client, the category and the status again. */
   create(clientId: string, job: NewJob) {
     return this.db.asUser(clientId, async (tx) => {
-      const { rows } = await tx.query<JobRow>(
+      const { rows } = await tx.query<{ id: string }>(
         `insert into public.jobs (client_id, category_id, title, description, starts_at, location, address,
                                   price_cents, currency, workers_needed, status, area)
          values ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography, $8, $9, $10, $11, $12, $13)
-         returning ${jobColumns}`,
+         returning id`,
         [
           clientId, job.category_id, job.title, job.description, job.starts_at, job.location.lng, job.location.lat,
           job.address, job.price_cents, job.currency, job.workers_needed, job.status, job.area ?? null,
         ],
       );
-      return toJob(rows[0]!);
+      return readOwnJob(tx, rows[0]!.id);
     });
   }
 
@@ -166,7 +173,7 @@ export class PostgresJobRepository implements JobRepository {
     const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;
     return this.db.asUser(userId, async (tx) => {
       // ponytail: sequential scan for search. Add pg_trgm in its own migration when job count makes it slow.
-      // Distance is rounded to 100 m before sorting, so neither the response nor the cursor gives the exact place.
+      // Distance is whole km from the public point, for the sort and the cursor too: nothing gives the exact place.
       // A job crossing the 24 h line between pages may repeat or be skipped once.
       const { rows } = await tx.query<OpenJobRow>(
         `with ranked as (
@@ -180,7 +187,7 @@ export class PostgresJobRepository implements JobRepository {
          )
          select * from ranked
          where ($7::uuid is null or (not urgent, distance_m, id) > (not $8::boolean, $9::double precision, $7::uuid))
-           -- Filter on the rounded distance: an exact radius test would let a caller narrow a job's place below 100 m.
+           -- Filter on the rounded distance, so that the filter says no more than the response.
            and ($12::integer is null or distance_m <= $12 * 1000)
          order by (not urgent), distance_m, id
          limit $10`,
@@ -204,12 +211,13 @@ export class PostgresJobRepository implements JobRepository {
         cancellations: number;
       }>(
         `select ${openJobFields}, j.client_id, j.starts_at <= $3::timestamptz as urgent,
-                round(d.metres / 100) * 100 as distance_m, d.metres / 1000 as distance_km,
+                round(d.metres / 1000) * 1000 as distance_m, d.metres / 1000 as distance_km,
                 o.max_distance_km, o.availability, o.rating_avg, o.jobs_completed, o.cancellations,
                 case when o.rating_avg is null then ${categoryAverageRating} end as category_average_rating
          ${openJobTables}
          join public.offerings o on o.category_id = j.category_id and o.worker_id = $1 and o.is_active
-         cross join lateral (select ST_Distance(o.base_location, j.location) as metres) d
+         join public.own_offering_bases() b on b.offering_id = o.id
+         cross join lateral (select ST_Distance(b.base_location, j.public_location) as metres) d
          where ${openJobVisibility('$2')} and j.accepting_applications
            and not exists (select 1 from public.applications a where a.job_id = j.id and a.worker_id = $1)`,
         [userId, new Date(now).toISOString(), new Date(now + URGENT_WINDOW_MS).toISOString()],
@@ -429,7 +437,7 @@ export class PostgresJobRepository implements JobRepository {
           (select name from public.categories c where c.id = j.category_id) as category_name,
           (select count(*)::integer from public.applications a where a.job_id = j.id and a.status <> 'withdrawn') as applicant_count,
           ${hasLiveBooking} as has_booking
-         from public.jobs j where j.client_id = $1 and j.id = $2`, [clientId, id],
+         ${ownJobTables} where j.client_id = $1 and j.id = $2`, [clientId, id],
       );
       const row = rows[0];
       if (!row) return null;
@@ -461,7 +469,7 @@ export class PostgresJobRepository implements JobRepository {
                 a.worker_id, u.first_name, u.id_verified, u.photo_path,
                 o.rate_cents, o.currency, o.jobs_completed, o.rating_avg,
                 o.category_id = j.category_id as same_category,
-                ST_Distance(o.base_location, j.location) / 1000 as distance_km,
+                ST_Distance(o.public_base_location, p.location) / 1000 as distance_km,
                 o.max_distance_km, o.availability, o.cancellations, j.starts_at as job_starts_at,
                 ${categoryAverageRating} as category_average_rating,
                 (select name from public.categories c where c.id = j.category_id) as category_name
@@ -469,6 +477,7 @@ export class PostgresJobRepository implements JobRepository {
          join public.jobs j on j.id = a.job_id and j.client_id = $1
          join public.users u on u.id = a.worker_id
          join public.offerings o on o.id = a.offering_id
+         cross join public.job_private_location($2) p
          where a.job_id = $2 and a.status <> 'withdrawn'
          order by a.created_at, a.id`, [clientId, jobId],
       );
@@ -573,25 +582,26 @@ export class PostgresJobRepository implements JobRepository {
       if (!rowCount) return 'not_found';
 
       const unbooked = `j.client_id = $1 and j.id = $2 and not ${hasLiveBooking}`;
-      const { rows } = input
-        ? await tx.query<JobRow>(
-          `update public.jobs j set
+      let sql = `update public.jobs j set status = 'cancelled' where ${unbooked} and j.status = 'open' returning id`;
+      const values: unknown[] = [clientId, id];
+      if (input) {
+        values.push(input.title, input.description, input.starts_at, input.price_cents, input.workers_needed,
+          input.area !== undefined, input.area);
+        // The API role cannot read the exact columns, so an unchanged one is left out instead of coalesced.
+        let place = '';
+        if (input.address !== undefined) place += `, address = $${values.push(input.address)}`;
+        if (input.location) {
+          place += `, location = ST_SetSRID(ST_MakePoint($${values.push(input.location.lng)}, $${values.push(input.location.lat)}), 4326)::geography`;
+        }
+        sql = `update public.jobs j set
             title = coalesce($3, title), description = coalesce($4, description),
-            starts_at = coalesce($5, starts_at), address = coalesce($6, address),
-            location = coalesce(ST_SetSRID(ST_MakePoint($7, $8), 4326)::geography, location),
-            price_cents = coalesce($9, price_cents), workers_needed = coalesce($10, workers_needed),
-            area = case when $11::boolean then $12::text else area end
-           where ${unbooked} and j.status in ('open', 'in_review') returning ${jobColumns}`,
-          [clientId, id, input.title, input.description, input.starts_at, input.address,
-            input.location?.lng, input.location?.lat, input.price_cents, input.workers_needed,
-            input.area !== undefined, input.area],
-        )
-        : await tx.query<JobRow>(
-          `update public.jobs j set status = 'cancelled'
-           where ${unbooked} and j.status = 'open' returning ${jobColumns}`, [clientId, id],
-        );
+            starts_at = coalesce($5, starts_at), price_cents = coalesce($6, price_cents),
+            workers_needed = coalesce($7, workers_needed), area = case when $8::boolean then $9::text else area end${place}
+          where ${unbooked} and j.status in ('open', 'in_review') returning id`;
+      }
+      const { rows } = await tx.query(sql, values);
       if (!rows[0]) return 'job_not_open';
-      const job = toJob(rows[0]);
+      const job = await readOwnJob(tx, id);
       // The saved row, so that two edits at once cannot each pass alone. Cancelling is never checked.
       const field = input && addressInText(job);
       if (field) throw new AddressRefused(field);

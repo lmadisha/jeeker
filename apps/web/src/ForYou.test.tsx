@@ -19,9 +19,9 @@ const savedJob = {
   price_cents: 25000,
   workers_needed: 2,
   urgent: false,
-  distance_m: 1200,
+  distance_m: 2000,
   area: null,
-  reason: { source: 'rules' as const, code: 'near_you' as const, params: { distance_m: 1200 } },
+  reason: { source: 'rules' as const, code: 'near_you' as const, params: { distance_m: 2000 } },
 };
 const job = { ...savedJob, requirements: [] };
 
@@ -29,7 +29,7 @@ test('shows recommendations in API order with the browse detail links', () => {
   const html = renderToStaticMarkup(<ForYouView onRetry={onRetry} state={{
     kind: 'ready', jobs: [job, { ...job, id: 'second', category_name: 'Gardening', title: 'Plant seedlings' }],
   }} />);
-  for (const text of ['For you', 'Set out tables', '1.2 km',
+  for (const text of ['For you', 'Set out tables', '2 km',
     'href="/browse/first"', 'href="/browse/second"']) expect(html).toContain(text);
   expect(html).toMatch(/R250(?![.,]?\d)/);
   expect(html.indexOf('Set out tables')).toBeLessThan(html.indexOf('Plant seedlings'));
@@ -47,7 +47,7 @@ test('a row reads title, price, details and reason inside one job link with an h
   const link = links[0]!;
   expect(link.querySelector('h2')!.textContent).toBe('Set out tables');
   const read = link.textContent!;
-  const order = ['Set out tables', 'R250', `${en.browseJobs.urgent} · `, '1.2 km · Gardens', 'Close to you']
+  const order = ['Set out tables', 'R250', `${en.browseJobs.urgent} · `, '2 km · Gardens', 'Close to you']
     .map((part) => read.indexOf(part));
   expect(order).not.toContain(-1);
   expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -60,7 +60,7 @@ test('a saved card without a suburb or requirements draws, with no empty part', 
     kind: 'ready', jobs: [old as unknown as RecommendedJobCard],
   }} />);
   const read = screen.querySelector('a[href="/browse/first"]')!.textContent!;
-  expect(read).toContain('1.2 kmClose to you');
+  expect(read).toContain('2 kmClose to you');
   expect(read).not.toContain('undefined');
   expect(screen.querySelector('a[href="/certificates"]')).toBeNull();
 });
@@ -127,6 +127,6 @@ test('shows one reason line under each job, labelling AI text as a suggestion', 
     kind: 'ready', jobs: [job, { ...job, id: 'second', reason: { source: 'ai', text: 'Matches your table work' } },
       { ...job, id: 'third', reason: { source: 'rules', code: 'matches_category', params: { category: 'Gardening' } } }],
   }} />);
-  for (const text of ['Close to you, 1.2 km away', 'Suggested: Matches your table work', 'Matches your Gardening work'])
+  for (const text of ['Close to you, 2 km away', 'Suggested: Matches your table work', 'Matches your Gardening work'])
     expect(html).toContain(text);
 });

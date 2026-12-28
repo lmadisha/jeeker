@@ -1244,7 +1244,8 @@
     "noReviews": "No reviews yet",
     "loadMore": "Load more",
     "urgent": "Urgent",
-    "metres": "{distance} m",
+    "lessThanOneKilometre": "Less than 1 km",
+    "lessThanOneKilometreInText": "less than 1 km",
     "kilometres": "{distance} km"
   },
   "paymentWaiting": {
@@ -1279,7 +1280,7 @@
     "back": "Back to applicants"
   },
   "applicants": {
-    "reasonCloseBy": "Lives close, {distance} away",
+    "reasonCloseBy": "Works nearby, {distance} away",
     "reasonWellRated": "Rated {rating} out of 5",
     "reasonExperienced": "Has finished {count} jobs",
     "reasonNewWorker": "New to Jeeker, no jobs yet",

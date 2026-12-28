@@ -86,7 +86,7 @@ export type JobUpdate = Partial<Pick<JobInput,
 
 export type JobSummary = Pick<Job, 'id' | 'title' | 'starts_at' | 'price_cents' | 'currency' | 'status' | 'area'>;
 
-/** A worker's open job result, with distance rounded to the nearest 100 metres. */
+/** A worker's open job result, with distance in whole kilometres from the job's public point. */
 export type OpenJob = Pick<Job, 'id' | 'category_id' | 'title' | 'description' | 'starts_at'
   | 'price_cents' | 'currency' | 'workers_needed' | 'area'> & {
   category_name: string;

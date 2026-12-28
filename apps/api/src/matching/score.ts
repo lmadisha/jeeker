@@ -66,7 +66,7 @@ export function applicantRulesReason(match: MatchInput): ApplicantReason {
   const closeness = distanceKm !== null && maxDistanceKm > 0 ? Math.max(0, 1 - distanceKm / maxDistanceKm) : 0;
   const parts = [
     { weight: MATCH_WEIGHTS.closeness * closeness, reason: { source: 'rules', code: 'close_by',
-      params: { distance_m: Math.round((distanceKm ?? 0) * 10) * 100 } } },
+      params: { distance_m: Math.round(distanceKm ?? 0) * 1000 } } },
     { weight: ratingAvg !== null && ratingAvg >= REASON_WELL_RATED ? MATCH_WEIGHTS.rating * (ratingAvg / 5) : 0,
       reason: { source: 'rules', code: 'well_rated', params: { rating: ratingAvg ?? 0 } } },
     { weight: MATCH_WEIGHTS.experience * (1 - Math.exp(-jobsCompleted / MATCH_EXPERIENCE_SCALE)),

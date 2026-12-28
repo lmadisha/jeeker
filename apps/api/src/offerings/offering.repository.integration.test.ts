@@ -67,6 +67,22 @@ describe.skipIf(!hasTestDatabase)('PostgresOfferingRepository', () => {
       expect(listed[0]?.base_location.lat).toBeCloseTo(-33.92);
     }));
 
+  test('the worker reads their exact base after create, a change and a pause', () =>
+    run(async ({ repo, worker, categories }) => {
+      const id = await worker();
+      const [a] = await categories(id);
+      // Off the grid of 0.01 degrees: on it the public point would pass too.
+      const first = { lat: -33.9178, lng: 18.4172 };
+      const moved = { lat: -33.8222, lng: 18.4228 };
+      expect(await repo.save(id, a!.id, { ...input, base_location: first }))
+        .toMatchObject({ created: true, offering: { base_location: first } });
+      expect(await repo.save(id, a!.id, { ...input, base_location: moved }))
+        .toMatchObject({ created: false, offering: { base_location: moved } });
+      expect(await repo.save(id, a!.id, { ...input, base_location: moved, is_active: false }))
+        .toMatchObject({ offering: { is_active: false, base_location: moved } });
+      expect(await repo.list(id)).toMatchObject([{ is_active: false, base_location: moved }]);
+    }));
+
   test('lists offerings created with the database availability default', () =>
     run(async ({ db, repo, worker, categories }) => {
       const id = await worker();

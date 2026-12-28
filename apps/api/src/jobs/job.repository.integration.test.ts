@@ -10,7 +10,9 @@ import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { PostgresBlockRepository } from '../blocks/block.repository.postgres';
 import { createApiServer } from '../server';
+import type { AiAdapter } from '../adapters/ai';
 import { createDb, createSystemDb, type Db, type Tx } from '../db';
+import { rankApplicants } from '../matching/score';
 import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresJobRepository } from './job.repository.postgres';
 import type { NewJob } from './job.repository';
@@ -129,7 +131,7 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     const seed = (category: string, lng: number, starts_at = '2030-01-01T08:00:00.000Z') =>
       repo.create(owner, { ...job(category), location: { lat: -31, lng }, starts_at });
     const firstJob = await seed(a, 24);
-    const secondJob = await seed(b, 25.005);
+    const secondJob = await seed(b, 25.012); // about 955 m from the base to its public point
     await seed(a, 25);
     await seed(a, 24, '2030-01-02T08:00:00.000Z');
     const applied = await seed(a, 24);
@@ -140,7 +142,7 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     const service = new JobService(repo);
     const results = await service.recommend(worker, Date.parse('2030-01-01T00:00:00Z'));
     expect(results.jobs.map(({ id, distance_m }) => ({ id, distance_m }))).toEqual([
-      { id: firstJob.id, distance_m: 0 }, { id: secondJob.id, distance_m: 500 },
+      { id: firstJob.id, distance_m: 0 }, { id: secondJob.id, distance_m: 1000 },
     ]);
     expect(results.jobs[0]).not.toHaveProperty('address');
     expect(results.jobs[0]).not.toHaveProperty('match');
@@ -199,7 +201,7 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
           );
         }
         const nearby = { id: near.id, distance_m: 0, requirements: [{ ...requirement, status }] };
-        const farther = { id: far.id, distance_m: 1100, requirements: [] };
+        const farther = { id: far.id, distance_m: 1000, requirements: [] };
         expect((await repo.findOpen(worker, near.id, { ...near.location, now }))?.requirements).toEqual(nearby.requirements);
         for (const view of ['', '?view=card']) {
           const response = await fetch(`${base}/v1/recommendations/jobs${view}`, { headers: { Authorization: 'Bearer worker' } });
@@ -508,7 +510,7 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     }
   });
 
-  jobTest('browses future open jobs by urgency and exact distance, with literal search and keyset paging', async ({ fixture: { newClient, users, categories, repo } }) => {
+  jobTest('browses future open jobs by urgency and distance, with literal search and keyset paging', async ({ fixture: { newClient, users, categories, repo } }) => {
     const me = await newClient();
     await users.updateTypes(me, ['client', 'worker']);
     const other = await newClient();
@@ -522,9 +524,10 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
       return service.browse(me, parsed.input);
     };
     const base = { ...job(plain.id), title: 'BrowseFixture move crates', starts_at: '2026-12-08T12:00:00Z' };
-    const near = await repo.create(other, { ...base, title: 'BrowseFixture 100% set up', area: 'Gardens', location: { lat: -33.917, lng: 18.42 } });
+    // Public points (-33.93, 18.42) and (-33.94, 18.42): 1.1 and 2.2 km from the search point.
+    const near = await repo.create(other, { ...base, title: 'BrowseFixture 100% set up', area: 'Gardens', location: { lat: -33.9288, lng: 18.4212 } });
     const far = await repo.create(other, {
-      ...base, title: 'Pack chairs', description: 'BrowseFixture finish 50% early', price_cents: 15000, location: { lat: -33.91, lng: 18.42 },
+      ...base, title: 'Pack chairs', description: 'BrowseFixture finish 50% early', price_cents: 15000, location: { lat: -33.9388, lng: 18.4212 },
     });
     const tie = await repo.create(other, { ...base, location: near.location });
     const later = await repo.create(other, { ...base, starts_at: '2026-12-09T10:00:00.001Z' });
@@ -538,8 +541,8 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     const all = await browse();
     expect(all.jobs.map(({ id }) => id)).toEqual(expected);
     expect(all.jobs.map(({ urgent, distance_m }) => ({ urgent, distance_m }))).toEqual([
-      { urgent: true, distance_m: 300 }, { urgent: true, distance_m: 300 },
-      { urgent: true, distance_m: 1100 }, { urgent: false, distance_m: 0 },
+      { urgent: true, distance_m: 1000 }, { urgent: true, distance_m: 1000 },
+      { urgent: true, distance_m: 2000 }, { urgent: false, distance_m: 0 },
     ]);
 
     const literal = new URLSearchParams(query);
@@ -562,7 +565,7 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     }
 
     expect(await service.openDetail(me, near.id, { lat: -33.92, lng: 18.42, now })).toMatchObject({
-      area: 'Gardens', distance_m: 300, client_rating: null,
+      area: 'Gardens', distance_m: 1000, client_rating: null,
     });
     expect(await service.openDetail(me, cancelled.id, { lat: -33.92, lng: 18.42, now })).toBeNull();
 
@@ -697,6 +700,179 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     expect(checked).toBe(true);
     expect((await db.asUser(worker, (tx) => tx.query('select id from applications where job_id = $1', [saved.id]))).rowCount).toBe(0);
     expect(sink).not.toHaveBeenCalled();
+  });
+
+  // Exact places off the grid of 0.01 degrees. P1 and P2 are 700 m apart in the cell of (-33.92, 18.42).
+  const P1 = { lat: -33.9178, lng: 18.4172 };
+  const P2 = { lat: -33.9222, lng: 18.4228 };
+  const P3 = { lat: -33.9478, lng: 18.4212 }; // the cell of (-33.95, 18.42)
+
+  jobTest('two places of a job in one cell give a searching worker the same answers', async ({ fixture: { client, newClient, users, phone, categories, repo, db } }) => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByPhone(phone());
+    await users.updateTypes(worker, ['worker']);
+    const { plain } = await categories(owner);
+    await db.asUser(worker, (tx) => tx.query(
+      "insert into offerings (worker_id, category_id, base_location, max_distance_km) values ($1, $2, 'SRID=4326;POINT(18.42 -33.92)', 100)",
+      [worker, plain.id],
+    ));
+    const saved = await repo.create(owner, { ...job(plain.id), location: P1 });
+    const now = Date.parse('2029-12-01T00:00:00Z');
+    const searches = [
+      { lat: -33.859, lng: 18.4213 }, { lat: -33.9204, lng: 18.4839 }, { lat: -33.9843, lng: 18.3611 },
+      { lat: -33.9521, lng: 18.4607 }, { lat: -33.9173, lng: 18.4187 },
+    ];
+    const answers = async () => {
+      const all = [];
+      for (const point of searches) {
+        const query = { ...point, now, q: '', cursor: null, limit: 20, category_id: plain.id };
+        await client.query('update offerings set base_location = ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography where worker_id = $1',
+          [worker, point.lng, point.lat]);
+        all.push({
+          browsed: await repo.listOpen(worker, query),
+          within: await repo.listOpen(worker, { ...query, max_distance_km: 6 }),
+          opened: await repo.findOpen(worker, saved.id, { ...point, now }),
+          recommended: await repo.listRecommendationCandidates(worker, now),
+        });
+      }
+      return all;
+    };
+    const distances = (all: Awaited<ReturnType<typeof answers>>) => all.map(({ browsed, within, opened, recommended }) =>
+      [browsed[0]?.distance_m, within.length, opened?.distance_m, recommended[0]?.job.distance_m]);
+
+    const first = await answers();
+    expect(distances(first)).toEqual([[7000, 0, 7000, 7000], [6000, 1, 6000, 6000], [9000, 0, 9000, 9000], [5000, 1, 5000, 5000], [0, 1, 0, 0]]);
+    await repo.updateOwn(owner, saved.id, { location: P2 });
+    expect(await answers()).toEqual(first);
+    await repo.updateOwn(owner, saved.id, { location: P3 });
+    expect(distances(await answers())).toEqual(
+      [[10000, 0, 10000, 10000], [7000, 0, 7000, 7000], [7000, 0, 7000, 7000], [4000, 1, 4000, 4000], [4000, 1, 4000, 4000]],
+    );
+  });
+
+  jobTest('two bases of a worker in one cell give the client the same applicant list', async ({ fixture: { client, newClient, users, phone, categories, repo } }) => {
+    const owner = await newClient();
+    const { plain } = await categories(owner);
+    const saved = await repo.create(owner, job(plain.id));
+    const applicant = async (base: { lat: number; lng: number }) => {
+      const { id: worker } = await users.findOrCreateByPhone(phone());
+      await users.updateTypes(worker, ['worker']);
+      const { rows: [offering] } = await client.query<{ id: string }>(
+        `insert into offerings (worker_id, category_id, base_location, max_distance_km, jobs_completed)
+         values ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography, 25, 1) returning id`,
+        [worker, plain.id, base.lng, base.lat],
+      );
+      const { rows: [application] } = await client.query<{ id: string }>(
+        'insert into applications (job_id, offering_id, worker_id) values ($1, $2, $3) returning id', [saved.id, offering!.id, worker],
+      );
+      return { offering: offering!.id, application: application!.id };
+    };
+    const moving = await applicant({ lat: -33.8178, lng: 18.4172 });
+    await applicant({ lat: -33.8693, lng: 18.4301 });
+    const places = [
+      { lat: -33.9204, lng: 18.4213 }, { lat: -33.8712, lng: 18.4809 }, { lat: -33.8183, lng: 18.4187 },
+      { lat: -33.7621, lng: 18.3611 }, { lat: -33.8312, lng: 18.4607 },
+    ];
+    const lists = async (base: { lat: number; lng: number }) => {
+      await client.query('update offerings set base_location = ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography where id = $1',
+        [moving.offering, base.lng, base.lat]);
+      const all = [];
+      for (const location of places) {
+        await repo.updateOwn(owner, saved.id, { location });
+        const ranked = rankApplicants(await repo.applicants(owner, saved.id));
+        const facts: unknown[] = [];
+        const ai = { applicantReasons: async (input: unknown) => (facts.push(input), {}) } as unknown as AiAdapter;
+        all.push({
+          ranked: ranked.map(({ application_id, match }) => ({ application_id, distanceKm: match.distanceKm })),
+          reasons: await new JobService(repo, ai).applicantReasons(owner, ranked),
+          facts,
+        });
+      }
+      return all;
+    };
+
+    const first = await lists({ lat: -33.8178, lng: 18.4172 });
+    expect(await lists({ lat: -33.8222, lng: 18.4228 })).toEqual(first);
+    for (const { facts } of first) expect(facts).toHaveLength(1);
+    // From the worker's public base, (-33.82, 18.42), to the client's exact job, worked out with PostGIS beforehand.
+    // Between two public points it would be 11.09, 7.85, 0.00, 8.67 and 3.87 km.
+    expect(first.map(({ ranked, reasons, facts }) => {
+      const at = ranked.findIndex(({ application_id }) => application_id === moving.application);
+      const [told] = facts as { applicants: { id: string; distance_m: number }[] }[];
+      return [ranked[at]?.distanceKm?.toFixed(2), reasons[at], told?.applicants.find(({ id }) => id === moving.application)?.distance_m];
+    })).toEqual([['11.14', 11000], ['8.00', 8000], ['0.22', 0], ['8.43', 8000], ['3.97', 4000]].map(([km, distance_m]) =>
+      [km, { source: 'rules', code: 'close_by', params: { distance_m } }, distance_m]));
+    const other = await lists({ lat: -33.8478, lng: 18.4212 });
+    expect(other.map(({ ranked }) => ranked)).not.toEqual(first.map(({ ranked }) => ranked));
+  });
+
+  jobTest('the filter compares the rounded distance, the range of a worker the unrounded one', async ({ fixture: { client, newClient, users, phone, categories, repo, db } }) => {
+    const owner = await newClient();
+    const { id: worker } = await users.findOrCreateByPhone(phone());
+    await users.updateTypes(worker, ['worker']);
+    const { plain } = await categories(owner);
+    // 5.3 km from the public point of the job, (-31, 24).
+    const point = { lat: -30.9522, lng: 24 };
+    await db.asUser(worker, (tx) => tx.query(
+      "insert into offerings (worker_id, category_id, base_location, max_distance_km) values ($1, $2, 'SRID=4326;POINT(24 -30.9522)', 5)",
+      [worker, plain.id],
+    ));
+    const saved = await repo.create(owner, { ...job(plain.id), location: { lat: -31.0022, lng: 24.0028 } });
+    const now = Date.parse('2029-12-01T00:00:00Z');
+    const browsed = await repo.listOpen(worker, { ...point, now, q: '', cursor: null, limit: 20, category_id: plain.id, max_distance_km: 5 });
+    expect(browsed).toMatchObject([{ id: saved.id, distance_m: 5000 }]);
+    const recommended = async () => (await new JobService(repo).recommend(worker, now)).jobs.map(({ id }) => id);
+    expect(await recommended()).toEqual([]);
+    await client.query('update offerings set max_distance_km = 6 where worker_id = $1', [worker]);
+    expect(await recommended()).toEqual([saved.id]);
+  });
+
+  jobTest('the client keeps reading the exact place and address of their own job', async ({ fixture: { newClient, categories, repo } }) => {
+    const me = await newClient();
+    const { plain } = await categories(me);
+    const posted = { ...job(plain.id), location: P1, area: 'Gardens' };
+    let expected: Partial<Job> = posted;
+    const saved = await repo.create(me, posted);
+    expect(saved).toMatchObject(expected);
+    for (const change of [
+      { title: 'Move chairs' }, { price_cents: 30000 }, { address: '14 Side Road' }, { location: P2 }, { area: null },
+    ]) {
+      expected = { ...expected, ...change };
+      expect(await repo.updateOwn(me, saved.id, change)).toMatchObject(expected);
+      expect(await repo.detail(me, saved.id)).toMatchObject(expected);
+    }
+    expect(await repo.updateOwn(me, saved.id, { title: 'Meet at 14 Side Road' })).toEqual({ kind: 'address_in_text', field: 'title' });
+    expected = { ...expected, status: 'cancelled' };
+    expect(await repo.cancelOwn(me, saved.id)).toMatchObject(expected);
+    expect(await repo.detail(me, saved.id)).toMatchObject(expected);
+  });
+
+  jobTest('pages stay complete when many jobs share a whole kilometre', async ({ fixture: { newClient, categories, repo } }) => {
+    const me = await newClient();
+    const other = await newClient();
+    const { plain } = await categories(me);
+    const ids = [];
+    for (const location of [P1, P2, P1, P2, P1, P3, P3, P2]) {
+      ids.push((await repo.create(other, { ...job(plain.id), location })).id);
+    }
+    const service = new JobService(repo);
+    const point = { lat: -33.859, lng: 18.4213, now: Date.parse('2029-12-01T00:00:00Z') };
+    const seen = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const params = new URLSearchParams({ lat: String(point.lat), lng: String(point.lng), category_id: plain.id, limit: '3' });
+      if (cursor) params.set('cursor', cursor);
+      const parsed = parseOpenJobsQuery(params, point.now);
+      if ('field' in parsed) throw new Error(parsed.field);
+      const page = await service.browse(me, parsed.input);
+      seen.push(...page.jobs);
+      cursor = page.next_cursor;
+      pages += 1;
+    } while (cursor && pages < 9);
+    expect(pages).toBe(3);
+    expect(seen.map(({ id }) => id).sort()).toEqual(ids.sort());
+    expect(seen.map(({ distance_m }) => distance_m)).toEqual([7000, 7000, 7000, 7000, 7000, 7000, 10000, 10000]);
   });
 });
 

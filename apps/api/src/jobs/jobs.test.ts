@@ -883,8 +883,8 @@ test('recommendations rank across active categories and return only eligible pub
     id: job.id, category_id: job.category_id, category_name: index === 0 ? 'Other' : 'Event setup',
     title: job.title, description: job.description, starts_at: job.starts_at,
     currency: job.currency, price_cents: job.price_cents, workers_needed: job.workers_needed,
-    area: null, urgent: false, distance_m: index === 0 ? 0 : 1100, requirements: [],
-    reason: { source: 'rules', code: 'near_you', params: { distance_m: index === 0 ? 0 : 1100 } },
+    area: null, urgent: false, distance_m: index === 0 ? 0 : 1000, requirements: [],
+    reason: { source: 'rules', code: 'near_you', params: { distance_m: index === 0 ? 0 : 1000 } },
   })) });
   const cards = await call('GET', `${recommendations}?view=card`, { token: 'both' }, env);
   expect(cards.status).toBe(200);
@@ -920,7 +920,7 @@ test('recommendations rank certificate-ready jobs first and omit clients blocked
       status, submittedAt: new Date(NOW).toISOString(), rejectionReason: null,
     });
     const nearby = { id: near.id, distance_m: 0, requirements: [{ ...requirement, status }] };
-    const farther = { id: far.id, distance_m: 1100, requirements: [] };
+    const farther = { id: far.id, distance_m: 1000, requirements: [] };
     for (const view of ['', '?view=card']) {
       const result = await call('GET', recommendations + view, { token: 'worker' }, env);
       expect(result.status).toBe(200);

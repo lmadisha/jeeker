@@ -10,13 +10,13 @@ import { BrowseJobDetailView } from './BrowseJobDetail';
 const openJob = {
   id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables',
   description: 'Twenty tables', starts_at: '2026-12-20T12:00:00Z', price_cents: 25000,
-  currency: 'ZAR' as const, workers_needed: 2, urgent: true, distance_m: 400, area: 'Gardens',
+  currency: 'ZAR' as const, workers_needed: 2, urgent: true, distance_m: 2000, area: 'Gardens',
   client_rating: null, applied: false, my_offering: null, requirements: [],
 };
 
 test('renders the public area, rounded distance and rating placeholder', () => {
   const html = renderToStaticMarkup(<BrowseJobDetailView state={{ kind: 'ready', job: openJob }} />);
-  for (const label of ['Gardens', '400 m', 'No reviews yet', jobStartLabel(openJob.starts_at)]) expect(html).toContain(label);
+  for (const label of ['Gardens', '2 km', 'No reviews yet', jobStartLabel(openJob.starts_at)]) expect(html).toContain(label);
 });
 
 const page = (state: Parameters<typeof BrowseJobDetailView>[0]['state']) => {

@@ -11,6 +11,7 @@ import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createDb, createSystemDb } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresProfileRepository } from '../profiles/profile.repository.postgres';
 import { PayoutDispatcher } from '../payouts/dispatcher';
 import { createApiServer } from '../server';
@@ -789,3 +790,79 @@ describe.skipIf(!url || !appUrl || !systemUrl)(
     );
   },
 );
+
+describe.skipIf(!hasTestDatabase)('the address on a booking, under row-level security', () => {
+  test('the worker reads it while a paid booking runs, the client once it is paid', async () => {
+    // One connection in an outer transaction, rolled back at the end: the ledger is append-only.
+    const { client, db } = testDatabase();
+    const repo = new PostgresBookingRepository(db);
+    const [clientId, workerId, categoryId, jobId, offeringId, applicationId, id] = [
+      randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(),
+    ] as const;
+    await client.connect();
+    try {
+      await client.query('begin');
+      await client.query(
+        `insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker)
+         values ($1::uuid, 'test:' || $1::text, 'Cleo', 'Fixture', '1990-01-01', true, false),
+                ($2::uuid, 'test:' || $2::text, 'Wade', 'Fixture', '1990-01-01', false, true)`, [clientId, workerId],
+      );
+      await client.query('insert into categories (id, name) values ($1::uuid, $1::uuid::text)', [categoryId]);
+      await client.query(
+        `insert into jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
+         values ($1, $2, $3, 'Address test job', 'Fixture', now() + interval '1 day',
+                 'SRID=4326;POINT(18.4172 -33.9178)', '1 Fixture Street', 100000, 'open')`, [jobId, clientId, categoryId],
+      );
+      await client.query(
+        "insert into offerings (id, worker_id, category_id, base_location) values ($1, $2, $3, 'SRID=4326;POINT(18.42 -33.92)')",
+        [offeringId, workerId, categoryId],
+      );
+      await client.query('insert into applications (id, job_id, worker_id, offering_id) values ($1, $2, $3, $4)',
+        [applicationId, jobId, workerId, offeringId]);
+      await client.query(
+        `insert into bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
+         select $1, j.id, $3, j.client_id, $4, j.price_cents, 15000, j.currency, j.starts_at from jobs j where j.id = $2`,
+        [id, jobId, applicationId, workerId],
+      );
+      await client.query(
+        `insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+         values ($1, 'hold', 115000, 'ZAR', $2)`, [id, randomUUID()],
+      );
+
+      const addresses = async () => [
+        (await repo.find(workerId, id))?.booking.job.address, (await repo.find(clientId, id))?.booking.job.address,
+      ];
+      const set = (status: string, paid: boolean) => client.query(
+        'update bookings set status = $2, funded_at = case when $3 then now() end where id = $1', [id, status, paid],
+      );
+      const address = '1 Fixture Street';
+      expect(await addresses()).toEqual([null, null]); // awaiting_payment
+      for (const status of ['funded', 'marked_done', 'disputed']) {
+        await set(status, true);
+        expect([status, ...await addresses()]).toEqual([status, address, address]);
+        await client.query('update bookings set funded_at = null where id = $1', [id]);
+        expect([status, ...await addresses()]).toEqual([status, null, null]);
+        await client.query('update bookings set funded_at = now() where id = $1', [id]);
+      }
+      // A booking cannot leave a final status, so each one is undone. It settles only with the ledger to match.
+      for (const [status, worker, payer, entries] of [
+        ['completed', null, address, [['release', 100000], ['fee', 15000]]],
+        ['cancelled', null, null, [['refund', 115000]]],
+        ['refunded', null, null, [['refund', 115000]]],
+      ] as const) {
+        await client.query('savepoint settled');
+        for (const [type, cents] of entries) {
+          await client.query(
+            `insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
+             values ($1, $2, $3, 'ZAR', $4)`, [id, type, cents, randomUUID()],
+          );
+        }
+        await set(status, true);
+        expect([status, ...await addresses()]).toEqual([status, worker, payer]);
+        await client.query('rollback to savepoint settled');
+      }
+    } finally {
+      await client.end();
+    }
+  });
+});

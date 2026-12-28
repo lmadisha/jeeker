@@ -70,7 +70,7 @@ export interface JobRepository {
   findCategory(userId: string, id: string): Promise<Category | null>;
   /** Saves a job for `clientId` and returns it. */
   create(clientId: string, job: NewJob): Promise<Job>;
-  /** Distances are rounded to 100 m, and sorted on that, so the cursor cannot leak the exact place. */
+  /** Distances are whole km from the public point, and sorted on that, so the cursor cannot leak the exact place. */
   listOpen(userId: string, query: OpenJobsQuery): Promise<OpenJob[]>;
   listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]>;
   findOpen(userId: string, id: string, point: OpenJobPoint): Promise<OpenJobDetail | null>;
