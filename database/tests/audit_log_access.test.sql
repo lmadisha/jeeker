@@ -26,7 +26,6 @@ values (md5('stranger')::uuid, 'id-documents/' || md5('stranger')::uuid || '/new
 select set_config('test.pending_id_count', (select count(*) from id_documents where status = 'pending')::text, true);
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('moderator')::uuid::text, true);
 select lives_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)

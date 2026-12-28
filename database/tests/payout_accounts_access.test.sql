@@ -20,7 +20,6 @@ select policies_are(
 );
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select results_eq(
   $$ select user_id from payout_accounts $$, $$ values (md5('worker')::uuid) $$,

@@ -3,43 +3,23 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { feeCents, type Job } from '@jeeker/shared';
-import { Client } from 'pg';
 import { describe, expect, test, vi } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { PostgresBlockRepository } from '../blocks/block.repository.postgres';
 import { createApiServer } from '../server';
-import { sanitize, type Db, type Tx } from '../db';
+import type { Db, Tx } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresJobRepository } from './job.repository.postgres';
 import type { NewJob } from './job.repository';
 import { JobService } from './job.service';
 import { parseOpenJobsQuery } from './job.input';
 
-// Needs a migrated database, the jeeker_app login and the owner login. Skipped when a variable is not set.
-const url = process.env.TEST_APP_DATABASE_URL;
-const ownerUrl = process.env.TEST_DATABASE_URL;
-
-function jobFixture(connectionString = url) {
-  const client = new Client({ connectionString });
-  // Each test owns a connection and an outer transaction. Savepoints mirror db.ts scopes.
-  const db: Db = {
-    asUser: (userId, fn) => scoped(userId, 'off', fn),
-    asSystem: (fn) => scoped('', 'on', fn),
-  };
-  async function scoped<T>(userId: string, system: 'on' | 'off', fn: (tx: Client) => Promise<T>) {
-    await client.query('savepoint t');
-    try {
-      await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [userId, system]);
-      const result = await fn(client);
-      await client.query('release savepoint t');
-      return result;
-    } catch (error) {
-      await client.query('rollback to savepoint t');
-      throw sanitize(error);
-    }
-  }
-  const users = new PostgresUserRepository(db);
+function jobFixture() {
+  // Each test owns a connection and an outer transaction.
+  const { client, db, systemDb } = testDatabase();
+  const users = new PostgresUserRepository(db, systemDb);
   const repo = new PostgresJobRepository(db);
   const phone = () => `test:${randomUUID()}`;
   const verifyWorkerAddress = (worker: string) => db.asUser(worker, async (tx) => {
@@ -53,13 +33,11 @@ function jobFixture(connectionString = url) {
     return id;
   };
   // Own categories without requirements, so that no test depends on what else is in the database.
-  // Needs the owner login; the rest of the transaction runs as jeeker_app.
   const ownNames = [randomUUID(), randomUUID(), randomUUID()];
   const createCategories = async () => {
     await client.query(
       'insert into public.categories (name, needs_review) values ($1, false), ($2, false), ($3, true)', ownNames,
     );
-    await client.query('set local role jeeker_app');
   };
   const categories = async (userId: string) => {
     const all = await repo.listCategories(userId);
@@ -108,7 +86,7 @@ function jobFixture(connectionString = url) {
 
 const jobTest = test.extend<{ fixture: ReturnType<typeof jobFixture> }>({
   fixture: async ({}, use) => {
-    const fixture = jobFixture(ownerUrl);
+    const fixture = jobFixture();
     try {
       await fixture.client.connect();
       await fixture.client.query('begin');
@@ -121,7 +99,7 @@ const jobTest = test.extend<{ fixture: ReturnType<typeof jobFixture> }>({
   },
 });
 
-describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level security on)', () => {
+describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level security on)', () => {
   const job = (categoryId: string, status: NewJob['status'] = 'open'): NewJob => ({
     category_id: categoryId,
     title: 'Set out tables',
@@ -167,8 +145,8 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     expect(results.jobs[0]).not.toHaveProperty('match');
   });
 
-  test.skipIf(!ownerUrl)('recommendations return certificate status and exclude blocks in either direction under RLS', async () => {
-    const { client, db, newClient, users, phone, repo } = jobFixture(ownerUrl);
+  test('recommendations return certificate status and exclude blocks in either direction under RLS', async () => {
+    const { client, db, newClient, users, phone, repo } = jobFixture();
     const workerPhone = phone();
     const now = Date.parse('2030-01-01T00:00:00Z');
     const server = createApiServer({ auth: new FakeAuthAdapter({ worker: workerPhone }), users, jobs: repo, now: () => now });
@@ -185,7 +163,6 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
         [requirement.id, required!.id, requirement.name, randomUUID()],
       );
 
-      await client.query('set local role jeeker_app');
       const { id: worker } = await users.findOrCreateByPhone(workerPhone);
       await users.updateTypes(worker, ['worker']);
       const free = await newClient();
@@ -213,14 +190,12 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
           [worker, requirement.id, `certificates/${worker}/fixture`],
         ));
         if (status === 'approved') {
-          await client.query('reset role');
           await client.query('delete from public.certificates where worker_id = $1 and requirement_id = $2', [worker, requirement.id]);
           await client.query(
             `insert into public.certificates (worker_id, requirement_id, storage_path, status, decided_at, decided_by)
              values ($1, $2, $3, 'approved', now(), $4)`,
             [worker, requirement.id, `certificates/${worker}/approved`, free],
           );
-          await client.query('set local role jeeker_app');
         }
         const nearby = { id: near.id, distance_m: 0, requirements: [{ ...requirement, status }] };
         const farther = { id: far.id, distance_m: 1100, requirements: [] };
@@ -261,6 +236,8 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
       id: pending.id, status: 'withdrawn', created_at: expect.any(String), note: null,
       job: { id: saved.id, title: saved.title, starts_at: saved.starts_at, area: saved.area },
     }]);
+    expect((await repo.listApplications(other.worker)).map((row) => row.id)).toEqual([other.id]);
+    expect(await repo.listApplications(owner)).toEqual([]);
   });
 
   jobTest('lists active categories and finds one by id', async ({ fixture: { newClient, categories, repo } }) => {
@@ -271,8 +248,8 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     expect(await repo.findCategory(me, '00000000-0000-4000-8000-00000000dead')).toBeNull();
   });
 
-  test.skipIf(!ownerUrl)('lists and finds categories with only active requirement names in order', async () => {
-    const { client, newClient, repo } = jobFixture(ownerUrl);
+  test('lists and finds categories with only active requirement names in order', async () => {
+    const { client, newClient, repo } = jobFixture();
     const [required, plain] = [randomUUID(), randomUUID()];
     await client.connect();
     try {
@@ -286,7 +263,6 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
          values ($1, 'Safety certificate', true), ($1, 'Old certificate', false), ($1, 'First aid', true)`,
         [required],
       );
-      await client.query('set local role jeeker_app');
       const me = await newClient();
       const categories = await repo.listCategories(me);
       for (const [id, requirements] of [[required, ['First aid', 'Safety certificate']], [plain, []]] as const) {
@@ -298,7 +274,7 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     }
   });
 
-  jobTest('create saves the job for the signed-in client and returns it with the place as lat and lng', async ({ fixture: { newClient, categories, repo, db } }) => {
+  jobTest('create saves the job for the signed-in client and returns it with the place as lat and lng', async ({ fixture: { client, newClient, categories, repo } }) => {
     const me = await newClient();
     const { plain } = await categories(me);
     const saved = await repo.create(me, job(plain.id));
@@ -314,7 +290,7 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     });
     expect(saved.location.lat).toBeCloseTo(-33.92);
     expect(saved.location.lng).toBeCloseTo(18.42);
-    const stored = await db.asSystem((tx) => tx.query('select client_id, accepting_applications, country from jobs where id = $1', [saved.id]));
+    const stored = await client.query('select client_id, accepting_applications, country from jobs where id = $1', [saved.id]);
     expect(stored.rows[0]).toEqual({ client_id: me, accepting_applications: true, country: 'ZA' });
   });
 
@@ -335,7 +311,7 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     await expect(rawInsert(worker, worker, plain.id)).rejects.toMatchObject({ code: '42501' });
   });
 
-  jobTest('one client cannot read or change another client job', async ({ fixture: { newClient, categories, repo, db } }) => {
+  jobTest('one client cannot read or change another client job', async ({ fixture: { client, newClient, categories, repo, db } }) => {
     const me = await newClient();
     const other = await newClient();
     const { plain, review } = await categories(me);
@@ -353,11 +329,11 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     expect(await change(other, held.id)).toBe(0);
     expect(await change(other, open.id)).toBe(0);
     expect(await change(me, open.id)).toBe(1);
-    const title = await db.asSystem((tx) => tx.query('select title from jobs where id = $1', [held.id]));
+    const title = await client.query('select title from jobs where id = $1', [held.id]);
     expect(title.rows[0]).toEqual({ title: 'Set out tables' });
   });
 
-  jobTest('FR-10 joins the applicant card for the job owner using the offering the worker applied with', async ({ fixture: { newClient, users, phone, categories, repo, db, apply, verifyWorkerAddress } }) => {
+  jobTest('FR-10 joins the applicant card for the job owner using the offering the worker applied with', async ({ fixture: { client, newClient, users, phone, categories, repo, db, apply, verifyWorkerAddress } }) => {
     const owner = await newClient();
     const other = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
@@ -369,10 +345,10 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     const { plain } = await categories(owner);
     const saved = await repo.create(owner, job(plain.id));
     const point = { ...saved.location, now: Date.now() };
-    const { rows: [offering] } = await db.asSystem((tx) => tx.query<{ id: string }>(
+    const { rows: [offering] } = await client.query<{ id: string }>(
       `insert into offerings (worker_id, category_id, base_location, rate_cents, jobs_completed, rating_avg)
        values ($1, $2, 'SRID=4326;POINT(18 -33)', 12000, 3, 4.75) returning id`, [worker, plain.id],
-    ));
+    );
     const preview = { rate_cents: 12000, currency: 'ZAR', jobs_completed: 3, rating_avg: 4.75 };
     expect(await repo.findOpen(worker, saved.id, point)).toMatchObject({ applied: false, my_offering: preview });
     const result = await repo.apply(worker, saved.id, 'I can help.');
@@ -496,8 +472,8 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     expect(await repo.cancelOwn(me, saved.id)).toBe('job_not_open');
   });
 
-  test.skipIf(!ownerUrl)('an ended booking unlocks the job until the next hire', async () => {
-    const { client, db, newClient, createCategories, categories, repo, apply, book } = jobFixture(ownerUrl);
+  test('an ended booking unlocks the job until the next hire', async () => {
+    const { client, newClient, createCategories, categories, repo, apply, book } = jobFixture();
     try {
       await client.connect();
       await client.query('begin');
@@ -506,13 +482,11 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
       const { plain } = await categories(me);
       const saved = await repo.create(me, job(plain.id));
       const applicant = await apply(saved.id, plain.id);
-      const expire = (id: string) => db.asSystem(async (tx) => {
+      const expire = async (id: string) => {
         // The expiry sweep runs with database owner privileges, so use that role for this update.
-        await tx.query('reset role');
-        const result = await tx.query("update bookings set status = 'cancelled' where id = $1 and status = 'awaiting_payment'", [id]);
-        await tx.query('set local role jeeker_app');
+        const result = await client.query("update bookings set status = 'cancelled' where id = $1 and status = 'awaiting_payment'", [id]);
         expect(result.rowCount).toBe(1);
-      });
+      };
 
       await expire(await book(saved, me, applicant));
       expect(await repo.detail(me, saved.id)).toMatchObject({ has_booking: false });
@@ -606,23 +580,23 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
       }
     }
   });
-  jobTest('applying requires a linked phone in Postgres', async ({ fixture: { newClient, users, phone, repo, db, categories } }) => {
+  jobTest('applying requires a linked phone in Postgres', async ({ fixture: { client, newClient, users, phone, repo, categories } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByEmail(`${randomUUID()}@example.net`);
     await users.updateTypes(worker, ['worker']);
     const { plain } = await categories(owner);
     const saved = await repo.create(owner, job(plain.id));
-    await db.asSystem((tx) => tx.query(
+    await client.query(
       "insert into offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18 -33)')",
       [worker, plain.id],
-    ));
+    );
     expect(await repo.apply(worker, saved.id, null)).toBe('phone_required');
     expect(await users.confirmPhone(worker, phone())).toBe('verified');
     expect(await repo.apply(worker, saved.id, null)).toMatchObject({ status: 'pending' });
   });
 
   jobTest('a suspended client’s jobs disappear until restoration, and applications stay pending', async ({
-    fixture: { newClient, users, phone, categories, repo, db, apply },
+    fixture: { client, newClient, users, phone, categories, repo, db, apply },
   }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
@@ -640,9 +614,9 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     const after = Date.parse('2030-01-01T00:00:00Z');
     const query = (now: number) => ({ ...upcoming.location, now, q: '', cursor: null, limit: 20 });
     const service = new JobService(repo);
-    const setSuspended = (suspended: boolean) => db.asSystem((tx) => tx.query(
+    const setSuspended = (suspended: boolean) => client.query(
       'update users set suspended_at = case when $2 then now() end where id = $1', [owner, suspended],
-    ));
+    );
 
     expect((await repo.listOpen(worker, query(before))).map(({ id }) => id)).toEqual(expect.arrayContaining([upcoming.id, expiring.id]));
     expect((await service.recommend(worker, before)).jobs.map(({ id }) => id)).toEqual(expect.arrayContaining([upcoming.id, expiring.id]));
@@ -663,7 +637,7 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     expect(await repo.listApplications(earlier.worker)).toMatchObject([{ id: earlier.id, status: 'pending' }]);
   });
 
-  jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { newClient, users, phone, repo, db, categories, verifyWorkerAddress } }) => {
+  jobTest('draftFacts reads the facts and writes nothing, and refuses the same cases as apply', async ({ fixture: { client, newClient, users, phone, repo, db, categories, verifyWorkerAddress } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
     await users.updateTypes(worker, ['worker']);
@@ -674,10 +648,10 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
     expect(await repo.draftFacts(worker, saved.id)).toBe('offering_missing');
     expect(await repo.draftFacts(owner, saved.id)).toBe('not_found');
     expect(await repo.draftFacts(worker, randomUUID())).toBe('not_found');
-    await db.asSystem((tx) => tx.query(
+    await client.query(
       `insert into offerings (worker_id, category_id, base_location, jobs_completed, rating_avg)
        values ($1, $2, 'SRID=4326;POINT(18 -33)', 3, 4.75)`, [worker, plain.id],
-    ));
+    );
     expect(await repo.draftFacts(worker, saved.id)).toEqual({
       title: 'Set out tables', category_name: plain.name, jobs_completed: 3, rating_avg: 4.75,
     });
@@ -699,12 +673,10 @@ describe.skipIf(!url || !ownerUrl)('PostgresJobRepository (jeeker_app, row-level
       "insert into offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18 -33)')",
       [worker, plain.id],
     ));
-    await client.query('reset role');
     await client.query(
       "insert into public.category_requirements (category_id, name) values ($1, 'Safety certificate'), ($1, 'First aid')",
       [plain.id],
     );
-    await client.query('set local role jeeker_app');
     // The first look at the requirements finds none, as if they were added just after it.
     let checked = false;
     const racing: Db = {

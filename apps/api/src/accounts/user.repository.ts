@@ -36,9 +36,9 @@ export type ErasureResult = { state: 'pending'; task: ErasureTask } |
   { state: 'blocked' | 'forbidden' | 'signed_out' | 'deleted' };
 
 /**
- * The Postgres version (user.repository.postgres.ts) runs each call in a transaction that sets
- * app.user_id or app.system. Callers pass only the authenticated user's own id: the system-context
- * writes below trust it. Errors never carry a phone, name or date of birth.
+ * The Postgres version (user.repository.postgres.ts) runs calls as the signed-in user; sign-in, sessions
+ * and erasure run as jeeker_system. Callers pass only the authenticated user's own id: the database
+ * trusts it. Errors never carry a phone, name or date of birth.
  */
 export type ConfirmEmailResult = 'verified' | 'taken' | 'stale';
 
@@ -60,11 +60,9 @@ export interface UserRepository {
   updateSettings(id: string, settings: SettingsPatch): Promise<SettingsPatch>;
   /** Saves the private object path. Returns false if the account no longer exists. */
   updatePhotoPath(id: string, path: string, store?: () => Promise<void>): Promise<boolean>;
-  /** The account for a phone number (E.164), or null. Never log the phone. */
-  findByPhone(phone: string): Promise<UserAccount | null>;
-  /** Returns the account for a phone number, creating a type-less one the first time. */
-  findOrCreateByPhone(phone: string): Promise<UserAccount>;
-  findOrCreateByEmail(email: string): Promise<UserAccount>;
+  /** The id of the account for a phone number (E.164). The first time it creates one without a type. Never log the phone. */
+  findOrCreateByPhone(phone: string): Promise<{ id: string }>;
+  findOrCreateByEmail(email: string): Promise<{ id: string }>;
   confirmPhone(id: string, phone: string): Promise<ConfirmEmailResult>;
   createSession(id: string, digest: string): Promise<boolean>;
   findBySession(digest: string): Promise<UserAccount | null>;

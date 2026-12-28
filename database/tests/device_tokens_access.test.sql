@@ -1,5 +1,5 @@
 begin;
-select plan(21);
+select plan(26);
 \ir core_access_fixture.sql
 
 insert into public.device_tokens (user_id, token, platform) values
@@ -7,7 +7,6 @@ insert into public.device_tokens (user_id, token, platform) values
   (md5('suspended')::uuid, 'suspended-token', 'android');
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select lives_ok(
   $$ insert into device_tokens (user_id, token, platform)
@@ -50,15 +49,38 @@ select throws_ok(
 select is_empty($$ update device_tokens set platform = 'android' returning token $$, 'anonymous cannot update devices');
 select is_empty($$ delete from device_tokens returning token $$, 'anonymous cannot delete devices');
 
-set local app.system = 'on';
-select isnt_empty($$ select token from device_tokens $$, 'the system can read another account’s devices');
+set local role jeeker_system;
+select isnt_empty($$ select user_id, token from device_tokens $$, 'the system can read another account’s devices');
+select throws_ok($$ select platform from device_tokens $$, '42501', null, 'the system cannot read the platform');
 select throws_ok(
   $$ insert into device_tokens (user_id, token, platform)
      values (md5('worker')::uuid, 'system-token', 'android') $$,
   '42501', null, 'the system cannot register a device'
 );
-select is_empty($$ update device_tokens set platform = 'android' returning token $$, 'the system cannot update devices');
+select throws_ok($$ update device_tokens set platform = 'android' $$, '42501', null, 'the system cannot update devices');
 select isnt_empty($$ delete from device_tokens returning token $$, 'the system can prune devices');
+
+-- Claiming a device removes it from other accounts.
+reset role;
+insert into device_tokens (user_id, token, platform) values (md5('stranger')::uuid, 'other-token', 'ios');
+set local role jeeker_app;
+select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select public.release_device_token('other-token');
+reset role;
+select isnt_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'a suspended actor releases nothing');
+set local role jeeker_app;
+set local app.user_id = '';
+select public.release_device_token('other-token');
+reset role;
+select isnt_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'without an actor nothing is released');
+set local role jeeker_app;
+select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select public.release_device_token('other-token');
+select isnt_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'a user keeps their own device');
+select set_config('app.user_id', md5('worker')::uuid::text, true);
+select public.release_device_token('other-token');
+reset role;
+select is_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'an active user takes the device from another account');
 
 select * from finish();
 rollback;

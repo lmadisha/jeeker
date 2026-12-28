@@ -4,14 +4,13 @@ import { DatabaseError, Pool, type PoolClient } from 'pg';
 export type Tx = Pick<PoolClient, 'query'>;
 
 export interface Db {
-  /** A signed-in user's request: policies see app.user_id and app.system = 'off'. */
+  /** A signed-in user's request: policies see app.user_id. */
   asUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
   /**
-   * Work with no signed-in user (find or create by phone at sign-in) or that policies reserve
-   * for the system (first save of the date of birth: guard_user_update stops a user setting their
-   * own). Sets app.system = 'on'. Use sparingly: how far to trust it is issue #181.
+   * One statement before anyone is signed in, without a transaction and without an actor: policies show it
+   * no rows, so only a function such as account_for_session() answers.
    */
-  asSystem<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+  asVisitor<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
 }
 
 export interface SystemDb {
@@ -43,16 +42,13 @@ function createTransactionPool(connectionString: string) {
   // An idle client dropping must not crash the process or log connection details.
   pool.on('error', () => console.error('Database pool error'));
 
-  async function run<T>(userId: string, system: 'on' | 'off', fn: (tx: Tx) => Promise<T>) {
+  async function run<T>(userId: string, fn: (tx: Tx) => Promise<T>) {
     const client = await pool.connect();
     let broken: Error | undefined;
     try {
       await client.query('begin');
       // is_local = true: the settings vanish at commit or rollback, so a pooled connection never keeps a user.
-      await client.query(
-        "select set_config('app.user_id', $1, true), set_config('app.system', $2, true)",
-        [userId, system],
-      );
+      await client.query("select set_config('app.user_id', $1, true)", [userId]);
       const result = await fn(client);
       await client.query('commit');
       return result;
@@ -67,29 +63,29 @@ function createTransactionPool(connectionString: string) {
     }
   }
 
-  return { run, end: () => pool.end() };
+  return { pool, run, end: () => pool.end() };
 }
 
 /** `connectionString` is DATABASE_URL, the jeeker_app role. Settings are transaction-local, so a transaction pooler works. */
 export function createDb(connectionString: string): Db & { end(): Promise<void> } {
-  const { run, end } = createTransactionPool(connectionString);
+  const { pool, run, end } = createTransactionPool(connectionString);
   return {
-    asUser: (userId, fn) => run(userId, 'off', async (tx) => {
+    asUser: (userId, fn) => run(userId, async (tx) => {
       const { rows: [account] } = await tx.query<{ ready: boolean }>('select public.account_data_open($1) as ready', [userId]);
       if (!account?.ready) throw new DbError('42501', 'erased_account');
       return fn(tx);
     }),
-    asSystem: (fn) => run('', 'on', fn),
+    asVisitor: (fn) => fn(pool).catch((error) => { throw sanitize(error); }),
     end,
   };
 }
 
 /**
  * `connectionString` is SYSTEM_DATABASE_URL, the jeeker_system role.
- * Money, scheduled jobs and HMAC-keyed sign-in attempts use this pool.
+ * Money, scheduled jobs, sign-in, sessions, account erasure and sending to devices use this pool.
  * Keep user request data in the actor-scoped pool.
  */
 export function createSystemDb(connectionString: string): SystemDb & { end(): Promise<void> } {
   const { run, end } = createTransactionPool(connectionString);
-  return { transaction: (fn) => run('', 'off', fn), end };
+  return { transaction: (fn) => run('', fn), end };
 }

@@ -15,7 +15,6 @@ values (md5('suspended-moderator')::uuid, 'test:suspended-moderator', 'Suspended
         '1990-01-01', 'moderator', now());
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', '', true);
 select is_empty($$ select id from category_requirements $$, 'requirements require an active signed-in actor');
 

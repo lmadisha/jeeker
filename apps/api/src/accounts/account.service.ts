@@ -159,9 +159,9 @@ export class AccountService {
     return this.issueSession(await this.users!.findOrCreateByEmail(email));
   }
 
-  private async issueSession(user: UserAccount) {
+  private async issueSession({ id }: { id: string }) {
     const token = `jk_${randomBytes(32).toString('base64url')}`;
-    if (!await this.users!.createSession(user.id, digest(token))) return 'invalid_pin' as const;
+    if (!await this.users!.createSession(id, digest(token))) return 'invalid_pin' as const;
     return { token };
   }
 
@@ -180,7 +180,7 @@ export class AccountService {
     const phone = await this.auth?.fixturePhone(token);
     if (!phone) return null;
     if (!this.users) return 'unavailable';
-    return this.users.findByPhone(phone);
+    return this.users.findById((await this.users.findOrCreateByPhone(phone)).id);
   }
 
   beginErasure(token: string, key: string, allowed: boolean) {

@@ -1,31 +1,21 @@
 import { randomUUID } from 'node:crypto';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
-import type { Db } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresChatRepository } from './chat.repository.postgres';
 
-const url = process.env.TEST_APP_DATABASE_URL;
-const ownerUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!url || !ownerUrl)('reads and sends under RLS, including after the job closes', async () => {
-  const conn = new Client({ connectionString: ownerUrl });
+test.skipIf(!hasTestDatabase)('reads and sends under RLS, including after the job closes', async () => {
+  const { client: conn, db, systemDb } = testDatabase();
   await conn.connect();
   try {
     await conn.query('begin');
-    // An own category without requirements, then everything runs as jeeker_app.
+    // An own category without requirements.
     const { rows: [own] } = await conn.query<{ id: string }>(
       'insert into public.categories (name) values ($1) returning id', [randomUUID()],
     );
-    await conn.query('set local role jeeker_app');
-    async function scope<T>(id: string, system: boolean, work: (tx: Client) => Promise<T>) {
-      await conn.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [id, system ? 'on' : 'off']);
-      return work(conn);
-    }
-    const db: Db = { asUser: (id, work) => scope(id, false, work), asSystem: (work) => scope('', true, work) };
-    const users = new PostgresUserRepository(db);
+    const users = new PostgresUserRepository(db, systemDb);
     async function user(role: 'client' | 'worker') {
       const { id } = await users.findOrCreateByPhone('test:' + randomUUID());
       await users.updateTypes(id, [role]);

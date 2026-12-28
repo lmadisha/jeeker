@@ -52,7 +52,6 @@ select throws_ok('select * from public.reconciliation_runs', '42501', null, 'rea
 select throws_ok('select * from public.reconciliation_differences', '42501', null, 'readonly cannot read differences');
 reset role;
 set local role jeeker_app;
-set local app.system = 'off';
 
 select set_config('app.user_id', md5('finance')::uuid::text, true);
 select is((select checked_count from public.reconciliation_runs where id = md5('reconciliation-run')::uuid), 2, 'finance sees the run');

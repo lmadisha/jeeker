@@ -3,15 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
-import { createDb } from '../db';
+import { createDb, createSystemDb } from '../db';
 import { PostgresDeviceRepository } from './device.repository.postgres';
 
 const url = process.env.TEST_APP_DATABASE_URL;
+const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
-test.skipIf(!url)('concurrent registrations keep one owner and a former owner cannot delete it', async () => {
+test.skipIf(!url || !systemUrl)('concurrent registrations keep one owner and a former owner cannot delete it', async () => {
   const db = createDb(url!);
-  const users = new PostgresUserRepository(db);
-  const devices = new PostgresDeviceRepository(db);
+  const systemDb = createSystemDb(systemUrl!);
+  const users = new PostgresUserRepository(db, systemDb);
+  const devices = new PostgresDeviceRepository(db, systemDb);
   const device = { token: `ExpoPushToken[${randomUUID()}]`, platform: 'android' as const };
   try {
     // Surface an unapplied migration before creating any fixture accounts.
@@ -28,9 +30,10 @@ test.skipIf(!url)('concurrent registrations keep one owner and a former owner ca
       await devices.prune(b, [device.token]);
       expect(await devices.list(b)).toEqual([]);
     } finally {
-      await db.asSystem((tx) => tx.query('delete from public.device_tokens where token = $1', [device.token]));
+      await systemDb.transaction((tx) => tx.query('delete from public.device_tokens where token = $1', [device.token]));
     }
   } finally {
     await db.end();
+    await systemDb.end();
   }
 });

@@ -60,7 +60,7 @@ select throws_ok(
              md5('worker')::uuid, 10000, 1500, 'ZAR', now()) $$,
   '42501', null, 'app system context cannot insert a booking'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true), set_config('app.system', 'off', true);
+select set_config('app.user_id', md5('client')::uuid::text, true);
 select throws_ok(
   $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid $$,
   '42501', null, 'a booking party cannot fund the booking'
@@ -89,7 +89,6 @@ select throws_ok(
 );
 
 set local role jeeker_system;
-select set_config('app.system', 'off', true);
 select isnt_empty(
   $$ select id from jobs where id = md5('open-job')::uuid $$,
   'the system role can read jobs without a system flag'

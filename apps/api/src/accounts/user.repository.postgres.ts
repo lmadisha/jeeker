@@ -1,6 +1,6 @@
 import type { SettingsPatch, UserType } from '@jeeker/shared';
 
-import { DbError, type Db, type Tx } from '../db';
+import { DbError, type Db, type SystemDb, type Tx } from '../db';
 import type { ConfirmEmailResult, ErasureResult, ErasureTask, UserAccount, UserDetails, UserRepository } from './user.repository';
 
 interface Row {
@@ -28,17 +28,14 @@ const erasureTask = (row: ErasureRow): ErasureTask => ({
   id: row.account_id, paths: row.object_paths, bookings: row.booking_scopes,
 });
 
-// date_of_birth and payout_recipient have no column grant: they come from the SECURITY DEFINER
-// functions, as booleans only. current_user_private_fields() answers for the signed-in user;
-// user_private_fields(id) answers only in system context.
+// date_of_birth and payout_recipient have no column grant: current_user_private_fields() answers for the
+// signed-in user, and only booleans leave this query.
 const columns = `u.id, u.phone, u.first_name, u.surname, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
   u.suspended_at is not null as suspended,
   p.payout_recipient is not null as has_payout,
   (u.first_name is not null and u.surname is not null and p.date_of_birth is not null) as details_complete`;
 const ownSelect = `select ${columns} from public.users u
   left join public.current_user_private_fields() p on true`;
-const anySelect = `select ${columns} from public.users u
-  left join lateral public.user_private_fields(u.id) p on true`;
 
 function toAccount(row: Row): UserAccount {
   const types: UserType[] = [];
@@ -78,7 +75,7 @@ async function saveSettings(tx: Tx, id: string, patch: SettingsPatch) {
 }
 
 export class PostgresUserRepository implements UserRepository {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly db: Db, private readonly systemDb: SystemDb) {}
 
   readEmail(id: string) {
     return this.db.asUser(id, async (tx) => {
@@ -116,22 +113,19 @@ export class PostgresUserRepository implements UserRepository {
     return this.db.asUser(id, (tx) => one(tx, `${ownSelect} where u.id = $1`, [id])).catch(erased(null));
   }
 
-  /** System context: nobody is signed in to this account's id yet. */
-  findByPhone(phone: string) {
-    return this.db.asSystem((tx) => one(tx, `${anySelect} where u.phone = $1`, [phone]));
-  }
-
   findOrCreateByPhone(phone: string) {
-    return this.db.asSystem(async (tx) => {
-      await tx.query('insert into public.users (phone) values ($1) on conflict (phone) do nothing', [phone]);
-      return (await one(tx, `${anySelect} where u.phone = $1`, [phone]))!;
-    });
+    return this.signIn('select public.sign_in_by_phone($1) as id', phone);
   }
 
   findOrCreateByEmail(email: string) {
-    return this.db.asSystem(async (tx) => {
-      const { rows: [row] } = await tx.query<{ id: string }>('select public.sign_in_by_email($1) as id', [email]);
-      return (await one(tx, `${anySelect} where u.id = $1`, [row!.id]))!;
+    return this.signIn('select public.sign_in_by_email($1) as id', email);
+  }
+
+  // Only the id: the account may be erased right after this. createSession() refuses it then.
+  private signIn(sql: string, address: string) {
+    return this.systemDb.transaction(async (tx) => {
+      const { rows: [row] } = await tx.query<{ id: string }>(sql, [address]);
+      return row!;
     });
   }
 
@@ -156,7 +150,7 @@ export class PostgresUserRepository implements UserRepository {
   }
 
   createSession(id: string, digest: string) {
-    return this.db.asSystem(async (tx) => {
+    return this.systemDb.transaction(async (tx) => {
       const { rows: [row] } = await tx.query<{ created: boolean }>(
         'select public.create_account_session($1, $2) as created', [id, digest],
       );
@@ -165,11 +159,11 @@ export class PostgresUserRepository implements UserRepository {
   }
 
   findBySession(digest: string) {
-    return this.db.asSystem((tx) => one(tx, `${anySelect} where u.id = public.account_session_user($1)`, [digest]));
+    return this.db.asVisitor((tx) => one(tx, 'select * from public.account_for_session($1)', [digest]));
   }
 
   beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult> {
-    return this.db.asSystem(async (tx) => {
+    return this.systemDb.transaction(async (tx) => {
       const { rows: [row] } = await tx.query<ErasureRow & { state: ErasureResult['state'] }>(
         'select * from public.begin_account_erasure($1, $2, $3)', [session, request, allowStart],
       );
@@ -179,14 +173,14 @@ export class PostgresUserRepository implements UserRepository {
   }
 
   listErasures() {
-    return this.db.asSystem(async (tx) => {
+    return this.systemDb.transaction(async (tx) => {
       const { rows } = await tx.query<ErasureRow>('select * from public.pending_account_erasures()');
       return rows.map(erasureTask);
     });
   }
 
   async finishErasure(id: string) {
-    await this.db.asSystem((tx) => tx.query('select public.finish_account_erasure($1)', [id]));
+    await this.systemDb.transaction((tx) => tx.query('select public.finish_account_erasure($1)', [id]));
   }
 
   readSettings(id: string) {
@@ -211,40 +205,33 @@ export class PostgresUserRepository implements UserRepository {
   }
 
   /**
-   * The date of birth is set once, in system context, while details are incomplete: guard_user_update
-   * stops a user setting their own (#181). first_name is null exactly when date_of_birth is
-   * (users_details_all_or_none), and the date column has no select grant. Afterwards the names
-   * change as the user, and a different date is refused.
+   * The date of birth is set once, with the first details: first_name is null exactly when date_of_birth is
+   * (users_details_all_or_none), and guard_user_update refuses a change of a saved date.
    */
   async updateDetails(id: string, details: UserDetails, settings?: SettingsPatch) {
-    const first = details.dateOfBirth === undefined ? 'update_names' : await this.db.asSystem(async (tx) => {
-      const { rows: [account] } = await tx.query<{ ready: boolean }>('select public.account_data_open($1) as ready', [id]);
-      if (!account?.ready) return null;
-      const { rowCount } = await tx.query(
-        'update public.users set first_name = $2, surname = $3, date_of_birth = $4 where id = $1 and first_name is null',
-        [id, details.firstName, details.surname, details.dateOfBirth],
-      );
-      if (rowCount) {
-        const user = await one(tx, `${anySelect} where u.id = $1`, [id]);
-        if (settings && user) {
-          // After the first DOB save, return to the owner context for the settings
-          // write while keeping both updates in the same transaction.
-          await tx.query("select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)", [id]);
-          user.settings = await saveSettings(tx, id, settings);
-        }
-        return user;
-      }
-      const { rows } = await tx.query<{ dob: string }>('select date_of_birth::text as dob from public.user_private_fields($1)', [id]);
-      if (!rows[0]) return null;
-      return rows[0].dob === details.dateOfBirth ? 'update_names' : 'dob_locked';
-    });
-    if (first !== 'update_names') return first;
     return this.db.asUser(id, async (tx) => {
-      const { rowCount } = await tx.query(
-        'update public.users set first_name = $2, surname = $3 where id = $1 and first_name is not null',
-        [id, details.firstName, details.surname],
-      );
-      if (!rowCount) return null;
+      let saved = 0;
+      if (details.dateOfBirth !== undefined) {
+        const { rowCount } = await tx.query(
+          'update public.users set first_name = $2, surname = $3, date_of_birth = $4 where id = $1 and first_name is null',
+          [id, details.firstName, details.surname, details.dateOfBirth],
+        );
+        saved = rowCount ?? 0;
+        if (!saved) {
+          const { rows } = await tx.query<{ dob: string | null }>(
+            'select date_of_birth::text as dob from public.current_user_private_fields()',
+          );
+          if (!rows[0]?.dob) return null;
+          if (rows[0].dob !== details.dateOfBirth) return 'dob_locked';
+        }
+      }
+      if (!saved) {
+        const { rowCount } = await tx.query(
+          'update public.users set first_name = $2, surname = $3 where id = $1 and first_name is not null',
+          [id, details.firstName, details.surname],
+        );
+        if (!rowCount) return null;
+      }
       const user = await one(tx, `${ownSelect} where u.id = $1`, [id]);
       if (settings && user) user.settings = await saveSettings(tx, id, settings);
       return user;

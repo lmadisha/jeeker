@@ -8,16 +8,17 @@ import { expect, test, vi } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
-import { createDb, type Db } from '../db';
+import { createDb } from '../db';
 import { PostgresJobRepository } from '../jobs/job.repository.postgres';
 import { createApiServer } from '../server';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresAdminJobRepository } from './job-review.repository.postgres';
 
 const appUrl = process.env.TEST_APP_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL;
 
-test.skipIf(!appUrl || !ownerUrl)('Postgres staff decisions release and remove jobs, close applications, audit and notify', async () => {
-  const client = new Client({ connectionString: ownerUrl });
+test.skipIf(!hasTestDatabase)('Postgres staff decisions release and remove jobs, close applications, audit and notify', async () => {
+  const { client, db, systemDb } = testDatabase();
   await client.connect();
   const moderator = randomUUID();
   const owner = randomUUID();
@@ -28,29 +29,10 @@ test.skipIf(!appUrl || !ownerUrl)('Postgres staff decisions release and remove j
   const mine = randomUUID();
   const category = randomUUID();
 
-  async function scoped<T>(userId: string, system: string, query: (tx: Client) => Promise<T>) {
-    await client.query('savepoint request');
-    try {
-      await client.query('set local role jeeker_app');
-      await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [userId, system]);
-      const result = await query(client);
-      await client.query('reset role');
-      await client.query('release savepoint request');
-      return result;
-    } catch (error) {
-      await client.query('rollback to savepoint request');
-      await client.query('release savepoint request');
-      throw error;
-    }
-  }
-  const db: Db = {
-    asUser: (actor, query) => scoped(actor, 'off', query),
-    asSystem: (query) => scoped('', 'on', query),
-  };
   const workers = new PostgresJobRepository(db);
   const server = createApiServer({
     auth: new FakeAuthAdapter({ moderator: `test:${moderator}`, support: `test:${support}`, worker: `test:${worker}` }),
-    users: new PostgresUserRepository(db),
+    users: new PostgresUserRepository(db, systemDb),
     adminJobs: new PostgresAdminJobRepository(db), jobs: workers,
   });
   try {

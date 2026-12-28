@@ -242,31 +242,26 @@ At the start of a user request's transaction, the API binds the authenticated
 account UUID as `$1` to the following SQL.
 
 ```sql
-select set_config('app.user_id', $1, true),
-       set_config('app.system', 'off', true);
+select set_config('app.user_id', $1, true);
 ```
 
-Sign-in establishes the legacy context on the `jeeker_app` connection.
+Set `app.user_id` only with `set_config(..., true)` inside a transaction. Run
+all queries for that request on the same connection and transaction. No other
+setting names an actor or gives rights (#206). A caller that can run SQL as
+`jeeker_app` can still name another account in `app.user_id`; issue #403 closes
+that.
 
-```sql
-select set_config('app.user_id', '', true),
-       set_config('app.system', 'on', true);
-```
+The `jeeker_system` role does what no request may do: sign-in, sessions,
+account erasure, sending to devices, funding, ledger writes and application
+hire updates. For accounts it only calls functions that `jeeker_app` cannot
+execute. Its grants cover booking state and deadlines, application status,
+ledger reads and appends, job reads, and reading and deleting device tokens.
+The API's separate pool for it uses `SYSTEM_DATABASE_URL`, and the API does not
+start with `DATABASE_URL` alone.
 
-Set `app.user_id` and `app.system` only with `set_config(..., true)` inside a
-transaction. Run all queries for that request on the same connection and
-transaction. A caller that can run SQL as `jeeker_app` can set those values and
-reach the existing system paths on `users`, `offerings` and `jobs`. That still
-includes `admin_level`, `payout_recipient` and other users' private fields, so
-the flag remains a route to money until issue #206 removes it. Funding,
-ledger writes and application hire updates require the separate
-`jeeker_system` database role. Its grants cover booking state and deadlines,
-application status, ledger reads and appends, and job reads. The API's
-separate pool uses `SYSTEM_DATABASE_URL`. Issue #93 connects the pool to the
-payment webhook handler.
 A migrator-owned helper reads the current actor's roles and suspension state
-without re-entering user RLS. Missing, unknown, malformed and
-mixed actor contexts deny access to sensitive rows. An empty actor ID is
+without re-entering user RLS. Missing, unknown and malformed actor contexts
+deny access to sensitive rows. An empty actor ID is
 absent. The migrator remains the table owner for migrations and reference
 seeds. The [core access rules](database.md#access-rules) describe the grants,
 visibility and API field projections.

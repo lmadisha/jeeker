@@ -14,7 +14,7 @@ Full guide: docs/database-structure.md. Table definitions: docs/database.md.
 - Migrations are forward-only in any shared environment. Never edit a merged migration; add a new one.
 - One migration per pull request, named `<verb>_<object>`.
 - Adding an enum value: start the file with `-- migrate:up transaction:false`.
-- Every table holding money or personal data enables row-level security in the same migration. Policies read `current_setting('app.user_id', true)` and `current_setting('app.system', true)`. Every policy gets a test in `database/tests/`.
+- Every table holding money or personal data enables row-level security in the same migration. Policies read the actor from `public.current_api_actor()`, which reads `app.user_id`. No setting gives the rights of the system: that work runs as `jeeker_system`. Every policy gets a test in `database/tests/`.
 - Money is `bigint` cents plus a `char(3)` currency. Time is `timestamptz`.
 - Add new columns at the end of a table, nullable or with a default.
 - Grant only what `jeeker_app` needs. Never grant it DDL.

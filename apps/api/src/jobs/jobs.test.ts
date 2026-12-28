@@ -67,7 +67,7 @@ function setup(storage?: StorageAdapter, ai?: AiAdapter, now = () => NOW, requir
   const certificates = new InMemoryCertificateRepository(offerings, requirements);
   const jobs = new InMemoryJobRepository(categories, () => NOW, users, offerings.offerings, undefined, blocks, certificates);
   const server = createApiServer({
-    auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', workerWithoutVerification: 'worker-without-verification', unverified: 'c3', both: 'b1', suspended: 's1', ghost: 'nobody' }),
+    auth: new FakeAuthAdapter({ phoneApplicant: applicantPhone, phoneClient: clientPhone, client: 'c1', other: 'c2', worker: 'w1', unverifiedWorker: 'w2', workerWithoutVerification: 'worker-without-verification', unverified: 'c3', both: 'b1', suspended: 's1' }),
     users,
     jobs,
     chats: new InMemoryChatRepository(jobs, users),
@@ -170,7 +170,7 @@ test('422 for a body that is not an object', async () => {
 
 test('401 without a token or for an unknown account', async () => {
   expect((await call('POST', '/v1/jobs', { body: valid })).status).toBe(401);
-  expect((await post(valid, 'ghost')).status).toBe(401);
+  expect((await post(valid, 'jk_unknown')).status).toBe(401);
   expect((await call('GET', '/v1/categories')).status).toBe(401);
 });
 

@@ -3,7 +3,6 @@ select plan(15);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 
 select lives_ok($$

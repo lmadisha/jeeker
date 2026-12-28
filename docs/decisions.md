@@ -50,7 +50,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Where the app differs from its boards without a written reason, or `screens.md` and `design.md` disagree, which one holds? Which things do we build that only the boards show? | The app stays as it is. The lists and a proposal are in [the comparison](design/coverage.md#comparison-with-the-app-27-december-2026) | #363 |
 | How does the staff console look? | Built: the same tokens, headings in Bricolage Grotesque, buttons and fields at least 48 px high. The design boards show the system font throughout, 40 px buttons and 44 px fields | |
 | When do repeated requests get a shared store? They need one before the API runs on more than one instance | Each API process remembers its own, except for sign-in codes. A retry that reaches another process, or comes after a restart, can post a second job | #73 |
-| When does the `app.system` session flag go? It still unlocks staff level, payout recipient and private fields in `users`, offering statistics and job status | Unchanged, because sign-in needs it | #206 |
 | Do we narrow which user rows the API role can read? | The API filters them. The database lets every active account read them, and the phone numbers on a booking are read that way | #214 |
 | Must every write carry an `Idempotency-Key`? | Sign-in, picking types, basic details and posting, editing or cancelling a job accept one. The payment webhook needs none. All other writes require one | |
 | Do field names in the API use `snake_case` or `camelCase`? | Both exist. Jobs, applications, bookings and earnings use `snake_case`. Payments, certificates and the staff console use `camelCase` | #101 |
@@ -329,9 +328,9 @@ The owner answers these questions. When one is answered, delete its row and writ
 ## API and database
 
 - The API uses PostgreSQL through the `pg` driver with plain SQL, without an ORM or a query builder. (#192)
-- What a person asks for runs in a transaction that names them. Row-level security limits the rows, and the API decides which fields leave it. Sign-in and system work have their own contexts. (#49, #192)
+- What a person asks for runs in a transaction that names them. Row-level security limits the rows, and the API decides which fields leave it. Sign-in, sessions, account deletion and sending to devices run as `jeeker_system`. No setting gives a request the rights of the system. (#49, #192, #206)
 - The database is plain PostgreSQL with PostGIS and can move to another host. Supabase is only the host. (Owner, #46)
-- `jeeker_app` serves people's requests, `jeeker_system` handles money, and `jeeker_readonly` reads only catalogue data until a reporting view is agreed. (#49, #181)
+- `jeeker_app` serves people's requests, `jeeker_system` handles money, sign-in and account deletion, and `jeeker_readonly` reads only catalogue data until a reporting view is agreed. (#49, #181, #206)
 - `jeeker_system` cannot change price, fee, currency, the two people or the time when a job was marked done. (#181)
 - A trigger that also runs for `jeeker_system` must check the role before it calls `current_api_actor()`, which that role cannot call. (#104)
 - Deadlines on bookings and reviews run in the database with pg_cron, next to the data. The database host must allow that extension. (Owner, #95, #99, #108)

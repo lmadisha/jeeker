@@ -1,38 +1,18 @@
 import { randomUUID } from 'node:crypto';
 
-import { Client } from 'pg';
 import { expect, test, vi } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
-import { sanitize, type Db } from '../db';
 import { PostgresOfferingRepository } from '../offerings/offering.repository.postgres';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresCertificateRepository } from './certificate.repository.postgres';
 
-const url = process.env.TEST_APP_DATABASE_URL;
-
-test.skipIf(!url)('Postgres scopes requirements and status to the worker and rolls back a failed upload', async () => {
-  const client = new Client({ connectionString: url });
-  async function scoped<T>(id: string, system: string, run: (tx: Client) => Promise<T>) {
-    await client.query('savepoint certificate_test');
-    try {
-      await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [id, system]);
-      const result = await run(client);
-      await client.query('release savepoint certificate_test');
-      return result;
-    } catch (error) {
-      await client.query('rollback to savepoint certificate_test');
-      await client.query('release savepoint certificate_test');
-      throw sanitize(error);
-    }
-  }
-  const db: Db = {
-    asUser: (id, run) => scoped(id, 'off', run),
-    asSystem: (run) => scoped('', 'on', run),
-  };
+test.skipIf(!hasTestDatabase)('Postgres scopes requirements and status to the worker and rolls back a failed upload', async () => {
+  const { client, db, systemDb } = testDatabase();
   await client.connect();
   try {
     await client.query('begin');
-    const users = new PostgresUserRepository(db);
+    const users = new PostgresUserRepository(db, systemDb);
     const offerings = new PostgresOfferingRepository(db);
     const certificates = new PostgresCertificateRepository(db);
     const { id } = await users.findOrCreateByPhone(`test:${randomUUID()}`);

@@ -1,20 +1,16 @@
 import { readFileSync } from 'node:fs';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
-import { sanitize, type Db } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresAdminDisputeRepository } from './dispute.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const ownerUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!appUrl || !ownerUrl).each([
+test.skipIf(!hasTestDatabase).each([
   ['release', 'funded-job-booking', { decision: 'release' }, 'completed', 0, 10000, 1500],
   ['refund', 'cancel-job-booking', { decision: 'refund' }, 'refunded', 11500, 0, 0],
   ['split', 'suspended-booking', { decision: 'split', workerCents: 3501 }, 'refunded', 6499, 3501, 1500],
 ] as const)('%s balances the ledger, records the decision and queues the right amounts', async (_decision, label, input, status, refund, worker, fee) => {
-  const client = new Client({ connectionString: ownerUrl });
+  const { client, db } = testDatabase();
   await client.connect();
   try {
     await client.query('begin');
@@ -29,24 +25,6 @@ test.skipIf(!appUrl || !ownerUrl).each([
       select application_id, worker_id, 'The front lawn was cut.' from public.bookings
       where id = md5('funded-job-booking')::uuid
     `);
-    const db: Db = {
-      async asUser(actor, run) {
-        await client.query('savepoint request');
-        try {
-          await client.query('set local role jeeker_app');
-          await client.query("select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)", [actor]);
-          const result = await run(client);
-          await client.query('reset role');
-          await client.query('release savepoint request');
-          return result;
-        } catch (failure) {
-          await client.query('rollback to savepoint request');
-          await client.query('release savepoint request');
-          throw sanitize(failure);
-        }
-      },
-      asSystem: () => { throw new Error('Expected actor-scoped call'); },
-    };
     const repo = new PostgresAdminDisputeRepository(db);
     const { rows: [actor] } = await client.query<{ id: string }>("select md5('finance')::uuid as id");
     const { rows: [dispute] } = await client.query<{ id: string }>(

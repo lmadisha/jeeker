@@ -27,7 +27,7 @@ const suspendedAdmin: UserAccount = { ...adminOnly, id: 'u4', suspended: true };
 const typeless: UserAccount = { ...verifiedBoth, id: 'u5', types: [], detailsComplete: false };
 
 const full: ApiServerOptions = {
-  auth: new FakeAuthAdapter({ t1: 'u1', t2: 'u2', t3: 'u3', t4: 'u4', t5: 'u5', ghost: 'nobody' }),
+  auth: new FakeAuthAdapter({ t1: 'u1', t2: 'u2', t3: 'u3', t4: 'u4', t5: 'u5' }),
   users: new InMemoryUserRepository([verifiedBoth, suspended, adminOnly, suspendedAdmin, typeless]),
 };
 
@@ -86,7 +86,7 @@ test('never returns payout or date of birth fields', async () => {
 test.each([
   ['no token', undefined],
   ['unknown token', 'nope'],
-  ['token for a user that does not exist', 'ghost'],
+  ['token for a user that does not exist', 'jk_unknown'],
 ])('401 unauthenticated: %s', async (_label, token) => {
   const { status, body } = await get(full, token);
   expect(status).toBe(401);

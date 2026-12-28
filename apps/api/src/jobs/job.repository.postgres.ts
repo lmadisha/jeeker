@@ -340,33 +340,29 @@ export class PostgresJobRepository implements JobRepository {
   }
 
   async listApplications(workerId: string): Promise<MyApplication[]> {
-    const { rows: applications } = await this.db.asUser(workerId, (tx) =>
-      tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date; booking_id: string | null }>(
+    // Job policies hide filled and cancelled jobs, so the job's summary comes from this function.
+    const { rows } = await this.db.asUser(workerId, (tx) =>
+      tx.query<Omit<JobApplication, 'created_at'> & { created_at: Date; booking_id: string | null;
+        title: string; starts_at: Date; area: MyApplication['job']['area'] }>(
         `select a.id, a.job_id, a.status, a.note, a.created_at,
                 case when a.status = 'hired' then (
                   select b.id from public.bookings b
                   where b.application_id = a.id and b.worker_id = a.worker_id and b.funded_at is not null
                   order by b.funded_at desc, b.id desc limit 1
-                ) end as booking_id
+                ) end as booking_id,
+                j.title, j.starts_at, j.area
            from public.applications a
+           join public.my_application_jobs() j on j.id = a.job_id
           where a.worker_id = $1
           order by a.created_at desc, a.id desc limit $2`, [workerId, MY_APPLICATIONS_LIMIT],
       ),
     );
-    if (applications.length === 0) return [];
-    // Job RLS hides filled and cancelled jobs. Read only the public summary for job IDs
-    // obtained from the worker's own applications above, using the system role.
-    const { rows: jobs } = await this.db.asSystem((tx) =>
-      tx.query<Omit<MyApplication['job'], 'starts_at'> & { starts_at: Date }>(
-        'select id, title, starts_at, area from public.jobs where id = any($1::uuid[])',
-        [applications.map(({ job_id }) => job_id)],
-      ),
-    );
-    const byId = new Map(jobs.map((job) => [job.id, { ...job, starts_at: job.starts_at.toISOString() }]));
-    return applications.flatMap(({ job_id, created_at, booking_id, ...application }) => {
-      const job = byId.get(job_id);
-      return job ? [{ ...application, job, created_at: created_at.toISOString(), ...(booking_id && { booking_id }) }] : [];
-    });
+    return rows.map(({ job_id, created_at, booking_id, title, starts_at, area, ...application }) => ({
+      ...application,
+      job: { id: job_id, title, starts_at: starts_at.toISOString(), area },
+      created_at: created_at.toISOString(),
+      ...(booking_id && { booking_id }),
+    }));
   }
 
   findWorkerApplicationOwner(workerId: string, id: string) {

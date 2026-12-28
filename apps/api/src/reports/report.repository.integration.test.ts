@@ -1,18 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
-import type { Db } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresReportRepository } from './report.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const fixtureUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!appUrl || !fixtureUrl)('an admin can read an open report, while unrelated users cannot', async () => {
+test.skipIf(!hasTestDatabase)('an admin can read an open report, while unrelated users cannot', async () => {
   // The fixture connection can seed admins and always rolls back. Queries under
   // test run as jeeker_app with the same actor context as the API.
-  const conn = new Client({ connectionString: fixtureUrl });
+  const { client: conn, db } = testDatabase();
   await conn.connect();
   try {
     await conn.query('begin');
@@ -28,14 +24,6 @@ test.skipIf(!appUrl || !fixtureUrl)('an admin can read an open report, while unr
     await conn.query(`insert into jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
       values ($1, $2, $3, 'Fixture job', 'Fixture', now(), 'SRID=4326;POINT(18 -33)', 'Fixture', 10000, 'cancelled')`,
       [jobId, target, categoryId]);
-    await conn.query('set local role jeeker_app');
-    const db: Db = {
-      asSystem: async () => { throw new Error('Reports must use the request actor'); },
-      asUser: async (id, work) => {
-        await conn.query("select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)", [id]);
-        return work(conn);
-      },
-    };
     const repo = new PostgresReportRepository(db);
     const input = { targetType: 'user', targetId: target, reason: 'other', details: 'Fixture details' } as const;
     const first = await repo.create(reporter, input);

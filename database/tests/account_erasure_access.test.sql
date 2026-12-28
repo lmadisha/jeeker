@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(39);
 \ir core_access_fixture.sql
 
 insert into public.users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
@@ -80,27 +80,33 @@ select is((select rating_avg from offerings where id = md5('worker-extra-offerin
   'the other category initially has a sole published worker review');
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('erasable')::uuid::text, true);
 
 select throws_ok($$ select * from public.account_sessions $$, '42501', null, 'account sessions are private');
 select throws_ok($$ select * from public.account_erasures $$, '42501', null, 'account erasure records are private');
-select is(public.account_session_user(repeat('a', 64)), null::uuid, 'normal actor cannot read a session digest');
+select throws_ok($$ select public.account_session_user(repeat('a', 64)) $$, '42501', null, 'normal actor cannot read a session digest');
+select ok(public.account_data_open(md5('erasable')::uuid), 'an account can save its own data');
+select set_config('app.system', 'on', true);
+select ok(not public.account_data_open(md5('client')::uuid), 'the old system flag does not open the data of another account');
+select set_config('app.system', '', true);
 
-set local app.system = 'on';
-set local app.user_id = '';
+set local role jeeker_system;
 select ok(public.create_account_session(md5('client')::uuid, repeat('a', 64)), 'can issue a client session');
 select is((select state from public.begin_account_erasure(repeat('a', 64), repeat('1', 64))), 'blocked', 'an active client booking blocks erasure');
-select is(public.account_session_user(repeat('a', 64)), md5('client')::uuid, 'a refused erasure leaves the session valid');
+set local role jeeker_app;
+select is((select id from public.account_for_session(repeat('a', 64))), md5('client')::uuid, 'a refused erasure leaves the session valid');
+set local role jeeker_system;
 select ok(public.create_account_session(md5('erasable')::uuid, repeat('b', 64)), 'can issue a worker session');
+set local role jeeker_app;
 select set_config('app.user_id', md5('erasable')::uuid::text, true);
-set local app.system = 'off';
 update users set email = 'erasable@example.net' where id = md5('erasable')::uuid;
 select is(public.confirm_own_email('erasable@example.net'), 'verified', 'the account has a verified address before erasure');
-set local app.user_id = '';
-set local app.system = 'on';
+set local role jeeker_system;
 select is((select state from public.begin_account_erasure(repeat('b', 64), repeat('2', 64))), 'pending', 'settled disputed bookings do not prevent erasure');
-select is(public.account_session_user(repeat('b', 64)), null::uuid, 'starting erasure revokes sign-in');
+set local role jeeker_app;
+select is((select id from public.account_for_session(repeat('b', 64))), null::uuid, 'starting erasure revokes sign-in');
+select ok(not public.account_data_open(md5('erasable')::uuid), 'nothing more is saved once the erasure has started');
+set local role jeeker_system;
 select is((select state from public.begin_account_erasure(repeat('b', 64), repeat('3', 64))), 'signed_out', 'a different request key cannot use a revoked token');
 
 reset role;
@@ -138,15 +144,19 @@ insert into account_erasures (user_id, session_digest, request_digest, started_a
 select md5('queue' || n)::uuid, md5('queue' || n) || md5('session' || n), repeat('f', 64),
   now() - interval '1 hour' + make_interval(secs => n) from generate_series(1, 26) n;
 
-set local role jeeker_app;
-set local app.system = 'on';
-set local app.user_id = '';
+set local role jeeker_system;
 select is((select count(*) from pending_account_erasures()), 25::bigint, 'recovery claims a bounded batch');
 select ok(exists (select 1 from pending_account_erasures() where account_id = md5('queue26')::uuid),
   'an unattempted account is visited despite an older retained batch');
 select lives_ok($$ select finish_account_erasure(md5('erasable')::uuid) $$, 'successful storage verification can complete the receipt');
 select is((select state from begin_account_erasure(repeat('b', 64), repeat('2', 64), false)), 'deleted',
   'the old bearer and original key can only replay confirmed deletion');
+select ok(not public.create_account_session(md5('erasable')::uuid, repeat('c', 64)), 'an erased account gets no session');
+select ok(not public.create_account_session(md5('unknown')::uuid, repeat('d', 64)), 'an unknown account gets no session');
+reset role;
+update account_sessions set expires_at = now() - interval '1 second' where digest = repeat('a', 64);
+set local role jeeker_app;
+select is((select id from public.account_for_session(repeat('a', 64))), null::uuid, 'an expired session has no account');
 
 select * from finish();
 rollback;

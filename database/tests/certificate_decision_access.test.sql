@@ -30,7 +30,6 @@ select ok(
 );
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('moderator')::uuid::text, true);
 select lives_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
