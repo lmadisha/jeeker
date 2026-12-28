@@ -13,8 +13,8 @@ const adminUrl = process.env.TEST_DATABASE_URL;
 const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 test.skipIf(!url || !adminUrl || !systemUrl)('private account contact data is scoped to the owner and the money system', async () => {
-  const db = createDb(url!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(url!, systemDb);
   const admin = new Client({ connectionString: adminUrl });
   const repo = new PostgresUserRepository(db, systemDb);
   const ownerId = randomUUID();
@@ -64,8 +64,8 @@ const someoneWaitsForAccount = (admin: Client, id: string) => vi.waitFor(async (
 });
 
 test.skipIf(!url || !adminUrl || !systemUrl)('an account that is erased during sign-in gets no session', async () => {
-  const db = createDb(url!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(url!, systemDb);
   const admin = new Client({ connectionString: adminUrl });
   const repo = new PostgresUserRepository(db, systemDb);
   const phone = `test:${randomUUID()}`;
@@ -101,8 +101,8 @@ test.skipIf(!url || !adminUrl || !systemUrl)('an account that is erased during s
 });
 
 test.skipIf(!url || !adminUrl || !systemUrl)('erasure waits for an in-flight profile upload and refuses later writes', async () => {
-  const db = createDb(url!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(url!, systemDb);
   const admin = new Client({ connectionString: adminUrl });
   const repo = new PostgresUserRepository(db, systemDb);
   const { id } = await repo.findOrCreateByPhone(`test:${randomUUID()}`);
@@ -150,8 +150,8 @@ test.skipIf(!url || !adminUrl || !systemUrl)('erasure waits for an in-flight pro
 });
 
 test.skipIf(!url || !adminUrl || !systemUrl)('two first saves at the same time set one date of birth', async () => {
-  const db = createDb(url!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(url!, systemDb);
   const admin = new Client({ connectionString: adminUrl });
   const repo = new PostgresUserRepository(db, systemDb);
   await admin.connect();
@@ -237,7 +237,7 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
     expect((await repo.findById(id))?.photoPath).toBe(firstPath);
     expect(await repo.updatePhotoPath(id, secondPath)).toBe(true);
     expect((await repo.findById(id))?.photoPath).toBe(secondPath);
-    expect(await repo.updatePhotoPath(randomUUID(), secondPath)).toBe(false);
+    await expect(repo.updatePhotoPath(randomUUID(), secondPath)).rejects.toMatchObject({ code: 'JK007' });
 
     // Row-level security: another signed-in user cannot change this user's photo.
     const other = await repo.findOrCreateByPhone(phone());
@@ -312,11 +312,13 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
     }
   });
 
-  test('updates for an unknown id return null', async () => {
+  test('an id without an account is refused, not treated as an erased account', async () => {
     const id = randomUUID();
-    expect(await repo.updateDetails(id, { firstName: 'A', surname: 'B', dateOfBirth: '2000-01-01' })).toBeNull();
-    expect(await repo.updateTypes(id, ['client'])).toBeNull();
-    expect(await repo.findById(id)).toBeNull();
+    for (const call of [
+      () => repo.updateDetails(id, { firstName: 'A', surname: 'B', dateOfBirth: '2000-01-01' }),
+      () => repo.updateTypes(id, ['client']),
+      () => repo.findById(id),
+    ]) await expect(call()).rejects.toMatchObject({ code: 'JK007' });
   });
 
   test('hasPayoutAccount reports only whether a payout exists', async () => {
@@ -351,11 +353,16 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
     await expect(save('first_name = null, surname = null, date_of_birth = null')).rejects.toMatchObject({ code: '42501' });
   });
 
-  test.skipIf(!url)('createDb sets the request context per transaction and clears it afterwards', async () => {
-    const real = createDb(url!);
+  test.skipIf(!url || !adminUrl || !systemUrl)('createDb sets the request context per transaction and clears it afterwards', async () => {
+    const systemDb = createSystemDb(systemUrl!);
+    const real = createDb(url!, systemDb);
+    // A real, committed account: a request without one is refused.
+    const admin = new Client({ connectionString: adminUrl });
     const settings = "select nullif(current_setting('app.user_id', true), '') as u";
     const id = randomUUID();
+    await admin.connect();
     try {
+      await admin.query('insert into users (id, phone) values ($1, $2)', [id, `test:${id}`]);
       expect((await real.asUser(id, (tx) => tx.query(settings))).rows[0]).toEqual({ u: id });
       expect((await real.asVisitor((tx) => tx.query(settings))).rows[0]).toEqual({ u: null });
       await expect(real.asVisitor((tx) => tx.query('select * from public.no_such_table'))).rejects.toMatchObject({ name: 'DbError' });
@@ -363,6 +370,9 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
       expect((await real.asUser(id, (tx) => tx.query('select 1 as ok'))).rows[0]).toEqual({ ok: 1 });
     } finally {
       await real.end();
+      await systemDb.end();
+      await admin.query('delete from users where id = $1', [id]);
+      await admin.end();
     }
   });
 });

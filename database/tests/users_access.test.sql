@@ -16,7 +16,7 @@ select is_empty(
   $$ select * from public.current_user_private_fields() $$,
   'an anonymous session cannot retrieve private fields'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty(
   $$ select 1 from users where id = md5('client')::uuid $$,
   'an actor can read their own account'
@@ -48,7 +48,7 @@ select throws_ok(
 );
 
 -- UPDATE
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty(
   $$ update users set first_name = 'Edited' where id = md5('worker')::uuid returning id $$,
   'an active owner can edit their profile'
@@ -81,7 +81,7 @@ select throws_ok(
   $$ update users set country = 'GB' where id = md5('worker')::uuid $$,
   '42501', null, 'an owner cannot change their country'
 );
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select isnt_empty(
   $$ update users set id_verified = true where id = md5('worker')::uuid returning id $$,
   'a moderator can verify accounts'
@@ -102,12 +102,12 @@ select throws_ok(
   $$ update users set date_of_birth = '1999-01-01' where id = md5('client')::uuid $$,
   '42501', null, 'a moderator cannot change another user birth date'
 );
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is_empty(
   $$ update users set id_verified = true where id = md5('client')::uuid returning id $$,
   'support cannot verify accounts'
 );
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select throws_ok(
   $$ update users set admin_level = 'finance' where id = md5('support')::uuid returning id $$,
   '42501', null, 'a super admin changes a level only through set_admin_level()'

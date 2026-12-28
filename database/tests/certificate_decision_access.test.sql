@@ -30,7 +30,7 @@ select ok(
 );
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select lives_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('moderator')::uuid, 'certificate.approve', 'certificate', md5('early-1')::uuid) $$,
@@ -54,7 +54,7 @@ select throws_ok(
 select is(public.admin_pending_certificate_count(), current_setting('test.pending_count')::bigint,
   'a moderator can count pending certificates');
 
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('support')::uuid, 'certificate.approve', 'certificate', md5('early-1')::uuid) $$,
@@ -64,7 +64,7 @@ select is(public.admin_pending_certificate_count(), current_setting('test.pendin
   'support can count pending certificates without reading them');
 select is_empty($$ select id from certificates $$, 'the aggregate does not expose certificate rows to support');
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('client')::uuid, 'certificate.approve', 'certificate', md5('early-1')::uuid) $$,
@@ -72,7 +72,7 @@ select throws_ok(
 );
 select is(public.admin_pending_certificate_count(), null::bigint, 'app users cannot count pending certificates');
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path, params)
      values (md5('worker')::uuid, 'certificate_approved', '/certificates', jsonb_build_object('certificateId', md5('cert-worker')::uuid)) $$,
@@ -162,13 +162,13 @@ select throws_ok(
   '42501', null, 'a newer pending certificate cannot be announced as decided'
 );
 
-select set_config('app.user_id', md5('ex-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('ex-moderator')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path, params)
      values (md5('owner-a')::uuid, 'certificate_approved', '/certificates', jsonb_build_object('certificateId', md5('cert-a')::uuid)) $$,
   '42501', null, 'a suspended moderator cannot notify'
 );
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path, params)
      values (md5('owner-a')::uuid, 'certificate_approved', '/certificates', jsonb_build_object('certificateId', md5('cert-a')::uuid)) $$,
@@ -179,13 +179,13 @@ select lives_ok(
      values (md5('super_admin')::uuid, 'certificate.approve', 'certificate', md5('cert-stranger-new')::uuid) $$,
   'a super admin can write a certificate audit row'
 );
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok(
   $$ insert into notifications (user_id, kind, path, params)
      values (md5('worker')::uuid, 'certificate_approved', '/certificates', jsonb_build_object('certificateId', md5('cert-worker')::uuid)) $$,
   '42501', null, 'support cannot send a certificate notice'
 );
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is_empty(
   $$ update certificates set status = 'approved', decided_at = now(), decided_by = md5('finance')::uuid
      where id = md5('cert-stranger-new')::uuid returning id $$,

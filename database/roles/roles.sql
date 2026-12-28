@@ -31,6 +31,10 @@ grant usage on schema public to jeeker_app, jeeker_system, jeeker_readonly;
 -- The app and the readonly role may read PostGIS functions and spatial_ref_sys.
 grant select on spatial_ref_sys to jeeker_app, jeeker_readonly;
 
+-- Nobody makes temporary objects. On a shared connection they would stay for the next request, and a type made
+-- there could run its code in a function that has the rights of the owner (#403).
+do $$ begin execute format('revoke temporary on database %I from public', current_database()); end $$;
+
 -- pg_cron needs the admin to install it. The migrator owns and runs Jeeker's jobs.
 do $$
 begin

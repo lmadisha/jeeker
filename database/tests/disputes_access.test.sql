@@ -8,17 +8,17 @@ where id = md5('cancel-job-booking')::uuid;
 
 set local role jeeker_app;
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select throws_ok($$ insert into disputes (booking_id, raised_by, reason)
   values (md5('funded-job-booking')::uuid, md5('stranger')::uuid, 'A valid reason') $$,
   '42501', null, 'stranger cannot insert');
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select throws_ok($$ insert into disputes (booking_id, raised_by, reason)
   values (md5('suspended-booking')::uuid, md5('suspended')::uuid, 'A valid reason') $$,
   '42501', null, 'suspended party cannot insert');
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok($$ insert into disputes (booking_id, raised_by, reason)
   values (md5('funded-job-booking')::uuid, md5('worker')::uuid, 'A valid reason') $$,
   '42501', null, 'client cannot impersonate worker');
@@ -52,17 +52,17 @@ select is((select status::text from bookings where id = md5('funded-job-booking'
   'disputed', 'insert freezes the booking');
 select is((select count(*) from disputes), 1::bigint, 'client reads the dispute');
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is((select count(*) from disputes), 1::bigint, 'worker reads the client dispute');
 select lives_ok($$ insert into disputes (booking_id, raised_by, reason, evidence)
   values (md5('cancel-job-booking')::uuid, md5('worker')::uuid, 'A valid reason', '["evidence.jpg"]') $$,
   'worker disputes a marked-done booking');
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is_empty($$ select id from disputes $$, 'stranger cannot read disputes');
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is((select count(*) from disputes where booking_id in (md5('funded-job-booking')::uuid, md5('cancel-job-booking')::uuid)), 2::bigint, 'admin reads disputes');
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select ok(not has_table_privilege('jeeker_app', 'disputes', 'UPDATE')
   and not has_table_privilege('jeeker_app', 'disputes', 'DELETE'), 'app cannot change or delete disputes');
 

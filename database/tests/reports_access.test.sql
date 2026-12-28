@@ -4,7 +4,7 @@ select plan(22);
 
 update users set suspended_at = now() where id = md5('finance')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 
 select lives_ok($$insert into reports (reporter_id, target_user_id, reason)
   values (md5('client')::uuid, md5('worker')::uuid, 'harassment')$$, 'reporter can insert a user report');
@@ -30,28 +30,28 @@ select throws_ok($$insert into reports (reporter_id, target_job_id, reason)
 select throws_ok($$update reports set status = 'closed'$$, '42501', null, 'app cannot update reports');
 select throws_ok($$delete from reports$$, '42501', null, 'app cannot delete reports');
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is((select count(*) from reports), 0::bigint, 'the target cannot read someone else’s reports');
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select throws_ok($$insert into reports (reporter_id, target_user_id, reason)
   values (md5('suspended')::uuid, md5('worker')::uuid, 'unsafe')$$, '42501', null, 'suspended actor cannot insert');
 select set_config('app.user_id', '', true);
 select is((select count(*) from reports), 0::bigint, 'missing actor cannot read reports');
 select throws_ok($$insert into reports (reporter_id, target_user_id, reason)
   values (md5('client')::uuid, md5('stranger')::uuid, 'unsafe')$$, '42501', null, 'missing actor cannot insert');
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is((select count(*) from reports), 0::bigint, 'suspended admin cannot read other reports');
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is((select count(*) from reports where status = 'open'), 2::bigint, 'active support admin sees open reports');
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select is((select count(*) from reports), 2::bigint, 'active moderator sees reports');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select count(*) from reports), 2::bigint, 'active super admin sees reports');
 reset role;
 update users set suspended_at = null where id = md5('finance')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is((select count(*) from reports), 2::bigint, 'active finance admin sees reports');
 
 select * from finish();

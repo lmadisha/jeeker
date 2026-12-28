@@ -7,7 +7,7 @@ insert into public.device_tokens (user_id, token, platform) values
   (md5('suspended')::uuid, 'suspended-token', 'android');
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select lives_ok(
   $$ insert into device_tokens (user_id, token, platform)
      values (md5('worker')::uuid, 'own-token', 'android') $$,
@@ -28,7 +28,7 @@ select is_empty($$ update device_tokens set platform = 'ios' where token = 'othe
 select is_empty($$ delete from device_tokens where token = 'other-token' returning token $$, 'another user cannot delete a device');
 select isnt_empty($$ delete from device_tokens where token = 'own-token' returning token $$, 'an active owner can delete their device');
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select results_eq($$ select token from device_tokens $$, $$ values ('suspended-token'::text) $$, 'a suspended user only sees their own row');
 select throws_ok(
   $$ insert into device_tokens (user_id, token, platform)
@@ -64,7 +64,7 @@ select isnt_empty($$ delete from device_tokens returning token $$, 'the system c
 reset role;
 insert into device_tokens (user_id, token, platform) values (md5('stranger')::uuid, 'other-token', 'ios');
 set local role jeeker_app;
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select public.release_device_token('other-token');
 reset role;
 select isnt_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'a suspended actor releases nothing');
@@ -74,10 +74,10 @@ select public.release_device_token('other-token');
 reset role;
 select isnt_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'without an actor nothing is released');
 set local role jeeker_app;
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select public.release_device_token('other-token');
 select isnt_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'a user keeps their own device');
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select public.release_device_token('other-token');
 reset role;
 select is_empty($$ select 1 from device_tokens where token = 'other-token' $$, 'an active user takes the device from another account');

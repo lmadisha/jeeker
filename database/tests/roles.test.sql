@@ -1,4 +1,4 @@
-select plan(40);
+select plan(42);
 select ok(has_column_privilege('jeeker_app', 'public.users', 'pending_email', 'UPDATE'),
   'app can update pending email');
 select ok(not has_column_privilege('jeeker_app', 'public.users', 'pending_email', 'SELECT'),
@@ -84,6 +84,16 @@ select ok(has_function_privilege('jeeker_app', 'public.current_api_actor()', 'EX
       and not has_function_privilege('jeeker_readonly', 'public.current_api_actor()', 'EXECUTE'),
           'only the API runtime role can execute the actor helper');
 
+select is_empty(
+  $$ select r from unnest(array['jeeker_migrator', 'jeeker_app', 'jeeker_system', 'jeeker_readonly']) as r
+     where has_database_privilege(r, current_database(), 'TEMPORARY') $$,
+  'none of our roles can make temporary objects'
+);
+select is_empty(
+  $$ select r from unnest(array['jeeker_app', 'jeeker_system', 'jeeker_readonly']) as r
+     where has_schema_privilege(r, 'public', 'CREATE') $$,
+  'only the migrator can make objects in public'
+);
 select ok(has_database_privilege('jeeker_system', current_database(), 'CONNECT')
       and has_schema_privilege('jeeker_system', 'public', 'USAGE'),
           'system can connect and use the public schema');
@@ -132,7 +142,7 @@ commit;
 
 begin;
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 commit;
 
 begin;
@@ -145,19 +155,19 @@ select throws_ok($$ select * from public.current_user_private_fields() $$,
 
 set local role jeeker_app;
 select is_empty($$ select id from users $$, 'a reused connection starts without an actor');
-select is(nullif(current_setting('app.user_id', true), ''), null::text,
+select is(concat(current_setting('app.user_id', true), current_setting('app.user_proof', true)), '',
           'a reused connection does not inherit the previous actor ID');
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty($$ select id from users $$, 'a user ID names the actor');
 set local app.system = 'on';
 select results_eq($$ select actor_id, is_system from public.current_api_actor() $$,
   $$ values (md5('worker')::uuid, false) $$, 'the old system flag changes nothing');
-select set_config('app.user_id', md5('unknown')::uuid::text, true);
+select pg_temp.act_as(md5('unknown')::uuid::text);
 select is_empty($$ select id from users $$, 'an unknown actor sees no users');
 set local app.user_id = 'invalid';
 select is_empty($$ select id from users $$, 'a malformed actor sees no users');
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select results_eq($$ select id from users $$, $$ values (md5('suspended')::uuid) $$, 'suspended users see only self');
 select results_eq($$ select id from jobs $$, $$ values (md5('suspended-job')::uuid) $$, 'suspended users see only own jobs');
 select is_empty(

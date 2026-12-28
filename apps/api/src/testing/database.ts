@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 
-import { sanitize, type Db, type SystemDb, type Tx } from '../db';
+import { openAccount, readActorKey, sanitize, setUser, TRANSACTION_ID, type Db, type SystemDb, type Tx } from '../db';
 
 /** Tests that need a migrated and seeded database are skipped without it. */
 export const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
@@ -13,11 +13,26 @@ export const hasTestDatabase = Boolean(process.env.TEST_DATABASE_URL);
 export function testDatabase() {
   const client = new Client({ connectionString: process.env.TEST_DATABASE_URL });
 
+  let key: Buffer | undefined;
+
+  /** One outer transaction holds many calls, so each call sets the actor, or takes it away. */
+  async function signIn(userId: string) {
+    if (!userId) {
+      await client.query("select set_config('app.user_id', '', true), set_config('app.user_proof', '', true)");
+      return;
+    }
+    key ??= await readActorKey(client);
+    const { rows: [transaction] } = await client.query<{ id: string }>(TRANSACTION_ID);
+    await setUser(client, userId, transaction!.id, key);
+  }
+
   async function run<T>(role: 'jeeker_app' | 'jeeker_system', userId: string, fn: (tx: Tx) => Promise<T>) {
     await client.query('savepoint request');
     try {
+      // Before the role changes: only the owner and jeeker_system can read the key.
+      await signIn(userId);
       await client.query(`set local role ${role}`);
-      await client.query("select set_config('app.user_id', $1, true)", [userId]);
+      if (userId) await openAccount(client, userId);
       const result = await fn(client);
       await client.query('reset role');
       await client.query('release savepoint request');

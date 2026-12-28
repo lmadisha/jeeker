@@ -25,11 +25,12 @@ const url = process.env.TEST_DATABASE_URL;
 const appUrl = process.env.TEST_APP_DATABASE_URL;
 const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
-describe.skipIf(!url || !appUrl)(
+describe.skipIf(!url || !appUrl || !systemUrl)(
   'PostgresBookingRepository (jeeker_app, row-level security on)',
   () => {
     const owner = new Client({ connectionString: url });
-    const db = createDb(appUrl!);
+    const systemDb = systemUrl ? createSystemDb(systemUrl) : undefined;
+    const db = createDb(appUrl!, systemDb!);
     const clientId = randomUUID();
     const categoryId = randomUUID();
     const jobId = randomUUID();
@@ -61,7 +62,6 @@ describe.skipIf(!url || !appUrl)(
     const checkout = vi.spyOn(paymentProvider, 'createCheckout');
     const bookings = new PostgresBookingRepository(db);
     const storage = new FakeStorageAdapter();
-    const systemDb = systemUrl ? createSystemDb(systemUrl) : undefined;
     const payouts = systemDb ? new PayoutDispatcher(systemDb, paymentProvider, { mode: 'test' }) : undefined;
     const now = vi.fn(Date.now);
     const server = createApiServer({ auth, users, bookings, paymentProvider, storage, systemDb, payouts, now });

@@ -3,7 +3,7 @@ select plan(15);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 
 select lives_ok($$
   insert into user_settings (user_id, notifications) values (md5('client')::uuid, '{"message":false,"payment":false,"cancellation":false}')
@@ -17,7 +17,7 @@ select throws_ok($$ update user_settings set notifications = '{"unknown":false}'
 select throws_ok($$ update user_settings set language = 'fr' $$,
   '23514', null, 'language must be supported');
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is_empty($$ select user_id from user_settings $$, 'another user cannot read the settings row');
 select is_empty($$ update user_settings set language = 'en' returning user_id $$, 'another user cannot update the settings row');
 select throws_ok($$ insert into user_settings (user_id) values (md5('stranger')::uuid) $$,
@@ -25,7 +25,7 @@ select throws_ok($$ insert into user_settings (user_id) values (md5('stranger'):
 select is(notice_enabled(md5('client')::uuid, 'message', '/chats/' || md5('open-job-application')::uuid, '{}'),
   false, 'an authorized notification can check whether that particular notice is disabled');
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is(notice_enabled(md5('client')::uuid, 'message', '/chats/' || md5('open-job-application')::uuid, '{}'),
   true, 'an unrelated caller cannot determine the choice');
 

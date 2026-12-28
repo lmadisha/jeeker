@@ -23,7 +23,7 @@ select is((select proowner::regrole::text from pg_proc
   'email confirmation runs as the owner required by the verification trigger');
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('email-account')::uuid::text, true);
+select pg_temp.act_as(md5('email-account')::uuid::text);
 select throws_ok($$ select public.sign_in_by_email('fresh@example.net') $$, '42501', null, 'requests cannot sign in by email');
 select ok(not public.user_has_phone(md5('email-account')::uuid), 'a null phone is absent');
 select ok(not public.user_has_phone(md5('worker')::uuid), 'a stranger cannot check a worker phone');
@@ -35,13 +35,13 @@ select is(public.current_user_pending_email(), 'next@example.net', 'an actor can
 select results_eq($$ update public.users set pending_email = 'next@example.net'
   where id = md5('worker')::uuid returning id $$, $$ select null::uuid where false $$,
   'app cannot update another account pending email');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is(public.current_user_pending_email(), null::text, 'other actors cannot read the pending email');
-select set_config('app.user_id', md5('email-account')::uuid::text, true);
+select pg_temp.act_as(md5('email-account')::uuid::text);
 select is(public.confirm_own_email('next@example.net'), 'verified', 'owner can verify the pending address');
 select results_eq($$ select * from public.current_user_email() $$,
   $$ values ('next@example.net'::text, true) $$, 'new address replaces the old verified identity');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select ok(public.user_has_phone(md5('client')::uuid), 'an actor can check their own phone');
 select ok(public.user_has_phone(md5('worker')::uuid), 'a client can check an applicant phone');
 reset role;
@@ -53,10 +53,10 @@ select is(public.confirm_account_phone(md5('client')::uuid, 'test:unused'), 'sta
 select is(public.confirm_account_phone(md5('client')::uuid, (select phone from public.users where id = md5('client')::uuid)),
   'verified', 'confirming the already-linked phone again succeeds');
 
-select set_config('app.user_id', md5('suspended-email')::uuid::text, true);
+select pg_temp.act_as(md5('suspended-email')::uuid::text);
 select is(public.confirm_account_phone(md5('suspended-email')::uuid, 'test:unused'), 'stale',
   'a suspended owner cannot confirm a phone');
-select set_config('app.user_id', md5('identity-fixture')::uuid::text, true);
+select pg_temp.act_as(md5('identity-fixture')::uuid::text);
 select is(public.confirm_account_phone(md5('identity-fixture')::uuid, 'test:unused'), 'stale',
   'an erased owner cannot confirm a phone');
 select is(public.current_user_pending_email(), null::text, 'an erased actor has no pending email');
@@ -86,7 +86,7 @@ select throws_ok($$ select public.sign_in_by_phone('test:new-phone') $$, '42501'
 reset role;
 select set_config('fixture.duplicate_phone', (select phone from public.users where id = md5('client')::uuid), true);
 set local role jeeker_app;
-select set_config('app.user_id', md5('email-account')::uuid::text, true);
+select pg_temp.act_as(md5('email-account')::uuid::text);
 select is(public.confirm_account_phone(md5('email-account')::uuid, current_setting('fixture.duplicate_phone')), 'taken',
   'another account already owns the phone');
 select is(public.confirm_account_phone(md5('email-account')::uuid, 'test:unused'), 'verified',

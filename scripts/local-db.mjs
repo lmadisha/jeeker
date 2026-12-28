@@ -38,6 +38,7 @@ function seed() {
 
 const columnTypes = {
   bool: 'boolean',
+  bytea: 'Uint8Array',
   int2: 'number',
   int4: 'number',
   int8: 'string',

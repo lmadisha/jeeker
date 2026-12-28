@@ -1,4 +1,5 @@
--- Run with psql as an admin who can SET ROLE jeeker_app, on a disposable migrated database.
+-- Run with psql as an admin who can SET ROLE jeeker_app, on a disposable migrated database, after ../act_as.sql:
+-- psql <url> -f database/tests/act_as.sql -f database/tests/perf/current_api_actor.sql
 begin;
 
 insert into users (id, phone, is_client, is_worker)
@@ -18,7 +19,7 @@ analyze users;
 analyze jobs;
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('perf-user-1')::uuid::text, true);
+select pg_temp.act_as(md5('perf-user-1')::uuid::text);
 
 explain (analyze, buffers) select count(*) from jobs;
 explain (analyze, buffers) select count(*) from users;

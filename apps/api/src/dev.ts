@@ -82,11 +82,11 @@ const { DATABASE_URL } = process.env;
 const pin = process.env.DEV_SIGN_IN_PIN ?? '123456';
 
 // Postgres when DATABASE_URL (the jeeker_app role) and SYSTEM_DATABASE_URL are set, else the in-memory fakes.
-const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
   : undefined;
-if (db && !systemDb) throw new Error('SYSTEM_DATABASE_URL is required with DATABASE_URL.');
+if (DATABASE_URL && !systemDb) throw new Error('SYSTEM_DATABASE_URL is required with DATABASE_URL.');
+const db = DATABASE_URL && systemDb ? createDb(DATABASE_URL, systemDb) : undefined;
 
 // The fake looks up its seeded account by phone, then reuses that ID for the session.
 const fakeUsers = new InMemoryUserRepository([{

@@ -20,7 +20,7 @@ select policies_are(
 );
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select results_eq(
   $$ select user_id from payout_accounts $$, $$ values (md5('worker')::uuid) $$,
   'a worker sees only their own row'
@@ -62,7 +62,7 @@ select lives_ok(
   'a worker can replace their token with an upsert'
 );
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is_empty($$ select user_id from payout_accounts $$, 'a client sees no payout accounts');
 select throws_ok(
   $$ insert into payout_accounts (user_id, provider_token) values (md5('client')::uuid, 'tok_client') $$,
@@ -73,7 +73,7 @@ select is_empty(
   'a client cannot update a worker''s account'
 );
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is_empty($$ select user_id from payout_accounts $$, 'an admin sees no payout accounts');
 select throws_ok(
   $$ insert into payout_accounts (user_id, provider_token) values (md5('super_admin')::uuid, 'tok_admin') $$,
@@ -84,7 +84,7 @@ select is_empty(
   'an admin cannot update payout accounts'
 );
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select is_empty($$ select user_id from payout_accounts $$, 'a suspended worker sees nothing');
 select is_empty(
   $$ update payout_accounts set provider_token = 'tok_x' returning user_id $$,

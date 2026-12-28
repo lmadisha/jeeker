@@ -3,7 +3,7 @@ select plan(13);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select lives_ok(
   $$ insert into offering_media (id, offering_id, file_path, kind)
      values (md5('offering-photo')::uuid, md5('worker-offering')::uuid, 'test/photo.jpg', 'photo') $$,
@@ -23,7 +23,7 @@ select throws_ok(
   '42501', null, 'the API role has no update grant'
 );
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select throws_ok(
   $$ insert into offering_media (offering_id, file_path, kind)
      values (md5('worker-offering')::uuid, 'test/stranger.mp4', 'clip') $$,
@@ -34,7 +34,7 @@ select is_empty(
   'another worker cannot remove the media'
 );
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty(
   $$ select 1 from offering_media where id = md5('offering-photo')::uuid $$,
   'an active client can browse media'
@@ -51,7 +51,7 @@ select is_empty(
 
 set local app.user_id = '';
 select is_empty($$ select 1 from offering_media $$, 'an anonymous actor cannot browse media');
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty(
   $$ delete from offering_media where id = md5('offering-photo')::uuid returning id $$,
   'the owner can remove their media'
@@ -61,7 +61,7 @@ reset role;
 insert into offering_media (id, offering_id, file_path, kind)
 values (md5('offering-clip')::uuid, md5('suspended-offering')::uuid, 'test/clip.mp4', 'clip');
 set local role jeeker_app;
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select isnt_empty(
   $$ select 1 from offering_media where id = md5('offering-clip')::uuid $$,
   'a suspended owner can see their own media'

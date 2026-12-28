@@ -19,8 +19,8 @@ test.skipIf(!TEST_APP_DATABASE_URL || !TEST_DATABASE_URL || !TEST_SYSTEM_DATABAS
   'persists a test-provider difference through the system role and exposes it in the finance overview',
   async () => {
     const owner = new Client({ connectionString: TEST_DATABASE_URL });
-    const db = createDb(TEST_APP_DATABASE_URL!);
     const system = createSystemDb(TEST_SYSTEM_DATABASE_URL!);
+    const db = createDb(TEST_APP_DATABASE_URL!, system);
     const id = randomUUID();
     const reference = randomUUID();
     const from = '2099-12-11T00:00:00.000Z';

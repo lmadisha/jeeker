@@ -17,52 +17,52 @@ update public.users set payout_recipient = 'recipient-token' where id = md5('wor
 set local role jeeker_app;
 
 -- Who may suspend.
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok($$ select public.set_user_suspended(md5('client')::uuid, true, 'Spam') $$,
   '42501', null, 'support cannot suspend');
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok($$ select public.set_user_suspended(md5('client')::uuid, true, 'Spam') $$,
   '42501', null, 'finance cannot suspend');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok($$ select public.set_user_suspended(md5('worker')::uuid, true, 'Spam') $$,
   '42501', null, 'a client cannot suspend');
-select set_config('app.user_id', md5('inactive-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('inactive-moderator')::uuid::text);
 select throws_ok($$ select public.set_user_suspended(md5('client')::uuid, true, 'Spam') $$,
   '42501', null, 'a suspended moderator cannot suspend');
-select set_config('app.user_id', null, true);
+select pg_temp.act_as(null);
 select throws_ok($$ select public.set_user_suspended(md5('client')::uuid, true, 'Spam') $$,
   '42501', null, 'no signed-in actor cannot suspend');
 
 -- A moderator suspends and restores an app user, with one audit row each.
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select lives_ok($$ select public.set_user_suspended(md5('stranger')::uuid, true, '  Spam  ') $$,
   'a moderator can suspend');
 select isnt((select suspended_at from public.users where id = md5('stranger')::uuid), null,
   'the account is suspended');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select count(*) from public.audit_log where action = 'user.suspend' and target_id = md5('stranger')::uuid
             and actor_id = md5('moderator')::uuid and target_type = 'user' and details = '{"reason": "Spam"}'::jsonb),
   1::bigint, 'one audit row with the trimmed reason, actor is the caller');
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select lives_ok($$ select public.set_user_suspended(md5('stranger')::uuid, true, 'Again') $$,
   'suspending twice is allowed');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select count(*) from public.audit_log where action = 'user.suspend' and target_id = md5('stranger')::uuid),
   1::bigint, 'a repeat records nothing');
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select lives_ok($$ select public.set_user_suspended(md5('stranger')::uuid, false, null) $$,
   'a moderator can restore');
 select is((select suspended_at from public.users where id = md5('stranger')::uuid), null, 'the account is restored');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select details from public.audit_log where action = 'user.restore' and target_id = md5('stranger')::uuid),
   '{}'::jsonb, 'restoring without a reason stores no reason');
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select lives_ok($$ select public.set_user_suspended(md5('stranger')::uuid, false, null) $$,
   'restoring twice is allowed');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select count(*) from public.audit_log where action = 'user.restore' and target_id = md5('stranger')::uuid),
   1::bigint, 'a repeat restore records nothing');
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 
 -- Refusals.
 select throws_ok($$ select public.set_user_suspended(md5('moderator')::uuid, true, 'Self') $$,
@@ -83,7 +83,7 @@ select is((select suspended_at from public.users where id = md5('support')::uuid
   'a refused call changes nothing');
 
 -- A super admin handles staff, but not their own row.
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select lives_ok($$ select public.set_user_suspended(md5('support')::uuid, true, 'Left the team') $$,
   'a super admin can suspend a staff account');
 select is((select count(*) from public.audit_log where action = 'user.suspend' and target_id = md5('support')::uuid),
@@ -96,24 +96,24 @@ select throws_ok($$ select public.set_user_suspended(md5('super_admin')::uuid, t
 -- No direct update of suspended_at, for any admin level.
 select throws_ok($$ update public.users set suspended_at = now() where id = md5('client')::uuid $$,
   '42501', null, 'a moderator cannot set suspended_at directly');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select throws_ok($$ update public.users set suspended_at = now() where id = md5('client')::uuid $$,
   '42501', null, 'a super admin cannot set suspended_at directly either');
 select lives_ok($$ select public.set_user_suspended(md5('other-super')::uuid, true, 'Rotation') $$,
   'a super admin can suspend another super admin');
 select lives_ok($$ select public.set_user_suspended(md5('other-super')::uuid, false, null) $$,
   'and restore them');
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 
 -- The audit table cannot be forged for these actions by a moderator.
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('moderator')::uuid, 'user.suspend', 'user', md5('client')::uuid) $$,
   '42501', null, 'a moderator cannot write the entry without the function');
 
 -- History counts: any active admin, one user at a time.
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is((select jobs_posted from public.admin_user_history(md5('client')::uuid)), 10::bigint,
   'support sees the jobs a client posted');
 select is((select bookings_as_client from public.admin_user_history(md5('client')::uuid)), 5::bigint,
@@ -128,13 +128,13 @@ select is((select completed_bookings from public.admin_user_history(md5('worker'
   'no completed bookings in the fixture');
 select is((select has_payout_account from public.admin_user_history(md5('worker')::uuid)), true,
   'the payout account shows as a boolean only');
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is((select count(*) from public.admin_user_history(md5('worker')::uuid)), 1::bigint,
   'finance can read history');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is((select count(*) from public.admin_user_history(md5('worker')::uuid)), 0::bigint,
   'a client gets no history');
-select set_config('app.user_id', md5('inactive-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('inactive-moderator')::uuid::text);
 select is((select count(*) from public.admin_user_history(md5('worker')::uuid)), 0::bigint,
   'a suspended admin gets no history');
 

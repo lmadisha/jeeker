@@ -37,11 +37,11 @@ import { PostgresIdDocumentRepository } from './id-documents/id-document.reposit
 const port = Number(process.env.PORT ?? 3001);
 const { DATABASE_URL } = process.env;
 
-const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
   : undefined;
-if (db && !systemDb) throw new Error('SYSTEM_DATABASE_URL is required with DATABASE_URL.');
+if (DATABASE_URL && !systemDb) throw new Error('SYSTEM_DATABASE_URL is required with DATABASE_URL.');
+const db = DATABASE_URL && systemDb ? createDb(DATABASE_URL, systemDb) : undefined;
 const push = configuredPush() ?? new FakePushAdapter();
 const devices = db && systemDb && new PostgresDeviceRepository(db, systemDb);
 const emailAdapter = createEmailAdapter(process.env);

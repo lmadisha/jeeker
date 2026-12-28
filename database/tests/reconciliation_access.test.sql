@@ -53,7 +53,7 @@ select throws_ok('select * from public.reconciliation_differences', '42501', nul
 reset role;
 set local role jeeker_app;
 
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is((select checked_count from public.reconciliation_runs where id = md5('reconciliation-run')::uuid), 2, 'finance sees the run');
 select is((select provider_cents from public.reconciliation_differences where id = md5('reconciliation-difference')::uuid), 900::bigint, 'finance sees the difference');
 select throws_ok($$ insert into public.reconciliation_runs default values $$, '42501', null, 'finance cannot insert runs');
@@ -63,20 +63,20 @@ select throws_ok($$ insert into public.reconciliation_differences default values
 select throws_ok($$ update public.reconciliation_differences set provider_cents = 100 $$, '42501', null, 'finance cannot update differences');
 select throws_ok($$ delete from public.reconciliation_differences $$, '42501', null, 'finance cannot delete differences');
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select isnt_empty($$ select id from public.reconciliation_runs $$, 'super admins can read runs');
 select isnt_empty($$ select id from public.reconciliation_differences $$, 'super admins can read differences');
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select is_empty($$ select id from public.reconciliation_runs $$, 'moderators cannot read runs');
 select is_empty($$ select id from public.reconciliation_differences $$, 'moderators cannot read differences');
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is_empty($$ select id from public.reconciliation_runs $$, 'support cannot read runs');
 select is_empty($$ select id from public.reconciliation_differences $$, 'support cannot read differences');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is_empty($$ select id from public.reconciliation_runs $$, 'customers cannot read runs');
 select is_empty($$ select id from public.reconciliation_differences $$, 'customers cannot read differences');
-select set_config('app.user_id', md5('reconciliation-suspended')::uuid::text, true);
+select pg_temp.act_as(md5('reconciliation-suspended')::uuid::text);
 select is_empty($$ select id from public.reconciliation_runs $$, 'suspended finance cannot read runs');
 select is_empty($$ select id from public.reconciliation_differences $$, 'suspended finance cannot read differences');
 select set_config('app.user_id', '', true);

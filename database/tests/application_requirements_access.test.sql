@@ -14,7 +14,7 @@ language sql as $$
           case when state <> 'pending' then now() end, case when state <> 'pending' then md5('moderator')::uuid end)
 $$;
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 \set apply 'insert into applications (job_id, worker_id, offering_id) values (md5(''fresh-job'')::uuid, md5(''worker'')::uuid, md5(''worker-offering'')::uuid)'
 \set apply_as_another 'insert into applications (job_id, worker_id, offering_id) values (md5(''fresh-job'')::uuid, md5(''stranger'')::uuid, md5(''worker-offering'')::uuid)'
 \set apply_to_hidden_job 'insert into applications (job_id, worker_id, offering_id) values (md5(''suspended-job'')::uuid, md5(''worker'')::uuid, md5(''worker-offering'')::uuid)'

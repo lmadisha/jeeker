@@ -8,7 +8,7 @@ from (values ('release-case','funded-job-booking'), ('refund-case','cancel-job-b
   ('split-case','suspended-booking')) cases(label, booking);
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok($$ select public.resolve_dispute(md5('release-case')::uuid, 'release', null) $$,
   '42501', null, 'moderator cannot settle');
 select throws_ok($$ select public.read_admin_disputes(md5('release-case')::uuid) $$,
@@ -19,7 +19,7 @@ reset role;
 
 update users set is_client = false, admin_level = 'finance' where id = md5('client')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok($$ select public.resolve_dispute(md5('release-case')::uuid, 'release', null) $$,
   '42501', null, 'staff cannot settle their own booking');
 select throws_ok($$ select public.read_admin_disputes(md5('release-case')::uuid) $$,
@@ -28,7 +28,7 @@ select is_empty($$ select id from public.read_admin_disputes(null)
   where id in (md5('release-case')::uuid, md5('refund-case')::uuid, md5('split-case')::uuid) $$,
   'the queue omits the actor’s own bookings');
 
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split', 10000) $$,
   'JK003', null, 'split must pay less than the price');
 select throws_ok($$ select public.resolve_dispute(md5('release-case')::uuid, 'refund', 5) $$,
@@ -43,16 +43,16 @@ select lives_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split
 select lives_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split', 3501) $$, 'exact retry succeeds');
 select throws_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split', 3502) $$,
   'JK004', null, 'same decider cannot change the amount');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select throws_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split', 3501) $$,
   'JK004', null, 'second decider cannot resolve');
 select ok(not has_function_privilege('jeeker_system', 'public.resolve_dispute(uuid,public.dispute_decision,bigint)', 'execute'),
   'system role has no execute grant');
 
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split', 3501) $$,
   '42501', null, 'support staff cannot settle');
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split', 3501) $$,
   '42501', null, 'a party cannot settle');
 select set_config('app.user_id', '', true);
@@ -61,7 +61,7 @@ select throws_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'spli
 reset role;
 update users set suspended_at = now() where id = md5('finance')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok($$ select public.resolve_dispute(md5('split-case')::uuid, 'split', 3501) $$,
   '42501', null, 'suspended finance staff cannot settle');
 

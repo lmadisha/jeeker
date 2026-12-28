@@ -8,7 +8,7 @@ import { expect, test, vi } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
-import { createDb } from '../db';
+import { createDb, createSystemDb } from '../db';
 import { PostgresJobRepository } from '../jobs/job.repository.postgres';
 import { createApiServer } from '../server';
 import { hasTestDatabase, testDatabase } from '../testing/database';
@@ -16,6 +16,7 @@ import { PostgresAdminJobRepository } from './job-review.repository.postgres';
 
 const appUrl = process.env.TEST_APP_DATABASE_URL;
 const ownerUrl = process.env.TEST_DATABASE_URL;
+const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 test.skipIf(!hasTestDatabase)('Postgres staff decisions release and remove jobs, close applications, audit and notify', async () => {
   const { client, db, systemDb } = testDatabase();
@@ -138,9 +139,10 @@ test.skipIf(!hasTestDatabase)('Postgres staff decisions release and remove jobs,
   }
 });
 
-test.skipIf(!appUrl || !ownerUrl)('removal waits for a hire and an application waits for cancellation', async () => {
+test.skipIf(!appUrl || !ownerUrl || !systemUrl)('removal waits for a hire and an application waits for cancellation', async () => {
   const owner = new Client({ connectionString: ownerUrl });
-  const db = createDb(appUrl!);
+  const system = createSystemDb(systemUrl!);
+  const db = createDb(appUrl!, system);
   const adminJobs = new PostgresAdminJobRepository(db);
   const jobs = new PostgresJobRepository(db);
   const moderator = randomUUID();
@@ -235,7 +237,7 @@ test.skipIf(!appUrl || !ownerUrl)('removal waits for a hire and an application w
         await owner.query('commit');
       }
     } finally {
-      await Promise.all([owner.end(), db.end()]);
+      await Promise.all([owner.end(), db.end(), system.end()]);
     }
   }
 }, 10_000);

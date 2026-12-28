@@ -242,14 +242,22 @@ At the start of a user request's transaction, the API binds the authenticated
 account UUID as `$1` to the following SQL.
 
 ```sql
-select set_config('app.user_id', $1, true);
+select set_config('app.user_id', $1, true), set_config('app.user_proof', $2, true);
 ```
+
+The proof is an HMAC-SHA256, in hex, of
+`<account>|<pg_backend_pid()>|<extract(epoch from now())>`. `setUser` in
+`apps/api/src/db.ts` makes it. `current_api_actor()` gives the account only when
+the proof is right, so a changed `app.user_id`, or a proof from another
+transaction or connection, names nobody (#403). The key is the one row of `api_actor_key`. The
+API reads it as `jeeker_system`, once per process. `jeeker_app` cannot read it.
 
 Set `app.user_id` only with `set_config(..., true)` inside a transaction. Run
 all queries for that request on the same connection and transaction. No other
-setting names an actor or gives rights (#206). A caller that can run SQL as
-`jeeker_app` can still name another account in `app.user_id`; issue #403 closes
-that.
+setting names an actor or gives rights (#206). SQL that runs inside a request
+still has the rights of the person who sent the request. In the database tests
+`pg_temp.act_as(<account>)` signs a user in the same way
+(`database/tests/act_as.sql`).
 
 The `jeeker_system` role does what no request may do: sign-in, sessions,
 account erasure, sending to devices, funding, ledger writes and application
@@ -265,6 +273,10 @@ deny access to sensitive rows. An empty actor ID is
 absent. The migrator remains the table owner for migrations and reference
 seeds. The [core access rules](database.md#access-rules) describe the grants,
 visibility and API field projections.
+
+Every function of ours in `public` sets `search_path = pg_catalog, pg_temp`. Without
+`pg_temp` at the end, PostgreSQL looks there first for types and tables, and a
+function with the owner's rights would use what a request had made there.
 
 ## What a data migration looks like
 

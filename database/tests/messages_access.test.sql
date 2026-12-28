@@ -19,7 +19,7 @@ insert into messages (application_id, sender_id, body) values
   (md5('other-job-application')::uuid, md5('stranger')::uuid, 'Other thread');
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select isnt_empty($$ select 1 from messages where body = 'Hello' $$, 'job client can read');
 select lives_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('open-job-application')::uuid, md5('client')::uuid, 'Client reply') $$, 'client can send');
@@ -32,7 +32,7 @@ select is((select writable from public.chat_thread(md5('fresh-job-application'):
 select throws_ok($$ update messages set body = 'Edited' $$, '42501', null, 'no update grant');
 select throws_ok($$ delete from messages $$, '42501', null, 'no delete grant');
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select isnt_empty($$ select 1 from messages where body = 'Hello' $$, 'applicant can read');
 select lives_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('open-job-application')::uuid, md5('worker')::uuid, 'Applicant reply') $$, 'applicant can send');
@@ -47,7 +47,7 @@ select throws_ok($$ insert into messages (application_id, sender_id, body)
 select is((select writable from public.chat_thread(md5('fresh-job-application')::uuid)),
   false, 'a closed application thread is read-only for the applicant');
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select results_eq(
   $$ select body from messages $$,
   $$ values ('Other thread'::text) $$,
@@ -56,7 +56,7 @@ select results_eq(
 select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('open-job-application')::uuid, md5('stranger')::uuid, 'Foreign') $$, '42501', null, 'stranger cannot send');
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select is_empty($$ select 1 from messages $$, 'suspended party sees no messages');
 select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('suspended-application')::uuid, md5('suspended')::uuid, 'Suspended') $$, '42501', null, 'suspended party cannot send');
@@ -64,7 +64,7 @@ select throws_ok($$ insert into messages (application_id, sender_id, body)
 select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('suspended-client-application')::uuid, md5('suspended')::uuid, 'Suspended client') $$, '42501', null, 'suspended client cannot send');
 
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is_empty($$ select 1 from messages $$, 'support sees no messages');
 set local app.user_id = '';
 select is_empty($$ select 1 from messages $$, 'anonymous sees no messages');

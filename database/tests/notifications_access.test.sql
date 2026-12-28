@@ -26,7 +26,7 @@ select throws_ok(
 );
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select results_eq($$ select user_id from notifications $$, $$ values (md5('worker')::uuid) $$, 'a user sees only their own notifications');
 select lives_ok(
   $$ insert into notifications (user_id, kind, path, params) values
@@ -91,7 +91,7 @@ select is_empty(
 );
 select throws_ok($$ delete from notifications $$, '42501', null, 'a user cannot delete notifications');
 
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select results_eq(
   $$ select distinct user_id from notifications $$, $$ values (md5('client')::uuid) $$,
   'the notified user sees what was written for them and nothing of others'
@@ -113,14 +113,14 @@ select throws_ok(
   '42501', null, 'the client cannot send an application notice'
 );
 
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select lives_ok(
   $$ insert into notifications (user_id, kind, path) values
      (md5('client')::uuid, 'message', '/chats/' || md5('open-job-application')::uuid) $$,
   'a new chat notification is allowed once the earlier one is read'
 );
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select results_eq($$ select user_id from notifications $$, $$ values (md5('suspended')::uuid) $$, 'a suspended user reads only their own notification');
 select is_empty($$ update notifications set read_at = now() returning id $$, 'a suspended user cannot mark notifications read');
 select throws_ok(

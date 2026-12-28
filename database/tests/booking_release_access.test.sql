@@ -127,16 +127,16 @@ select throws_ok(
 );
 select throws_ok('select * from payouts', '42501', null, 'app cannot read payout rows');
 select throws_ok('select public.release_due_bookings()', '42501', null, 'app cannot execute the due sweep');
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is(public.booking_payout_status(md5('manual-release-booking')::uuid), 'sent', 'the active worker sees their payout');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is(public.booking_payout_status(md5('manual-release-booking')::uuid), null, 'the client cannot see payout status');
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select is(public.booking_payout_status(md5('manual-release-booking')::uuid), null, 'a stranger cannot see payout status');
 reset role;
 update users set suspended_at = now() where id = md5('worker')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select is(public.booking_payout_status(md5('manual-release-booking')::uuid), null, 'an inactive worker cannot see their payout');
 reset role;
 

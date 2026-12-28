@@ -60,7 +60,7 @@ select throws_ok(
              md5('worker')::uuid, 10000, 1500, 'ZAR', now()) $$,
   '42501', null, 'app system context cannot insert a booking'
 );
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok(
   $$ update bookings set status = 'funded' where id = md5('open-job-booking')::uuid $$,
   '42501', null, 'a booking party cannot fund the booking'

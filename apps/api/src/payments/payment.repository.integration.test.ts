@@ -20,8 +20,8 @@ const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 describe.skipIf(!url || !appUrl || !systemUrl)('payments and receipts (jeeker_app, row-level security on)', () => {
   const owner = new Client({ connectionString: url });
-  const db = createDb(appUrl!);
   const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(appUrl!, systemDb);
   const clientId = randomUUID();
   const otherClientId = randomUUID();
   const workerId = randomUUID();

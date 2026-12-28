@@ -5,7 +5,7 @@ select plan(29);
 update users set email = 'owner@example.net', email_verified_at = null where id = md5('client')::uuid;
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select results_eq($$ select * from public.current_user_email() $$,
   $$ values ('owner@example.net'::text, false) $$, 'owner reads the saved address and verification state');
 select is(public.confirm_own_email('owner@example.net'), 'verified', 'owner can confirm the current address');
@@ -21,13 +21,13 @@ select lives_ok($$ update users set email = 'changed@example.net' where id = md5
   'owner can change the address');
 select is(public.confirm_own_email('owner@example.net'), 'stale', 'stale confirmation makes no change');
 select ok(not (select email_verified from public.current_user_email()), 'changing the address clears verification');
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select lives_ok($$ update users set email = 'changed@example.net' where id = md5('stranger')::uuid $$,
   'two accounts can save the same unverified address');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is(public.confirm_own_email('changed@example.net'), 'verified', 'the first account to confirm wins');
 
-select set_config('app.user_id', md5('stranger')::uuid::text, true);
+select pg_temp.act_as(md5('stranger')::uuid::text);
 select throws_ok($$ select email from users where id = md5('client')::uuid $$,
   '42501', null, 'another active account cannot read the column');
 select throws_ok($$ select email_verified_at from users where id = md5('client')::uuid $$,
@@ -42,16 +42,16 @@ select throws_ok($$ update users set email_verified_at = now()
 update users set email = 'applicant@example.net' where id = md5('worker')::uuid;
 update users set email_verified_at = now() where id = md5('worker')::uuid;
 set local role jeeker_app;
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select ok(public.user_email_verified(md5('worker')::uuid), 'client sees verification for a worker who applied');
 reset role;
 update public.users set is_worker = false where id = md5('worker')::uuid;
 set local role jeeker_app;
 select ok(public.user_email_verified(md5('worker')::uuid), 'client sees verification for an applicant after a role switch');
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select ok(not public.user_email_verified(md5('worker')::uuid), 'an unrelated user cannot see a role-switched applicant verification');
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok($$ update users set email = 'changed-by-staff@example.net' where id = md5('client')::uuid $$,
   '42501', null, 'moderator cannot change another account address');
 
@@ -59,7 +59,7 @@ set local app.user_id = '';
 select is_empty($$ select * from public.current_user_email() $$, 'a connection without an actor reads nothing');
 select ok(not public.user_email_verified(md5('client')::uuid), 'a connection without an actor sees no verification');
 
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select ok(not public.user_email_verified(md5('client')::uuid), 'a suspended actor sees no verification');
 set local app.user_id = '';
 set local app.system = 'on';

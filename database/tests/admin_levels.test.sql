@@ -26,7 +26,7 @@ select throws_ok(
 
 set local role jeeker_app;
 
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select lives_ok(
   $$ insert into audit_log (actor_id, action, target_type, target_id)
      values (md5('moderator')::uuid, 'job.release', 'job', md5('client')::uuid) $$,
@@ -43,20 +43,20 @@ select throws_ok(
      values (md5('moderator')::uuid, 'some_thing.done_now', 'any_thing', md5('client')::uuid) $$,
   '42501', null, 'a moderator cannot insert an unknown well-formed action');
 
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok($$ select public.set_admin_level(md5('new-staff')::uuid, 'support') $$,
   '42501', null, 'finance cannot change a level');
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok($$ select public.set_admin_level(md5('new-staff')::uuid, 'support') $$,
   '42501', null, 'support cannot change a level');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok($$ select public.set_admin_level(md5('new-staff')::uuid, 'support') $$,
   '42501', null, 'a client cannot change a level');
-select set_config('app.user_id', md5('inactive-super')::uuid::text, true);
+select pg_temp.act_as(md5('inactive-super')::uuid::text);
 select throws_ok($$ select public.set_admin_level(md5('new-staff')::uuid, 'support') $$,
   '42501', null, 'a suspended super admin cannot change a level');
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select lives_ok($$ select public.set_admin_level(md5('new-staff')::uuid, 'support') $$, 'a super admin can grant a level');
 select is((select admin_level::text from users where id = md5('new-staff')::uuid), 'support', 'the level is set');
 select is(

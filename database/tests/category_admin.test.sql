@@ -22,28 +22,28 @@ grant select on before_rows to jeeker_app;
 set local role jeeker_app;
 
 -- Only an active super admin may call either function.
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok($$ select public.save_category(null, 'Painting', false, true) $$, '42501', null, 'a moderator cannot create a category');
 select throws_ok($$ select public.save_category_requirement(null, md5('gardening')::uuid, 'Ladder training', true) $$,
   '42501', null, 'a moderator cannot create a requirement');
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok($$ select public.save_category(md5('gardening')::uuid, 'Gardening', false, false) $$, '42501', null, 'finance cannot edit a category');
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok($$ select public.save_category(null, 'Painting', false, true) $$, '42501', null, 'support cannot create a category');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok($$ select public.save_category(null, 'Painting', false, true) $$, '42501', null, 'a client cannot create a category');
-select set_config('app.user_id', md5('worker')::uuid::text, true);
+select pg_temp.act_as(md5('worker')::uuid::text);
 select throws_ok($$ select public.save_category_requirement(md5('safety')::uuid, md5('gardening')::uuid, 'x y', false) $$,
   '42501', null, 'a worker cannot edit a requirement');
-select set_config('app.user_id', md5('no-level')::uuid::text, true);
+select pg_temp.act_as(md5('no-level')::uuid::text);
 select throws_ok($$ select public.save_category(null, 'Painting', false, true) $$, '42501', null, 'an account with no admin level cannot create a category');
 select throws_ok($$ select public.save_category_requirement(null, md5('gardening')::uuid, 'Ladder training', true) $$,
   '42501', null, 'an account with no admin level cannot create a requirement');
 select throws_ok($$ select public.save_category(md5('gardening')::uuid, 'Gardening', false, true) $$, '42501', null, 'an account with no admin level cannot edit a category');
-select set_config('app.user_id', md5('inactive-super')::uuid::text, true);
+select pg_temp.act_as(md5('inactive-super')::uuid::text);
 select throws_ok($$ select public.save_category(null, 'Painting', false, true) $$, '42501', null, 'a suspended super admin cannot create a category');
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select count(*) from public.categories where name = 'Painting'), 0::bigint, 'refusals changed nothing');
 select is((select count(*) from audit_log where action like 'category%'), 0::bigint, 'refusals left no entry');
 

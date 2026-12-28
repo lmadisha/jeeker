@@ -328,7 +328,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 ## API and database
 
 - The API uses PostgreSQL through the `pg` driver with plain SQL, without an ORM or a query builder. (#192)
-- What a person asks for runs in a transaction that names them. Row-level security limits the rows, and the API decides which fields leave it. Sign-in, sessions, account deletion and sending to devices run as `jeeker_system`. No setting gives a request the rights of the system. (#49, #192, #206)
+- What a person asks for runs in a transaction that names them. Row-level security limits the rows, and the API decides which fields leave it. Sign-in, sessions, account deletion and sending to devices run as `jeeker_system`. No setting gives a request the rights of the system. The name counts only with a proof that the API makes for that one transaction, because any SQL in a request can change a setting. A session token in the setting was refused: it stays valid after the request. (#49, #192, #206, #403)
 - The database is plain PostgreSQL with PostGIS and can move to another host. Supabase is only the host. (Owner, #46)
 - `jeeker_app` serves people's requests, `jeeker_system` handles money, sign-in and account deletion, and `jeeker_readonly` reads only catalogue data until a reporting view is agreed. (#49, #181, #206)
 - `jeeker_system` cannot change price, fee, currency, the two people or the time when a job was marked done. (#181)

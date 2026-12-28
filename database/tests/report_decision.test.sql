@@ -27,7 +27,7 @@ update reports set status = 'closed' where id = md5('r-legacy')::uuid;
 set local role jeeker_app;
 
 -- The queue.
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select is((select array_agg(id order by created_at) from admin_open_reports()),
   array[md5('r-worker')::uuid, md5('r-job')::uuid, md5('r-stranger-a')::uuid, md5('r-stranger-b')::uuid, md5('r-old')::uuid],
   'a moderator sees open reports oldest first, without those they filed or that involve them');
@@ -36,39 +36,39 @@ select is((select open_for_target from admin_open_reports() where id = md5('r-st
 select is((select reporter_first_name || '/' || target_user_first_name from admin_open_reports() where id = md5('r-worker')::uuid),
   'client/worker', 'the queue names the reporter and the target by first name');
 select is((select target_job_title from admin_open_reports() where id = md5('r-job')::uuid), 'other-job', 'a job report names the job');
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select count(*) from admin_open_reports()), 8::bigint, 'a super admin sees every open report, none involving them');
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select is((select count(*) from admin_open_reports()), 0::bigint, 'support gets an empty queue');
-select set_config('app.user_id', md5('ex-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('ex-moderator')::uuid::text);
 select is((select count(*) from admin_open_reports()), 0::bigint, 'a suspended moderator gets an empty queue');
-select set_config('app.user_id', md5('no-level')::uuid::text, true);
+select pg_temp.act_as(md5('no-level')::uuid::text);
 select is((select count(*) from admin_open_reports()), 0::bigint, 'an actor with no level gets an empty queue');
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'action', null) $$, '42501', null, 'an actor with no level cannot decide');
-select set_config('app.user_id', md5('ex-moderator')::uuid::text, true);
+select pg_temp.act_as(md5('ex-moderator')::uuid::text);
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'action', null) $$, '42501', null, 'a suspended moderator cannot decide');
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select is((select count(*) from admin_open_reports()), 0::bigint, 'finance gets an empty queue');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select is((select count(*) from admin_open_reports()), 0::bigint, 'a client gets an empty queue');
 select set_config('app.user_id', '', true);
 select is((select count(*) from admin_open_reports()), 0::bigint, 'no actor gets an empty queue');
 
 -- Who may decide.
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'action', null) $$, '42501', null, 'no actor cannot decide');
-select set_config('app.user_id', md5('support')::uuid::text, true);
+select pg_temp.act_as(md5('support')::uuid::text);
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'action', null) $$, '42501', null, 'support cannot decide');
-select set_config('app.user_id', md5('finance')::uuid::text, true);
+select pg_temp.act_as(md5('finance')::uuid::text);
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'action', null) $$, '42501', null, 'finance cannot decide');
-select set_config('app.user_id', md5('client')::uuid::text, true);
+select pg_temp.act_as(md5('client')::uuid::text);
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'action', null) $$, '42501', null, 'a client cannot decide');
-select set_config('app.user_id', md5('suspended')::uuid::text, true);
+select pg_temp.act_as(md5('suspended')::uuid::text);
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'action', null) $$, '42501', null, 'a suspended user cannot decide');
 select throws_ok($$ update reports set status = 'dismissed' $$, '42501', null, 'the app cannot update reports directly');
 select is(has_function_privilege('jeeker_app', 'public.decide_report(uuid, text, text)', 'execute'), true, 'the app role can run it');
 
 -- Own records.
-select set_config('app.user_id', md5('moderator')::uuid::text, true);
+select pg_temp.act_as(md5('moderator')::uuid::text);
 select throws_ok($$ select public.decide_report(md5('r-filed-by-mod')::uuid, 'dismiss', null) $$, 'JK001', null, 'not a report you filed');
 select throws_ok($$ select public.decide_report(md5('r-about-mod')::uuid, 'dismiss', null) $$, 'JK001', null, 'not a report about you');
 select throws_ok($$ select public.decide_report(md5('r-about-mod-job')::uuid, 'dismiss', null) $$, 'JK001', null, 'not a report about your job');
@@ -88,7 +88,7 @@ select is(public.decide_report(md5('r-worker')::uuid, 'action', null), 'actioned
 select throws_ok($$ select public.decide_report(md5('r-worker')::uuid, 'dismiss', null) $$, 'JK003', null, 'a different outcome is refused');
 select is((select count(*) from admin_open_reports() where id = md5('r-worker')::uuid), 0::bigint, 'a decided report leaves the queue');
 
-select set_config('app.user_id', md5('super_admin')::uuid::text, true);
+select pg_temp.act_as(md5('super_admin')::uuid::text);
 select is((select details from audit_log where action = 'report.action' and target_id = md5('r-worker')::uuid),
   '{"reason": "Warned the worker"}'::jsonb, 'the decision is audited with the note');
 select is((select actor_id from audit_log where action = 'report.action' and target_id = md5('r-worker')::uuid), md5('moderator')::uuid,

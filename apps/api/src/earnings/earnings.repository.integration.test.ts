@@ -14,8 +14,8 @@ const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
 describe.skipIf(!url || !appUrl || !systemUrl)('PostgresEarningsRepository (jeeker_app, RLS on)', () => {
   const owner = new Client({ connectionString: url });
-  const db = createDb(appUrl!);
   const system = createSystemDb(systemUrl!);
+  const db = createDb(appUrl!, system);
   const ledger = new PostgresLedgerRepository(system);
   const repo = new PostgresEarningsRepository(db);
   const [clientId, workerId, otherWorkerId, categoryId, offeringId, otherOfferingId] = Array.from(
