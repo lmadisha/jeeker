@@ -1,4 +1,4 @@
-select plan(41);
+select plan(40);
 select ok(has_column_privilege('jeeker_app', 'public.users', 'pending_email', 'UPDATE'),
   'app can update pending email');
 select ok(not has_column_privilege('jeeker_app', 'public.users', 'pending_email', 'SELECT'),
@@ -49,9 +49,9 @@ select is_empty(
 select is_empty(
   $$ select relation from unnest(array['users', 'offerings', 'jobs', 'applications', 'bookings', 'ledger_entries']) relation
      where not has_any_column_privilege('jeeker_app', relation, 'SELECT')
-        or has_any_column_privilege('jeeker_app', relation, 'INSERT') <> (relation <> 'ledger_entries')
+        or has_any_column_privilege('jeeker_app', relation, 'INSERT') <> (relation not in ('users', 'ledger_entries'))
         or has_table_privilege('jeeker_app', relation, 'UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER') $$,
-  'app has sensitive-table reads, inserts outside the ledger, and no table-wide update or removal grants'
+  'app has sensitive-table reads, inserts outside users and the ledger, and no table-wide update or removal grants'
 );
 select ok(not has_table_privilege('jeeker_app', 'users', 'SELECT')
       and has_column_privilege('jeeker_app', 'users', 'id', 'SELECT')
@@ -72,10 +72,13 @@ select is_empty(
        ('users', 'id'), ('offerings', 'worker_id'), ('jobs', 'client_id'),
        ('applications', 'job_id'), ('applications', 'worker_id'), ('applications', 'offering_id'),
        ('bookings', 'job_id'), ('bookings', 'application_id'), ('bookings', 'worker_id'), ('bookings', 'client_id'),
-       ('ledger_entries', 'amount_cents')
+       ('ledger_entries', 'amount_cents'),
+       ('users', 'phone'), ('users', 'country'), ('users', 'payout_recipient'), ('users', 'admin_level'),
+       ('users', 'suspended_at'), ('offerings', 'jobs_completed'), ('offerings', 'rating_avg'),
+       ('offerings', 'cancellations'), ('jobs', 'category_id')
      ) as columns(relation, column_name)
      where has_column_privilege('jeeker_app', relation, column_name, 'UPDATE') $$,
-  'app cannot update identity links or ledger columns'
+  'app cannot update identity links, protected columns or ledger columns'
 );
 select ok(has_function_privilege('jeeker_app', 'public.current_api_actor()', 'EXECUTE')
       and not has_function_privilege('jeeker_readonly', 'public.current_api_actor()', 'EXECUTE'),
@@ -124,12 +127,11 @@ set local role jeeker_app;
 select is_empty($$ select id from users $$, 'a fresh connection without context sees no users');
 set local app.user_id = '';
 set local app.system = 'on';
-select is((select count(*) from public.current_api_actor()), 1::bigint, 'system context is established for the transaction');
+select is((select count(*) from public.current_api_actor()), 0::bigint, 'the old system flag names no actor');
 commit;
 
 begin;
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 commit;
 
@@ -142,15 +144,14 @@ select throws_ok($$ select * from public.current_user_private_fields() $$,
                  '42501', null, 'readonly cannot call the private fields function');
 
 set local role jeeker_app;
-select is_empty($$ select id from users $$, 'a reused connection does not inherit system context');
+select is_empty($$ select id from users $$, 'a reused connection starts without an actor');
 select is(nullif(current_setting('app.user_id', true), ''), null::text,
           'a reused connection does not inherit the previous actor ID');
 select set_config('app.user_id', md5('worker')::uuid::text, true);
-select is_empty($$ select id from users $$, 'a user ID alone does not initialize the request context');
+select isnt_empty($$ select id from users $$, 'a user ID names the actor');
 set local app.system = 'on';
-select is_empty($$ select id from users $$, 'mixed contexts see no users');
-set local app.system = 'off';
-select isnt_empty($$ select id from users $$, 'a valid user context can read profiles');
+select results_eq($$ select actor_id, is_system from public.current_api_actor() $$,
+  $$ values (md5('worker')::uuid, false) $$, 'the old system flag changes nothing');
 select set_config('app.user_id', md5('unknown')::uuid::text, true);
 select is_empty($$ select id from users $$, 'an unknown actor sees no users');
 set local app.user_id = 'invalid';

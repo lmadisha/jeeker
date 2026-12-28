@@ -183,7 +183,7 @@ admins (#121). The daily reconciliation task uses the scheduler's
 `jeeker_system` database role. The scheduler writes reconciliation results,
 and the webhook writes funding and ledger entries. The webhook may
 set the job status to `filled` and the selected application status to `hired`.
-The system role has a column-level update grant on `jobs.status`, and its policy allows only `open` to `filled`. The API
+The system role has a column-level update grant on `jobs.status`, and a trigger allows only `open` to `filled`, and `filled` back to `open` or to `cancelled` after a cancellation. The API
 checks eligibility and applies private response field rules.
 [Database access rules](database.md#access-rules)
 
@@ -216,4 +216,4 @@ Level 2 is required for everything the matrix marks no at level 1 and yes or own
 
 Four questions about access are still [open](decisions.md#open): when ID verification is required, public pages on the web, the four admin levels, and whether support may read chats.
 
-Suspension and restoring go only through `public.set_user_suspended()`, which checks the actor, refuses their own row and writes the audit entry. `guard_user_update` refuses a direct update of `users.suspended_at` by any API role outside system mode (#118).
+Suspension and restoring go only through `public.set_user_suspended()`, which checks the actor, refuses their own row and writes the audit entry. No API role can update `users.suspended_at` directly (#118, #206).

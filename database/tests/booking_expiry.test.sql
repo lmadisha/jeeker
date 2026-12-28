@@ -25,7 +25,6 @@ select is((select expires_at from bookings where id = md5('cancelled-expiry-book
   now() - interval '30 minutes', 'the migration backfills old unpaid bookings from their creation time');
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 insert into bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, original_starts_at)
 values (md5('open-job-booking')::uuid, md5('open-job')::uuid, md5('open-job-application')::uuid,

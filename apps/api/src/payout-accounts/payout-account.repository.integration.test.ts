@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { FakePaymentProvider } from '@jeeker/payments/testing';
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
-import type { Db } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresPayoutAccountRepository } from './payout-account.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const fixtureUrl = process.env.TEST_DATABASE_URL;
 // A test value for this file only: nothing stored may contain it.
 const NUMBER = '62012345678';
 const details = {
@@ -18,10 +15,10 @@ const details = {
   accountType: 'savings' as const,
 };
 
-test.skipIf(!appUrl || !fixtureUrl)(
+test.skipIf(!hasTestDatabase)(
   'saving a payout account stores a token and no bank details',
   async () => {
-    const conn = new Client({ connectionString: fixtureUrl });
+    const { client: conn, db } = testDatabase();
     await conn.connect();
     try {
       await conn.query('begin');
@@ -32,19 +29,6 @@ test.skipIf(!appUrl || !fixtureUrl)(
       values ($1, 'test:' || $1::uuid, false, true, true), ($2, 'test:' || $2::uuid, true, false, true)`,
         [worker, client],
       );
-      await conn.query('set local role jeeker_app');
-      const db: Db = {
-        asSystem: async () => {
-          throw new Error('Payout accounts must use the request actor');
-        },
-        asUser: async (id, work) => {
-          await conn.query(
-            "select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)",
-            [id],
-          );
-          return work(conn);
-        },
-      };
       const accounts = new PostgresPayoutAccountRepository(db);
       expect(await accounts.find(worker)).toBeNull();
 
@@ -58,7 +42,6 @@ test.skipIf(!appUrl || !fixtureUrl)(
       const replaced = await accounts.save(worker, `${token}-2`);
       expect(await accounts.find(worker)).toEqual({ updatedAt: replaced.updatedAt });
 
-      await conn.query('reset role');
       const rows = await conn.query<{ row: string }>(
         'select p::text as row from public.payout_accounts p where user_id = $1',
         [worker],

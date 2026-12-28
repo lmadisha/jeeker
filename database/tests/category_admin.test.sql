@@ -20,7 +20,6 @@ create temp table before_rows as
 grant select on before_rows to jeeker_app;
 
 set local role jeeker_app;
-set local app.system = 'off';
 
 -- Only an active super admin may call either function.
 select set_config('app.user_id', md5('moderator')::uuid::text, true);

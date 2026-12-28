@@ -87,9 +87,9 @@ describe.skipIf(!url || !systemUrl)('PostgresLedgerRepository (jeeker_system)', 
     expect(result.rows).toEqual([{ fee_rate_bps: FEE_RATE_BPS, auto_release_hours: AUTO_RELEASE_HOURS }]);
   });
 
-  test.skipIf(!appUrl)('the app role cannot append even with its system flag on', async () => {
+  test.skipIf(!appUrl)('the app role cannot append', async () => {
     await expect(
-      app!.asSystem((tx) =>
+      app!.asUser(clientId, (tx) =>
         tx.query(
           `insert into ledger_entries (booking_id, type, amount_cents, currency, provider_event_id)
        values ($1, 'hold', $2, $3, $4)`,

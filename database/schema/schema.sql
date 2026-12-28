@@ -242,13 +242,27 @@ CREATE FUNCTION public.account_data_open(p_id uuid) RETURNS boolean
     SET search_path TO 'pg_catalog'
     AS $$
 begin
-  if (select is_system from public.current_api_actor()) is not true
-    and p_id::text is distinct from current_setting('app.user_id', true) then
+  if p_id::text is distinct from current_setting('app.user_id', true) then
     return false;
   end if;
   perform pg_advisory_xact_lock_shared(hashtextextended(p_id::text, 160));
   return not exists (select 1 from public.users where id = p_id and erased_at is not null);
 end
+$$;
+
+
+--
+-- Name: account_for_session(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.account_for_session(p_digest text) RETURNS TABLE(id uuid, phone text, first_name text, surname text, photo_path text, is_client boolean, is_worker boolean, id_verified boolean, admin_level public.admin_level, suspended boolean, has_payout boolean, details_complete boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select u.id, u.phone, u.first_name, u.surname, u.photo_path, u.is_client, u.is_worker, u.id_verified, u.admin_level,
+    u.suspended_at is not null, u.payout_recipient is not null,
+    u.first_name is not null and u.surname is not null and u.date_of_birth is not null
+  from public.users u where u.id = public.account_session_user(p_digest)
 $$;
 
 
@@ -261,8 +275,7 @@ CREATE FUNCTION public.account_session_user(p_digest text) RETURNS uuid
     SET search_path TO 'pg_catalog'
     AS $$
   select s.user_id from public.account_sessions s join public.users u on u.id = s.user_id
-  where (select is_system from public.current_api_actor())
-    and s.digest = p_digest and s.expires_at > now() and u.erased_at is null
+  where s.digest = p_digest and s.expires_at > now() and u.erased_at is null
 $$;
 
 
@@ -358,11 +371,6 @@ declare
   scoped_bookings jsonb;
   rated_offerings uuid[];
 begin
-  if (select is_system from public.current_api_actor()) is not true then
-    return query select 'signed_out'::text, null::uuid, null::text[], null::jsonb;
-    return;
-  end if;
-
   select * into receipt from public.account_erasures
     where session_digest = p_session and request_digest = p_request;
   if found then
@@ -945,8 +953,9 @@ CREATE FUNCTION public.create_account_session(p_id uuid, p_digest text) RETURNS 
     SET search_path TO 'pg_catalog'
     AS $$
 begin
-  if (select is_system from public.current_api_actor()) is not true
-    or not public.account_data_open(p_id) then return false; end if;
+  -- The lock of account_data_open(): no session appears while the account is being erased.
+  perform pg_advisory_xact_lock_shared(hashtextextended(p_id::text, 160));
+  if not exists (select 1 from public.users where id = p_id and erased_at is null) then return false; end if;
   delete from public.account_sessions where user_id = p_id and expires_at <= now();
   insert into public.account_sessions (digest, user_id, expires_at)
   values (p_digest, p_id, statement_timestamp() + interval '30 days');
@@ -963,19 +972,12 @@ CREATE FUNCTION public.current_api_actor() RETURNS TABLE(actor_id uuid, is_clien
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $_$
-  with context as (
-    select nullif(current_setting('app.user_id', true), '') as user_id,
-           current_setting('app.system', true) as system_mode
-  )
+  with context as (select nullif(current_setting('app.user_id', true), '') as user_id)
   select u.id, u.is_client, u.is_worker, u.admin_level, u.suspended_at is null, false
   from context c
   join public.users u on u.id = case
-    when c.system_mode = 'off' and c.user_id ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-    then c.user_id::uuid
+    when c.user_id ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then c.user_id::uuid
   end
-  union all
-  select null, false, false, null, false, true
-  from context where system_mode = 'on' and user_id is null
 $_$;
 
 
@@ -1298,7 +1300,7 @@ CREATE FUNCTION public.finish_account_erasure(p_id uuid) RETURNS void
     SET search_path TO 'pg_catalog'
     AS $$
   update public.account_erasures set paths = '{}', bookings = '[]', finished_at = statement_timestamp()
-  where user_id = p_id and finished_at is null and (select is_system from public.current_api_actor())
+  where user_id = p_id and finished_at is null
 $$;
 
 
@@ -1616,9 +1618,6 @@ begin
   end if;
 
   select * into actor from public.current_api_actor();
-  if actor.is_system then
-    return new;
-  end if;
 
   -- Staff change the status and nothing else: release or remove a held job, or remove an open job
   -- without a live booking.
@@ -1635,10 +1634,6 @@ begin
 
   if actor.actor_id = old.client_id and (
     new.status = old.status or (old.status = 'open' and new.status = 'cancelled')
-  ) and not (
-    new.status = 'open' and new.category_id <> old.category_id and exists (
-      select 1 from public.categories c where c.id = new.category_id and c.needs_review
-    )
   ) then
     return new;
   end if;
@@ -1714,9 +1709,8 @@ begin
     return new;
   end if;
   if (new.jobs_completed, new.rating_avg, new.cancellations)
-      is distinct from (old.jobs_completed, old.rating_avg, old.cancellations)
-    and (select is_system from public.current_api_actor()) is not true then
-    raise exception 'offering statistics require system context' using errcode = '42501';
+      is distinct from (old.jobs_completed, old.rating_avg, old.cancellations) then
+    raise exception 'offering statistics are not set by requests' using errcode = '42501';
   end if;
   return new;
 end
@@ -1760,26 +1754,20 @@ begin
   end if;
 
   select * into actor from public.current_api_actor();
-  if actor.is_system then
-    return new;
-  end if;
 
   if actor.actor_id = old.id then
+    -- The owner sets the date of birth once, with the first details.
     if new.id_verified is distinct from old.id_verified
       or new.suspended_at is distinct from old.suspended_at
       or new.admin_level is distinct from old.admin_level
       or new.payout_recipient is distinct from old.payout_recipient
-      or new.date_of_birth is distinct from old.date_of_birth
+      or (old.date_of_birth is not null and new.date_of_birth is distinct from old.date_of_birth)
       or new.country is distinct from old.country then
       raise exception 'account edits cannot change protected fields' using errcode = '42501';
     end if;
-  else
-    -- Moderators can verify. Suspension only goes through public.set_user_suspended(). Super admins can also assign admin levels.
-    if (to_jsonb(new) - array['id_verified', 'admin_level'])
-         is distinct from (to_jsonb(old) - array['id_verified', 'admin_level'])
-      or (actor.admin_level <> 'super_admin' and new.admin_level is distinct from old.admin_level) then
-      raise exception 'admin account updates are limited to assigned actions' using errcode = '42501';
-    end if;
+  elsif (to_jsonb(new) - 'id_verified') is distinct from (to_jsonb(old) - 'id_verified') then
+    -- Moderators can verify. Suspension and admin levels only go through set_user_suspended() and set_admin_level().
+    raise exception 'admin account updates are limited to assigned actions' using errcode = '42501';
   end if;
 
   return new;
@@ -1831,6 +1819,22 @@ $$;
 
 
 --
+-- Name: my_application_jobs(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.my_application_jobs() RETURNS TABLE(id uuid, title text, starts_at timestamp with time zone, area text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select j.id, j.title, j.starts_at, j.area
+  from public.current_api_actor() actor
+  join public.applications a on a.worker_id = actor.actor_id
+  join public.jobs j on j.id = a.job_id
+  where actor.is_active
+$$;
+
+
+--
 -- Name: notice_enabled(uuid, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1859,11 +1863,9 @@ CREATE FUNCTION public.pending_account_erasures() RETURNS TABLE(account_id uuid,
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-  delete from public.account_erasures where finished_at < now() - interval '1 day'
-    and (select is_system from public.current_api_actor());
+  delete from public.account_erasures where finished_at < now() - interval '1 day';
   with batch as (
     select user_id from public.account_erasures where finished_at is null
-      and (select is_system from public.current_api_actor())
     order by attempted_at nulls first, started_at, user_id limit 25 for update skip locked
   )
   update public.account_erasures e set attempted_at = statement_timestamp()
@@ -2019,6 +2021,23 @@ begin
   return 'released';
 end
 $_$;
+
+
+--
+-- Name: release_device_token(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.release_device_token(p_token text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  -- Serialize claims for this token even while there is no row to lock.
+  perform pg_advisory_xact_lock(hashtextextended(p_token, 0));
+  delete from public.device_tokens d using public.current_api_actor() a
+  where a.is_active and d.token = p_token and d.user_id <> a.actor_id;
+end
+$$;
 
 
 --
@@ -2552,18 +2571,25 @@ $$;
 --
 
 CREATE FUNCTION public.sign_in_by_email(p_email text) RETURNS uuid
-    LANGUAGE plpgsql SECURITY DEFINER
+    LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
-declare
-  account_id uuid;
-begin
-  if (select is_system from public.current_api_actor()) is not true then return null; end if;
   insert into public.users (email, email_verified_at) values (p_email, now())
     on conflict (email) where email_verified_at is not null
-    do update set email = excluded.email returning id into account_id;
-  return account_id;
-end
+    do update set email = excluded.email returning id
+$$;
+
+
+--
+-- Name: sign_in_by_phone(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.sign_in_by_phone(p_phone text) RETURNS uuid
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  insert into public.users (phone) values (p_phone)
+    on conflict (phone) do update set phone = excluded.phone returning id
 $$;
 
 
@@ -2651,14 +2677,14 @@ CREATE FUNCTION public.user_email_verified(p_user_id uuid) RETURNS boolean
     from public.current_api_actor() a
     join public.users u on u.id = p_user_id
     where u.erased_at is null and u.email_verified_at is not null
-      and (a.is_system or (a.is_active and exists (
+      and a.is_active and exists (
         select 1 from public.users actor where actor.id = a.actor_id and actor.erased_at is null
       ) and (u.id = a.actor_id or (exists (
         select 1
         from public.applications application
         join public.jobs job on job.id = application.job_id
         where application.worker_id = u.id and job.client_id = a.actor_id
-      )))))
+      )))
   )
 $$;
 
@@ -2676,30 +2702,15 @@ CREATE FUNCTION public.user_has_phone(p_user_id uuid) RETURNS boolean
     from public.current_api_actor() a
     join public.users u on u.id = p_user_id
     where u.erased_at is null and u.phone is not null
-      and (a.is_system or (a.is_active and exists (
+      and a.is_active and exists (
         select 1 from public.users actor where actor.id = a.actor_id and actor.erased_at is null
       ) and (u.id = a.actor_id or exists (
         select 1
         from public.applications application
         join public.jobs job on job.id = application.job_id
         where application.worker_id = u.id and job.client_id = a.actor_id
-      ))))
+      ))
   )
-$$;
-
-
---
--- Name: user_private_fields(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.user_private_fields(p_user_id uuid) RETURNS TABLE(date_of_birth date, payout_recipient text)
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-  select u.date_of_birth, u.payout_recipient
-  from public.users u
-  where u.id = p_user_id
-    and exists (select 1 from public.current_api_actor() a where a.is_system)
 $$;
 
 
@@ -5026,7 +5037,7 @@ ALTER TABLE public.device_tokens ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY device_tokens_api_delete ON public.device_tokens FOR DELETE TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.actor_id = device_tokens.user_id)))));
+  WHERE (a.actor_id = device_tokens.user_id))));
 
 
 --
@@ -5044,7 +5055,7 @@ CREATE POLICY device_tokens_api_insert ON public.device_tokens FOR INSERT TO jee
 
 CREATE POLICY device_tokens_api_select ON public.device_tokens FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.actor_id = device_tokens.user_id)))));
+  WHERE (a.actor_id = device_tokens.user_id))));
 
 
 --
@@ -5056,6 +5067,20 @@ CREATE POLICY device_tokens_api_update ON public.device_tokens FOR UPDATE TO jee
   WHERE (a.is_active AND (a.actor_id = device_tokens.user_id))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
   WHERE (a.is_active AND (a.actor_id = device_tokens.user_id)))));
+
+
+--
+-- Name: device_tokens device_tokens_system_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY device_tokens_system_delete ON public.device_tokens FOR DELETE TO jeeker_system USING (true);
+
+
+--
+-- Name: device_tokens device_tokens_system_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY device_tokens_system_select ON public.device_tokens FOR SELECT TO jeeker_system USING (true);
 
 
 --
@@ -5174,7 +5199,7 @@ CREATE POLICY jobs_api_insert ON public.jobs FOR INSERT TO jeeker_app WITH CHECK
 
 CREATE POLICY jobs_api_select ON public.jobs FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.actor_id = jobs.client_id) OR (a.is_active AND (((jobs.status = 'open'::public.job_status) AND ((EXISTS ( SELECT 1
+  WHERE ((a.actor_id = jobs.client_id) OR (a.is_active AND (((jobs.status = 'open'::public.job_status) AND ((EXISTS ( SELECT 1
            FROM public.users c
           WHERE ((c.id = jobs.client_id) AND (c.suspended_at IS NULL)))) OR (EXISTS ( SELECT 1
            FROM public.bookings b
@@ -5189,9 +5214,9 @@ CREATE POLICY jobs_api_select ON public.jobs FOR SELECT TO jeeker_app USING ((EX
 
 CREATE POLICY jobs_api_update ON public.jobs FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))))))) WITH CHECK ((EXISTS ( SELECT 1
+  WHERE (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level]))))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level]))))))));
+  WHERE (a.is_active AND ((a.actor_id = jobs.client_id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))))));
 
 
 --
@@ -5268,9 +5293,8 @@ CREATE POLICY messages_api_insert ON public.messages FOR INSERT TO jeeker_app WI
 -- Name: messages messages_api_select; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY messages_api_select ON public.messages FOR SELECT TO jeeker_app USING ((( SELECT current_api_actor.is_system
-   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)) OR (EXISTS ( SELECT 1
-   FROM public.chat_thread(messages.application_id) chat_thread(application_id, applied_at, job_id, title, other_id, is_client, writable)))));
+CREATE POLICY messages_api_select ON public.messages FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
+   FROM public.chat_thread(messages.application_id) chat_thread(application_id, applied_at, job_id, title, other_id, is_client, writable))));
 
 
 --
@@ -5344,9 +5368,9 @@ ALTER TABLE public.offering_media ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY offering_media_api_delete ON public.offering_media FOR DELETE TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (EXISTS ( SELECT 1
+  WHERE (a.is_active AND a.is_worker AND (EXISTS ( SELECT 1
            FROM public.offerings o
-          WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id)))))))));
+          WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id))))))));
 
 
 --
@@ -5355,9 +5379,9 @@ CREATE POLICY offering_media_api_delete ON public.offering_media FOR DELETE TO j
 
 CREATE POLICY offering_media_api_insert ON public.offering_media FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (EXISTS ( SELECT 1
+  WHERE (a.is_active AND a.is_worker AND (EXISTS ( SELECT 1
            FROM public.offerings o
-          WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id)))))))));
+          WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id))))))));
 
 
 --
@@ -5366,7 +5390,7 @@ CREATE POLICY offering_media_api_insert ON public.offering_media FOR INSERT TO j
 
 CREATE POLICY offering_media_api_select ON public.offering_media FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR a.is_active OR (EXISTS ( SELECT 1
+  WHERE (a.is_active OR (EXISTS ( SELECT 1
            FROM public.offerings o
           WHERE ((o.id = offering_media.offering_id) AND (o.worker_id = a.actor_id))))))));
 
@@ -5383,7 +5407,7 @@ ALTER TABLE public.offerings ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY offerings_api_insert ON public.offerings FOR INSERT TO jeeker_app WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id) AND (offerings.jobs_completed = 0) AND (offerings.rating_avg IS NULL) AND (offerings.cancellations = 0))))));
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id) AND (offerings.jobs_completed = 0) AND (offerings.rating_avg IS NULL) AND (offerings.cancellations = 0)))));
 
 
 --
@@ -5392,7 +5416,7 @@ CREATE POLICY offerings_api_insert ON public.offerings FOR INSERT TO jeeker_app 
 
 CREATE POLICY offerings_api_select ON public.offerings FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR a.is_active OR (a.actor_id = offerings.worker_id)))));
+  WHERE (a.is_active OR (a.actor_id = offerings.worker_id)))));
 
 
 --
@@ -5401,9 +5425,9 @@ CREATE POLICY offerings_api_select ON public.offerings FOR SELECT TO jeeker_app 
 
 CREATE POLICY offerings_api_update ON public.offerings FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id)))))) WITH CHECK ((EXISTS ( SELECT 1
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id))))));
+  WHERE (a.is_active AND a.is_worker AND (a.actor_id = offerings.worker_id)))));
 
 
 --
@@ -5650,20 +5674,12 @@ CREATE POLICY user_settings_owner_update ON public.user_settings FOR UPDATE TO j
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: users users_api_insert; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY users_api_insert ON public.users FOR INSERT TO jeeker_app WITH CHECK (( SELECT current_api_actor.is_system
-   FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
-
-
---
 -- Name: users users_api_select; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY users_api_select ON public.users FOR SELECT TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.actor_id = users.id) OR a.is_active))));
+  WHERE ((a.actor_id = users.id) OR a.is_active))));
 
 
 --
@@ -5672,9 +5688,9 @@ CREATE POLICY users_api_select ON public.users FOR SELECT TO jeeker_app USING ((
 
 CREATE POLICY users_api_update ON public.users FOR UPDATE TO jeeker_app USING ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = users.id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))))))) WITH CHECK ((EXISTS ( SELECT 1
+  WHERE (a.is_active AND ((a.actor_id = users.id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level]))))))) WITH CHECK ((EXISTS ( SELECT 1
    FROM public.current_api_actor() a(actor_id, is_client, is_worker, admin_level, is_active, is_system)
-  WHERE (a.is_system OR (a.is_active AND ((a.actor_id = users.id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level]))))))));
+  WHERE (a.is_active AND ((a.actor_id = users.id) OR (a.admin_level = ANY (ARRAY['moderator'::public.admin_level, 'super_admin'::public.admin_level])))))));
 
 
 --
@@ -5739,4 +5755,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261218114103'),
     ('20261219175032'),
     ('20261225120720'),
-    ('20261225143035');
+    ('20261225143035'),
+    ('20261228070500');

@@ -23,7 +23,6 @@ from settlement_jobs j join settlement_applications a on a.job_id = j.id;
 
 set local role jeeker_system;
 set local app.user_id = '';
-set local app.system = 'off';
 
 select throws_ok(
   format('update bookings set status = %L where id = md5(''no-ledger-booking'')::uuid', target),

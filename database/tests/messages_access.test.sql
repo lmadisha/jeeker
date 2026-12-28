@@ -19,7 +19,6 @@ insert into messages (application_id, sender_id, body) values
   (md5('other-job-application')::uuid, md5('stranger')::uuid, 'Other thread');
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select isnt_empty($$ select 1 from messages where body = 'Hello' $$, 'job client can read');
 select lives_ok($$ insert into messages (application_id, sender_id, body)
@@ -72,9 +71,9 @@ select is_empty($$ select 1 from messages $$, 'anonymous sees no messages');
 select throws_ok($$ insert into messages (application_id, sender_id, body)
   values (md5('open-job-application')::uuid, md5('worker')::uuid, 'Anonymous') $$, '42501', null, 'anonymous cannot send');
 set local app.system = 'on';
-select isnt_empty($$ select 1 from messages $$, 'system context can read');
+select is_empty($$ select 1 from messages $$, 'the old system flag opens nothing');
 select throws_ok($$ insert into messages (application_id, sender_id, body)
-  values (md5('open-job-application')::uuid, md5('worker')::uuid, 'System') $$, '42501', null, 'system context cannot send');
+  values (md5('open-job-application')::uuid, md5('worker')::uuid, 'System') $$, '42501', null, 'the old system flag cannot send');
 
 reset role;
 set local role jeeker_readonly;

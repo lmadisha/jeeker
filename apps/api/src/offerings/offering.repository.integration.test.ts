@@ -1,15 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import { Client } from 'pg';
 import { describe, expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
-import { sanitize, type Db } from '../db';
 import { PostgresJobRepository } from '../jobs/job.repository.postgres';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresOfferingRepository } from './offering.repository.postgres';
-
-// Needs a migrated and seeded database (reference categories) and the jeeker_app login. Skipped when the variable is not set.
-const url = process.env.TEST_APP_DATABASE_URL;
 
 const input = {
   rate_cents: 15000,
@@ -20,28 +16,9 @@ const input = {
 };
 
 function fixture() {
-  const client = new Client({ connectionString: url });
-  // One connection in an outer transaction, rolled back at the end. Savepoints mirror db.ts scopes.
-  const db: Db = {
-    asUser: (userId, fn) => scoped(userId, 'off', fn),
-    asSystem: (fn) => scoped('', 'on', fn),
-  };
-  async function scoped<T>(userId: string, system: 'on' | 'off', fn: (tx: Client) => Promise<T>) {
-    await client.query('savepoint t');
-    try {
-      await client.query(
-        "select set_config('app.user_id', $1, true), set_config('app.system', $2, true)",
-        [userId, system],
-      );
-      const result = await fn(client);
-      await client.query('release savepoint t');
-      return result;
-    } catch (error) {
-      await client.query('rollback to savepoint t');
-      throw sanitize(error);
-    }
-  }
-  const users = new PostgresUserRepository(db);
+  // One connection in an outer transaction, rolled back at the end.
+  const { client, db, systemDb } = testDatabase();
+  const users = new PostgresUserRepository(db, systemDb);
   const repo = new PostgresOfferingRepository(db);
   const worker = async (types: ('client' | 'worker')[] = ['worker']) => {
     const { id } = await users.findOrCreateByPhone(`test:${randomUUID()}`);
@@ -53,7 +30,7 @@ function fixture() {
   return { client, repo, worker, categories, db };
 }
 
-describe.skipIf(!url)('PostgresOfferingRepository', () => {
+describe.skipIf(!hasTestDatabase)('PostgresOfferingRepository', () => {
   async function run(test: (f: ReturnType<typeof fixture>) => Promise<void>) {
     const f = fixture();
     await f.client.connect();

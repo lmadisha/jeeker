@@ -16,7 +16,6 @@ select is((select review_window_ends_at from bookings where id = md5('funded-job
 update bookings set review_window_ends_at = now() where id = md5('suspended-booking')::uuid;
 
 set local role jeeker_app;
-select set_config('app.system', 'off', true);
 select is((select count(*) from reviews), 0::bigint, 'no actor sees no reviews');
 select set_config('app.user_id', md5('client')::uuid::text, true);
 

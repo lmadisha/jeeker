@@ -1,25 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
-import type { Db } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresChatRepository } from './chat.repository.postgres';
 
-const url = process.env.TEST_APP_DATABASE_URL;
-
-test.skipIf(!url)('reads and sends under RLS, including after the job closes', async () => {
-  const conn = new Client({ connectionString: url });
+test.skipIf(!hasTestDatabase)('reads and sends under RLS, including after the job closes', async () => {
+  const { client: conn, db, systemDb } = testDatabase();
   await conn.connect();
   try {
     await conn.query('begin');
-    async function scope<T>(id: string, system: boolean, work: (tx: Client) => Promise<T>) {
-      await conn.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [id, system ? 'on' : 'off']);
-      return work(conn);
-    }
-    const db: Db = { asUser: (id, work) => scope(id, false, work), asSystem: (work) => scope('', true, work) };
-    const users = new PostgresUserRepository(db);
+    const users = new PostgresUserRepository(db, systemDb);
     async function user(role: 'client' | 'worker') {
       const { id } = await users.findOrCreateByPhone('test:' + randomUUID());
       await users.updateTypes(id, [role]);

@@ -27,7 +27,6 @@ from jobs j join applications a on a.job_id = j.id
 where j.id = md5('other-job')::uuid;
 
 set local role jeeker_app;
-set local app.system = 'off';
 
 -- Audit entries for job decisions.
 select set_config('app.user_id', md5('moderator')::uuid::text, true);

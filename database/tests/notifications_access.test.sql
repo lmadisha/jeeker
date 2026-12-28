@@ -26,7 +26,6 @@ select throws_ok(
 );
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select results_eq($$ select user_id from notifications $$, $$ values (md5('worker')::uuid) $$, 'a user sees only their own notifications');
 select lives_ok(

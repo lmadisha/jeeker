@@ -1,9 +1,8 @@
 begin;
-select plan(15);
+select plan(13);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select lives_ok(
   $$ insert into offering_media (id, offering_id, file_path, kind)
@@ -58,14 +57,10 @@ select isnt_empty(
   'the owner can remove their media'
 );
 
-set local app.user_id = '';
-set local app.system = 'on';
-select lives_ok(
-  $$ insert into offering_media (id, offering_id, file_path, kind)
-     values (md5('offering-clip')::uuid, md5('suspended-offering')::uuid, 'test/clip.mp4', 'clip') $$,
-  'the system can add media'
-);
-set local app.system = 'off';
+reset role;
+insert into offering_media (id, offering_id, file_path, kind)
+values (md5('offering-clip')::uuid, md5('suspended-offering')::uuid, 'test/clip.mp4', 'clip');
+set local role jeeker_app;
 select set_config('app.user_id', md5('suspended')::uuid::text, true);
 select isnt_empty(
   $$ select 1 from offering_media where id = md5('offering-clip')::uuid $$,
@@ -75,12 +70,6 @@ select throws_ok(
   $$ insert into offering_media (offering_id, file_path, kind)
      values (md5('suspended-offering')::uuid, 'test/suspended.jpg', 'photo') $$,
   '42501', null, 'a suspended owner cannot add media'
-);
-set local app.user_id = '';
-set local app.system = 'on';
-select isnt_empty(
-  $$ delete from offering_media where id = md5('offering-clip')::uuid returning id $$,
-  'the system can see and remove media'
 );
 
 select * from finish();

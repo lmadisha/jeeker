@@ -91,10 +91,6 @@ export class InMemoryUserRepository implements UserRepository {
     return this.usersByPhone.get(phone) ?? this.users.find((user) => user.phone === phone || user.id === phone) ?? null;
   }
 
-  async findByPhone(phone: string) {
-    return this.userByPhone(phone);
-  }
-
   async findOrCreateByPhone(phone: string) {
     let user = this.userByPhone(phone);
     if (!user) {

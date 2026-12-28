@@ -19,7 +19,6 @@ values (md5('future-booking')::uuid, 'hold', 11500, 'ZAR', 'proof-test-future-ho
 update bookings set status = 'funded', funded_at = now() where id = md5('future-booking')::uuid;
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select throws_ok(
   $$ update bookings set status = 'marked_done', marked_done_at = now() where id = md5('funded-job-booking')::uuid $$,
@@ -126,7 +125,6 @@ values (md5('funded-job-booking')::uuid, 'release', 10000, 'ZAR', 'proof-test-re
        (md5('funded-job-booking')::uuid, 'fee', 1500, 'ZAR', 'proof-test-fee');
 update bookings set status = 'completed' where id = md5('funded-job-booking')::uuid;
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select throws_ok(
   $$ insert into booking_proof_photos (booking_id, uploaded_by, object_path, content_type, size_bytes)

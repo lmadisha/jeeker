@@ -1,19 +1,15 @@
 import { randomUUID } from 'node:crypto';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
 import { PostgresBookingRepository } from '../bookings/booking.repository.postgres';
 import { PostgresChatRepository } from '../chat/chat.repository.postgres';
-import type { Db } from '../db';
 import { PostgresJobRepository } from '../jobs/job.repository.postgres';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresBlockRepository, isBlockedBetween } from './block.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const fixtureUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!appUrl || !fixtureUrl)('only the blocker can see or remove their row, and either direction prevents interaction', async () => {
-  const conn = new Client({ connectionString: fixtureUrl });
+test.skipIf(!hasTestDatabase)('only the blocker can see or remove their row, and either direction prevents interaction', async () => {
+  const { client: conn, db } = testDatabase();
   await conn.connect();
   try {
     await conn.query('begin');
@@ -35,14 +31,6 @@ test.skipIf(!appUrl || !fixtureUrl)('only the blocker can see or remove their ro
       values ($1, $2, $3, 'SRID=4326;POINT(18 -33)')`, [offering, second, category]);
     await conn.query(`insert into applications (id, job_id, worker_id, offering_id)
       values ($1, $2, $3, $4)`, [application, existingJob, second, offering]);
-    await conn.query('set local role jeeker_app');
-    const db: Db = {
-      asSystem: async () => { throw new Error('Blocks must use the request actor'); },
-      asUser: async (id, work) => {
-        await conn.query("select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)", [id]);
-        return work(conn);
-      },
-    };
     for (const id of [first, second]) {
       await db.asUser(id, async (tx) => {
         const address = `${id}@example.net`;

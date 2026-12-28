@@ -2,52 +2,27 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
-import type { Db } from '../db';
 import { createApiServer } from '../server';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresAdminUserRepository } from './user-admin.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const ownerUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!appUrl || !ownerUrl)(
+test.skipIf(!hasTestDatabase)(
   'a Postgres suspension refuses the user until restored, audits once and shows masked search results',
   async () => {
-    const client = new Client({ connectionString: ownerUrl });
+    const { client, db, systemDb } = testDatabase();
     await client.connect();
     const [moderator, support, boss, target, other, category, job] = Array.from({ length: 7 }, () => randomUUID());
     const phone = `+2770${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
 
-    async function scoped<T>(userId: string, system: string, query: (tx: Client) => Promise<T>) {
-      await client.query('savepoint request');
-      try {
-        await client.query('set local role jeeker_app');
-        await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [
-          userId, system,
-        ]);
-        const result = await query(client);
-        await client.query('reset role');
-        await client.query('release savepoint request');
-        return result;
-      } catch (error) {
-        await client.query('rollback to savepoint request');
-        await client.query('release savepoint request');
-        throw error;
-      }
-    }
-    const db: Db = {
-      asUser: (actor, query) => scoped(actor, 'off', query),
-      asSystem: (query) => scoped('', 'on', query),
-    };
     const server = createApiServer({
       auth: new FakeAuthAdapter({
         moderator: `test:${moderator}`, support: `test:${support}`, boss: `test:${boss}`, target: phone,
       }),
-      users: new PostgresUserRepository(db),
+      users: new PostgresUserRepository(db, systemDb),
       adminUsers: new PostgresAdminUserRepository(db),
     });
     try {

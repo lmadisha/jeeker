@@ -42,8 +42,9 @@ const db = DATABASE_URL ? createDb(DATABASE_URL) : undefined;
 const systemDb = process.env.SYSTEM_DATABASE_URL
   ? createSystemDb(process.env.SYSTEM_DATABASE_URL)
   : undefined;
+if (db && !systemDb) throw new Error('SYSTEM_DATABASE_URL is required with DATABASE_URL.');
 const push = configuredPush() ?? new FakePushAdapter();
-const devices = db && new PostgresDeviceRepository(db);
+const devices = db && systemDb && new PostgresDeviceRepository(db, systemDb);
 const emailAdapter = createEmailAdapter(process.env);
 const emailOutbox = createEmailOutbox(systemDb, emailAdapter, process.env.APP_PUBLIC_URL);
 // Register the background promise with Vercel's request context so the Node
@@ -85,7 +86,7 @@ export default createApiHandler({
   adminAudit: db && new PostgresAdminAuditRepository(db),
   adminCategories: db && new PostgresAdminCategoryRepository(db),
   notifications: db && new PostgresNotificationRepository(db),
-  users: db && new PostgresUserRepository(db),
+  users: db && systemDb && new PostgresUserRepository(db, systemDb),
   certificates: db && new PostgresCertificateRepository(db),
   idDocuments: db && new PostgresIdDocumentRepository(db),
   jobs: db && new PostgresJobRepository(db, onNotice),
