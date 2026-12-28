@@ -22,10 +22,13 @@ export class PostgresReconciliationRepository implements ReconciliationRepositor
   ledgerEntries({ from, to }: TransactionRange) {
     return this.system.transaction(async (tx) => {
       const { rows } = await tx.query<Omit<LedgerEntry, 'amount_cents'> & { amount_cents: string }>(`
-        select id, booking_id, type, amount_cents, currency, created_at
-        from public.ledger_entries
-        where created_at >= $1 and created_at < $2 and type in ('hold', 'refund', 'release')
-        order by created_at, id
+        select l.id, l.booking_id, l.type, l.amount_cents, l.currency, m.at as created_at
+        from public.ledger_entries l
+        left join public.booking_refunds r on l.type = 'refund' and r.booking_id = l.booking_id and r.status = 'sent'
+        left join public.payouts p on l.type = 'release' and p.booking_id = l.booking_id and p.status = 'sent'
+        cross join lateral (select coalesce(r.updated_at, p.updated_at, l.created_at) as at) m
+        where m.at >= $1 and m.at < $2 and l.type in ('hold', 'refund', 'release')
+        order by m.at, l.id
       `, [from, to]);
       return ledgerMovements(rows.map((row) => ({ ...row, amount_cents: Number(row.amount_cents) })));
     });

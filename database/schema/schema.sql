@@ -3810,14 +3810,6 @@ ALTER TABLE ONLY public.reconciliation_differences
 
 
 --
--- Name: reconciliation_differences reconciliation_differences_run_id_kind_reference_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.reconciliation_differences
-    ADD CONSTRAINT reconciliation_differences_run_id_kind_reference_key UNIQUE (run_id, kind, reference);
-
-
---
 -- Name: reconciliation_runs reconciliation_runs_period_from_period_to_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4171,6 +4163,13 @@ CREATE INDEX offerings_location ON public.offerings USING gist (public_base_loca
 --
 
 CREATE INDEX payouts_pending ON public.payouts USING btree (next_attempt_at, created_at, booking_id) WHERE (status = 'pending'::text);
+
+
+--
+-- Name: reconciliation_differences_run_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reconciliation_differences_run_idx ON public.reconciliation_differences USING btree (run_id);
 
 
 --
@@ -5969,4 +5968,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228070500'),
     ('20261228084752'),
     ('20261228093500'),
-    ('20261228101500');
+    ('20261228101500'),
+    ('20261228222500');

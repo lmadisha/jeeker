@@ -9,6 +9,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - Distances to jobs and applicants are now whole kilometres, measured from an approximate place, to protect where a job is and where you live (#286, #287, #404).
 
+- In the staff console, the daily payment check now counts a refund or payout on the day it was sent. One that goes out just after midnight no longer shows up as two differences. When one booking has several differences, all of them are shown (#431).
+
 - To protect the service, an account that sends a very large number of changes in one minute is now asked to wait a moment. What you typed stays where it is (#382).
 - When you post or edit a job, Jeeker now tells you if your address is in the title, the description or the area, where every worker can read it (#285).
 

@@ -198,8 +198,8 @@ The owner answers these questions. When one is answered, delete its row and writ
 - The client's payments come from the ledger too: a hold is a charge, a refund is a refund. A charge receipt shows the fee. A refund receipt does not, because the ledger does not say how the fee was treated. (#96)
 - A receipt number is `JK-` and the first eight characters of the ledger ID in capitals. It needs no counter and shows no provider ID. (#96)
 - The web can print a receipt, mobile cannot. Tax invoices and PDF files are out of scope. (#96)
-- At 02:17 UTC a job compares the ledger with the provider for the day before, by booking, type and currency. It runs once `RECONCILIATION_API_URL` is set. A period has one result, and a failed run is recorded as failed. (#121)
-- Finance and super admins see the differences in the console. Nothing is corrected by itself. An entry around midnight can show up twice, because the two sides use different clocks. (#121)
+- At 02:17 UTC a job compares the ledger with the provider for the day before, by booking, type and currency. A refund or payout counts on the day it was sent, or on the day of its ledger entry while it is not sent. The job runs once `RECONCILIATION_API_URL` is set. A period has one result. A failed run is recorded as failed, but does not replace a complete result. (#121, #431)
+- Finance and super admins see the differences in the console. Nothing is corrected by itself. An entry around midnight can show up twice, because the two sides use different clocks. So can a transfer whose answer got lost and that was tried again the next day. (#121, #431)
 - The payment webhook reads at most 1 MiB and needs no `Idempotency-Key`: the ledger refuses the same event twice. Its alarms may name event and booking IDs, if they are valid UUIDs, so that operators can find them. (#54, #158)
 
 ## Cancellation, refunds and disputes

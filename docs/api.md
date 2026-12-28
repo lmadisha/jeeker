@@ -1002,11 +1002,15 @@ the preceding full UTC day. With both `?from=&to=`, it accepts UTC dates
 and period. A fresh key recomputes and atomically replaces that period's result.
 
 The check groups ledger holds, refunds and releases against provider charges,
-refunds and payouts by booking reference, operation and currency. It pairs equal
-whole-cent amounts first. `checked` counts matched pairs, mismatched pairs and
+refunds and payouts by booking reference, operation and currency. A refund or payout
+counts on the day it was sent, because the provider has it on that day. While it is
+not sent, it counts on the day of its ledger row, and that day's result keeps the
+difference until the day is checked again (#431). The check pairs equal whole-cent
+amounts first. `checked` counts matched pairs, mismatched pairs and
 unpaired records once each. The response is `{ status, checked, differences }`.
-`ok` and `differences` return HTTP 200. An incomplete check records `failed` with
-zero counts and returns HTTP 503, which the scheduler can retry with the same key.
+`ok` and `differences` return HTTP 200. An incomplete check returns HTTP 503, which
+the scheduler can retry with the same key. It records `failed` with zero counts,
+unless the period already has a complete result.
 Missing or invalid credentials return `401 unauthenticated`. Missing task
 configuration returns `503 reconciliation_unavailable`. Invalid periods or keys
 return `422 validation_failed`, and a key reused across periods returns
