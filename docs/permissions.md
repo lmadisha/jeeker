@@ -151,7 +151,7 @@ A "Yes" or "Own" in the matrix is the starting point. Six rules can still refuse
 | Blocked pair          | Two users where one has blocked the other cannot apply to, shortlist, hire or message each other                                            |
 | Ownership             | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking         |
 | Status                | The record must be in the right state. A worker cannot mark a booking done before it is funded                                   |
-| Category requirements | A worker can apply only if every certificate the category requires has been approved. Certificate checks are deferred beyond #79 |
+| Category requirements | A worker can apply only if every certificate the category requires has been approved. The API and the database both check this (#72, #263) |
 | Conflict of interest  | An admin cannot decide on their own ID, their own report or a dispute they are party to                                          |
 
 Every admin action, including reading a chat, is written to the audit log with the admin's name and the time.

@@ -183,13 +183,13 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 409    | `applications_closed`                   | The job has paused applications                                                                                                                      |
 | 409    | `already_applied`                       | An application already exists for this worker and job, including a withdrawn application                                                             |
 | 409    | `offering_missing`                      | The worker has no active offering in the job's category                                                                                              |
-| 409    | `requirement_missing`                   | The category has an active requirement the worker has no approved certificate for. `details.requirements` lists the names. Checked in the transaction that inserts the application |
+| 409    | `requirement_missing`                   | The category has an active requirement the worker has no approved certificate for. `details.requirements` lists the names, and is empty if the requirement was removed or met at that moment. Checked before the application is saved, and again by the database when it is saved |
 | 409    | `idempotency_conflict`                  | The same idempotency key was used for another valid request                                                                                          |
 | 422    | `validation_failed`                     | `details.field` names the invalid note, unknown field or invalid body                                                                                |
 | 500    | `internal_error`                        | The request failed unexpectedly                                                                                                                      |
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                                                              |
 
-FR-09 applicant cap auto-close and certificate enforcement are deferred. See [Block a user](#block-a-user-fr-20-110) for block enforcement.
+FR-09 applicant cap auto-close is deferred. See [Block a user](#block-a-user-fr-20-110) for block enforcement.
 
 ### Drafting an application note
 
