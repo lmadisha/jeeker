@@ -82,6 +82,8 @@ select bag_eq(
        ('device_tokens', 'device_tokens_api_insert'),
        ('device_tokens', 'device_tokens_api_select'),
        ('device_tokens', 'device_tokens_api_update'),
+       ('device_tokens', 'device_tokens_system_delete'),
+       ('device_tokens', 'device_tokens_system_select'),
        -- disputes_access.test.sql
        ('disputes', 'disputes_party_insert'),
        ('disputes', 'disputes_party_select'),
@@ -148,7 +150,6 @@ select bag_eq(
        ('jobs', 'jobs_system_select'),
        ('jobs', 'jobs_system_update'),
        -- users_access.test.sql
-       ('users', 'users_api_insert'),
        ('users', 'users_api_select'),
        ('users', 'users_api_update'),
 

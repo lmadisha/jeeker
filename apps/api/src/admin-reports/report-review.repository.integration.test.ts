@@ -2,48 +2,25 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
-import type { Db } from '../db';
 import { createApiServer } from '../server';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresAdminReportRepository } from './report-review.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const ownerUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!appUrl || !ownerUrl)('a Postgres decision moves a report out of the queue and into the audit log', async () => {
-  const client = new Client({ connectionString: ownerUrl });
+test.skipIf(!hasTestDatabase)('a Postgres decision moves a report out of the queue and into the audit log', async () => {
+  const { client, db, systemDb } = testDatabase();
   await client.connect();
   const [moderator, support, reporter, target, other] = Array.from({ length: 5 }, randomUUID) as [string, string, string, string, string];
   const [byMe, aboutMe, aboutUser, aboutUserToo, aboutJob] = Array.from({ length: 5 }, randomUUID) as [string, string, string, string, string];
   const job = randomUUID();
   const category = randomUUID();
 
-  async function scoped<T>(userId: string, system: string, query: (tx: Client) => Promise<T>) {
-    await client.query('savepoint request');
-    try {
-      await client.query('set local role jeeker_app');
-      await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [userId, system]);
-      const result = await query(client);
-      await client.query('reset role');
-      await client.query('release savepoint request');
-      return result;
-    } catch (error) {
-      await client.query('rollback to savepoint request');
-      await client.query('release savepoint request');
-      throw error;
-    }
-  }
-  const db: Db = {
-    asUser: (actor, query) => scoped(actor, 'off', query),
-    asSystem: (query) => scoped('', 'on', query),
-  };
   const server = createApiServer({
     auth: new FakeAuthAdapter({ moderator: `test:${moderator}`, support: `test:${support}` }),
-    users: new PostgresUserRepository(db),
+    users: new PostgresUserRepository(db, systemDb),
     adminReports: new PostgresAdminReportRepository(db),
   });
   try {

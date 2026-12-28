@@ -1,16 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
-import { sanitize, type Db } from '../db';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresSupportRequestRepository } from './support-request.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const fixtureUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!appUrl || !fixtureUrl)('support requests are private to the sender and closed once by staff', async () => {
-  const conn = new Client({ connectionString: fixtureUrl });
+test.skipIf(!hasTestDatabase)('support requests are private to the sender and closed once by staff', async () => {
+  const { client: conn, db } = testDatabase();
   await conn.connect();
   try {
     await conn.query('begin');
@@ -18,20 +14,6 @@ test.skipIf(!appUrl || !fixtureUrl)('support requests are private to the sender 
     await conn.query(`insert into users (id, phone, admin_level)
       values ($1, $4, null), ($2, $5, null), ($3, $6, 'support')`,
       [sender, other, staff, ...[sender, other, staff].map((id) => 'test:' + id)]);
-    await conn.query('set local role jeeker_app');
-    const db: Db = {
-      asSystem: async () => { throw new Error('Support requests must use the request actor'); },
-      asUser: async (id, work) => {
-        await conn.query("select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)", [id]);
-        await conn.query('savepoint attempt');
-        try {
-          return await work(conn);
-        } catch (error) {
-          await conn.query('rollback to savepoint attempt');
-          throw sanitize(error);
-        }
-      },
-    };
     const repo = new PostgresSupportRequestRepository(db);
     const input = { category: 'payment', message: 'Where is my refund?' } as const;
 

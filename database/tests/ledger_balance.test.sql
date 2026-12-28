@@ -4,7 +4,6 @@ select plan(10);
 
 set local role jeeker_system;
 set local app.user_id = '';
-set local app.system = 'off';
 
 select throws_ok(
   format(

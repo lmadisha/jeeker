@@ -18,8 +18,7 @@ analyze users;
 analyze jobs;
 
 set local role jeeker_app;
-select set_config('app.user_id', md5('perf-user-1')::uuid::text, true),
-       set_config('app.system', 'off', true);
+select set_config('app.user_id', md5('perf-user-1')::uuid::text, true);
 
 explain (analyze, buffers) select count(*) from jobs;
 explain (analyze, buffers) select count(*) from users;

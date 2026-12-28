@@ -41,12 +41,13 @@ function applyToJob(workerId, jobId, note):
     require not applications.exists(jobId, workerId)  // withdrawn still counts
     offering = offerings.getActive(workerId, job.categoryId)
     require offering exists
+    require an approved certificate for each active requirement of the category  // the database checks it again (#263)
     require verified email for workerId  // in the application transaction
 
     return applications.create({ jobId, workerId, offeringId: offering.id, note, status: PENDING })
 ```
 
-FR-09 will auto-close applications when the cap is reached. Issue #79 checks the existing pause flag. Certificate checks are deferred. The application write checks blocks in the same transaction.
+FR-09 will auto-close applications when the cap is reached. Issue #79 checks the existing pause flag. The application write checks blocks in the same transaction.
 
 Whenever a job becomes CANCELLED, by its client, by a moderator or by the system, a database trigger sets its PENDING applications to CLOSED in the same transaction. An application also locks its job, so one sent during a cancellation is refused (#351).
 

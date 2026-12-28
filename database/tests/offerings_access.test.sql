@@ -5,19 +5,16 @@ select plan(15);
 set local role jeeker_app;
 
 -- SELECT
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select isnt_empty(
   $$ select 1 from offerings where id = md5('worker-offering')::uuid $$,
   'signed-in actors can browse offerings'
 );
-set local app.system = 'off';
 set local app.user_id = '';
 select is_empty(
   $$ select 1 from offerings where id = md5('worker-offering')::uuid $$,
   'anonymous sessions cannot browse offerings'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('suspended')::uuid::text, true);
 select isnt_empty(
   $$ select 1 from offerings where id = md5('suspended-offering')::uuid $$,
@@ -29,7 +26,6 @@ select is_empty(
 );
 
 -- INSERT
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select throws_ok(
   $$ insert into offerings (worker_id, category_id, base_location)
@@ -46,7 +42,6 @@ select lives_ok(
      values (md5('worker')::uuid, md5('extra-category')::uuid, 'SRID=4326;POINT(18.42 -33.92)') $$,
   'a worker can create their offering'
 );
-set local app.system = 'off';
 select set_config('app.user_id', md5('client')::uuid::text, true);
 select throws_ok(
   $$ insert into offerings (worker_id, category_id, base_location)
@@ -55,7 +50,6 @@ select throws_ok(
 );
 
 -- UPDATE
-set local app.system = 'off';
 select set_config('app.user_id', md5('worker')::uuid::text, true);
 select isnt_empty(
   $$ update offerings set rate_cents = 5000 where id = md5('worker-offering')::uuid returning id $$,
@@ -83,9 +77,9 @@ select throws_ok(
 );
 set local app.system = 'on';
 set local app.user_id = '';
-select isnt_empty(
+select throws_ok(
   $$ update offerings set jobs_completed = 1 where id = md5('worker-offering')::uuid returning id $$,
-  'system can update derived statistics'
+  '42501', null, 'the old system flag cannot set statistics'
 );
 
 select * from finish();

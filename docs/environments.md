@@ -14,12 +14,12 @@ Check: `GET /health` on the API deployment returns `{"status":"ok"}`.
 
 The API function is `apps/api/src/vercel.ts`, bundled to `apps/api/api/index.js` by `pnpm --filter api build:vercel` (git-ignored). `apps/api/vercel.json` rewrites every path to it, so `/health` and `/v1/webhooks/payments` work. The container build (`apps/api/Dockerfile`) stays for portability. Do not read `request.body` in the handler: the webhook needs the raw stream.
 
-Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or its client APIs. Keep plain SQL, dbmate, our three roles and RLS through `app.user_id` / `app.system`.
+Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or its client APIs. Keep plain SQL, dbmate, our four roles and RLS through `app.user_id`.
 
 ## One-time setup (owner)
 
 1. **Supabase:** create a project. Enable PostGIS (`create extension if not exists postgis;` as the admin user). Use the direct or session-pooler connection, not the transaction pooler: dbmate and per-session settings need session state.
-2. **Roles:** as the admin user, apply the semantics of `database/roles/roles.sql` with real passwords from your secret store: create `jeeker_migrator`, `jeeker_app` and `jeeker_readonly` (login). Do not run the file as is: it holds dev passwords and grants on a database called `jeeker_dev`. Use the Supabase database name instead. Keep the schema grants and the `spatial_ref_sys` select grant. If Supabase requires it for object ownership, grant `jeeker_migrator` to the admin user.
+2. **Roles:** as the admin user, apply the semantics of `database/roles/roles.sql` with real passwords from your secret store: create `jeeker_migrator`, `jeeker_app`, `jeeker_system` and `jeeker_readonly` (login). Do not run the file as is: it holds dev passwords and grants on a database called `jeeker_dev`. Use the Supabase database name instead. Keep the schema grants and the `spatial_ref_sys` select grant. If Supabase requires it for object ownership, grant `jeeker_migrator` to the admin user.
 3. **GitHub:** create the environment `test` and add the secret below.
 4. **Vercel:** import the repo twice (web, API) with the root directories above and set the production branch to `develop`. The install command already runs from the repo root. Add the env vars below.
 5. Push to `develop`. Check the workflow run and `/health`.
@@ -29,7 +29,7 @@ Supabase is a database host only. Do not use Supabase Auth, Storage, Realtime or
 | Where | Name | Used for |
 | --- | --- | --- |
 | GitHub secret (environment `test`) | `TEST_DATABASE_URL_MIGRATOR` | Full connection URL for `jeeker_migrator`, with `sslmode=require`. Read by dbmate only |
-| Vercel, API project | `DATABASE_URL` | Connection as `jeeker_app` (never the migrator). When set, `index.ts`, `vercel.ts` and `dev.ts` store accounts in PostgreSQL; unset, production has no accounts and `dev.ts` uses the in-memory fake. In production, sign-in also needs `SYSTEM_DATABASE_URL`, `EMAIL_CODE_SECRET` and a sender for the channel: TextBee or Twilio for SMS, WAHA for WhatsApp, `EMAIL_PROVIDER` for email. Without them it returns `503 sign_in_unavailable` (#317, #322) |
+| Vercel, API project | `DATABASE_URL` | Connection as `jeeker_app` (never the migrator). When set, `index.ts`, `vercel.ts` and `dev.ts` store accounts in PostgreSQL; unset, production has no accounts and `dev.ts` uses the in-memory fake. The API does not start with `DATABASE_URL` alone: accounts and devices also need `SYSTEM_DATABASE_URL` (#206). In production, sign-in also needs `EMAIL_CODE_SECRET` and a sender for the channel: TextBee or Twilio for SMS, WAHA for WhatsApp, `EMAIL_PROVIDER` for email. Without them it returns `503 sign_in_unavailable` (#317, #322) |
 | Vercel, API project | `PAYMENT_WEBHOOK_SECRET` | Reserved for the TradeSafe adapter (#225). Nothing reads it as of 2026-12-23. TradeSafe callbacks carry no signature, so the adapter must fetch the transaction state from the TradeSafe API before a booking is funded (#224) |
 | API and GitHub Actions secret | `TASKS_SECRET` | Matching secret used by the daily reconciliation scheduler and API |
 | GitHub Actions repository variable | `RECONCILIATION_API_URL` | HTTPS origin of the API to reconcile |
@@ -169,7 +169,7 @@ Actions and payment differences under **Payment alerts** in the staff console.
 
 ## Local and CI
 
-`pnpm --filter api dev` reads `DATABASE_URL`: set it to the `jeeker_app` login of the local database to use PostgreSQL with the fake sign-in. The API's database tests (`pnpm run test apps/api --no-file-parallelism`, after `pnpm db:seed`; files share one database, so they run one at a time) run only when `TEST_DATABASE_URL` (admin), `TEST_APP_DATABASE_URL` (`jeeker_app`) and `TEST_SYSTEM_DATABASE_URL` (`jeeker_system`) are set; without them they show as skipped. The CI `Database checks` job sets all three and runs every API test, so a new database test file needs no workflow change.
+`pnpm --filter api dev` reads `DATABASE_URL`: set it to the `jeeker_app` login of the local database, and `SYSTEM_DATABASE_URL` to the `jeeker_system` login, to use PostgreSQL with the fake sign-in. The API's database tests (`pnpm run test apps/api --no-file-parallelism`, after `pnpm db:seed`; files share one database, so they run one at a time) use `TEST_DATABASE_URL` (admin), `TEST_APP_DATABASE_URL` (`jeeker_app`) and `TEST_SYSTEM_DATABASE_URL` (`jeeker_system`). A test shows as skipped when an address that it needs is not set. The CI `Database checks` job sets all three and runs every API test, so a new database test file needs no workflow change.
 
 ## Not verified
 

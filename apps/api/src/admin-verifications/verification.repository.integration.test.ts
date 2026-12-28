@@ -2,48 +2,25 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
 import { PostgresUserRepository } from '../accounts/user.repository.postgres';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
-import type { Db } from '../db';
 import { createApiServer } from '../server';
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresAdminVerificationRepository } from './verification.repository.postgres';
 
-const appUrl = process.env.TEST_APP_DATABASE_URL;
-const ownerUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!appUrl || !ownerUrl)('a Postgres decision is audited, notifies the owner and raises GET /v1/me to level 2', async () => {
-  const client = new Client({ connectionString: ownerUrl });
+test.skipIf(!hasTestDatabase)('a Postgres decision is audited, notifies the owner and raises GET /v1/me to level 2', async () => {
+  const { client, db, systemDb } = testDatabase();
   await client.connect();
   const reviewer = randomUUID();
   const owner = randomUUID();
   const admin = randomUUID();
   const id = randomUUID();
 
-  async function scoped<T>(userId: string, system: string, query: (tx: Client) => Promise<T>) {
-    await client.query('savepoint request');
-    try {
-      await client.query('set local role jeeker_app');
-      await client.query("select set_config('app.user_id', $1, true), set_config('app.system', $2, true)", [userId, system]);
-      const result = await query(client);
-      await client.query('reset role');
-      await client.query('release savepoint request');
-      return result;
-    } catch (error) {
-      await client.query('rollback to savepoint request');
-      await client.query('release savepoint request');
-      throw error;
-    }
-  }
-  const db: Db = {
-    asUser: (actor, query) => scoped(actor, 'off', query),
-    asSystem: (query) => scoped('', 'on', query),
-  };
   const server = createApiServer({
     auth: new FakeAuthAdapter({ reviewer: `test:${reviewer}`, owner: `test:${owner}` }),
-    users: new PostgresUserRepository(db),
+    users: new PostgresUserRepository(db, systemDb),
     adminVerifications: new PostgresAdminVerificationRepository(db),
   });
   try {

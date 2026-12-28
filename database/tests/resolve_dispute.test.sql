@@ -8,7 +8,6 @@ from (values ('release-case','funded-job-booking'), ('refund-case','cancel-job-b
   ('split-case','suspended-booking')) cases(label, booking);
 
 set local role jeeker_app;
-set local app.system = 'off';
 select set_config('app.user_id', md5('moderator')::uuid::text, true);
 select throws_ok($$ select public.resolve_dispute(md5('release-case')::uuid, 'release', null) $$,
   '42501', null, 'moderator cannot settle');

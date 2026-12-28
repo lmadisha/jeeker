@@ -15,7 +15,6 @@ values (md5('open-dispute')::uuid, md5('funded-job-booking')::uuid, md5('client'
 update public.users set payout_recipient = 'recipient-token' where id = md5('worker')::uuid;
 
 set local role jeeker_app;
-set local app.system = 'off';
 
 -- Who may suspend.
 select set_config('app.user_id', md5('support')::uuid::text, true);
@@ -139,14 +138,13 @@ select set_config('app.user_id', md5('inactive-moderator')::uuid::text, true);
 select is((select count(*) from public.admin_user_history(md5('worker')::uuid)), 0::bigint,
   'a suspended admin gets no history');
 
--- System mode may still write suspended_at, and the definer function refuses it as an actor.
+-- The old system flag writes nothing, and the definer function refuses a request without an actor.
 set local app.system = 'on';
 select set_config('app.user_id', '', true);
-select lives_ok($$ update public.users set suspended_at = now() where id = md5('long-reason')::uuid $$,
-  'system context can still update suspended_at');
+select throws_ok($$ update public.users set suspended_at = now() where id = md5('long-reason')::uuid $$,
+  '42501', null, 'the old system flag cannot suspend');
 select throws_ok($$ select public.set_user_suspended(md5('client')::uuid, true, 'Spam') $$,
-  '42501', null, 'system mode is not an admin actor');
-set local app.system = 'off';
+  '42501', null, 'the old system flag is not an admin actor');
 
 reset role;
 select is(has_function_privilege('jeeker_readonly', 'public.set_user_suspended(uuid, boolean, text)', 'execute'),

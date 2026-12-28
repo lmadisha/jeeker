@@ -336,13 +336,14 @@ address. `confirm_own_email(text)` returns `verified` after
 confirmation or when already verified, `taken` if another account verified
 the address first, and `stale` if the active, unerased actor no longer holds
 the submitted address or the actor is inactive or erased.
-`user_email_verified(uuid)` can return true in the API system context, for the
+`user_email_verified(uuid)` can return true for the
 active actor's own account, or when the target applied to a job owned by the
 active actor, even if they have since switched to client-only (#315). The `jeeker_system` role reads `id`,
 `email`, `email_verified_at` and `erased_at` through `users_system_select`.
 
-`sign_in_by_email(text)` finds or creates the account by its verified address
-in API system context. `confirm_account_phone(uuid, text)` updates only the
+`sign_in_by_email(text)` and `sign_in_by_phone(text)` find or create the
+account by its verified address or its phone number. Only `jeeker_system` can
+call them (#206). `confirm_account_phone(uuid, text)` updates only the
 active account owner's phone when it is null or already that number, and reports a uniqueness conflict. `user_has_phone(uuid)`
 lets an active actor check their own phone or that of anyone who applied to one of their jobs, even after that person stops being a worker.
 
@@ -422,7 +423,7 @@ and [API results](api.md#account-deletion-nfr-07-s-16).
 A chat thread belongs to one application, so only that applicant and that client can ever be in it.
 `messages` grants the API role SELECT and INSERT. Row policies allow an
 active party to read and to send under their own user ID while the application
-is pending or hired. The API system context can read. A party can still see
+is pending or hired. A party can still see
 the job ID and title for their own thread when the job closes. The
 security-definer lookups `chat_thread(application_id)` and `chat_threads()` return thread metadata only to the active applicant or job client, and the policies and thread list use them.
 
@@ -472,11 +473,11 @@ role has no table grant.
 Job review notices (`job_released`, `job_removed`, path `/jobs/{id}`) have their own insert policy through `public.can_notify_job_review()`. It lets an active moderator or super admin notify only the job's client, once, when the job status and the actor's own `audit_log` row match the decision. `public.job_decided_by_actor(job, action)` tells a moderator, who cannot read the audit log, whether they made a decision, so a retry succeeds.
 
 A unique index on `token` gives each installation one owner. The registration
-transaction serializes claims for that token, removes another owner's row in
-system context, then upserts as the caller. Active users can insert and update
+transaction serializes claims for that token, removes another owner's row
+through `release_device_token(text)`, then upserts as the caller. Active users can insert and update
 their own rows. Signed-in owners can select and delete their own rows, including
-while suspended. The API system context can read and delete for sending and
-pruning. See [database structure](database-structure.md) for the migration and
+while suspended. `jeeker_system` can read the account and the token, and
+delete, for sending and pruning. See [database structure](database-structure.md) for the migration and
 policy tests.
 
 ```sql
@@ -604,24 +605,25 @@ matrix before each endpoint, and sets the request context with
 `set_config(..., true)` inside the transaction. Funding and ledger writes
 use a separate API pool as `jeeker_system`, configured with
 `SYSTEM_DATABASE_URL`. Each system transaction sets `app.user_id` to an empty
-string and `app.system` to `off`. The payment webhook uses this pool for one
+string. The payment webhook uses this pool for one
 transaction that locks the booking, appends the hold and updates the booking,
-application and job. The sign-in path still uses `app.system` for account operations on `users`. The flag also
-retains its existing behavior on `offerings` and `jobs`. The migrator owns the
+application and job. Sign-in, new sessions and account erasure use it through
+their own functions (#206). Which account a session belongs to is asked as
+`jeeker_app`, through `account_for_session(text)`. The migrator owns the
 tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 [Database context and test setup](database-structure.md#access-rules-without-a-vendor)
 
 | Core table       | Row access through the API                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`          | Active actors can look up profiles. Suspended actors can read their own account. Column grants exclude `date_of_birth` and `payout_recipient` for all API contexts. The owner reads those two fields via `current_user_private_fields()`. System code reads those fields for a specified account via `user_private_fields(p_user_id)`. Only system code can provision accounts or update birth dates, countries and payout tokens. Moderators and super admins can verify or suspend other accounts. Super admins can assign other accounts' admin levels.           |
+| `users`          | Active actors can look up profiles. Suspended actors can read their own account. `jeeker_app` has no right to read `date_of_birth` or `payout_recipient`. The owner reads those two fields via `current_user_private_fields()`. The owner sets the date of birth once, with the first details. Only `jeeker_system` creates accounts, through the sign-in functions. No request can change a phone number, country, payout token, admin level or suspension directly (#206). Moderators and super admins can verify other accounts, and suspend them through `set_user_suspended()`. Super admins assign admin levels through `set_admin_level()`.           |
 | `id_documents` | Owners can read their status metadata, and active owners can submit a pending row. Active moderators and super admins can read all submission metadata and decide pending submissions. The trigger requires their actor ID and a timestamp, plus a reason for rejection. Only active moderators and super admins can retrieve the object path through `id_document_storage_path(uuid)`. The app role has no direct read grant on `storage_path` and no delete grant. |
 | `category_requirements` | Active signed-in actors can read requirements. The app role has no write grants. |
 | `certificates` | Owners can read their status and active workers can upload a pending submission for an active requirement in their offerings. Active moderators and super admins can read all status metadata and record one decision per pending row. The guard checks immutable fields, the decision actor, the timestamp and the rejection reason. The app role has no select grant on `storage_path` and no delete grant. |
 | `categories`     | The API and readonly roles can read the reference catalogue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `offering_media` | Active actors and offering owners can read media. Active owning workers and the system context can insert or delete rows. `jeeker_app` has select, insert and delete grants. |
-| `offerings`      | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. System code can update those statistics.                                                                                                                                                                                                                                                                                                                                |
-| `jobs`           | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. The open jobs of a suspended client are hidden from workers, except from one whose booking on the job awaits payment (#351). Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. Moderators and super admins can release or remove jobs held for review, and remove an open job without a live booking (#351). They change only the status. `jeeker_system` can read jobs and update only their `status` column, and only from `open` to `filled`. The verified payment webhook uses this grant to fill the job. Price, currency and start time are fixed while the job has a live booking, which is one that is not cancelled or refunded (#352). |
-| `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. The insert trigger locks the job, so that no application lands on a job that is being cancelled. When a job becomes `cancelled`, whoever does it, the trigger `jobs_close_applications` sets its pending applications to `closed` and clears their shortlist flag (#351). Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                                 |
+| `offering_media` | Active actors and offering owners can read media. Active owning workers can insert or delete rows. `jeeker_app` has select, insert and delete grants. |
+| `offerings`      | Active actors can browse. Suspended owners can read their own offerings. Owning workers can create and edit an offering. Worker inserts must leave the derived statistics at their defaults. No request can change those statistics, or move an offering to another category (#206).                                                                                                                                                                                                                                                                                                                                |
+| `jobs`           | Owners, active actors browsing open jobs, active workers on qualifying bookings, and active case admins can read. The open jobs of a suspended client are hidden from workers, except from one whose booking on the job awaits payment (#351). Active clients can post an open job or submit it for review. A review-required category must start in review. Clients can edit their own jobs and cancel an open job. The category cannot change (#206). Moderators and super admins can release or remove jobs held for review, and remove an open job without a live booking (#351). They change only the status. `jeeker_system` can read jobs and update only their `status` column: from `open` to `filled`, and from `filled` back to `open` or to `cancelled` after a cancellation. The verified payment webhook uses this grant to fill the job. Price, currency and start time are fixed while the job has a live booking, which is one that is not cancelled or refunded (#352). |
+| `applications`   | Applicants and active clients who own the linked job can read. Active workers submit pending applications to open jobs accepting applications, using their own offering in the job category. The insert trigger locks the job, so that no application lands on a job that is being cancelled. After the insert policy, the trigger `applications_check_requirements` refuses an application (JK006) while the worker lacks an approved certificate for an active requirement of the category (#263). When a job becomes `cancelled`, whoever does it, the trigger `jobs_close_applications` sets its pending applications to `closed` and clears their shortlist flag (#351). Workers can edit their note or withdraw a pending application. The job's client can shortlist or reject a pending application. The client initiates checkout after confirming the hire, and the verified payment webhook records the application as hired through `jeeker_system`, which can read applications and update their status.                                 |
 | `bookings`       | Either party and active case admins can read. The hiring client can create an unpaid booking for their open job and a matching pending application. The database verifies the job price, currency and fee. The API calculates the fee using the shared rate. `jeeker_system` can read bookings and update their state and deadline columns.                                                                                                                                                                                                       |
 | `booking_proof_photos` | Active booking parties can read through `jeeker_app`. Only the booking worker can insert, while funded and with their own uploader ID. There are no runtime update or delete grants. |
 | `disputes` | Booking parties, active admins and system can read. Active parties can insert under their own user ID on a funded or marked-done booking. App writes are limited to the booking, raiser, reason and evidence columns. |
@@ -706,6 +708,6 @@ Future tables receive their own access rules when their migrations are added.
 
 ### Suspending accounts (#118)
 
-`users.suspended_at` changes only through `public.set_user_suspended(target, suspend, reason)`, a security definer function for active moderators and super admins that writes the `user.suspend` or `user.restore` audit row in the same transaction. `guard_user_update` no longer exempts `suspended_at` for admin updates, so a direct update from `jeeker_app` is `42501` outside system mode. `public.admin_user_history(target)` returns a user's history counts to any active admin.
+`users.suspended_at` changes only through `public.set_user_suspended(target, suspend, reason)`, a security definer function for active moderators and super admins that writes the `user.suspend` or `user.restore` audit row in the same transaction. `jeeker_app` has no right to update the column, so a direct update is `42501` (#206). `public.admin_user_history(target)` returns a user's history counts to any active admin.
 
 While `suspended_at` is set, `jobs_api_select` hides the user's open jobs from workers, who then cannot list, open or apply to them. A worker whose booking on the job awaits payment still sees it. The jobs themselves do not change, so a restore brings them back (#351).

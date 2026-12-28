@@ -1,16 +1,14 @@
 import { readFile } from 'node:fs/promises';
 
-import { Client } from 'pg';
 import { expect, test } from 'vitest';
 
+import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresAdminOverviewRepository } from './overview.repository.postgres';
 
-const ownerUrl = process.env.TEST_DATABASE_URL;
-
-test.skipIf(!ownerUrl || !process.env.TEST_APP_DATABASE_URL)(
+test.skipIf(!hasTestDatabase)(
   'counts review jobs and open disputes as support through the app role',
   async () => {
-    const client = new Client({ connectionString: ownerUrl });
+    const { client, db } = testDatabase();
     await client.connect();
     try {
       // Keep fixtures and the expected counts in the same snapshot, isolated from other suites.
@@ -29,14 +27,7 @@ test.skipIf(!ownerUrl || !process.env.TEST_APP_DATABASE_URL)(
                (md5('cancel-job-booking')::uuid, md5('client')::uuid, 'Fixture resolved dispute', 'resolved')
       `);
       const actor = await client.query<{ id: string }>("select md5('support')::uuid as id");
-      await client.query('set local role jeeker_app');
-      const repo = new PostgresAdminOverviewRepository({
-        asSystem: () => { throw new Error('Overview must use the signed-in actor'); },
-        async asUser(userId, query) {
-          await client.query("select set_config('app.user_id', $1, true), set_config('app.system', 'off', true)", [userId]);
-          return query(client);
-        },
-      });
+      const repo = new PostgresAdminOverviewRepository(db);
       await expect(repo.countQueues(actor.rows[0]!.id)).resolves.toEqual({
         jobsInReview: Number(before.rows[0]!.jobs) + 1,
         openDisputes: Number(before.rows[0]!.disputes) + 1,
