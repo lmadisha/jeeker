@@ -7,7 +7,7 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
-- To protect the service, an account that sends a very large number of changes in one minute is now asked to wait a moment. What you typed or chose stays where it is (#382).
+- To protect the service, an account that sends a very large number of changes in one minute is now asked to wait a moment. What you typed stays where it is (#382).
 
 - When you hire someone, the button now says what you pay, for example "Pay R1,725", and stays in view while you scroll. The total is shown in large figures (#362).
 

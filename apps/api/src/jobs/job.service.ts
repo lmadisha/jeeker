@@ -174,7 +174,7 @@ export class JobService {
     return { application };
   }
 
-  /** Reads only. The AI sees the job's category and title and the worker's own numbers, never a person. */
+  /** Saves nothing but the count for the limit. The AI sees the job's category and title and the worker's own numbers, never a person. */
   async draftNote(userId: string, id: string): Promise<DraftNoteResult> {
     const facts = await this.jobs!.draftFacts(userId, id);
     if (typeof facts === 'string' || 'kind' in facts) return facts;

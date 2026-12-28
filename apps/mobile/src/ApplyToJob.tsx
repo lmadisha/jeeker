@@ -174,7 +174,7 @@ function Application({ id, token, queue }: { id: string; token: string | null | 
       } else if (code === 'not_found') setState({ kind: 'notFound' });
       else if (code === 'already_applied') setState({ kind: 'alreadyApplied' });
       else if (Object.hasOwn(applyErrors, code)) setState({ kind: 'blocked', code });
-      else setState({ ...state, sending: false, failed: true, failureCode: code === 'offline_queue_unavailable' ? code : undefined });
+      else setState({ ...state, sending: false, failed: true, failureCode: code === 'offline_queue_unavailable' || code === 'rate_limited' ? code : undefined });
     } finally {
       inFlight.current = false;
     }

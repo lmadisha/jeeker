@@ -37,7 +37,7 @@ The app decides what to do from `code` and shows the matching text from `package
 
 ### Changes per account
 
-An account can send 120 requests a minute that change something (`ACCOUNT_WRITES_PER_MINUTE`, #382). Every authenticated `POST`, `PUT`, `PATCH` and `DELETE` counts, also one that is then refused or that repeats an earlier key. The window is a fixed minute that starts with the first counted request. The count is in PostgreSQL, so all API processes share it and it lasts through a restart. Over the limit the answer is `429 rate_limited` with `details.reason` `too_many_requests`, `Retry-After` and `details.retry_after_seconds`, and nothing else happens: send the same request with the same key after the wait.
+An account can send 120 requests a minute that change something (`ACCOUNT_WRITES_PER_MINUTE`, #382). Every authenticated `POST`, `PUT`, `PATCH` and `DELETE` counts, also one that is then refused or that repeats an earlier key. The window is a fixed minute that starts with the first counted request. The count is in PostgreSQL, so all API processes share it and it lasts through a restart. Without the counter's settings each process counts for itself (`docs/environments.md`). Where a suspended account gets `403`, it gets that first and is not counted. Over the limit the answer is `429 rate_limited` with `details.reason` `too_many_requests`, `Retry-After` and `details.retry_after_seconds`, and nothing else happens: send the same request with the same key after the wait.
 
 This limit does not cover `GET` requests, `GET /health`, the [payment webhook](#payment-webhook), `/v1/tasks/*` or `/v1/auth/*`, which has [its own limits](#sign-in).
 
