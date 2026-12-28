@@ -1,4 +1,5 @@
 import {
+  addressInText,
   AI_DRAFT_LIMIT,
   AI_LIMIT_WINDOW_MS,
   AI_REASON_APPLICANTS,
@@ -20,7 +21,7 @@ import messages from '../../../../packages/i18n/src/en.json';
 import { guardedNote, guardedReasons, type AiAdapter } from '../adapters/ai';
 import { applicantRulesReason, scoreMatch } from '../matching/score';
 
-import type { DraftFacts, DraftFactsResult, JobApplicantRow, JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
+import type { AddressInText, DraftFacts, DraftFactsResult, JobApplicantRow, JobChanges, JobRepository, NewJob, OpenJobPoint, OpenJobsQuery } from './job.repository';
 
 // ponytail: counters live in process memory, so the ceilings are per container instance.
 // Move the counters to Postgres or Redis when the API scales out.
@@ -88,7 +89,9 @@ export class JobService {
    * client's own id. 'unknown_category' means the category does not exist or is not active.
    * Flagged-word review is not decided (docs/decisions.md), so only the category holds a job back.
    */
-  async post(userId: string, input: Omit<NewJob, 'status'>): Promise<Job | 'unknown_category'> {
+  async post(userId: string, input: Omit<NewJob, 'status'>): Promise<Job | AddressInText | 'unknown_category'> {
+    const field = addressInText(input);
+    if (field) return { kind: 'address_in_text', field };
     const category = await this.jobs!.findCategory(userId, input.category_id);
     if (!category) return 'unknown_category';
     const job = await this.jobs!.create(userId, { ...input, status: category.needs_review ? 'in_review' : 'open' });

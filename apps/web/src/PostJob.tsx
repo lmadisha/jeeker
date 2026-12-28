@@ -10,7 +10,7 @@ import {
 } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { radius, size, space, type } from '@jeeker/design-tokens';
-import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
+import { addressInText, feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
@@ -118,7 +118,8 @@ function problemFor(error: unknown): { message: string; field?: string; notVerif
   if (!(error instanceof ApiError) || error.code === 'network_error') return { message: t.offline };
   if (error.status === 422) {
     const field = String(error.details?.field ?? '');
-    return { message: (t.invalidFields as Record<string, string>)[field] ?? t.invalid, field };
+    const messages = error.details?.reason === 'address_in_text' ? t.addressInText : t.invalidFields;
+    return { message: (messages as Record<string, string>)[field] ?? t.invalid, field };
   }
   if (error.code === 'id_not_verified') return { message: en.notVerified.body, notVerified: true };
   if (error.status === 403) return { message: t.notAllowed, error };
@@ -259,7 +260,11 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
           e.preventDefault();
           if (step === finalStep) {
             if (!posting) void submit();
-          } else if (valid[step]) setStep(step + 1);
+          } else if (valid[step]) {
+            const field = step === 1 ? addressInText(draft) : undefined;
+            if (field) setProblem({ message: t.addressInText[field], field });
+            else setStep(step + 1);
+          }
         }}
         style={{ display: 'flex', flexDirection: 'column', gap: space[4] }}
       >
@@ -310,8 +315,8 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
             <DateField label={t.date} value={draft.date} min={localDateValue()} onChange={(date) => edit({ date })} />
             <TimeField label={t.time} value={draft.time} savedTime={originalTime} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
             <Field label={t.area} hint={t.areaHint} value={draft.area} maxLength={MAX_JOB_AREA_LENGTH}
-              onChange={(event) => edit({ area: event.target.value })} error={problem?.field === 'area' ? problem.message : undefined} />
-            <Field label={t.address} autoComplete="street-address" value={draft.address} onChange={(e) => edit({ address: e.target.value })} error={problem?.field === 'address'} />
+              onChange={(event) => edit({ area: event.target.value })} error={problem?.field === 'area'} />
+            <Field label={t.address} hint={t.addressHint} autoComplete="street-address" value={draft.address} onChange={(e) => edit({ address: e.target.value })} error={problem?.field === 'address'} />
             <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onClick={locate} />
             {draft.lat !== undefined && locating !== 'denied' && <Body>{t.locationSet}</Body>}
             {locating === 'denied' && <ErrorText>{t.locationDenied}</ErrorText>}
@@ -370,7 +375,7 @@ export function PostJobForm({ client, onDone, onMyJobs, editing }: {
           disabled={!valid[step] || posting || (step === finalStep && !canSubmit)}
           label={step < finalStep ? t.next : posting ? (editing ? en.myJobs.saving : t.posting) : problem ? t.retry : editing ? en.myJobs.save : t.post}
         />
-        {step > firstStep && <Button quiet label={t.back} onClick={() => setStep(step - 1)} />}
+        {step > firstStep && <Button quiet label={t.back} onClick={() => { setProblem(undefined); setStep(step - 1); }} />}
         {editing && <Button quiet label={en.myJobs.discard} onClick={onDone} />}
       </form>
     </Screen>

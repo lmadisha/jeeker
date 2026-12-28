@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, WEEK_DAYS, type Category, type Job, type JobApplication, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
+import { addressInText, MY_APPLICATIONS_LIMIT, URGENT_WINDOW_MS, WEEK_DAYS, type Category, type Job, type JobApplication, type MyApplication, type MyOffering, type OpenJob } from '@jeeker/shared';
 
 import type { InMemoryBlockRepository } from '../blocks/block.repository.fake';
 import type { MatchInput } from '../matching/score';
@@ -367,7 +367,11 @@ export class InMemoryJobRepository implements JobRepository {
     if (!row) return 'not_found';
     if (this.hasBooking(id) || (row.status !== 'open' && (row.status !== 'in_review' || 'status' in input))) return 'job_not_open';
     if ('status' in input) this.cancel(row);
-    else Object.assign(row, input);
+    else {
+      const field = addressInText({ ...row, ...input } as Job);
+      if (field) return { kind: 'address_in_text', field };
+      Object.assign(row, input);
+    }
     return publicJob(row);
   }
 }

@@ -1,7 +1,7 @@
 import { ApiError, listCategories, newIdempotencyKey, postJob, updateJob, type ClientOptions } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
-import { feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
+import { addressInText, feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
@@ -71,7 +71,8 @@ function problemFor(error: unknown): { message: string; field?: string; notVerif
   if (!(error instanceof ApiError) || error.code === 'network_error') return { message: t.offline };
   if (error.status === 422) {
     const field = String(error.details?.field ?? '');
-    return { message: (t.invalidFields as Record<string, string>)[field] ?? t.invalid, field };
+    const messages = error.details?.reason === 'address_in_text' ? t.addressInText : t.invalidFields;
+    return { message: (messages as Record<string, string>)[field] ?? t.invalid, field };
   }
   if (error.code === 'id_not_verified') return { message: en.notVerified.body, notVerified: true };
   if (error.status === 403) return { message: t.notAllowed, error };
@@ -189,7 +190,12 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   }
 
   const chosen = Array.isArray(categories) ? categories.find((x) => x.id === draft.categoryId) : undefined;
-  const next = () => (step === finalStep ? void submit() : setStep(step + 1));
+  const next = () => {
+    if (step === finalStep) return void submit();
+    const field = step === 1 ? addressInText(draft) : undefined;
+    if (field) setProblem({ message: t.addressInText[field], field });
+    else setStep(step + 1);
+  };
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }} keyboardShouldPersistTaps="handled">
@@ -258,7 +264,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
             <TimeField label={t.time} value={draft.time} savedTime={originalTime} onChange={(time) => edit({ time })} error={problem?.field === 'starts_at' ? problem.message : undefined} />
             <Field label={t.area} hint={t.areaHint} value={draft.area} maxLength={MAX_JOB_AREA_LENGTH}
               onChangeText={(area) => edit({ area })} error={problem?.field === 'area' ? problem.message : undefined} />
-            <Field label={t.address} autoComplete="street-address" value={draft.address} onChangeText={(address) => edit({ address })} error={problem?.field === 'address' ? ' ' : undefined} />
+            <Field label={t.address} hint={t.addressHint} autoComplete="street-address" value={draft.address} onChangeText={(address) => edit({ address })} error={problem?.field === 'address' ? ' ' : undefined} />
             <Button quiet label={locating === 'busy' ? t.locating : t.useLocation} disabled={locating === 'busy'} onPress={() => void locate()} />
             {draft.lat !== undefined && locating !== 'denied' && locating !== 'unavailable' && <Body>{t.locationSet}</Body>}
             {locating === 'denied' && <ErrorText>{t.locationDenied}</ErrorText>}
@@ -306,7 +312,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
           onPress={next}
           label={step < finalStep ? t.next : posting ? (editing ? en.myJobs.saving : t.posting) : problem ? t.retry : editing ? en.myJobs.save : t.post}
         />
-        {step > firstStep && <Button quiet label={t.back} onPress={() => setStep(step - 1)} />}
+        {step > firstStep && <Button quiet label={t.back} onPress={() => { setProblem(undefined); setStep(step - 1); }} />}
         {step === firstStep && !editing && <Back />}
         {editing && <Button quiet label={en.myJobs.discard} onPress={onDone} />}
       </ScrollView>
