@@ -193,7 +193,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - Ledger amounts are positive whole cents, and the type (hold, release, fee, refund) gives the direction. (#94)
 - The API gives every ledger row a retry key, so that a repeated write cannot count twice. The database requires one for every release, fee and refund, and for the hold that funds a booking. A booking has at most one hold, one release and one fee, and any number of refunds. (#94, #207)
 - A paid booking can be completed or refunded only when the ledger accounts for the whole hold. (#207)
-- Earnings come from the ledger. Workers see what is released and what is held, always their own share without the client's fee. The screens say Released, not Paid, because the payout can still be on its way. A booking without a ledger entry is not listed. (#101)
+- Earnings come from the ledger, and the payout says whether the money is gone. Workers see what was sent, what is on its way and what is held, always their own share without the client's fee. Nothing is called Sent while its payout is waiting, failed or not known. A failed payout says "Payout could not be sent", and its amount stays under On its way. A booking without a ledger entry is not listed. (#101, #266)
 - Everything is in rand for now. Earnings skip a booking in another currency and log its ID, so that one odd row does not hide the rest. (#101)
 - The client's payments come from the ledger too: a hold is a charge, a refund is a refund. A charge receipt shows the fee. A refund receipt does not, because the ledger does not say how the fee was treated. (#96)
 - A receipt number is `JK-` and the first eight characters of the ledger ID in capitals. It needs no counter and shows no provider ID. (#96)
