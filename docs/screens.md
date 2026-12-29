@@ -155,19 +155,11 @@ Eleven web screens let your team verify people, review jobs, settle disputes and
 | A-01 | Sign in        | Admin accounts only                                                                              | FR-23         |
 | A-02 | Overview       | How many items wait in each queue, plus any alert from the daily payment check                   | FR-23, NFR-06 |
 | A-03 | Verifications  | ID documents and certificates waiting for a decision, with approve and reject. The ID part is built (#66): queue, image, approve, reject with a reason. Certificates are decided here too (#72): each row is labelled ID document or Certificate with its requirement and category, and the image and decision use the certificate endpoints | FR-02, FR-04  |
-| A-04 | Jobs in review | Posts held back for review, with release and remove                                              | FR-23         |
-
-| A-03 | Verifications  | ID documents and certificates waiting for a decision, with approve and reject. The ID part is built (#66): queue, image, approve, reject with a reason. Certificates follow in #72 | FR-02, FR-04  |
 | A-04 | Jobs in review | Posts held back for review, with release and remove. Built (#117): reached from the Jobs in review tile, a list, then a detail with Release and Remove with a reason. View job on a report (A-06) opens the same detail for a job in any status, with the status shown. There, an open job can be removed, unless it has a live booking (#351) | FR-23         |
-| A-05 | Disputes       | Each dispute with evidence and its money trail, and a decision to release, refund or split | FR-18         |
+| A-05 | Disputes       | Each dispute with evidence and its money trail, and a decision to release, refund or split. Finance and super admins open the oldest-first queue from Open disputes. Detail shows the booking, evidence, chat and money trail. Release, Refund and Split show each recipient’s amount before confirmation | FR-18         |
 | A-06 | Reports        | Reports about users and jobs, with action and dismiss. Built (#111): reached from the Open reports tile, an oldest-first list, then a detail with the reporter, reason, details, target id and open count, and Action or Dismiss with an optional note. On a report about a job, View job opens the job (A-04), so that it can be removed before or after the decision (#351). Taking action does not suspend anyone or remove a job by itself. Suspend an account in A-07 | FR-20         |
-| A-05 | Disputes | Finance and super admins open the oldest-first queue from Open disputes. Detail shows the booking, evidence, chat and money trail. Release, Refund and Split show each recipient’s amount before confirmation. | FR-18 |
-| A-06 | Reports        | Reports about users and jobs, with action and dismiss                                            | FR-20         |
-| A-07 | Users          | Search for a user, see their history, suspend or restore the account                             | FR-23         |
-| A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23 Built (#119): super admin only, from the overview. A list of every category, active or not, with Add a category, an edit form (name, checked by staff, shown in Post a job and Add a category) and, per category, its requirements to add, rename, stop requiring or require again. Nothing is deleted. Per-area categories are out of scope | FR-23         |
-| A-06 | Reports        | Reports about users and jobs, with action and dismiss                                            | FR-20         |
 | A-07 | Users          | Search for a user, see their history, suspend or restore the account. Built (#118): "Find a user" on the overview opens a search by exact phone or name prefix. A result opens the account (masked phone, roles, levels, ID verified, status, history counts). Moderators and super admins enter a reason and Suspend, or Restore; staff targets need a super admin. Loading, empty, error, offline and retry states | FR-23         |
-| A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |
+| A-08 | Categories     | Create and edit categories and what each one requires. Built (#119): super admin only, from the overview. A list of every category, active or not, with Add a category, an edit form (name, checked by staff, shown in Post a job and Add a category) and, per category, its requirements to add, rename, stop requiring or require again. Nothing is deleted. Per-area categories are out of scope | FR-23         |
 | A-09 | Audit log      | Every admin action and money movement, in order. Built (#120): super admin only, from the overview. The log loads 50 at a time with a type filter, above a Staff list to grant, change or remove an admin level or add staff by user ID | NFR-08        |
 | A-10 | Support requests | Messages users sent from Help, open first, with Close. Built (#161): reached from the overview for support, moderator and super admin. Staff cannot close a request they sent | FR-20 |
 | A-11 | Failed payments | Refunds and worker payouts that could not be sent, oldest first, with the amount, the job, the booking, the attempts, the error code and the time. A late or wrong payment that must go back (#218) also shows its reference, its payment ID and the reason. Send again asks for a confirmation and then puts the payment back in the queue. The amount and the person cannot be changed. Built (#250): finance and super admins, from the overview. Payments of their own bookings are not in the list | FR-23, NFR-06 |
@@ -247,8 +239,9 @@ S-11 and the completed C-09 flow link to **Leave a review** during the
 `/bookings/[id]/review` has a labelled 1–5 star picker, an optional comment
 with a 500-character counter, and a retryable submit action. The author can
 see a pending review. Both reviews appear after the other party submits.
-If the deadline passes first, S-14 shows the closed state and the author's
-review remains private. One-sided publication is tracked in #108.
+If the deadline passes first, a job that runs every hour publishes a review
+that is alone (#108). Until then S-14 shows the closed state and tells the
+author that the review is still private.
 The client keeps the price, fee and total. The worker sees **Paid {amount}**
 when the API reports a sent payout. Pending and failed payouts have their own
 status text.

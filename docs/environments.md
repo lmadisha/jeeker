@@ -141,7 +141,8 @@ A request-scoped Vercel function can settle a client confirmation, but
 automatic provider dispatch requires a separate long-lived process. The
 deployed TradeSafe adapter and transfer-confirmation webhook are tracked in
 #225. Keep `PAYOUTS_LIVE` unset for now. Even with `PAYOUTS_LIVE=true`, the
-dispatcher leaves live rows pending until #100 provides real destinations.
+dispatcher leaves live rows pending: it does not send to the payout accounts
+that workers save (#100) yet.
 Cancellation refunds (#104) follow the same rule: live refunds stay pending
 until `REFUNDS_LIVE=true`, and the 60-second sweep sends them once it is set.
 The same goes for payments that cannot fund a booking (#218). Only that sweep

@@ -366,7 +366,7 @@ Malformed IDs, missing applications and applications on another client’s job r
 
 `POST /v1/applications/{id}/reject` uses the same verified-client, ownership and retry-key checks as [shortlist](#updating-the-shortlist). Send an empty body or `{}`. Other bodies return `422 validation_failed` with field `body`. A valid request sets a pending application to `rejected` and clears its shortlist flag. An already rejected application also succeeds. Hired, withdrawn and closed applications return `409 application_not_pending`.
 
-The response is `200 { "application": { "id": "<application UUID>", "status": "rejected" } }`. C-04 sends the request when the client-side undo ends or is flushed. Worker notifications are tracked in #115.
+The response is `200 { "application": { "id": "<application UUID>", "status": "rejected" } }`. C-04 sends the request when the client-side undo ends or is flushed. The worker gets no notice, push or email: My applications shows the new status.
 
 ### Viewing a worker profile
 
@@ -602,8 +602,9 @@ process returns the original response.
 | 422 | `validation_failed` | The key, stars or comment are invalid |
 
 The first review is private to its author until the second party submits.
-Both become public in the same transaction. Publishing a one-sided review
-when the window closes is tracked in #108.
+Both become public in the same transaction. If only one party reviews, a
+database job that runs every hour publishes that review after the window
+closes (#108).
 
 ### Mark a booking done
 
@@ -860,7 +861,7 @@ These endpoints cover what a user needs outside a job. The two AI endpoints only
 | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------- | ------------ |
 | `POST /v1/me/payout-account`    | Worker   | Sends bank details to the payment provider and stores only the token it returns                | FR-15        |
 | `GET /v1/me/payout-account`     | Worker   | Says whether a payout account is saved. Never returns the token                                 | FR-15        |
-| `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs in the worker's active categories, ranked by fit. Reasons follow in #123 | FR-24        |
+| `GET /v1/recommendations/jobs`  | Worker   | Lists open jobs in the worker's active categories, ranked by fit, each with a [reason](#recommended-jobs-fr-24) | FR-24        |
 | `POST /v1/jobs/{id}/draft-note` | Worker   | [Returns a suggested note](#drafting-an-application-note) for an application. Nothing is sent until the worker applies | FR-25, FR-27 |
 | `POST /v1/reports`              | Any user | Reports a user or a job to the admins                                                          | FR-20        |
 | `POST /v1/support-requests`     | Any user | [Sends a support request](#support-requests-fr-20-s-17-161) stored for staff                   | FR-20        |
@@ -1104,7 +1105,7 @@ All three routes return `Cache-Control: no-store` and call `can()` first (`403 f
 - `GET /v1/admin/users/{id}` (`admin.users.view`) returns `{ "user": { ...summary, "userLevel", "idVerified", "suspendedAt", "createdAt", "history": { "jobsPosted", "bookingsAsClient", "bookingsAsWorker", "completedBookings", "openDisputes", "reportsAgainst" } } }`. The counts come from `public.admin_user_history()`. Never returned: date of birth, ID documents, storage paths, bank or payout details. Unknown or malformed ids are `404 not_found`.
 - `POST /v1/admin/users/{id}/suspend` (`admin.users.suspend`: moderator and super admin) takes `{ "suspend": boolean, "reason"? }` (reason 1 to 500 characters when sent) and requires an `Idempotency-Key`. It returns `{ "user": { "id", "suspended" } }`. `403 forbidden` for the caller's own row, and for a staff target unless the caller is a super admin. `404 not_found` for an unknown id. The change and its `user.suspend` or `user.restore` audit row (`details` `{ "reason" }`) happen in one transaction in `public.set_user_suspended()`. Suspending a suspended account, or restoring an active one, changes and records nothing.
 
-**Suspended accounts.** `signedIn` in `apps/api/src/accounts/routes.ts` refuses a suspended user on every authenticated route with `403 account_suspended`. Only `GET /v1/me` (so the app can say why) and `DELETE /v1/me/devices/{token}` (so signing out still removes the phone) are exempt. The user is refused until a moderator or super admin restores the account. Until then, workers cannot see or apply to the user's open jobs, because the policy `jobs_api_select` leaves them out (#351). No notice is sent to the user: the notifications table has a shared kind list and none was added.
+**Suspended accounts.** `signedIn` in `apps/api/src/accounts/routes.ts` refuses a suspended user on every authenticated route with `403 account_suspended`. Only `GET /v1/me` (so the app can say why) and `DELETE /v1/me/devices/{token}` (so signing out still removes the phone) are exempt. The user is refused until a moderator or super admin restores the account. Until then, workers cannot see or apply to the user's open jobs, because the policy `jobs_api_select` leaves them out (#351). Neither a suspension nor a restoration adds a notice to the user's list. Both send an email, without the reason, if the user has a verified address (#310).
 
 ### Payment webhook
 

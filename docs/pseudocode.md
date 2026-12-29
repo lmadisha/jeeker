@@ -361,8 +361,7 @@ function submitReview(authorId, bookingId, stars, comment):
     if reviews.count(bookingId) == 2:
         publishReviews(bookingId)
 
-// Deferred to #108. No scheduled publication in #107.
-scheduled daily: closeReviewWindows()
+scheduled hourly: closeReviewWindows()                 // pg_cron (#108)
     for each booking where reviewWindowEndsAt < now and reviews are unpublished:
         publishReviews(booking.id)                     // one-sided reviews still count
 ```
