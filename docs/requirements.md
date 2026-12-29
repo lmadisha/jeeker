@@ -106,7 +106,7 @@ The app must work on a cheap Android phone with costly, patchy data, and it must
 | NFR-03 | Connectivity | Apply, send message and mark done are queued when offline and retried when the connection returns |
 | NFR-04 | Performance | The job list shows its first screen within 3 seconds on a 3G connection. See the [measurement procedure](job-list-performance.md) |
 | NFR-05 | Access control | A user reads only their own applications, chats and payments. The rule is enforced in the database, not only in the app |
-| NFR-06 | Money | Every money movement is recorded in a ledger and is safe to retry. Escrow status changes only on a verified message from the payment provider |
+| NFR-06 | Money | Every money movement of a booking is recorded in the ledger. A payment that cannot fund a booking is recorded in `unmatched_charges`, together with its refund. Both are safe to retry. Escrow status changes only on a verified message from the payment provider |
 | NFR-07 | Privacy | Personal information is handled under POPIA: collect the minimum, get consent, delete on request, and keep ID documents in private storage |
 | NFR-08 | Safety | The exact job address is shown only to the job’s client and to the hired worker during a funded, active booking. Every report, dispute and admin action leaves an audit trail |
 | NFR-09 | Recovery | Daily database backups, with a restore tested before launch |

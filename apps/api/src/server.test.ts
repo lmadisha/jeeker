@@ -85,10 +85,39 @@ const webhookTest = test.extend<{
   },
 });
 
+/** Answers the webhook's queries from one booking row, and keeps the holds and late payments that are saved. */
+function paymentDb(booking?: Record<string, unknown>) {
+  const late: unknown[][] = [];
+  let held = false;
+  const query = vi.fn(async (statement: string, params: unknown[] = []) => {
+    if (/pg_advisory_xact_lock/i.test(statement)) return { rows: [] };
+    if (/from public\.ledger_entries/i.test(statement))
+      return { rows: held ? [{ same: true, status: booking?.status }] : [] };
+    if (/insert into public\.unmatched_charges/i.test(statement)) {
+      late.push(params);
+      return { rows: [], rowCount: 1 };
+    }
+    if (/from public\.unmatched_charges/i.test(statement))
+      return { rows: late.filter((row) => row[0] === params[0]).map(() => ({ same: true })) };
+    if (/from public\.jobs j/i.test(statement))
+      return { rows: [{ job: 'open', application: 'pending' }] };
+    if (statement.trim().startsWith('select')) return { rows: booking ? [{ ...booking }] : [] };
+    if (/update public\.bookings/i.test(statement)) {
+      booking!.status = 'funded';
+      held = true;
+    }
+    return { rows: [], rowCount: 1 };
+  });
+  const tx = { query: query as unknown as Tx['query'] };
+  const systemDb: SystemDb = { transaction: (run) => run(tx) };
+  return { systemDb, tx, query, late };
+}
+
 webhookTest(
-  'acknowledges the original signed bytes and omits a malformed booking reference from retry alarms',
+  'acknowledges the original signed bytes and omits a malformed booking reference from the alarm',
   async ({ paymentProvider, start }) => {
-    const url = await start({ paymentProvider, systemDb: unusedSystemDb });
+    const { systemDb, late } = paymentDb();
+    const url = await start({ paymentProvider, systemDb });
     const eventId = randomUUID();
     const reference = 'https://example.test/unexpected-reference';
     const body = signedBody.replace('event-1', eventId).replace('booking-1', reference);
@@ -101,11 +130,10 @@ webhookTest(
         expect(response.status).toBe(200);
         expect(await response.text()).toBe('');
       }
-      expect(alarm).toHaveBeenCalledTimes(2);
       expect(alarm.mock.calls).toEqual([
         ['Payment webhook alarm', 'ignored_unknown_booking', { eventId, bookingId: undefined }],
-        ['Payment webhook alarm', 'ignored_unknown_booking', { eventId, bookingId: undefined }],
       ]);
+      expect(late).toEqual([[eventId, reference, null, 11500, 'ZAR', 'unknown_booking']]);
     } finally {
       alarm.mockRestore();
     }
@@ -124,16 +152,8 @@ webhookTest(
       application_id: randomUUID(),
       job_id: randomUUID(),
     };
-    const query = vi.fn(async (statement: string) => {
-      if (/from public\.jobs j/i.test(statement))
-        return { rows: [{ job: 'open', application: 'pending' }] };
-      if (statement.trim().startsWith('select')) return { rows: [{ ...booking }] };
-      if (/update public\.bookings/i.test(statement)) booking.status = 'funded';
-      return { rowCount: 1 };
-    });
-    const tx = { query: query as unknown as Tx['query'] };
+    const { systemDb, tx, query, late } = paymentDb(booking);
     const append = vi.spyOn(InMemoryLedgerRepository.prototype, 'append');
-    const systemDb: SystemDb = { transaction: (run) => run(tx) };
     const url = await start({ paymentProvider, systemDb });
     const body = signedBody.replace('booking-1', booking.id);
     const headers = paymentProvider.signMessage(Buffer.from(body));
@@ -145,8 +165,9 @@ webhookTest(
         expect(await response.text()).toBe('');
       }
 
-      expect(append).toHaveBeenCalledTimes(2);
-      expect(append).toHaveBeenCalledWith(
+      // The second message is known from the ledger and saves nothing.
+      expect(late).toEqual([]);
+      expect(append).toHaveBeenCalledExactlyOnceWith(
         {
           bookingId: booking.id,
           type: 'hold',
@@ -157,7 +178,6 @@ webhookTest(
         tx,
       );
       expect(await append.mock.results[0]?.value).toBe('written');
-      expect(await append.mock.results[1]?.value).toBe('replayed');
 
       const updates = query.mock.calls
         .map(([sql]) => sql)
@@ -173,30 +193,20 @@ webhookTest(
   },
 );
 
-for (const [name, bookingStatus, overrides] of [
-  ['cancelled booking', 'cancelled', {}],
-  ['incorrect amount', 'awaiting_payment', { amount: { cents: 11499, currency: 'ZAR' } }],
-  ['incorrect currency', 'awaiting_payment', { amount: { cents: 11500, currency: 'USD' } }],
-  ['unknown booking', null, {}],
-  ['failed charge', 'awaiting_payment', { type: 'CHARGE_FAILED' }],
-] satisfies [string, string | null, Partial<ProviderEvent>][]) {
-  webhookTest(`acknowledges a ${name} without writing`, async ({ paymentProvider, start }) => {
+for (const [name, bookingStatus, overrides, reason] of [
+  ['cancelled booking', 'cancelled', {}, 'not_payable'],
+  ['incorrect amount', 'awaiting_payment', { amount: { cents: 11499, currency: 'ZAR' } }, 'amount_mismatch'],
+  ['incorrect currency', 'awaiting_payment', { amount: { cents: 11500, currency: 'USD' } }, 'amount_mismatch'],
+  ['unknown booking', null, {}, 'unknown_booking'],
+  ['failed charge', 'awaiting_payment', { type: 'CHARGE_FAILED' }, null],
+] satisfies [string, string | null, Partial<ProviderEvent>, string | null][]) {
+  webhookTest(`acknowledges a ${name} without funding`, async ({ paymentProvider, start }) => {
     const bookingId = randomUUID();
-    const query = vi.fn(async () => ({
-      rows: bookingStatus
-        ? [
-            {
-              id: bookingId,
-              status: bookingStatus,
-              price_cents: '10000',
-              fee_cents: '1500',
-              currency: 'ZAR',
-            },
-          ]
-        : [],
-    }));
-    const tx = { query: query as unknown as Tx['query'] };
-    const systemDb: SystemDb = { transaction: (run) => run(tx) };
+    const { systemDb, query, late } = paymentDb(
+      bookingStatus
+        ? { id: bookingId, status: bookingStatus, price_cents: '10000', fee_cents: '1500', currency: 'ZAR' }
+        : undefined,
+    );
     const url = await start({ paymentProvider, systemDb });
     const body = JSON.stringify({
       id: 'event-1',
@@ -217,8 +227,15 @@ for (const [name, bookingStatus, overrides] of [
       const failed = overrides.type === 'CHARGE_FAILED';
       expect(response.status).toBe(200);
       expect(await response.text()).toBe('');
-      expect(query).toHaveBeenCalledTimes(failed ? 0 : 1);
-      if (!failed) {
+      const sent = JSON.parse(body) as ProviderEvent;
+      expect(late).toEqual(
+        reason
+          ? [['event-1', bookingId, reason === 'unknown_booking' ? null : bookingId,
+              sent.amount.cents, sent.amount.currency, reason]]
+          : [],
+      );
+      if (failed) expect(query).not.toHaveBeenCalled();
+      else {
         expect(query).toHaveBeenCalledWith(expect.stringMatching(/for update/i), [bookingId]);
         expect(alarm.mock.calls[0]?.[2]).toEqual({ eventId: undefined, bookingId });
       }

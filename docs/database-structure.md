@@ -343,6 +343,10 @@ constraint and requires at most one booking per application. Its pg_cron job run
 Migration and rollback manage the jobs when pg_cron is installed and the
 migrator has usage on the cron schema. The extension stays under admin control.
 
+`record_unmatched_charges` (#218) adds the list of payments that cannot fund a
+booking, and extends the settlement email and the account deletion check to them.
+Rollback refuses while a payment is stored.
+
 PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every
 migration then runs as `jeeker_migrator`.

@@ -39,8 +39,8 @@ describe.skipIf(!hasTestDatabase)('PostgresReconciliationRepository', () => {
         status === 'sent' ? randomUUID() : null, status === 'failed' ? 'Fixture' : null,
         sentAt, ...(table === 'payouts' ? [] : [clientId])],
     );
-  const atProvider = (type: ProviderTransaction['type'], cents: number, at: string) =>
-    provider.injectTransaction({ id: randomUUID(), reference: bookingId, type, at, amount: { cents, currency: 'ZAR' } });
+  const atProvider = (type: ProviderTransaction['type'], cents: number, at: string, reference: string = bookingId) =>
+    provider.injectTransaction({ id: randomUUID(), reference, type, at, amount: { cents, currency: 'ZAR' } });
   const check = async (period: TransactionRange) =>
     compareTransactions(await repo.ledgerEntries(period), await provider.listTransactions(period));
 
@@ -109,6 +109,50 @@ describe.skipIf(!hasTestDatabase)('PostgresReconciliationRepository', () => {
       expect(await check(day2)).toEqual({ checked: 0, differences: [] });
     },
   );
+
+  /** A payment that funded nothing, as the webhook keeps it and the sweep leaves it. */
+  const late = async (status: 'pending' | 'sent' | 'failed', updatedAt: string, reference: string = bookingId) => {
+    await client.query(
+      `insert into unmatched_charges (provider_event_id, reference, booking_id, amount_cents, currency, reason,
+         status, provider_operation_id, last_error, created_at, updated_at)
+       values ($1, $2, $3, 900, 'ZAR', $4, $5, $6, $7, $8, $9)`,
+      [randomUUID(), reference, reference === bookingId ? bookingId : null,
+        reference === bookingId ? 'duplicate_charge' : 'unknown_booking', status,
+        status === 'sent' ? randomUUID() : null, status === 'failed' ? 'Fixture' : null, writtenAt, updatedAt],
+    );
+    atProvider('charge', 900, writtenAt, reference);
+  };
+
+  test.each([bookingId, 'not-a-booking'])(
+    'a late payment to %s and its refund on the same day agree',
+    async (reference) => {
+      await late('sent', writtenAt, reference);
+      atProvider('refund', 900, writtenAt, reference);
+
+      expect(await check(day1)).toEqual({ checked: 2, differences: [] });
+    },
+  );
+
+  test('the refund of a late payment counts on the day it was sent', async () => {
+    await late('sent', sentAt);
+    atProvider('refund', 900, sentAt);
+
+    expect(await check(day1)).toEqual({ checked: 1, differences: [] });
+    expect(await check(day2)).toEqual({ checked: 1, differences: [] });
+  });
+
+  test.each([
+    ['pending', bookingId],
+    ['failed', bookingId],
+    ['failed', 'not-a-booking'],
+  ] as const)('a %s refund of a late payment to %s is missing on the first day', async (status, reference) => {
+    await late(status, sentAt, reference);
+
+    expect((await check(day1)).differences).toEqual([
+      { kind: 'missing_at_provider', reference, ledgerCents: 900, providerCents: null, currency: 'ZAR' },
+    ]);
+    expect(await check(day2)).toEqual({ checked: 0, differences: [] });
+  });
 
   test('a hold counts on the day of its ledger row', async () => {
     expect(await check(before)).toEqual({ checked: 1, differences: [] });

@@ -5,6 +5,7 @@ import { TextDecoder } from 'node:util';
 import type { Money } from '@jeeker/shared';
 
 import type {
+  ChargeRefundRequest,
   Checkout,
   CheckoutRequest,
   PaymentOperation,
@@ -154,6 +155,28 @@ export class FakePaymentProvider implements PaymentProvider {
 
     return runOnce(this.refunds, idempotencyKey, [reference, amount.cents, amount.currency], () => {
       this.debitHold(reference, amount);
+      const id = `refund-${this.refunds.size + 1}`;
+      this.recordTransaction(id, 'refund', reference, amount);
+      return { id };
+    });
+  }
+
+  async refundCharge({
+    chargeId,
+    reference,
+    amount,
+    idempotencyKey,
+  }: ChargeRefundRequest): Promise<PaymentOperation> {
+    const fields = ['charge', chargeId, reference, amount.cents, amount.currency];
+    return runOnce(this.refunds, idempotencyKey, fields, () => {
+      const charge = this.transactions.get(JSON.stringify(['charge', chargeId]));
+      if (
+        !charge ||
+        charge.reference !== reference ||
+        charge.amount.cents !== amount.cents ||
+        charge.amount.currency !== amount.currency
+      )
+        throw new Error('Unknown charge');
       const id = `refund-${this.refunds.size + 1}`;
       this.recordTransaction(id, 'refund', reference, amount);
       return { id };

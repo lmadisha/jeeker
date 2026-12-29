@@ -197,6 +197,42 @@ test('FR-15 registering a payout account returns an opaque token and replays an 
   ).rejects.toThrow('different request');
 });
 
+test('refundCharge gives back exactly the stored charge, once, and leaves the hold alone', async () => {
+  const { fake, provider } = setup();
+  const range = { from: new Date().toISOString(), to: new Date(Date.now() + 60_000).toISOString() };
+  await provider.createCheckout(checkoutRequest);
+  const body = Buffer.from(JSON.stringify(providerEvent));
+  await provider.verifyMessage(body, fake.signMessage(body));
+  const refund = {
+    chargeId: providerEvent.id,
+    reference: providerEvent.reference,
+    amount: providerEvent.amount,
+    idempotencyKey: 'late-refund',
+  };
+
+  for (const wrong of [
+    { chargeId: 'event-2' },
+    { amount: { cents: 11499, currency: 'ZAR' } },
+    { amount: { cents: 11500, currency: 'USD' } },
+    { reference: 'booking-2' },
+  ]) {
+    await expect(provider.refundCharge({ ...refund, ...wrong })).rejects.toThrow('Unknown charge');
+  }
+  const first = await provider.refundCharge(refund);
+  expect(await provider.refundCharge(refund)).toEqual(first);
+  await provider.releasePayout({
+    reference: checkoutRequest.reference,
+    destination: 'worker-account-1',
+    amount: checkoutRequest.amount,
+    idempotencyKey: 'payout-1',
+  });
+
+  const entries = await provider.listTransactions(range);
+  expect(entries.filter(({ type }) => type === 'refund')).toMatchObject([
+    { id: first.id, reference: providerEvent.reference, amount: providerEvent.amount },
+  ]);
+});
+
 test('lists only successful charges, refunds and payouts, once per operation', async () => {
   const provider = new FakePaymentProvider(testSecret);
   const from = new Date().toISOString();

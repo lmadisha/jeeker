@@ -148,6 +148,10 @@ select bag_eq(
        ('support_requests', 'support_requests_owner_insert'),
        ('support_requests', 'support_requests_owner_select'),
        ('support_requests', 'support_requests_staff_select'),
+       -- unmatched_charges_access.test.sql
+       ('unmatched_charges', 'unmatched_charges_system_insert'),
+       ('unmatched_charges', 'unmatched_charges_system_select'),
+       ('unmatched_charges', 'unmatched_charges_system_update'),
        -- system_role_access.test.sql
        ('jobs', 'jobs_system_select'),
        ('jobs', 'jobs_system_update'),

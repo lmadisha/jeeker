@@ -379,6 +379,25 @@ export interface Database {
           "close_key": string | null;
         };
       };
+      "unmatched_charges": {
+        Row: {
+          "id": string;
+          "provider_event_id": string;
+          "reference": string;
+          "booking_id": string | null;
+          "amount_cents": number;
+          "currency": string;
+          "reason": string;
+          "idempotency_key": string;
+          "status": string;
+          "attempts": number;
+          "next_attempt_at": string;
+          "provider_operation_id": string | null;
+          "last_error": string | null;
+          "created_at": string;
+          "updated_at": string;
+        };
+      };
       "user_settings": {
         Row: {
           "user_id": string;

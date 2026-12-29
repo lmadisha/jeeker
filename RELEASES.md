@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- If you pay too late, twice or the wrong amount, Jeeker now pays it back in full by itself and emails you when the money is sent. Before, someone had to do that by hand (#218).
+
 - Earnings now tells workers whether their money was sent, is on its way or could not be sent. Before, it could say "Released" while the payout was still waiting (#266).
 
 - Distances to jobs and applicants are now whole kilometres, measured from an approximate place, to protect where a job is and where you live (#286, #287, #404).

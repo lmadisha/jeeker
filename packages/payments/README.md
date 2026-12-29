@@ -6,13 +6,31 @@ body bytes and headers. Checkout returns a URL. The API relies on a verified cha
 success event to confirm funding.
 
 Verification does not reject replays. Callers MUST dedupe on `event.id` before
-acting. The webhook handler in #54 uses the ledger's unique `provider_event_id`
-column. Real adapters should reject stale messages using the provider's
-timestamp header if one is available.
+acting. It names the charge, not the message: every message about one charge has
+the same ID. The webhook handler saves it as `provider_event_id`, in the ledger or,
+if the charge cannot fund its booking, in `unmatched_charges` (#218). Real adapters
+should reject stale messages using the provider's timestamp header if one is
+available.
 
-The API passes the booking ID as the reference for every write. It reuses the same
-idempotency key and request fields when retrying an operation. Amounts use
-`Money` from `@jeeker/shared` with positive integer cents and an ISO 4217 currency code.
+The API passes the booking ID as the reference of a checkout, a payout and a
+refund. It reuses the same idempotency key and request fields when retrying an
+operation. Amounts use `Money` from `@jeeker/shared` with positive integer cents
+and an ISO 4217 currency code.
+
+`refundCharge` pays back exactly one charge, in full. The hold and the other charges
+of the same reference stay as they are. Its reference is the one that came with the
+charge, so it can name no booking.
+
+A real adapter must also keep to this (#225):
+
+- The ID and the reference of a charge have at most 255 characters. The database
+  refuses longer ones, and the webhook answers 500 each time.
+- The ID of a charge never starts with `refund:`, `release:` or `fee:`. Those are
+  our own keys in the ledger.
+- A repeated key gives the same operation, also days later. Tries can be far apart.
+- Every call ends by itself after a time limit. The callers set none.
+- Each environment has its own provider account. Otherwise the daily check and the
+  charge IDs of two environments mix.
 
 `FakePaymentProvider` from `@jeeker/payments/testing` keeps one simulated hold per
 booking reference and tracks the balance available for payouts and refunds.
