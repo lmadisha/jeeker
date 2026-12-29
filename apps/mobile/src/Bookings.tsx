@@ -11,7 +11,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { LoadingState, EmptyState, RequestState, NotAllowedState } from './components/ScreenState';
 import { BookingReview } from './BookingReview';
@@ -358,7 +358,8 @@ function Choice({ label, selected, tab, onPress }: {
 }) {
   const { colours } = useTheme();
   return (
-    <Pressable accessibilityRole={tab ? 'tab' : 'button'} accessibilityState={{ selected }}
+    // React Native passes `tab` on to Android only, so VoiceOver gets a button.
+    <Pressable accessibilityRole={tab && Platform.OS !== 'ios' ? 'tab' : 'button'} accessibilityState={{ selected }}
       onPress={onPress} style={({ pressed }) => ({
         flexGrow: 1, minHeight: size.touchMin, minWidth: size.touchMin, paddingHorizontal: space[2],
         justifyContent: 'center', alignItems: 'center', borderBottomWidth: 2,

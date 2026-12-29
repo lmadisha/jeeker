@@ -3,9 +3,9 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, getHirePreview, getMe, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles, updateDetails } from '@jeeker/api-client';
+import { ApiError, getHirePreview, getJob, getMe, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles, updateDetails } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import { jobStartLabel, type MeResponse, type OpenJobCard, type RecommendedJobCard, type WorkerProfile } from '@jeeker/shared';
+import { jobStartLabel, type JobDetail, type MeResponse, type OpenJobCard, type RecommendedJobCard, type WorkerProfile } from '@jeeker/shared';
 import { fireEvent, getByLabelText, queryByLabelText } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -16,7 +16,7 @@ import ChooseRole from './app/choose-role';
 import { RequestState } from './src/components/ScreenState';
 import ConfirmHirePage from './src/ConfirmHire';
 import ForYou from './src/ForYou';
-import { MyJobsPage } from './src/MyJobs';
+import { JobDetailPage, MyJobsPage } from './src/MyJobs';
 import MyProfile from './src/MyProfile';
 import { AddCategoryPage, EditOfferingPage, MyOfferingsPage } from './src/Offerings';
 import PaymentWaiting from './src/PaymentWaiting';
@@ -38,7 +38,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@jeeker/api-client', async (load) => ({
   ...await load<typeof import('@jeeker/api-client')>(),
-  getHirePreview: vi.fn(), getMe: vi.fn(), updateDetails: vi.fn(), getPaymentReceipt: vi.fn(), getRecommendedJobs: vi.fn(), getWorkerProfile: vi.fn(),
+  getHirePreview: vi.fn(), getJob: vi.fn(), getMe: vi.fn(), updateDetails: vi.fn(), getPaymentReceipt: vi.fn(), getRecommendedJobs: vi.fn(), getWorkerProfile: vi.fn(),
   listCategories: vi.fn(), listMyJobs: vi.fn(), listMyOfferings: vi.fn(), pollBooking: vi.fn(), saveOffering: vi.fn(), setRoles: vi.fn(),
 }));
 vi.mock('expo-router', async () => {
@@ -80,7 +80,8 @@ vi.mock('react-native', () => ({
   StyleSheet: { hairlineWidth: 1 },
   Text: ({ children, numberOfLines, accessibilityRole }: { children: ReactNode; numberOfLines?: number; accessibilityRole?: string }) =>
     <span data-lines={numberOfLines} role={accessibilityRole}>{children}</span>,
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({ children, style }: { children?: ReactNode; style?: { flexDirection?: string; flexWrap?: string } }) =>
+    <div data-direction={style?.flexDirection} data-wrap={style?.flexWrap}>{children}</div>,
   useWindowDimensions: () => ({ fontScale: mocks.fontScale }),
 }));
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
@@ -244,6 +245,30 @@ test('enlarged text lets the reason wrap, and a saved card without a suburb draw
   expect(link.textContent).toContain('4 kmClose to you');
   expect(link.querySelector('[data-lines]')).toBeNull();
   expect(link.querySelector('[data-icon]')).toBeNull();
+});
+
+test.each([[1, 'row'], [1.4, 'row'], [1.5, null], [2, null]])(
+  'at text size %s the price is beside the title, or below it', async (scale, direction) => {
+    mocks.fontScale = scale;
+    vi.mocked(getRecommendedJobs).mockResolvedValue([
+      { ...row, reason: { source: 'ai', text: 'Matches your table work' } } as unknown as RecommendedJobCard,
+    ]);
+    await mount(<ForYou />);
+    const title = view.querySelector('a[data-href="[object Object]"] [role="header"]')!;
+    const heading = title.parentElement!;
+    expect(heading.getAttribute('data-direction')).toBe(direction);
+    expect([...heading.children].map((child) => child.textContent)).toEqual(['Set out tables', 'R250']);
+  });
+
+test('the amounts on the client job page are in rows that may wrap', async () => {
+  vi.mocked(getJob).mockResolvedValue({
+    ...row, status: 'open', description: 'Tables', address: '1 Long Street', workers_needed: 1, applicant_count: 0, has_booking: false,
+  } as unknown as JobDetail);
+  await mount(<JobDetailPage />, account({ types: ['client'] }));
+  for (const label of [en.postJob.workerGets, en.postJob.fee, en.postJob.total]) {
+    const name = [...view.querySelectorAll('span')].find((span) => span.textContent === label);
+    expect(name?.parentElement?.getAttribute('data-wrap')).toBe('wrap');
+  }
 });
 
 test('Profile offers a retry when the account cannot be loaded, with the gear', async () => {

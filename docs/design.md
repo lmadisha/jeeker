@@ -520,6 +520,8 @@ on top. The live versions are on the design system canvas.
 - Every colour pair meets WCAG 2.1 AA. See section 2.5.
 - Use `size.touchMin` for a minimum target of 48 by 48 CSS pixels or native layout points. Let buttons, calendar rows and fields grow with text.
 - Keep mobile system font scaling enabled. On web and admin use token-derived `rem` text and relative line heights. Check the core flow at 200% browser zoom and keep the page free of horizontal overflow. Calendars can scroll within their own panel when the seven targets need more room.
+- On a phone no amount is cut off, up to the largest text size. A row with an amount wraps, and from 1.5 times the normal text size the price of a job goes below its title (#373, #434, #441).
+- React Native passes the role `tab` on to Android only. On the iPhone a tab inside a page is a button that says whether it is selected (#373).
 - Colour is never the only signal. Status has a label and errors have an icon.
 - Give each control an accessible name. Prefer native elements and associated labels on the web. Name mobile icon controls explicitly and expose selection, expansion and disabled states when applicable. Keep spoken labels in `packages/i18n`.
 - Give meaningful images alternative text and hide decorative images or symbols from assistive technology.

@@ -24,19 +24,19 @@ vi.mock('expo-router', () => ({
 vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session' }) }));
 vi.mock('./src/signin/ui', () => ({
   useTheme: () => ({ colours: {} }),
-  Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  Screen: ({ children, scroll }: { children: ReactNode; scroll?: boolean }) => <main data-scroll={String(!!scroll)}>{children}</main>,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
   Body: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   ErrorText: ({ children }: { children: ReactNode }) => <p role="alert">{children}</p>,
   Button: ({ label, onPress }: { label: string; onPress?: () => void }) => <button onClick={onPress}>{label}</button>,
 }));
 vi.mock('react-native', () => ({
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({ children, style }: { children?: ReactNode; style?: { flexWrap?: string } }) => <div data-wrap={style?.flexWrap}>{children}</div>,
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Pressable: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  FlatList: ({ data, renderItem, ListEmptyComponent }: {
-    data: unknown[]; renderItem: (x: { item: unknown }) => ReactNode; ListEmptyComponent: ReactNode;
-  }) => <div>{data.length ? data.map((item, i) => <div key={i}>{renderItem({ item })}</div>) : ListEmptyComponent}</div>,
+  FlatList: ({ data, renderItem, ListHeaderComponent, ListEmptyComponent }: {
+    data?: unknown[]; renderItem: (x: { item: unknown }) => ReactNode; ListHeaderComponent: ReactNode; ListEmptyComponent: ReactNode;
+  }) => <section>{ListHeaderComponent}{data?.length ? data.map((item, i) => <div key={i}>{renderItem({ item })}</div>) : ListEmptyComponent}</section>,
 }));
 
 const charge: PaymentItem = {
@@ -58,7 +58,9 @@ async function mount(node: ReactNode) {
 }
 
 test('shows loading, empty, offline and error states', async () => {
-  expect((await mount(<PaymentsView />)).textContent).toContain('Loading payments');
+  const loading = await mount(<PaymentsView />);
+  expect(loading.textContent).toContain('Loading payments');
+  expect(loading.textContent).not.toContain('No payments yet');
   expect((await mount(<PaymentsView payments={[]} />)).textContent).toContain('No payments yet');
   expect((await mount(<PaymentsView error="network_error" onRetry={() => {}} />)).textContent).toContain('Could not connect. Check your connection and try again.');
   expect((await mount(<PaymentsView error="unknown" onRetry={() => {}} />)).textContent).toContain('Could not load your payments');
@@ -77,4 +79,12 @@ test('the pages load the payments and the receipt for the signed-in client', asy
   const container = await mount(<PaymentReceiptPage />);
   expect(getPaymentReceipt).toHaveBeenCalledWith(expect.anything(), 'charge-id');
   for (const content of ['JK-AAAAAAAA', 'Includes service fee', '>R15<', 'Amount paid']) expect(container.innerHTML).toContain(content);
+});
+
+test('large text: the badge and the amount may wrap, the title scrolls with the list, and the receipt scrolls', async () => {
+  const list = await mount(<PaymentsView payments={[charge]} />);
+  expect(list.querySelector('section h1')).not.toBeNull();
+  const amount = [...list.querySelectorAll('span')].find((span) => span.textContent === 'R115');
+  expect(amount?.parentElement?.getAttribute('data-wrap')).toBe('wrap');
+  expect((await mount(<ReceiptView receipt={receipt} />)).querySelector('main')!.getAttribute('data-scroll')).toBe('true');
 });

@@ -50,9 +50,9 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   const { colours } = useTheme();
   const style = { ...type.bodyLg, fontFamily: fontFamily.text, color: colours.text, fontWeight: strong ? ('600' as const) : ('400' as const) };
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[4] }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space[4] }}>
       <Text style={{ ...style, color: strong ? colours.text : colours.textSecondary }}>{label}</Text>
-      <Text style={style}>{value}</Text>
+      <Text style={{ ...style, flexShrink: 1 }}>{value}</Text>
     </View>
   );
 }
