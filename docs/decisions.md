@@ -271,7 +271,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - A job can still be reported after it closed. A refusal says only that the job is your own or does not exist. (#109)
 - Profiles, job pages and chats lead to the report screen. (#109)
 - People see only their own reports. All staff can read reports, and nobody can edit or delete one. (#109)
-- Moderators and super admins act on a report or dismiss it, once, with an optional note. That suspends nobody and removes nothing. They suspend an account on its own screen, and remove a job on its own page, which the report opens. (#111, #351)
+- Moderators and super admins act on a report or dismiss it, once, with an optional note. That suspends nobody and removes nothing. They suspend an account, or remove a job, on its own page, which the report opens. (#111, #351, #354)
 - The queue shows the 100 oldest open reports with the first name or job title, the reason and the date. The report itself adds its text, the reporter's first name and the number of open reports about the same target. (#111)
 - Staff never decide a case of their own: their ID or certificate, their job, their dispute, or a report that they made or that is about them. (#66, #106, #111, #117)
 - A block works in both directions. It stops new applications, messages, hires and additions to the shortlist (`409 blocked`). Old chats and bookings stay readable. (#110)

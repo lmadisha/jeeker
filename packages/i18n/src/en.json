@@ -47,7 +47,8 @@
       "closed": "Closed",
       "submitted": "Submitted {date}",
       "booking": "Booking {id}",
-      "viewSender": "View sender"
+      "viewSender": "View sender",
+      "backToRequests": "Back to support requests"
     }
   },
   "screenState": {
@@ -798,8 +799,10 @@
       "userId": "User id: {id}",
       "jobId": "Job id: {id}",
       "viewJob": "View job",
+      "viewUser": "View account",
       "jobRemoved": "The job was removed. You can now decide the report.",
       "actioned": "Report actioned. If the job must come down, view it and remove it.",
+      "actionedUser": "Report actioned. If the account still needs to be suspended, view it and suspend it.",
       "openForTarget": "Open reports about this {kind}: {count}",
       "kindUser": "user",
       "kindJob": "job",

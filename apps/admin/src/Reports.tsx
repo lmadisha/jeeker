@@ -2,9 +2,10 @@ import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState } from 'react';
 
 import { JobById } from './Jobs';
+import { Users } from './Users';
 import { LoadingState, EmptyState, RequestState, NotAllowedState, requestFailure } from './ScreenState';
 import { ApiError, decideReport, listOpenReports, newIdempotencyKey } from '../../../packages/api-client/src';
-import { REPORT_NOTE_MAX_LENGTH, type ReportQueueItem } from '../../../packages/shared/src';
+import { REPORT_NOTE_MAX_LENGTH, type AdminLevel, type ReportQueueItem } from '../../../packages/shared/src';
 
 const t = en.admin;
 const r = t.reports;
@@ -26,8 +27,8 @@ const targetName = (item: ReportQueueItem) => item.target.type === 'job'
   : r.userTarget.replace('{name}', () => item.target.type === 'user' ? item.target.firstName ?? r.unnamed : '');
 
 /** A-06: open reports about users and jobs, with action and dismiss. */
-export function Reports({ options, onBack, onExit }: {
-  options: Options; onBack: () => void; onExit: (message?: string) => void;
+export function Reports({ options, selfId, adminLevel, onBack, onExit }: {
+  options: Options; selfId: string; adminLevel: AdminLevel; onBack: () => void; onExit: (message?: string) => void;
 }) {
   const [items, setItems] = useState<ReportQueueItem[]>();
   const [error, setError] = useState<{ status?: number; code?: string; message: string }>();
@@ -49,7 +50,7 @@ export function Reports({ options, onBack, onExit }: {
 
   if (selected) {
     return (
-      <Detail options={options} item={selected} onExit={onExit}
+      <Detail options={options} selfId={selfId} adminLevel={adminLevel} item={selected} onExit={onExit}
         onBack={() => setSelected(undefined)}
         onDone={() => {
           setItems((current) => current?.filter(({ id }) => id !== selected.id));
@@ -86,14 +87,14 @@ export function Reports({ options, onBack, onExit }: {
   );
 }
 
-function Detail({ options, item, onBack, onDone, onExit }: {
-  options: Options; item: ReportQueueItem; onBack: () => void; onDone: () => void; onExit: (message?: string) => void;
+function Detail({ options, selfId, adminLevel, item, onBack, onDone, onExit }: {
+  options: Options; selfId: string; adminLevel: AdminLevel; item: ReportQueueItem; onBack: () => void; onDone: () => void; onExit: (message?: string) => void;
 }) {
   const [mode, setMode] = useState<'action' | 'dismiss'>();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [viewJob, setViewJob] = useState(false);
+  const [viewing, setViewing] = useState(false);
   const [jobRemoved, setJobRemoved] = useState(false);
   // After a 403 or 409 the decision cannot succeed: hide the form. A 409 also means the row is gone.
   const [closed, setClosed] = useState<'forbidden' | 'gone' | 'actioned'>();
@@ -111,7 +112,7 @@ function Detail({ options, item, onBack, onDone, onExit }: {
     setError(undefined);
     try {
       await decideReport(options, item.id, text ? { decision: mode, note: text } : { decision: mode }, key.current);
-      if (mode === 'action' && isJob && !jobRemoved) setClosed('actioned');
+      if (mode === 'action' && !jobRemoved) setClosed('actioned');
       else onDone();
     } catch (failure) {
       setError(failureText(failure, onExit, r.decisionError));
@@ -124,35 +125,38 @@ function Detail({ options, item, onBack, onDone, onExit }: {
   }
 
   const leave = () => (closed === 'gone' || closed === 'actioned' ? onDone() : onBack());
-  if (viewJob && item.target.type === 'job') {
+  if (viewing && item.target.type === 'user') {
+    return <Users options={options} selfId={selfId} adminLevel={adminLevel} initialId={item.target.id}
+      backLabel={t.jobs.backToReport} onBack={() => setViewing(false)} onExit={onExit} />;
+  }
+  if (viewing && item.target.type === 'job') {
     return <JobById options={options} id={item.target.id} title={item.target.title} onExit={onExit}
-      onBack={() => setViewJob(false)}
+      onBack={() => setViewing(false)}
       onRemoved={() => {
         if (closed) leave();
         else {
           setJobRemoved(true);
-          setViewJob(false);
+          setViewing(false);
         }
       }} />;
   }
   return (
     <section className="console-overview" aria-labelledby="report-title">
       <h1 id="report-title">{targetName(item)}</h1>
-      <button type="button" onClick={leave}>{r.backToList}</button>
+      <button type="button" disabled={busy} onClick={leave}>{r.backToList}</button>
       <div className="console-panel">
         <ul className="console-list">
           <li>{r.reporter.replace('{name}', () => item.reporterFirstName ?? r.unnamed)}</li>
           <li>{r.reason.replace('{reason}', en.reports.reasons[item.reason])}</li>
           <li>{item.details ? r.details.replace('{details}', () => item.details!) : r.noDetails}</li>
-          {/* The user id does not lead to the account in A-07 yet (#354). */}
           <li>{(isJob ? r.jobId : r.userId).replace('{id}', item.target.id)}</li>
           <li>{r.openForTarget.replace('{kind}', isJob ? r.kindJob : r.kindUser).replace('{count}', String(item.openForTarget))}</li>
         </ul>
         <p>{r.suspendHint}</p>
-        {isJob && <button type="button" disabled={busy} onClick={() => setViewJob(true)}>{r.viewJob}</button>}
+        <button type="button" disabled={busy} onClick={() => setViewing(true)}>{isJob ? r.viewJob : r.viewUser}</button>
         {jobRemoved && <p role="status">{r.jobRemoved}</p>}
       </div>
-      {closed === 'actioned' ? <p role="status">{r.actioned}</p> : closed === 'forbidden' ? (
+      {closed === 'actioned' ? <p role="status">{isJob ? r.actioned : r.actionedUser}</p> : closed === 'forbidden' ? (
         <NotAllowedState message={error ?? r.ownRecord} onExit={leave} exitLabel={r.backToList} />
       ) : closed ? (
         <div className="console-panel">

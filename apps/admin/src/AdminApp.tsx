@@ -270,7 +270,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   if (reviewing) return <Verifications options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewing(false); }} onExit={onExit} />;
   if (reviewingJobs) return <Jobs options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingJobs(false); }} onExit={onExit} />;
   if (reviewingDisputes) return <Disputes options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingDisputes(false); }} onExit={onExit} />;
-  if (reviewingReports) return <Reports options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingReports(false); }} onExit={onExit} />;
+  if (reviewingReports) return <Reports options={options} selfId={session.admin.id} adminLevel={adminLevel} onBack={() => { setOverview(undefined); setRetry(retry + 1); setReviewingReports(false); }} onExit={onExit} />;
   if (viewingSupport) return <SupportRequests options={options} selfId={session.admin.id} adminLevel={adminLevel} onBack={() => setViewingSupport(false)} onExit={onExit} />;
   if (auditing) return <Audit options={options} selfId={session.admin.id} onBack={() => setAuditing(false)} onExit={onExit} />;
   if (findingUsers) return <Users options={options} selfId={session.admin.id} adminLevel={adminLevel} onBack={() => setFindingUsers(false)} onExit={onExit} />;
