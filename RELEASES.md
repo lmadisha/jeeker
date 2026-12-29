@@ -7,6 +7,12 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- On the iPhone, the field you type in and the button that sends it now stay above the keyboard on every page, for example in a chat. Before, the keyboard could hide them, above all while you were offline (#370, #439).
+
+- On Android, a chat now opens at its newest message. On both phones that message stays in view when the keyboard opens (#370).
+
+- In the app, pages no longer start too low while you are offline. A notice at the top, for example about an application that could not be sent, can now be read whole (#371, #440).
+
 - In the staff console, a report about a person now opens that person's account with one button, so staff can check it and suspend it without searching (#354).
 
 - In the staff console, finance staff now see the refunds and payouts that could not be sent, and can send them again. The amount and the person stay the same (#232, #250).

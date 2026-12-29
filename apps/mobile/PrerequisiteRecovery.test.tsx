@@ -50,14 +50,15 @@ vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) },
   PanResponder: { create: () => ({ panHandlers: {} }) },
   Platform: { OS: 'ios' },
-  FlatList: <Item,>({ data, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent, renderItem }: {
+  FlatList: <Item,>({ data, keyExtractor, ListHeaderComponent, ListEmptyComponent, ListFooterComponent, renderItem, automaticallyAdjustKeyboardInsets }: {
     data?: Item[];
     keyExtractor: (item: Item) => string;
     ListHeaderComponent: ReactNode;
     ListEmptyComponent: ReactNode;
     ListFooterComponent: ReactNode;
     renderItem: (info: { item: Item }) => ReactNode;
-  }) => <div>
+    automaticallyAdjustKeyboardInsets?: boolean;
+  }) => <div data-keyboard-insets={String(!!automaticallyAdjustKeyboardInsets)}>
     {ListHeaderComponent}
     {data?.length ? data.map((item) => <div key={keyExtractor(item)}>{renderItem({ item })}</div>) : ListEmptyComponent}
     {ListFooterComponent}
@@ -155,6 +156,7 @@ test('Browse distinguishes denied and unavailable location and then loads live o
 
   try {
     await withScreen(BrowseJobs, async (view) => {
+      expect(view.querySelector('[data-keyboard-insets="true"]')).not.toBeNull();
       expect(view.textContent).toContain(en.browseJobs.locationError);
       expect(button(view, en.screenState.openSettings)).toBeDefined();
       await act(async () => button(view, en.screenState.checkAgain).click());

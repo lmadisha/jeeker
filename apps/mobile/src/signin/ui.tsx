@@ -2,7 +2,7 @@ import { blocksOfflineAction, type OfflineAction } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, themes, type } from '@jeeker/design-tokens';
 import { en } from '@jeeker/i18n';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, Switch, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useOffline } from '../connectivity';
@@ -13,38 +13,63 @@ export function useTheme() {
 }
 
 /**
+ * The scrolling part of a page. `toEnd`: go to the end of the content and stay there while it grows.
+ * On iOS the active field moves above the keyboard. One line does that by itself, a text area only after the first letter.
+ */
+export function PageScroll({ children, style, toEnd }: { children: ReactNode; style?: ViewStyle; toEnd?: boolean }) {
+  const view = useRef<ComponentRef<typeof ScrollView>>(null);
+  const room = useRef(0);
+  const offset = useRef(0);
+  const ios = Platform.OS === 'ios';
+  useEffect(() => {
+    if (toEnd) view.current?.scrollToEnd();
+  }, [toEnd]);
+  const showField = () => {
+    const page = view.current?.getInnerViewRef();
+    // A field can be active before the page has a size.
+    if (!page || !room.current) return;
+    TextInput.State.currentlyFocusedInput()?.measureLayout(page, (_x, y, _width, height) => {
+      const end = y + height + space[4] - room.current;
+      if (end > offset.current) view.current?.scrollTo({ y: Math.min(end, y) });
+    });
+  };
+  return (
+    <ScrollView ref={view} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], ...style }}
+      // The keyboard takes room, or another field becomes active while it is open.
+      onLayout={ios ? ({ nativeEvent }) => { room.current = nativeEvent.layout.height; showField(); } : undefined}
+      onFocus={ios ? showField : undefined}
+      onScroll={ios ? ({ nativeEvent }) => { offset.current = nativeEvent.contentOffset.y; } : undefined}
+      onContentSizeChange={() => { if (toEnd) view.current?.scrollToEnd(); }}>
+      {children}
+    </ScrollView>
+  );
+}
+
+/**
  * `tab`: the content runs up to the tab bar, and the bottom margin scrolls with it.
  * `action`: the page's one main button, or null while it has none. The content scrolls and the button stays in a bar
- * under it, above the keyboard. `toEnd`: scroll to the end of the content and stay there while it grows.
+ * under it, above the keyboard. `toEnd`: see `PageScroll`.
  */
 export function Screen({ children, scroll, tab, action, toEnd }: {
   children: ReactNode; scroll?: boolean; tab?: boolean; action?: ReactNode; toEnd?: boolean;
 }) {
   const { colours } = useTheme();
-  const content = useRef<ComponentRef<typeof ScrollView>>(null);
-  useEffect(() => {
-    if (toEnd) content.current?.scrollToEnd();
-  }, [toEnd]);
   if (action !== undefined) return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colours.canvas }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView ref={content} keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: space[4], padding: size.screenMargin, paddingBottom: space[6] }}
-          onContentSizeChange={() => { if (toEnd) content.current?.scrollToEnd(); }}>
-          {children}
-        </ScrollView>
-        {action !== null && (
-          <View style={{ paddingTop: space[3], paddingHorizontal: size.screenMargin, paddingBottom: space[5], borderTopWidth: 1, borderColor: colours.border, backgroundColor: colours.canvas }}>
-            {action}
-          </View>
-        )}
-      </KeyboardAvoidingView>
+      <PageScroll toEnd={toEnd} style={{ padding: size.screenMargin, paddingBottom: space[6] }}>
+        {children}
+      </PageScroll>
+      {action !== null && (
+        <View style={{ paddingTop: space[3], paddingHorizontal: size.screenMargin, paddingBottom: space[5], borderTopWidth: 1, borderColor: colours.border, backgroundColor: colours.canvas }}>
+          {action}
+        </View>
+      )}
     </SafeAreaView>
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colours.canvas, padding: size.screenMargin, ...(tab && { paddingBottom: 0 }) }}>
       {scroll
-        ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: tab ? size.screenMargin : 0 }}>{children}</ScrollView>
+        ? <PageScroll style={{ paddingBottom: tab ? size.screenMargin : 0 }}>{children}</PageScroll>
         : <View style={{ flex: 1, gap: space[4] }}>{children}</View>}
     </SafeAreaView>
   );

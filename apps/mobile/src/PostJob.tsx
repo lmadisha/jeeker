@@ -3,7 +3,7 @@ import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
 import { addressInText, feeCents, formatMoney, jobEditChanges, jobLocalTime, JOB_CURRENCY, JOB_WORKERS_STEPPER_MAX, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, randsToCents, type Category, type Job, type JobDetail, type JobInput } from '@jeeker/shared';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Back } from './components/Back';
 import { LoadingState, EmptyState, RequestState } from './components/ScreenState';
@@ -13,7 +13,7 @@ import { Stepper } from './components/Stepper';
 import { TimeField } from './components/TimeField';
 import { getDeviceLocation } from './location';
 import { NotVerified } from './NotVerified';
-import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, ErrorText, Field, PageScroll, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.postJob;
 const STEPS = 4;
@@ -198,7 +198,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   };
   return (
     <Screen>
-      <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }} keyboardShouldPersistTaps="handled">
+      <PageScroll style={{ paddingBottom: space[6] }}>
         <Text style={{ ...type.label, fontFamily: fontFamily.text, color: colours.textSecondary }}>
           {t.stepOf.replace('{step}', String(step - firstStep + 1)).replace('{total}', String(finalStep - firstStep + 1))}
         </Text>
@@ -315,7 +315,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
         {step > firstStep && <Button quiet label={t.back} onPress={() => { setProblem(undefined); setStep(step - 1); }} />}
         {step === firstStep && !editing && <Back />}
         {editing && <Button quiet label={en.myJobs.discard} onPress={onDone} />}
-      </ScrollView>
+      </PageScroll>
     </Screen>
   );
 }

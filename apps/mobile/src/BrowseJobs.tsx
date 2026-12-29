@@ -118,6 +118,7 @@ function BrowseJobsView({ state, query, onQuery, onSearch, onRetry, onMore, filt
         initialNumToRender={6}
         windowSize={7}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         // The rows run to both edges of the screen. The header and the footer keep the page margin.
         style={{ marginHorizontal: -size.screenMargin }}
         contentContainerStyle={{ paddingBottom: space[6] }}

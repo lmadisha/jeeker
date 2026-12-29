@@ -30,7 +30,7 @@ import { apiBaseUrl } from './config';
 import { getDeviceLocation } from './location';
 import { OfferingMediaEditor } from './OfferingMedia';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Screen, ThemedSwitch, Title, useTheme } from './signin/ui';
+import { Body, Button, ErrorText, PageScroll, Screen, ThemedSwitch, Title, useTheme } from './signin/ui';
 
 const t = en.offerings;
 
@@ -177,10 +177,7 @@ export function OfferingForm({
 
   return (
     <Screen>
-      <ScrollView
-        contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <PageScroll style={{ paddingBottom: space[6] }}>
         <Title>{t.editTitle}</Title>
         <Body>{categoryName}</Body>
         {!existing && !!categoryRequirements?.length && (
@@ -264,7 +261,7 @@ export function OfferingForm({
           label={saving ? t.saving : problem ? t.retry : t.save}
         />
         <Back />
-      </ScrollView>
+      </PageScroll>
     </Screen>
   );
 }

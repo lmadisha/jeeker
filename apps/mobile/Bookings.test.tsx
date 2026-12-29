@@ -56,6 +56,7 @@ vi.mock('./src/signin/ui', () => ({
   Button: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) =>
     <button disabled={disabled} onClick={onPress}>{label}</button>,
   ErrorText: ({ children }: { children: ReactNode }) => <p role="alert">{children}</p>,
+  PageScroll: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
   useTheme: () => ({ colours: {} }),

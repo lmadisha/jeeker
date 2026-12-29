@@ -4,11 +4,11 @@ import { en, errorText } from '@jeeker/i18n';
 import { MIN_AGE_YEARS, PROFILE_PHOTO_MAX_BYTES, type AccountResponse, type MeResponse } from '@jeeker/shared';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { Image, View } from 'react-native';
 
 import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { compressPhoto } from './compressPhoto';
-import { Body, Button, ErrorText, Field, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, ErrorText, Field, PageScroll, Screen, Title, useTheme } from './signin/ui';
 
 type Problem = { message: string; field?: string; underAge?: boolean };
 
@@ -116,7 +116,7 @@ export default function BasicDetails({ client, onDone, me, onBack, backLabel = e
   const complete = !!(values.firstName.trim() && values.surname.trim() && (dateSaved || values.dateOfBirth));
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: space[4] }}>
+      <PageScroll style={{ paddingBottom: space[4] }}>
         <Title>{en.details.title}</Title>
         {!dateSaved && <Body>{en.details.hint}</Body>}
         <Field label={en.details.firstName} autoComplete="given-name" value={values.firstName} onChangeText={edit('firstName')} error={problem?.field === 'first_name' ? ' ' : undefined} />
@@ -155,7 +155,7 @@ export default function BasicDetails({ client, onDone, me, onBack, backLabel = e
           label={saving ? en.details.saving : problem ? en.details.retry : en.details.save}
         />
         {onBack && <Button quiet label={backLabel} onPress={onBack} disabled={saving} />}
-      </ScrollView>
+      </PageScroll>
     </Screen>
   );
 }
