@@ -13,7 +13,9 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - In the app, pages no longer start too low while you are offline. A notice at the top, for example about an application that could not be sent, can now be read whole (#371, #440).
 
-- In the app, amounts are no longer cut off when you use large text: on Payments, on a receipt, in the summary of a job and next to a long job title (#373, #434, #441).
+- In the app, amounts are no longer cut off when you use large text: on Payments, on a receipt and in the summary of a job (#373, #441).
+
+- In the app, a long price no longer squeezes the title of a job. When there is too little room for both, the price goes below the title (#434).
 
 - In the app, the summary of a job shows a long title and a long address in full (#441).
 
