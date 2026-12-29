@@ -30,8 +30,8 @@ made-up jobs or test cards in the live flow.
 adapter and its open questions are resolved and #100 provides real payout
 destinations. A saved payout account in test mode does not meet this gate.
 
-- Open: TradeSafe's answers, late payments (#225) and sending a failed payout
-  again (#99). The product owner decides. See [Decisions](decisions.md#open).
+- Open: TradeSafe's answers and late payments (#225). The product owner
+  decides. See [Decisions](decisions.md#open).
 
 ### Preconditions
 
@@ -73,6 +73,12 @@ result in GitHub Actions and reviews **Payment alerts** in the staff
 console. Check that the run succeeded and that TradeSafe and the Jeeker
 ledger agree. File any failed run or difference on the support board and
 leave the payment gate unchecked until the check is green.
+
+On the same visit, finance opens **Failed payments** (A-11), because no message
+announces a new one. Find out at the provider why it refused, then use **Send
+again**. If someone has paid the money by hand, do not send it again. While
+`REFUNDS_LIVE` or `PAYOUTS_LIVE` is off, a payment that is sent again leaves
+the list but waits until the switch is on.
 
 ## #130, #131, #132 Beta feedback and triage
 

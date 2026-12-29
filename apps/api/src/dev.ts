@@ -40,6 +40,8 @@ import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.p
 import { InMemoryAdminDisputeRepository } from './admin-disputes/dispute.repository.fake';
 import { InMemoryAdminAuditRepository } from './admin-audit/audit.repository.fake';
 import { PostgresAdminDisputeRepository } from './admin-disputes/dispute.repository.postgres';
+import { InMemoryFailedPaymentRepository } from './admin-failed-payments/failed-payment.repository.fake';
+import { PostgresFailedPaymentRepository } from './admin-failed-payments/failed-payment.repository.postgres';
 import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
 import { InMemoryAdminUserRepository } from './admin-users/user-admin.repository.fake';
 import { PostgresAdminUserRepository } from './admin-users/user-admin.repository.postgres';
@@ -140,6 +142,7 @@ const fakeIdDocuments = new InMemoryIdDocumentRepository();
 const fakeVerifications = new InMemoryAdminVerificationRepository(fakeIdDocuments, fakeUsers, fakeNotifications, fakeCertificates);
 const fakeAdminJobs = new InMemoryAdminJobRepository(fakeJobs, fakeUsers, fakeNotifications);
 const fakeAdminDisputes = new InMemoryAdminDisputeRepository(fakeUsers);
+const fakeFailedPayments = new InMemoryFailedPaymentRepository(fakeUsers);
 const fakeAdminUsers = new InMemoryAdminUserRepository(fakeUsers, { '+27000000003': { phone: '+27000000003', surname: 'Admin' } });
 const fakeAdminCategories = new InMemoryAdminCategoryRepository(fakeUsers, fakeCategories, fakeCertificateRequirements);
 const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
@@ -172,8 +175,9 @@ const api = createApiHandler({
   adminJobs: db ? new PostgresAdminJobRepository(db, onNotice) : fakeAdminJobs,
   adminReports: db ? new PostgresAdminReportRepository(db) : fakeAdminReports,
   adminDisputes: db ? new PostgresAdminDisputeRepository(db) : fakeAdminDisputes,
+  failedPayments: db ? new PostgresFailedPaymentRepository(db) : fakeFailedPayments,
   adminAudit: db ? new PostgresAdminAuditRepository(db) : new InMemoryAdminAuditRepository(fakeUsers, {
-    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminReports.audit, ...fakeAdminCategories.audit, ...fakeAdminUsers.audit, ...fakeAdminDisputes.audit],
+    audit: () => [...fakeVerifications.audit, ...fakeAdminJobs.audit, ...fakeAdminReports.audit, ...fakeAdminCategories.audit, ...fakeAdminUsers.audit, ...fakeAdminDisputes.audit, ...fakeFailedPayments.audit],
     money: () => fakeAdminDisputes.money(),
   }),
   adminCategories: db ? new PostgresAdminCategoryRepository(db) : fakeAdminCategories,

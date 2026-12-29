@@ -25,7 +25,7 @@ function failureText(failure: unknown, onExit: Exit, fallback: string) {
   return requestFailure(failure, fallback);
 }
 
-function dateText(value: string) {
+export function dateText(value: string) {
   return new Date(value).toLocaleString();
 }
 
@@ -174,7 +174,7 @@ function CaseRecord({ dispute }: { dispute: AdminDisputeDetail }) {
   </>;
 }
 
-function Facts({ items }: { items: ReadonlyArray<readonly [string, ReactNode]> }) {
+export function Facts({ items }: { items: ReadonlyArray<readonly [string, ReactNode]> }) {
   return (
     <dl className="console-list">
       {items.map(([label, value]) => <div className="console-row" key={label}><dt>{label}</dt><dd>{value}</dd></div>)}

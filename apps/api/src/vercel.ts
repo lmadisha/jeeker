@@ -10,6 +10,7 @@ import { PostgresAdminOverviewRepository } from './admin-overview/overview.repos
 import { PostgresAdminVerificationRepository } from './admin-verifications/verification.repository.postgres';
 import { PostgresAdminJobRepository } from './admin-jobs/job-review.repository.postgres';
 import { PostgresAdminDisputeRepository } from './admin-disputes/dispute.repository.postgres';
+import { PostgresFailedPaymentRepository } from './admin-failed-payments/failed-payment.repository.postgres';
 import { PostgresAdminReportRepository } from './admin-reports/report-review.repository.postgres';
 import { PostgresAdminAuditRepository } from './admin-audit/audit.repository.postgres';
 import { PostgresAdminCategoryRepository } from './admin-categories/category.repository.postgres';
@@ -82,6 +83,7 @@ export default createApiHandler({
   adminVerifications: db && new PostgresAdminVerificationRepository(db, onNotice),
   adminJobs: db && new PostgresAdminJobRepository(db, onNotice),
   adminDisputes: db && new PostgresAdminDisputeRepository(db),
+  failedPayments: db && new PostgresFailedPaymentRepository(db),
   adminReports: db && new PostgresAdminReportRepository(db),
   adminAudit: db && new PostgresAdminAuditRepository(db),
   adminCategories: db && new PostgresAdminCategoryRepository(db),

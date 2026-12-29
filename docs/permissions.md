@@ -110,7 +110,8 @@ level 3. Payout-account onboarding (#100) saves the provider's token, but the di
 does not read it yet, so test mode still uses a fixed fake destination. The booking client must pass `bookings.confirm` and own the
 booking before the API settles it as `jeeker_system`. Only the assigned active
 worker can read the payout state through their booking. Provider references
-and payout errors stay behind the system role.
+and payout errors stay behind the system role. Finance staff and super admins
+see only the failed payments, with their error code (#250).
 
 For FR-21, staff access to chat remains open. An admin account's case permission
 does not grant access to messages.
@@ -130,7 +131,8 @@ No admin level below super admin can both judge people and move money. Moderator
 | `admin.reports.decide`       | Act on or dismiss a report                            | No      | Yes       | No      | Yes         |
 | `admin.users.suspend`        | Suspend or restore an account                         | No      | Yes       | No      | Yes         |
 | `admin.disputes.resolve`     | Read the queue and case evidence, and settle a dispute on another party’s booking | No      | No        | Yes     | Yes         |
-| `admin.ledger.view`          | See the money trail and the daily payment check       | No      | No        | Yes     | Yes         |
+| `admin.ledger.view`          | See the money trail, the daily payment check and the failed payments (#250). Never a failed payment of the actor's own booking | No      | No        | Yes     | Yes         |
+| `admin.payments.retry`       | Send a failed refund or payout again (#250). Never one of the actor's own booking | No      | No        | Yes     | Yes         |
 | `admin.categories.manage`    | Create and edit categories and their requirements     | No      | No        | No      | Yes         |
 | `admin.levels.assign`        | Grant, change or remove an admin level                | No      | No        | No      | Yes         |
 | `admin.audit.view`           | Read the audit log                                    | No      | No        | No      | Yes         |
@@ -152,7 +154,7 @@ A "Yes" or "Own" in the matrix is the starting point. Six rules can still refuse
 | Ownership             | "Own" is checked against the record every time: the job's client, the application's worker, or either party on a booking         |
 | Status                | The record must be in the right state. A worker cannot mark a booking done before it is funded                                   |
 | Category requirements | A worker can apply only if every certificate the category requires has been approved. The API and the database both check this (#72, #263) |
-| Conflict of interest  | An admin cannot decide on their own ID, their own report or a dispute they are party to                                          |
+| Conflict of interest  | An admin cannot decide on their own ID, their own report or a dispute they are party to, or send a payment of their own booking again |
 
 Every admin action, including reading a chat, is written to the audit log with the admin's name and the time.
 
@@ -182,7 +184,8 @@ admins (#121). The daily reconciliation task uses the scheduler's
 `tasks.reconcile` service permission. The email outbox task (#310) uses the same scheduler identity and checks `tasks.email_outbox`. The verified webhook and scheduler connect as the
 `jeeker_system` database role. The scheduler writes reconciliation results,
 and the webhook writes funding, ledger entries and the payments that must go
-back (`unmatched_charges`, #218). No user can read those. The webhook may
+back (`unmatched_charges`, #218). Of those, staff see only the failed ones,
+through `read_failed_payments()` (#250). The webhook may
 set the job status to `filled` and the selected application status to `hired`.
 The system role has a column-level update grant on `jobs.status`, and a trigger allows only `open` to `filled`, and `filled` back to `open` or to `cancelled` after a cancellation. The API
 checks eligibility and applies private response field rules.

@@ -17,7 +17,7 @@ import type { PayoutDispatcher } from '../payouts/dispatcher';
 import type { AdminDisputeRepository, ResolveDisputeOutcome } from './dispute.repository';
 
 // Account contact fields never enter the projection. Mask phone-like strings pasted into case text.
-function hidePhoneNumbers(text: string) {
+export function hidePhoneNumbers(text: string) {
   return text.replace(/(?<![0-9+])(?:\+\d(?:[ ().-]*\d){7,14}|\(?\d{3}\)?(?:[ .-]*\d){7})(?!\d)/g, '•••');
 }
 

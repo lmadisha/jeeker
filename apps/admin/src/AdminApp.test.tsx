@@ -100,6 +100,23 @@ test('revalidates a tab session and allows retry after both server and network e
   expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(['0', '0', '0', '0']);
 });
 
+test.each([
+  ['finance', 2, ['0', '0', '0', '0', 'No payment check has run yet.', '2'], true],
+  ['finance', 0, ['0', '0', '0', '0', 'No payment check has run yet.', '0'], false],
+  ['support', undefined, ['0', '0', '0', '0'], false],
+])('the failed payments tile of %s with %s waiting', async (level, failedPayments, numbers, alerted) => {
+  sessionStorage.setItem(storageKey, 'session');
+  api.mockImplementationOnce(() => reply(200, { ...me, admin_level: level })).mockImplementationOnce(() => reply(200, {
+    queues: { jobsInReview: 0, openDisputes: 0, pendingVerifications: 0, openReports: 0 },
+    ...(level === 'finance' && { paymentAlerts: null, failedPayments }),
+  }));
+  await act(async () => root.render(<AdminApp />));
+  expect([...container.querySelectorAll('dd')].map((item) => item.textContent)).toEqual(numbers);
+  expect(container.textContent?.includes('Failed payments')).toBe(failedPayments !== undefined);
+  expect(container.querySelector('dd[role=alert]') !== null).toBe(alerted);
+  expect(container.textContent?.includes('No items are waiting')).toBe(!failedPayments);
+});
+
 test('clears an expired tab session and returns to sign-in', async () => {
   sessionStorage.setItem(storageKey, 'session');
   api.mockImplementationOnce(() => reply(401, { error: { code: 'unauthenticated' } }));

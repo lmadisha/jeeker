@@ -35,7 +35,6 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Do clients see late cancellations and no-shows of a worker, and do three in 90 days suspend the account? The draft policy says yes | No. The profile leaves cancellations out (#70). They only lower the worker's score, for applicants and for recommended jobs (#122, #125) | #56 |
 | What does TradeSafe answer? Fees per payment method, minimum and payout fees, VAT, and what the fee is based on. Whether it accepts by itself when `daysToInspect` ends, and whether 48 hours is possible. Whether Jeeker as the agent can decide a dispute and pay out or refund a part. Security, retries and events of its callbacks. Sellers under 18 and FICA checks. How long a `checkoutLink` works. Rate limits and a test account | There is only the fake test provider, and live payments are off | #225 |
 | How does the TradeSafe adapter end the checkout when the payment window ends, and pay back one single charge? | Only the test provider pays late payments back. Live payments are off | #218, #225 |
-| How do staff send a failed payout or refund again? | After 8 attempts, or at once if the amount is invalid, it stays failed, and the console cannot send it again | #99, #232, #250 |
 | Is 48 hours the right time before the automatic release? | 48 hours (`AUTO_RELEASE_HOURS`) | #57 |
 | Which provider do we use for live chat? | The apps ask the API for new messages | #112 |
 | May support staff read chats? | No. Only the client and the applicant can. In a dispute, finance and super admins see the chat of that booking | #57, #106 |
@@ -186,6 +185,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - The worker can add up to 5 photos as proof. Only the two people on the booking can open them, and staff in a dispute, through links that work for 10 minutes. (#98, #106)
 - When the worker marks the job done, the client finds it under To confirm and gets an email. If the client neither confirms nor disputes it for 48 hours, the database releases the money. It sets that time and checks every minute. (#98, #99, #310)
 - A release settles the ledger and queues the payout in one step in the database. Only then does the API call the provider, always with the same key. It tries 8 times, 1 minute to 1 hour apart. (#99)
+- A refund or payout that still has not gone out after that is failed, and at once if its amount is invalid. Finance staff and super admins see it in the console and can send it again, as often as needed. That starts 8 new tries with the next sweep, with the same amount, the same person and the same key, so that the provider cannot send the money twice. Nobody sees or sends a payment of their own booking, and the audit log says who asked. (Owner, #232, #250)
 - Real refunds, of late payments too, need `REFUNDS_LIVE=true`, and real payouts `PAYOUTS_LIVE=true`. The owner sets them when the adapter is proven. Real payouts stay off even then, until they go to the worker's own account (#225). In test mode both go out at once, late payments with the next sweep. (#99, #104, #218)
 - The provider's message that a payout arrived comes with the TradeSafe adapter. (#99, #225)
 - Bank details go straight to the payment provider. Jeeker keeps only its token, and the API can write it but not read it back, so no endpoint can leak it. (#100)
@@ -203,7 +203,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - A receipt number is `JK-` and the first eight characters of the ledger ID in capitals. It needs no counter and shows no provider ID. (#96)
 - The web can print a receipt, mobile cannot. Tax invoices and PDF files are out of scope. (#96)
 - At 02:17 UTC a job compares the ledger with the provider for the day before, by booking, type and currency. A refund or payout counts on the day it was sent, or on the day of its ledger entry while it is not sent. A payment that funded no booking is compared too, with its refund. The job runs once `RECONCILIATION_API_URL` is set. A period has one result. A failed run is recorded as failed, but does not replace a complete result. (#121, #218, #431)
-- Finance and super admins see the differences in the console. Nothing is corrected by itself. An entry around midnight can show up twice, because the two sides use different clocks. So can a transfer whose answer got lost and that was tried again the next day. (#121, #431)
+- Finance and super admins see the differences in the console. Nothing is corrected by itself. An entry around midnight can show up twice, because the two sides use different clocks. So can a transfer whose answer got lost and that was tried again on a later day. (#121, #250, #431)
 - The payment webhook reads at most 1 MiB and needs no `Idempotency-Key`: a charge that is already saved changes nothing. Its alarms may name event and booking IDs, if they are valid UUIDs, so that operators can find them. (#54, #158, #218)
 
 ## Cancellation, refunds and disputes
@@ -216,7 +216,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - The ledger rows, the new status, the refund and, if the worker gets a share, the payout are saved in one transaction. The refund then goes out like a payout, with the same key for every try. (#104)
 - If the worker cancels, the job opens again and the application is withdrawn. It counts against the worker only with less than 24 hours' notice. If the client cancels, the job ends. (#104)
 - When one person cancels, the other gets a notice. (#104)
-- `jeeker_system` can only insert payouts and refunds of a booking that the ledger already shows, and only reopen or cancel a job without a live booking. (#104)
+- `jeeker_system` can only insert payouts and refunds of a booking that the ledger already shows, in the currency of the booking, and only reopen or cancel a job without a live booking. (#104, #426)
 - A booking of other people answers `404`, so that nobody learns that it exists. (#103, #105)
 - Either person can open one dispute per booking while it is paid or marked done, also after the 48 hours if the release has not run yet. They must be active and ID-verified. (#105)
 - A dispute needs a reason of 10 to 1,000 characters and can have 5 photos. The photos are private, and the API checks that this person uploaded them for this booking. (#105)

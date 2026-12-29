@@ -940,8 +940,10 @@ The admin routes require a signed-in account with the relevant admin permission.
 
 | Endpoint                                     | Who                        | What it does                                                                                    | Requirement |
 | -------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
-| `GET /v1/admin/overview` | Active admin | Returns queue counts and the finance payment alert | FR-23, NFR-06 |
+| `GET /v1/admin/overview` | Active admin | Returns queue counts, the finance payment alert and the number of failed payments | FR-23, NFR-06 |
 | `GET /v1/admin/reconciliation/latest` | Finance, super admin | Lists differences in the latest daily payment check | NFR-06 |
+| `GET /v1/admin/failed-payments` | Finance, super admin | Lists refunds and payouts that could not be sent, oldest first | FR-23, NFR-06 |
+| `POST /v1/admin/failed-payments/{kind}/{id}/retry` | Finance, super admin | Puts one of them back in the queue | FR-23, NFR-06 |
 | `GET /v1/admin/verifications` | Moderator, super admin | Lists pending ID documents, oldest first | FR-02 |
 | `GET /v1/admin/verifications/{id}/image` | Moderator, super admin | Returns a short-lived signed link to the image | FR-02 |
 | `POST /v1/admin/verifications/{id}/decision` | Admin                      | Approves or rejects an ID document                                                              | FR-02       |
@@ -972,7 +974,9 @@ jobs in `in_review`, disputes in `open` and ID documents in `pending`. The API r
 existing PostgreSQL row-level policies. Staff with `admin.ledger.view` also receive
 `paymentAlerts: { date, differenceCount, status }`. The date is the UTC period's
 start date (`YYYY-MM-DD`). This field is `null` when the configured repository has no run and
-omitted for other staff or when reconciliation storage is unavailable.
+omitted for other staff or when reconciliation storage is unavailable. They also receive
+`failedPayments`, the number of payments in the [list of failed payments](#failed-payments-232-250)
+that they may see. It is omitted for other staff or when that list is unavailable.
 
 ### Scheduled email outbox (#310)
 
@@ -1029,6 +1033,15 @@ latest period end, then the latest finish time. `run` contains `date`, `periodFr
 `null`. Before the first check, the response is `{ "run": null, "differences": [] }`.
 An invalid session returns `401 unauthenticated`, ineligible or suspended staff
 return `403 forbidden`, and missing storage returns `503 reconciliation_unavailable`.
+
+### Failed payments (#232, #250)
+
+A refund or payout is failed once 8 tries did not go through, or at once if its amount is invalid. Nothing sends it by itself any more. The same goes for the refund of a payment that could not fund a booking (#218). Both routes return `Cache-Control: no-store`, and only active finance staff and super admins have access. Nobody sees or sends a payment of a booking to which they are a party.
+
+- `GET /v1/admin/failed-payments` (`admin.ledger.view`) returns `{ "payments": [{ "kind", "id", "bookingId", "reference", "providerEventId", "jobTitle", "amountCents", "currency", "reason", "attempts", "errorCode", "failedAt" }] }`, oldest failure first. `kind` is `refund`, `payout` or `unmatched_charge`. For a refund or payout, `id`, `bookingId` and `reference` are the booking, and `providerEventId` and `reason` are `null`. For an unmatched charge, `id` is its own row, `reference` and `providerEventId` are what the provider sent, and `reason` is `unknown_booking`, `not_payable`, `amount_mismatch` or `duplicate_charge`. `bookingId` and `jobTitle` are `null` if the booking is unknown. Phone numbers in the job title are masked. `errorCode` is one of our own codes, never the provider's text.
+- `POST /v1/admin/failed-payments/{kind}/{id}/retry` (`admin.payments.retry`) requires `Idempotency-Key` and takes no fields. It sets the payment back to pending with 0 attempts and the same amount and key, and writes an `audit_log` row (`refund.retry`, `payout.retry` or `unmatched_charge.retry`) in one transaction. It returns `200 { "queued": true }` and calls no provider: the sweep that runs every 60 seconds tries to send the money, in live mode only while `REFUNDS_LIVE` or `PAYOUTS_LIVE` is on. A payment of the caller's own booking is `403 forbidden`. An unknown kind, a malformed or unknown id is `404 not_found`. A payment that is not failed any more, for example because a colleague was faster, is `409 not_failed`.
+
+`503 failed_payments_unavailable` means that the list has no storage configured.
 
 ### Admin ID verification (FR-02, #66)
 
@@ -1448,6 +1461,8 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `PUT /v1/admin/categories/{id}`              | Admin                                                                | Super admin      | `admin.categories.manage`                                                                                                             |
 | `POST /v1/webhooks/payments`                 | Payment provider                                                     | Valid signature  | None                                                                                                                                  |
 | `GET /v1/admin/reconciliation/latest` | Admin | Finance, super admin | `admin.ledger.view` |
+| `GET /v1/admin/failed-payments` | Admin | Finance, super admin | `admin.ledger.view` |
+| `POST /v1/admin/failed-payments/{kind}/{id}/retry` | Admin | Finance, super admin | `admin.payments.retry` |
 | `POST /v1/tasks/reconcile` | Scheduler | Service identity | `tasks.reconcile` |
 | `POST /v1/tasks/email-outbox` | Scheduler | Service identity | `tasks.email_outbox` |
 

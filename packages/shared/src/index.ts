@@ -17,6 +17,7 @@ export interface AdminOverviewResponse {
     openReports: number;
   };
   paymentAlerts?: ReconciliationAlert | null;
+  failedPayments?: number;
 }
 
 export type ReconciliationStatus = 'ok' | 'differences' | 'failed';
@@ -172,6 +173,7 @@ export * from './ledger';
 export * from './earnings';
 export * from './bookings';
 export * from './admin-disputes';
+export * from './failed-payments';
 export * from './cancellation';
 export * from './profiles';
 export * from './undo';

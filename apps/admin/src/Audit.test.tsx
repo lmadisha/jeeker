@@ -139,6 +139,30 @@ test('shows the log and staff, filters, loads more, and retries offline', async 
   }
 });
 
+test('names a payment that was sent again, filters on it, and records a refund as recorded', async () => {
+  const { container, fetch, click, change, done } = await setup([
+    reply(staff),
+    reply({ entries: [
+      { ...approve, id: 'a3', action: 'refund.retry', targetType: 'refund' },
+      { ...money, id: 'm2', type: 'refund' },
+    ], nextCursor: null }),
+    reply({ entries: [], nextCursor: null }),
+  ]);
+  try {
+    await click('Audit log and staff');
+    expect(container.textContent).toContain('Mo · Asked to send a refund again');
+    expect(container.textContent).toContain('Refund recorded · R250');
+    const filter = [...container.querySelectorAll('select')].at(-1)!;
+    expect([...filter.options].map((option) => option.textContent)).toEqual(expect.arrayContaining(
+      ['Refund retries', 'Payout retries', 'Returned payment retries'],
+    ));
+    await change(filter, 'refund', HTMLSelectElement.prototype);
+    expect(String(fetch.mock.calls.at(-1)?.[0])).toContain('targetType=refund');
+  } finally {
+    await done();
+  }
+});
+
 test('an empty log says so', async () => {
   const { container, click, done } = await setup([
     reply(staff),
