@@ -14,14 +14,12 @@ const t = en.browseJobs;
 export function JobHeading({ job }: { job: Pick<OpenJobCard, 'title' | 'price_cents' | 'currency'> }) {
   const { colours } = useTheme();
   const { fontScale } = useWindowDimensions();
-  // Enlarged text leaves too little room beside the title, so the price goes below it.
-  const beside = fontScale < 1.5;
+  // The price goes below a title that would get less than seven times its font size, and always from 1.5 times
+  // the normal text size. Not with `flexBasis`: React Native sets that to 0 for the only flexible child of a row.
+  const minWidth = fontScale < 1.5 ? type.title3.fontSize * 7 * fontScale : '100%';
   return (
-    <View style={beside ? { flexDirection: 'row', alignItems: 'baseline', gap: space[4] } : { alignItems: 'flex-start', gap: space[1] }}>
-      <Text accessibilityRole="header" style={{
-        ...type.title3, color: colours.text,
-        ...(beside && { flexGrow: 1, flexShrink: 1 }),
-      }}>{job.title}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space[4], rowGap: space[1] }}>
+      <Text accessibilityRole="header" style={{ ...type.title3, color: colours.text, flex: 1, minWidth }}>{job.title}</Text>
       <Text style={{ ...type.title3, fontFamily: fontFamily.displayBold, fontWeight: '700', fontVariant: ['tabular-nums'], color: colours.text }}>
         {formatMoney(job.price_cents, job.currency)}
       </Text>

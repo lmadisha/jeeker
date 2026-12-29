@@ -78,10 +78,10 @@ vi.mock('react-native', () => ({
   }) => <div data-pressable role={accessibilityRole} aria-label={accessibilityLabel} aria-checked={accessibilityState?.checked} onClick={onPress}>{children}</div>,
   ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   StyleSheet: { hairlineWidth: 1 },
-  Text: ({ children, numberOfLines, accessibilityRole }: { children: ReactNode; numberOfLines?: number; accessibilityRole?: string }) =>
-    <span data-lines={numberOfLines} role={accessibilityRole}>{children}</span>,
-  View: ({ children, style }: { children?: ReactNode; style?: { flexDirection?: string; flexWrap?: string } }) =>
-    <div data-direction={style?.flexDirection} data-wrap={style?.flexWrap}>{children}</div>,
+  Text: ({ children, numberOfLines, accessibilityRole, style }: {
+    children: ReactNode; numberOfLines?: number; accessibilityRole?: string; style?: { minWidth?: number | string };
+  }) => <span data-lines={numberOfLines} role={accessibilityRole} data-min-width={style?.minWidth}>{children}</span>,
+  View: ({ children, style }: { children?: ReactNode; style?: { flexWrap?: string } }) => <div data-wrap={style?.flexWrap}>{children}</div>,
   useWindowDimensions: () => ({ fontScale: mocks.fontScale }),
 }));
 vi.mock('react-native-svg', () => ({ default: () => null, Path: () => null }));
@@ -247,8 +247,9 @@ test('enlarged text lets the reason wrap, and a saved card without a suburb draw
   expect(link.querySelector('[data-icon]')).toBeNull();
 });
 
-test.each([[1, 'row'], [1.4, 'row'], [1.5, null], [2, null]])(
-  'at text size %s the price is beside the title, or below it', async (scale, direction) => {
+// The price goes below a title that would get less than this.
+test.each([[1, '126'], [1.25, '157.5'], [1.5, '100%'], [2, '100%']])(
+  'at text size %s the title of a job gets at least %s of its row', async (scale, room) => {
     mocks.fontScale = scale;
     vi.mocked(getRecommendedJobs).mockResolvedValue([
       { ...row, reason: { source: 'ai', text: 'Matches your table work' } } as unknown as RecommendedJobCard,
@@ -256,7 +257,8 @@ test.each([[1, 'row'], [1.4, 'row'], [1.5, null], [2, null]])(
     await mount(<ForYou />);
     const title = view.querySelector('a[data-href="[object Object]"] [role="header"]')!;
     const heading = title.parentElement!;
-    expect(heading.getAttribute('data-direction')).toBe(direction);
+    expect(heading.getAttribute('data-wrap')).toBe('wrap');
+    expect(title.getAttribute('data-min-width')).toBe(room);
     expect([...heading.children].map((child) => child.textContent)).toEqual(['Set out tables', 'R250']);
   });
 
