@@ -38,6 +38,9 @@ import type {
   AdminDisputeQueueResponse,
   DisputeResolutionRequest,
   DisputeResolutionResponse,
+  FailedPaymentKind,
+  FailedPaymentsResponse,
+  RetryFailedPaymentResponse,
   JobDecisionRequest,
   JobDecisionResponse,
   JobReviewDetailResponse,
@@ -346,6 +349,20 @@ export async function resolveAdminDispute(
   return call(
     options, 'POST', `/v1/admin/disputes/${encodeURIComponent(id)}/resolve`,
     { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey }, input,
+  );
+}
+
+export async function listFailedPayments(options: ClientOptions): Promise<FailedPaymentsResponse> {
+  return call(options, 'GET', '/v1/admin/failed-payments', await staffHeaders(options));
+}
+
+/** Retry the same request with the same key. */
+export async function retryFailedPayment(
+  options: ClientOptions, kind: FailedPaymentKind, id: string, idempotencyKey: string,
+): Promise<RetryFailedPaymentResponse> {
+  return call(
+    options, 'POST', `/v1/admin/failed-payments/${kind}/${encodeURIComponent(id)}/retry`,
+    { ...(await staffHeaders(options)), 'Idempotency-Key': idempotencyKey },
   );
 }
 

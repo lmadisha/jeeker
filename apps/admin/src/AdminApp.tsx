@@ -10,6 +10,7 @@ import {
 } from '../../../packages/shared/src';
 import { Audit } from './Audit';
 import { Disputes } from './Disputes';
+import { FailedPayments } from './FailedPayments';
 import { Categories } from './Categories';
 import { Jobs } from './Jobs';
 import { Reconciliation } from './Reconciliation';
@@ -244,6 +245,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   const [viewingSupport, setViewingSupport] = useState(false);
   const [auditing, setAuditing] = useState(false);
   const [checkingPayments, setCheckingPayments] = useState(false);
+  const [resending, setResending] = useState(false);
   const [findingUsers, setFindingUsers] = useState(false);
   const [categorising, setCategorising] = useState(false);
   const options = useMemo(() => authenticated(session.token), [session.token]);
@@ -274,10 +276,11 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
   if (findingUsers) return <Users options={options} selfId={session.admin.id} adminLevel={adminLevel} onBack={() => setFindingUsers(false)} onExit={onExit} />;
   if (categorising) return <Categories options={options} onBack={() => setCategorising(false)} onExit={onExit} />;
   if (checkingPayments) return <Reconciliation options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setCheckingPayments(false); }} onExit={onExit} />;
+  if (resending) return <FailedPayments options={options} onBack={() => { setOverview(undefined); setRetry(retry + 1); setResending(false); }} onExit={onExit} />;
   const canResolveDisputes = adminLevel === 'finance' || adminLevel === 'super_admin';
   const canDecide = adminLevel === 'moderator' || adminLevel === 'super_admin';
   const canReadPayments = ADMIN_MATRIX['admin.ledger.view'][adminLevel] === 'yes';
-  const { queues, paymentAlerts } = overview ?? {};
+  const { queues, paymentAlerts, failedPayments } = overview ?? {};
   return (
     <section className="console-overview" aria-labelledby="overview-title">
       <h1 id="overview-title">{t.overviewTitle}</h1>
@@ -312,6 +315,12 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
                 ) : <dd className="console-queue-note">{t.reconciliation.noRun}</dd>}
               </div>
             )}
+            {failedPayments !== undefined && (
+              <div className="console-panel console-queue">
+                <dt><button className="console-link" type="button" onClick={() => setResending(true)}>{t.failedPayments.title}</button></dt>
+                <dd role={failedPayments > 0 ? 'alert' : undefined}>{failedPayments}</dd>
+              </div>
+            )}
           </dl>
           <div className="console-actions">
             {(adminLevel === 'moderator' || adminLevel === 'super_admin') && (
@@ -328,7 +337,7 @@ function Overview({ session, onExit }: { session: Session; onExit: Exit }) {
               <button className="console-primary" type="button" onClick={() => setCategorising(true)}>{t.categories.open}</button>
             )}
           </div>
-          {Object.values(queues).every((count) => count === 0) && <EmptyState message={t.empty} action={<button type="button" onClick={() => {
+          {Object.values(queues).every((count) => count === 0) && !failedPayments && <EmptyState message={t.empty} action={<button type="button" onClick={() => {
             setOverview(undefined); setRetry((count) => count + 1);
           }}>{en.screenState.checkAgain}</button>} />}
         </>

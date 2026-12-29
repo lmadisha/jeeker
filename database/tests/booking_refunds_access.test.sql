@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(36);
 \ir core_access_fixture.sql
 
 -- funded-job-booking: funded, 11500 hold (10000 price + 1500 fee), job filled.
@@ -73,6 +73,16 @@ select throws_ok(
   $$ insert into payouts (booking_id, amount_cents, currency, idempotency_key)
      values (md5('funded-job-booking')::uuid, 2501, 'ZAR', 'payout:' || md5('funded-job-booking')::uuid) $$,
   '42501', null, 'system cannot queue a payout that differs from the ledger release'
+);
+select throws_ok(
+  $$ insert into booking_refunds (booking_id, amount_cents, currency, idempotency_key, requested_by)
+     values (md5('funded-job-booking')::uuid, 8625, 'USD', 'refund:' || md5('funded-job-booking')::uuid, md5('client')::uuid) $$,
+  '42501', null, 'system cannot queue a refund in another currency than the booking'
+);
+select throws_ok(
+  $$ insert into payouts (booking_id, amount_cents, currency, idempotency_key)
+     values (md5('funded-job-booking')::uuid, 2500, 'USD', 'payout:' || md5('funded-job-booking')::uuid) $$,
+  '42501', null, 'system cannot queue a payout in another currency than the booking'
 );
 select lives_ok(
   $$ insert into booking_refunds (booking_id, amount_cents, currency, idempotency_key, requested_by)

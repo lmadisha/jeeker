@@ -347,6 +347,12 @@ migrator has usage on the cron schema. The extension stays under admin control.
 booking, and extends the settlement email and the account deletion check to them.
 Rollback refuses while a payment is stored.
 
+`retry_failed_payments` (#250) adds `read_failed_payments()` and
+`retry_failed_payment()` for A-11, and makes the insert policies of refunds and
+payouts compare the currency with the booking (#426).
+`failed_payments_access.test.sql` checks roles, own bookings, all three kinds and
+the audit entry.
+
 PostGIS is created by `database/roles/roles.sql`, because on a managed service
 it needs the provider's admin role. Run that file once as the admin user. Every
 migration then runs as `jeeker_migrator`.

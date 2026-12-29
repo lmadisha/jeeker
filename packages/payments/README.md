@@ -27,7 +27,9 @@ A real adapter must also keep to this (#225):
   refuses longer ones, and the webhook answers 500 each time.
 - The ID of a charge never starts with `refund:`, `release:` or `fee:`. Those are
   our own keys in the ledger.
-- A repeated key gives the same operation, also days later. Tries can be far apart.
+- A repeated key gives the same operation, no matter how much later. Staff can send
+  a failed payment again weeks after the first try (#250). If the provider forgets
+  its keys, the adapter looks up the earlier operation before it sends.
 - Every call ends by itself after a time limit. The callers set none.
 - Each environment has its own provider account. Otherwise the daily check and the
   charge IDs of two environments mix.

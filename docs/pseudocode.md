@@ -224,7 +224,7 @@ after successful confirm, on LISTEN payouts, and every 60 seconds:
         on provider error increment attempts and record payout_provider_error
         at PAYOUT_MAX_ATTEMPTS (8), record failed
         otherwise keep pending and set next_attempt_at to databaseNow + min(1 minute * 2^(attempts - 1), 1 hour)
-        sent and failed are terminal
+        sent is final, failed waits for retryFailedPayment
 ```
 
 Job-level completion and review windows belong to their follow-up workflows.
@@ -302,6 +302,17 @@ function sendLatePayment(row):
         reference: row.reference,
         idempotencyKey: row.key })         // "refund-unmatched:" + row.providerEventId
     on success record sent, queuing refund_issued email for the client if the booking is known
+
+// #250: a refund, payout or late payment that failed goes out again only when a person asks for it.
+function retryFailedPayment(adminId, kind, id):
+    require can(users.get(adminId), "admin.payments.retry", {})
+    in retry_failed_payment, with the staff row and the payment row locked:
+        require an active finance or super admin actor outside the booking
+        return not_failed if row.status != FAILED
+        row.status = PENDING, row.attempts = 0, row.nextAttemptAt = databaseNow
+        // The amount and the key stay, so that the provider cannot send the money twice.
+        append the <kind>.retry audit entry
+    // The next sweep sends it. The endpoint calls no provider.
 ```
 
 ```

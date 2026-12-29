@@ -2103,6 +2103,45 @@ $$;
 
 
 --
+-- Name: read_failed_payments(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.read_failed_payments() RETURNS TABLE(kind text, id uuid, booking_id uuid, reference text, provider_event_id text, job_title text, amount_cents bigint, currency text, reason text, attempts integer, last_error text, failed_at timestamp with time zone)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER ROWS 20
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+declare
+  actor record;
+begin
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('finance', 'super_admin'), false) then
+    raise exception 'Only active finance staff can read failed payments' using errcode = '42501';
+  end if;
+  return query
+    select q.kind, q.id, q.booking_id, q.reference, q.provider_event_id, j.title, q.amount_cents, q.currency, q.reason,
+           q.attempts, q.last_error, q.updated_at
+    from (
+      select 'refund' as kind, r.booking_id as id, r.booking_id, r.booking_id::text as reference,
+             null as provider_event_id, r.amount_cents, r.currency, null as reason, r.attempts, r.last_error, r.updated_at
+        from public.booking_refunds r where r.status = 'failed'
+      union all
+      select 'payout', p.booking_id, p.booking_id, p.booking_id::text,
+             null, p.amount_cents, p.currency, null, p.attempts, p.last_error, p.updated_at
+        from public.payouts p where p.status = 'failed'
+      union all
+      select 'unmatched_charge', u.id, u.booking_id, u.reference,
+             u.provider_event_id, u.amount_cents, u.currency, u.reason, u.attempts, u.last_error, u.updated_at
+        from public.unmatched_charges u where u.status = 'failed'
+    ) q
+    left join public.bookings b on b.id = q.booking_id
+    left join public.jobs j on j.id = b.job_id
+    where actor.actor_id is distinct from b.client_id and actor.actor_id is distinct from b.worker_id
+    order by q.updated_at, q.kind, q.id;
+end
+$$;
+
+
+--
 -- Name: reject_ledger_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2431,6 +2470,67 @@ begin
   values (actor.actor_id, 'dispute.resolve', 'dispute', dispute.id,
     resolution - 'id' - 'status' - 'bookingStatus');
   return jsonb_build_object('bookingId', booking.id, 'resolution', resolution, 'replayed', false);
+end
+$$;
+
+
+--
+-- Name: retry_failed_payment(text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.retry_failed_payment(p_kind text, p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+declare
+  actor record;
+  payment record;
+begin
+  -- The level cannot be taken away between this check and the commit.
+  perform 1 from public.users where id = (select actor_id from public.current_api_actor()) for share;
+  select * into actor from public.current_api_actor();
+  if not coalesce(actor.is_active and actor.admin_level in ('finance', 'super_admin'), false) then
+    raise exception 'Only active finance staff can send a payment again' using errcode = '42501';
+  end if;
+  case p_kind
+    when 'refund' then
+      select r.booking_id, r.amount_cents, r.currency, r.status into payment
+        from public.booking_refunds r where r.booking_id = p_id for update;
+    when 'payout' then
+      select p.booking_id, p.amount_cents, p.currency, p.status into payment
+        from public.payouts p where p.booking_id = p_id for update;
+    when 'unmatched_charge' then
+      select u.booking_id, u.amount_cents, u.currency, u.status into payment
+        from public.unmatched_charges u where u.id = p_id for update;
+  end case;
+  if not found then
+    raise exception 'No such payment' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.bookings b
+             where b.id = payment.booking_id and actor.actor_id in (b.client_id, b.worker_id)) then
+    raise exception 'Staff cannot send a payment of their own booking again' using errcode = '42501';
+  end if;
+  if payment.status <> 'failed' then
+    raise exception 'This payment has not failed' using errcode = 'JK005';
+  end if;
+
+  case p_kind
+    when 'refund' then
+      update public.booking_refunds
+        set status = 'pending', attempts = 0, next_attempt_at = now(), last_error = null, updated_at = now()
+        where booking_id = p_id;
+    when 'payout' then
+      update public.payouts
+        set status = 'pending', attempts = 0, next_attempt_at = now(), last_error = null, updated_at = now()
+        where booking_id = p_id;
+    when 'unmatched_charge' then
+      update public.unmatched_charges
+        set status = 'pending', attempts = 0, next_attempt_at = now(), last_error = null, updated_at = now()
+        where id = p_id;
+  end case;
+  insert into public.audit_log (actor_id, action, target_type, target_id, details)
+  values (actor.actor_id, p_kind || '.retry', p_kind, p_id, jsonb_build_object(
+    'from', 'failed', 'to', 'pending', 'amountCents', payment.amount_cents, 'currency', payment.currency));
 end
 $$;
 
@@ -5197,7 +5297,7 @@ CREATE POLICY booking_refunds_party_select ON public.booking_refunds FOR SELECT 
 
 CREATE POLICY booking_refunds_system_insert ON public.booking_refunds FOR INSERT TO jeeker_system WITH CHECK (((EXISTS ( SELECT 1
    FROM public.bookings b
-  WHERE ((b.id = booking_refunds.booking_id) AND (b.status = 'refunded'::public.booking_status) AND ((booking_refunds.requested_by = b.client_id) OR (booking_refunds.requested_by = b.worker_id)) AND (b.currency = b.currency)))) AND ((amount_cents)::numeric = ( SELECT sum(l.amount_cents) AS sum
+  WHERE ((b.id = booking_refunds.booking_id) AND (b.status = 'refunded'::public.booking_status) AND ((booking_refunds.requested_by = b.client_id) OR (booking_refunds.requested_by = b.worker_id)) AND (booking_refunds.currency = (b.currency)::text)))) AND ((amount_cents)::numeric = ( SELECT sum(l.amount_cents) AS sum
    FROM public.ledger_entries l
   WHERE ((l.booking_id = booking_refunds.booking_id) AND (l.type = 'refund'::public.ledger_type))))));
 
@@ -5789,7 +5889,7 @@ ALTER TABLE public.payouts ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY payouts_system_insert ON public.payouts FOR INSERT TO jeeker_system WITH CHECK (((EXISTS ( SELECT 1
    FROM public.bookings b
-  WHERE ((b.id = payouts.booking_id) AND (b.status = 'refunded'::public.booking_status)))) AND (amount_cents = ( SELECT l.amount_cents
+  WHERE ((b.id = payouts.booking_id) AND (b.status = 'refunded'::public.booking_status) AND (payouts.currency = (b.currency)::text)))) AND (amount_cents = ( SELECT l.amount_cents
    FROM public.ledger_entries l
   WHERE ((l.booking_id = payouts.booking_id) AND (l.type = 'release'::public.ledger_type))))));
 
@@ -6096,4 +6196,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228093500'),
     ('20261228101500'),
     ('20261228222500'),
-    ('20261229082434');
+    ('20261229082434'),
+    ('20261229085312');

@@ -740,6 +740,44 @@
       "workerGets": "Worker payout",
       "platformGets": "Jeeker fee kept"
     },
+    "failedPayments": {
+      "title": "Failed payments",
+      "back": "Back to overview",
+      "loading": "Loading failed payments…",
+      "empty": "No failed payments.",
+      "error": "Could not load failed payments.",
+      "kinds": {
+        "refund": "Refund",
+        "payout": "Worker payout",
+        "unmatched_charge": "Payment to return"
+      },
+      "job": "Job",
+      "booking": "Booking",
+      "unknownBooking": "Booking unknown",
+      "reference": "Payment reference",
+      "eventId": "Payment ID",
+      "reason": "Reason",
+      "reasons": {
+        "unknown_booking": "We could not find the booking.",
+        "not_payable": "The booking could no longer take payment.",
+        "amount_mismatch": "The amount or currency did not match.",
+        "duplicate_charge": "The booking was already paid for."
+      },
+      "attempts": "Attempts",
+      "errorCode": "Error code",
+      "failedAt": "Failed on",
+      "retry": "Send again",
+      "confirmRefund": "Send this refund of {amount} again?",
+      "confirmPayout": "Send this payout of {amount} again?",
+      "confirmHint": "The amount and the person receiving it will stay the same. Go back if someone has already paid it by hand.",
+      "confirm": "Yes, send again",
+      "cancel": "Go back",
+      "sending": "Saving your request…",
+      "queued": "We will try to send it again. This can take a minute.",
+      "changed": "This payment has already changed. Check the list below.",
+      "forbidden": "Your staff account cannot send this payment again.",
+      "retryError": "We could not confirm your request. Try again."
+    },
     "reports": {
       "title": "Open reports",
       "back": "Back to overview",
@@ -797,6 +835,9 @@
         "job": "Jobs",
         "category": "Categories",
         "category_requirement": "Category requirements",
+        "refund": "Refund retries",
+        "payout": "Payout retries",
+        "unmatched_charge": "Returned payment retries",
         "booking": "Money movements"
       },
       "actionLine": "{actor} · {action} · {target}",
@@ -815,7 +856,10 @@
         "category.create": "Created a category",
         "category.update": "Changed a category",
         "category_requirement.create": "Added a category requirement",
-        "category_requirement.update": "Changed a category requirement"
+        "category_requirement.update": "Changed a category requirement",
+        "refund.retry": "Asked to send a refund again",
+        "payout.retry": "Asked to send a payout again",
+        "unmatched_charge.retry": "Asked to return a payment again"
       },
       "otherAction": "Staff action",
       "levelChange": "From {from} to {to}",
@@ -825,7 +869,7 @@
         "hold": "Payment held",
         "release": "Payment released",
         "fee": "Fee taken",
-        "refund": "Refund paid"
+        "refund": "Refund recorded"
       },
       "moneyLine": "{type} · {amount} · booking {booking}",
       "staffTitle": "Staff",

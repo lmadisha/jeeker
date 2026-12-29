@@ -9,6 +9,7 @@ import { afterEach, expect, test } from 'vitest';
 import type { UserAccount } from '../accounts/user.repository';
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
 import { InMemoryAdminDisputeRepository } from '../admin-disputes/dispute.repository.fake';
+import { InMemoryFailedPaymentRepository } from '../admin-failed-payments/failed-payment.repository.fake';
 import { InMemoryAdminCategoryRepository } from '../admin-categories/category.repository.fake';
 import { InMemoryAdminJobRepository } from '../admin-jobs/job-review.repository.fake';
 import { InMemoryAdminUserRepository } from '../admin-users/user-admin.repository.fake';
@@ -127,6 +128,13 @@ async function fixture() {
     },
   }]);
   const adminUsers = new InMemoryAdminUserRepository(users);
+  const failedPayments = new InMemoryFailedPaymentRepository(users, [{
+    partyIds: [ids.client, ids.worker],
+    payment: {
+      kind: 'refund', id: disputeId, bookingId: disputeId, reference: disputeId, providerEventId: null, jobTitle: 'Mow',
+      amountCents: 11500, currency: 'ZAR', reason: null, attempts: 8, errorCode: 'refund_provider_error', failedAt: createdAt,
+    },
+  }]);
   const adminCategories = new InMemoryAdminCategoryRepository(users, [{ ...category }], [{ ...requirement }]);
   const reports = new InMemoryReportRepository(users, jobs);
   const filed = await reports.create(ids.client, {
@@ -138,7 +146,7 @@ async function fixture() {
   const adminReports = new InMemoryAdminReportRepository(reports, users, jobs);
   const money: FakeMoneyRow[] = [];
   const audit = new InMemoryAdminAuditRepository(users, {
-    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminReports.audit, ...adminCategories.audit, ...adminUsers.audit, ...adminDisputes.audit],
+    audit: () => [...verifications.audit, ...adminJobs.audit, ...adminReports.audit, ...adminCategories.audit, ...adminUsers.audit, ...adminDisputes.audit, ...failedPayments.audit],
     money: () => money,
   });
   const server = createApiServer({
@@ -157,6 +165,7 @@ async function fixture() {
     adminAudit: audit,
     adminDisputes,
     adminUsers,
+    failedPayments,
   }).listen(0, '127.0.0.1');
   servers.push(server);
   await once(server, 'listening');
@@ -368,6 +377,12 @@ test('every admin write route leaves exactly one audit row, and only a super adm
   expect(withDispute.find((entry: { action: string }) => entry.action === 'dispute.resolve')).toMatchObject({
     targetType: 'dispute', targetId: disputeId,
   });
+  await step(send('POST', `/v1/admin/failed-payments/refund/${disputeId}/retry`, ids.finance, undefined, 'k'));
+  const withRetry = await rows();
+  expect(withRetry).toHaveLength(withDispute.length + 1);
+  expect(withRetry.find((entry: { action: string }) => entry.action === 'refund.retry')).toMatchObject({
+    targetType: 'refund', targetId: disputeId,
+  });
   expect((await get('/v1/admin/audit-log', ids.finance)).status).toBe(403);
   expect((await get('/v1/admin/audit-log', ids.moderator)).status).toBe(403);
 });
@@ -408,6 +423,7 @@ test('the walk covers every admin write route', () => {
   expect(counts).toEqual({
     'admin-audit': 1,
     'admin-disputes': 1,
+    'admin-failed-payments': 1,
     'admin-categories': 1,
     'admin-jobs': 1,
     'admin-overview': 0,

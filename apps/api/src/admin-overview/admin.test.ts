@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
+import type { FailedPayment } from '@jeeker/shared';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { InMemoryUserRepository } from '../accounts/user.repository.fake';
@@ -21,12 +22,16 @@ const users: UserAccount[] = (['client', 'support', 'moderator', 'finance', 'sup
 const servers: ReturnType<typeof createApiServer>[] = [];
 afterEach(() => servers.splice(0).forEach((server) => server.close()));
 
-async function overview(token?: string) {
+async function overview(token?: string, failed?: number | 'forbidden') {
   const countQueues = vi.fn(async () => ({ jobsInReview: 2, openDisputes: 1, pendingVerifications: 3, openReports: 4 }));
   const server = createApiServer({
     auth: new FakeAuthAdapter(Object.fromEntries(users.map(({ id }) => [id, id]))),
     users: new InMemoryUserRepository(users),
     adminOverview: { countQueues },
+    ...(failed !== undefined && { failedPayments: {
+      list: async () => failed === 'forbidden' ? failed : Array<FailedPayment>(failed).fill({} as FailedPayment),
+      retry: async () => 'not_found' as const,
+    } }),
   }).listen(0, '127.0.0.1');
   servers.push(server);
   await once(server, 'listening');
@@ -54,6 +59,19 @@ test.each([
   await expect(response.json()).resolves.toMatchObject({ error: { code } });
   expect(countQueues).not.toHaveBeenCalled();
 });
+
+test.each([['finance', 2], ['super_admin', 0]] as const)('tells %s the number of failed payments', async (role, count) => {
+  const { response } = await overview(role, count);
+  expect(await response.json()).toMatchObject({ failedPayments: count });
+});
+
+test.each([['support', 2], ['moderator', 2], ['finance', undefined], ['finance', 'forbidden']] as const)(
+  'leaves the number of failed payments out for %s with %s', async (role, failed) => {
+    const { response } = await overview(role, failed);
+    expect(response.status).toBe(200);
+    expect(await response.json()).not.toHaveProperty('failedPayments');
+  },
+);
 
 test('the development overview counts pending verifications', async () => {
   const { InMemoryAdminOverviewRepository } = await import('./overview.repository.fake');

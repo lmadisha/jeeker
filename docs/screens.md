@@ -1,6 +1,6 @@
 # Jeeker: screen list
 
-Jeeker has 52 screens: 43 for clients and workers, and 9 in the admin console. Each has an ID so the screen map can refer to it later.
+Jeeker has 55 screens: 44 for clients and workers, and 11 in the admin console. Each has an ID so the screen map can refer to it later.
 
 > Client and worker flows are available on web and mobile at launch with the same features (NFR-15). Every shared, worker and client screen below is built for both, with the same ID. The admin console is web only.
 
@@ -148,7 +148,7 @@ On web, dragging must never be the only way in. Cards has visible Shortlist and 
 
 ## Admin console screens
 
-Nine web screens let your team verify people, review jobs and settle disputes. They can stay plain, because only the team uses them.
+Eleven web screens let your team verify people, review jobs, settle disputes and send failed payments again. They can stay plain, because only the team uses them.
 
 | ID   | Screen         | What it shows and does                                                                           | Requirement   |
 | ---- | -------------- | ------------------------------------------------------------------------------------------------ | ------------- |
@@ -170,6 +170,7 @@ Nine web screens let your team verify people, review jobs and settle disputes. T
 | A-08 | Categories     | Create and edit categories and what each one requires                                            | FR-23         |
 | A-09 | Audit log      | Every admin action and money movement, in order. Built (#120): super admin only, from the overview. The log loads 50 at a time with a type filter, above a Staff list to grant, change or remove an admin level or add staff by user ID | NFR-08        |
 | A-10 | Support requests | Messages users sent from Help, open first, with Close. Built (#161): reached from the overview for support, moderator and super admin. Staff cannot close a request they sent | FR-20 |
+| A-11 | Failed payments | Refunds and worker payouts that could not be sent, oldest first, with the amount, the job, the booking, the attempts, the error code and the time. A late or wrong payment that must go back (#218) also shows its reference, its payment ID and the reason. Send again asks for a confirmation and then puts the payment back in the queue. The amount and the person cannot be changed. Built (#250): finance and super admins, from the overview. Payments of their own bookings are not in the list | FR-23, NFR-06 |
 
 A-01 offers both phone and email using the same code endpoints as S-02 and S-03.
 The console checks staff access after sign-in and on reload, keeps the approved
@@ -182,7 +183,9 @@ connection or server error. Finance and super admins can open **Payment alerts**
 to see the latest checked date and difference count. The details show the UTC
 period and each affected booking reference with its ledger and provider amounts.
 The screen also shows when the check is loading, has never run, found no
-differences, or failed. Connection and server errors offer Retry (#121). The overview actions have spacing and wrap onto new rows when needed (#155).
+differences, or failed. Connection and server errors offer Retry (#121). They also
+see how many payments could not be sent under **Failed payments**, which opens
+A-11 (#250). The overview actions have spacing and wrap onto new rows when needed (#155).
 
 ## Where web and mobile differ
 

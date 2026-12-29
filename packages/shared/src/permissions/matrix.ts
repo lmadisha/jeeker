@@ -57,6 +57,7 @@ const ADMIN_ROWS = [
   ['admin.users.suspend', N, Y, N, Y],
   ['admin.disputes.resolve', N, N, Y, Y],
   ['admin.ledger.view', N, N, Y, Y],
+  ['admin.payments.retry', N, N, Y, Y],
   ['admin.categories.manage', N, N, N, Y],
   ['admin.levels.assign', N, N, N, Y],
   ['admin.audit.view', N, N, N, Y],

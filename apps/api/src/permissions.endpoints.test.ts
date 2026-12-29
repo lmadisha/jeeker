@@ -19,6 +19,7 @@ import { FakeStorageAdapter } from './adapters/storage.fake';
 import { InMemoryAdminAuditRepository } from './admin-audit/audit.repository.fake';
 import { InMemoryAdminCategoryRepository } from './admin-categories/category.repository.fake';
 import { InMemoryAdminDisputeRepository } from './admin-disputes/dispute.repository.fake';
+import { InMemoryFailedPaymentRepository } from './admin-failed-payments/failed-payment.repository.fake';
 import { InMemoryAdminJobRepository } from './admin-jobs/job-review.repository.fake';
 import { InMemoryAdminOverviewRepository } from './admin-overview/overview.repository.fake';
 import { InMemoryAdminReportRepository } from './admin-reports/report-review.repository.fake';
@@ -173,6 +174,11 @@ async function fixture(bookingStatus?: BookingStatus) {
     ledger: [{ id: randomUUID(), type: 'hold' as const, amountCents: 28750, currency: 'ZAR', createdAt: date }],
   };
   const selfDispute = { ...dispute, id: randomUUID() };
+  const failedPayment = {
+    kind: 'refund' as const, id: bookingId, bookingId, reference: bookingId, providerEventId: null, jobTitle: jobInput.title,
+    amountCents: 28750, currency: 'ZAR', reason: null, attempts: 8, errorCode: 'refund_provider_error', failedAt: date,
+  };
+  const selfFailedPayment = { ...failedPayment, kind: 'payout' as const, id: randomUUID() };
   const payoutAccounts = new InMemoryPayoutAccountRepository();
   await payoutAccounts.save(actorIds.otherWorker, randomUUID());
   const blocks = new InMemoryBlockRepository(users);
@@ -225,6 +231,10 @@ async function fixture(bookingStatus?: BookingStatus) {
       { detail: dispute, partyIds: [client, worker] },
       { detail: selfDispute, partyIds: [actorIds.finance, worker] },
     ]),
+    failedPayments: new InMemoryFailedPaymentRepository(users, [
+      { payment: failedPayment, partyIds: [client, worker] },
+      { payment: selfFailedPayment, partyIds: [actorIds.finance, worker] },
+    ]),
     adminReports: new InMemoryAdminReportRepository(reports, users, jobs),
     adminAudit: new InMemoryAdminAuditRepository(users, { audit: () => [] }),
     adminUsers: new InMemoryAdminUserRepository(users),
@@ -234,7 +244,7 @@ async function fixture(bookingStatus?: BookingStatus) {
     options, submissionRequirementId: submissionRequirement.id, mediaId: media.id, jobId: posted.id, heldId: held.id, openId: openForApplication.id,
     applicationId: application.id, bookingId, documentId, certificateId, paymentId, dualRolePaymentId, dualRoleEarningBookingId,
     reportId: report.report.id, supportRequestId: supportRequest.request.id, staffSupportRequestId: staffSupportRequest.request.id, staffReportId: staffReport.report.id, staffJobId: staffJob.id,
-    disputeId: dispute.id, selfDisputeId: selfDispute.id, noticeId, selfCertificateId, selfDocumentId: documents.records.get(actorIds.moderator)!.id,
+    disputeId: dispute.id, selfDisputeId: selfDispute.id, selfFailedPaymentId: selfFailedPayment.id, noticeId, selfCertificateId, selfDocumentId: documents.records.get(actorIds.moderator)!.id,
   };
 }
 
@@ -580,6 +590,12 @@ const staff: EndpointCase[] = [
   { endpoint: 'POST /v1/admin/disputes/{id}/resolve', actor: 'finance', denied: 'moderator',
     path: (f) => `/v1/admin/disputes/${f.disputeId}/resolve`, payload: { decision: 'refund' },
     foreign: { actor: 'finance', status: 403, path: (f) => `/v1/admin/disputes/${f.selfDisputeId}/resolve` } },
+  { endpoint: 'GET /v1/admin/failed-payments', actor: 'finance', denied: 'moderator', scoped: async (request, f) => {
+    await assertJson(await request('GET', '/v1/admin/failed-payments', 'finance'), { payments: [{ id: f.bookingId }] });
+  } },
+  { endpoint: 'POST /v1/admin/failed-payments/{kind}/{id}/retry', actor: 'finance', denied: 'moderator',
+    path: (f) => `/v1/admin/failed-payments/refund/${f.bookingId}/retry`,
+    foreign: { actor: 'finance', status: 403, path: (f) => `/v1/admin/failed-payments/payout/${f.selfFailedPaymentId}/retry` } },
   { endpoint: 'GET /v1/admin/users', actor: 'support', denied: 'client', path: () => '/v1/admin/users?q=client',
     foreign: 'n/a: staff-wide user search' },
   { endpoint: 'GET /v1/admin/users/{id}', actor: 'support', denied: 'client', path: () => `/v1/admin/users/${actorIds.client}`,

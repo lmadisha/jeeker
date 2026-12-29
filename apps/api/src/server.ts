@@ -28,6 +28,8 @@ import type { AdminJobRepository } from './admin-jobs/job-review.repository';
 import { createAdminJobRoute } from './admin-jobs/routes';
 import type { AdminDisputeRepository } from './admin-disputes/dispute.repository';
 import { createAdminDisputeRoute } from './admin-disputes/routes';
+import type { FailedPaymentRepository } from './admin-failed-payments/failed-payment.repository';
+import { createAdminFailedPaymentRoute } from './admin-failed-payments/routes';
 import type { AdminReportRepository } from './admin-reports/report-review.repository';
 import { createAdminReportRoute } from './admin-reports/routes';
 import type { AdminAuditRepository } from './admin-audit/audit.repository';
@@ -208,6 +210,7 @@ export interface ApiServerOptions {
   adminVerifications?: AdminVerificationRepository;
   adminJobs?: AdminJobRepository;
   adminDisputes?: AdminDisputeRepository;
+  failedPayments?: FailedPaymentRepository;
   adminReports?: AdminReportRepository;
   adminAudit?: AdminAuditRepository;
   adminUsers?: AdminUserRepository;
@@ -278,6 +281,7 @@ export function createApiHandler({
   adminVerifications,
   adminJobs,
   adminDisputes,
+  failedPayments,
   adminReports,
   adminAudit,
   adminUsers,
@@ -337,13 +341,14 @@ export function createApiHandler({
   const earningsRoute = createEarningsRoute(service, earnings);
   const paymentRoute = createPaymentRoutes(service, payments);
   const chatRoutes = createChatRoutes(service, chats, storage);
-  const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview, reconciliation);
+  const adminOverviewRoute = createAdminOverviewRoute(service, adminOverview, reconciliation, failedPayments);
   const latestReconciliationRoute = createLatestReconciliationRoute(service, reconciliation);
   const emailOutboxTask = createEmailOutboxTask(tasksSecret, emailOutbox);
   const reconcileTask = createReconcileTask(tasksSecret, paymentProvider, reconciliation, now);
   const adminVerificationRoute = createAdminVerificationRoute(service, adminVerifications, storage);
   const adminJobRoute = createAdminJobRoute(service, adminJobs);
   const adminDisputeRoute = createAdminDisputeRoute(service, adminDisputes, storage, { refunds, payouts });
+  const adminFailedPaymentRoute = createAdminFailedPaymentRoute(service, failedPayments);
   const adminReportRoute = createAdminReportRoute(service, adminReports);
   const adminAuditRoute = createAdminAuditRoute(service, adminAudit);
   const adminUserRoute = createAdminUserRoute(service, adminUsers);
@@ -433,6 +438,12 @@ export function createApiHandler({
       return;
     }
 
+    if (path && /^\/v1\/admin\/failed-payments(\/|$)/.test(path)) {
+      void adminFailedPaymentRoute(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the payment request.');
+      });
+      return;
+    }
     if (path && /^\/v1\/admin\/disputes(\/|$)/.test(path)) {
       void adminDisputeRoute(request, response, path).catch(() => {
         if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the dispute request.');
