@@ -40,12 +40,15 @@ export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentI
   const { colours } = useTheme();
   return (
     <Screen tab>
-      <Title>{t.title}</Title>
-      {!payments && !error && <LoadingState label={t.loading} />}
-      {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
-      {payments && <FlatList data={payments} keyExtractor={(p) => p.id}
+      <FlatList data={payments} keyExtractor={(p) => p.id}
         contentContainerStyle={{ paddingBottom: size.screenMargin }}
-        ListEmptyComponent={<><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
+        // The title scrolls along: at the largest text size it would leave the list hardly any room.
+        ListHeaderComponent={<View style={{ gap: space[4], paddingBottom: space[4] }}>
+          <Title>{t.title}</Title>
+          {!payments && !error && <LoadingState label={t.loading} />}
+          {error && <RequestState error={error} fallback={t.error} retry={onRetry} />}
+        </View>}
+        ListEmptyComponent={payments && <><Body>{t.empty}</Body><Body>{t.emptyHint}</Body></>}
         renderItem={({ item: p }) => (
           <Link href={{ pathname: '/payments/[id]', params: { id: p.id } }} asChild>
             <Pressable accessibilityRole="link" accessibilityLabel={`${t.openReceipt}: ${t.item
@@ -53,7 +56,7 @@ export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentI
               .replace('{job}', p.jobTitle ?? t.unknownJob)}`} style={{
               minHeight: size.touchMin, paddingVertical: space[3], gap: space[1], borderBottomWidth: 1, borderColor: colours.border,
             }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[3] }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[3] }}>
                 <Badge kind={p.kind} />
                 <Text style={{ ...type.title3, fontVariant: ['tabular-nums'], color: colours.text }}>{formatMoney(p.amountCents, p.currency)}</Text>
               </View>
@@ -62,7 +65,7 @@ export function PaymentsView({ payments, error, onRetry }: { payments?: PaymentI
             </Pressable>
           </Link>
         )}
-      />}
+      />
     </Screen>
   );
 }
@@ -79,7 +82,7 @@ export function ReceiptView({ receipt, error, onRetry }: { receipt?: PaymentRece
     [receipt.kind === 'charge' ? t.amountPaid : t.amountRefunded, formatMoney(receipt.amountCents, receipt.currency)],
   ] : [];
   return (
-    <Screen>
+    <Screen scroll>
       <BackLink />
       <Title>{t.receipt}</Title>
       {!receipt && !error && <LoadingState label={t.loadingReceipt} />}

@@ -40,10 +40,12 @@ vi.mock('expo-image-picker', () => ({}));
 vi.mock('./src/compressPhoto', () => ({ compressPhoto: vi.fn() }));
 vi.mock('expo-web-browser', () => ({ openAuthSessionAsync: vi.fn() }));
 vi.mock('expo-linking', () => ({ createURL: (path: string) => `jeeker://${path}`, openURL: vi.fn() }));
+const platform = vi.hoisted(() => ({ os: 'android' }));
 vi.mock('react-native', () => ({
-  Pressable: ({ children, onPress, accessibilityState }: {
-    children: ReactNode; onPress: () => void; accessibilityState?: { selected?: boolean };
-  }) => <button onClick={onPress} aria-pressed={accessibilityState?.selected}>{children}</button>,
+  Platform: { get OS() { return platform.os; } },
+  Pressable: ({ children, onPress, accessibilityRole, accessibilityState }: {
+    children: ReactNode; onPress: () => void; accessibilityRole?: string; accessibilityState?: { selected?: boolean };
+  }) => <button onClick={onPress} data-role={accessibilityRole} aria-pressed={accessibilityState?.selected}>{children}</button>,
   ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Image: 'img',
   Text: 'span',
@@ -267,6 +269,26 @@ test('the list follows the side while it stays mounted, and a choice holds until
     await act(async () => root.unmount());
   } finally {
     account.side = undefined;
+  }
+});
+
+// React Native passes `tab` on to Android only, so iOS gets buttons.
+test.each([['ios', 'button'], ['android', 'tab']])('on %s the four filters are read as %ss, with one selected', async (os, role) => {
+  vi.mocked(getMe).mockResolvedValue({ types: ['client'] } as MeResponse);
+  vi.mocked(listBookings).mockResolvedValue([]);
+  platform.os = os;
+  const { upcoming, to_confirm: toConfirm, completed, disputed } = en.bookings.groups;
+  const labels = [upcoming, toConfirm, completed, disputed];
+  try {
+    await render(<MyBookingsPage />, async (container) => {
+      const filters = () => labels.map((label) => button(container, label));
+      expect(filters().map((item) => item.dataset.role)).toEqual([role, role, role, role]);
+      expect(labels.filter((label) => selected(container, label) === 'true')).toEqual([upcoming]);
+      await act(async () => button(container, completed).click());
+      expect(labels.filter((label) => selected(container, label) === 'true')).toEqual([completed]);
+    });
+  } finally {
+    platform.os = 'android';
   }
 });
 

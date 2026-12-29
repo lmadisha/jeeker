@@ -13,6 +13,14 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - In the app, pages no longer start too low while you are offline. A notice at the top, for example about an application that could not be sent, can now be read whole (#371, #440).
 
+- In the app, amounts are no longer cut off when you use large text: on Payments, on a receipt and in the summary of a job (#373, #441).
+
+- In the app, a long price no longer squeezes the title of a job. When there is too little room for both, the price goes below the title (#434).
+
+- In the app, the summary of a job shows a long title and a long address in full (#441).
+
+- On the iPhone, VoiceOver now reads the filters of My bookings as buttons and says which one is selected (#373).
+
 - In the staff console, a report about a person now opens that person's account with one button, so staff can check it and suspend it without searching (#354).
 
 - In the staff console, finance staff now see the refunds and payouts that could not be sent, and can send them again. The amount and the person stay the same (#232, #250).
