@@ -1006,7 +1006,9 @@ The check groups ledger holds, refunds and releases against provider charges,
 refunds and payouts by booking reference, operation and currency. A refund or payout
 counts on the day it was sent, because the provider has it on that day. While it is
 not sent, it counts on the day of its ledger row, and that day's result keeps the
-difference until the day is checked again (#431). The check pairs equal whole-cent
+difference until the day is checked again (#431). A payment that could not fund a
+booking counts as a charge on the day it came in, and its refund by the same rule
+(#218). The check pairs equal whole-cent
 amounts first. `checked` counts matched pairs, mismatched pairs and
 unpaired records once each. The response is `{ status, checked, differences }`.
 `ok` and `differences` return HTTP 200. An incomplete check returns HTTP 503, which
@@ -1103,13 +1105,17 @@ fee in the booking currency. One transaction inserts the hold, sets the
 booking to `funded` with `funded_at`, marks the selected application `hired`, and
 sets the job to `filled`. Other pending applications stay pending.
 
-The API returns HTTP 200 with an empty body for funded, replayed and ignored
-events. Providers can retry without an `Idempotency-Key` because the ledger
-deduplicates by the unique `provider_event_id`. An unknown booking,
-non-payable booking, amount or currency mismatch, or ledger conflict is
-acknowledged and raises an alarm without changing records. A verified
-`CHARGE_FAILED` is acknowledged without changing records. Expiry and
-cancellation belong to #95.
+A verified charge that cannot fund a booking (unknown booking, booking that does
+not await payment, other amount or currency, second charge) changes no booking.
+It is saved in `unmatched_charges` with that reason and raises one alarm. The
+refund sweep pays it back in full (#218).
+
+The API returns HTTP 200 with an empty body once the result is saved, also for
+repeated and failed charges. Providers can retry without an `Idempotency-Key`,
+because `provider_event_id`, the ID of the charge, is unique in the ledger and in
+`unmatched_charges`. A known ID with another reference, amount or currency raises
+an alarm each time and changes nothing. A verified `CHARGE_FAILED` is
+acknowledged without changing records.
 
 Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
 
@@ -1118,7 +1124,7 @@ Errors use the `{ "error": { "code": "...", "message": "..." } }` shape.
 | 400    | `invalid_payment_webhook`      | The signature is missing or invalid, or the event is malformed      |
 | 405    | `method_not_allowed`           | The method is unsupported. The response includes `Allow: POST`      |
 | 413    | `payload_too_large`            | The request body exceeds 1 MiB (1,048,576 bytes)                    |
-| 500    | `internal_error`               | Verification or funding fails unexpectedly. The provider can retry. |
+| 500    | `internal_error`               | Verification or saving fails unexpectedly. The provider can retry.  |
 | 503    | `payment_provider_unavailable` | The payment provider or system database is unconfigured             |
 
 ## Roles and permissions
@@ -1276,7 +1282,7 @@ are `Cache-Control: no-store`.
 | --- | --- | --- |
 | 401 | `unauthenticated` | The bearer cannot start or resume this request. |
 | 403 | `permission_denied` | The caller cannot manage their own account. |
-| 409 | `account_deletion_bookings_open` | A booking is active or a payout or refund still needs settlement. The account and sessions remain active. |
+| 409 | `account_deletion_bookings_open` | A booking is active, or a payout, a refund or a late payment of the client still needs settlement. The account and sessions remain active. |
 | 422 | `validation_failed` | `details.field` identifies `confirm` or `idempotency_key`. |
 | 503 | `account_deletion_unavailable` | An account store or private-storage adapter is unavailable. Retry with the original key if one is already in use. |
 | 503 | `account_deletion_cleanup_pending` | The profile and normal sign-in sessions are gone. Private object removal has yet to pass verification. |

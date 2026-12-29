@@ -99,44 +99,57 @@ The five-minute waiting timeout controls polling. The booking’s `expires_at`
 controls the payment countdown. Only the webhook can confirm the hold.
 
 The [payment webhook](api.md#payment-webhook) verifies the provider signature
-before using `jeeker_system`. A booking row lock serializes concurrent
-deliveries. The hold and three status updates commit together. One live
-booking per job means the first funding fills the job. Other pending
-applications stay pending.
+before using `jeeker_system`. A lock on the charge ID and a booking row lock
+serialize concurrent deliveries. The hold and three status updates commit
+together. One live booking per job means the first funding fills the job. Other
+pending applications stay pending.
 
 ```
 function onPaymentMessage(rawBody, headers):
     verified = await paymentProvider.verifyMessage(rawBody, headers)
     if !verified.ok: return 400
-    event = verified.event
+    event = verified.event                      // event.id names the charge, not the message
     if event.type == CHARGE_FAILED: return 200
-    if !isUuid(event.reference): return acknowledgeAlarm(UNKNOWN_BOOKING)
 
     in one system database transaction:
-        booking = bookings.getForUpdate(event.reference)
-        if !booking: return acknowledgeAlarm(UNKNOWN_BOOKING)
-        if booking.status not in [AWAITING_PAYMENT, FUNDED]:
-            return acknowledgeAlarm(NOT_PAYABLE)
-        total = booking.price + booking.fee
-        if event.amount != Money(total, booking.currency):
-            return acknowledgeAlarm(AMOUNT_MISMATCH)
+        lock(event.id)
+        if the ledger has a hold with event.id:
+            if booking, amount or currency differ: return acknowledgeAlarm(EVENT_COLLISION)
+            if its booking.status != AWAITING_PAYMENT: return 200
+        else if unmatchedCharges has event.id:
+            if reference, amount or currency differ: return acknowledgeAlarm(EVENT_COLLISION)
+            return 200
 
-        result = ledger.append(event.id, HOLD, booking.id, total, booking.currency, transaction)
-        if result == REPLAYED: return 200
-        if result == CONFLICT: return acknowledgeAlarm(CONFLICT)
-        if booking.status == FUNDED: roll back and acknowledgeAlarm(CONFLICT)
-        booking.status = FUNDED
-        booking.fundedAt = now()
-        application.status = HIRED
-        job.status = FILLED
+        reason = fund(event)
+        if reason:
+            if the ledger has no such hold:
+                unmatchedCharges.insert(event, reason)      // the refund sweep pays it back
+            return acknowledgeAlarm(reason)
     return 200
+
+function fund(event):                           // returns why the charge cannot fund, or nothing
+    booking = isUuid(event.reference) and bookings.getForUpdate(event.reference)
+    if !booking: return UNKNOWN_BOOKING
+    if booking.status not in [AWAITING_PAYMENT, FUNDED]: return NOT_PAYABLE
+    total = booking.price + booking.fee
+    if event.amount != Money(total, booking.currency): return AMOUNT_MISMATCH
+    if booking.status == AWAITING_PAYMENT and (job is not OPEN or application is not PENDING):
+        return NOT_PAYABLE
+
+    result = ledger.append(event.id, HOLD, booking.id, total, booking.currency, transaction)
+    if result == CONFLICT: return DUPLICATE_CHARGE
+    if booking.status == FUNDED: fail           // a paid booking without its hold: roll back
+    booking.status = FUNDED
+    booking.fundedAt = now()
+    application.status = HIRED
+    job.status = FILLED
 ```
 
 An alarm is logged after the transaction and acknowledged with HTTP 200. An
 unexpected database error rolls back the transaction and returns HTTP 500 so
-the provider can retry. A charge on a booking already cancelled by expiry
-raises `NOT_PAYABLE` and writes no ledger entry. The admin handles refunds
-manually until the TradeSafe adapter implements [#225](decisions.md#open).
+the provider can retry: a charge that is not saved never gets a 200. A charge on
+a booking already cancelled by expiry is `NOT_PAYABLE`. It writes no ledger entry
+and is [paid back by the sweep](#completion-payout-and-disputes).
 
 ```
 pg_cron every minute: expireUnpaidBookings()            // public.expire_unpaid_bookings()
@@ -280,6 +293,15 @@ function sendRefund(row):
         reference: row.bookingId,
         idempotencyKey: row.key })         // the stored key, reused on every retry
     on success record sent, queuing refund_issued email for the client
+
+// The sweep also empties unmatchedCharges, payments that could not fund a booking:
+function sendLatePayment(row):
+    await paymentProvider.refundCharge({   // this one charge, in full. The hold of the booking stays
+        chargeId: row.providerEventId,
+        amount: { cents: row.amount, currency: row.currency },
+        reference: row.reference,
+        idempotencyKey: row.key })         // "refund-unmatched:" + row.providerEventId
+    on success record sent, queuing refund_issued email for the client if the booking is known
 ```
 
 ```

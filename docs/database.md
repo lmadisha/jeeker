@@ -271,6 +271,16 @@ for a booking with an existing hold also reports a conflict. The ledger
 repository accepts the caller's transaction so the hold can commit or roll
 back with the funding updates.
 
+A verified charge that cannot fund a booking has no place in the ledger. It is
+kept in `unmatched_charges` (#218), with the provider's charge ID, the reference,
+amount and currency as they came in, and the reason: `unknown_booking`,
+`not_payable`, `amount_mismatch` or `duplicate_charge`. The booking is null only
+for `unknown_booking`. The columns of its refund work like those of
+`booking_refunds`, with the generated key `refund-unmatched:<provider_event_id>`.
+A charge is a hold in the ledger or it is in this list, never both: each insert
+policy looks at the other table, and the API locks the charge ID before it looks.
+What came in cannot be changed or deleted, not even by the table owner.
+
 The database locks and updates the booking row on every ledger insert. A
 hold can be written only while the booking is awaiting payment. This
 serializes holds with unpaid cancellation and causes a transaction with an
@@ -397,7 +407,8 @@ day. Both tables use deny-all RLS and have no direct runtime grants.
 
 The deletion helper serializes against new bookings and in-flight actor
 writes. It refuses erasure while a booking is awaiting payment, funded, marked
-done or disputed, or while settlement dispatch is unresolved. On acceptance it
+done or disputed, or while a payout, a refund or, for the client, a payment kept
+in `unmatched_charges` (#218) is not sent. On acceptance it
 removes profile data, verification documents, certificates, payout destinations,
 devices, settings, private media and content authored by the account. Eligible
 job and offering records are made inactive and their identifying fields scrubbed.
@@ -631,8 +642,9 @@ tables and seeds the catalogue. [Permission matrix](permissions.md) ·
 | `disputes` | Booking parties, active admins and system can read. Active parties can insert under their own user ID on a funded or marked-done booking. App writes are limited to the booking, raiser, reason and evidence columns. |
 | `payouts` | `jeeker_system` can read payouts and update dispatch fields on pending rows. The new state can be pending, sent or failed. Sent and failed rows are terminal. An active worker can read the payout status for their booking through `booking_payout_status()`. |
 | `booking_refunds` | One refund owed to the client after a cancellation (#104) or dispute decision (#106), with the `refund:<id>` key and who requested the cancellation or raised the dispute. `jeeker_system` can read it, insert only the refund the ledger already records for a refunded booking, and update dispatch fields on pending rows. Either booking party can read the amount and status through `jeeker_app`, never the provider's operation or error. |
-| `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
-| `reconciliation_runs`, `reconciliation_differences` | Daily check summary per UTC period and its child differences (#121). Active finance and super admins can select through `jeeker_app`. `jeeker_system` upserts the period and replaces its differences in one transaction. The check reads the append-only ledger, and `booking_refunds` and `payouts` for the day a refund or payout was sent. One run can hold several differences of one kind for one booking (#431). |
+| `unmatched_charges` | Payments that could not fund a booking, each with its refund (#218). Only `jeeker_system` has access: it can read, insert a charge that is not in the ledger, and update the dispatch fields on pending rows. |
+| `ledger_entries` | Either party on the booking, active finance and super admins can read through `jeeker_app`. `jeeker_system` can read and append, except a hold for a charge that `unmatched_charges` has. Updates, deletes and truncation are refused even for the table owner. Corrections are new entries.                                                                                                                                                                                                                                                                                                                                  |
+| `reconciliation_runs`, `reconciliation_differences` | Daily check summary per UTC period and its child differences (#121). Active finance and super admins can select through `jeeker_app`. `jeeker_system` upserts the period and replaces its differences in one transaction. The check reads the append-only ledger, `unmatched_charges` (#218), and `booking_refunds` and `payouts` for the day a refund or payout was sent. One run can hold several differences of one kind for one booking (#431). |
 | `payout_accounts` | Own row only, for an active worker: select, insert and update, no delete. The provider's token column is not readable by `jeeker_app`. `jeeker_system` reads it in a later change (the payout dispatcher). Bank details are never stored. `users.payout_recipient` is superseded and will be dropped later. |
 
 On a booking, the worker can mark it done after the job has started and must

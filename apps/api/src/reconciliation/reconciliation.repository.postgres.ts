@@ -22,13 +22,21 @@ export class PostgresReconciliationRepository implements ReconciliationRepositor
   ledgerEntries({ from, to }: TransactionRange) {
     return this.system.transaction(async (tx) => {
       const { rows } = await tx.query<Omit<LedgerEntry, 'amount_cents'> & { amount_cents: string }>(`
-        select l.id, l.booking_id, l.type, l.amount_cents, l.currency, m.at as created_at
-        from public.ledger_entries l
-        left join public.booking_refunds r on l.type = 'refund' and r.booking_id = l.booking_id and r.status = 'sent'
-        left join public.payouts p on l.type = 'release' and p.booking_id = l.booking_id and p.status = 'sent'
-        cross join lateral (select coalesce(r.updated_at, p.updated_at, l.created_at) as at) m
-        where m.at >= $1 and m.at < $2 and l.type in ('hold', 'refund', 'release')
-        order by m.at, l.id
+        select id, booking_id, type, amount_cents, currency, at as created_at from (
+          select l.id, l.booking_id::text as booking_id, l.type::text as type, l.amount_cents,
+                 l.currency::text as currency, coalesce(r.updated_at, p.updated_at, l.created_at) as at
+          from public.ledger_entries l
+          left join public.booking_refunds r on l.type = 'refund' and r.booking_id = l.booking_id and r.status = 'sent'
+          left join public.payouts p on l.type = 'release' and p.booking_id = l.booking_id and p.status = 'sent'
+          where l.type in ('hold', 'refund', 'release')
+          union all
+          -- A payment that funded no booking is not in the ledger. The provider has the charge and, once sent, its refund.
+          select u.id, u.reference, t.type, u.amount_cents, u.currency,
+                 case when t.type = 'refund' and u.status = 'sent' then u.updated_at else u.created_at end
+          from public.unmatched_charges u cross join (values ('hold'), ('refund')) as t(type)
+        ) m
+        where at >= $1 and at < $2
+        order by at, id
       `, [from, to]);
       return ledgerMovements(rows.map((row) => ({ ...row, amount_cents: Number(row.amount_cents) })));
     });

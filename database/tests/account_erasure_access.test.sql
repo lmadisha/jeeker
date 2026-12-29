@@ -1,5 +1,5 @@
 begin;
-select plan(39);
+select plan(45);
 \ir core_access_fixture.sql
 
 insert into public.users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
@@ -158,6 +158,35 @@ reset role;
 update account_sessions set expires_at = now() - interval '1 second' where digest = repeat('a', 64);
 set local role jeeker_app;
 select is((select id from public.account_for_session(repeat('a', 64))), null::uuid, 'an expired session has no account');
+reset role;
+
+-- A late payment that is not paid back yet is open money of the client, and of nobody else (#218).
+insert into users (id, phone, first_name, surname, date_of_birth, is_client, is_worker, id_verified)
+values (md5('late-client')::uuid, 'test:late-client', 'Private', 'Name', '1990-04-25', true, false, true),
+  (md5('late-worker')::uuid, 'test:late-worker', 'Private', 'Name', '1990-04-25', false, true, true);
+insert into offerings (id, worker_id, category_id, base_location)
+values (md5('late-offering')::uuid, md5('late-worker')::uuid, md5('category')::uuid, 'SRID=4326;POINT(18.42 -33.92)');
+insert into jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status)
+values (md5('late-job')::uuid, md5('late-client')::uuid, md5('category')::uuid, 'late', 'x', now(), 'SRID=4326;POINT(18.42 -33.92)', 'x', 10000, 'cancelled');
+insert into applications (id, job_id, worker_id, offering_id, status)
+values (md5('late-app')::uuid, md5('late-job')::uuid, md5('late-worker')::uuid, md5('late-offering')::uuid, 'pending');
+set local session_replication_role = replica;
+insert into bookings (id, job_id, application_id, client_id, worker_id, price_cents, fee_cents, currency, status, original_starts_at)
+values (md5('late-booking')::uuid, md5('late-job')::uuid, md5('late-app')::uuid, md5('late-client')::uuid, md5('late-worker')::uuid, 10000, 1500, 'ZAR', 'cancelled', now());
+set local session_replication_role = origin;
+set local role jeeker_system;
+insert into unmatched_charges (provider_event_id, reference, booking_id, amount_cents, currency, reason)
+values ('late-1', md5('late-booking')::uuid::text, md5('late-booking')::uuid, 11500, 'ZAR', 'not_payable');
+select ok(public.create_account_session(md5('late-client')::uuid, repeat('e', 64)), 'client with a late payment signs in');
+select is((select state from public.begin_account_erasure(repeat('e', 64), repeat('3', 64))), 'blocked', 'pending late payment blocks the deletion');
+select ok(public.create_account_session(md5('late-worker')::uuid, repeat('f', 64)), 'the worker of that booking signs in');
+select is((select state from public.begin_account_erasure(repeat('f', 64), repeat('4', 64))), 'pending', 'the late payment does not block the worker');
+update unmatched_charges set status = 'failed', attempts = 8, last_error = 'refund_provider_error';
+select is((select state from public.begin_account_erasure(repeat('e', 64), repeat('3', 64))), 'blocked', 'failed late payment blocks it too');
+reset role;
+update unmatched_charges set status = 'sent', provider_operation_id = 'r-1', last_error = null;
+set local role jeeker_system;
+select is((select state from public.begin_account_erasure(repeat('e', 64), repeat('3', 64))), 'pending', 'once it is paid back the deletion starts');
 
 select * from finish();
 rollback;

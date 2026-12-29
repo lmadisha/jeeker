@@ -132,7 +132,8 @@ runs, and alert on failed runs in `cron.job_run_details`.
 
 Use one fake-provider API process per local test database. Its checkout balances
 and provider operations are in memory, so run the database-backed integration
-suite with the walkthrough API stopped.
+suite with the walkthrough API stopped. After a restart it does not know earlier
+payments any more, so refunds and payouts for those fail.
 
 The payout dispatcher uses a long-lived API process and a direct or
 session-pooled `SYSTEM_DATABASE_URL` connection for PostgreSQL `LISTEN`.
@@ -143,6 +144,8 @@ deployed TradeSafe adapter and transfer-confirmation webhook are tracked in
 dispatcher leaves live rows pending until #100 provides real destinations.
 Cancellation refunds (#104) follow the same rule: live refunds stay pending
 until `REFUNDS_LIVE=true`, and the 60-second sweep sends them once it is set.
+The same goes for payments that cannot fund a booking (#218). Only that sweep
+pays them back, so on Vercel alone they wait.
 
 ## Event email delivery
 

@@ -19,6 +19,12 @@ export interface PayoutRequest extends PaymentRequest {
   readonly destination: string;
 }
 
+/** Pays back exactly this charge, in full, and nothing else on the reference. */
+export interface ChargeRefundRequest extends PaymentRequest {
+  /** ProviderEvent.id of the charge. */
+  readonly chargeId: string;
+}
+
 /** Bank details go to the provider and are never stored. Only the token it returns is kept. */
 export interface BankAccountDetails {
   readonly accountHolder: string;
@@ -55,6 +61,7 @@ export interface ProviderTransaction {
 export type ProviderHeaders = Readonly<Record<string, string | readonly string[] | undefined>>;
 
 export interface ProviderEvent {
+  /** Names the charge, not the message: every message about one charge has the same id. */
   readonly id: string;
   readonly type: 'CHARGE_SUCCEEDED' | 'CHARGE_FAILED';
   readonly reference: string;
@@ -74,6 +81,7 @@ export interface PaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<Checkout>;
   releasePayout(request: PayoutRequest): Promise<PaymentOperation>;
   refund(request: PaymentRequest): Promise<PaymentOperation>;
+  refundCharge(request: ChargeRefundRequest): Promise<PaymentOperation>;
   listTransactions(range: TransactionRange): Promise<ProviderTransaction[]>;
   /**
    * Register a worker's bank account with the provider. Adapters must never log or keep the
@@ -83,7 +91,7 @@ export interface PaymentProvider {
   /**
    * Authenticate the original request bytes and return a failure for invalid messages.
    * Verification does not reject replays. Before applying an event, callers must
-   * deduplicate on event.id using the ledger's unique provider_event_id from #49.
+   * deduplicate on event.id, which is saved as provider_event_id in the ledger or in unmatched_charges.
    * Real adapters should reject stale messages using the provider's timestamp header
    * if one is available.
    */
