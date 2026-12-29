@@ -43,14 +43,16 @@ export function Users({
   selfId,
   adminLevel,
   initialId,
+  backLabel,
   onBack,
   onExit,
 }: {
   options: Options;
   selfId: string;
   adminLevel: AdminLevel;
-  /** Opens this account's detail straight away; Back then returns to the caller. */
+  /** Opens this account's detail straight away; Back then returns to the caller, which names the way back. */
   initialId?: string;
+  backLabel?: string;
   onBack: () => void;
   onExit: Exit;
 }) {
@@ -93,6 +95,7 @@ export function Users({
         id={selected}
         selfId={selfId}
         adminLevel={adminLevel}
+        backLabel={backLabel}
         onBack={initialId ? onBack : () => setSelected(undefined)}
         onExit={onExit}
       />
@@ -141,6 +144,7 @@ function Detail({
   id,
   selfId,
   adminLevel,
+  backLabel = u.backToResults,
   onBack,
   onExit,
 }: {
@@ -148,6 +152,7 @@ function Detail({
   id: string;
   selfId: string;
   adminLevel: AdminLevel;
+  backLabel?: string;
   onBack: () => void;
   onExit: Exit;
 }) {
@@ -170,7 +175,9 @@ function Detail({
       .catch((failure: unknown) => {
         if (!active) return;
         setUser(undefined);
-        setError(failure instanceof ApiError ? failure : { message: u.detailError });
+        // The API's own words name a "user"; the console says what it says after a failed save.
+        setError(!(failure instanceof ApiError) ? { message: u.detailError }
+          : failure.status === 404 ? { status: 404, message: u.notFound } : failure);
       if (failure instanceof ApiError && failure.status === 401) onExit(t.expired);
       });
     return () => {
@@ -209,8 +216,8 @@ function Detail({
   return (
     <section className="console-overview" aria-labelledby="user-title">
       <h1 id="user-title">{user ? displayName(user) : u.title}</h1>
-      <button type="button" onClick={onBack}>
-        {u.backToResults}
+      <button type="button" disabled={busy} onClick={onBack}>
+        {backLabel}
       </button>
       {user ? (
         <>
@@ -273,7 +280,7 @@ function Detail({
             </div>
           )}
         </>
-      ) : <RequestState error={error} loading={u.detailLoading} onExit={onBack} exitLabel={u.back}
+      ) : <RequestState error={error} loading={u.detailLoading} onExit={onBack} exitLabel={backLabel}
         retry={() => { setError(undefined); setRetry((count) => count + 1); }} />}
     </section>
   );

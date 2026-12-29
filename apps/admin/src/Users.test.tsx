@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest';
 import { AdminApp } from './AdminApp';
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const failure = (status: number, code: string) => reply({ error: { code, message: status === 404 ? 'That account no longer exists.' : 'No' } }, status);
+const failure = (status: number, code: string) => reply({ error: { code, message: status === 404 ? 'User not found.' : 'No' } }, status);
 const target = '30000000-0000-4000-8000-000000000001';
 const summary = {
   id: target,
@@ -208,8 +208,70 @@ test('a support request opens the detail of the user who sent it, and Back retur
     await click('View sender');
     expect(String(fetch.mock.calls[3]![0])).toContain(`/v1/admin/users/${target}`);
     expect(container.textContent).toContain('Jobs posted');
-    await click('Back to results');
+    await click('Back to support requests');
     expect(container.textContent).toContain('Help');
+  } finally {
+    await done();
+  }
+});
+
+test('Back to results returns to the results with the search kept', async () => {
+  const { container, click, search, done } = await setup([reply({ users: [summary] }), reply(detail())]);
+  try {
+    await click('Find a user');
+    await search('zelda');
+    await click('View Zelda Q');
+    await click('Back to results');
+    expect(container.querySelector('input')?.value).toBe('zelda');
+    expect(container.textContent).toContain('Zelda Q · +27 ••• ••• 4567');
+  } finally {
+    await done();
+  }
+});
+
+test('nobody leaves an account while its suspension is being saved', async () => {
+  const { container, fetch, click, type, search, buttons, done } = await setup([reply({ users: [summary] }), reply(detail())]);
+  let finish!: (response: Response) => void;
+  try {
+    await click('Find a user');
+    await search('zelda');
+    await click('View Zelda Q');
+    fetch.mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(reply(detail({ suspended: true, suspendedAt: '2026-12-12T09:00:00.000Z' })));
+    const back = () => buttons().find((button) => button.textContent === 'Back to results')!;
+    await type(container.querySelector('textarea')!, 'Harassing workers', HTMLTextAreaElement.prototype);
+    await click('Suspend account');
+    expect(back().disabled).toBe(true);
+    await act(async () => finish(reply({ user: { id: target, suspended: true } })));
+    expect(back().disabled).toBe(false);
+    await click('Back to results');
+    expect(container.textContent).toContain('Zelda Q · +27 ••• ••• 4567');
+  } finally {
+    await done();
+  }
+});
+
+test('an account that is gone says so in the words of the console', async () => {
+  const { container, click, search, done } = await setup([reply({ users: [summary] }), failure(404, 'not_found')]);
+  try {
+    await click('Find a user');
+    await search('zelda');
+    await click('View Zelda Q');
+    expect(container.querySelector('[role=alert]')?.textContent).toBe('That account no longer exists.');
+  } finally {
+    await done();
+  }
+});
+
+test('an account opened from the search leads back to the results, also when it may not be read', async () => {
+  const { container, click, search, buttons, done } = await setup([reply({ users: [summary] }), failure(403, 'forbidden')]);
+  try {
+    await click('Find a user');
+    await search('zelda');
+    await click('View Zelda Q');
+    expect(buttons().map((button) => button.textContent)).toEqual(['Sign out', 'Back to results', 'Back to results']);
+    await act(async () => buttons().at(-1)!.click());
+    expect(container.textContent).toContain('Zelda Q · +27 ••• ••• 4567');
   } finally {
     await done();
   }

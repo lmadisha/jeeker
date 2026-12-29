@@ -56,7 +56,7 @@ export function SupportRequests({ options, selfId, adminLevel, onBack, onExit }:
     }
   }
 
-  if (viewingUser) return <Users options={options} selfId={selfId} adminLevel={adminLevel} initialId={viewingUser}
+  if (viewingUser) return <Users options={options} selfId={selfId} adminLevel={adminLevel} initialId={viewingUser} backLabel={t.backToRequests}
     onBack={() => setViewingUser(undefined)} onExit={onExit} />;
 
   return <section className="console-overview" aria-labelledby="support-title">
