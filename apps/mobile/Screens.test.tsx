@@ -106,6 +106,7 @@ vi.mock('./src/signin/ui', () => ({
   ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
   Field: ({ label, value, onChangeText }: { label: string; value: string; onChangeText?: (value: string) => void }) =>
     <input aria-label={label} value={value} onChange={(event) => onChangeText?.(event.target.value)} />,
+  PageScroll: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Screen: ({ children, action }: { children: ReactNode; action?: ReactNode }) => <main>{children}{action}</main>,
   ThemedSwitch: () => null,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,

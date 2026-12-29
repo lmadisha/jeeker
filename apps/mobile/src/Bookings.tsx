@@ -22,7 +22,7 @@ import { useQueueSnapshot } from './offline-writes';
 import { useMe } from './me';
 import { useSession } from './session';
 import { NotVerified } from './NotVerified';
-import { Body, Button, ErrorText, Screen, Title, useTheme } from './signin/ui';
+import { Body, Button, ErrorText, PageScroll, Screen, Title, useTheme } from './signin/ui';
 
 const t = en.bookings;
 const groups: BookingGroup[] = ['upcoming', 'to_confirm', 'completed', 'disputed'];
@@ -501,7 +501,7 @@ function BookingRead({ token, id, queue, reviewing = false }: {
 
   return (
     <Screen tab={id === undefined}>
-      <ScrollView contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
+      <PageScroll style={{ paddingBottom: space[6] }}>
         {id !== undefined && (
           <View style={{ alignSelf: 'flex-start' }}>
             <Button quiet label={reviewing ? t.backToBooking : t.title} onPress={() => reviewing
@@ -522,7 +522,7 @@ function BookingRead({ token, id, queue, reviewing = false }: {
               onRefresh={() => setAttempt((current) => current + 1)} />
           : <BookingDetail booking={result.booking} token={token} queue={queue} waiting={waiting} onChange={(booking) => setResult({ booking })} />)
           : 'bookings' in result && <BookingList bookings={result.bookings} availableRoles={result.availableRoles} />}
-      </ScrollView>
+      </PageScroll>
     </Screen>
   );
 }

@@ -8,13 +8,13 @@ import {
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { Image, View } from 'react-native';
 
 import { LoadingState, NotAllowedState } from './components/ScreenState';
 import { compressPhoto } from './compressPhoto';
 import { apiBaseUrl } from './config';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Field, Screen, Title } from './signin/ui';
+import { Body, Button, ErrorText, Field, PageScroll, Screen, Title } from './signin/ui';
 
 const t = en.dispute;
 type Photo = { file: NonNullable<Awaited<ReturnType<typeof compressPhoto>>>; uploadKey: string; storedKey?: string };
@@ -95,7 +95,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
   const photoCount = t.photoCount.replace('{count}', String(photos.length)).replace('{max}', String(DISPUTE_PHOTO_MAX_COUNT));
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
+      <PageScroll style={{ paddingBottom: space[6] }}>
         <Button quiet label={en.bookings.backToBooking} disabled={busy}
           onPress={() => router.dismissTo({ pathname: '/bookings/[id]', params: { id } })} />
         {failure || !result || typeof result === 'string' || !isBookingDisputable(result.status) ? (
@@ -144,7 +144,7 @@ function DisputeForm({ id, token }: { id: string; token: string | null | undefin
             <Button label={t.review} disabled={!valid || busy} onPress={() => { setError(undefined); setSubmitKey(newIdempotencyKey()); }} />
           </>
         )}
-      </ScrollView>
+      </PageScroll>
     </Screen>
   );
 }

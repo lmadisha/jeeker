@@ -7,15 +7,15 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Fragment, useState, type ReactNode } from 'react';
-import { StatusBar, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, StatusBar, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import AccountDeletionGate from '../src/AccountDeletionGate';
 import { OfflineState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useOffline } from '../src/connectivity';
 import { MeProvider, PageGuard } from '../src/me';
-import { OfflineWriteNotice } from '../src/offline-writes';
+import { OfflineWriteNotice, useQueueSnapshot } from '../src/offline-writes';
 import { SessionProvider, useSession } from '../src/session';
 import { usePushNavigation } from '../src/usePushNavigation';
 import { useTheme } from '../src/signin/ui';
@@ -33,10 +33,11 @@ function PushNavigation() {
 function ConnectionNotice() {
   const offline = useOffline();
   const { token, offlineQueue } = useSession();
+  const { refused } = useQueueSnapshot(offlineQueue);
   const retry = () => {
     void getMe({ baseUrl: apiBaseUrl, getToken: () => token ?? null, liveOnly: true }).catch(() => {});
   };
-  return <SafeAreaView edges={offline ? ['top'] : []}>
+  return <SafeAreaView edges={offline || refused.length ? ['top'] : []}>
     {offline && <OfflineState message={en.screenState.offlineBanner} retry={retry} />}
     <OfflineWriteNotice queue={offlineQueue} />
   </SafeAreaView>;
@@ -66,9 +67,13 @@ export default function RootLayout() {
         <View style={[fill, background]} onLayout={SplashScreen.hide}>
           <Stack
             screenOptions={{ headerShown: false, contentStyle: background }}
-            screenLayout={({ children }) => (
+            screenLayout={({ children, route }) => (
               // The fonts have loaded or failed before anything is drawn, so the first screen layout is the readiness signal.
-              <View
+              // This frame starts at the top of the phone and holds the offline bar, so it needs no offset.
+              // On a page with tabs the keyboard covers the tab bar.
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                enabled={route.name !== '(tabs)'}
                 style={fill}
                 onLayout={ready ? undefined : () => setReady(true)}
                 importantForAccessibility={ready ? 'auto' : 'no-hide-descendants'}
@@ -77,10 +82,10 @@ export default function RootLayout() {
                 <SessionScreen>
                   <AccountDeletionGate>
                     {ready && <ConnectionNotice />}
-                    {children}
+                    <SafeAreaProvider>{children}</SafeAreaProvider>
                   </AccountDeletionGate>
                 </SessionScreen>
-              </View>
+              </KeyboardAvoidingView>
             )}
           />
           {!ready && <StartupScreen />}

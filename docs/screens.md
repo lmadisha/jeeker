@@ -93,7 +93,9 @@ S-08 opens at `/chats` from Chats in the menu. Each row shows the
 other person's first name and photo or initial, the job title, and the most
 recent message and time. S-09 opens at `/chats/[applicationId]` from a row
 or the Message action in C-04, W-04/W-05 or the worker's S-11. The thread
-shows messages oldest first, with your messages on the right. Offline messages
+shows messages oldest first, with your messages on the right, and opens at the
+newest. On mobile the newest message stays in view when the keyboard opens, and
+on the iPhone the title and Report give way to it (#370). Offline messages
 show as waiting in the thread and send on reconnect. A refused queued send
 shows the reason above the screen. Rejected, withdrawn and closed threads show a read-only
 notice. Both screens refresh on focus and poll while visible.

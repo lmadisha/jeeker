@@ -4,14 +4,14 @@ import { blockErrorText, en, reportErrorText } from '@jeeker/i18n';
 import { parseReportTarget, REPORT_DETAILS_MAX_CHARS, REPORT_REASONS, type ReportReason, type ReportTarget } from '@jeeker/shared';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Back } from './components/Back';
 import { LoadingState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useOffline } from './connectivity';
 import { useSession } from './session';
-import { Body, Button, ErrorText, Field, Screen, ThemedSwitch, Title, useTheme } from './signin/ui';
+import { Body, Button, ErrorText, Field, PageScroll, Screen, ThemedSwitch, Title, useTheme } from './signin/ui';
 
 const t = en.reports;
 
@@ -185,11 +185,11 @@ export default function ReportOrBlock() {
   const { targetType, targetId } = useLocalSearchParams();
   return (
     <Screen>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space[4], paddingBottom: space[6] }}>
+      <PageScroll style={{ paddingBottom: space[6] }}>
         <Back />
         <ReportForm key={JSON.stringify([targetType, targetId, token])}
           token={token} targetType={targetType} targetId={targetId} />
-      </ScrollView>
+      </PageScroll>
     </Screen>
   );
 }
