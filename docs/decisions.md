@@ -301,6 +301,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - A drafted note is only a start: the worker edits and sends it. (#124)
 - A person gets 10 drafts an hour, counted for all API processes, and 60 AI calls for reasons an hour in each API process. After that a draft answers `429`, and the lists show the rule's reasons. (#277, #382)
 - A test with fixed data checks the ranking: name, photo, gender and age change nothing, a newcomer reaches the first five, and the order is the same with the AI on, off or failing. (#126)
+- Gemini was tried on one computer, in December 2026, and is not used. A reply took 1 to 2.4 seconds, so about half came too late for the 2-second limit. With 4 seconds, 8 of 12 came in time. Whatever provider we choose, give it numbered items instead of long IDs: that cut a reply from 4.9 seconds to about 1. A new trial needs another model, because Google retired `gemini-2.5-flash` on 2026-12-01. On its free plan Google may use what we send and people may read it, so real users' data must never go there. (Owner, #304)
 
 ## Design and app behaviour
 
