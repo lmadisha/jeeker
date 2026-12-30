@@ -10,10 +10,12 @@ import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { InMemoryOfferingRepository } from '../offerings/offering.repository.fake';
 import { createApiServer } from '../server';
+import { anotherJpeg, expectNoUploadMetadata, jpeg, jpegSegment, jpegWithMetadata } from '../testing/uploads';
 import { expectPrivateUploadFailure } from '../id-documents/private-upload.test-helper';
 import { InMemoryCertificateRepository } from './certificate.repository.fake';
 
-const image = Uint8Array.from([255, 216, 255, ...Buffer.from('synthetic certificate image marker')]);
+const marker = 'synthetic certificate image marker';
+const image = Buffer.concat([jpeg.subarray(0, 20), jpegSegment(0xe2, Buffer.from(`ICC_PROFILE\0\x01\x01${marker}`)), jpeg.subarray(20)]);
 const worker: UserAccount = {
   id: 'worker', types: ['worker'], idVerified: false, hasPayoutAccount: false,
   adminLevel: null, suspended: false, detailsComplete: true,
@@ -57,7 +59,7 @@ async function fixture(current?: IdDocument) {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/me/certificates`;
 
   async function call({ token = 'worker', method = 'GET', key, id = requirement.id, bytes = image, type = 'image/jpeg' }:
-    { token?: string; method?: string; key?: string; id?: string; bytes?: typeof image; type?: string } = {}) {
+    { token?: string; method?: string; key?: string; id?: string; bytes?: Uint8Array<ArrayBuffer>; type?: string } = {}) {
     const response = await fetch(method === 'PUT' ? `${url}/${id}` : url, {
       method,
       headers: {
@@ -94,9 +96,17 @@ test('lists matching active requirements and uploads pending status only, with s
   expect((await call({ token: 'other' })).body).toEqual(empty);
   expect((await call({ ...submit, key: 'fresh' })).body.error?.code).toBe('certificate_pending');
   expect((await call({ ...submit, id: alsoEligible.id })).body.error?.code).toBe('idempotency_conflict');
-  expect((await call({ ...submit, bytes: Uint8Array.from([255, 216, 255, 0]) })).body.error?.code).toBe('idempotency_conflict');
+  expect((await call({ ...submit, bytes: anotherJpeg })).body.error?.code).toBe('idempotency_conflict');
   expect(put).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^certificates\/worker\/[\w-]+$/), expect.any(Uint8Array), 'image/jpeg');
   expect(sign).not.toHaveBeenCalled();
+});
+
+test('stores a certificate without its recorded metadata', async () => {
+  const { call, storage } = await fixture();
+  const put = vi.spyOn(storage, 'put');
+  expect((await call({ method: 'PUT', key: 'submit', bytes: jpegWithMetadata() })).status).toBe(201);
+  expect(put).toHaveBeenCalledOnce();
+  expectNoUploadMetadata(put.mock.calls[0]![1]);
 });
 
 test('rejects unauthorized accounts, ineligible requirements and invalid uploads without storing', async () => {
@@ -133,7 +143,7 @@ test('allows resubmission after rejection and refuses a replacement after approv
 test('failed storage is private and the same image and key can be retried', async () => {
   const { call, storage } = await fixture();
   const submit = { method: 'PUT', key: 'submit' };
-  await expectPrivateUploadFailure(storage, 'certificates/', image, async () => {
+  await expectPrivateUploadFailure(storage, 'certificates/', marker, async () => {
     const failure = await call(submit);
     expect(failure.status).toBe(500);
     expect((await call()).body.requirements?.[0]?.certificate).toBeNull();

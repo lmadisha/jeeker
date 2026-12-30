@@ -9,10 +9,12 @@ import type { UserAccount } from '../accounts/user.repository';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createApiServer, type ApiServerOptions } from '../server';
+import { anotherJpeg, expectNoUploadMetadata, jpeg, jpegSegment, jpegWithMetadata } from '../testing/uploads';
 import { expectPrivateUploadFailure } from './private-upload.test-helper';
 import { InMemoryIdDocumentRepository } from './id-document.repository.fake';
 
-const image = Uint8Array.from([255, 216, 255, ...Buffer.from('synthetic private image marker')]);
+const marker = 'synthetic private image marker';
+const image = Buffer.concat([jpeg.subarray(0, 20), jpegSegment(0xe2, Buffer.from(`ICC_PROFILE\0\x01\x01${marker}`)), jpeg.subarray(20)]);
 const owner: UserAccount = {
   id: 'owner', types: ['worker'], idVerified: false, hasPayoutAccount: false,
   adminLevel: null, suspended: false, detailsComplete: true,
@@ -39,7 +41,7 @@ async function fixture(overrides: Partial<ApiServerOptions> = {}) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/me/id-document`;
-  async function call(token: string, method = 'GET', key?: string, bytes = image, type = 'image/jpeg') {
+  async function call(token: string, method = 'GET', key?: string, bytes: Uint8Array<ArrayBuffer> = image, type = 'image/jpeg') {
     const response = await fetch(url, {
       method,
       headers: {
@@ -73,7 +75,15 @@ test('uploads once, returns only status and gives each owner their own status', 
   expect((await call('owner')).body).toEqual(first.body);
   expect((await call('other')).body).toEqual({ idDocument: null });
   expect((await call('owner', 'PUT', 'other-key')).body.error?.code).toBe('id_document_pending');
-  expect((await call('owner', 'PUT', 'submit', Uint8Array.from([255, 216, 255, 0]))).body.error?.code).toBe('idempotency_conflict');
+  expect((await call('owner', 'PUT', 'submit', anotherJpeg)).body.error?.code).toBe('idempotency_conflict');
+});
+
+test('stores an ID document without its recorded metadata', async () => {
+  const { call, storage } = await fixture();
+  const put = vi.spyOn(storage, 'put');
+  expect((await call('owner', 'PUT', 'submit', jpegWithMetadata())).status).toBe(201);
+  expect(put).toHaveBeenCalledOnce();
+  expectNoUploadMetadata(put.mock.calls[0]![1]);
 });
 
 test('checks permission, verification, idempotency and image rules before storing', async () => {
@@ -101,7 +111,7 @@ test('two different keys racing only store one object', async () => {
 
 test('upload logs and failure response omit the path, bytes and link; failed uploads can retry', async () => {
   const { call, storage } = await fixture();
-  await expectPrivateUploadFailure(storage, 'id-documents/', image, async () => {
+  await expectPrivateUploadFailure(storage, 'id-documents/', marker, async () => {
     const failure = await call('owner', 'PUT', 'submit');
     expect(failure.status).toBe(500);
     expect((await call('owner')).body).toEqual({ idDocument: null });
