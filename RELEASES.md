@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- Photos and clips you add no longer carry hidden details, such as the place where you took them, the time and your phone. Phones save these in the file, and Jeeker now removes them. The picture and the sound stay the same (#419).
+
 - On the iPhone, the field you type in and the button that sends it now stay above the keyboard on every page, for example in a chat. Before, the keyboard could hide them, above all while you were offline (#370, #439).
 
 - On Android, a chat now opens at its newest message. On both phones that message stays in view when the keyboard opens (#370).

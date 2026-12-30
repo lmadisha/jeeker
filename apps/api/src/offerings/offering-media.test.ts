@@ -10,6 +10,7 @@ import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { InMemoryProfileRepository } from '../profiles/profile.repository.fake';
 import { createApiServer } from '../server';
+import { clipBox, expectNoUploadMetadata, jpeg as photo, jpegWithMetadata, makeClip } from '../testing/uploads';
 import { InMemoryOfferingRepository } from './offering.repository.fake';
 
 const category = '11111111-1111-4111-8111-111111111111';
@@ -17,28 +18,8 @@ const owner = '22222222-2222-4222-8222-222222222222';
 const other = '33333333-3333-4333-8333-333333333333';
 const client = '44444444-4444-4444-8444-444444444444';
 const mediaPath = `/v1/me/offerings/${category}/media`;
-const photo = Uint8Array.of(0xff, 0xd8, 0xff);
 const mp4Header = Buffer.from('\x00\x00\x00\x10ftypmp42\x00\x00\x00\x00', 'latin1');
-
-function box(type: string, contents: Buffer) {
-  const header = Buffer.alloc(8);
-  header.writeUInt32BE(header.length + contents.length);
-  header.write(type, 4, 'ascii');
-  return Buffer.concat([header, contents]);
-}
-
-function timedClip(movieMilliseconds: number, trackMilliseconds = movieMilliseconds) {
-  const movie = Buffer.alloc(100);
-  movie.writeUInt32BE(1000, 12);
-  movie.writeUInt32BE(movieMilliseconds, 16);
-  const track = Buffer.alloc(84);
-  track.writeUInt32BE(trackMilliseconds, 20);
-  return Uint8Array.from(Buffer.concat([mp4Header, box('moov', Buffer.concat([
-    box('mvhd', movie), box('trak', box('tkhd', track)),
-  ])), box('mdat', Buffer.of(0))]));
-}
-
-const clip = timedClip(12_000);
+const clip = makeClip();
 
 interface Body {
   media: OfferingMedia;
@@ -72,7 +53,7 @@ async function setup(onTestFinished: (fn: () => void) => void) {
   const request = (path: string, token: string, init?: RequestInit) =>
     fetch(base + path, { ...init, headers: { Authorization: `Bearer ${token}`, ...init?.headers } });
   const upload = (
-    body = photo, type = 'image/jpeg', key = randomUUID().toString(), token = 'owner', path = mediaPath,
+    body: Uint8Array<ArrayBuffer> = photo, type = 'image/jpeg', key = randomUUID().toString(), token = 'owner', path = mediaPath,
   ) => request(path, token, {
     method: 'POST', body, headers: { 'Content-Type': type, 'Idempotency-Key': key },
   });
@@ -109,7 +90,7 @@ test('enforces the byte limits and rejects unknown bytes and mismatched Content-
 test('enforces 30 seconds on movie and track durations before persisting the clip', async ({ onTestFinished }) => {
   const { upload, storage } = await setup(onTestFinished);
   const put = vi.spyOn(storage, 'put');
-  for (const file of [timedClip(30_001), timedClip(30_000, 30_001)]) {
+  for (const file of [makeClip({ movieMilliseconds: 30_001 }), makeClip({ movieMilliseconds: 30_000, trackMilliseconds: 30_001 })]) {
     const response = await upload(file, 'video/mp4');
     expect(response.status).toBe(422);
     expect((await json(response)).error).toMatchObject({
@@ -117,11 +98,44 @@ test('enforces 30 seconds on movie and track durations before persisting the cli
     });
   }
   expect((await upload(Uint8Array.from(mp4Header), 'video/mp4')).status).toBe(415);
-  const fragmented = Uint8Array.from(Buffer.concat([timedClip(12_000), box('moof', Buffer.alloc(0))]));
+  const fragmented = Buffer.concat([clip, clipBox('moof')]);
   expect((await upload(fragmented, 'video/mp4')).status).toBe(415);
   expect(put).not.toHaveBeenCalled();
-  expect((await upload(timedClip(30_000), 'video/mp4')).status).toBe(201);
+  expect((await upload(makeClip({ movieMilliseconds: 30_000 }), 'video/mp4')).status).toBe(201);
   expect(put).toHaveBeenCalledOnce();
+});
+
+test.for([['image/jpeg', photo.subarray(0, -1)], ['video/mp4', clip.subarray(0, -1)]] as const)(
+  'refuses an offering upload of %s with a broken structure before storing it', async ([type, bytes], { onTestFinished }) => {
+    const { upload, storage } = await setup(onTestFinished);
+    const put = vi.spyOn(storage, 'put');
+    const response = await upload(bytes, type);
+    expect(response.status).toBe(415);
+    expect((await json(response)).error.code).toBe('unsupported_media_type');
+    expect(put).not.toHaveBeenCalled();
+  },
+);
+
+test('stores an offering photo without its recorded metadata', async ({ onTestFinished }) => {
+  const { upload, storage } = await setup(onTestFinished);
+  const put = vi.spyOn(storage, 'put');
+  expect((await upload(jpegWithMetadata())).status).toBe(201);
+  expect(put).toHaveBeenCalledOnce();
+  expectNoUploadMetadata(put.mock.calls[0]![1]);
+});
+
+test('stores an offering clip without metadata and replays the same clip and key', async ({ onTestFinished }) => {
+  const { upload, storage } = await setup(onTestFinished);
+  const put = vi.spyOn(storage, 'put');
+  const bytes = makeClip({ metadata: true });
+  const first = await upload(bytes, 'video/mp4', 'clip-replay');
+  expect(first.status).toBe(201);
+  const replay = await upload(bytes, 'video/mp4', 'clip-replay');
+  expect(replay.status).toBe(201);
+  expect(replay.headers.get('Idempotency-Replayed')).toBe('true');
+  expect((await json(replay)).media).toEqual((await json(first)).media);
+  expect(put).toHaveBeenCalledOnce();
+  expectNoUploadMetadata(put.mock.calls[0]![1]);
 });
 
 test('uploads and replays, lists signed media in order, and removes only the owner’s row', async ({ onTestFinished }) => {

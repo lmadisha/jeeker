@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { sendError } from './http';
+import { clipBoxes, stripMetadata } from './strip-metadata';
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -42,12 +43,12 @@ export async function readImage(
   const bytes = await readBytes(request, response, maxBytes, sizeError);
   if (!bytes) return;
   const format = imageFormat(bytes);
-  const contentType = uploadContentType(request);
-  if (!format || contentType !== format.type) {
-    sendError(response, 415, 'unsupported_media_type', 'Send a JPEG, PNG or WebP matching the Content-Type.');
+  const cleaned = format && uploadContentType(request) === format.type ? stripMetadata(bytes, format.type) : undefined;
+  if (!format || !cleaned) {
+    sendError(response, 415, 'unsupported_media_type', 'Send a readable JPEG, PNG or WebP matching the Content-Type.');
     return;
   }
-  return { bytes, format };
+  return { bytes: cleaned, format };
 }
 
 function clipFormat(bytes: Buffer) {
@@ -58,25 +59,6 @@ function clipFormat(bytes: Buffer) {
   if (brand === 'qt  ') return { type: 'video/quicktime', ext: 'mov' };
   if (/^iso[m2-9]$/.test(brand) || ['mp41', 'mp42', 'avc1', 'M4V ', 'MSNV', 'dash'].includes(brand)) {
     return { type: 'video/mp4', ext: 'mp4' };
-  }
-}
-
-interface ClipBox {
-  type: string;
-  contents: Buffer;
-}
-
-function* clipBoxes(bytes: Buffer): Generator<ClipBox> {
-  for (let offset = 0; offset < bytes.length;) {
-    const remaining = bytes.length - offset;
-    if (remaining < 8) throw new Error('Truncated box header');
-    const shortSize = bytes.readUInt32BE(offset);
-    const headerSize = shortSize === 1 ? 16 : 8;
-    if (remaining < headerSize) throw new Error('Truncated box size');
-    const boxSize = shortSize === 1 ? Number(bytes.readBigUInt64BE(offset + 8)) : shortSize || remaining;
-    if (boxSize < headerSize || boxSize > remaining) throw new Error('Invalid box size');
-    yield { type: bytes.toString('latin1', offset + 4, offset + 8), contents: bytes.subarray(offset + headerSize, offset + boxSize) };
-    offset += boxSize;
   }
 }
 
@@ -142,9 +124,10 @@ export async function readClip(
   const bytes = await readBytes(request, response, maxBytes, sizeError);
   if (!bytes) return;
   const format = clipFormat(bytes);
-  if (!format || uploadContentType(request) !== format.type) {
-    sendError(response, 415, 'unsupported_media_type', 'Send an MP4 or QuickTime clip matching the Content-Type.');
+  const cleaned = format && uploadContentType(request) === format.type ? stripMetadata(bytes, format.type) : undefined;
+  if (!format || !cleaned) {
+    sendError(response, 415, 'unsupported_media_type', 'Send a readable MP4 or QuickTime clip matching the Content-Type.');
     return;
   }
-  return { bytes, format };
+  return { bytes: cleaned, format };
 }

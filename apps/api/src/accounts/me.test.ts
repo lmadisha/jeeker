@@ -10,6 +10,7 @@ import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { InMemoryUserRepository } from './user.repository.fake';
 import type { UserAccount } from './user.repository';
 import { createApiServer, type ApiServerOptions } from '../server';
+import { expectNoUploadMetadata, images, jpeg, jpegWithMetadata, png } from '../testing/uploads';
 
 const verifiedBoth: UserAccount = {
   id: 'u1',
@@ -468,14 +469,6 @@ describe('PATCH /v1/me', () => {
 });
 
 describe('PUT /v1/me/photo', () => {
-  // One-pixel images in each supported format.
-  const images = [
-    ['image/jpeg', 'jpg', '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAABAAEDAREAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAVAQEBAAAAAAAAAAAAAAAAAAAHCf/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/ADoDFU3/2Q=='],
-    ['image/png', 'png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg=='],
-    ['image/webp', 'webp', 'UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoBAAEAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8gP+QH/ID/+PIAAAA='],
-  ] as const;
-  const jpeg = Buffer.from(images[0][2], 'base64');
-
   function setup() {
     const storage = new FakeStorageAdapter();
     return { ...fresh(), storage, put: vi.spyOn(storage, 'put') };
@@ -596,6 +589,13 @@ describe('PUT /v1/me/photo', () => {
     expect(JSON.stringify(body)).not.toContain(path);
   });
 
+  test('stores the profile photo without its recorded metadata', async () => {
+    const options = setup();
+    expect((await upload(options, 't1', jpegWithMetadata())).status).toBe(200);
+    expect(options.put).toHaveBeenCalledOnce();
+    expectNoUploadMetadata(options.put.mock.calls[0]![1]);
+  });
+
   test('was null, then GET returns the current signed URL after each upload', async () => {
     const options = setup();
     expect((await get(options, 't1')).body).toMatchObject({ photo_url: null });
@@ -614,7 +614,7 @@ describe('PUT /v1/me/photo', () => {
     const [first, replay] = await Promise.all([upload(options, 't1'), upload(options, 't1')]);
     expect(first.status).toBe(200);
     expect(replay).toEqual(first);
-    const conflict = await upload(options, 't1', Buffer.from(images[1][2], 'base64'), 'image/png');
+    const conflict = await upload(options, 't1', png, 'image/png');
     expect(conflict.status).toBe(409);
     expect(conflict.body.error.code).toBe('idempotency_conflict');
     expect(options.put).toHaveBeenCalledTimes(1);

@@ -10,6 +10,7 @@ import type { UserAccount } from '../accounts/user.repository';
 import { FakeAuthAdapter } from '../adapters/auth.fake';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
 import { createApiServer } from '../server';
+import { anotherPng, expectNoUploadMetadata, png as PNG_BYTES, pngWithMetadata } from '../testing/uploads';
 import { InMemoryBookingRepository } from './booking.repository.fake';
 import { appReturnBase } from './booking.service';
 
@@ -18,7 +19,6 @@ const SECOND = '22222222-2222-4222-8222-222222222222';
 const UNKNOWN = '33333333-3333-4333-8333-333333333333';
 const JOB = '44444444-4444-4444-8444-444444444444';
 const LATER_JOB = '55555555-5555-4555-8555-555555555555';
-const PNG_BYTES = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==', 'base64');
 
 const user = (id: string, over: Partial<UserAccount> = {}): UserAccount => ({
   id,
@@ -158,12 +158,12 @@ function start(options: Parameters<typeof createApiServer>[0] = {}) {
         body: JSON.stringify({ reason, photos }),
       });
     },
-    disputePhoto(id: string, token: string, key: string | null = 'dispute-photo') {
+    disputePhoto(id: string, token: string, key: string | null = 'dispute-photo', bytes = PNG_BYTES) {
       return request(`/v1/bookings/${id}/dispute-photos`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'image/png',
           ...(key !== null && { 'Idempotency-Key': key }) },
-        body: PNG_BYTES,
+        body: bytes,
       });
     },
     review(id: string, token: string, key: string | null, body: unknown = { stars: 5 }) {
@@ -1183,6 +1183,13 @@ test.each(['awaiting_payment', 'marked_done', 'completed'] as const)(
   },
 );
 
+test('stores booking proof without its recorded metadata', async () => {
+  const { id, proof, put } = await completionSetup();
+  expect((await proof(id, { bytes: pngWithMetadata })).status).toBe(201);
+  expect(put).toHaveBeenCalledOnce();
+  expectNoUploadMetadata(put.mock.calls[0]![1]);
+});
+
 test('proof upload replays once and both parties can read fresh signed proof links', async () => {
   const { id, proof, getBooking, put, sign } = await completionSetup();
   const [upload, replay] = await Promise.all([proof(id), proof(id)]);
@@ -1197,7 +1204,7 @@ test('proof upload replays once and both parties can read fresh signed proof lin
   expect(storedBytes).toEqual(PNG_BYTES);
   expect(type).toBe('image/png');
 
-  const changed = await proof(id, { bytes: Buffer.concat([PNG_BYTES, Buffer.from([0])]) });
+  const changed = await proof(id, { bytes: anotherPng });
   expect(changed.status).toBe(409);
   expect(changed.body.error.code).toBe('idempotency_conflict');
 
@@ -1249,6 +1256,20 @@ test('booking detail stays readable when photo signing is unavailable', async ()
   } finally {
     warning.mockRestore();
   }
+});
+
+test('stores a dispute photo without its recorded metadata', async () => {
+  const { bookings, hire } = setup();
+  const { body: { booking: { id } } } = await hire();
+  const saved = bookings.bookings.get(id)!;
+  saved.booking.status = 'funded';
+  saved.booking.funded_at = new Date().toISOString();
+  const storage = new FakeStorageAdapter();
+  const put = vi.spyOn(storage, 'put');
+  const { disputePhoto } = start({ bookings, storage });
+  expect((await disputePhoto(id, 'worker', 'dispute-photo', pngWithMetadata)).status).toBe(201);
+  expect(put).toHaveBeenCalledOnce();
+  expectNoUploadMetadata(put.mock.calls[0]![1]);
 });
 
 test.each(['client', 'worker'])('a funded booking party (%s) can dispute once and retry safely', async (token) => {

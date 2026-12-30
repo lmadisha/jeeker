@@ -48,6 +48,10 @@ The oldest completed entries are evicted first. In-flight requests keep their
 replay entries until they finish. After eviction, a retry runs through the
 endpoint's normal checks, including any durable idempotency or state checks.
 
+### Photos and clips
+
+Before the API stores an upload, it removes the place, the device, the recording time and everything else that is not needed to show the file (#419). A photo keeps its orientation and colour profile, a clip its picture and sound, and nothing is encoded again. A file that the API cannot read to the end gets `415 unsupported_media_type`, even when its first bytes match the `Content-Type`. The size limits count the file as it was sent.
+
 ## Sign-in
 
 Visitors sign in with a phone number or email address (FR-01, S-02, S-03).
@@ -288,7 +292,7 @@ A worker holds one offering per category, each with its own rate. FR-03.
 | 404 | `not_found` | The caller has no offering in that category or the item is outside that offering |
 | 409 | `media_limit_reached` | The offering already holds eight items |
 | 413 | `payload_too_large` | The file exceeds its byte limit |
-| 415 | `unsupported_media_type` | The file format differs from Content-Type, is unsupported, or has no readable clip duration |
+| 415 | `unsupported_media_type` | The file format differs from Content-Type, is unsupported or unreadable, or has no readable clip duration |
 | 422 | `validation_failed` | The clip exceeds 30 seconds (`details.field: "clip_duration"`) or the idempotency key is invalid |
 | 503 | `storage_unavailable` | Upload storage is unavailable |
 
@@ -650,7 +654,7 @@ again on insert. Both completion endpoints send `Cache-Control: no-store`.
 | 409 | `invalid_state` | The booking is no longer funded, or it has five photos (`details.reason: "photo_limit"`) |
 | 409 | `idempotency_conflict` | The key was used for a different booking or different image bytes |
 | 413 | `payload_too_large` | The body exceeds 4 MiB |
-| 415 | `unsupported_media_type` | The file signature and declared type do not match an accepted format |
+| 415 | `unsupported_media_type` | The file is unreadable, or its signature and declared type do not match an accepted format |
 | 422 | `validation_failed` | The key is missing or invalid (`details.field: "idempotency_key"`) |
 | 500 | `internal_error` | An unexpected error occurred |
 | 503 | `storage_unavailable`, `bookings_unavailable`, `users_unavailable` | The storage adapter or the booking or account store is unavailable |
@@ -679,7 +683,7 @@ identical request with its original key.
 | 409 | `not_disputable` | The booking has no dispute and is outside the eligible statuses |
 | 409 | `already_disputed` | The booking has a dispute and this is a new request |
 | 409 | `idempotency_conflict` | A replay key was reused for different input |
-| 413 / 415 | `payload_too_large` / `unsupported_media_type` | The photo exceeds the limit or has an unsupported or mismatched format |
+| 413 / 415 | `payload_too_large` / `unsupported_media_type` | The photo exceeds the limit, is unreadable, or has an unsupported or mismatched format |
 | 422 | `validation_failed` | The key, reason or photos are invalid |
 | 503 | `storage_unavailable` | Storage is unavailable for a photo upload or attachment |
 
@@ -1327,7 +1331,7 @@ local to each instance, as for job writes.
 | 405    | `method_not_allowed`     | This endpoint uses PUT                                                     |
 | 409    | `idempotency_conflict`   | This key already uploaded a different photo                                |
 | 413    | `payload_too_large`      | The image exceeds 4 MiB                                                    |
-| 415    | `unsupported_media_type` | The file signature is unsupported or disagrees with `Content-Type`         |
+| 415    | `unsupported_media_type` | The file is unreadable, unsupported or disagrees with `Content-Type`       |
 | 422    | `validation_failed`      | The retry key is missing or empty, with `details.field: "idempotency_key"` |
 | 503    | `storage_unavailable`    | The API has no storage adapter configured                                  |
 

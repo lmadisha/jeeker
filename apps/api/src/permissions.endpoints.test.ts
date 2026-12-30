@@ -46,11 +46,11 @@ import { InMemoryReconciliationRepository } from './reconciliation/reconciliatio
 import { InMemoryReportRepository } from './reports/report.repository.fake';
 import { InMemorySupportRequestRepository } from './support-requests/support-request.repository.fake';
 import { createApiServer, type ApiServerOptions } from './server';
+import { jpeg as image } from './testing/uploads';
 
 const now = Date.parse('2030-01-01T08:00:00Z');
 const start = '2030-01-15T08:00:00Z';
 const date = new Date(now).toISOString();
-const image = Uint8Array.of(0xff, 0xd8, 0xff);
 const phone = '+12025550101';
 const pin = '123456';
 const deviceToken = 'ExpoPushToken[fixture]';
