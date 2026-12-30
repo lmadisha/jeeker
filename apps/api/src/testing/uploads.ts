@@ -115,9 +115,11 @@ export function clipBox(type: string, ...parts: Buffer[]) {
 export const mediaSamples = Buffer.from('picture samples\0sound samples');
 
 export function makeClip({ brand = 'mp42', movieMilliseconds = 12_000, trackMilliseconds = movieMilliseconds,
-  version = 0, metadata = false, extraSamples = Buffer.alloc(0), extraTrack }:
+  version = 0, metadata = false, extraSamples = Buffer.alloc(0), extraTrack,
+  pictureBoxes = Buffer.alloc(0), soundEntry = Buffer.alloc(28), soundDescriptionVersion = 0 }:
   { brand?: string; movieMilliseconds?: number; trackMilliseconds?: number; version?: 0 | 1; metadata?: boolean;
-    extraSamples?: Buffer; extraTrack?: (firstOffset: number) => Buffer } = {}) {
+    extraSamples?: Buffer; extraTrack?: (firstOffset: number) => Buffer;
+    pictureBoxes?: Buffer; soundEntry?: Buffer; soundDescriptionVersion?: number } = {}) {
   function timed(size: number, durationOffset: number, milliseconds: number, timescaleOffset?: number) {
     const header = Buffer.alloc(size + (version ? 12 : 0));
     header[0] = version;
@@ -131,16 +133,19 @@ export function makeClip({ brand = 'mp42', movieMilliseconds = 12_000, trackMill
   function track(type: 'vide' | 'soun') {
     const handler = Buffer.alloc(24);
     handler.write(type, 8);
-    const entry = Buffer.alloc(type === 'vide' ? 78 : 28);
+    const entry = type === 'vide' ? Buffer.alloc(78 + pictureBoxes.length) : soundEntry;
+    if (type === 'vide') pictureBoxes.copy(entry, 78);
     if (type === 'vide' && metadata) {
       entry[42] = Buffer.byteLength(metadataTexts[1]!);
       entry.write(metadataTexts[1]!, 43);
     }
-    const descriptions = Buffer.of(0, 0, 0, 0, 0, 0, 0, 1);
+    const descriptions = Buffer.of(type === 'soun' ? soundDescriptionVersion : 0, 0, 0, 0, 0, 0, 0, 1);
+    const source = clipBox('dinf', clipBox('dref', Buffer.of(0, 0, 0, 0, 0, 0, 0, 1),
+      clipBox('alis', Buffer.of(0, 0, 0, 1), ...(metadata ? [privateMetadata] : []))));
     return clipBox('trak', clipBox('tkhd', timed(84, 20, trackMilliseconds)), clipBox('mdia',
       clipBox('mdhd', timed(24, 16, trackMilliseconds, 12)),
       clipBox('hdlr', handler, ...(metadata ? [privateMetadata] : [])),
-      clipBox('minf', clipBox('stbl', clipBox('stsd', descriptions, clipBox(type === 'vide' ? 'avc1' : 'mp4a', entry))))));
+      clipBox('minf', source, clipBox('stbl', clipBox('stsd', descriptions, clipBox(type === 'vide' ? 'avc1' : 'mp4a', entry))))));
   }
 
   const ftyp = clipBox('ftyp', Buffer.from(brand), Buffer.alloc(4));

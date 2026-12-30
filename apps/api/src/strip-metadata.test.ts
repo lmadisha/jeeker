@@ -86,6 +86,7 @@ test.each([
   const times = [...input.toString('latin1').matchAll(/mvhd|tkhd|mdhd/g)].map(({ index }) => index + 8);
   const handlers = [...input.toString('latin1').matchAll(/hdlr/g)].map(({ index }) => index + 28);
   const encoder = input.indexOf('avc1') + 46;
+  const sources = [...input.toString('latin1').matchAll(/alis/g)].map(({ index }) => index + 8);
   const result = stripMetadata(Buffer.from(input), type)!;
   expectNoUploadMetadata(result);
   expect(result.length).toBe(input.length);
@@ -97,8 +98,52 @@ test.each([
   for (const offset of times) expect(result.subarray(offset, offset + (version ? 16 : 8))).toEqual(Buffer.alloc(version ? 16 : 8));
   for (const offset of handlers) expect(result.subarray(offset, offset + privateMetadata.length)).toEqual(Buffer.alloc(privateMetadata.length));
   expect(result.subarray(encoder, encoder + 32)).toEqual(Buffer.alloc(32));
+  for (const offset of sources) {
+    const end = offset + privateMetadata.length;
+    expect(result.subarray(offset - 12, end)).toEqual(Buffer.concat([input.subarray(offset - 12, offset), Buffer.alloc(privateMetadata.length)]));
+  }
   expect(clipDurationWithin(result, 12)).toBe(true);
   expect(clipDurationWithin(result, 11)).toBe(false);
+});
+
+test('keeps picture settings and blanks private boxes before a four-byte terminator', () => {
+  const settings = Buffer.concat(['avcC', 'hvcC', 'av1C', 'esds', 'colr', 'pasp'].map((type) => clipBox(type, Buffer.of(1, 2, 3))));
+  const pictureBoxes = Buffer.concat([settings, clipBox('uuid', privateMetadata), clipBox('udta', privateMetadata), Buffer.alloc(4)]);
+  const input = makeClip({ pictureBoxes });
+  const start = input.indexOf('avcC') - 4;
+  const result = stripMetadata(Buffer.from(input), 'video/mp4')!;
+  const free = clipBox('free', Buffer.alloc(privateMetadata.length));
+  expect(result.length).toBe(input.length);
+  expectNoUploadMetadata(result);
+  expect(result.subarray(start, start + pictureBoxes.length)).toEqual(Buffer.concat([settings, free, free, Buffer.alloc(4)]));
+});
+
+test.each([
+  ['MP4', 0, 0, 28], ['QuickTime 1', 1, 0, 44], ['QuickTime 2', 2, 0, 64], ['stsd version 1', 1, 1, 28],
+] as const)('keeps sound settings and blanks private boxes in %s entries', (form, entryVersion, soundDescriptionVersion, fixedSize) => {
+  const esds = clipBox('esds', Buffer.of(1, 2, 3));
+  const privateBox = clipBox('uuid', privateMetadata);
+  const free = clipBox('free', Buffer.alloc(privateMetadata.length));
+  const fixed = Buffer.alloc(fixedSize);
+  fixed.writeUInt16BE(entryVersion, 8);
+  fixed.fill(0x31, 28);
+  const wave = [clipBox('frma', Buffer.from('mp4a')), clipBox('mp4a', words(0)), esds];
+  const terminator = clipBox('\0\0\0\0');
+  const chan = clipBox('chan', words(1, 2, 3));
+  const boxes = (metadata: Buffer) => fixedSize === 28 ? [esds, metadata] : [clipBox('wave', ...wave, metadata, terminator), chan];
+  const soundEntry = Buffer.concat([fixed, ...boxes(privateBox)]);
+  const brand = form === 'MP4' ? 'mp42' : 'qt  ';
+  const input = makeClip({ brand, soundEntry, soundDescriptionVersion });
+  const start = input.indexOf('mp4a', 16) + 4;
+  const result = stripMetadata(Buffer.from(input), brand === 'mp42' ? 'video/mp4' : 'video/quicktime')!;
+  expect(result.length).toBe(input.length);
+  expectNoUploadMetadata(result);
+  expect(result.subarray(start, start + soundEntry.length)).toEqual(Buffer.concat([fixed, ...boxes(free)]));
+});
+
+test.each([[Buffer.alloc(3)], [Buffer.of(0, 0, 0, 1)]])('refuses a malformed sample entry ending in %s', (tail) => {
+  const input = makeClip({ pictureBoxes: Buffer.concat([clipBox('avcC', Buffer.of(1, 2, 3)), tail]) });
+  expect(stripMetadata(input, 'video/mp4')).toBeUndefined();
 });
 
 function words(...values: number[]) {
@@ -107,7 +152,7 @@ function words(...values: number[]) {
   return bytes;
 }
 
-function locationTrack(runs: Buffer, sizes: Buffer, offsets: number[], wide = false) {
+function locationTrack(runs: Buffer, sizes: Buffer, offsets: number[], wide = false, sizeBox = 'stsz') {
   const handler = Buffer.alloc(24);
   handler.write('meta', 8);
   const index = Buffer.alloc(8 + offsets.length * (wide ? 8 : 4));
@@ -117,7 +162,7 @@ function locationTrack(runs: Buffer, sizes: Buffer, offsets: number[], wide = fa
     else index.writeUInt32BE(offset, 8 + 4 * chunk);
   });
   return clipBox('trak', clipBox('mdia', clipBox('hdlr', handler), clipBox('minf', clipBox('stbl',
-    clipBox('stsc', runs), clipBox('stsz', sizes), clipBox(wide ? 'co64' : 'stco', index)))));
+    clipBox('stsc', runs), clipBox(sizeBox, sizes), clipBox(wide ? 'co64' : 'stco', index)))));
 }
 
 test.each([[false, false], [false, true], [true, false], [true, true]])(
@@ -139,6 +184,34 @@ test.each([[false, false], [false, true], [true, false], [true, true]])(
     expect(result.subarray(track)).toEqual(clipBox('free', Buffer.alloc(input.readUInt32BE(track) - 8)));
   },
 );
+
+test.each([
+  [4, [12, 8, 14, 15, 13], Buffer.from('c8efd0', 'hex')],
+  [8, [129, 11, 232, 44, 71], Buffer.from('810be82c47', 'hex')],
+  [16, [257, 18, 288, 63, 1025], Buffer.from('010100120120003f0401', 'hex')],
+] as const)('blanks location samples in a %i-bit compact size table', (bits, [a, b, c, d, e], packed) => {
+  const chunkLengths = [a, b + c, d + e];
+  const gap = Buffer.from('gap');
+  const extraSamples = Buffer.concat(chunkLengths.flatMap((length) => [Buffer.alloc(length, privateMetadata), gap]));
+  const sizes = Buffer.concat([words(0, bits, 5), packed]);
+  const input = makeClip({ extraSamples, extraTrack: (at) => locationTrack(words(0, 2, 1, 1, 1, 2, 2, 1),
+    sizes, [at, at + a + gap.length, at + a + b + c + gap.length * 2], false, 'stz2') });
+  const start = input.indexOf('mdat') + 4;
+  const track = input.lastIndexOf('trak') - 4;
+  const result = stripMetadata(Buffer.from(input), 'video/mp4');
+  const expected = Buffer.concat(chunkLengths.flatMap((length) => [Buffer.alloc(length), gap]));
+  expect(result?.length).toBe(input.length);
+  expect(result?.subarray(start, start + mediaSamples.length)).toEqual(mediaSamples);
+  expect(result?.subarray(start + mediaSamples.length, start + mediaSamples.length + extraSamples.length)).toEqual(expected);
+  expect(result?.subarray(track)).toEqual(clipBox('free', Buffer.alloc(input.readUInt32BE(track) - 8)));
+});
+
+test('refuses a compact sample table with a 24-bit field size', () => {
+  const sizes = Buffer.concat([words(0, 24, 1), Buffer.of(0, 0, 1)]);
+  const input = makeClip({ extraSamples: Buffer.of(1),
+    extraTrack: (at) => locationTrack(words(0, 1, 1, 1, 1), sizes, [at], false, 'stz2') });
+  expect(stripMetadata(input, 'video/mp4')).toBeUndefined();
+});
 
 test.each([
   ['image/jpeg', jpegWithMetadata()], ['image/png', pngWithMetadata], ['image/webp', webpWithMetadata],

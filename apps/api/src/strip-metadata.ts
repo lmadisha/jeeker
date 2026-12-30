@@ -140,6 +140,8 @@ interface ClipBox {
 export function* clipBoxes(bytes: Buffer): Generator<ClipBox> {
   for (let offset = 0; offset < bytes.length;) {
     const remaining = bytes.length - offset;
+    // QuickTime may close a list of boxes with four zero bytes.
+    if (remaining === 4 && bytes.readUInt32BE(offset) === 0) return;
     if (remaining < 8) throw new Error('Truncated box header');
     const shortSize = bytes.readUInt32BE(offset);
     const headerSize = shortSize === 1 ? 16 : 8;
@@ -181,7 +183,15 @@ const clipKeep: Record<string, readonly string[] | undefined> = {
   minf: ['vmhd', 'smhd', 'hdlr', 'dinf', 'stbl'],
   dinf: ['dref'],
   stbl: ['stsd', 'stts', 'ctts', 'cslg', 'stss', 'stps', 'sdtp', 'stsc', 'stsz', 'stz2', 'stco', 'co64', 'sbgp', 'sgpd'],
+  wave: ['frma', 'mp4a', 'esds', 'alac', 'dac3', 'dec3', 'damr', 'enda', '\0\0\0\0'],
 };
+
+// Inside a sample entry: the settings of the codec, colour and brightness, the shape of the picture, the speakers.
+const sampleEntryKeep = [
+  'avcC', 'hvcC', 'lhvC', 'vvcC', 'av1C', 'vpcC', 'apvC', 'dvcC', 'dvvC', 'dvwC', 'esds', 'd263',
+  'colr', 'gama', 'chrm', 'clli', 'mdcv', 'SmDm', 'CoLL', 'cclv', 'amve', 'almo', 'fiel', 'pasp', 'clap', 'btrt',
+  'wave', 'chan', 'chnl', 'alac', 'dfLa', 'dOps', 'dac3', 'dec3', 'dac4', 'dapa', 'damr', 'mhaC', 'pcmC',
+];
 
 // ponytail: Bytes in mdat that belong to no track and text inside picture or sound samples are not searched.
 function cleanClip(file: Buffer) {
@@ -191,10 +201,14 @@ function cleanClip(file: Buffer) {
     let runs: Buffer | undefined;
     let sizes: Buffer | undefined;
     let offsets: Buffer | undefined;
+    let compact = false;
     let wide = false;
     for (const { type, contents } of clipBoxes(inside(track, 'mdia', 'minf', 'stbl'))) {
       if (type === 'stsc') runs = contents;
-      if (type === 'stsz') sizes = contents;
+      if (type === 'stsz' || type === 'stz2') {
+        sizes = contents;
+        compact = type === 'stz2';
+      }
       if (type === 'stco' || type === 'co64') {
         offsets = contents;
         wide = type === 'co64';
@@ -202,7 +216,10 @@ function cleanClip(file: Buffer) {
     }
     if (!runs || !sizes || !offsets) throw new Error('No sample table');
     const indexStart = moov.byteOffset - file.byteOffset;
-    const fixed = sizes.readUInt32BE(4);
+    const bits = compact ? sizes.readUInt8(7) : 32;
+    if (compact && bits !== 4 && bits !== 8 && bits !== 16) throw new Error('Invalid compact sample size');
+    const bytesPerSize = bits / 8;
+    const fixed = compact ? 0 : sizes.readUInt32BE(4);
     let sample = 0;
     let run = 0;
     for (let chunk = 0; chunk < offsets.readUInt32BE(4); chunk += 1) {
@@ -211,7 +228,15 @@ function cleanClip(file: Buffer) {
       const start = wide ? Number(offsets.readBigUInt64BE(8 + chunk * 8)) : offsets.readUInt32BE(8 + chunk * 4);
       let length = fixed * samples;
       if (!fixed) {
-        for (let n = 0; n < samples; n += 1, sample += 1) length += sizes.readUInt32BE(12 + sample * 4);
+        for (let n = 0; n < samples; n += 1, sample += 1) {
+          if (bits === 4) {
+            // Two sizes share a byte, the high half first.
+            const pair = sizes.readUInt8(12 + Math.floor(sample / 2));
+            length += sample % 2 === 0 ? pair >> 4 : pair & 0x0f;
+          } else {
+            length += sizes.readUIntBE(12 + sample * bytesPerSize, bytesPerSize);
+          }
+        }
       }
       budget -= length;
       // Real samples lie outside moov and never add up to more than the file.
@@ -234,14 +259,28 @@ function cleanClip(file: Buffer) {
           blank(box);
           continue;
         }
-        if (handler === 'vide') {
-          for (const entry of clipBoxes(inside(box.contents, 'mdia', 'minf', 'stbl', 'stsd').subarray(8))) {
+        const descriptions = inside(box.contents, 'mdia', 'minf', 'stbl', 'stsd');
+        for (const entry of clipBoxes(descriptions.subarray(8))) {
+          let childOffset = 28;
+          if (handler === 'vide') {
+            // The name of the encoder.
             entry.contents.fill(0, 42, 74);
+            childOffset = 78;
+          } else if (descriptions[0] === 0) {
+            // QuickTime has two longer forms of a sound entry.
+            const version = entry.contents.readUInt16BE(8);
+            if (version === 1) childOffset += 16;
+            if (version === 2) childOffset += 36;
           }
+          clean(entry.contents.subarray(childOffset), sampleEntryKeep);
         }
       }
       if (['mvhd', 'tkhd', 'mdhd'].includes(box.type)) box.contents.fill(0, 4, box.contents[0] === 1 ? 20 : 12);
       if (box.type === 'hdlr') box.contents.fill(0, 24);
+      if (box.type === 'dref') {
+        // A data reference can hold the path of another file.
+        for (const { contents } of clipBoxes(box.contents.subarray(8))) contents.fill(0, 4);
+      }
       const children = clipKeep[box.type];
       if (children) clean(box.contents, children, moov ?? box.whole);
     }
