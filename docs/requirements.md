@@ -92,6 +92,7 @@ A requirement marked Must is one the core loop cannot run without.
 | FR-25 | AI matching | AI drafts the optional note for an application, and the worker reviews and sends it | Should |
 | FR-26 | AI matching | A client sees applicants ranked by fit, each with a short reason | Must |
 | FR-27 | AI matching | AI only suggests. A person confirms every application, hire and rejection | Must |
+| FR-28 | Accounts | Sign in with Google, added to the one account the person has. On the web first | Should |
 
 Twenty-one Musts is a heavy first release for a small team. Payments, verification, disputes and AI matching make up most of them. The AI rows can ship as rule-based scoring first, with a language model added only for the reasons and the drafted notes.
 

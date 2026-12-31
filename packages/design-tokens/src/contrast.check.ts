@@ -49,6 +49,9 @@ const pairs: [Role, Role, number][] = [
   ['focus', 'surface', 3],
   ['focus', 'elevated', 3],
   ['focus', 'selected', 3],
+  ['googleText', 'googleFill', 4.5],
+  ['googleStroke', 'googleFill', 3],
+  ['googleStroke', 'canvas', 3],
 ];
 
 const failures: string[] = [];
