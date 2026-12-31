@@ -52,6 +52,8 @@ const editable = {
     const trimmed = value.trim();
     return Array.from(trimmed).length <= MAX_JOB_AREA_LENGTH ? trimmed || null : undefined;
   },
+  applicant_cap: (value: unknown): number | null | undefined =>
+    value === null ? null : editable.workers_needed(value) ?? undefined,
   price_cents: (value: unknown) =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_JOB_PRICE_CENTS ? value : null,
   workers_needed: (value: unknown) =>
@@ -84,10 +86,12 @@ export function parseJobInput(body: unknown, now: number): { input: Omit<JobInpu
   if (b.currency !== JOB_CURRENCY) return { field: 'currency' };
   const workers_needed = editable.workers_needed(b.workers_needed);
   if (workers_needed === null) return { field: 'workers_needed' };
+  const applicant_cap = editable.applicant_cap(b.applicant_cap ?? null);
+  if (applicant_cap === undefined || (applicant_cap !== null && applicant_cap < workers_needed)) return { field: 'applicant_cap' };
   return {
     input: {
       category_id: b.category_id.toLowerCase(), title, description, starts_at, location, address, area,
-      price_cents, currency: JOB_CURRENCY, workers_needed,
+      price_cents, currency: JOB_CURRENCY, workers_needed, applicant_cap,
     },
   };
 }
@@ -99,7 +103,7 @@ export function parseJobUpdate(body: unknown, now: number): { input: JobChanges 
   for (const [field, submitted] of entries) {
     if (!Object.hasOwn(editable, field)) return { field };
     const value = editable[field as keyof JobChanges](submitted, now);
-    if (value === undefined || (value === null && field !== 'area')) return { field };
+    if (value === undefined || (value === null && field !== 'area' && field !== 'applicant_cap')) return { field };
     input[field] = value;
   }
   return { input };

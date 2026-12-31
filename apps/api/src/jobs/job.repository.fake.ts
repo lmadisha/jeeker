@@ -90,6 +90,11 @@ export class InMemoryJobRepository implements JobRepository {
     return this.applications.some((application) => application.job_id === jobId && application.worker_id === workerId);
   }
 
+  private isFull(job: SavedJob): boolean {
+    return job.applicant_cap != null && this.applications.filter((application) =>
+      application.job_id === job.id && application.status !== 'withdrawn').length >= job.applicant_cap;
+  }
+
   async listCategories(userId = ''): Promise<Category[]> {
     return Promise.all(this.categories.filter((c) => c.is_active !== false).map(async ({ id, name, needs_review }) => ({
       id, name, needs_review,
@@ -102,7 +107,7 @@ export class InMemoryJobRepository implements JobRepository {
   }
 
   async create(clientId: string, job: NewJob) {
-    const saved = { ...job, area: job.area ?? null, id: randomUUID(), created_at: new Date().toISOString(), client_id: clientId, accepting_applications: true };
+    const saved = { ...job, area: job.area ?? null, applicant_cap: job.applicant_cap ?? null, id: randomUUID(), created_at: new Date().toISOString(), client_id: clientId, accepting_applications: true };
     this.jobs.push(saved);
     return publicJob(saved);
   }
@@ -113,7 +118,7 @@ export class InMemoryJobRepository implements JobRepository {
     return this.jobs
       .filter((job) => {
         const starts = Date.parse(job.starts_at);
-        return isOpenFor(job, userId, now)
+        return isOpenFor(job, userId, now) && !this.isFull(job)
           && (job.title.toLowerCase().includes(matches) || job.description.toLowerCase().includes(matches))
           && (category_id === undefined || job.category_id === category_id)
           && (starts_after === undefined || starts >= Date.parse(starts_after))
@@ -131,7 +136,7 @@ export class InMemoryJobRepository implements JobRepository {
   async listRecommendationCandidates(userId: string, now: number): Promise<JobRecommendationCandidate[]> {
     const candidates: JobRecommendationCandidate[] = [];
     for (const job of this.jobs) {
-      if (!isOpenFor(job, userId, now) || !job.accepting_applications || this.hasApplication(userId, job.id)) continue;
+      if (!isOpenFor(job, userId, now) || !job.accepting_applications || this.isFull(job) || this.hasApplication(userId, job.id)) continue;
       const offering = this.activeOffering(userId, job.category_id);
       if (!offering || this.blocks?.isBlockedBetween(userId, job.client_id)) continue;
       const distance = offering.nextDoor ? 0 : distanceMetres(job.location, offering.base_location);
@@ -162,6 +167,7 @@ export class InMemoryJobRepository implements JobRepository {
     return {
       ...this.toOpenJob(job, point.now, distanceMetres(job.location, point)),
       requirements: await this.requirements?.requirementsFor(userId, job.category_id) ?? [],
+      applications_closed: !job.accepting_applications || this.isFull(job),
       client_rating: null, applied: !!application, ...(application?.id && { application_id: application.id }), my_offering,
     };
   }
@@ -171,8 +177,8 @@ export class InMemoryJobRepository implements JobRepository {
     if (!job || job.client_id === userId) return 'not_found';
     if (this.blocks?.isBlockedBetween(userId, job.client_id)) return 'blocked';
     if (!isOpenFor(job, userId, this.now())) return 'job_not_open';
-    if (!job.accepting_applications) return 'applications_closed';
     if (this.hasApplication(userId, jobId)) return 'already_applied';
+    if (!job.accepting_applications || this.isFull(job)) return 'applications_closed';
     const offering = this.activeOffering(userId, job.category_id);
     if (!offering) return 'offering_missing';
     const names = await this.missingRequirements(userId, job.category_id);
@@ -196,8 +202,8 @@ export class InMemoryJobRepository implements JobRepository {
     if (!job || job.client_id === userId) return 'not_found';
     if (this.blocks?.isBlockedBetween(userId, job.client_id)) return 'blocked';
     if (!isOpenFor(job, userId, this.now())) return 'job_not_open';
-    if (!job.accepting_applications) return 'applications_closed';
     if (this.hasApplication(userId, jobId)) return 'already_applied';
+    if (!job.accepting_applications || this.isFull(job)) return 'applications_closed';
     const offering = this.activeOffering(userId, job.category_id);
     if (!offering) return 'offering_missing';
     const names = await this.missingRequirements(userId, job.category_id);
@@ -370,7 +376,9 @@ export class InMemoryJobRepository implements JobRepository {
     if (this.hasBooking(id) || (row.status !== 'open' && (row.status !== 'in_review' || 'status' in input))) return 'job_not_open';
     if ('status' in input) this.cancel(row);
     else {
-      const field = addressInText({ ...row, ...input } as Job);
+      const changed = { ...row, ...input };
+      if (changed.applicant_cap != null && changed.applicant_cap < changed.workers_needed) return { kind: 'limit_too_low' };
+      const field = addressInText(changed);
       if (field) return { kind: 'address_in_text', field };
       Object.assign(row, input);
     }

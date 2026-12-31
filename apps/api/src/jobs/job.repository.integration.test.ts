@@ -115,6 +115,42 @@ describe.skipIf(!hasTestDatabase)('PostgresJobRepository (jeeker_app, row-level 
     workers_needed: 2,
     status,
   });
+  jobTest('saves a limit on applicants, refuses one below the workers needed and removes it', async ({ fixture: { newClient, categories, repo } }) => {
+    const me = await newClient();
+    const { plain } = await categories(me);
+    const saved = await repo.create(me, { ...job(plain.id), workers_needed: 2, applicant_cap: 2 });
+    expect(saved.applicant_cap).toBe(2);
+    expect(await repo.updateOwn(me, saved.id, { workers_needed: 3 })).toEqual({ kind: 'limit_too_low' });
+    expect(await repo.updateOwn(me, saved.id, { title: 'Move chairs' })).toMatchObject({ workers_needed: 2, applicant_cap: 2 });
+    expect(await repo.updateOwn(me, saved.id, { workers_needed: 3, applicant_cap: null })).toMatchObject({ workers_needed: 3, applicant_cap: null });
+    expect(await repo.detail(me, saved.id)).toMatchObject({ applicant_cap: null, applicant_count: 0 });
+  });
+
+  jobTest('a full job is closed for others until somebody withdraws', async ({ fixture: { newClient, categories, repo, apply, verifyWorkerAddress } }) => {
+    const me = await newClient();
+    const { plain } = await categories(me);
+    const saved = await repo.create(me, { ...job(plain.id), workers_needed: 1, applicant_cap: 1 });
+    const first = await apply(saved.id, plain.id);
+    const { worker } = await apply((await repo.create(me, job(plain.id))).id, plain.id);
+    await verifyWorkerAddress(worker);
+    const now = Date.now();
+    const query = { ...saved.location, now, q: '', cursor: null, limit: 100, category_id: plain.id };
+    const listed = async () => [
+      (await repo.listOpen(worker, query)).some(({ id }) => id === saved.id),
+      (await repo.listRecommendationCandidates(worker, now)).some((candidate) => candidate.job.id === saved.id),
+    ];
+    expect(await listed()).toEqual([false, false]);
+    expect(await repo.findOpen(worker, saved.id, { ...saved.location, now })).toMatchObject({ applied: false, applications_closed: true });
+    expect(await repo.findOpen(first.worker, saved.id, { ...saved.location, now })).toMatchObject({ applied: true, applications_closed: true });
+    expect(await repo.draftFacts(worker, saved.id)).toBe('applications_closed');
+    expect(await repo.apply(worker, saved.id, null)).toBe('applications_closed');
+    expect(await repo.apply(first.worker, saved.id, null)).toBe('already_applied');
+
+    await repo.withdrawApplication(first.worker, first.id);
+    expect(await listed()).toEqual([true, true]);
+    expect(await repo.apply(worker, saved.id, null)).toMatchObject({ status: 'pending' });
+  });
+
   jobTest('recommends jobs from each offering base and excludes withdrawn applications under RLS', async ({ fixture: { newClient, users, phone, repo, db, categories } }) => {
     const owner = await newClient();
     const { id: worker } = await users.findOrCreateByPhone(phone());
@@ -918,6 +954,71 @@ test.skipIf(!url || !ownerUrl || !systemUrl)('two edits at the same time cannot 
     try {
       await owner.query('delete from public.jobs where id = $1', [id]);
       await owner.query('delete from public.users where id = $1', [client]);
+    } finally {
+      await Promise.all([owner.end(), db.end(), system.end()]);
+    }
+  }
+});
+
+test.skipIf(!url || !ownerUrl || !systemUrl)('two workers in the same moment cannot both take the last place', async () => {
+  const owner = new Client({ connectionString: ownerUrl });
+  const system = createSystemDb(systemUrl!);
+  const db = createDb(url!, system);
+  const client = randomUUID();
+  const category = randomUUID();
+  const id = randomUUID();
+  const workers = [randomUUID(), randomUUID()];
+  let atInsert = 0;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => { release = resolve; });
+  const racing: Db = {
+    ...db,
+    asUser: (userId, fn) => db.asUser(userId, (tx) => fn({
+      query: ((sql: string, values?: unknown[]) => {
+        if (!sql.includes('insert into public.applications')) return tx.query(sql, values);
+        atInsert += 1;
+        if (atInsert === workers.length) release();
+        return ready.then(() => tx.query(sql, values));
+      }) as Tx['query'],
+    })),
+  };
+  const jobs = new PostgresJobRepository(racing);
+  try {
+    await owner.connect();
+    await owner.query(
+      `insert into public.users (id, phone, first_name, surname, date_of_birth, is_client)
+       values ($1::uuid, 'test:' || $1::text, 'Ari', 'Fixture', '1990-01-01', true)`, [client],
+    );
+    await owner.query('insert into public.categories (id, name, needs_review) values ($1, $2, false)', [category, category]);
+    await owner.query(
+      `insert into public.jobs (id, client_id, category_id, title, description, starts_at, location, address, price_cents, status,
+                                workers_needed, applicant_cap)
+       values ($1, $2, $3, 'Set out tables', 'Twenty tables.', '2030-01-01T08:00:00Z',
+               'SRID=4326;POINT(18.42 -33.92)', '1 Fictional Road', 25000, 'open', 1, 1)`, [id, client, category],
+    );
+    for (const worker of workers) {
+      await owner.query(
+        `insert into public.users (id, phone, first_name, surname, date_of_birth, is_worker, email, email_verified_at)
+         values ($1::uuid, 'test:' || $1::text, 'Sam', 'Fixture', '1990-01-01', true, $1::text || '@example.net', now())`, [worker],
+      );
+      await owner.query(
+        "insert into public.offerings (worker_id, category_id, base_location) values ($1, $2, 'SRID=4326;POINT(18.42 -33.92)')",
+        [worker, category],
+      );
+    }
+    // Release the other insert if an application returns early, so the test can report the failure.
+    const results = await Promise.all(workers.map((worker) => jobs.apply(worker, id, null).finally(release)));
+    expect(atInsert).toBe(2);
+    expect(results.filter((result) => result === 'applications_closed')).toHaveLength(1);
+    const { rows } = await owner.query('select status from public.applications where job_id = $1', [id]);
+    expect(rows).toEqual([{ status: 'pending' }]);
+  } finally {
+    try {
+      await owner.query('delete from public.notifications where user_id = $1', [client]);
+      await owner.query('delete from public.jobs where id = $1', [id]);
+      await owner.query('delete from public.offerings where category_id = $1', [category]);
+      await owner.query('delete from public.users where id = any($1::uuid[])', [[client, ...workers]]);
+      await owner.query('delete from public.categories where id = $1', [category]);
     } finally {
       await Promise.all([owner.end(), db.end(), system.end()]);
     }

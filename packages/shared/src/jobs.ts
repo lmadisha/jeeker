@@ -36,6 +36,8 @@ export interface JobInput {
   price_cents: number;
   currency: 'ZAR';
   workers_needed: number;
+  /** How many people may apply. Null means no limit. Missing in copies that were saved offline before #81. */
+  applicant_cap?: number | null;
 }
 
 /** The 201 body of POST /v1/jobs: the client's own job. */
@@ -81,7 +83,7 @@ export function localToIso(date: string, time: string): string | null {
 
 /** Only these fields may be sent to PATCH /v1/jobs/{id}. */
 export type JobUpdate = Partial<Pick<JobInput,
-  'title' | 'description' | 'starts_at' | 'location' | 'address' | 'area' | 'price_cents' | 'workers_needed'
+  'title' | 'description' | 'starts_at' | 'location' | 'address' | 'area' | 'price_cents' | 'workers_needed' | 'applicant_cap'
 >>;
 
 export type JobSummary = Pick<Job, 'id' | 'title' | 'starts_at' | 'price_cents' | 'currency' | 'status' | 'area'>;
@@ -171,6 +173,8 @@ export type OpenJobDetail = OpenJob & {
   client_rating: number | null;
   applied: boolean;
   application_id?: string;
+  /** True at the client's limit or while applications are paused. Missing in copies that were saved offline before #81. */
+  applications_closed?: boolean;
   my_offering: MyOffering | null;
 };
 
@@ -252,6 +256,7 @@ export function jobEditChanges(job: Job, input: JobInput): JobUpdate {
   if (input.location.lat !== job.location.lat || input.location.lng !== job.location.lng) changes.location = input.location;
   if (input.price_cents !== job.price_cents) changes.price_cents = input.price_cents;
   if (input.workers_needed !== job.workers_needed) changes.workers_needed = input.workers_needed;
+  if (input.applicant_cap !== undefined && input.applicant_cap !== (job.applicant_cap ?? null)) changes.applicant_cap = input.applicant_cap;
   return changes;
 }
 

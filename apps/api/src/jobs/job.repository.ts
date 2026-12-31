@@ -9,7 +9,7 @@ export type JobChanges = Omit<JobUpdate, 'area'> & { area?: string | null };
 /** A field open to everyone repeats the job's private address, so nothing was saved. */
 export type AddressInText = { kind: 'address_in_text'; field: PublicJobField };
 
-export type JobMutation = Job | AddressInText | 'not_found' | 'job_not_open';
+export type JobMutation = Job | AddressInText | { kind: 'limit_too_low' } | 'not_found' | 'job_not_open';
 
 export type ApplyResult = JobApplication | 'not_found' | 'job_not_open' | 'applications_closed'
   | 'already_applied' | 'offering_missing' | 'blocked' | 'email_unverified' | 'phone_required'

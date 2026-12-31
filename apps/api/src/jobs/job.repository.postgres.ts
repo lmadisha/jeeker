@@ -28,13 +28,14 @@ interface JobRow {
   price_cents: string;
   currency: 'ZAR';
   workers_needed: number;
+  applicant_cap: number | null;
   status: Job['status'];
   created_at: Date;
 }
 
 /** The exact place comes from job_private_location(): the API role cannot select it from the table. */
 const jobColumns = `j.id, j.category_id, j.title, j.description, j.starts_at, ST_Y(p.location::geometry) as lat,
-  ST_X(p.location::geometry) as lng, p.address, j.area, j.price_cents, j.currency, j.workers_needed, j.status, j.created_at`;
+  ST_X(p.location::geometry) as lng, p.address, j.area, j.price_cents, j.currency, j.workers_needed, j.applicant_cap, j.status, j.created_at`;
 const ownJobTables = `from public.jobs j cross join public.job_private_location(j.id) p`;
 /** The job is aliased as `j`. */
 export const hasLiveBooking = `exists (
@@ -156,12 +157,12 @@ export class PostgresJobRepository implements JobRepository {
     return this.db.asUser(clientId, async (tx) => {
       const { rows } = await tx.query<{ id: string }>(
         `insert into public.jobs (client_id, category_id, title, description, starts_at, location, address,
-                                  price_cents, currency, workers_needed, status, area)
-         values ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography, $8, $9, $10, $11, $12, $13)
+                                  price_cents, currency, workers_needed, status, area, applicant_cap)
+         values ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography, $8, $9, $10, $11, $12, $13, $14)
          returning id`,
         [
           clientId, job.category_id, job.title, job.description, job.starts_at, job.location.lng, job.location.lat,
-          job.address, job.price_cents, job.currency, job.workers_needed, job.status, job.area ?? null,
+          job.address, job.price_cents, job.currency, job.workers_needed, job.status, job.area ?? null, job.applicant_cap ?? null,
         ],
       );
       return readOwnJob(tx, rows[0]!.id);
@@ -179,6 +180,7 @@ export class PostgresJobRepository implements JobRepository {
         `with ranked as (
            select ${openJobColumns}
            ${openJobSource}
+             and (j.applicant_cap is null or not public.job_is_full(j.id))
              and ($6::text is null or j.title ilike $6 escape chr(92) or j.description ilike $6 escape chr(92))
              and ($11::uuid is null or j.category_id = $11)
              and ($13::timestamptz is null or j.starts_at >= $13)
@@ -219,6 +221,7 @@ export class PostgresJobRepository implements JobRepository {
          join public.own_offering_bases() b on b.offering_id = o.id
          cross join lateral (select ST_Distance(b.base_location, j.public_location) as metres) d
          where ${openJobVisibility('$2')} and j.accepting_applications
+           and (j.applicant_cap is null or not public.job_is_full(j.id))
            and not exists (select 1 from public.applications a where a.job_id = j.id and a.worker_id = $1)`,
         [userId, new Date(now).toISOString(), new Date(now + URGENT_WINDOW_MS).toISOString()],
       );
@@ -245,13 +248,13 @@ export class PostgresJobRepository implements JobRepository {
 
   findOpen(userId: string, id: string, point: OpenJobPoint) {
     return this.db.asUser(userId, async (tx) => {
-      const { rows: [job] } = await tx.query<OpenJobRow & { application_id: string | null; client_rating: number | null }>(
+      const { rows: [job] } = await tx.query<OpenJobRow & { application_id: string | null; client_rating: number | null; applications_closed: boolean }>(
         `select ${openJobColumns}, (
            select a.id from public.applications a where a.job_id = j.id and a.worker_id = $1
          ) as application_id, (
            select avg(r.stars)::float8 from public.published_reviews r
            where r.subject_id = j.client_id and r.subject_role = 'client'
-         ) as client_rating
+         ) as client_rating, not j.accepting_applications or public.job_is_full(j.id) as applications_closed
          ${openJobSource} and j.id = $6`,
         [...openJobParameters(userId, point), id],
       );
@@ -260,9 +263,9 @@ export class PostgresJobRepository implements JobRepository {
         `select rate_cents, currency, jobs_completed, rating_avg ${activeOffering}`, [userId, job.category_id],
       );
       const requirements = (await requirementsByCategory(tx, userId, [job.category_id])).get(job.category_id) ?? [];
-      const { client_rating, application_id, ...fields } = job;
+      const { client_rating, application_id, applications_closed, ...fields } = job;
       return {
-        ...toOpenJob(fields), requirements, client_rating, applied: application_id !== null,
+        ...toOpenJob(fields), requirements, client_rating, applied: application_id !== null, applications_closed,
         ...(application_id && { application_id }),
         my_offering: offering ? toOffering(offering) : null,
       };
@@ -277,17 +280,18 @@ export class PostgresJobRepository implements JobRepository {
         const { rows: [job] } = await tx.query<{
           client_id: string; category_id: string; title: string; status: Job['status']; started: boolean; accepting_applications: boolean;
         }>(
-          `select client_id, category_id, title, status, starts_at <= now() as started, accepting_applications
+          `select client_id, category_id, title, status, starts_at <= now() as started,
+              accepting_applications and not public.job_is_full(id) as accepting_applications
            from public.jobs where id = $1`, [jobId],
         );
         if (!job || job.client_id === userId) return 'not_found';
         if (await isBlockedBetween(tx, userId, job.client_id)) return 'blocked';
         if (job.status !== 'open' || job.started) return 'job_not_open';
-        if (!job.accepting_applications) return 'applications_closed';
         const existing = await tx.query(
           'select 1 from public.applications where job_id = $1 and worker_id = $2', [jobId, userId],
         );
         if (existing.rowCount) return 'already_applied';
+        if (!job.accepting_applications) return 'applications_closed';
         const { rows: [offering] } = await tx.query<{ id: string }>(
           `select id ${activeOffering}`, [userId, job.category_id],
         );
@@ -320,6 +324,7 @@ export class PostgresJobRepository implements JobRepository {
         const names = await this.db.asUser(userId, (tx) => missingRequirements(tx, userId, categoryId));
         return { kind: 'requirement_missing', names };
       }
+      if (error instanceof DbError && error.code === 'JK008') return 'applications_closed';
       // The insert policy refuses when the job closed or paused between the checks above and the insert.
       if (error instanceof DbError && error.code === '42501') return 'job_not_open';
       throw error;
@@ -331,17 +336,18 @@ export class PostgresJobRepository implements JobRepository {
       const { rows: [job] } = await tx.query<{
         client_id: string; category_id: string; title: string; status: Job['status']; started: boolean; accepting_applications: boolean;
       }>(
-        `select client_id, category_id, title, status, starts_at <= now() as started, accepting_applications
+        `select client_id, category_id, title, status, starts_at <= now() as started,
+            accepting_applications and not public.job_is_full(id) as accepting_applications
          from public.jobs where id = $1`, [jobId],
       );
       if (!job || job.client_id === userId) return 'not_found';
       if (await isBlockedBetween(tx, userId, job.client_id)) return 'blocked';
       if (job.status !== 'open' || job.started) return 'job_not_open';
-      if (!job.accepting_applications) return 'applications_closed';
       const existing = await tx.query(
         'select 1 from public.applications where job_id = $1 and worker_id = $2', [jobId, userId],
       );
       if (existing.rowCount) return 'already_applied';
+      if (!job.accepting_applications) return 'applications_closed';
       const { rows: [offering] } = await tx.query<{ jobs_completed: number; rating_avg: number | null; category_name: string }>(
         `select o.jobs_completed, o.rating_avg::float8 as rating_avg, c.name as category_name
            from public.offerings o join public.categories c on c.id = o.category_id
@@ -589,6 +595,7 @@ export class PostgresJobRepository implements JobRepository {
           input.area !== undefined, input.area);
         // The API role cannot read the exact columns, so an unchanged one is left out instead of coalesced.
         let place = '';
+        if (input.applicant_cap !== undefined) place += `, applicant_cap = $${values.push(input.applicant_cap)}`;
         if (input.address !== undefined) place += `, address = $${values.push(input.address)}`;
         if (input.location) {
           place += `, location = ST_SetSRID(ST_MakePoint($${values.push(input.location.lng)}, $${values.push(input.location.lat)}), 4326)::geography`;
@@ -608,6 +615,7 @@ export class PostgresJobRepository implements JobRepository {
       return job;
     }).catch((error: unknown): JobMutation => {
       if (error instanceof AddressRefused) return { kind: 'address_in_text', field: error.field };
+      if (error instanceof DbError && error.constraint === 'jobs_applicant_cap_covers_workers') return { kind: 'limit_too_low' };
       throw error;
     });
   }

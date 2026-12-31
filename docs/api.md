@@ -105,7 +105,7 @@ A swipe left is a real rejection that the worker is told about, so the app shoul
 
 ### Posting a job
 
-`POST /v1/jobs` (C-02, FR-05). The applicant cap (FR-09) is not accepted yet.
+`POST /v1/jobs` (C-02, FR-05, FR-09).
 
 ```json
 POST /v1/jobs
@@ -121,7 +121,8 @@ Idempotency-Key: 0b9d6c1e-...
   "area": "Gardens",
   "price_cents": 25000,
   "currency": "ZAR",
-  "workers_needed": 2
+  "workers_needed": 2,
+  "applicant_cap": 20
 }
 
 201 Created
@@ -131,6 +132,7 @@ Idempotency-Key: 0b9d6c1e-...
 - **Order of checks:** sign-in (`401`), `can(user, 'jobs.post')` (`403 permission_denied` unless the user is a client at level 2), then the retry key, then the fields (`422`), then the category.
 - **Fields:** `starts_at` is an ISO 8601 instant with a zone, after now. `price_cents` is a whole number from 1 to `MAX_JOB_PRICE_CENTS`. `currency` is `ZAR`. `workers_needed` is a whole number of at least 1. Text is trimmed, and limited by `MAX_JOB_TITLE_LENGTH`, `MAX_JOB_DESCRIPTION_LENGTH` and `MAX_JOB_ADDRESS_LENGTH` (`packages/shared`).
 - **Area:** optional suburb or neighbourhood text. The API trims it, stores a blank value as null and returns 422 with `details.field: area` for text longer than 80 characters or a non-string value. Omitting it on create stores null.
+- **Applicant limit:** `applicant_cap` is a whole number of at least `workers_needed`, or null for no limit. Leaving it out means null. When that many people have applied, withdrawn applications left out, the job takes no more (#81).
 - **Private address:** when the title, description or area repeats the address, the answer is `422 validation_failed` with that field in `details.field` and `details.reason: address_in_text` (#285).
 - **`422 validation_failed`** names the first bad field in `details.field`, and never echoes the value. An unknown or inactive category is `details.field: category_id`.
 - **Status:** `in_review` when the category has `needs_review`, else `open`. A flagged-word check is not decided (`decisions.md`).
@@ -147,7 +149,7 @@ Idempotency-Key: 0b9d6c1e-...
 - `limit` is a whole number from 1 to 100 and defaults to 20. Invalid inputs return `422 validation_failed` with the field name in `details.field`. The API does not echo the value.
 - Optional filters combine with the search and with one another. `category_id` is a UUID. `max_distance_km` is a whole number from 1 to 100 km and is compared with the distance in whole kilometres from the job's public point, so it says no more than the response. `min_price_cents` is a whole number from 0 to 2,147,483,647 cents, inclusive.
 - `starts_after` is inclusive and `starts_before` is exclusive. Supply ISO 8601 timestamps with a zone. When both are present, the later bound must follow the earlier one. An invalid range reports `starts_before`. The device chooses local day boundaries.
-- Only future open jobs from other clients appear, and none from a suspended client, except a job on which the caller has a booking awaiting payment (#351). Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. Omitting the distance filter leaves the radius unrestricted.
+- Only future open jobs from other clients appear, and none from a suspended client, except a job on which the caller has a booking awaiting payment (#351). Jobs starting within 24 hours come first. Each group is ordered by distance in metres, then by job ID. Omitting the distance filter leaves the radius unrestricted. A job that has reached its applicant limit is left out (#81).
 - The response is `{ jobs: [...], next_cursor: string | null }`. Each job includes `id`, `category_id`, `category_name`, `title`, `description`, `starts_at`, `price_cents`, `currency`, `workers_needed`, `urgent`, nullable `area` and `distance_m`, whole kilometres in metres, measured from the job's public point (a grid of 0.01 degrees, about 1 km). Only the API talks to the database. Its projection leaves out the address, coordinates and client ID.
 - The apps request `view=card` for list rows. This returns `id`, `title`, `category_name`, `starts_at`, `price_cents`, `currency`, `distance_m`, `urgent` and nullable `area` with the same sort order, page size and cursor. The detail route supplies the description and worker count on selection. Job records have no image or clip attachments.
 - Send `next_cursor` unchanged with the same location, search and filters to fetch another page. A null cursor means the end. The cursor is opaque; it carries only the distance in whole kilometres from the public point, never the exact one. A job that crosses the 24-hour threshold between requests may appear twice or be skipped.
@@ -156,10 +158,11 @@ Idempotency-Key: 0b9d6c1e-...
 
 `GET /v1/jobs/open/{id}?lat=&lng=` serves W-04. The same sign-in, `jobs.browse` and coordinate checks apply as on the list. A malformed ID or a missing, non-open, already started or caller-owned job returns `404 not_found`. So does a job of a suspended client, with the same exception as on the list.
 
-The response is `{ job: { ...openJob, client_rating, applied, my_offering } }`. The job includes the same public fields as the list, with these detail-only additions:
+The response is `{ job: { ...openJob, client_rating, applied, applications_closed, my_offering } }`. The job includes the same public fields as the list, with these detail-only additions:
 
 - `client_rating` is the mean star rating from published reviews of the client in their client role, or null if there are none.
 - `applied` indicates that the signed-in worker has an application for the job, including a withdrawn one. The detail includes `application_id` when the worker has applied, so they can open the conversation.
+- `applications_closed` is true when the job has reached its applicant limit or has paused applications. The limit and the number of applicants are not sent.
 - `my_offering` is the worker's active offering in the job category, or null. It contains `rate_cents` (integer cents, or null when the worker has not set a rate), `currency`, `jobs_completed`, `rating_avg` (number or null) and `media`.
 
 The exact address, coordinates and client ID remain private.
@@ -191,7 +194,7 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 404    | `not_found`                             | The ID is malformed, missing, owned by the caller or hidden by the jobs access policy. The policy normally hides non-open jobs from ordinary workers |
 | 405    | `method_not_allowed`                    | The request method is other than POST                                                                                                                |
 | 409    | `job_not_open`                          | A visible job has closed or its start time has passed                                                                                                |
-| 409    | `applications_closed`                   | The job has paused applications                                                                                                                      |
+| 409    | `applications_closed`                   | The job has reached its applicant limit, or has paused applications                                                                                  |
 | 409    | `already_applied`                       | An application already exists for this worker and job, including a withdrawn application                                                             |
 | 409    | `offering_missing`                      | The worker has no active offering in the job's category                                                                                              |
 | 409    | `requirement_missing`                   | The category has an active requirement the worker has no approved certificate for. `details.requirements` lists the names, and is empty if the requirement was removed or met at that moment. Checked before the application is saved, and again by the database when it is saved |
@@ -200,7 +203,7 @@ The response is `201 Created`. It omits the worker and offering IDs.
 | 500    | `internal_error`                        | The request failed unexpectedly                                                                                                                      |
 | 503    | `users_unavailable`, `jobs_unavailable` | The account or job store is unavailable                                                                                                              |
 
-FR-09 applicant cap auto-close is deferred. See [Block a user](#block-a-user-fr-20-110) for block enforcement.
+See [Block a user](#block-a-user-fr-20-110) for block enforcement.
 
 ### Drafting an application note
 
@@ -248,9 +251,9 @@ returns `409 already_applied`.
 ### Managing your jobs
 
 - `GET /v1/jobs` returns `{ jobs: [...] }`, ordered by creation time descending, without pagination. Rows include `id`, `title`, `starts_at`, `price_cents`, `currency`, `status` and nullable `area`.
-- `GET /v1/jobs/{id}` returns the job including nullable `area`, `category_name`, `has_booking` (true while the job has a live booking) and an integer `applicant_count` that counts all applications except withdrawn ones.
+- `GET /v1/jobs/{id}` returns the job including nullable `area`, nullable `applicant_cap`, `category_name`, `has_booking` (true while the job has a live booking) and an integer `applicant_count` that counts all applications except withdrawn ones.
 - All three routes with a job ID return `404 not_found` for malformed IDs, missing jobs and jobs owned by another user. For an owned job, the same `jobs.post` check as posting applies. Failure returns `403 permission_denied`.
-- `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents` and `workers_needed`. The posting validation rules apply to submitted fields. The address check applies to the job as it would be after the change, so changing only the address can name the title. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
+- `PATCH` accepts any non-empty subset of `title`, `description`, `starts_at`, `address`, `area`, `location`, `price_cents`, `workers_needed` and `applicant_cap`. The posting validation rules apply to submitted fields. A null `applicant_cap` removes the limit. More `workers_needed` than the limit answers `422` on `applicant_cap`. A limit below the present number of applications only stops new ones. The address check applies to the job as it would be after the change, so changing only the address can name the title. Send an empty area to clear it or omit it to keep the current value. Other fields, including `category_id`, `status`, `currency` and `client_id`, receive `422 validation_failed` with `details.field`. An empty patch uses `details.field = "body"`.
 - Edits require `open` or `in_review` status. Cancellation takes no body and changes `open` to `cancelled`. Neither is possible while the job has a live booking, which is one that is not `cancelled` or `refunded` (#352). If these checks fail, the answer is `409 job_not_open`. An edit leaves the applications as they are. A cancellation changes the pending ones to `closed` and clears their shortlist flag.
 - Both mutations return the updated job with `200`. Retrying a successful operation with the same `Idempotency-Key` and body replays that response. Reusing a key for a different request returns `409 idempotency_conflict`. A cancellation with a new key after cancellation returns `409 job_not_open`.
 
@@ -929,7 +932,7 @@ and existing bookings remain accessible under their existing permissions.
 
 `GET /v1/recommendations/jobs` requires a signed-in worker with `recommendations.view`. It returns `200 { "jobs": [] }` when there are no matches. Each job uses the same public `OpenJob` fields as browse, plus `reason` and `requirements`. The apps request `view=card` to get the same compact fields as browsing plus those two. `requirements` lists the category's certificates with the worker's status, `approved`, `pending` or `needed`, as on the job's own page, and is `[]` when the category needs none (#356). The `distance_m` is measured from the matching offering’s base to the job's public point, in whole kilometres.
 
-The feed covers future open jobs accepting applications in categories where the worker has an active offering. It excludes the worker’s own jobs, all jobs they have already applied to, jobs of a client with a block in either direction, and jobs with a zero fit score. The API returns up to 20 jobs. Those the worker can apply for now come first, then those with a certificate that is not approved. Both groups are ordered by descending score, then by earliest start time and job ID. Scores and exact locations are private.
+The feed covers future open jobs accepting applications in categories where the worker has an active offering. A job that has reached its applicant limit is left out (#81). It excludes the worker’s own jobs, all jobs they have already applied to, jobs of a client with a block in either direction, and jobs with a zero fit score. The API returns up to 20 jobs. Those the worker can apply for now come first, then those with a certificate that is not approved. Both groups are ordered by descending score, then by earliest start time and job ID. Scores and exact locations are private.
 
 Each job also has a one-line `reason`: `{ "source": "ai", "text": "..." }` or `{ "source": "rules", "code": "near_you", "params": { "distance_m": 1000 } }` (`near_you` when `distance_m` is 5000 or less, otherwise `{ "code": "matches_category", "params": { "category": "Event setup" } }`). The text of a rules reason comes from `packages/i18n`. The API asks the AI adapter for reasons for the top 5 jobs only, waits at most 2 seconds, and accepts a reply only if it is one trimmed line of at most 120 characters. When the adapter is off, errors, times out or returns anything else, that job gets a rules reason, and the request still succeeds. The AI never changes the order, and receives only each job's category, title, pay, distance (whole kilometres from the job's public point) and the worker's offering categories. No names, contact details, addresses, photos or ID data.
 
@@ -1499,7 +1502,7 @@ The table lists common API error codes. For a 409, show the reason so the user c
 | `not_pending` | 409 | The application was rejected or withdrawn, or closed with its job |
 | `booking_pending` | 409 | The client has hired this application and payment is awaited |
 | `already_applied`              | 409      | The worker has already applied to this job                                                                                         |
-| `applications_closed`          | 409      | Applications are paused. FR-09 will also use this when the applicant cap is reached                                                |
+| `applications_closed`          | 409      | The job has reached its applicant limit, or has paused applications                                                                |
 | `offering_missing`             | 409      | The worker has no active offering in the job category                                                                              |
 | `job_not_open`                 | 409      | The job status or a live booking prevents the operation                                                                            |
 | `invalid_state`                | 409      | The job, application or booking state prevents this action                                                                         |
