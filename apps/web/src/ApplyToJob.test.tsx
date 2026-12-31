@@ -103,6 +103,25 @@ test('each failed send scrolls its text into view', async () => {
   }
 });
 
+test.each([false, true])('a loaded closed job has no Send button (applied: %s)', async (applied) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.mocked(getOpenJob).mockResolvedValue({ ...job, applications_closed: true, applied, application_id: applied ? 'application' : undefined });
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<ApplyToJob />));
+    expect(container.textContent).toContain(applied ? en.errors.already_applied : en.errors.applications_closed);
+    expect(container.textContent).not.toContain(applied ? en.errors.applications_closed : en.errors.already_applied);
+    expect(container.querySelector('.jk-action-button button')).toBeNull();
+    expect(container.querySelector(applied ? 'a[href="/chats/application"]' : 'a[href="/browse"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
 test('a failed send keeps its text before the back link, and the button says Try again', () => {
   const screen = page({ ...ready, failed: true });
   const error = screen.querySelector('[role="alert"]')!;

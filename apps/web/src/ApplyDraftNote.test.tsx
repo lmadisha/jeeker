@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { en } from '@jeeker/i18n';
 import type { OpenJobDetail } from '@jeeker/shared';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -64,6 +65,26 @@ test.each([
     expect(field.value).toBe('');
     expect(field.disabled).toBe(false);
     expect(field.readOnly).toBe(false);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+test.each(['applications_closed', 'already_applied'] as const)('a 409 draft response for %s removes Send', async (code) => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', async (url: string) => url.includes('/draft-note')
+    ? new Response(JSON.stringify({ error: { code, message: 'x' } }), { status: 409 })
+    : new Response(JSON.stringify(url.includes('/v1/me') ? { first_name: 'Lebo' } : { job }), { status: 200 }));
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === label);
+  try {
+    await act(async () => root.render(<ApplyToJob />));
+    await act(async () => button(en.browseJobs.draftNote)!.click());
+    expect(container.textContent).toContain(en.errors[code]);
+    expect(container.textContent).not.toContain(en.browseJobs.draftNoteFailed);
+    expect(button(en.browseJobs.sendApplication)).toBeUndefined();
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

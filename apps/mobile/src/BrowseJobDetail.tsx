@@ -25,7 +25,7 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
   const { colours } = useTheme();
   const job = state.kind === 'ready' ? state.job : null;
   return (
-    <Screen action={job && !job.applied ? (
+    <Screen action={job && !job.applied && !job.applications_closed ? (
       <Link href={`/browse/${job.id}/apply`} asChild>
         <Pressable accessibilityRole="link" style={{
           minHeight: size.controlLg, justifyContent: 'center', alignItems: 'center',
@@ -53,7 +53,7 @@ function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?: () =>
         </Link>}
         <JobRequirements requirements={job.requirements} />
         <ReportLink targetType="job" targetId={job.id} />
-        {job.applied && <Body>{errorText('already_applied')}</Body>}
+        {(job.applied || job.applications_closed) && <Body>{errorText(job.applied ? 'already_applied' : 'applications_closed')}</Body>}
       </>}
       {(state.kind === 'locating' || state.kind === 'loading') && (
         <LoadingState label={state.kind === 'locating' ? t.locating : t.loadingDetail} />

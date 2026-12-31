@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, applyToJob, getEarnings, getJobApplicants, getMe, getOpenJob, rejectApplication, setOfflineSession, setShortlisted } from '@jeeker/api-client';
+import { ApiError, applyToJob, draftApplicationNote, getEarnings, getJobApplicants, getMe, getOpenJob, rejectApplication, setOfflineSession, setShortlisted } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { jobStartLabel, type JobApplicant, type MeResponse, type OpenJobDetail } from '@jeeker/shared';
 import { act, useEffect, type ReactNode } from 'react';
@@ -22,6 +22,7 @@ const navigation = vi.hoisted(() => ({ focused: true, push: vi.fn() }));
 vi.mock('@jeeker/api-client', async (load) => ({
   ...await load<typeof import('@jeeker/api-client')>(),
   applyToJob: vi.fn(),
+  draftApplicationNote: vi.fn(),
   getEarnings: vi.fn(),
   getJobApplicants: vi.fn(),
   rejectApplication: vi.fn(),
@@ -341,6 +342,35 @@ test.each([
   }
 });
 
+test.each([false, true])('a loaded closed job has no Send button (applied: %s)', async (applied) => {
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(getOpenJob).mockResolvedValue({ ...eligibleJob, applications_closed: true, applied, application_id: applied ? 'application' : undefined });
+
+  await withScreen(ApplyToJob, async (view) => {
+    expect(view.textContent).toContain(applied ? en.errors.already_applied : en.errors.applications_closed);
+    expect(view.textContent).not.toContain(applied ? en.errors.applications_closed : en.errors.already_applied);
+    expect(button(view, en.browseJobs.sendApplication)).toBeUndefined();
+    if (applied) {
+      expect([...view.querySelectorAll('a')].some((link) => link.textContent === en.chat.message)).toBe(true);
+    } else {
+      expect(button(view, en.screenState.browseJobs)).toBeDefined();
+    }
+  });
+});
+
+test.each(['applications_closed', 'already_applied'] as const)('a 409 draft response for %s removes Send', async (code) => {
+  vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
+  vi.mocked(getOpenJob).mockResolvedValue(eligibleJob);
+  vi.mocked(draftApplicationNote).mockRejectedValue(new ApiError(409, code, 'No'));
+
+  await withScreen(ApplyToJob, async (view) => {
+    await act(async () => button(view, en.browseJobs.draftNote).click());
+    expect(view.textContent).toContain(en.errors[code]);
+    expect(view.textContent).not.toContain(en.browseJobs.draftNoteFailed);
+    expect(button(view, en.browseJobs.sendApplication)).toBeUndefined();
+  });
+});
+
 test('Apply shows a disabled Sending application in the bar while the send runs', async () => {
   vi.mocked(getMe).mockResolvedValue({ first_name: 'Lebo' } as MeResponse);
   vi.mocked(getOpenJob).mockResolvedValue(eligibleJob);
@@ -354,13 +384,21 @@ test('Apply shows a disabled Sending application in the bar while the send runs'
   });
 });
 
-test.each([false, true])('job detail shows the price under the title, with Apply in the bar unless applied (%s)', async (applied) => {
-  vi.mocked(getOpenJob).mockResolvedValue({ ...eligibleJob, applied, distance_m: 0, workers_needed: 1, client_rating: null });
+test.each([
+  [{ applications_closed: true }, false, en.errors.applications_closed],
+  [{ applications_closed: true, applied: true }, false, en.errors.already_applied],
+  [{ applied: true }, false, en.errors.already_applied],
+  [{}, true, undefined],
+])('job detail shows the price under the title, with Apply in the bar unless applied or closed (%o)', async (change, apply, message) => {
+  vi.mocked(getOpenJob).mockResolvedValue({ ...eligibleJob, ...change, distance_m: 0, workers_needed: 1, client_rating: null });
   await withScreen(BrowseJobDetail, async (view) => {
     expect(view.querySelector('h1')!.nextElementSibling!.textContent).toBe('R100');
     expect(view.textContent!.split('R100')).toHaveLength(2);
     expect(view.textContent).toContain(jobStartLabel(eligibleJob.starts_at));
-    expect(view.querySelector('footer a[href="/browse/job/apply"]') !== null).toBe(!applied);
+    expect(view.querySelector('footer a[href="/browse/job/apply"]') !== null).toBe(apply);
+    for (const text of [en.errors.applications_closed, en.errors.already_applied]) {
+      expect(view.textContent!.includes(text)).toBe(text === message);
+    }
   });
 });
 

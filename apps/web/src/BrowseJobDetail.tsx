@@ -33,7 +33,7 @@ export function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?
         <p style={priceStyle}>{price}</p>
         <p style={{ ...text(type.body), margin: 0, color: c('textSecondary') }}>{t.workerReceives}</p>
       </>}
-      action={job && !job.applied && (
+      action={job && !job.applied && !job.applications_closed && (
         <Link href={`/browse/${job.id}/apply`} className="jk-btn jk-btn-primary" style={{
           ...text(type.button), display: 'grid', placeItems: 'center', minHeight: size.controlLg,
           borderRadius: radius.full, color: c('onAction'), backgroundColor: c('action'),
@@ -56,7 +56,7 @@ export function BrowseJobDetailView({ state, onRetry }: { state: State; onRetry?
         }}>{en.chat.message}</Link>}
         <JobRequirements requirements={job.requirements} />
         <ReportLink targetType="job" targetId={job.id} />
-        {job.applied && <div role="status"><Body>{errorText('already_applied')}</Body></div>}
+        {(job.applied || job.applications_closed) && <div role="status"><Body>{errorText(job.applied ? 'already_applied' : 'applications_closed')}</Body></div>}
       </>}
       {(state.kind === 'locating' || state.kind === 'loading') && (
         <LoadingState label={state.kind === 'locating' ? t.locating : t.loadingDetail} />
