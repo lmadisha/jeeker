@@ -138,11 +138,11 @@ The owner answers these questions. When one is answered, delete its row and writ
 
 ## Applications and hiring
 
-- A worker applies once per job. A withdrawn application still counts. (#79, #80)
+- A worker applies once per job, also after withdrawing. (#79, #80)
 - Applying needs an active offering in the job's category (`409 offering_missing`), because the client needs a profile for that kind of work. (#79)
 - The note is optional and has at most 500 characters, so that the profile stays at the centre. Before sending, the worker sees the first name, rate, jobs done and rating that the client will see. (#79)
 - Applying to your own, an unknown or a hidden job answers `404`. So does withdrawing someone else's application. (#79, #80)
-- The client sets how many people may apply to a job. When the number is reached, the job closes to new applications (`409 applications_closed`). Not built yet. (Owner, #81)
+- A client can limit how many people may apply to a job, and can change or remove the limit later. All applications except withdrawn ones count, so a refusal frees no place. A full job leaves Browse and For you, and an old link says that applications are closed (`409 applications_closed`). The limit is at least the number of workers needed. The applications are counted when the number is needed: a stored switch made a cancellation and a withdrawal block each other. (Owner, #81)
 - A worker can withdraw a pending application, but not while the client is paying for it (`409 booking_pending`): the payment would land on a withdrawn application. The worker writes to the client instead. (#80)
 - When a job is cancelled, by its client or by staff, its pending applications close. The worker reads "Job no longer available" and the chat becomes read-only, because Withdrawn or Rejected would say that a person decided. An edit leaves applications pending. Workers get no notice of either. (Owner, #74, #351)
 - Workers see their last 100 applications grouped by status, also for closed jobs, with only the public details of the job. (#80)

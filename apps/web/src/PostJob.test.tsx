@@ -1,5 +1,5 @@
 import { en } from '@jeeker/i18n';
-import { jobLocalTime, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, offsetCalendarDay } from '@jeeker/shared';
+import { jobLocalTime, localDateValue, localToIso, MAX_JOB_AREA_LENGTH, offsetCalendarDay, type JobDetail } from '@jeeker/shared';
 import { isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -11,7 +11,7 @@ import { PostJobForm, PriceStep } from './PostJob';
 const noop = () => {};
 
 test('the price step shows the worker amount, the 15% fee and the total, from cents', () => {
-  const html = renderToStaticMarkup(<PriceStep price="250" workers="2" onPrice={noop} onWorkers={noop} />);
+  const html = renderToStaticMarkup(<PriceStep price="250" workers="2" limit="" onPrice={noop} onWorkers={noop} onLimit={noop} />);
   expect(html).toContain(en.postJob.fee);
   expect(html).toMatch(/R250(?![.,]?\d)/);
   expect(html).toContain('R37.50');
@@ -19,8 +19,8 @@ test('the price step shows the worker amount, the 15% fee and the total, from ce
 });
 
 test('the fee rounds half up and a price that is not a valid amount shows no total', () => {
-  expect(renderToStaticMarkup(<PriceStep price="0.10" workers="1" onPrice={noop} onWorkers={noop} />)).toContain('R0.02');
-  const bad = renderToStaticMarkup(<PriceStep price="abc" workers="1" onPrice={noop} onWorkers={noop} />);
+  expect(renderToStaticMarkup(<PriceStep price="0.10" workers="1" limit="" onPrice={noop} onWorkers={noop} onLimit={noop} />)).toContain('R0.02');
+  const bad = renderToStaticMarkup(<PriceStep price="abc" workers="1" limit="" onPrice={noop} onWorkers={noop} onLimit={noop} />);
   expect(bad).not.toContain(en.postJob.total);
 });
 
@@ -32,7 +32,11 @@ test('the first step starts with loading placeholders, themed, and a disabled Ne
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Next<\/button>/);
 });
 
-test.each([false, true])('posts using a calendar date, a half-hour slot, a typed amount and the workers stepper (refused first: %s)', async (refused) => {
+test.each([
+  { name: 'posts using a calendar date, a half-hour slot, a typed amount and the workers stepper (refused first: false)', refused: false },
+  { name: 'posts using a calendar date, a half-hour slot, a typed amount and the workers stepper (refused first: true)', refused: true },
+  { name: 'Next refuses a limit below the workers needed, stays on the price and sends nothing', refused: false, belowWorkers: true },
+])('$name', async ({ refused, belowWorkers }) => {
   const t = en.postJob;
   const category = { id: 'event', name: 'Event setup', needs_review: false };
   let refuse = refused;
@@ -69,7 +73,27 @@ test.each([false, true])('posts using a calendar date, a half-hour slot, a typed
   form.click('aria-label', en.formControls.increase.replace('{label}', t.workersNeeded));
   expect(form.find('inputMode', 'decimal').value).toBe('250.50');
   expect(form.find('tag', 'output').children).toBe(2);
+  if (belowWorkers) {
+    form.type('inputMode', 'numeric', '1');
+    form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+    expect(form.nodes().filter(({ children }) => Array.isArray(children) &&
+      children.includes('Enter at least the number of workers you need, or leave it empty.'))).toHaveLength(1);
+    expect(form.find('inputMode', 'decimal').value).toBe('250.50');
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/v1/categories']);
+    form.type('inputMode', 'numeric', '2');
+    form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+    expect(form.find('children', t.summaryTitle)).toBeTruthy();
+    return;
+  }
+  if (!refused) form.type('inputMode', 'numeric', '20');
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
+  const summary = form.nodes().filter(({ tag }) => tag === 'dt' || tag === 'dd');
+  if (refused) expect(summary.some(({ children }) => children === 'Applicant limit')).toBe(false);
+  else {
+    const index = summary.findIndex(({ tag, children }) => tag === 'dt' && children === 'Applicant limit');
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(summary[index + 1]).toMatchObject({ tag: 'dd', children: '20' });
+  }
   form.find('tag', 'form').onSubmit!({ preventDefault: noop });
   if (refused) {
     await vi.waitFor(() => expect(form.nodes().some(({ children }) =>
@@ -88,7 +112,7 @@ test.each([false, true])('posts using a calendar date, a half-hour slot, a typed
   expect(JSON.parse(String(request?.body))).toEqual({
     category_id: category.id, title: 'Set out tables', description: 'Set out ten tables',
     starts_at: localToIso(date, '08:30'), location: { lat: -26, lng: 28 }, address: 'Example address', area: 'Gardens',
-    price_cents: 25050, currency: 'ZAR', workers_needed: 2,
+    price_cents: 25050, currency: 'ZAR', workers_needed: 2, applicant_cap: refused ? null : 20,
   });
 });
 
@@ -122,12 +146,13 @@ test('Select opens on the chosen row and chooses a different option by keyboard'
   expect(field.find('aria-haspopup', 'listbox')['aria-expanded']).toBe(false);
 });
 
-function editWithAddress(fetcher: (url: string, init?: RequestInit) => Promise<Response>, onSaved: () => void = noop) {
+function editWithAddress(fetcher: (url: string, init?: RequestInit) => Promise<Response>, onSaved: () => void = noop, applicant_cap?: number) {
   const job = {
     id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Set out tables', description: 'Fixture description',
     starts_at: '2030-01-01T08:00:00Z', location: { lat: -26, lng: 28 }, address: '12 Main Road',
     price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2, status: 'open' as const,
     created_at: '2026-12-08T00:00:00Z', applicant_count: 0, has_booking: false, area: 'Gardens',
+    ...(applicant_cap === undefined ? {} : { applicant_cap }),
   };
   const form = mount(<PostJobForm client={{ baseUrl: '', getToken: () => 'fixture', fetch: fetcher }} onDone={noop}
     editing={{ job, onSaved, onUnavailable: noop }} />);
@@ -168,6 +193,34 @@ test('an address_in_text answer brings the client back to the details, and the c
   next();
   await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
   expect(sent).toEqual([{ title: 'Paint a wall' }, { title: 'Paint a wall', description: 'Two coats of paint' }]);
+});
+
+test('an edit shows the saved limit, sends null when it is emptied, and leaves it out when it is untouched', async () => {
+  const fetcher = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => Response.json({}));
+  const saved = vi.fn();
+  const clearing = editWithAddress(fetcher, saved, 20);
+  clearing.next();
+  expect(clearing.form.find('inputMode', 'numeric').value).toBe('20');
+  clearing.form.type('inputMode', 'numeric', '');
+  clearing.next();
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(fetcher.mock.calls[0]?.[1]?.method).toBe('PATCH');
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ applicant_cap: null });
+
+  const renaming = editWithAddress(fetcher, saved, 20);
+  renaming.form.type('tag', 'input', 'Move chairs');
+  renaming.next();
+  renaming.next();
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({ title: 'Move chairs' });
+});
+
+test('the limit takes at most nine digits, so that a pasted number can never become no limit', () => {
+  const { form, next } = editWithAddress(vi.fn());
+  next();
+  form.type('inputMode', 'numeric', '20');
+  form.type('inputMode', 'numeric', '9'.repeat(400));
+  expect(form.find('inputMode', 'numeric').value).toBe('20');
 });
 
 // Run component event handlers in the Node test suite without adding a DOM dependency.
@@ -296,6 +349,28 @@ test('detail displays applicants and only offers eligible actions', async () => 
   expect(render(false)).toContain(`>${en.myJobs.edit}</button>`);
   expect(render(false)).not.toContain(`>${en.myJobs.cancel}</button>`);
   expect(render(true)).not.toContain(`>${en.myJobs.edit}</button>`);
+});
+
+test('the job page shows the limit, and says when it is reached', async () => {
+  const { JobDetailView } = await import('./MyJobs');
+  const job = {
+    id: 'job', category_id: 'event', category_name: 'Event setup', title: 'Fixture detail', description: 'Fixture description',
+    starts_at: '2030-01-01T08:00:00Z', location: { lat: -26, lng: 28 }, address: 'Example address',
+    price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2, status: 'open' as const,
+    created_at: '2026-12-08T00:00:00Z', applicant_count: 3, has_booking: false, area: 'Gardens',
+  };
+  const render = (change: Partial<JobDetail>) =>
+    renderToStaticMarkup(<JobDetailView job={{ ...job, ...change }} onEdit={noop} onCancel={noop} />);
+  const reached = 'This job has reached its limit and takes no more applications. To get more, change the limit in Edit job.';
+  expect(render({ applicant_cap: 3 })).toContain('Applicant limit: 3');
+  expect(render({ applicant_cap: 3 })).toContain(reached);
+  for (const change of [{ applicant_count: 2 }, { has_booking: true }, { status: 'in_review' as const }]) {
+    const html = render({ applicant_cap: 3, ...change });
+    expect(html).toContain('Applicant limit: 3');
+    expect(html).not.toContain(reached);
+  }
+  expect(render({})).not.toContain('Applicant limit');
+  expect(render({})).not.toContain(reached);
 });
 
 test('edit is prefilled and sends a partial update without changing a past start time', async () => {

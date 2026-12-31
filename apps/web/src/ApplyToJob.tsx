@@ -150,7 +150,11 @@ function Application({ id, token, queue }: { id: string; token: string | null | 
       if (!active) return;
       const options = { baseUrl: apiBaseUrl, getToken: () => token };
       Promise.all([getOpenJob(options, id, point), getMe(options)]).then(
-        ([job, me]) => { if (active) setState(job ? { kind: 'ready', job, firstName: me.first_name ?? null } : { kind: 'locationError' }); },
+        ([job, me]) => {
+          if (!active) return;
+          if (job?.applications_closed && !job.applied) setState({ kind: 'blocked', code: 'applications_closed' });
+          else setState(job ? { kind: 'ready', job, firstName: me.first_name ?? null } : { kind: 'locationError' });
+        },
         (error: unknown) => {
           if (!active) return;
           const code = error instanceof ApiError ? error.code : 'unknown';
@@ -193,7 +197,13 @@ function Application({ id, token, queue }: { id: string; token: string | null | 
       setNote(drafted.note);
       setDraft('suggested');
     } catch (error) {
-      setDraft(error instanceof ApiError && error.status === 429 && error.code === 'rate_limited' ? 'rate_limited' : 'failed');
+      const code = error instanceof ApiError ? error.code : 'unknown';
+      if (code === 'already_applied' || code === 'applications_closed') {
+        setState(code === 'already_applied' ? { kind: 'alreadyApplied' } : { kind: 'blocked', code });
+        setDraft(undefined);
+      } else {
+        setDraft(error instanceof ApiError && error.status === 429 && code === 'rate_limited' ? 'rate_limited' : 'failed');
+      }
     }
   }
 

@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(44);
 \ir core_access_fixture.sql
 
 set local role jeeker_app;
@@ -76,6 +76,58 @@ select lives_ok(
      values (md5('suspended-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
   'a worker can apply to the open job once the client is restored'
 );
+-- The client's limit on applicants (#81). `suspended` is active again here and has an offering.
+select pg_temp.act_as(md5('client')::uuid::text);
+select lives_ok(
+  $$ update jobs set applicant_cap = 1 where id = md5('vacant-job')::uuid $$,
+  'a client can limit the applicants of their job'
+);
+select throws_ok(
+  $$ update jobs set workers_needed = 2 where id = md5('vacant-job')::uuid $$,
+  '23514', null, 'the limit cannot be lower than the workers needed'
+);
+select pg_temp.act_as(md5('worker')::uuid::text);
+select is(public.job_is_full(md5('vacant-job')::uuid), false, 'a job with a free place is not full');
+select lives_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('vacant-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
+  'a worker can take the last place'
+);
+select throws_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('vacant-job')::uuid, md5('worker')::uuid, md5('worker-offering')::uuid) $$,
+  '23505', null, 'a worker who already applied to a full job hits the unique key, not the limit'
+);
+select pg_temp.act_as(md5('suspended')::uuid::text);
+select is(public.job_is_full(md5('vacant-job')::uuid), true, 'another worker can ask whether the job is full');
+select throws_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('vacant-job')::uuid, md5('suspended')::uuid, md5('suspended-offering')::uuid) $$,
+  'JK008', null, 'nobody can apply beyond the limit'
+);
+reset role;
+update applications set status = 'rejected' where job_id = md5('vacant-job')::uuid and worker_id = md5('worker')::uuid;
+set local role jeeker_app;
+select is(public.job_is_full(md5('vacant-job')::uuid), true, 'a rejected application keeps its place');
+reset role;
+update applications set status = 'pending' where job_id = md5('vacant-job')::uuid and worker_id = md5('worker')::uuid;
+set local role jeeker_app;
+select pg_temp.act_as(md5('stranger')::uuid::text);
+select throws_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('vacant-job')::uuid, md5('stranger')::uuid, md5('suspended-offering')::uuid) $$,
+  '42501', null, 'somebody who may not apply is not told that the job is full'
+);
+select pg_temp.act_as(md5('worker')::uuid::text);
+update applications set status = 'withdrawn' where job_id = md5('vacant-job')::uuid and worker_id = md5('worker')::uuid;
+select pg_temp.act_as(md5('suspended')::uuid::text);
+select lives_ok(
+  $$ insert into applications (job_id, worker_id, offering_id)
+     values (md5('vacant-job')::uuid, md5('suspended')::uuid, md5('suspended-offering')::uuid) $$,
+  'a withdrawn application frees its place'
+);
+select is(has_function_privilege('public', 'public.job_is_full(uuid, boolean)', 'execute'), false, 'public cannot run job_is_full');
+select pg_temp.act_as(md5('worker')::uuid::text);
 -- UPDATE
 select isnt_empty(
   $$ update applications set note = 'Edited' where id = md5('open-job-application')::uuid returning id $$,

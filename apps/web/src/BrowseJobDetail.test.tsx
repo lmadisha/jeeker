@@ -50,6 +50,18 @@ test('after applying there is no button, and the price stays', () => {
   expect(screen.querySelector('.jk-action-summary')!.textContent).toContain('R250');
 });
 
+test.each([
+  [{ applications_closed: true }, false, en.errors.applications_closed],
+  [{ applications_closed: true, applied: true }, false, en.errors.already_applied],
+  [{}, true, undefined],
+])('a closed job offers no Apply, and already applied comes first (%o)', (change, apply, message) => {
+  const screen = page({ kind: 'ready', job: { ...openJob, ...change } });
+  expect(screen.querySelector('a[href="/browse/job/apply"]') !== null).toBe(apply);
+  for (const text of [en.errors.applications_closed, en.errors.already_applied]) {
+    expect(screen.textContent!.includes(text)).toBe(text === message);
+  }
+});
+
 test.each(['loading', 'locating', 'notFound', 'locationError'] as const)('no button and no column while %s', (kind) => {
   expect(page({ kind }).querySelector('.jk-action')).toBeNull();
 });

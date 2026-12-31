@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import {
-  centsToRands, feeCents, formatMoney, jobStartLabel, localToIso, myApplicationHref, offeringInputFrom, randsToCents, toggleDay,
+  centsToRands, feeCents, formatMoney, jobEditChanges, jobStartLabel, localToIso, myApplicationHref, offeringInputFrom, randsToCents, toggleDay,
 } from '.';
 
 test('feeCents is 15% in whole cents, halves round up', () => {
@@ -97,4 +97,17 @@ test('myApplicationHref links only to a page that can open', () => {
   expect(myApplicationHref({ status: 'pending', job: { ...job, starts_at: '2026-12-11T10:00:00Z' } }, now)).toBeNull();
   expect(myApplicationHref({ status: 'rejected', job }, now)).toBeNull();
   expect(myApplicationHref({ status: 'withdrawn', job }, now)).toBeNull();
+});
+
+test('an edit sends the limit on applicants only when it changed, and null when it was removed', () => {
+  const input = {
+    category_id: 'c', title: 'Set out tables', description: 'Twenty tables', starts_at: '2030-01-01T08:00:00.000Z',
+    location: { lat: -33.92, lng: 18.42 }, address: '1 Fictional Road', price_cents: 25000, currency: 'ZAR' as const, workers_needed: 2,
+  };
+  const job = { ...input, id: 'job', area: null, status: 'open' as const, created_at: input.starts_at, applicant_cap: 20 };
+  expect(jobEditChanges(job, { ...input, applicant_cap: 20 })).toEqual({});
+  expect(jobEditChanges(job, { ...input, applicant_cap: 25 })).toEqual({ applicant_cap: 25 });
+  expect(jobEditChanges(job, { ...input, applicant_cap: null })).toEqual({ applicant_cap: null });
+  expect(jobEditChanges(job, input)).toEqual({});
+  expect(jobEditChanges({ ...job, applicant_cap: undefined }, { ...input, applicant_cap: null })).toEqual({});
 });

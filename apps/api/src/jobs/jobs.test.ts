@@ -130,6 +130,39 @@ test('201 open for a normal category, with the client own job back', async () =>
   expect(env.jobs.jobs[0]?.client_id).toBe('c1');
 });
 
+test('posts a limit on applicants, changes it and removes it', async () => {
+  const env = setup();
+  expect((await post(valid, 'client', env)).body.applicant_cap).toBeNull();
+  const { status, body } = await post({ ...valid, applicant_cap: 20 }, 'client', env);
+  expect([status, body.applicant_cap]).toEqual([201, 20]);
+  const path = `/v1/jobs/${body.id}`;
+  const patch = (applicant_cap: unknown) => call('PATCH', path, { token: 'client', body: { applicant_cap } }, env);
+  expect((await patch(5)).body.applicant_cap).toBe(5);
+  expect((await call('GET', path, { token: 'client' }, env)).body.applicant_cap).toBe(5);
+  expect((await patch(null)).body.applicant_cap).toBeNull();
+});
+
+test.each([0, 1, 2.5, '20', true, 2_147_483_648])('refuses %s as the limit of a job for 2 workers', async (applicant_cap) => {
+  const env = setup();
+  const { body } = await post(valid, 'client', env);
+  const edit = await call('PATCH', `/v1/jobs/${body.id}`, { token: 'client', body: { applicant_cap } }, env);
+  for (const result of [await post({ ...valid, applicant_cap }, 'client', env), edit]) {
+    expect(result.status).toBe(422);
+    expect(result.body.error).toEqual({ code: 'validation_failed', message: expect.any(String), details: { field: 'applicant_cap' } });
+  }
+  expect(env.jobs.jobs).toMatchObject([{ applicant_cap: null }]);
+});
+
+test('more workers than the limit is refused at the limit, and both together are saved', async () => {
+  const env = setup();
+  const { body } = await post({ ...valid, applicant_cap: 2 }, 'client', env);
+  const edit = (change: object) => call('PATCH', `/v1/jobs/${body.id}`, { token: 'client', body: change }, env);
+  const refused = await edit({ workers_needed: 3 });
+  expect([refused.status, refused.body.error.details]).toEqual([422, { field: 'applicant_cap' }]);
+  expect(env.jobs.jobs[0]).toMatchObject({ workers_needed: 2, applicant_cap: 2 });
+  expect((await edit({ workers_needed: 3, applicant_cap: 3 })).status).toBe(200);
+});
+
 test('201 in_review when the category needs review', async () => {
   const { status, body } = await post({ ...valid, category_id: REVIEW });
   expect(status).toBe(201);
@@ -702,6 +735,29 @@ async function applicationFixture() {
   return { env, job, apply, detail, seedOffering };
 }
 
+test('FR-09 with a limit of 2 the third worker is told that applications are closed', async () => {
+  const { env, job, apply, detail, seedOffering } = await applicationFixture();
+  seedOffering();
+  job.applicant_cap = 2;
+  env.jobs.applications.push(
+    { job_id: job.id, worker_id: 'w3', status: 'pending' }, { job_id: job.id, worker_id: 'w4', status: 'rejected' },
+  );
+  const closed = (await detail()).body.job;
+  expect(closed).toMatchObject({ applied: false, applications_closed: true });
+  for (const field of ['applicant_cap', 'applicant_count']) expect(closed).not.toHaveProperty(field);
+  const refused = await apply();
+  expect([refused.status, refused.body.error.code]).toEqual([409, 'applications_closed']);
+  const draft = await call('POST', `/v1/jobs/${job.id}/draft-note`, { token: 'worker' }, env);
+  expect(draft.body.error.code).toBe('applications_closed');
+
+  env.jobs.applications[0]!.status = 'withdrawn';
+  expect((await detail()).body.job).toMatchObject({ applications_closed: false });
+  expect((await apply({}, 'again')).status).toBe(201);
+  expect((await detail()).body.job).toMatchObject({ applied: true, applications_closed: true });
+  expect((await apply({}, 'twice')).body.error.code).toBe('already_applied');
+  expect((await call('POST', `/v1/jobs/${job.id}/draft-note`, { token: 'worker' }, env)).body.error.code).toBe('already_applied');
+});
+
 test('applying requires a verified address before an application is created', async () => {
   const { env, apply } = await applicationFixture();
   env.jobs.seedOffering('worker-without-verification', OPEN, offeringPreview);
@@ -845,6 +901,25 @@ test.each([{}, { note: '   ' }])('stores a missing or blank note as null', async
 
 const recommendations = '/v1/recommendations/jobs';
 const offering = { rate_cents: null, currency: 'ZAR', jobs_completed: 0, rating_avg: null };
+
+test('Browse and For you leave out a job that has reached its limit, and its link still opens', async () => {
+  const env = setup();
+  env.jobs.seedOffering('b1', OPEN, offering, true, {}, valid.location);
+  const { body } = await post({ ...valid, applicant_cap: 2 }, 'client', env);
+  const ids = async (path: string) =>
+    ((await call('GET', path, { token: 'both' }, env)).body.jobs as { id: string }[]).map(({ id }) => id);
+  const lists = ['/v1/jobs/open?lat=-33.92&lng=18.42', recommendations];
+  for (const path of lists) expect(await ids(path)).toEqual([body.id]);
+  for (const worker_id of ['w3', 'w4']) env.jobs.applications.push({ job_id: body.id!, worker_id, status: 'pending' });
+  for (const path of lists) expect(await ids(path)).toEqual([]);
+  const link = await call('GET', `/v1/jobs/open/${body.id}?lat=-33.92&lng=18.42`, { token: 'both' }, env);
+  expect(link.body.job).toMatchObject({ applications_closed: true });
+
+  for (const applicant_cap of [3, 2, null]) {
+    await call('PATCH', `/v1/jobs/${body.id}`, { token: 'client', body: { applicant_cap } }, env);
+    for (const path of lists) expect(await ids(path)).toEqual(applicant_cap === 2 ? [] : [body.id]);
+  }
+});
 
 test('recommendations require a signed-in worker', async () => {
   expect((await call('GET', recommendations)).status).toBe(401);

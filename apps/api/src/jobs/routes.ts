@@ -143,6 +143,7 @@ export function createJobRoutes({ accounts, jobs, storage, now = Date.now }: Job
       prepare,
       (result) => {
         if (typeof result === 'object' && 'kind' in result) {
+          if (result.kind === 'limit_too_low') return invalid(response, 'applicant_cap');
           if (result.kind === 'address_in_text') {
             return sendError(response, 422, 'validation_failed', 'Check the details and try again.', { field: result.field, reason: result.kind });
           }

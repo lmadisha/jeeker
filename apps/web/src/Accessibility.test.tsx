@@ -53,7 +53,7 @@ const views: Record<string, ReactElement> = {
   detail: <BrowseJobDetailView state={{ kind: 'ready', job }} />,
   apply: <ApplyToJobView id={job.id} state={{ kind: 'ready', job, firstName: 'Lebo' }} note="" />,
   post: <PostJobForm client={{ baseUrl: '', getToken: () => 'fixture' }} onDone={noop} />,
-  price: <PriceStep price="250" workers="2" onPrice={noop} onWorkers={noop} />,
+  price: <PriceStep price="250" workers="2" limit="" onPrice={noop} onWorkers={noop} onLimit={noop} />,
   review: <ApplicantsView id={job.id} result={[applicant]} onShortlist={noop} />,
   shortlist: <ApplicantsView id={job.id} result={[{ ...applicant, shortlisted: true }]} shortlist onShortlist={noop} />,
   hire: <ConfirmHire title={null} back={null} preview={{ ...job, worker: applicant.worker }}

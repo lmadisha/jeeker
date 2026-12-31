@@ -16,7 +16,7 @@ function postJob(clientId, input):
     require can(client, "jobs.post", none)             // client type, level 2
     category = categories.get(input.categoryId)
     require category.isActive
-    require input has title, description, startsAt, location, price, workersNeeded
+    require input has title, description, startsAt, location, price, workersNeeded, and an applicantCap that is empty or at least workersNeeded
     require input.startsAt > now
 
     job = jobs.create({ ...input, clientId, status: OPEN })
@@ -37,8 +37,8 @@ function applyToJob(workerId, jobId, note):
     require job exists and workerId != job.clientId
     require no block between workerId and job.clientId  // 409 blocked
     require job.status == OPEN and job.startsAt > now
-    require job.acceptingApplications
-    require not applications.exists(jobId, workerId)  // withdrawn still counts
+    require not applications.exists(jobId, workerId)  // also after withdrawing
+    require job.acceptingApplications and not isFull(job)  // counted while the job's row is locked (#81)
     offering = offerings.getActive(workerId, job.categoryId)
     require offering exists
     require an approved certificate for each active requirement of the category  // the database checks it again (#263)
@@ -47,7 +47,7 @@ function applyToJob(workerId, jobId, note):
     return applications.create({ jobId, workerId, offeringId: offering.id, note, status: PENDING })
 ```
 
-FR-09 will auto-close applications when the cap is reached. Issue #79 checks the existing pause flag. The application write checks blocks in the same transaction.
+The limit counts all applications except withdrawn ones. It is counted when needed and not stored: a stored switch made a cancellation and a withdrawal block each other. The application write checks blocks in the same transaction.
 
 Whenever a job becomes CANCELLED, by its client, by a moderator or by the system, a database trigger sets its PENDING applications to CLOSED in the same transaction. An application also locks its job, so one sent during a cancellation is refused (#351).
 
@@ -161,7 +161,7 @@ pg_cron every minute: expireUnpaidBookings()            // public.expire_unpaid_
     // Applications stay pending. No ledger entries are written.
 ```
 
-PLATFORM_FEE_RATE is 0.15 for now. The client pays the fee on top of the job price, so the worker receives the full price. job.applicantCap is set by the client when posting.
+PLATFORM_FEE_RATE is 0.15 for now. The client pays the fee on top of the job price, so the worker receives the full price. The client may set `job.applicantCap` when posting, and change or remove it later.
 
 ## Completion, payout and disputes
 
@@ -425,6 +425,7 @@ function scoreMatch(offering, job):                      // 0 to 1, needs no AI 
 ```
 function recommendJobs(workerId):                        // FR-24
     jobs = OPEN jobs in every category the worker offers, within range
+    remove jobs that have reached their applicant limit (#81)
     remove jobs whose client has blocked the worker or is blocked by them
     ranked = sort jobs by scoreMatch(the worker's offering for that category, job), highest first
     ranked = jobs the worker can apply for now, then those that need a certificate not approved yet (#356)
