@@ -94,8 +94,8 @@ The website offers "Continue with Google" when the API has all three of:
 | API | `GOOGLE_CLIENT_ID` | The client's ID |
 | API secret | `GOOGLE_CLIENT_SECRET` | The client's secret |
 
-It also needs `WEB_ORIGIN` (the website, where Google sends people back to) and
-`EMAIL_CODE_SECRET`, and accounts as for sign-in by code. Without them the button
+It also needs `WEB_ORIGIN` (the website, where people come back to; the same rule
+for the address) and `EMAIL_CODE_SECRET`, and accounts as for sign-in by code. Without them the button
 is hidden. The local `dev.ts` uses a fake Google when the three are unset.
 
 To make the client, open Google's console, Google Auth Platform, Clients, and

@@ -79,7 +79,8 @@ account. The API talks to Google (authorization code with PKCE and nonce), asks
 only for `openid` and stores only Google's number for the account. The browser
 gets an encrypted ticket. A known Google account turns it into a session. For an
 unknown one, the person signs in with a code as [above](#sign-in) and then adds
-Google. `POST /v1/auth/session` does not change.
+Google. It stays one account as long as they use the phone number or email
+address that the account has. `POST /v1/auth/session` does not change.
 
 | Endpoint | Request | Answer |
 | --- | --- | --- |
@@ -93,8 +94,9 @@ Google. `POST /v1/auth/session` does not change.
   that alphabet) that only this browser keeps. The ticket counts only with it.
 - A sign-in may stay on Google's page for 10 minutes. The ticket lives 15 minutes.
 - A ticket opens one session. The same request with the same key gets one again,
-  also from another instance, while the session still works. `code_required`
-  does not use the ticket up. Once Google is added, it opens no session.
+  also from another instance, while the same account still has this Google
+  account. `code_required` does not use the ticket up. Once Google is added, it
+  opens no session.
 - `POST /v1/me/social` adds Google to the account of the session, only within 15
   minutes after that sign-in, and never to a suspended or staff account or to
   one that has another Google account.

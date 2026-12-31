@@ -1124,6 +1124,8 @@ test('a ticket opens one session, and only the same request can repeat it, on an
   expect(await second.me(retried.body.token)).toMatchObject({ id: (await first.me(lost.body.token)).id });
   for (const instance of [first, second]) expect(await instance.session(ticket, 'another')).toMatchObject(sessionExpired);
   expect(await second.post('/v1/auth/social/session', ticket)).toMatchObject(sessionExpired);
+  // Nobody gets the answer to another ticket with a key that they saw.
+  expect(await first.session(await first.flow(), 'session')).toMatchObject({ status: 409, body: { error: { code: 'idempotency_conflict' } } });
 
   // A repeat of the answer does not revive a session that has ended.
   vi.spyOn(shared.users, 'findBySession').mockResolvedValueOnce(null);
@@ -1246,6 +1248,7 @@ test('the callback still answers 303 when the counter store is away', async () =
 test.each<[string, Partial<ApiServerOptions>]>([
   ['Google', { google: undefined }],
   ['a web address', { allowedOrigin: undefined }],
+  ['a safe web address', { allowedOrigin: 'http://www.example.test' }],
   ['a secret', { signInAttemptSecret: undefined }],
   ['a long enough secret', { signInAttemptSecret: 'short' }],
   ['a shared counter', { requireDurableSignInAttempts: true }],

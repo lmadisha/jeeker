@@ -188,7 +188,7 @@ export class AccountService {
    */
   async signInBySocial({ provider, subject, id, expiresAt }: SocialTicket, replayKey?: string) {
     const user = await this.users!.findBySocial(provider, subject);
-    const redeemed = replayKey && this.key(`social-ticket:${id}`, `redeemed:${replayKey}`);
+    const redeemed = user && replayKey && this.key(`social-ticket:${id}`, `redeemed:${user.id}:${replayKey}`);
     const row = { nextSendAt: expiresAt, wrongCount: 1, expiresAt };
     const used = await this.attempts!.use(this.key(`social-ticket:${id}`), this.now(), async (prior, save, useRelated) => {
       if (prior) return !(redeemed && await useRelated(redeemed, async (earlier) => earlier));
@@ -201,7 +201,7 @@ export class AccountService {
     if (!user) return 'code_required' as const;
     const session = await this.issueSession(user);
     // Asked again: an account that became staff meanwhile has lost Google, but not this new session.
-    if (typeof session === 'string' || !await this.users!.findBySocial(provider, subject)) return 'ticket_used' as const;
+    if (typeof session === 'string' || (await this.users!.findBySocial(provider, subject))?.id !== user.id) return 'ticket_used' as const;
     return session;
   }
 

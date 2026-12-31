@@ -14,7 +14,7 @@ export const sha256url = (value: string) => createHash('sha256').update(value).d
 export const GOOGLE_CALLBACK_PATH = '/v1/auth/social/google/callback';
 
 /** A bare origin: https, or http on this computer. */
-function bareOrigin(value = '') {
+export function bareOrigin(value = '') {
   const url = URL.parse(value);
   if (!url || url.origin !== url.href.slice(0, -1)) return;
   if (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return url;
@@ -54,7 +54,9 @@ export function createGoogleAdapter(env: NodeJS.ProcessEnv): GoogleAdapter | und
       });
       if (payload.nonce !== nonce || (payload.azp !== undefined && payload.azp !== clientId) ||
           (Array.isArray(payload.aud) && payload.aud.length !== 1 && payload.azp !== clientId) ||
-          !payload.sub || payload.sub.length > 255) throw new Error('Google identity could not be verified');
+          typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 255) {
+        throw new Error('Google identity could not be verified');
+      }
       return payload.sub;
     },
   };

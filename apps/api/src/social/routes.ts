@@ -8,7 +8,7 @@ import type { AccountService, SocialTicket } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
 import { CODE_WINDOW_MS } from '../accounts/verification-code';
 import { bearerToken } from '../adapters/auth';
-import { sha256url, type GoogleAdapter } from '../adapters/google';
+import { bareOrigin, sha256url, type GoogleAdapter } from '../adapters/google';
 import { clientAddress, readJson, sendError, sendJson, sendRateLimited } from '../http';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
 
@@ -32,7 +32,8 @@ type SessionResult = Awaited<ReturnType<AccountService['signInBySocial']>>;
 
 /** Sign in with Google (#163), and adding Google to the signed-in account (#165). */
 export function createSocialRoutes({ service, google, webOrigin, secret, clientIpHeader, now = Date.now }: SocialDeps) {
-  const returnUrl = webOrigin ? URL.parse('/oauth-return', webOrigin) : null;
+  const origin = bareOrigin(webOrigin);
+  const returnUrl = origin && new URL('/oauth-return', origin);
   const config = google && returnUrl && secret && Buffer.byteLength(secret) >= 32 && service.socialAvailable
     ? { google, returnUrl, key: createHmac('sha256', secret).update('social-sign-in').digest() }
     : undefined;

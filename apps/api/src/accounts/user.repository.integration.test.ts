@@ -87,7 +87,29 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
     expect(await two.signInBySocial(ticket, 'key')).toHaveProperty('token');
     expect(await two.signInBySocial(ticket, 'another')).toBe('ticket_used');
     expect(await two.signInBySocial(ticket)).toBe('ticket_used');
+    const twice = { ...ticket, id: randomUUID() };
+    const answers = await Promise.all([one.signInBySocial(twice, 'one'), two.signInBySocial(twice, 'two')]);
+    expect(answers.filter((answer) => answer === 'ticket_used')).toHaveLength(1);
+
+    // The account becomes staff during a sign-in. set_admin_level() locks the row in the same way.
+    const owner = ids[added.indexOf(true)]!;
+    await admin.query('begin');
+    await admin.query('select 1 from public.users where id = $1 for update', [owner]);
+    await admin.query(`update public.users set admin_level = 'support' where id = $1`, [owner]);
+    const late = one.signInBySocial({ ...ticket, id: randomUUID() }, 'late');
+    await vi.waitFor(async () => {
+      const { rows } = await admin.query('select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))');
+      expect(rows).not.toHaveLength(0);
+    });
+    await admin.query('commit');
+    expect(await late).toBe('ticket_used');
+
+    // The other account gets this Google account. A repeat of the first request does not lead into it.
+    expect(await first.addSocial(sessions[added.indexOf(false)]!, 'google', subject)).toBe(true);
+    expect(await two.signInBySocial(ticket, 'key')).toBe('ticket_used');
+    expect(await two.signInBySocial({ ...ticket, id: randomUUID() }, 'key')).toHaveProperty('token');
   } finally {
+    await admin.query('rollback');
     for (const db of dbs) await db.end();
     for (const systemDb of pools) await systemDb.end();
     await admin.query('delete from public.auth_identities where user_id = any($1)', [ids]);

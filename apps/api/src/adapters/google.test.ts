@@ -17,8 +17,9 @@ beforeAll(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const now = Math.floor(Date.now() / 1000);
+
 async function answer(claims: JWTPayload = {}, key = google.privateKey, status = 200) {
-  const now = Math.floor(Date.now() / 1000);
   const idToken = await new SignJWT({
     iss: 'https://accounts.google.com', aud: env.GOOGLE_CLIENT_ID, sub: 'fixture-subject', nonce: 'fixture-nonce',
     iat: now, exp: now + 300, ...claims,
@@ -49,9 +50,13 @@ test.each<[string, JWTPayload]>([
   ['for another app as well', { aud: ['fixture-client', 'another-client'] }],
   ['handed to another app', { azp: 'another-client' }],
   ['from another issuer', { iss: 'https://accounts.example.test' }],
-  ['that is expired', { iat: 1_000, exp: 1_300 }],
+  ['that is expired', { iat: now - 300, exp: now - 60 }],
   ['for another sign-in', { nonce: 'another-nonce' }],
+  ['without a nonce', { nonce: undefined }],
+  ['without an end', { exp: undefined }],
+  ['that is an hour old', { iat: now - 3600 }],
   ['without sub', { sub: undefined }],
+  ['with a sub that is no text', { sub: 123 as never }],
   ['with an empty sub', { sub: '' }],
   ['with a sub that is too long', { sub: 'x'.repeat(256) }],
 ])('refuses a token %s', async (_name, claims) => {
