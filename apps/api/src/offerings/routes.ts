@@ -108,7 +108,8 @@ export function createOfferingRoutes({ accounts, offerings, storage }: OfferingD
     await mediaReplay(request, response, me.id, `${offeringId}:upload`,
       () => ({ run: () => offerings!.addMedia(me.id, offeringId, kind, async () => {
         const path = `offering-media/${me.id}/${offeringId}/${randomUUID()}.${file.format.ext}`;
-        await storage.put(path, file.bytes, file.format.type);
+        // Chrome on Android downloads video/quicktime and plays the same file as video/mp4.
+        await storage.put(path, file.bytes, kind === 'clip' ? 'video/mp4' : file.format.type);
         return path;
       }) }),
       async (result) => {

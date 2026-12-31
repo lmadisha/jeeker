@@ -85,7 +85,7 @@ the session, saved reads and queued writes and show that deletion is complete.
 On S-07, a successful refresh shows the latest first page. Load more fetches
 older notifications from the refreshed list.
 
-S-10 and W-09 show media by category. Clips play inline on web and open the system player on mobile.
+S-10 and W-09 show media by category. Clips play inline on web and open in the phone's browser on mobile.
 
 S-10 is the most important screen in the product, because the profile replaces the CV. It needs a deliberate design for a new worker who has no completed jobs yet.
 
