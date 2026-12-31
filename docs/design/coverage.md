@@ -215,7 +215,7 @@ W-15 Job alerts and C-11 Rehire are a later release and not built. Built without
 | C-08 | The total with the fee | `docs/screens.md` |
 | C-09 | The first button says "Confirm", because the question with the amount comes after it. "Raise a dispute" is not red | `docs/screens.md`; `docs/design.md`, 8.1: red is for cancelling and deleting |
 
-**Planned, not built yet:** job alerts (W-02, #9), "Hire again" (C-01, C-08, #15) and a limit on applicants (C-03, #81).
+**Planned, not built yet:** job alerts (W-02, #9) and "Hire again" (C-01, C-08, #15).
 
 **No reason is written down.** The app stays as it is until the owner decides.
 

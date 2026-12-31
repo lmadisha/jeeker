@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- When you post or edit a job, you can now set how many people may apply. When the limit is reached, the job takes no more applications and leaves the job lists (#81).
+
 - On Android, clips that were added on the website from an iPhone or a Mac now play. Before, the phone downloaded the file and showed an empty page (#452).
 
 - Photos and clips you add no longer carry hidden details, such as the place where you took them, the time and your phone. Phones save these in the file, and Jeeker now removes them. The picture and the sound stay the same (#419).
