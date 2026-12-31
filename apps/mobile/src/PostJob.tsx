@@ -203,7 +203,8 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
   };
   return (
     <Screen>
-      <PageScroll style={{ paddingBottom: space[6] }}>
+      {/* A new page for each step: otherwise the next step opens as far down as the last one was. */}
+      <PageScroll key={step} style={{ paddingBottom: space[6] }}>
         <Text style={{ ...type.label, fontFamily: fontFamily.text, color: colours.textSecondary }}>
           {t.stepOf.replace('{step}', String(step - firstStep + 1)).replace('{total}', String(finalStep - firstStep + 1))}
         </Text>

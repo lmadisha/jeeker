@@ -302,6 +302,17 @@ test('editing a job shows the saved limit and sends null when it is emptied', as
   expect(vi.mocked(updateJob).mock.calls[0]?.[2]).toEqual({ applicant_cap: null });
 });
 
+test('each step of the job form is a new page, so it opens at the top', async () => {
+  vi.mocked(getJob).mockResolvedValue(clientJob);
+  await mount(<JobDetailPage />, account({ types: ['client'] }));
+  await press(en.myJobs.edit);
+  const page = view.querySelector('main > div');
+  expect(page?.textContent).toContain(en.myJobs.edit);
+  await press(en.postJob.next);
+  expect(view.querySelector('main > div')?.textContent).toContain(en.postJob.priceTitle);
+  expect(view.querySelector('main > div')).not.toBe(page);
+});
+
 test('Profile offers a retry when the account cannot be loaded, with the gear', async () => {
   mocks.reload.mockRejectedValueOnce(new ApiError(500, 'unknown', 'Failed'));
   view = document.createElement('div');
