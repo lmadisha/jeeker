@@ -22,6 +22,7 @@ export interface Database {
           "digest": string;
           "user_id": string;
           "expires_at": string;
+          "created_at": string;
         };
       };
       "api_actor_key": {
@@ -52,6 +53,14 @@ export interface Database {
           "target_type": string;
           "target_id": string;
           "details": Json;
+          "created_at": string;
+        };
+      };
+      "auth_identities": {
+        Row: {
+          "provider": string;
+          "subject": string;
+          "user_id": string;
           "created_at": string;
         };
       };

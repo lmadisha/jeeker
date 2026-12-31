@@ -81,6 +81,7 @@ database/
 │   ├── reconciliation_access.test.sql
 │   ├── rls_coverage.test.sql    Public RLS and policy test inventory
 │   ├── users_email_access.test.sql  Owner and system access to account email
+│   ├── auth_identities_access.test.sql  Sign in with Google
 │   ├── system_role_access.test.sql
 │   ├── perf/current_api_actor.sql  Manual actor-query plan check
 │   └── core_access_fixture.sql  Shared synthetic policy fixtures
@@ -149,6 +150,13 @@ Reapplying restores their nullable phones. See [Account email](database.md#accou
 tables and adds the deletion fence. `database/tests/account_erasure_access.test.sql`
 checks both booking outcomes, the ledger, the erasure-owned records and
 counterparty data. See [Account erasure](database.md#account-erasure).
+
+## Sign in with Google
+
+`20261231191500_add_social_sign_in.sql` adds `auth_identities`, its two system
+functions, the trigger that removes an identity and `account_sessions.created_at`.
+`database/tests/auth_identities_access.test.sql` covers role access, who can
+add an identity, staff and account deletion. See [Sign in with Google](database.md#sign-in-with-google).
 
 ## Seeding a local database
 

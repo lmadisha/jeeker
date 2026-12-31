@@ -24,7 +24,7 @@ select set_eq(
        and c.relkind in ('r', 'p', 'f')
        and c.relrowsecurity
        and not exists (select 1 from pg_policy p where p.polrelid = c.oid) $$,
-  $$ values ('money_config'::text), ('account_sessions'), ('account_erasures') $$,
+  $$ values ('money_config'::text), ('account_sessions'), ('account_erasures'), ('auth_identities') $$,
   'each RLS table has a policy or is explicitly deny-all'
 );
 
