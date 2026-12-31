@@ -129,6 +129,24 @@ export class PostgresUserRepository implements UserRepository {
     });
   }
 
+  findBySocial(provider: 'google', subject: string) {
+    return this.systemDb.transaction(async (tx) => {
+      const { rows: [row] } = await tx.query<{ id: string | null }>(
+        'select public.sign_in_by_provider($1, $2) as id', [provider, subject],
+      );
+      return row?.id ? { id: row.id } : null;
+    });
+  }
+
+  addSocial(session: string, provider: 'google', subject: string) {
+    return this.systemDb.transaction(async (tx) => {
+      const { rows: [row] } = await tx.query<{ added: boolean }>(
+        'select public.add_sign_in_provider($1, $2, $3) as added', [session, provider, subject],
+      );
+      return row?.added ?? false;
+    });
+  }
+
   confirmPhone(id: string, phone: string) {
     return this.db.asUser(id, async (tx) => {
       const { rows: [row] } = await tx.query<{ confirmed: ConfirmEmailResult }>(

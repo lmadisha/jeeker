@@ -13,6 +13,7 @@ import type { EmailOutbox } from './email/outbox';
 import { createEmailOutboxTask } from './email/routes';
 import type { AuthAdapter } from './adapters/auth';
 import type { AiAdapter } from './adapters/ai';
+import type { GoogleAdapter } from './adapters/google';
 import type { PushAdapter } from './adapters/push';
 import { FakePushAdapter } from './adapters/push.fake';
 import type { DeviceRepository } from './devices/device.repository';
@@ -41,6 +42,7 @@ import { createAdminCategoryRoute } from './admin-categories/routes';
 import { sendError } from './http';
 import { AccountService } from './accounts/account.service';
 import { accountErasure, startAccountErasure } from './accounts/erasure';
+import { createSocialRoutes } from './social/routes';
 import { createPhotoRoute } from './accounts/photo';
 import type { IdDocumentRepository } from './id-documents/id-document.repository';
 import { createIdDocumentRoute } from './id-documents/routes';
@@ -181,6 +183,8 @@ export interface ApiServerOptions {
   /** Direct or session-pooled URL for LISTEN in a long-lived API process. */
   payoutListenUrl?: string;
   auth?: AuthAdapter;
+  /** Sign in with Google. Also needs allowedOrigin (the web address) and signInAttemptSecret. */
+  google?: GoogleAdapter;
   emailCodes?: EmailCodes;
   phoneCodes?: PhoneCodes;
   emailOutbox?: EmailOutbox;
@@ -245,6 +249,7 @@ export function createApiHandler({
   payouts = createLiveDispatcher(systemDb, paymentProvider),
   refunds = createRefundDispatcher(systemDb, paymentProvider),
   auth,
+  google,
   emailCodes,
   phoneCodes,
   signInAttemptSecret,
@@ -309,6 +314,9 @@ export function createApiHandler({
   const service = new AccountService(users, auth, now, emailCodes, attemptStore, signInAttemptSecret, phoneCodes, codeLimits);
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
   const authRoutes = createAuthRoutes({ service, clientIpHeader, now });
+  const socialRoutes = createSocialRoutes({
+    service, google, webOrigin: allowedOrigin, secret: signInAttemptSecret, clientIpHeader, now,
+  });
   const phoneRoutes = createPhoneRoutes({ service, clientIpHeader, policyUrls, storage, now });
   const emailRoutes = createEmailRoutes({ service, clientIpHeader, policyUrls, storage, now });
   const deviceRoute = createDeviceRoutes(service, devices, push);
@@ -398,6 +406,13 @@ export function createApiHandler({
         if (!response.destroyed) {
           sendError(response, 500, 'internal_error', 'Payment webhook processing failed.');
         }
+      });
+      return;
+    }
+
+    if (path === '/v1/me/social' || path === '/v1/auth/social' || path?.startsWith('/v1/auth/social/')) {
+      void socialRoutes(request, response, path).catch(() => {
+        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not sign in.');
       });
       return;
     }

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile } from '.';
+import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile, socialProviders, startSocialSignIn, finishSocialSignIn, me as ownAccount } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -317,4 +317,20 @@ test('the email editor keeps its key after too many changes, and starts no count
   await editor.save();
   expect(keys[1]).toBe(keys[0]);
   expect(editor.snapshot()).toMatchObject({ error: 'rate_limited', resendAt: 0, step: 'address' });
+});
+
+test('the Google sign-in calls send what the API reads', async () => {
+  const { seen, fetch } = recorder(200, { providers: ['google'] });
+  const options = { baseUrl: 'http://api', fetch };
+  const ticket = { ticket: 't', verifier: 'v' };
+  expect(await socialProviders(options)).toEqual({ providers: ['google'] });
+  await startSocialSignIn(options, 'c', 'k1');
+  await finishSocialSignIn(options, ticket, 'k2');
+  await ownAccount.social.add({ ...options, getToken: () => 'jk_session' }, ticket, 'k3');
+  expect(seen.map(({ method, url, body, headers }) => [method, url, body, headers['Idempotency-Key'], headers.Authorization])).toEqual([
+    ['GET', 'http://api/v1/auth/social', undefined, undefined, undefined],
+    ['POST', 'http://api/v1/auth/social/google/start', '{"challenge":"c"}', 'k1', undefined],
+    ['POST', 'http://api/v1/auth/social/session', JSON.stringify(ticket), 'k2', undefined],
+    ['POST', 'http://api/v1/me/social', JSON.stringify(ticket), 'k3', 'Bearer jk_session'],
+  ]);
 });

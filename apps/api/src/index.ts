@@ -1,6 +1,7 @@
 import { createPhoneCodes } from './accounts/phone-codes';
 import { createPhoneAdapters } from './adapters/phone';
 import { createEmailAdapter } from './adapters/email';
+import { createGoogleAdapter } from './adapters/google';
 import { createEmailCodes } from './email/codes';
 import { createEmailOutbox } from './email/outbox';
 import { createDb, createSystemDb } from './db';
@@ -49,6 +50,7 @@ const emailAdapter = createEmailAdapter(process.env);
 const emailOutbox = createEmailOutbox(systemDb, emailAdapter, process.env.APP_PUBLIC_URL);
 const onNotice = createNoticePush(devices, push, emailOutbox?.kick);
 createApiServer({
+  google: createGoogleAdapter(process.env),
   phoneCodes: createPhoneCodes(createPhoneAdapters(process.env), process.env.EMAIL_CODE_SECRET),
   emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,

@@ -84,6 +84,28 @@ With SMTP selected, the verification endpoints require the relay settings and
 code secret above. See [the email API](api.md#account-email-s-05a) for failure
 responses. Run `pnpm --filter api email:preview` to inspect synthetic examples.
 
+## Google sign-in
+
+The website offers "Continue with Google" when the API has all three of:
+
+| Where | Name | Used for |
+| --- | --- | --- |
+| API | `OAUTH_API_ORIGIN` | The API's own address, with no path. HTTPS, or HTTP on `localhost`, `127.0.0.1` or `[::1]` |
+| API | `GOOGLE_CLIENT_ID` | The client's ID |
+| API secret | `GOOGLE_CLIENT_SECRET` | The client's secret |
+
+It also needs `WEB_ORIGIN` (the website, where Google sends people back to) and
+`EMAIL_CODE_SECRET`, and accounts as for sign-in by code. Without them the button
+is hidden. The local `dev.ts` uses a fake Google when the three are unset.
+
+To make the client, open Google's console, Google Auth Platform, Clients, and
+create one of the type "Web application". Its callback (authorised redirect URI)
+is `<OAUTH_API_ORIGIN>/v1/auth/social/google/callback`. Use one client for each
+environment.
+
+Do not set them for production before the phone apps have Google sign-in (#163)
+and Settings can show and remove it (#165).
+
 ## Android release build
 
 The mobile maintainer signs in to EAS CLI with access to the Jeeker Expo
