@@ -68,6 +68,8 @@ function JobDetailView({ job, onEdit, onCancel, onApplicants, cancelling }: {
       <Body>{job.address}</Body>
       <Body>{t.workers.replace('{count}', String(job.workers_needed))}</Body>
       <Button quiet label={en.applicants.count.replace('{count}', String(job.applicant_count))} onPress={onApplicants} />
+      {job.applicant_cap != null && <Body>{t.applicantLimit.replace('{count}', String(job.applicant_cap))}</Body>}
+      {cancellable && job.applicant_cap != null && job.applicant_count >= job.applicant_cap && <Body>{t.limitReached}</Body>}
       <JobAmounts cents={job.price_cents} />
       {editable && <Button label={t.edit} disabled={cancelling} onPress={onEdit} />}
       {cancellable && <Button action="write" quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onPress={onCancel} />}

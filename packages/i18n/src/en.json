@@ -1645,6 +1645,8 @@
       "expired": "Expired"
     },
     "workers": "Workers needed: {count}",
+    "applicantLimit": "Applicant limit: {count}",
+    "limitReached": "This job has reached its limit and takes no more applications. To get more, change the limit in Edit job.",
     "edit": "Edit job",
     "cancel": "Cancel job",
     "confirmCancel": "Cancel this job?",
@@ -1714,6 +1716,8 @@
     "price": "Price for the job, in rand",
     "priceHint": "What the worker receives. The Jeeker fee is added on top.",
     "workersNeeded": "Workers needed",
+    "applicantLimit": "Applicant limit",
+    "applicantLimitHint": "Optional. The job stops taking applications when this many people have applied.",
     "fee": "Jeeker fee (15%)",
     "total": "You pay",
     "workerGets": "Worker receives",
@@ -1740,7 +1744,8 @@
       "address": "Add the address.",
       "area": "Enter an area of up to 80 characters.",
       "price_cents": "Enter a price above zero, such as 250 or 250.50.",
-      "workers_needed": "Enter how many workers you need, at least 1."
+      "workers_needed": "Enter how many workers you need, at least 1.",
+      "applicant_cap": "Enter at least the number of workers you need, or leave it empty."
     },
     "notAllowed": "Only clients can post jobs.",
     "offline": "You are offline. Check your connection and try again.",

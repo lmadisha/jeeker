@@ -36,14 +36,15 @@ interface Draft {
   lng?: number;
   price: string;
   workers: string;
+  limit: string;
 }
 
-const emptyDraft: Draft = { categoryId: '', title: '', description: '', date: '', time: '', address: '', area: '', price: '', workers: '1' };
+const emptyDraft: Draft = { categoryId: '', title: '', description: '', date: '', time: '', address: '', area: '', price: '', workers: '1', limit: '' };
 
 /** The step each API field lives on, so a 422 sends the person back to it. */
 const stepOfField: Record<string, number> = {
   category_id: 0, title: 1, description: 1, starts_at: 1, location: 1, address: 1, area: 1,
-  price_cents: 2, currency: 2, workers_needed: 2,
+  price_cents: 2, currency: 2, workers_needed: 2, applicant_cap: 2,
 };
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
@@ -94,6 +95,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
     categoryId: original.category_id, title: original.title, description: original.description,
     date: originalDate, time: originalTime, address: original.address, area: original.area ?? '',
     ...original.location, price: formatMoney(original.price_cents).slice(1).replaceAll(',', ''), workers: String(original.workers_needed),
+    limit: String(original.applicant_cap ?? ''),
   } : emptyDraft);
   const [categories, setCategories] = useState<Category[] | 'loading' | { failed: string }>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -148,6 +150,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
     price_cents: cents,
     currency: JOB_CURRENCY,
     workers_needed: workers,
+    applicant_cap: draft.limit ? Number(draft.limit) : null,
   } : null;
   const changes = original && input ? jobEditChanges(original, input) : undefined;
   const canSubmit = !editing || Boolean(changes && Object.keys(changes).length);
@@ -194,7 +197,9 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
     if (step === finalStep) return void submit();
     const field = step === 1 ? addressInText(draft) : undefined;
     if (field) setProblem({ message: t.addressInText[field], field });
-    else setStep(step + 1);
+    else if (step === 2 && draft.limit && workers !== null && Number(draft.limit) < workers) {
+      setProblem({ message: t.invalidFields.applicant_cap, field: 'applicant_cap' });
+    } else setStep(step + 1);
   };
   return (
     <Screen>
@@ -280,6 +285,9 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
               onChange={(price) => edit({ price })} hint={t.priceHint} error={problem?.field === 'price_cents' ? problem.message : undefined} />
             <Stepper label={t.workersNeeded} min={1} max={JOB_WORKERS_STEPPER_MAX} value={Number(draft.workers)}
               onChange={(value) => edit({ workers: String(value) })} error={problem?.field === 'workers_needed' ? problem.message : undefined} />
+            <NumberField label={t.applicantLimit} decimals={0} value={draft.limit} hint={t.applicantLimitHint}
+              onChange={(value) => { if (value.length < 10) edit({ limit: value }); }}
+              error={problem?.field === 'applicant_cap' ? problem.message : undefined} />
             {cents !== null && <JobAmounts cents={cents} />}
           </>
         )}
@@ -294,6 +302,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
               {!!draft.area.trim() && <Row label={t.area} value={draft.area.trim()} />}
               <Row label={t.address} value={draft.address} />
               <Row label={t.workersNeeded} value={String(workers ?? '')} />
+              {!!draft.limit && <Row label={t.applicantLimit} value={draft.limit} />}
             </View>
             {cents !== null && <JobAmounts cents={cents} />}
             {chosen?.needs_review && <Body>{t.postedInReviewBody}</Body>}
@@ -304,7 +313,7 @@ export default function PostJob({ client, onDone, onMyJobs, editing }: {
         {problem?.error && <RequestState error={problem.error}
           prerequisite={editing ? { href: '/jobs', label: en.myJobs.title } : { href: '/choose-role', label: en.screenState.chooseRole }} />}
         {posting && <LoadingState label={editing ? en.myJobs.saving : t.posting} rows={1} />}
-        {problem && !problem.error && !problem.notVerified && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'location'].includes(problem.field)) && (
+        {problem && !problem.error && !problem.notVerified && (!problem.field || !['starts_at', 'price_cents', 'workers_needed', 'applicant_cap', 'location'].includes(problem.field)) && (
           <ErrorText>{problem.message}</ErrorText>
         )}
         <Button action={step === finalStep ? "write" : undefined}

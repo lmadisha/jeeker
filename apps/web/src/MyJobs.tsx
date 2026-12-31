@@ -76,6 +76,8 @@ export function JobDetailView({ job, onEdit, onCancel, cancelling }: {
       <Link href={`/jobs/${job.id}/applicants`} className="jk-btn" style={{
         ...text(type.button), display: 'flex', alignItems: 'center', minHeight: size.touchMin, color: c('link'),
       }}>{en.applicants.count.replace('{count}', String(job.applicant_count))}</Link>
+      {job.applicant_cap != null && <Body>{t.applicantLimit.replace('{count}', String(job.applicant_cap))}</Body>}
+      {cancellable && job.applicant_cap != null && job.applicant_count >= job.applicant_cap && <Body>{t.limitReached}</Body>}
       <JobAmounts cents={job.price_cents} />
       {editable && <Button label={t.edit} disabled={cancelling} onClick={onEdit} />}
       {cancellable && <Button action="write" quiet label={cancelling ? t.cancelling : t.cancel} disabled={cancelling} onClick={onCancel} />}

@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import { ApiError, getHirePreview, getJob, getMe, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles, updateDetails } from '@jeeker/api-client';
+import { ApiError, getHirePreview, getJob, getMe, getPaymentReceipt, getRecommendedJobs, getWorkerProfile, listCategories, listMyJobs, listMyOfferings, pollBooking, saveOffering, setRoles, updateDetails, updateJob } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { jobStartLabel, type JobDetail, type MeResponse, type OpenJobCard, type RecommendedJobCard, type WorkerProfile } from '@jeeker/shared';
 import { fireEvent, getByLabelText, queryByLabelText } from '@testing-library/dom';
@@ -39,7 +39,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@jeeker/api-client', async (load) => ({
   ...await load<typeof import('@jeeker/api-client')>(),
   getHirePreview: vi.fn(), getJob: vi.fn(), getMe: vi.fn(), updateDetails: vi.fn(), getPaymentReceipt: vi.fn(), getRecommendedJobs: vi.fn(), getWorkerProfile: vi.fn(),
-  listCategories: vi.fn(), listMyJobs: vi.fn(), listMyOfferings: vi.fn(), pollBooking: vi.fn(), saveOffering: vi.fn(), setRoles: vi.fn(),
+  listCategories: vi.fn(), listMyJobs: vi.fn(), listMyOfferings: vi.fn(), pollBooking: vi.fn(), saveOffering: vi.fn(), setRoles: vi.fn(), updateJob: vi.fn(),
 }));
 vi.mock('expo-router', async () => {
   const { isValidElement, useEffect } = await import('react');
@@ -96,7 +96,7 @@ vi.mock('./src/me', () => ({
 vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
 vi.mock('./src/connectivity', () => ({ useOffline: () => false }));
 vi.mock('./src/session', () => ({ useSession: () => ({ token: 'session', phone: '', startPin: () => {} }) }));
-vi.mock('./src/components/NumberField', () => ({ NumberField: () => null, default: () => null }));
+vi.mock('./src/components/DateField', () => ({ DateField: () => null }));
 vi.mock('./src/components/Select', () => ({ Select: () => null, default: () => null }));
 vi.mock('./src/OfferingMedia', () => ({ OfferingMediaEditor: () => null, OfferingMediaGrid: () => null }));
 vi.mock('./src/location', () => ({ getDeviceLocation: vi.fn() }));
@@ -262,15 +262,44 @@ test.each([[1, '126'], [1.25, '157.5'], [1.5, '100%'], [2, '100%']])(
     expect([...heading.children].map((child) => child.textContent)).toEqual(['Set out tables', 'R250']);
   });
 
+const clientJob: JobDetail = {
+  ...row, id: 'id', category_id: 'events', created_at: '2026-12-08T00:00:00Z', location: { lat: -26, lng: 28 },
+  status: 'open', description: 'Tables', address: '1 Long Street', workers_needed: 1, applicant_count: 0, has_booking: false,
+};
+
 test('the amounts on the client job page are in rows that may wrap', async () => {
-  vi.mocked(getJob).mockResolvedValue({
-    ...row, status: 'open', description: 'Tables', address: '1 Long Street', workers_needed: 1, applicant_count: 0, has_booking: false,
-  } as unknown as JobDetail);
+  vi.mocked(getJob).mockResolvedValue(clientJob);
   await mount(<JobDetailPage />, account({ types: ['client'] }));
   for (const label of [en.postJob.workerGets, en.postJob.fee, en.postJob.total]) {
     const name = [...view.querySelectorAll('span')].find((span) => span.textContent === label);
     expect(name?.parentElement?.getAttribute('data-wrap')).toBe('wrap');
   }
+});
+
+test.each([
+  { job: { applicant_cap: 3 }, showsLimit: true, reached: true },
+  { job: { applicant_cap: 3, applicant_count: 2 }, showsLimit: true, reached: false },
+  { job: { applicant_cap: 3, has_booking: true }, showsLimit: true, reached: false },
+  { job: { applicant_cap: 3, status: 'in_review' as const }, showsLimit: true, reached: false },
+  { job: {}, showsLimit: false, reached: false },
+])('the job page shows the limit, and says when it is reached ($job)', async ({ job, showsLimit, reached }) => {
+  vi.mocked(getJob).mockResolvedValue({ ...clientJob, applicant_count: 3, ...job });
+  await mount(<JobDetailPage />, account({ types: ['client'] }));
+  expect(view.textContent?.includes('Applicant limit: 3')).toBe(showsLimit);
+  expect(view.textContent?.includes('This job has reached its limit and takes no more applications. To get more, change the limit in Edit job.')).toBe(reached);
+});
+
+test('editing a job shows the saved limit and sends null when it is emptied', async () => {
+  vi.mocked(getJob).mockResolvedValue({ ...clientJob, applicant_cap: 20 });
+  vi.mocked(updateJob).mockResolvedValue({ ...clientJob, applicant_cap: null });
+  await mount(<JobDetailPage />, account({ types: ['client'] }));
+  await press(en.myJobs.edit);
+  await press(en.postJob.next);
+  const limit = getByLabelText<HTMLInputElement>(view, 'Applicant limit');
+  expect(limit.value).toBe('20');
+  await act(async () => { fireEvent.input(limit, { target: { value: '' } }); });
+  await press(en.myJobs.save);
+  expect(vi.mocked(updateJob).mock.calls[0]?.[2]).toEqual({ applicant_cap: null });
 });
 
 test('Profile offers a retry when the account cannot be loaded, with the gear', async () => {
