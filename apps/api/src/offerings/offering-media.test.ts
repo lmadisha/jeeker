@@ -116,6 +116,22 @@ test.for([['image/jpeg', photo.subarray(0, -1)], ['video/mp4', clip.subarray(0, 
   },
 );
 
+test.for([
+  ['video/quicktime', makeClip({ brand: 'qt  ' }), /\.mov$/, 'video/mp4'],
+  ['image/jpeg', photo, /\.jpg$/, 'image/jpeg'],
+] as const)(
+  'stores an offering upload of %s with the expected extension and media type',
+  async ([type, bytes, extension, storedType], { onTestFinished }) => {
+    const { upload, storage } = await setup(onTestFinished);
+    const put = vi.spyOn(storage, 'put');
+    expect((await upload(bytes, type)).status).toBe(201);
+    expect(put).toHaveBeenCalledOnce();
+    const [path, , contentType] = put.mock.calls[0]!;
+    expect(path).toMatch(extension);
+    expect(contentType).toBe(storedType);
+  },
+);
+
 test('stores an offering photo without its recorded metadata', async ({ onTestFinished }) => {
   const { upload, storage } = await setup(onTestFinished);
   const put = vi.spyOn(storage, 'put');

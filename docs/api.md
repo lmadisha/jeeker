@@ -285,7 +285,7 @@ A worker holds one offering per category, each with its own rate. FR-03.
 - `POST /v1/me/offerings/{categoryId}/media` takes a raw JPEG, PNG, WebP, MP4 or QuickTime file and its matching `Content-Type`. It returns `201 { media: { id, kind, url } }`. Photos have a 4 MiB limit and clips have a 12 MiB limit. The apps check the 30-second clip limit before upload. The API reads the uploaded movie and track presentation durations before saving. Clips must have readable durations in a self-contained, non-fragmented file. Each offering holds up to eight items.
 - `DELETE /v1/me/offerings/{categoryId}/media/{mediaId}` returns `204` after removing the row. The object stays in storage.
 - Both writes require `offerings.manage` and an `Idempotency-Key`. Successful writes replay within the handling API process. Upload replays sign a fresh URL.
-- The offering list and public profile include `media: [{ id, kind, url }]` per category, oldest first, with read links valid for 10 minutes. A signing failure omits that item.
+- The offering list and public profile include `media: [{ id, kind, url }]` per category, oldest first, with read links valid for 10 minutes. The link of a clip answers with the type `video/mp4`, also for a QuickTime file, so that Chrome on Android plays it (#452). A signing failure omits that item.
 
 | Status | Code | When |
 | ------ | ---- | ---- |

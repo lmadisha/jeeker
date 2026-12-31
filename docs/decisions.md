@@ -28,7 +28,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 | Is ID verification required before posting and applying, or only before the first hire or payout, as FR-02 says? | Before posting, applying and everything else that needs level 2 (#67) | #57 |
 | Which categories are there at launch, and which certificates do they need? | The local categories are placeholders | #59 |
 | When do we delete files that nothing uses any more: replaced photos, removed clips and uploads without a record? | They stay until the account is deleted | #211 |
-| May clips play inside the mobile app? That needs a new package | The phone's own player opens them | #69 |
+| May clips play inside the mobile app? That needs a new package | The phone's browser opens them | #69 |
 | Which words hold a job post for review, who keeps the list, and does a match block the post or only flag it? | Only the category (`needs_review`) holds a post | |
 | Which service turns a typed address into coordinates? | Coordinates come only from the device: `expo-location` on mobile, the browser on the web | #73 |
 | If a job needs several workers, is the price for the whole job or for each worker? How many workers are allowed? | The screens show price plus fee once, and any number is accepted | #87, #88 |
@@ -92,7 +92,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - Availability is a list of weekdays, and a worker picks at least one. An offering without a list counts as every day. Hours can be added later without a migration. (#68, #125)
 - Workers type their rate in rand, and the app turns the text into whole cents without floats. A missing rate never shows as R0, because that would misstate it. (#68, #79)
 - The highest rate and the longest travel distance are constants in `packages/shared`. (#68)
-- An offering holds up to 8 photos and clips. The apps save a photo as JPEG at quality 0.7 with at most 1,600 px, and the API takes up to 4 MiB. A clip is MP4 or QuickTime, up to 12 MiB and 30 seconds, and the API reads its length itself. (#69, #151)
+- An offering holds up to 8 photos and clips. The apps save a photo as JPEG at quality 0.7 with at most 1,600 px, and the API takes up to 4 MiB. A clip is MP4 or QuickTime, up to 12 MiB and 30 seconds, and the API reads its length itself. It stores a QuickTime clip as it is, but with the type `video/mp4`: Chrome 150 on Android downloads `video/quicktime`, and plays the same file as `video/mp4`. (#69, #151, #452)
 - Photos and other uploads are in one private Google Cloud Storage bucket in `africa-south1`. The API takes them in and gives out links that work for 10 minutes, so it controls who sees them. Links to IDs and certificates last 5. (#66, #211)
 - Every photo and clip loses its hidden data before the API stores it: the place, the device, the time and everything else that is not needed to show it. Phones write the place into their files, so a clip filmed at home would tell everyone who opens it where the worker lives. The code lists what stays, because a list of what goes would miss the next phone's format. A file that cannot be read is refused. Encoding again on the server was rejected: it costs quality and needs a native program in the container. (#419)
 - Profile photos are JPEG at quality 0.8, at most 1,024 px on the longest side, on web and mobile. (#211)
