@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { SessionProvider, useSession } from '../session';
-import { writeToken } from '../token-storage';
+import { SESSION_TOKEN_KEY, writeToken } from '../token-storage';
 import OAuthReturn from './OAuthReturn';
 import Pin from './Pin';
 import Welcome from './Welcome';
@@ -15,7 +15,7 @@ import Welcome from './Welcome';
 const { router } = vi.hoisted(() => ({ router: { push: vi.fn(), replace: vi.fn() } }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
-type Reply = { status?: number; body?: unknown } | 'lost' | 'never';
+type Reply = { status?: number; body?: unknown } | 'lost' | 'cut off' | 'never' | Promise<Response>;
 type Sent = { path: string; headers: Record<string, string>; body: unknown };
 
 const proof = { ticket: 'fixture-ticket', verifier: 'fixture-verifier' };
@@ -39,6 +39,8 @@ function fetchStub(url: string, init: { headers: Record<string, string>; body?: 
   const reply = queue.length > 1 ? queue.shift()! : queue[0]!;
   if (reply === 'never') return new Promise<Response>(() => {});
   if (reply === 'lost') return Promise.reject(new TypeError('connection failed'));
+  if (reply === 'cut off') return Promise.resolve(new Response('{"tok'));
+  if (reply instanceof Promise) return reply;
   // A 204 has no body.
   return Promise.resolve(new Response(reply.status === 204 ? null : JSON.stringify(reply.body ?? {}), { status: reply.status ?? 200 }));
 }
@@ -46,6 +48,12 @@ function fetchStub(url: string, init: { headers: Record<string, string>; body?: 
 const posts = (path: string) => sent.filter((request) => request.path === path);
 const keys = (path: string) => posts(path).map((request) => request.headers['Idempotency-Key']);
 const refusal = (status: number, code: string): Reply => ({ status, body: { error: { code } } });
+/** An answer that comes when the test says so. */
+function late(status: number, body?: unknown) {
+  let answer!: () => void;
+  const reply = new Promise<Response>((resolve) => { answer = () => resolve(new Response(body ? JSON.stringify(body) : null, { status })); });
+  return { reply, answer: () => act(async () => { answer(); await new Promise((resolve) => setTimeout(resolve, 20)); }) };
+}
 const buttons = () => [...container.querySelectorAll('button')];
 const labels = () => buttons().map((button) => button.textContent);
 const button = (label: string) => buttons().find((entry) => entry.textContent === label)!;
@@ -102,7 +110,9 @@ test('an offered Google button is shown, with the G unnamed', async () => {
   expect(googleButton().querySelector('img')!.getAttribute('alt')).toBe('');
 });
 
-test.each<[string, Reply]>([['is not offered', { body: { providers: [] } }], ['cannot be asked', 'lost']])(
+test.each<[string, Reply]>([
+  ['is not offered', { body: { providers: [] } }], ['cannot be asked', 'lost'], ['is cut off while answering', 'cut off'],
+])(
   'there is no Google button when Google %s', async (_case, reply) => {
     replies = { '/v1/auth/social': [reply] };
     await render(<Welcome />);
@@ -122,6 +132,16 @@ test('the button keeps a verifier, sends its hash and works again after Back on 
   expect(googleButton().disabled).toBe(true);
   await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
   expect(googleButton().disabled).toBe(false);
+});
+
+test('a slow start does not take the person away from another way to sign in', async () => {
+  const start = late(200, { url: '#google' });
+  replies = { ...offered, '/v1/auth/social/google/start': [start.reply] };
+  await render(<Welcome />);
+  await click(en.signIn.continueGoogle);
+  await render(<p>phone form</p>);
+  await start.answer();
+  expect(window.location.hash).toBe('');
 });
 
 test.each<[string, Reply, string]>([
@@ -247,8 +267,21 @@ test('a lost connection keeps both buttons, and the repeat sends the same key', 
   await reconnect();
   await click(en.signIn.socialAdd);
   await settle();
-  expect(keys('/v1/me/social')).toEqual([keys('/v1/me/social')[0], keys('/v1/me/social')[0]]);
+  expect(keys('/v1/me/social')).toEqual([expect.any(String), keys('/v1/me/social')[0]]);
   expect(session.token).toBe('fixture-new');
+});
+
+test('a late answer does not replace a sign-in from another tab', async () => {
+  const added = late(204);
+  replies = { ...signedInReply, '/v1/me/social': [added.reply] };
+  await enterCode(true);
+  await click(en.signIn.socialAdd);
+  await act(async () => {
+    writeToken('fixture-other-tab');
+    window.dispatchEvent(new StorageEvent('storage', { key: SESSION_TOKEN_KEY }));
+  });
+  await added.answer();
+  expect(session.token).toBe('fixture-other-tab');
 });
 
 test('while Google is being added both buttons are disabled', async () => {
@@ -323,15 +356,18 @@ test('a refused ticket says that sign-in failed, without a retry', async () => {
   expect(labels()).toEqual([en.push.back]);
 });
 
-test('a lost connection is tried again with the same ticket and key', async () => {
-  replies = { [sessionPath]: ['lost', { body: { token: 'fixture-new' } }] };
+test.each<[string, Reply, string]>([
+  ['A lost connection', 'lost', errorText('network_error')],
+  ['An answer that was cut off', 'cut off', errorText('unknown')],
+])('%s is tried again with the same ticket and key', async (_case, reply, message) => {
+  replies = { [sessionPath]: [reply, { body: { token: 'fixture-new' } }] };
   await comeBack('ticket=fixture-ticket');
-  expect(container.textContent).toContain(errorText('network_error'));
+  expect(container.textContent).toContain(message);
   expect(labels()).toEqual([en.screenState.retry, en.push.back]);
   await click(en.screenState.retry);
   await settle();
   expect(posts(sessionPath).map((request) => request.body)).toEqual([proof, proof]);
-  expect(keys(sessionPath)[1]).toBe(keys(sessionPath)[0]);
+  expect(keys(sessionPath)).toEqual([expect.any(String), keys(sessionPath)[0]]);
   expect(session.token).toBe('fixture-new');
 });
 

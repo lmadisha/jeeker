@@ -6,13 +6,13 @@ const verifierKey = 'jeeker:oauth-verifier';
 const base64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/** Sends the browser to Google. The verifier stays in this tab, so that only it can use the answer. */
+/** The address of Google's page. The verifier stays in this tab, so that only it can use the answer. */
 export async function startGoogle() {
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
   const { url } = await startSocialSignIn({ baseUrl: apiBaseUrl }, challenge);
   sessionStorage.setItem(verifierKey, verifier);
-  window.location.assign(url);
+  return url;
 }
 
 /** What came back from Google. It can be read once: the address and the stored verifier are cleared. */

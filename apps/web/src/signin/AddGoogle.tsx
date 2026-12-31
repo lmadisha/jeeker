@@ -18,8 +18,13 @@ export default function AddGoogle({ token, ticket }: { token: string; ticket: So
   const [refused, setRefused] = useState(false);
   const [error, setError] = useState<string>();
   const heading = useRef<HTMLDivElement>(null);
+  const mounted = useRef(false);
 
   useEffect(() => heading.current?.focus(), [refused]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   function done() {
     signIn(token);
@@ -31,7 +36,8 @@ export default function AddGoogle({ token, ticket }: { token: string; ticket: So
     setError(undefined);
     try {
       await me.social.add({ baseUrl: apiBaseUrl, getToken: () => token }, ticket, keyFor(ticket));
-      done();
+      // SessionProvider remounts on a sign-in in another tab. A late answer must not replace it.
+      if (mounted.current) done();
     } catch (e) {
       const { status, code } = e instanceof ApiError ? e : { status: 0, code: 'unknown' };
       if ([403, 409, 422].includes(status)) setRefused(true);

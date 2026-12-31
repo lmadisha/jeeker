@@ -79,8 +79,8 @@ account. The API talks to Google (authorization code with PKCE and nonce), asks
 only for `openid` and stores only Google's number for the account. The browser
 gets an encrypted ticket. A known Google account turns it into a session. For an
 unknown one, the person signs in with a code as [above](#sign-in) and then adds
-Google. It stays one account as long as they use the phone number or email
-address that the account has. `POST /v1/auth/session` does not change.
+Google. It stays one account as long as they use the phone number or the verified
+email address of the account. `POST /v1/auth/session` does not change.
 
 | Endpoint | Request | Answer |
 | --- | --- | --- |

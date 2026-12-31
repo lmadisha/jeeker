@@ -31,19 +31,16 @@ export default function OAuthReturn() {
     if (!proof) return setFailure({ message: cancelled ? en.signIn.socialCancelled : en.signIn.socialFailed });
     let active = true;
     request.current ??= finishSocialSignIn({ baseUrl: apiBaseUrl }, proof, key);
-    request.current.then(
-      (result) => {
-        if (!active) return;
-        if (result.token) signIn(result.token);
-        else setSocialTicket(proof);
-        router.replace('/');
-      },
-      (e: unknown) => {
-        if (!active) return;
-        const { status, code } = e instanceof ApiError ? e : { status: 0, code: 'unknown' };
-        setFailure(status === 401 ? { message: en.signIn.socialFailed } : { message: errorText(code), retry: true });
-      },
-    );
+    request.current.then((result) => {
+      if (!active) return;
+      if (result.token) signIn(result.token);
+      else setSocialTicket(proof);
+      router.replace('/');
+    }).catch((e: unknown) => {
+      if (!active) return;
+      const { status, code } = e instanceof ApiError ? e : { status: 0, code: 'unknown' };
+      setFailure(status === 401 ? { message: en.signIn.socialFailed } : { message: errorText(code), retry: true });
+    });
     return () => { active = false; };
   }, [attempt, key, router, setSocialTicket, signIn, token]);
 

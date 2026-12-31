@@ -3,7 +3,7 @@
 import { ApiError, socialProviders } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { apiBaseUrl } from '../config';
 import { startGoogle } from './google';
@@ -15,18 +15,18 @@ export default function GoogleButton() {
   const [offered, setOffered] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const mounted = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    socialProviders({ baseUrl: apiBaseUrl }).then(
-      ({ providers }) => { if (active) setOffered(providers.includes('google')); },
-      () => { if (active) setOffered(false); },
-    );
+    mounted.current = true;
+    socialProviders({ baseUrl: apiBaseUrl })
+      .then(({ providers }) => setOffered(providers.includes('google')))
+      .catch(() => setOffered(false));
     // Back on Google's page brings this page out of the browser's memory, as it was left.
     const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) setBusy(false); };
     window.addEventListener('pageshow', onPageShow);
     return () => {
-      active = false;
+      mounted.current = false;
       window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
@@ -37,7 +37,9 @@ export default function GoogleButton() {
     setBusy(true);
     setError(undefined);
     try {
-      await startGoogle();
+      const url = await startGoogle();
+      // On a slow connection the person may have gone on by phone or email.
+      if (mounted.current) window.location.assign(url);
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'network_error' ? errorText(e.code) : en.signIn.socialFailed);
       setBusy(false);
