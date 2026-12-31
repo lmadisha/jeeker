@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
 import { useSession } from '../session';
+import { cancelGoogle } from './google';
 import GoogleButton from './GoogleButton';
 import { Body, Button, Screen, Title } from './ui';
 
@@ -20,13 +21,18 @@ export default function Welcome() {
     if (skipped.current && !socialTicket) heading.current?.focus();
   }, [socialTicket]);
 
+  function go(path: string) {
+    cancelGoogle();
+    router.push(path);
+  }
+
   return (
     <Screen>
       <div tabIndex={-1} ref={heading}><Title>{socialTicket ? en.signIn.socialLinkTitle : en.signIn.welcomeTitle}</Title></div>
       <Body>{socialTicket ? en.signIn.socialLinkBody : en.signIn.welcomeBody}</Body>
-      <Button label={en.signIn.continuePhone} onClick={() => router.push('/phone')} />
+      <Button label={en.signIn.continuePhone} onClick={() => go('/phone')} />
       {!socialTicket && <GoogleButton />}
-      <Button quiet label={en.signIn.continueEmail} onClick={() => router.push('/sign-in-email')} />
+      <Button quiet label={en.signIn.continueEmail} onClick={() => go('/sign-in-email')} />
       {socialTicket && (
         <Button quiet label={en.signIn.socialLinkSkip} onClick={() => { skipped.current = true; setSocialTicket(); }} />
       )}

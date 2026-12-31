@@ -134,14 +134,19 @@ test('the button keeps a verifier, sends its hash and works again after Back on 
   expect(googleButton().disabled).toBe(false);
 });
 
-test('a slow start does not take the person away from another way to sign in', async () => {
+test.each<[string, () => Promise<unknown>]>([
+  ['Continue with phone', () => click(en.signIn.continuePhone)],
+  ['Continue with email', () => click(en.signIn.continueEmail)],
+  ['leaving the page', () => render(null)],
+])('after %s a slow start leads nowhere', async (_case, go) => {
   const start = late(200, { url: '#google' });
   replies = { ...offered, '/v1/auth/social/google/start': [start.reply] };
   await render(<Welcome />);
   await click(en.signIn.continueGoogle);
-  await render(<p>phone form</p>);
+  await go();
   await start.answer();
   expect(window.location.hash).toBe('');
+  expect(sessionStorage.getItem(verifierKey)).toBeNull();
 });
 
 test.each<[string, Reply, string]>([
@@ -271,16 +276,16 @@ test('a lost connection keeps both buttons, and the repeat sends the same key', 
   expect(session.token).toBe('fixture-new');
 });
 
-test('a late answer does not replace a sign-in from another tab', async () => {
+test.each(['before', 'after'])('an answer %s this tab hears of a sign-in in another tab does not replace that', async (when) => {
   const added = late(204);
   replies = { ...signedInReply, '/v1/me/social': [added.reply] };
   await enterCode(true);
   await click(en.signIn.socialAdd);
-  await act(async () => {
-    writeToken('fixture-other-tab');
-    window.dispatchEvent(new StorageEvent('storage', { key: SESSION_TOKEN_KEY }));
-  });
+  writeToken('fixture-other-tab');
+  const hear = () => act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: SESSION_TOKEN_KEY })); });
+  if (when === 'after') await hear();
   await added.answer();
+  if (when === 'before') await hear();
   expect(session.token).toBe('fixture-other-tab');
 });
 

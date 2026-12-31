@@ -3,10 +3,10 @@
 import { ApiError, socialProviders } from '@jeeker/api-client';
 import { fontFamily, radius, size, space, type } from '@jeeker/design-tokens';
 import { en, errorText } from '@jeeker/i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { apiBaseUrl } from '../config';
-import { startGoogle } from './google';
+import { cancelGoogle, startGoogle } from './google';
 import { c, ErrorText, text } from './ui';
 
 /** Continue with Google (S-01), built to Google's button rules. Nothing where the API does not offer Google. */
@@ -15,10 +15,8 @@ export default function GoogleButton() {
   const [offered, setOffered] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const mounted = useRef(false);
 
   useEffect(() => {
-    mounted.current = true;
     socialProviders({ baseUrl: apiBaseUrl })
       .then(({ providers }) => setOffered(providers.includes('google')))
       .catch(() => setOffered(false));
@@ -26,7 +24,7 @@ export default function GoogleButton() {
     const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) setBusy(false); };
     window.addEventListener('pageshow', onPageShow);
     return () => {
-      mounted.current = false;
+      cancelGoogle();
       window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
@@ -37,9 +35,7 @@ export default function GoogleButton() {
     setBusy(true);
     setError(undefined);
     try {
-      const url = await startGoogle();
-      // On a slow connection the person may have gone on by phone or email.
-      if (mounted.current) window.location.assign(url);
+      await startGoogle();
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'network_error' ? errorText(e.code) : en.signIn.socialFailed);
       setBusy(false);
