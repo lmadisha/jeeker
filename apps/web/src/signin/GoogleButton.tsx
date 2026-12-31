@@ -21,7 +21,11 @@ export default function GoogleButton() {
       .then(({ providers }) => setOffered(providers.includes('google')))
       .catch(() => setOffered(false));
     // Back on Google's page brings this page out of the browser's memory, as it was left.
-    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) setBusy(false); };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      cancelGoogle();
+      setBusy(false);
+    };
     window.addEventListener('pageshow', onPageShow);
     return () => {
       cancelGoogle();

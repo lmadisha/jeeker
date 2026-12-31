@@ -138,6 +138,7 @@ test.each<[string, () => Promise<unknown>]>([
   ['Continue with phone', () => click(en.signIn.continuePhone)],
   ['Continue with email', () => click(en.signIn.continueEmail)],
   ['leaving the page', () => render(null)],
+  ['Back out of the browser’s memory', () => act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); })],
 ])('after %s a slow start leads nowhere', async (_case, go) => {
   const start = late(200, { url: '#google' });
   replies = { ...offered, '/v1/auth/social/google/start': [start.reply] };
