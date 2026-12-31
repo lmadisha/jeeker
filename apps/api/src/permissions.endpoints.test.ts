@@ -30,7 +30,7 @@ import { InMemoryBookingRepository } from './bookings/booking.repository.fake';
 import { InMemoryCancellationRepository } from './cancellations/cancellation.repository.fake';
 import { InMemoryCertificateRepository } from './certificates/certificate.repository.fake';
 import { InMemoryChatRepository } from './chat/chat.repository.fake';
-import type { Tx } from './db';
+import { DbError, type Tx } from './db';
 import { EmailOutbox } from './email/outbox';
 import { InMemoryDeviceRepository } from './devices/device.repository.fake';
 import { InMemoryEarningsRepository, type FakeEarningsBooking } from './earnings/earnings.repository.fake';
@@ -786,6 +786,44 @@ describe('the limit on changes per account', () => {
     const headers = path === '/v1/webhooks/payments' ? options.paymentProvider.signMessage(Buffer.from(body)) : undefined;
     expect((await request(method, path, options.tasksSecret, body, headers)).status).toBe(200);
   });
+});
+
+describe('the log', () => {
+  const charge = JSON.stringify({ id: 'fixture-event', type: 'CHARGE_SUCCEEDED', reference: randomUUID(), amount: { cents: 28750, currency: 'ZAR' } });
+
+  test.each([
+    ...Object.values(groups).flat().map(({ endpoint }) => ({ endpoint, payload: undefined })),
+    // One without a payload, such as GET /health, does no work here that could fail.
+    ...publicEndpoints.filter(({ payload }) => payload),
+    ...serviceEndpoints.map(({ endpoint }) => ({ endpoint, payload: charge })),
+  ])(
+    'gets no line for a refused request and one for an unexpected error: $endpoint', async ({ endpoint, payload }) => {
+      const { options } = await fixture();
+      const fail = () => Promise.reject(new DbError('57P01'));
+      const emailOutbox = new EmailOutbox({ transaction: fail }, { send: vi.fn() });
+      vi.spyOn(emailOutbox, 'start').mockReturnValue(() => {});
+      vi.spyOn(options.reconciliation, 'ledgerEntries').mockImplementation(fail);
+      vi.spyOn(options.reconciliation, 'replace').mockImplementation(fail);
+      const request = await serve({
+        ...options, emailOutbox, auth: { fixturePhone: fail }, signInAttempts: { use: fail, count: fail }, systemDb: { transaction: fail },
+      });
+      const lines: unknown[][] = [];
+      const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+        vi.spyOn(console, level).mockImplementation((...line) => void lines.push(line)));
+      onTestFinished(() => logs.forEach((log) => log.mockRestore()));
+      const [method, template] = endpoint.split(' ') as [string, string];
+      const path = template.replace(/\{[^}]+\}/g, () => randomUUID());
+
+      const refused = await request(method, path);
+      expect(Math.floor(refused.status / 100)).toBe(4);
+      expect(lines).toEqual([]);
+
+      const token = path.startsWith('/v1/tasks/') ? options.tasksSecret : 'probe';
+      const failed = await request(method, path, token, payload, options.paymentProvider.signMessage(Buffer.from(charge)));
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toEqual({ error: { code: 'internal_error', message: expect.any(String) } });
+      expect(lines).toEqual([[`Request failed: ${canonical(endpoint)} (DbError 57P01)`]]);
+    });
 });
 
 describe('a refused change moves no money', () => {

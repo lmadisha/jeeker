@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import type { ServerResponse } from 'node:http';
+import { connect, type AddressInfo } from 'node:net';
+import { setImmediate } from 'node:timers/promises';
 
 import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
-import { expect, test, vi } from 'vitest';
+import { DatabaseError } from 'pg';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 
-import type { SystemDb, Tx } from './db';
+import { DbError, type SystemDb, type Tx } from './db';
 import { InMemoryLedgerRepository } from './ledger/ledger.repository.fake';
 
 import { createApiServer } from './server';
@@ -352,4 +356,88 @@ webhookTest('routes only POST to the job applications handler', async ({ start }
   const get = await fetch(url);
   expect(get.status).toBe(405);
   expect(get.headers.get('allow')).toBe('POST');
+});
+
+describe('the line in the log for a request that fails', () => {
+  const phone = '+27000000001';
+
+  /** An API whose session check runs `check`, and every line that it writes. */
+  async function serve(check: () => Promise<never>) {
+    const lines: unknown[][] = [];
+    for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, level).mockImplementation((...line) => void lines.push(line));
+    }
+    const server = createApiServer({
+      auth: { fixturePhone: check }, paymentProvider: new FakePaymentProvider(randomUUID()), systemDb: unusedSystemDb,
+    }).listen(0, '127.0.0.1');
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      server.close();
+      server.closeAllConnections();
+    });
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    const call = (method: string, path: string, signal?: AbortSignal) =>
+      fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { Authorization: 'Bearer fixture' }, signal });
+    /** Resolves when the caller of the next request has left. */
+    const left = async () => {
+      const [, response] = await once(server, 'request') as [unknown, ServerResponse];
+      await once(response, 'close');
+    };
+    return { lines, port, call, left };
+  }
+
+  test.each<[string, unknown, string]>([
+    ['a database error', new DbError('23505', 'users_phone_key'), 'DbError 23505'],
+    ['a database error that still has its text', Object.assign(
+      new DatabaseError('duplicate key value violates unique constraint', 1, 'error'),
+      { code: '23505', detail: `Key (phone)=(${phone}) already exists.` },
+    ), 'error 23505'],
+    ['a connection that breaks off', new Error('Connection terminated unexpectedly'), 'Error'],
+    ['a database that is down', Object.assign(new Error('connect 10.0.0.1:5432'), { code: 'ECONNREFUSED' }), 'Error ECONNREFUSED'],
+    ['a provider that refuses', Object.assign(new Error(`https://storage.invalid/${phone}?signed`), { code: 403 }), 'Error 403'],
+    ['a bug', new TypeError(`${phone} is not a function`), 'TypeError'],
+    ['a code that is a PIN', Object.assign(new Error('Wrong PIN'), { code: '123456' }), 'Error'],
+    ['a thrown text', `No account for ${phone}`, 'string'],
+  ])('names the kind of %s and nothing else about it', async (_name, error, kind) => {
+    const { call, lines } = await serve(() => Promise.reject(error));
+    expect((await call('GET', '/v1/me')).status).toBe(500);
+    expect(lines).toEqual([[`Request failed: GET /v1/me (${kind})`]]);
+  });
+
+  test.each([
+    ['DELETE', '/v1/me/devices/ExpoPushToken%5Bfixture%5D', '/v1/me/devices/{id}'],
+    ['GET', `/v1/workers/${phone}/profile?lat=-33.92&lng=18.42`, '/v1/workers/{id}/profile'],
+    ['GET', `/v1/jobs/open?phone=${phone}`, '/v1/jobs/open'],
+  ])('leaves tokens, ids and the query out of the route: %s %s', async (method, path, route) => {
+    const { call, lines } = await serve(() => Promise.reject(new Error('fixture')));
+    expect((await call(method, path)).status).toBe(500);
+    expect(lines).toEqual([[`Request failed: ${method} ${route} (Error)`]]);
+  });
+
+  test('is written when the caller has left before the work fails', async () => {
+    let fail!: (error: Error) => void;
+    const check = vi.fn(() => new Promise<never>((_resolve, reject) => { fail = reject; }));
+    const { call, left, lines } = await serve(check);
+    const caller = new AbortController();
+    const gone = left();
+    const answer = call('GET', '/v1/me', caller.signal);
+    await vi.waitFor(() => expect(check).toHaveBeenCalled());
+    caller.abort();
+    await expect(answer).rejects.toThrow();
+    await gone;
+    fail(new DbError('57P01'));
+    await setImmediate();
+    expect(lines).toEqual([['Request failed: GET /v1/me (DbError 57P01)']]);
+  });
+
+  test('is not written for a caller who leaves halfway through sending', async () => {
+    const { port, left, lines } = await serve(() => Promise.reject(new Error('fixture')));
+    const gone = left();
+    const socket = connect(port, '127.0.0.1');
+    socket.write(`POST ${webhookPath} HTTP/1.1\r\nHost: fixture\r\nContent-Length: 100\r\n\r\nhalf`, () => socket.destroy());
+    await gone;
+    await setImmediate();
+    expect(lines).toEqual([]);
+  });
 });

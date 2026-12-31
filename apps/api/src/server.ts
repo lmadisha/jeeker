@@ -38,7 +38,7 @@ import type { AdminUserRepository } from './admin-users/user-admin.repository';
 import { createAdminUserRoute } from './admin-users/routes';
 import type { AdminCategoryRepository } from './admin-categories/category.repository';
 import { createAdminCategoryRoute } from './admin-categories/routes';
-import { sendError } from './http';
+import { sendError, sendFailure } from './http';
 import { AccountService } from './accounts/account.service';
 import { accountErasure, startAccountErasure } from './accounts/erasure';
 import { createPhotoRoute } from './accounts/photo';
@@ -359,6 +359,7 @@ export function createApiHandler({
   );
   const handler = (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url?.split('?', 1)[0];
+    const failed = (message: string) => (error: unknown) => sendFailure(request, response, error, message);
     if (allowedOrigin && request.headers.origin === allowedOrigin) {
       response.setHeader('Access-Control-Allow-Origin', allowedOrigin);
       response.setHeader('Vary', 'Origin');
@@ -378,118 +379,81 @@ export function createApiHandler({
     }
 
     if (path === '/v1/tasks/email-outbox') {
-      void emailOutboxTask(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not drain the email outbox.');
-      });
+      void emailOutboxTask(request, response).catch(failed('Could not drain the email outbox.'));
       return;
     }
 
     if (path === '/v1/tasks/reconcile') {
-      void reconcileTask(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not save payment reconciliation.');
-      });
+      void reconcileTask(request, response).catch(failed('Could not save payment reconciliation.'));
       return;
     }
 
     if (path === '/v1/webhooks/payments') {
-      void handlePaymentWebhook(request, response).catch(() => {
-        // Never log the error object: database errors can echo row values.
-        console.error('Payment webhook processing failed');
-        if (!response.destroyed) {
-          sendError(response, 500, 'internal_error', 'Payment webhook processing failed.');
-        }
-      });
+      void handlePaymentWebhook(request, response).catch(failed('Payment webhook processing failed.'));
       return;
     }
 
     if (path === '/v1/auth/pin' || path === '/v1/auth/session') {
-      void authRoutes(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not sign in.');
-      });
+      void authRoutes(request, response, path).catch(failed('Could not sign in.'));
       return;
     }
 
     if (path === '/v1/admin/overview') {
-      void adminOverviewRoute(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the admin overview.');
-      });
+      void adminOverviewRoute(request, response).catch(failed('Could not load the admin overview.'));
       return;
     }
 
     if (path === '/v1/admin/reconciliation/latest') {
-      void latestReconciliationRoute(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load payment reconciliation.');
-      });
+      void latestReconciliationRoute(request, response).catch(failed('Could not load payment reconciliation.'));
       return;
     }
 
     if (path && /^\/v1\/admin\/(verifications|certificates)(\/|$)/.test(path)) {
-      // Discard provider and database errors here: they may contain the document path or a signed link.
-      void adminVerificationRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the verification request.');
-      });
+      void adminVerificationRoute(request, response, path).catch(failed('Could not process the verification request.'));
       return;
     }
 
     if (path && /^\/v1\/admin\/jobs(\/|$)/.test(path)) {
-      void adminJobRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the job review request.');
-      });
+      void adminJobRoute(request, response, path).catch(failed('Could not process the job review request.'));
       return;
     }
 
     if (path && /^\/v1\/admin\/failed-payments(\/|$)/.test(path)) {
-      void adminFailedPaymentRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the payment request.');
-      });
+      void adminFailedPaymentRoute(request, response, path).catch(failed('Could not process the payment request.'));
       return;
     }
     if (path && /^\/v1\/admin\/disputes(\/|$)/.test(path)) {
-      void adminDisputeRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the dispute request.');
-      });
+      void adminDisputeRoute(request, response, path).catch(failed('Could not process the dispute request.'));
       return;
     }
 
     if (path && /^\/v1\/admin\/reports(\/|$)/.test(path)) {
-      void adminReportRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the report request.');
-      });
+      void adminReportRoute(request, response, path).catch(failed('Could not process the report request.'));
       return;
     }
 
     if (path && /^\/v1\/admin\/(audit-log|staff|users\/[^/]+\/admin-level)$/.test(path)) {
-      void adminAuditRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the audit request.');
-      });
+      void adminAuditRoute(request, response, path).catch(failed('Could not process the audit request.'));
       return;
     }
 
     if (path && /^\/v1\/admin\/users(\/[^/]+(\/suspend)?)?$/.test(path)) {
-      void adminUserRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the user request.');
-      });
+      void adminUserRoute(request, response, path).catch(failed('Could not process the user request.'));
       return;
     }
 
     if (path && /^\/v1\/admin\/categories(\/|$)/.test(path)) {
-      void adminCategoryRoute(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the category request.');
-      });
+      void adminCategoryRoute(request, response, path).catch(failed('Could not process the category request.'));
       return;
     }
 
     if (path === '/v1/me/phone' || path === '/v1/me/phone/verify') {
-      void phoneRoutes(request, response, path.endsWith('/verify')).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the phone request.');
-      });
+      void phoneRoutes(request, response, path.endsWith('/verify')).catch(failed('Could not process the phone request.'));
       return;
     }
 
     if (path === '/v1/me/email' || path === '/v1/me/email/verify') {
-      void emailRoutes(request, response, path.endsWith('/verify')).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the email request.');
-      });
+      void emailRoutes(request, response, path.endsWith('/verify')).catch(failed('Could not process the email request.'));
       return;
     }
 
@@ -506,44 +470,29 @@ export function createApiHandler({
         policyUrls,
         now,
         storage,
-      }).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not load the account.');
-      });
+      }).catch(failed('Could not load the account.'));
       return;
     }
 
     if (path === '/v1/me/delete') {
-      void erasure.handle(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process account deletion.');
-      });
+      void erasure.handle(request, response).catch(failed('Could not process account deletion.'));
       return;
     }
 
     const devicePath = path?.match(/^\/v1\/me\/devices(?:\/([^/]+))?$/);
     if (devicePath) {
-      void deviceRoute(request, response, devicePath[1]).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not process the push device request.');
-      });
+      void deviceRoute(request, response, devicePath[1]).catch(failed('Could not process the push device request.'));
       return;
     }
 
     if (path === '/v1/me/payout-account') {
-      // Provider and database errors can quote bank details, so none is logged or returned.
-      void payoutAccountRoute(request, response).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not process the payout account request.');
-      });
+      void payoutAccountRoute(request, response).catch(failed('Could not process the payout account request.'));
       return;
     }
 
     const certificatePath = path?.match(/^\/v1\/me\/certificates(?:\/([^/]+))?$/);
     if (certificatePath) {
-      // Storage and database errors can contain private certificate data.
-      void certificateRoutes(request, response, certificatePath[1]).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the certificate.');
-      });
+      void certificateRoutes(request, response, certificatePath[1]).catch(failed('Could not process the certificate.'));
       return;
     }
 
@@ -553,10 +502,7 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use GET or PUT for /v1/me/id-document.');
         return;
       }
-      // Discard provider and database errors here: they may contain the document path.
-      void idDocumentRoute(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the ID document.');
-      });
+      void idDocumentRoute(request, response).catch(failed('Could not process the ID document.'));
       return;
     }
 
@@ -566,10 +512,7 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use PUT for /v1/me/photo.');
         return;
       }
-      void uploadPhoto(request, response).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not upload the profile photo.');
-      });
+      void uploadPhoto(request, response).catch(failed('Could not upload the profile photo.'));
       return;
     }
 
@@ -579,17 +522,13 @@ export function createApiHandler({
         response.setHeader('Allow', 'GET, PUT, DELETE');
         return sendError(response, 405, 'method_not_allowed', 'Use GET, PUT or DELETE for a block.');
       }
-      void manageBlock(request, response, blockTarget).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not access the block.');
-      });
+      void manageBlock(request, response, blockTarget).catch(failed('Could not access the block.'));
       return;
     }
 
     if (path === '/v1/support-requests' || path === '/v1/support-requests/mine'
       || (path && /^\/v1\/admin\/support-requests(\/|$)/.test(path))) {
-      return void support(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the support request.');
-      });
+      return void support(request, response, path).catch(failed('Could not process the support request.'));
     }
 
     if (path === '/v1/reports') {
@@ -597,9 +536,7 @@ export function createApiHandler({
         response.setHeader('Allow', 'POST');
         return sendError(response, 405, 'method_not_allowed', 'Use POST to create a report.');
       }
-      void postReport(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not send the report.');
-      });
+      void postReport(request, response).catch(failed('Could not send the report.'));
       return;
     }
 
@@ -616,10 +553,7 @@ export function createApiHandler({
       const pending = mediaId === undefined
         ? offeringRoutes.upload(request, response, categoryId)
         : offeringRoutes.remove(request, response, categoryId, mediaId);
-      void pending.catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not change the offering media.');
-      });
+      void pending.catch(failed('Could not change the offering media.'));
       return;
     }
 
@@ -636,10 +570,7 @@ export function createApiHandler({
         id === undefined
           ? offeringRoutes.list(request, response)
           : offeringRoutes.save(request, response, id);
-      void pending.catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not save the offering.');
-      });
+      void pending.catch(failed('Could not save the offering.'));
       return;
     }
 
@@ -649,10 +580,7 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use POST for /v1/me/roles.');
         return;
       }
-      void handlePostRoles(request, response, { service, replays }).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not change the account.');
-      });
+      void handlePostRoles(request, response, { service, replays }).catch(failed('Could not change the account.'));
       return;
     }
 
@@ -663,10 +591,7 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use POST to hire an applicant.');
         return;
       }
-      void bookingRoutes.hire(request, response, hireId).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not hire this applicant.');
-      });
+      void bookingRoutes.hire(request, response, hireId).catch(failed('Could not hire this applicant.'));
       return;
     }
 
@@ -677,10 +602,7 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use POST to resume checkout.');
         return;
       }
-      void bookingRoutes.checkout(request, response, checkoutId).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not resume checkout.');
-      });
+      void bookingRoutes.checkout(request, response, checkoutId).catch(failed('Could not resume checkout.'));
       return;
     }
 
@@ -693,9 +615,7 @@ export function createApiHandler({
         return;
       }
       const handler = dispute[2] === 'dispute' ? bookingRoutes.dispute : bookingRoutes.disputePhoto;
-      void handler(request, response, dispute[1]!).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the booking dispute.');
-      });
+      void handler(request, response, dispute[1]!).catch(failed('Could not process the booking dispute.'));
       return;
     }
 
@@ -707,9 +627,7 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use POST to submit a review.');
         return;
       }
-      void bookingRoutes.submitReview(request, response, reviewId).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not submit the review.');
-      });
+      void bookingRoutes.submitReview(request, response, reviewId).catch(failed('Could not submit the review.'));
       return;
     }
 
@@ -724,10 +642,7 @@ export function createApiHandler({
       const handler = completion[2] === 'confirm' ? bookingRoutes.confirm
         : completion[2] === 'cancel' ? bookingRoutes.cancel
         : completion[2] === 'mark-done' ? bookingRoutes.markDone : bookingRoutes.proofPhoto;
-      void handler(request, response, completion[1]!).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not update booking completion.');
-      });
+      void handler(request, response, completion[1]!).catch(failed('Could not update booking completion.'));
       return;
     }
 
@@ -738,32 +653,24 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'This method is unavailable for chat.');
         return;
       }
-      void chatRoutes(request, response, threadId).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load the conversation.');
-      });
+      void chatRoutes(request, response, threadId).catch(failed('Could not load the conversation.'));
       return;
     }
 
     const notificationsPath = path?.match(/^\/v1\/notifications(\/read)?$/);
     if (notificationsPath) {
-      void notificationRoute(request, response, notificationsPath[1] ? 'read' : undefined).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load notifications.');
-      });
+      void notificationRoute(request, response, notificationsPath[1] ? 'read' : undefined).catch(failed('Could not load notifications.'));
       return;
     }
 
     if (path === '/v1/me/earnings') {
-      void earningsRoute(request, response).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load earnings.');
-      });
+      void earningsRoute(request, response).catch(failed('Could not load earnings.'));
       return;
     }
 
     const paymentPath = path?.match(/^\/v1\/me\/payments(?:\/([^/]+)\/receipt)?$/);
     if (paymentPath) {
-      void paymentRoute(request, response, paymentPath[1]).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load payments.');
-      });
+      void paymentRoute(request, response, paymentPath[1]).catch(failed('Could not load payments.'));
       return;
     }
 
@@ -781,10 +688,7 @@ export function createApiHandler({
         : bookingId === undefined
           ? bookingRoutes.list(request, response)
           : bookingRoutes.find(request, response, bookingId);
-      void read.catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not load bookings.');
-      });
+      void read.catch(failed('Could not load bookings.'));
       return;
     }
 
@@ -795,10 +699,7 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', 'Use GET to read a profile.');
         return;
       }
-      void profileRoute(request, response, workerId).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', 'Could not load the profile.');
-      });
+      void profileRoute(request, response, workerId).catch(failed('Could not load the profile.'));
       return;
     }
 
@@ -814,9 +715,7 @@ export function createApiHandler({
       const result = withdrawalId === undefined
         ? jobRoutes.myApplications(request, response)
         : jobRoutes.withdraw(request, response, withdrawalId);
-      void result.catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not process the application request.');
-      });
+      void result.catch(failed('Could not process the application request.'));
       return;
     }
 
@@ -828,10 +727,8 @@ export function createApiHandler({
         sendError(response, 405, 'method_not_allowed', reject ? 'Use POST to reject an application.' : 'Use POST to update the shortlist.');
         return;
       }
-      void jobRoutes.reviewApplication(request, response, reviewMatch[1]!, reject).catch(() => {
-        if (!response.destroyed)
-          sendError(response, 500, 'internal_error', reject ? 'Could not reject the application.' : 'Could not update the shortlist.');
-      });
+      void jobRoutes.reviewApplication(request, response, reviewMatch[1]!, reject)
+        .catch(failed(reject ? 'Could not reject the application.' : 'Could not update the shortlist.'));
       return;
     }
 
@@ -882,9 +779,7 @@ export function createApiHandler({
         : recommendationsPath
           ? jobRoutes.recommend(request, response)
           : route(request, response, openJobId);
-      void pending.catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not load jobs.');
-      });
+      void pending.catch(failed('Could not load jobs.'));
       return;
     }
 
