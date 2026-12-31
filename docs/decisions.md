@@ -342,6 +342,7 @@ The owner answers these questions. When one is answered, delete its row and writ
 - GitHub Actions starts the nightly payment check, and every 5 minutes the sending of waiting emails, by calling the API with its own secret and a retry key. So the machine is separate from staff sessions. The API also sends emails by itself. (#121, #310)
 - An API process remembers answers to repeated requests for up to 24 hours. Answers of the code endpoints go after 10 minutes, the life of a code, because they can hold a sign-in token. Each of its stores holds 10,000 and drops the oldest first. For a longer or shared memory, see [Open](#open). (#314, #288)
 - Two requests with the same key at the same moment do the work once in an API process: the second waits for the first. (#73)
+- When a database connection breaks off, only the request that uses it fails, with a `500`. The API does not try the work again by itself: if the answer to a commit is lost, it cannot know whether the work was saved. (#418)
 - `can()` gets the owner and the parties of a record. A permission for "own" records without a record is refused. (#63)
 - Reading your own records needs no new permission: notices use `account.manage`, and earnings and payments use `bookings.view`. So the permission matrix stays short. (#96, #101, #115)
 - An error's `message` is English for developers. The apps show their own text for its `code`, from the language files. (#63)

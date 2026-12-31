@@ -66,6 +66,9 @@ function createTransactionPool(connectionString: string) {
   const pool = new Pool({ connectionString });
   // An idle client dropping must not crash the process or log connection details.
   pool.on('error', () => console.error('Database pool error'));
+  // Nor must a client in use, which the pool does not listen to. Its request still fails, at the latest at the commit,
+  // and the pool drops the client on release. Not `once`: a lost client can emit 'error' twice.
+  pool.on('connect', (client) => client.on('error', () => {}));
 
   async function run<T>(fn: (tx: Tx, transactionId: string) => Promise<T>) {
     const client = await pool.connect();

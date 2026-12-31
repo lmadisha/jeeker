@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- When Jeeker loses its connection to the database for a moment, only what you were doing right then fails, and you can try it again. Before, Jeeker could stop for everyone (#418).
+
 - When you post or edit a job, you can now set how many people may apply. When the limit is reached, the job takes no more applications and leaves the job lists (#81).
 
 - In the app, each step of posting or editing a job now opens at its top. Before, on a small phone or with large text, the next step could open further down (#81).
