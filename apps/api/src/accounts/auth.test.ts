@@ -1172,12 +1172,17 @@ test('Google is refused to staff, to suspended accounts and for a second or take
   expect(await me(signedIn.body.token)).toMatchObject({ suspended: true });
 });
 
-test('an account that becomes staff while Google signs it in gets no session', async () => {
+test.each<[string, (users: InMemoryUserRepository) => void]>([
+  ['becomes staff', (users) => { users.users[0]!.adminLevel = 'support'; }],
+  ['loses its Google account to another one', (users) => {
+    vi.spyOn(users, 'findBySocial').mockResolvedValueOnce({ id: randomUUID() });
+  }],
+])('an account that %s while Google signs it in gets no session', async (_name, change) => {
   const { flow, session, add, byPhone, users } = await startWithGoogle();
   expect((await add(await flow(), await byPhone())).status).toBe(204);
   const create = users.createSession.bind(users);
   vi.spyOn(users, 'createSession').mockImplementationOnce((...args) => {
-    users.users[0]!.adminLevel = 'support';
+    change(users);
     return create(...args);
   });
   expect(await session(await flow())).toMatchObject(sessionExpired);
@@ -1240,9 +1245,10 @@ test('one connection gets 60 social sign-in requests a minute', async () => {
 
 test('the callback still answers 303 when the counter store is away', async () => {
   const store = memorySignInAttempts();
-  const { callback } = await startWithGoogle({ signInAttempts: store });
+  const { begin, callback } = await startWithGoogle({ signInAttempts: store });
+  const { back } = await begin();
   vi.spyOn(store, 'count').mockRejectedValue(new Error('unavailable'));
-  expect((await callback('state=a&code=b')).toString()).toBe('error=failed');
+  expect((await callback(back.toString())).toString()).toBe('error=failed');
 });
 
 test.each<[string, Partial<ApiServerOptions>]>([
