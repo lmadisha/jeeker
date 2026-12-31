@@ -763,6 +763,23 @@ $$;
 
 
 --
+-- Name: check_application_limit(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.check_application_limit() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+begin
+  if public.job_is_full(new.job_id, true) then
+    raise exception 'job has reached its limit of applications' using errcode = 'JK008';
+  end if;
+  return null;
+end
+$$;
+
+
+--
 -- Name: check_application_requirements(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1409,7 +1426,7 @@ CREATE FUNCTION public.guard_application_insert() RETURNS trigger
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 begin
-  perform 1 from public.jobs where id = new.job_id and status = 'open' for share;
+  perform 1 from public.jobs where id = new.job_id and status = 'open' for no key update;
   if not found then
     raise exception 'job is not open' using errcode = '42501';
   end if;
@@ -1909,6 +1926,22 @@ CREATE FUNCTION public.job_decided_by_actor(p_job uuid, p_action text) RETURNS b
     where actor.is_active and actor.admin_level in ('moderator', 'super_admin')
       and l.target_type = 'job' and l.target_id = p_job and l.action = p_action
   )
+$$;
+
+
+--
+-- Name: job_is_full(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.job_is_full(p_job_id uuid, p_inserted boolean DEFAULT false) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select j.applicant_cap is not null and j.applicant_cap <= (
+    select count(*) - p_inserted::integer from public.applications a
+    where a.job_id = j.id and a.status <> 'withdrawn'
+  )
+  from public.jobs j where j.id = p_job_id
 $$;
 
 
@@ -3294,6 +3327,7 @@ CREATE TABLE public.jobs (
     area text,
     public_location public.geography(Point,4326) GENERATED ALWAYS AS ((public.st_snaptogrid((location)::public.geometry, (0.01)::double precision))::public.geography) STORED NOT NULL,
     CONSTRAINT jobs_applicant_cap_check CHECK ((applicant_cap > 0)),
+    CONSTRAINT jobs_applicant_cap_covers_workers CHECK ((applicant_cap >= workers_needed)),
     CONSTRAINT jobs_area_check CHECK (((char_length(area) >= 1) AND (char_length(area) <= 80))),
     CONSTRAINT jobs_price_cents_check CHECK ((price_cents > 0)),
     CONSTRAINT jobs_workers_needed_check CHECK ((workers_needed > 0))
@@ -4434,6 +4468,13 @@ CREATE INDEX unmatched_charges_pending ON public.unmatched_charges USING btree (
 --
 
 CREATE UNIQUE INDEX users_verified_email_unique ON public.users USING btree (email) WHERE (email_verified_at IS NOT NULL);
+
+
+--
+-- Name: applications applications_check_limit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER applications_check_limit AFTER INSERT ON public.applications FOR EACH ROW WHEN ((CURRENT_USER = 'jeeker_app'::name)) EXECUTE FUNCTION public.check_application_limit();
 
 
 --
@@ -6197,4 +6238,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228101500'),
     ('20261228222500'),
     ('20261229082434'),
-    ('20261229085312');
+    ('20261229085312'),
+    ('20261231011600');
