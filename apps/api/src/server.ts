@@ -402,9 +402,7 @@ export function createApiHandler({
     }
 
     if (path === '/v1/me/social' || path === '/v1/auth/social' || path?.startsWith('/v1/auth/social/')) {
-      void socialRoutes(request, response, path).catch(() => {
-        if (!response.destroyed) sendError(response, 500, 'internal_error', 'Could not sign in.');
-      });
+      void socialRoutes(request, response, path).catch(failed('Could not sign in.'));
       return;
     }
 
