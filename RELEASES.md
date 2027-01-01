@@ -13,6 +13,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - In the app, each step of posting or editing a job now opens at its top. Before, on a small phone or with large text, the next step could open further down (#81).
 
+- When Jeeker loses its connection to the database for a moment, only what you were doing right then fails, and you can try it again. Before, Jeeker could stop for everyone (#418).
+
 - On Android, clips that were added on the website from an iPhone or a Mac now play. Before, the phone downloaded the file and showed an empty page (#452).
 
 - Photos and clips you add no longer carry hidden details, such as the place where you took them, the time and your phone. Phones save these in the file, and Jeeker now removes them. The picture and the sound stay the same (#419).

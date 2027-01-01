@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
-import { Client, type QueryResult } from 'pg';
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { Client, type PoolClient, type QueryResult } from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { createDb, createSystemDb, type SystemDb, type Tx } from './db';
 
@@ -10,7 +10,7 @@ const url = process.env.TEST_APP_DATABASE_URL;
 const adminUrl = process.env.TEST_DATABASE_URL;
 const systemUrl = process.env.TEST_SYSTEM_DATABASE_URL;
 
-describe.skipIf(!url || !adminUrl || !systemUrl)('a signed-in account needs a proof from the API', () => {
+describe.skipIf(!url || !adminUrl || !systemUrl)("the API's two database handles", () => {
   const admin = new Client({ connectionString: adminUrl });
   const system = createSystemDb(systemUrl!);
   const db = createDb(url!, system);
@@ -154,6 +154,39 @@ describe.skipIf(!url || !adminUrl || !systemUrl)('a signed-in account needs a pr
       const work = vi.fn(async () => 'ran');
       await expect(other.asUser(worker, work)).rejects.toThrow('actor key');
       expect(work).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each<[string, SystemDb['transaction']]>([
+    ['request pool', (fn) => db.asUser(worker, fn)],
+    ['jeeker_system pool', (fn) => system.transaction(fn)],
+  ])('PostgreSQL closes a connection of the %s', (_pool, transaction) => {
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    test.each([
+      ['while a query runs', 'PgSleep'],
+      ['right before the commit', 'ClientRead'],
+    ])('%s: only that request fails', async (_moment, event) => {
+      const logs = (['log', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(console, level));
+      let lost = 0;
+      let ended: Promise<unknown> | undefined;
+      const work = vi.fn(async (tx: Tx) => {
+        lost = await backend(tx);
+        ended = new Promise((resolve) => { (tx as PoolClient).once('end', resolve); });
+        const closed = vi.waitFor(async () => {
+          const { rows } = await admin.query(
+            'select pg_terminate_backend(pid) from pg_stat_activity where pid = $1 and wait_event = $2', [lost, event],
+          );
+          expect(rows).toHaveLength(1);
+        });
+        await Promise.all([closed, event === 'PgSleep' ? tx.query('select pg_sleep(60)') : ended]);
+      });
+      await expect(transaction(work)).rejects.toThrow();
+      // An 'error' event that nobody listens to ends the API. Vitest survives it, but then pg never gets to 'end'.
+      await ended;
+      expect(work).toHaveBeenCalledOnce();
+      expect(await transaction(backend)).not.toBe(lost);
+      for (const log of logs) expect(log).not.toHaveBeenCalled();
     });
   });
 });
