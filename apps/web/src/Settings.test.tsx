@@ -194,13 +194,15 @@ const full = { ...account, phone: '+27820000000', email: 'me@example.net', email
 async function open(me: object, offered = false) {
   const requests: { path: string; method: string; key?: string }[] = [];
   const answers: Record<string, string[]> = {};
-  const state = { me };
+  /** Without an account the next read of it gets no answer. */
+  const state: { me?: object } = { me };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', async (url: string, init: { method: string; headers: Record<string, string> }) => {
     const path = url.slice(url.indexOf('/v1/'));
     requests.push({ path, method: init.method, key: init.headers['Idempotency-Key'] });
     if (path === '/v1/auth/social') return new Response(JSON.stringify({ providers: offered ? ['google'] : [] }));
-    if (path === '/v1/me') return new Response(JSON.stringify(state.me));
+    if (path === '/v1/me' && state.me) return new Response(JSON.stringify(state.me));
+    if (path === '/v1/me') throw new TypeError('lost');
     if (path === '/v1/auth/social/google/start') return new Response(JSON.stringify({ url: '#google' }));
     if (answers[path]?.shift() === 'lost') throw new TypeError('lost');
     return new Response(null, { status: 204 });
@@ -251,16 +253,49 @@ test('Google: removed after a question, with the same key after a lost answer, a
 test.each<[string, string[] | undefined, string | undefined, string | undefined]>([
   ['gone all the same', [], t.removed, t.removed],
   ['still there', ['google'], t.on, t.remove],
-  ['not known', undefined, undefined, undefined],
+  ['no answer again, so the saved copy says nothing about Google', undefined, undefined, undefined],
 ])('Keep Google after a lost answer reads the account again: %s', async (_case, social_providers, shown, focused) => {
+  writeToken('token');
   const page = await open({ ...full, social_providers: ['google'] });
   await page.click(t.remove);
   page.answers['/v1/me/social/google'] = ['lost'];
-  page.state.me = { ...full, social_providers };
+  page.state.me = social_providers && { ...full, social_providers };
   await page.click(t.remove);
   await page.click(t.keep);
+  expect(page.container.textContent).toContain(full.email);
   expect([t.on, t.removed].filter((line) => page.container.textContent!.includes(line))).toEqual(shown ? [shown] : []);
   if (focused) expect(document.activeElement!.textContent).toBe(focused);
+  await page.close();
+  localStorage.clear();
+  offlineStorage.clear();
+});
+
+test('after Keep Google with nothing to focus, the focus does not jump to Google later', async () => {
+  const page = await open({ ...full, social_providers: ['google'] });
+  await page.click(t.remove);
+  page.answers['/v1/me/social/google'] = ['lost'];
+  page.state.me = full;
+  await page.click(t.remove);
+  await page.click(t.keep);
+  page.state.me = { ...full, social_providers: ['google'] };
+  await page.click(en.email.change);
+  await page.click(en.settings.back);
+  expect(page.button(t.remove)).toBeDefined();
+  expect(document.activeElement).not.toBe(page.button(t.remove));
+  await page.close();
+});
+
+test('Google was removed and is added again elsewhere: the next look at the account takes the message away', async () => {
+  const page = await open({ ...full, social_providers: ['google'] });
+  await page.click(t.remove);
+  page.state.me = { ...full, social_providers: [] };
+  await page.click(t.remove);
+  expect(page.container.textContent).toContain(t.removed);
+  page.state.me = { ...full, social_providers: ['google'] };
+  await page.click(en.email.change);
+  await page.click(en.settings.back);
+  expect(page.container.textContent).toContain(t.on);
+  expect(page.container.textContent).not.toContain(t.removed);
   await page.close();
 });
 

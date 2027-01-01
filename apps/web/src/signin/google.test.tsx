@@ -500,8 +500,29 @@ test.each([
   ['staff', { permissions: {} }],
 ])('from Settings: an account that is %s by now gets no code', async (_case, change) => {
   await backToSettings({ ...mine, ...change });
-  expect(container.textContent).toContain(en.settings.google.notAdded);
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
   expect(labels()).toEqual([en.settings.back]);
+});
+
+test('from Settings: suspended by the time the code is typed, so the code stays unused', async () => {
+  await backToSettings(mine);
+  await click(en.signIn.sendSms);
+  await settle();
+  replies['/v1/me'] = [{ body: { ...mine, suspended: true } }];
+  await typeCode();
+  expect(posts(codeSessionPath)).toEqual([]);
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
+  expect(labels()).toEqual([en.settings.back]);
+});
+
+test('no way back while a new code is on its way: its answer would name the old number on the next page', async () => {
+  replies = { [codePath]: ['never'] };
+  await render(null);
+  await act(async () => session.startPin('fixture@example.net', 0, 'email'));
+  await render(<Pin onBack={() => {}} />);
+  expect(button(en.push.back).disabled).toBe(false);
+  await click(en.signIn.emailCodeResend);
+  expect(button(en.push.back).disabled).toBe(true);
 });
 
 test.each([

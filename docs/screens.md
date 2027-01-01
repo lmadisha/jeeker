@@ -77,7 +77,8 @@ same. Adding is on the web only: where Google sign-in is set up, the part also s
 without Google, with **Continue with Google**. That comes back from Google to a code
 for the account's own number or confirmed address, then to “Add Google to your
 account?”. The open session stays signed in. Cancelled or failed at Google, the page
-says that Google was not added and leads back to Settings.
+says that Google was not added and leads back to Settings. A suspended account gets
+no code there and reads that Google cannot be added.
 
 S-03a (FR-01, FR-08, FR-14) opens when applying, hiring or checking out requires
 the caller to add a verified mobile number. The user enters a phone number and

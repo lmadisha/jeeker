@@ -55,9 +55,9 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
   useEffect(() => {
     const target = returnFocus.current?.current;
     if (view === 'delete') deletionHeading.current?.focus();
-    // Not there while the account is read again: then the focus waits for it.
-    else if (target) {
-      (target.querySelector('button') ?? target).focus();
+    // Not there while the account is read again: then the focus waits, but not longer than that.
+    else if (target || state.me) {
+      (target?.querySelector('button') ?? target)?.focus();
       returnFocus.current = undefined;
     }
   }, [view, state.me]);
@@ -95,7 +95,7 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
     onBack={() => { returnFocus.current = google; closeForm(); }} />;
   const urls = me?.policy_urls;
   const hasGoogle = me?.social_providers?.includes('google');
-  const googleRemoved = removal === 'removed' || (removal === 'unsure' && !!me?.social_providers && !hasGoogle);
+  const googleRemoved = !hasGoogle && (removal === 'removed' || (removal === 'unsure' && !!me?.social_providers));
   const showPolicies = policyKinds.some((kind) => urls?.[kind]) || cancellation.length > 0;
   return <Screen>
     <PageLink href="/profile" />

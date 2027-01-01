@@ -104,9 +104,10 @@ email address of the account. `POST /v1/auth/session` does not change.
 - The ticket says when Google answered. Adding needs a session that is newer than
   that answer, so a code is entered after Google and an open session alone adds
   nothing. The code may have been sent before: any code that still works proves
-  the same. A repeated sign-in with the same code and key counts as a new one.
-  Signing in needs an answer that is newer than the moment when Google was added,
-  so a ticket from before a removal stays dead.
+  the same. A repeat with the same code and key returns the same session, or from
+  another instance a new one, which counts as a new sign-in. Signing in needs an
+  answer that is newer than the moment when Google was added, so a ticket from
+  before a removal stays dead.
 - `DELETE /v1/me/social/google` removes Google from the account of the session.
   It needs no code. Other sessions that Google opened end; the one that asks and
   those from a code stay, and count as old, so adding Google again takes a new

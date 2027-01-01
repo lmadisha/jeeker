@@ -127,7 +127,7 @@ export default function Pin({ onPhoneVerified, confirm, onBack }: {
           disabled={wait > 0 || busy || sending}
         />
       </form>
-      {onBack && <Button quiet label={en.push.back} onClick={onBack} disabled={busy} />}
+      {onBack && <Button quiet label={en.push.back} onClick={onBack} disabled={busy || sending} />}
     </Screen>
   );
 }

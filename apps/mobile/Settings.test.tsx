@@ -72,6 +72,7 @@ vi.mock('./src/signin/ui', () => ({
   Button: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) =>
     <button disabled={disabled} onClick={onPress}>{label}</button>,
   ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  Field: () => <input />,
   Screen: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   Title: ({ children }: { children: ReactNode }) => <h1>{children}</h1>,
   useTheme: () => ({ colours: {} }),
@@ -186,7 +187,8 @@ async function open(me: object) {
   mocks.files.clear();
   const requests: { path: string; method: string; key?: string }[] = [];
   const answers: 'lost'[] = [];
-  const state = { me };
+  /** Without an account the next read of it gets no answer. */
+  const state: { me?: object } = { me };
   vi.stubGlobal('fetch', async (url: string, init: { method: string; headers: Record<string, string> }) => {
     const path = url.slice(url.indexOf('/v1/'));
     requests.push({ path, method: init.method, key: init.headers['Idempotency-Key'] });
@@ -194,6 +196,7 @@ async function open(me: object) {
       if (answers.shift()) throw new TypeError('lost');
       return { ok: true, status: 204, json: async () => { throw new SyntaxError(); } };
     }
+    if (path === '/v1/me' && !state.me) throw new TypeError('lost');
     return { ok: true, status: 200, json: async () => state.me };
   });
   const container = document.createElement('div');
@@ -241,15 +244,30 @@ test.each([
 test.each<[string, string[] | undefined, string | undefined]>([
   ['gone all the same', [], t.removed],
   ['still there', ['google'], t.on],
-  ['not known', undefined, undefined],
+  ['no answer again, so the saved copy says nothing about Google', undefined, undefined],
 ])('Keep Google after a lost answer reads the account again: %s', async (_case, social_providers, shown) => {
   const page = await open({ ...full, social_providers: ['google'] });
   await page.click(t.remove);
   page.answers.push('lost');
-  page.state.me = { ...full, social_providers };
+  page.state.me = social_providers && { ...full, social_providers };
   await page.click(t.remove);
   await page.click(t.keep);
+  expect(page.container.textContent).toContain(full.email);
   expect([t.on, t.removed].filter((line) => page.container.textContent!.includes(line))).toEqual(shown ? [shown] : []);
+  await page.close();
+});
+
+test('Google was removed and is added again elsewhere: the next look at the account takes the message away', async () => {
+  const page = await open({ ...full, social_providers: ['google'] });
+  await page.click(t.remove);
+  page.state.me = { ...full, social_providers: [] };
+  await page.click(t.remove);
+  expect(page.container.textContent).toContain(t.removed);
+  page.state.me = { ...full, social_providers: ['google'] };
+  await page.click(en.email.change);
+  await page.click(en.settings.back);
+  expect(page.container.textContent).toContain(t.on);
+  expect(page.container.textContent).not.toContain(t.removed);
   await page.close();
 });
 

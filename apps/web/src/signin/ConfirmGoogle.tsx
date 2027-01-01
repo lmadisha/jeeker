@@ -14,6 +14,9 @@ import Phone from './Phone';
 import Pin from './Pin';
 import { Body, Button, Screen, Title } from './ui';
 
+/** Not when suspended or staff: the API refuses them, but only after the code. */
+const mayAdd = (me: MeResponse) => !me.suspended && isPermitted(me, 'account.manage');
+
 /**
  * Back from Google after "Continue with Google" in Settings (S-16). The open session may be old, so the person proves
  * again who they are: with a code to the number or address that the account has.
@@ -48,16 +51,15 @@ export default function ConfirmGoogle({ account, proof }: { account: string; pro
   async function stillMine() {
     const now = await read();
     setMe(now);
-    const mine = [now.phone, now.email_verified && now.email].includes(sentTo);
+    const mine = mayAdd(now) && [now.phone, now.email_verified && now.email].includes(sentTo);
     if (!mine) setStep({ email });
     return mine;
   }
 
-  // Suspended or staff by now: the API would refuse, but only after the code.
-  const refused = !!me && (me.suspended || !isPermitted(me, 'account.manage'));
+  const refused = !!me && !mayAdd(me);
   if (!proof || refused) return <Screen>
     <Title>{en.settings.google.title}</Title>
-    <Body>{en.settings.google.notAdded}</Body>
+    <Body>{refused ? en.signIn.socialAddFailed : en.settings.google.notAdded}</Body>
     <Button label={en.settings.back} onClick={toSettings} />
   </Screen>;
   if (!me || stranger) return <Screen>
