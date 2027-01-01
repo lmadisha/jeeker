@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile, socialProviders, startSocialSignIn, finishSocialSignIn, me as ownAccount } from '.';
+import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile, socialProviders, startSocialSignIn, finishSocialSignIn, me as ownAccount, setOfflineSession } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -333,4 +333,33 @@ test('the Google sign-in calls send what the API reads', async () => {
     ['POST', 'http://api/v1/auth/social/session', JSON.stringify(ticket), 'k2', undefined],
     ['POST', 'http://api/v1/me/social', JSON.stringify(ticket), 'k3', 'Bearer jk_session'],
   ]);
+});
+
+test.each([false, true])('after removing Google the saved copy of the account names no way to sign in (answer lost: %s)', async (answerLost) => {
+  const storage = { read: () => null, write: () => {}, clear: () => {} };
+  setOfflineSession({ token: 'jk_session', scope: `google-removal-${answerLost}` }, storage);
+  let lost = false;
+  const copies: Awaited<ReturnType<typeof getMe>>[] = [];
+  const fetch: FetchLike = async (_url, init) => {
+    if (init.method === 'DELETE') {
+      // What the app would show if it is closed now and opened again without a connection.
+      lost = true;
+      copies.push(await getMe(options));
+      // The phone comes back to the front and reads the account, just before Google is gone.
+      lost = false;
+      await getMe(options);
+      lost = answerLost;
+    }
+    if (lost) throw new TypeError('lost');
+    return init.method === 'DELETE' ? { ok: true, status: 204, json: async () => { throw new SyntaxError(); } }
+      : { ok: true, status: 200, json: async () => ({ ...me, social_providers: ['google'] }) };
+  };
+  const options = { baseUrl: 'http://api', getToken: () => 'jk_session', fetch };
+  await getMe(options);
+  const removal = ownAccount.social.remove(options, 'google');
+  await (answerLost ? expect(removal).rejects.toMatchObject({ status: 0 }) : removal);
+  lost = true;
+  copies.push(await getMe(options));
+  expect(copies.map(({ id, social_providers }) => [id, social_providers])).toEqual([['u1', undefined], ['u1', undefined]]);
+  setOfflineSession(null, storage);
 });

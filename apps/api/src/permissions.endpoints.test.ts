@@ -332,6 +332,8 @@ const accountsAndDevices: EndpointCase[] = [
   { endpoint: 'POST /v1/me/social', actor: 'visitor', denied: 'support', status: 503,
     payload: { ticket: 'fixture', verifier: 'fixture', user_id: actorIds.otherClient },
     foreign: 'n/a: Google is added to the session account' },
+  { endpoint: 'DELETE /v1/me/social/google', actor: 'visitor', denied: 'support', status: 204,
+    foreign: 'n/a: Google is removed from the session account' },
   { endpoint: 'POST /v1/me/delete', actor: 'visitor', denied: 'support', status: 422, payload: { confirm: false },
     scoped: async (request) => {
       await assertStatus(await request('POST', '/v1/auth/pin', undefined, { phone }), 202, 'request phone PIN');

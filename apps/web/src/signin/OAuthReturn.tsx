@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, finishSocialSignIn, newIdempotencyKey } from '@jeeker/api-client';
+import { ApiError, finishSocialSignIn, newIdempotencyKey, type SocialProof } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LoadingState } from '../components/ScreenState';
 import { apiBaseUrl } from '../config';
 import { useSession } from '../session';
+import ConfirmGoogle from './ConfirmGoogle';
 import { readGoogleReturn } from './google';
 import { Button, ErrorText, Screen, Title } from './ui';
 
@@ -20,14 +21,21 @@ export default function OAuthReturn() {
   const request = useRef<ReturnType<typeof finishSocialSignIn>>(undefined);
   const [key] = useState(newIdempotencyKey);
   const [attempt, setAttempt] = useState(0);
+  const [adding, setAdding] = useState<{ account: string; proof?: SocialProof }>();
   const [failure, setFailure] = useState<{ message: string; retry?: boolean }>();
 
   useEffect(() => {
-    returned.current ??= readGoogleReturn();
+    // First the stored session: reading it mounts this page again, and the answer can be read only once.
     if (token === undefined) return;
-    // Also the page that signIn() mounts again, when the ticket is used up.
-    if (token) return router.replace('/');
-    const { proof, cancelled } = returned.current;
+    returned.current ??= readGoogleReturn();
+    const { proof, cancelled, account } = returned.current;
+    if (token || account) {
+      if (token && account) setAdding({ account, proof });
+      // Without an account also the page that signIn() mounts again, when the ticket is used up. With one and
+      // nobody signed in, the answer is forgotten: sign-in must not start from it.
+      else router.replace('/');
+      return;
+    }
     if (!proof) return setFailure({ message: cancelled ? en.signIn.socialCancelled : en.signIn.socialFailed });
     let active = true;
     request.current ??= finishSocialSignIn({ baseUrl: apiBaseUrl }, proof, key);
@@ -44,6 +52,7 @@ export default function OAuthReturn() {
     return () => { active = false; };
   }, [attempt, key, router, setSocialTicket, signIn, token]);
 
+  if (adding) return <ConfirmGoogle {...adding} />;
   if (!failure) {
     return (
       <Screen>

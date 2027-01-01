@@ -315,7 +315,7 @@ export function createApiHandler({
   const erasure = accountErasure(service, accountErasureEnabled ? users : undefined, storage);
   const authRoutes = createAuthRoutes({ service, clientIpHeader, now });
   const socialRoutes = createSocialRoutes({
-    service, google, webOrigin: allowedOrigin, secret: signInAttemptSecret, clientIpHeader, now,
+    service, google, webOrigin: allowedOrigin, secret: signInAttemptSecret, clientIpHeader, now, kickEmailOutbox,
   });
   const phoneRoutes = createPhoneRoutes({ service, clientIpHeader, policyUrls, storage, now });
   const emailRoutes = createEmailRoutes({ service, clientIpHeader, policyUrls, storage, now });
@@ -401,7 +401,7 @@ export function createApiHandler({
       return;
     }
 
-    if (path === '/v1/me/social' || path === '/v1/auth/social' || path?.startsWith('/v1/auth/social/')) {
+    if (path && /^\/v1\/(me|auth)\/social(\/|$)/.test(path)) {
       void socialRoutes(request, response, path).catch(failed('Could not sign in.'));
       return;
     }

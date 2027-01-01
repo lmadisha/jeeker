@@ -13,7 +13,12 @@ import AddGoogle from './AddGoogle';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 
 /** S-03 */
-export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () => void; onBack?: () => void } = {}) {
+export default function Pin({ onPhoneVerified, confirm, onBack }: {
+  onPhoneVerified?: () => void;
+  /** The signed-in person proves again who they are. `onToken` gets the new session in place of signing in with it. */
+  confirm?: { stillMine: () => Promise<boolean>; onToken: (token: string) => void };
+  onBack?: () => void;
+} = {}) {
   const router = useRouter();
   const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, socialTicket, token: sessionToken } = useSession();
   const email = !onPhoneVerified && pinMethod === 'email';
@@ -53,7 +58,10 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
         onPhoneVerified();
         return;
       }
+      // For a number or address that the account has lost since, the code would open a new account.
+      if (confirm && !await confirm.stillMine()) return;
       const { token } = await createSession(client, identity, pin, keyFor(identity, pin));
+      if (confirm) return confirm.onToken(token);
       if (socialTicket) return setAskGoogle({ token, ticket: socialTicket });
       signIn(token);
       router.replace('/');
@@ -96,7 +104,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
   return (
     <Screen>
       <form onSubmit={verify} style={{ display: 'contents' }}>
-        <Title>{email ? en.signIn.emailCodeTitle : en.signIn.pinTitle}</Title>
+        <Title focus={!!confirm}>{email ? en.signIn.emailCodeTitle : en.signIn.pinTitle}</Title>
         <Body>{email ? en.signIn.emailPinBody : en.signIn.pinBody}</Body>
         <Field
           label={email ? en.signIn.emailCodeLabel : en.signIn.pinLabel}
@@ -119,7 +127,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
           disabled={wait > 0 || busy || sending}
         />
       </form>
-      {onBack && <Button quiet label={en.push.back} onClick={onBack} />}
+      {onBack && <Button quiet label={en.push.back} onClick={onBack} disabled={busy || sending} />}
     </Screen>
   );
 }

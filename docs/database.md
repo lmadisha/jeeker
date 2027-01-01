@@ -366,19 +366,44 @@ lets an active actor check their own phone or that of anyone who applied to one 
 provider, the number that the provider has for the person (`subject`) and the
 user. No name, address or picture is stored. One account has at most one Google
 account, and one Google account opens one Jeeker account. The table has no
-policy and no grant: only the functions below reach it, and only
-`jeeker_system` can call them.
+policy and no grant: only the functions below reach it. `jeeker_system` can call
+all of them but the first, which is for a request of the signed-in person.
+`account_sessions.provider` says who opened a session: null for a code.
 
+- `current_user_sign_in_providers()` lists the providers of the signed-in
+  account.
 - `sign_in_by_provider(text, text)` returns the account, never a deleted or a
   staff account. A suspended account is still found, as with codes.
-- `add_sign_in_provider(text, text, text)` takes the digest of a session and
-  adds the identity to that session's account. The session must be younger than
-  15 minutes (`account_sessions.created_at`), and the account not deleted,
-  suspended or staff. It answers `true` when the account now has this identity.
-  A session from before the migration has `-infinity`, so it counts as old.
+- `create_provider_session(uuid, text, text, text, timestamptz)` opens the
+  session of a provider sign-in (account, digest, provider, subject and the time
+  of the provider's answer). It answers `false` when the account no longer has
+  this identity, is deleted or is staff.
+- `add_sign_in_provider(text, text, text, timestamptz)` takes the digest of a
+  session and adds the identity to that session's account. A code must have
+  opened the session in the last 15 minutes (`account_sessions.created_at`), and
+  the account must not be deleted, suspended or staff. It answers `true` when the
+  account now has this identity. A session from before the migration has
+  `-infinity`, so it counts as old.
+- `remove_sign_in_provider(uuid, text, text)` removes the identity and ends the
+  other sessions that the provider opened. The session that asks (its digest)
+  stays. The sessions that stay count as old, so adding the identity again takes
+  a new code. Removing nothing does nothing.
+
+The provider's answer has a time. Adding needs a session that is newer than the
+answer: a code comes after it in both flows, so an open session alone adds
+nothing. Signing in needs an answer that is newer than the moment when the
+identity was added, so an answer from before a removal opens nothing, also after
+the identity is added again. The answer's time comes from the API's clock, the
+other two from the database's, so a difference between the clocks moves both
+limits by as much. A second or two does not matter: a person takes longer to
+enter a code, and a session opened that shortly before the answer is not one that
+somebody left open. A large difference refuses honest people or weakens this
+rule. The 15 minutes hold in any case.
 
 A trigger removes the identity when the account is deleted. It also removes it
-when the account becomes staff, and then ends that account's sessions too.
+when the account becomes staff, and then ends that account's sessions too, also
+one that a provider opened and that outlived a removal. Another trigger puts
+`google_added` or `google_removed` in the email outbox.
 
 ### Sign-in attempts
 
@@ -405,8 +430,10 @@ Definer triggers enqueue in the originating transaction and isolate enqueue
 errors from the event. Hire, funded payment and cancellation use stored
 notifications and inherit their preference checks. Other rows track booking,
 payout, refund, dispute, report and account transitions. Report dismissal uses
-the generic `closed` outcome. The worker checks the recipient's current
-verification and erasure state before sending ordinary email.
+the generic `closed` outcome. Adding or removing a way to sign in queues
+`google_added` or `google_removed` (#165), also at a first sign-in with Google.
+The worker checks the recipient's current verification and erasure state before
+sending ordinary email.
 
 RLS allows only `jeeker_system` reads and updates to delivery columns. A
 partial due index supports claims. The worker claims one row at a time, just

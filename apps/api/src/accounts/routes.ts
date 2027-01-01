@@ -195,13 +195,14 @@ async function fullMeBody(user: UserAccount, deps: MeDeps, includeSurname = fals
   const photoUrl = user.photoPath && deps.storage
     ? await deps.storage.signedReadUrl(user.photoPath, PROFILE_PHOTO_READ_TTL_SECONDS).catch(() => null)
     : null;
-  const { email, emailVerified, pendingEmail } = await deps.service.readEmail(user.id);
+  const { email, emailVerified, pendingEmail, socialProviders } = await deps.service.readEmail(user.id);
   const body: MeResponse = {
     ...meBody(user), first_name: user.firstName ?? null, ...(includeSurname && { surname: user.surname ?? null }),
     photo_url: photoUrl, email, email_verified: emailVerified, pendingEmail, phone: user.phone ?? null,
   };
   if (can(user, 'account.manage', { ownerId: user.id })) {
     body.settings = settingsBody(await deps.service.readSettings(user.id));
+    body.social_providers = socialProviders;
     if (deps.policyUrls && Object.keys(deps.policyUrls).length) body.policy_urls = deps.policyUrls;
   }
   return body;

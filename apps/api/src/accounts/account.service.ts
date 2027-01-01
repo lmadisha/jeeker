@@ -15,8 +15,8 @@ export interface CodeWait {
   reason?: 'new_pin_required' | 'too_many_codes' | 'sms_paused';
 }
 
-/** A checked Google answer that the browser holds until it is signed in. */
-export type SocialTicket = { provider: 'google'; subject: string; id: string; expiresAt: number };
+/** A checked Google answer that the browser holds until it is signed in. `issuedAt` is when Google answered. */
+export type SocialTicket = { provider: 'google'; subject: string; id: string; issuedAt: number; expiresAt: number };
 
 /**
  * Account business rules, with no HTTP in it: sign-in with its resend wait and wrong-PIN cap, then
@@ -186,7 +186,7 @@ export class AccountService {
    * A known Google account turns the ticket into one session, which only the same request can repeat.
    * An unknown one leaves the ticket unused: the person signs in with a code and then adds Google.
    */
-  async signInBySocial({ provider, subject, id, expiresAt }: SocialTicket, replayKey?: string) {
+  async signInBySocial({ provider, subject, id, issuedAt, expiresAt }: SocialTicket, replayKey?: string) {
     const user = await this.users!.findBySocial(provider, subject);
     const redeemed = user && replayKey && this.key(`social-ticket:${id}`, `redeemed:${user.id}:${replayKey}`);
     const row = { nextSendAt: expiresAt, wrongCount: 1, expiresAt };
@@ -199,23 +199,29 @@ export class AccountService {
     });
     if (used) return 'ticket_used' as const;
     if (!user) return 'code_required' as const;
-    const session = await this.issueSession(user);
-    // Asked again: an account that became staff meanwhile has lost Google, but not this new session.
-    if (typeof session === 'string' || (await this.users!.findBySocial(provider, subject))?.id !== user.id) return 'ticket_used' as const;
-    return session;
+    // The account may have lost Google since the first look: then there is no session.
+    const session = await this.issueSession(user, { provider, subject, issuedAt });
+    return typeof session === 'string' ? 'ticket_used' as const : session;
   }
 
   /** Adds Google to the account of this session. Then the ticket opens no session. */
-  async addSocial(token: string | null, { provider, subject, id, expiresAt }: SocialTicket) {
-    if (!token?.startsWith('jk_') || !await this.users!.addSocial(digest(token), provider, subject)) return false;
+  async addSocial(token: string | null, { provider, subject, id, issuedAt, expiresAt }: SocialTicket) {
+    if (!token?.startsWith('jk_') || !await this.users!.addSocial(digest(token), provider, subject, issuedAt)) return false;
     await this.attempts!.use(this.key(`social-ticket:${id}`), this.now(), async (_prior, save) =>
       save({ nextSendAt: expiresAt, wrongCount: 1, expiresAt }));
     return true;
   }
 
-  private async issueSession({ id }: { id: string }) {
+  /** Google goes, with the sessions that it opened. The session of this token stays. */
+  async removeSocial(userId: string, token: string | null, provider: SocialTicket['provider']) {
+    await this.users!.removeSocial(userId, digest(token ?? ''), provider);
+  }
+
+  private async issueSession({ id }: { id: string }, via?: Pick<SocialTicket, 'provider' | 'subject' | 'issuedAt'>) {
     const token = `jk_${randomBytes(32).toString('base64url')}`;
-    if (!await this.users!.createSession(id, digest(token))) return 'invalid_pin' as const;
+    const created = via ? await this.users!.createSocialSession(id, digest(token), via.provider, via.subject, via.issuedAt)
+      : await this.users!.createSession(id, digest(token));
+    if (!created) return 'invalid_pin' as const;
     return { token };
   }
 

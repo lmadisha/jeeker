@@ -47,7 +47,7 @@ Seventeen screens are used by clients and workers alike. Building them once is t
 | S-13 | Raise a dispute | A reason with a character counter, up to five optional photos and confirmation that the payout freezes until Jeeker decides                                                                                                                                                                                                                                                                                      | FR-18          |
 | S-14 | Leave a review  | Stars and an optional comment, kept hidden until both sides have reviewed                                                                                                                                                                                                                                                                                                        | FR-19          |
 | S-15 | Report or block | Choose a reason and report a user or job. For a user, switch on **Block this person** or switch it off to unblock. | FR-20 |
-| S-16 | Settings        | Account, role switch, language, notification choices, policies, Sign out and account deletion                                                                                                                                                                                                                                                                                    | NFR-07, NFR-10 |
+| S-16 | Settings        | Account, Google (FR-28), role switch, language, notification choices, policies, Sign out and account deletion                                                                                                                                                                                                                                                                  | NFR-07, NFR-10 |
 | S-17 | Help            | Common questions and a way to reach support                                                                                                                                                                                                                                                                                                                            | FR-20          |
 
 For #114, **Account** on the mobile Profile opens the test notification
@@ -69,6 +69,16 @@ S-16 shows the email address and its verification status. Change email opens the
 address step of S-05a. When an address is pending, Settings opens its code step
 and explains that the current address stays active until confirmation. Verify
 email also opens the code step for a saved unverified address.
+
+S-16 has a Google part (FR-28, #165) when Google is on the account. **Remove
+Google** asks first and names where sign-in codes go from then on. After a failed
+try, **Keep Google** reads the account again and says so if Google is gone all the
+same. Adding is on the web only: where Google sign-in is set up, the part also shows
+without Google, with **Continue with Google**. That comes back from Google to a code
+for the account's own number or confirmed address, then to “Add Google to your
+account?”. The open session stays signed in. Cancelled or failed at Google, the page
+says that Google was not added and leads back to Settings. A suspended account reads
+there that Google cannot be added, and no code is used.
 
 S-03a (FR-01, FR-08, FR-14) opens when applying, hiring or checking out requires
 the caller to add a verified mobile number. The user enters a phone number and

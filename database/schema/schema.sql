@@ -280,23 +280,24 @@ $$;
 
 
 --
--- Name: add_sign_in_provider(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: add_sign_in_provider(text, text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.add_sign_in_provider(p_session text, p_provider text, p_subject text) RETURNS boolean
+CREATE FUNCTION public.add_sign_in_provider(p_session text, p_provider text, p_subject text, p_issued_at timestamp with time zone) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
 declare
   account uuid;
 begin
-  -- Only right after a sign-in: a session that somebody left open must not become a lasting way in.
-  select user_id into account from public.account_sessions
-  where digest = p_session and expires_at > now() and created_at > now() - interval '15 minutes';
+  select user_id into account from public.account_sessions where digest = p_session;
   -- The lock that account deletion takes, so that a deleted account gets no identity.
   perform pg_advisory_xact_lock_shared(hashtextextended(account::text, 160));
-  perform 1 from public.users
-  where id = account and erased_at is null and suspended_at is null and admin_level is null for share;
+  -- Only right after a sign-in: a session that somebody left open must not become a lasting way in.
+  perform 1 from public.users u join public.account_sessions s on s.user_id = u.id
+  where s.digest = p_session and s.expires_at > now() and s.provider is null
+    and s.created_at > now() - interval '15 minutes' and s.created_at >= p_issued_at
+    and u.erased_at is null and u.suspended_at is null and u.admin_level is null for share of u;
   if not found then return false; end if;
   insert into public.auth_identities (provider, subject, user_id) values (p_provider, p_subject, account)
   on conflict do nothing;
@@ -1077,6 +1078,27 @@ $$;
 
 
 --
+-- Name: create_provider_session(uuid, text, text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.create_provider_session(p_id uuid, p_digest text, p_provider text, p_subject text, p_issued_at timestamp with time zone) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+begin
+  perform pg_advisory_xact_lock_shared(hashtextextended(p_id::text, 160));
+  -- Read after the lock, and with the account held: it may have lost this way in since the API looked it up.
+  perform 1 from public.users u join public.auth_identities i on i.user_id = u.id
+  where u.id = p_id and i.provider = p_provider and i.subject = p_subject
+    and i.created_at <= p_issued_at and u.admin_level is null for share of u;
+  if not found or not public.create_account_session(p_id, p_digest) then return false; end if;
+  update public.account_sessions set provider = p_provider where digest = p_digest;
+  return true;
+end
+$$;
+
+
+--
 -- Name: current_api_actor(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1139,6 +1161,19 @@ CREATE FUNCTION public.current_user_private_fields() RETURNS TABLE(date_of_birth
   select u.date_of_birth, u.payout_recipient, u.phone, u.surname
   from public.current_api_actor() a
   join public.users u on u.id = a.actor_id
+$$;
+
+
+--
+-- Name: current_user_sign_in_providers(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_user_sign_in_providers() RETURNS text[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select coalesce(array_agg(i.provider order by i.provider), '{}')
+  from public.current_api_actor() a join public.auth_identities i on i.user_id = a.actor_id
 $$;
 
 
@@ -1362,6 +1397,27 @@ begin
   return new;
 exception when others then
   return new;
+end
+$$;
+
+
+--
+-- Name: email_for_sign_in_provider(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.email_for_sign_in_provider() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+declare
+  identity public.auth_identities := coalesce(new, old);
+begin
+  perform public.enqueue_event_email(identity.user_id,
+    identity.provider || case tg_op when 'INSERT' then '_added' else '_removed' end,
+    gen_random_uuid()::text, '{}');
+  return null;
+exception when others then
+  return null;
 end
 $$;
 
@@ -2307,8 +2363,30 @@ CREATE FUNCTION public.remove_auth_identities() RETURNS trigger
     AS $$
 begin
   delete from public.auth_identities where user_id = new.id;
-  if found then delete from public.account_sessions where user_id = new.id; end if;
+  delete from public.account_sessions where user_id = new.id and (found or provider is not null);
   return null;
+end
+$$;
+
+
+--
+-- Name: remove_sign_in_provider(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.remove_sign_in_provider(p_id uuid, p_session text, p_provider text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+begin
+  -- Alone with the account: a sign-in or an addition that is under way ends before this, or starts after it.
+  perform pg_advisory_xact_lock(hashtextextended(p_id::text, 160));
+  -- The account before its identities, as when somebody becomes staff. The other way round both could wait for each other.
+  perform 1 from public.users where id = p_id for share;
+  delete from public.auth_identities where user_id = p_id and provider = p_provider;
+  if not found then return; end if;
+  delete from public.account_sessions where user_id = p_id and provider = p_provider and digest is distinct from p_session;
+  -- The sessions that stay count as old, so adding it again takes a new code.
+  update public.account_sessions set created_at = '-infinity' where user_id = p_id;
 end
 $$;
 
@@ -3079,7 +3157,9 @@ CREATE TABLE public.account_sessions (
     user_id uuid NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT account_sessions_digest_check CHECK ((digest ~ '^[a-f0-9]{64}$'::text))
+    provider text,
+    CONSTRAINT account_sessions_digest_check CHECK ((digest ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT account_sessions_provider_check CHECK ((provider = ANY (ARRAY['google'::text, 'apple'::text])))
 );
 
 
@@ -3351,7 +3431,7 @@ CREATE TABLE public.email_outbox (
     CONSTRAINT email_outbox_check1 CHECK ((num_nonnulls(sent_at, failed_at) <= 1)),
     CONSTRAINT email_outbox_check2 CHECK (((to_email IS NULL) OR ((sent_at IS NULL) AND (failed_at IS NULL)))),
     CONSTRAINT email_outbox_check3 CHECK (((params = '{}'::jsonb) OR ((sent_at IS NULL) AND (failed_at IS NULL)))),
-    CONSTRAINT email_outbox_kind_check CHECK ((kind = ANY (ARRAY['hired'::text, 'payment_received'::text, 'booking_cancelled'::text, 'job_marked_done'::text, 'job_completed'::text, 'payout_released'::text, 'refund_issued'::text, 'dispute_opened'::text, 'dispute_decided'::text, 'report_outcome'::text, 'account_suspended'::text, 'account_restored'::text, 'account_deleted'::text]))),
+    CONSTRAINT email_outbox_kind_check CHECK ((kind = ANY (ARRAY['hired'::text, 'payment_received'::text, 'booking_cancelled'::text, 'job_marked_done'::text, 'job_completed'::text, 'payout_released'::text, 'refund_issued'::text, 'dispute_opened'::text, 'dispute_decided'::text, 'report_outcome'::text, 'account_suspended'::text, 'account_restored'::text, 'account_deleted'::text, 'google_added'::text, 'google_removed'::text]))),
     CONSTRAINT email_outbox_last_error_check CHECK ((last_error = ANY (ARRAY['no_address'::text, 'delivery_failed'::text]))),
     CONSTRAINT email_outbox_params_check CHECK (((jsonb_typeof(params) = 'object'::text) AND (pg_column_size(params) < 1024) AND ((params - ARRAY['jobTitle'::text, 'cents'::text, 'currency'::text, 'outcome'::text]) = '{}'::jsonb)))
 );
@@ -4724,6 +4804,13 @@ CREATE TRIGGER email_outbox_refund AFTER UPDATE OF status ON public.booking_refu
 --
 
 CREATE TRIGGER email_outbox_report AFTER UPDATE OF status ON public.reports FOR EACH ROW WHEN (((old.status = 'open'::public.report_status) AND (new.status = ANY (ARRAY['closed'::public.report_status, 'actioned'::public.report_status, 'dismissed'::public.report_status])))) EXECUTE FUNCTION public.email_for_report();
+
+
+--
+-- Name: auth_identities email_outbox_sign_in_provider; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER email_outbox_sign_in_provider AFTER INSERT OR DELETE ON public.auth_identities FOR EACH ROW EXECUTE FUNCTION public.email_for_sign_in_provider();
 
 
 --
@@ -6349,4 +6436,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261229082434'),
     ('20261229085312'),
     ('20261231011600'),
-    ('20261231191500');
+    ('20261231191500'),
+    ('20270101150420');

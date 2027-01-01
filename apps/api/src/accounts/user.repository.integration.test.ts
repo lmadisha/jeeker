@@ -66,14 +66,16 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
   try {
     const subject = randomUUID();
     const sessions = [hex(), hex()] as const;
+    // When Google answered: before the code sign-ins that follow.
+    const answered = Date.now();
     for (const session of sessions) {
       const { id } = await first.findOrCreateByPhone(`test:${randomUUID()}`);
       ids.push(id);
       expect(await first.createSession(id, session)).toBe(true);
     }
     const added = await Promise.all([
-      first.addSocial(sessions[0], 'google', subject),
-      second.addSocial(sessions[1], 'google', subject),
+      first.addSocial(sessions[0], 'google', subject, answered),
+      second.addSocial(sessions[1], 'google', subject, answered),
     ]);
     expect([...added].sort()).toEqual([false, true]);
     expect(await second.findBySocial('google', subject)).toEqual({ id: ids[added.indexOf(true)] });
@@ -82,7 +84,8 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
     const [one, two] = [first, second].map((repo, i) => new AccountService(
       repo, undefined, Date.now, undefined, postgresSignInAttempts(pools[i]!), secret,
     )) as [AccountService, AccountService];
-    const ticket = { provider: 'google' as const, subject, id: randomUUID(), expiresAt: Date.now() + 60_000 };
+    // One millisecond ahead: the time has no microseconds, and the addition can be in the same millisecond.
+    const ticket = { provider: 'google' as const, subject, id: randomUUID(), issuedAt: Date.now() + 1, expiresAt: Date.now() + 60_000 };
     expect(await one.signInBySocial(ticket, 'key')).toHaveProperty('token');
     expect(await two.signInBySocial(ticket, 'key')).toHaveProperty('token');
     expect(await two.signInBySocial(ticket, 'another')).toBe('ticket_used');
@@ -103,11 +106,12 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
     });
     await admin.query('commit');
     expect(await late).toBe('ticket_used');
+    expect((await admin.query('select 1 from public.account_sessions where user_id = $1', [owner])).rows).toEqual([]);
 
     // The other account gets this Google account. A repeat of the first request does not lead into it.
-    expect(await first.addSocial(sessions[added.indexOf(false)]!, 'google', subject)).toBe(true);
+    expect(await first.addSocial(sessions[added.indexOf(false)]!, 'google', subject, answered)).toBe(true);
     expect(await two.signInBySocial(ticket, 'key')).toBe('ticket_used');
-    expect(await two.signInBySocial({ ...ticket, id: randomUUID() }, 'key')).toHaveProperty('token');
+    expect(await two.signInBySocial({ ...ticket, id: randomUUID(), issuedAt: Date.now() + 1 }, 'key')).toHaveProperty('token');
   } finally {
     await admin.query('rollback');
     for (const db of dbs) await db.end();
@@ -127,6 +131,66 @@ const someoneWaitsForAccount = (admin: Client, id: string) => vi.waitFor(async (
     [id],
   );
   expect(result?.waiting).toBe(true);
+});
+
+test.skipIf(!url || !adminUrl || !systemUrl)('nothing of Google is left when it is removed while somebody signs in with it, adds it or becomes staff', async () => {
+  const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(url!, systemDb);
+  const admin = new Client({ connectionString: adminUrl });
+  const repo = new PostgresUserRepository(db, systemDb);
+  const hex = () => randomUUID().replaceAll('-', '').repeat(2);
+  const subject = randomUUID();
+  const { id } = await repo.findOrCreateByEmail(`${randomUUID()}@example.net`);
+  await admin.connect();
+  /** A new code session with Google added. */
+  const add = async () => {
+    const answered = Date.now();
+    const code = hex();
+    expect(await repo.createSession(id, code)).toBe(true);
+    expect(await repo.addSocial(code, 'google', subject, answered)).toBe(true);
+    return code;
+  };
+  /** The answer of `late`, which comes before the transaction with `first` and `then` has ended. */
+  const during = async <T>(first: [string, unknown[]], late: () => Promise<T>, then = 'select 1') => {
+    await admin.query('begin');
+    expect(Object.values((await admin.query(...first)).rows[0]!)).not.toContain(false);
+    const answer = late();
+    await vi.waitFor(async () => {
+      const { rows } = await admin.query('select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))');
+      expect(rows).not.toEqual([]);
+    });
+    await admin.query(then);
+    await admin.query('commit');
+    const result = await answer;
+    expect((await admin.query(
+      `select (select count(*)::int from public.auth_identities where user_id = $1) as identities,
+         (select count(*)::int from public.account_sessions where user_id = $1 and provider = 'google') as sessions`,
+      [id],
+    )).rows).toEqual([{ identities: 0, sessions: 0 }]);
+    return result;
+  };
+  const removal = (session: string): [string, unknown[]] => [`select public.remove_sign_in_provider($1, $2, 'google')`, [id, session]];
+  try {
+    let code = await add();
+    expect(await during(removal(code), () => repo.createSocialSession(id, hex(), 'google', subject, Date.now() + 1))).toBe(false);
+    code = await add();
+    expect(await during(removal(code), () => repo.addSocial(code, 'google', subject, 0))).toBe(false);
+    code = await add();
+    await during([`select public.create_provider_session($1, $2, 'google', $3, $4)`, [id, hex(), subject, new Date(Date.now() + 1)]],
+      () => repo.removeSocial(id, code, 'google'));
+    code = await add();
+    await during(['select 1 from public.users where id = $1 for update', [id]], () => repo.removeSocial(id, code, 'google'),
+      `update public.users set admin_level = 'support' where id = '${id}'`);
+    expect((await admin.query('select kind, count(*)::int from public.email_outbox where user_id = $1 group by kind order by kind', [id])).rows)
+      .toEqual([{ kind: 'google_added', count: 4 }, { kind: 'google_removed', count: 4 }]);
+  } finally {
+    await admin.query('rollback');
+    await db.end();
+    await systemDb.end();
+    await admin.query('delete from public.auth_identities where user_id = $1', [id]);
+    await admin.query('delete from public.users where id = $1', [id]);
+    await admin.end();
+  }
 });
 
 test.skipIf(!url || !adminUrl || !systemUrl)('an account that is erased during sign-in gets no session', async () => {
@@ -272,13 +336,34 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
     expect(await repo.createSession(randomUUID(), randomUUID().replaceAll('-', '').repeat(2))).toBe(false);
   });
 
+  test('Google is added after its answer, signs in with a later one, and only the session that removes it stays', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    const [code, here, elsewhere] = [1, 2, 3].map(() => randomUUID().replaceAll('-', '').repeat(2)) as [string, string, string];
+    const subject = randomUUID();
+    const [before, after] = [Date.now() - 60_000, Date.now() + 60_000];
+    await repo.createSession(id, code);
+    expect(await repo.addSocial(code, 'google', subject, after)).toBe(false);
+    expect(await repo.addSocial(code, 'google', subject, before)).toBe(true);
+    expect(await repo.createSocialSession(id, here, 'google', subject, before)).toBe(false);
+    expect(await repo.createSocialSession(id, here, 'google', subject, after)).toBe(true);
+    expect(await repo.createSocialSession(id, elsewhere, 'google', subject, after)).toBe(true);
+    expect(await repo.readEmail(id)).toMatchObject({ socialProviders: ['google'] });
+    await repo.removeSocial(id, here, 'google');
+    expect(await repo.readEmail(id)).toMatchObject({ socialProviders: [] });
+    const owners = [];
+    for (const digest of [code, here, elsewhere]) owners.push((await repo.findBySession(digest))?.id);
+    expect(owners).toEqual([id, id, undefined]);
+  });
+
   test('a request cannot call the sign-in functions', async () => {
     const { id } = await repo.findOrCreateByPhone(phone());
     const calls: [string, unknown[]][] = [
       ['select public.sign_in_by_phone($1)', [phone()]],
       ['select public.sign_in_by_email($1)', [`${id}@example.net`]],
       ['select public.sign_in_by_provider($1, $2)', ['google', 'subject']],
-      ['select public.add_sign_in_provider($1, $2, $3)', ['digest', 'google', 'subject']],
+      ['select public.add_sign_in_provider($1, $2, $3, $4)', ['digest', 'google', 'subject', new Date()]],
+      ['select public.create_provider_session($1, $2, $3, $4, $5)', [id, 'digest', 'google', 'subject', new Date()]],
+      ['select public.remove_sign_in_provider($1, $2, $3)', [id, 'digest', 'google']],
       ['select public.create_account_session($1, $2)', [id, 'digest']],
       ['select * from public.begin_account_erasure($1, $2, true)', ['session', 'request']],
       ['select * from public.pending_account_erasures()', []],

@@ -120,6 +120,20 @@
       "body": "Your access to Jeeker has been restored.",
       "cta": "Open Jeeker"
     },
+    "google_added": {
+      "subject": "Google was added to your Jeeker account",
+      "preheader": "You can now sign in to Jeeker with Google.",
+      "heading": "Google was added",
+      "body": "You can now sign in to Jeeker with Google. If this was not you, open Settings in Jeeker and remove Google, then reply to this email.",
+      "cta": "Open Jeeker"
+    },
+    "google_removed": {
+      "subject": "Google was removed from your Jeeker account",
+      "preheader": "You can no longer sign in to Jeeker with Google.",
+      "heading": "Google was removed",
+      "body": "You can no longer sign in to Jeeker with Google. You can still sign in with a code. If this was not you, reply to this email.",
+      "cta": "Open Jeeker"
+    },
     "hired": {
       "subject": "You were hired for {jobTitle}",
       "preheader": "Your booking is ready to view.",
@@ -1042,7 +1056,11 @@
     "socialAddFailed": "We could not add Google to this account. You can still sign in with a code.",
     "socialFinishing": "Finishing sign-in…",
     "socialCancelled": "Sign-in with Google was cancelled.",
-    "socialFailed": "Could not sign in with Google. Try again, or use your phone number or email address."
+    "socialFailed": "Could not sign in with Google. Try again, or use your phone number or email address.",
+    "confirmTitle": "Confirm that it’s you",
+    "confirmBody": "Before you add Google, we’ll send a code to {target}.",
+    "confirmByEmail": "Use my email address instead",
+    "confirmByPhone": "Use my phone number instead"
   },
   "nav": {
     "label": "Main menu",
@@ -1105,6 +1123,19 @@
     "cancellation": "Cancellation policy",
     "back": "Back to settings",
     "noRoles": "No roles selected",
+    "google": {
+      "title": "Google",
+      "on": "Google is linked to your account.",
+      "off": "Add Google to sign in without a code next time. We’ll first check that it’s you.",
+      "remove": "Remove Google",
+      "confirmTitle": "Remove Google?",
+      "codeTo": "You’ll then sign in with a code sent to {target}.",
+      "codeToBoth": "You’ll then sign in with a code sent to {phone} or {email}.",
+      "devices": "Other devices where you signed in with Google will be signed out. This device stays signed in.",
+      "keep": "Keep Google",
+      "removed": "Google was removed. Sign in with a code from now on.",
+      "notAdded": "Google was not added. You can try again in Settings."
+    },
     "deletion": {
       "title": "Delete account",
       "confirmTitle": "Delete your account?",

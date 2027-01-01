@@ -10,9 +10,12 @@ export class InMemoryUserRepository implements UserRepository {
   readonly details = new Map<string, UserDetails>();
   private readonly settings = new Map<string, SettingsPatch>();
   private readonly usersByPhone = new Map<string, UserAccount>();
-  private readonly sessions = new Map<string, string>();
-  private readonly identities = new Map<string, string>();
+  /** By digest. `provider` is who opened it: null for a code. */
+  private readonly sessions = new Map<string, { id: string; openedAt: number; provider: 'google' | null }>();
+  private readonly identities = new Map<string, { id: string; addedAt: number }>();
   private readonly erasures = new Map<string, { request: string; task: ErasureTask; finished: boolean }>();
+  /** The clock of the database, for the ages that decide what a session and an answer of Google may do. */
+  now: () => number = Date.now;
 
   constructor(readonly users: UserAccount[]) {}
 
@@ -22,7 +25,10 @@ export class InMemoryUserRepository implements UserRepository {
 
   async readEmail(id: string) {
     const user = await this.findById(id);
-    return { email: user?.email ?? null, emailVerified: user?.emailVerified ?? false, pendingEmail: user?.pendingEmail ?? null };
+    return {
+      email: user?.email ?? null, emailVerified: user?.emailVerified ?? false, pendingEmail: user?.pendingEmail ?? null,
+      socialProviders: [...this.identities.values()].some((identity) => identity.id === id) ? ['google' as const] : [],
+    };
   }
 
   async saveEmail(id: string, email: string, send: () => Promise<void>) {
@@ -114,20 +120,33 @@ export class InMemoryUserRepository implements UserRepository {
   }
 
   async findBySocial(provider: 'google', subject: string) {
-    const id = this.identities.get(`${provider}:${subject}`);
+    const id = this.identities.get(`${provider}:${subject}`)?.id;
     const user = this.users.find((user) => user.id === id);
     return user && !user.adminLevel ? { id: user.id } : null;
   }
 
-  async addSocial(session: string, provider: 'google', subject: string) {
+  async addSocial(session: string, provider: 'google', subject: string, issuedAt: number) {
     const user = await this.findBySession(session);
-    if (!user || user.adminLevel || user.suspended) return false;
+    const open = this.sessions.get(session);
+    // As in the database: a code opened the session in the last 15 minutes, and not before Google's answer.
+    if (!user || user.adminLevel || user.suspended || !open || open.provider || open.openedAt <= this.now() - 15 * 60_000 || open.openedAt < issuedAt) return false;
     const key = `${provider}:${subject}`;
     const owner = this.identities.get(key);
-    if (owner) return owner === user.id;
-    for (const [other, id] of this.identities) if (id === user.id && other.startsWith(`${provider}:`)) return false;
-    this.identities.set(key, user.id);
+    if (owner) return owner.id === user.id;
+    for (const [other, { id }] of this.identities) if (id === user.id && other.startsWith(`${provider}:`)) return false;
+    this.identities.set(key, { id: user.id, addedAt: this.now() });
     return true;
+  }
+
+  async removeSocial(id: string, session: string, provider: 'google') {
+    const found = [...this.identities].find(([key, identity]) => identity.id === id && key.startsWith(`${provider}:`));
+    if (!found) return;
+    this.identities.delete(found[0]);
+    for (const [digest, open] of this.sessions) {
+      if (open.id !== id) continue;
+      if (open.provider === provider && digest !== session) this.sessions.delete(digest);
+      else open.openedAt = -Infinity;
+    }
   }
 
   async confirmPhone(id: string, phone: string) {
@@ -142,25 +161,32 @@ export class InMemoryUserRepository implements UserRepository {
 
   async createSession(id: string, digest: string) {
     if (!this.users.some((user) => user.id === id)) return false;
-    this.sessions.set(digest, id);
+    this.sessions.set(digest, { id, openedAt: this.now(), provider: null });
+    return true;
+  }
+
+  async createSocialSession(id: string, digest: string, provider: 'google', subject: string, issuedAt: number) {
+    const added = this.identities.get(`${provider}:${subject}`)?.addedAt ?? Infinity;
+    if ((await this.findBySocial(provider, subject))?.id !== id || added > issuedAt || !await this.createSession(id, digest)) return false;
+    this.sessions.get(digest)!.provider = provider;
     return true;
   }
 
   async findBySession(digest: string) {
-    const id = this.sessions.get(digest);
+    const id = this.sessions.get(digest)?.id;
     return id ? this.findById(id) : null;
   }
 
   async beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult> {
     const earlier = this.erasures.get(session);
     if (earlier?.request === request) return earlier.finished ? { state: 'deleted' } : { state: 'pending', task: earlier.task };
-    const id = this.sessions.get(session);
+    const id = this.sessions.get(session)?.id;
     const index = this.users.findIndex((user) => user.id === id);
     if (!allowStart || !id || index < 0) return { state: 'signed_out' };
     const [user] = this.users.splice(index, 1);
     for (const [phone, account] of this.usersByPhone) if (account.id === id) this.usersByPhone.delete(phone);
-    for (const [key, userId] of this.sessions) if (userId === id) this.sessions.delete(key);
-    for (const [key, userId] of this.identities) if (userId === id) this.identities.delete(key);
+    for (const [key, open] of this.sessions) if (open.id === id) this.sessions.delete(key);
+    for (const [key, identity] of this.identities) if (identity.id === id) this.identities.delete(key);
     this.settings.delete(id);
     this.details.delete(id);
     const task = { id, paths: user?.photoPath ? [user.photoPath] : [] };

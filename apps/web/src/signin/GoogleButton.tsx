@@ -9,17 +9,28 @@ import { apiBaseUrl } from '../config';
 import { cancelGoogle, startGoogle } from './google';
 import { c, ErrorText, text } from './ui';
 
-/** Continue with Google (S-01), built to Google's button rules. Nothing where the API does not offer Google. */
-export default function GoogleButton() {
-  /** undefined until the API has answered. */
+/** Whether the API offers Google. undefined until it has answered. */
+export function useGoogleOffered() {
   const [offered, setOffered] = useState<boolean>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
   useEffect(() => {
     socialProviders({ baseUrl: apiBaseUrl })
       .then(({ providers }) => setOffered(providers.includes('google')))
       .catch(() => setOffered(false));
+  }, []);
+  return offered;
+}
+
+/** Continue with Google (S-01, S-16), built to Google's button rules. Nothing where the API does not offer Google. */
+export default function GoogleButton({ offered, account, disabled }: {
+  offered?: boolean;
+  /** The signed-in account that adds Google. */
+  account?: string;
+  disabled?: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
     // Back on Google's page brings this page out of the browser's memory, as it was left.
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
@@ -39,7 +50,7 @@ export default function GoogleButton() {
     setBusy(true);
     setError(undefined);
     try {
-      await startGoogle();
+      await startGoogle(account);
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'network_error' ? errorText(e.code) : en.signIn.socialFailed);
       setBusy(false);
@@ -48,7 +59,7 @@ export default function GoogleButton() {
 
   return (
     <>
-      <button type="button" className="jk-btn" onClick={start} disabled={busy}
+      <button type="button" className="jk-btn" onClick={start} disabled={busy || disabled}
         style={{
           ...text(type.button),
           fontFamily: `"Google Sans", ${fontFamily.textWeb}`,

@@ -54,8 +54,12 @@ export function Screen({ children, action, summary }: { children: ReactNode; act
   );
 }
 
-export function Title({ children }: { children: string }) {
-  return <h1 style={{ ...text(type.title1), fontFamily: fontFamily.displayWeb, margin: 0 }}>{children}</h1>;
+/** `focus`: for a step that takes the place of another one on the same page, because the pressed button is gone. */
+export function Title({ children, focus = false }: { children: string; focus?: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (focus) heading.current?.focus(); }, [focus]);
+  return <h1 ref={heading} tabIndex={focus ? -1 : undefined}
+    style={{ ...text(type.title1), fontFamily: fontFamily.displayWeb, margin: 0 }}>{children}</h1>;
 }
 
 export function Body({ children }: { children: string }) {

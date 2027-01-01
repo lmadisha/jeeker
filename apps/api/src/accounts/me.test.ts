@@ -81,7 +81,7 @@ test('returns types, level, admin level and permissions', async () => {
 test('never returns payout or date of birth fields', async () => {
   const { body } = await get(full, 't1');
   expect(body).toHaveProperty('surname', null);
-  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'email', 'email_verified', 'first_name', 'id', 'level', 'pendingEmail', 'permissions', 'phone', 'photo_url', 'settings', 'surname', 'suspended', 'types']);
+  expect(Object.keys(body).sort()).toEqual(['admin_level', 'details_complete', 'email', 'email_verified', 'first_name', 'id', 'level', 'pendingEmail', 'permissions', 'phone', 'photo_url', 'settings', 'social_providers', 'surname', 'suspended', 'types']);
 });
 
 test.each([

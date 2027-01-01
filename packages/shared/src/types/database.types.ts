@@ -23,6 +23,7 @@ export interface Database {
           "user_id": string;
           "expires_at": string;
           "created_at": string;
+          "provider": string | null;
         };
       };
       "api_actor_key": {

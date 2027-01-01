@@ -64,7 +64,7 @@ The routes check `auth.sign_in` for the public visitor. Jeeker issues the code a
 
 - **Validation.** The phone must be E.164 (`+`, then 8 to 15 digits), email must be one bare ASCII mailbox and the PIN must be a six-digit string. Invalid identifiers and PIN formats return `422 validation_failed`.
 - **Phone delivery channel.** For a phone PIN request, `channel` accepts `"sms"` (default) or `"whatsapp"`. Any other value returns `400 validation_failed` with `details.field: "channel"`. The email form ignores `channel`. Both phone channels share the resend wait and wrong-code cap.
-- **Retries.** Both accept `Idempotency-Key`. The same key and body replays the first successful response with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`.
+- **Retries.** Both accept `Idempotency-Key`. On the same API instance, the same key and body replays the first successful response with `Idempotency-Replayed: true`. The same key with a different body is `409 idempotency_conflict`.
 - **Resend wait.** Another PIN request for the same identifier inside `PIN_RESEND_WAIT_SECONDS` returns `429 rate_limited`, with `details.retry_after_seconds` and a `Retry-After` header. The wait starts before delivery and applies even if delivery fails, including when linking a phone or saving an account email.
 - **Code limits** (#323, 2026-12-22). One internet connection (an IPv4 address or IPv6 /64) can request `CODES_PER_VISITOR` (10) codes per fixed hour across SMS, WhatsApp and email, including adding a phone and saving an account email. All visitors together can request `SMS_CODES_TOTAL` (200) SMS codes per fixed hour; WhatsApp and email continue when that is reached. A refusal is `429 rate_limited` with `details.reason` `too_many_codes` or `sms_paused`, and `Retry-After` / `details.retry_after_seconds` give the seconds left in the hour. No code is sent, no resend wait starts and neither count increases. A request counts even if delivery then fails. Resend-wait refusals and replays do not count. PIN checks are not limited by these.
 - **Wrong PIN.** A wrong PIN returns `401 invalid_pin`. After `MAX_PIN_ATTEMPTS` wrong attempts, verification returns `429 rate_limited` with `details.reason` set to `new_pin_required`. `details.retry_after_seconds` and `Retry-After` then give the time until a new PIN can be requested: the end of the 10-minute window of the clock, or the resend wait if that ends later. A request for a new PIN before that gets the same answer and sends nothing (#353). The wait and attempt cap are shared by API instances through `sign_in_attempts`. Attempt keys are HMACs. Error responses and logs omit identifiers, codes and session tokens.
@@ -89,6 +89,7 @@ email address of the account. `POST /v1/auth/session` does not change.
 | `GET /v1/auth/social/google/callback` | From Google | `303` to `<WEB_ORIGIN>/oauth-return#ticket=…`, `#error=cancelled` or `#error=failed` |
 | `POST /v1/auth/social/session` | `{ "ticket", "verifier" }`, `Idempotency-Key` | `200 { "token" }` or `200 { "code_required": true }` |
 | `POST /v1/me/social` | Signed in, `{ "ticket", "verifier" }`, `Idempotency-Key` | `204` |
+| `DELETE /v1/me/social/google` | Signed in, `Idempotency-Key` | `204`, also when Google is not on the account or is switched off |
 
 - `challenge` is the base64url SHA-256 of a `verifier` (43 to 128 characters of
   that alphabet) that only this browser keeps. The ticket counts only with it.
@@ -98,8 +99,22 @@ email address of the account. `POST /v1/auth/session` does not change.
   account. `code_required` does not use the ticket up. Once Google is added, it
   opens no session.
 - `POST /v1/me/social` adds Google to the account of the session, only within 15
-  minutes after that sign-in, and never to a suspended or staff account or to
-  one that has another Google account.
+  minutes after a sign-in with a code, and never to a suspended or staff account
+  or to one that has another Google account.
+- The ticket says when Google answered. Adding needs a session that is newer than
+  that answer, so a code is entered after Google and an open session alone adds
+  nothing. The code may have been sent before: any code that still works proves
+  the same. A repeat with the same code and key returns the same session, or from
+  another instance a new one, which counts as a new sign-in. Signing in needs an
+  answer that is newer than the moment when Google was added, so a ticket from
+  before a removal stays dead.
+- `DELETE /v1/me/social/google` removes Google from the account of the session.
+  It needs no code. Other sessions that Google opened end; the one that asks and
+  those from a code stay, and count as old, so adding Google again takes a new
+  code. No stored answer is replayed: a repeat removes again, also a Google
+  account that was added in between.
+- Adding and removing send one email to the confirmed address of the account
+  (`google_added`, `google_removed`), also at a first sign-in with Google.
 - Start, callback and session share one limit: 60 requests a minute for each
   connection. Over it the callback goes back with `failed`.
 - All answers are `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
@@ -107,7 +122,7 @@ email address of the account. `POST /v1/auth/session` does not change.
 | Status | Code | When |
 | --- | --- | --- |
 | 401 | `unauthenticated` | `session`: the ticket is expired, forged, used or from another browser. `me/social`: not signed in |
-| 403 | `permission_denied`, `account_suspended` | `me/social`: an admin-only or suspended account |
+| 403 | `permission_denied`, `account_suspended` | `me/social`, also the `DELETE`: an admin-only or suspended account |
 | 409 | `invalid_state` | `me/social`: not possible for this account or this Google account |
 | 409 | `idempotency_conflict` | The key was used with a different request |
 | 422 | `validation_failed` | `details.field` is `challenge`, `idempotency_key` or `ticket` (expired, forged or from another browser) |
@@ -1311,7 +1326,9 @@ For an account that can manage its own settings, `GET /v1/me` includes
 kind in `NOTIFICATION_KINDS` and defaults each missing choice to `true`. The
 `payment` and `cancellation` choices always return `true`.
 The current language default is `en`. The optional `policy_urls` map includes
-configured `terms`, `privacy` and `cancellation` destinations.
+configured `terms`, `privacy` and `cancellation` destinations. The same accounts
+get `social_providers`: `["google"]` when Google is on the account, else `[]`
+(#165).
 
 Send `PATCH /v1/me` with `Idempotency-Key` (1–255 characters) and a non-empty
 settings change, for example `{"settings":{"notifications":{"message":false}}}`.
@@ -1422,6 +1439,7 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `GET /v1/auth/social/google/callback` | Public | None | `auth.sign_in` for the visitor |
 | `POST /v1/auth/social/session` | Public | None | `auth.sign_in` for the visitor |
 | `POST /v1/me/social` | Active signed-in app account | 1 Registered | `account.manage` on the caller's own account |
+| `DELETE /v1/me/social/google` | Active signed-in app account | 1 Registered | `account.manage` on the caller's own account |
 | `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
 | `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |

@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { CODE_LIMIT_WINDOW_SECONDS, CODES_PER_VISITOR, MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, SMS_CODES_TOTAL } from '@jeeker/shared';
+import { EncryptJWT } from 'jose';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { FakePhoneMessageAdapter, fakePhoneAdapters } from '../adapters/phone.fake';
@@ -31,7 +32,8 @@ afterEach(() => {
 });
 
 async function start(options?: Partial<ApiServerOptions>) {
-  const users = new InMemoryUserRepository([]);
+  const users = (options?.users ?? new InMemoryUserRepository([])) as InMemoryUserRepository;
+  users.now = () => clock;
   const server = createApiServer({
     phoneCodes: new PhoneCodes(fakePhoneAdapters(), phoneSecret, PIN),
     users,
@@ -1035,6 +1037,19 @@ async function startWithGoogle(options?: Partial<ApiServerOptions>) {
   const session = (body: unknown, replayKey = key()) => env.post('/v1/auth/social/session', body, replayKey);
   const add = (body: unknown, token?: string, replayKey = key()) => env.post('/v1/me/social', body, replayKey, token);
 
+  const remove = async (token: string, replayKey = key()) => {
+    const response = await fetch(`${env.base}/v1/me/social/google`, {
+      method: 'DELETE', headers: { Authorization: `Bearer ${token}`, ...(replayKey && { 'Idempotency-Key': replayKey }) },
+    });
+    const text = await response.text();
+    return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
+  };
+  /** The status of GET /v1/me and the providers in it. */
+  const read = async (token: string) => {
+    const response = await fetch(`${env.base}/v1/me`, { headers: { Authorization: `Bearer ${token}` } });
+    return [response.status, ((await response.json()) as { social_providers?: string[] }).social_providers];
+  };
+
   async function byEmail(address = email) {
     expect((await env.send(address, key())).status).toBe(202);
     return (await env.verifyEmail(address, env.deliveredCode(), key())).body.token as string;
@@ -1043,7 +1058,7 @@ async function startWithGoogle(options?: Partial<ApiServerOptions>) {
     expect((await env.requestPin(number)).status).toBe(202);
     return (await env.verify(number, PIN, key())).body.token as string;
   }
-  return { ...env, google, callback, begin, flow, session, add, byEmail, byPhone };
+  return { ...env, google, callback, begin, flow, session, add, remove, read, byEmail, byPhone };
 }
 
 test('an account opened by email gets Google after the code, and stays one account', async () => {
@@ -1089,7 +1104,7 @@ test('a ticket without its verifier, or anything else in its place, opens nothin
   const fresh = await flow();
   const { back } = await begin();
   const last = fresh.ticket.at(-1) === 'A' ? 'B' : 'A';
-  const sessions = vi.spyOn(users, 'createSession');
+  const sessions = vi.spyOn(users, 'createSocialSession');
   for (const body of [
     { ticket: fresh.ticket, verifier: good.verifier },
     { ticket: fresh.ticket },
@@ -1180,8 +1195,8 @@ test.each<[string, (users: InMemoryUserRepository) => void]>([
 ])('an account that %s while Google signs it in gets no session', async (_name, change) => {
   const { flow, session, add, byPhone, users } = await startWithGoogle();
   expect((await add(await flow(), await byPhone())).status).toBe(204);
-  const create = users.createSession.bind(users);
-  vi.spyOn(users, 'createSession').mockImplementationOnce((...args) => {
+  const create = users.createSocialSession.bind(users);
+  vi.spyOn(users, 'createSocialSession').mockImplementationOnce((...args) => {
     change(users);
     return create(...args);
   });
@@ -1295,4 +1310,82 @@ test('a refused answer from Google logs one line, with no code, ticket or number
   } finally {
     for (const log of logs) log.mockRestore();
   }
+});
+
+test('removing Google ends the other Google sessions and every ticket, and a new code adds it again', async () => {
+  const kick = vi.fn();
+  const { flow, session, add, remove, read, byPhone, users } = await startWithGoogle({ kickEmailOutbox: kick });
+  const first = await flow();
+  const code = await byPhone();
+  expect((await add(first, code)).status).toBe(204);
+  const used = await flow();
+  const mine = (await session(used)).body.token as string;
+  const elsewhere = (await session(await flow())).body.token as string;
+  const waiting = await flow();
+  expect(await read(mine)).toEqual([200, ['google']]);
+  // Only a session that a code opened adds Google.
+  expect((await add(await flow(), elsewhere)).status).toBe(409);
+  expect(await remove(mine, '')).toMatchObject({ status: 422, body: { error: { details: { field: 'idempotency_key' } } } });
+  expect((await remove(mine, 'remove')).status).toBe(204);
+  // No stored answer: it could say "removed" while Google is on the account again.
+  const again = await remove(mine, 'remove');
+  expect([again.status, again.headers.get('idempotency-replayed')]).toEqual([204, null]);
+  expect(await read(mine)).toEqual([200, []]);
+  expect(await read(code)).toEqual([200, []]);
+  expect((await read(elsewhere))[0]).toBe(401);
+  expect(await session(waiting)).toMatchObject({ status: 200, body: { code_required: true } });
+  expect(await session(used)).toMatchObject(sessionExpired);
+  for (const token of [mine, code]) expect((await add(waiting, token)).status).toBe(409);
+
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const second = await flow();
+  clock += 1000;
+  const fresh = await byPhone();
+  expect((await add(second, fresh)).status).toBe(204);
+  expect(await session(waiting)).toMatchObject(sessionExpired);
+  expect(users.count()).toBe(1);
+  // Once for each request that worked: two additions and two removals.
+  expect(kick).toHaveBeenCalledTimes(4);
+});
+
+test('a session from before Google answered adds nothing', async () => {
+  const { flow, add, byPhone } = await startWithGoogle();
+  const token = await byPhone();
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const ticket = await flow();
+  expect(await add(ticket, token)).toMatchObject({ status: 409, body: { error: { code: 'invalid_state' } } });
+  expect((await add(ticket, await byPhone())).status).toBe(204);
+});
+
+test('a ticket that does not say when Google answered counts as forged', async () => {
+  const { session } = await startWithGoogle();
+  const verifier = randomUUID() + randomUUID();
+  const ticket = (claims: object) => new EncryptJWT({
+    provider: 'google', sub: googleSubject, challenge: createHash('sha256').update(verifier).digest('base64url'), ...claims,
+  }).setProtectedHeader({ alg: 'dir', enc: 'A256GCM' }).setAudience('ticket').setJti(randomUUID())
+    .setExpirationTime(new Date(clock + 60_000)).encrypt(createHmac('sha256', socialSecret).update('social-sign-in').digest());
+  expect(await session({ ticket: await ticket({}), verifier })).toMatchObject(sessionExpired);
+  expect(await session({ ticket: await ticket({ at: clock }), verifier })).toMatchObject({ body: { code_required: true } });
+});
+
+test('a suspended account and staff see no Google and cannot remove it', async () => {
+  const { remove, read, byPhone, users } = await startWithGoogle();
+  const token = await byPhone();
+  Object.assign(users.users[0]!, { suspended: true, types: ['client'] });
+  expect(await read(token)).toEqual([200, undefined]);
+  expect(await remove(token)).toMatchObject({ status: 403, body: { error: { code: 'account_suspended' } } });
+  Object.assign(users.users[0]!, { suspended: false, types: [], adminLevel: 'support' });
+  expect(await read(token)).toEqual([200, undefined]);
+  expect(await remove(token)).toMatchObject({ status: 403, body: { error: { code: 'permission_denied' } } });
+});
+
+test('Google can be removed where sign-in with Google is switched off, and only from the own account', async () => {
+  const { remove, read, byPhone, users } = await startWithGoogle({ google: undefined });
+  const [mine, other] = [await byPhone(), await byPhone('+27821230002')];
+  for (const token of [mine, other]) {
+    expect(await users.addSocial(createHash('sha256').update(token).digest('hex'), 'google', token, clock)).toBe(true);
+  }
+  expect((await remove(mine)).status).toBe(204);
+  expect(await read(mine)).toEqual([200, []]);
+  expect(await read(other)).toEqual([200, ['google']]);
 });

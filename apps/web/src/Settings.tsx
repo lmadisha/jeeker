@@ -13,6 +13,8 @@ import { Select } from './components/Select';
 import { LoadingState, NotAllowedState, RequestState } from './components/ScreenState';
 import { apiBaseUrl } from './config';
 import { useMe } from './me';
+import RemoveGoogle from './RemoveGoogle';
+import GoogleButton, { useGoogleOffered } from './signin/GoogleButton';
 import SignOutButton from './signin/SignOutButton';
 import { useOffline } from './connectivity';
 import RoleChoice from './RoleChoice';
@@ -37,21 +39,28 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
   const offline = useOffline();
   const editor = useMemo(() => createSettingsEditor(client), [client]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
-  const [view, setView] = useState<'details' | 'roles' | 'delete' | 'emailChange' | 'emailVerify'>();
+  const [view, setView] = useState<'details' | 'roles' | 'delete' | 'emailChange' | 'emailVerify' | 'google'>();
+  const [removal, setRemoval] = useState<'removed' | 'unsure'>();
+  const offered = useGoogleOffered();
   const [language, setLanguage] = useState<string>();
   const requiredNoticesId = useId();
   const offlineReasonId = useId();
   const deletionHeading = useRef<HTMLHeadingElement>(null);
   const deletionTrigger = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef(false);
+  /** What the page shows of Google: the button that removes it, or the message that it is gone. */
+  const google = useRef<HTMLDivElement>(null);
+  /** Where the focus goes when a question is answered: the button in it, or the element itself. */
+  const returnFocus = useRef<typeof deletionTrigger>(undefined);
 
   useEffect(() => {
+    const target = returnFocus.current?.current;
     if (view === 'delete') deletionHeading.current?.focus();
-    else if (returnFocus.current) {
-      deletionTrigger.current?.querySelector('button')?.focus();
-      returnFocus.current = false;
+    // Not there while the account is read again: then the focus waits, but not longer than that.
+    else if (target || state.me) {
+      (target?.querySelector('button') ?? target)?.focus();
+      returnFocus.current = undefined;
     }
-  }, [view]);
+  }, [view, state.me]);
 
   useEffect(() => { void editor.load(); }, [editor]);
   const me = state.me;
@@ -79,9 +88,16 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
     <Body>{t.deletion.retained}</Body>
     <Button action="write" destructive label={t.deletion.confirm} disabled={offline}
       onClick={() => { if (!offline) confirmDeletion(); }} />
-    <Button quiet label={t.deletion.cancel} onClick={() => { returnFocus.current = true; closeForm(); }} />
+    <Button quiet label={t.deletion.cancel} onClick={() => { returnFocus.current = deletionTrigger; closeForm(); }} />
   </Screen>;
+  if (allowed && view === 'google') return <RemoveGoogle client={client} me={me}
+    onDone={(result) => { returnFocus.current = google; setRemoval(result); finishForm(); }}
+    onBack={() => { returnFocus.current = google; closeForm(); }} />;
   const urls = me?.policy_urls;
+  const hasGoogle = me?.social_providers?.includes('google');
+  // On the account again: the message must not come back while the account is read the next time.
+  if (hasGoogle && removal) setRemoval(undefined);
+  const googleRemoved = removal === 'removed' || (removal === 'unsure' && !!me?.social_providers);
   const showPolicies = policyKinds.some((kind) => urls?.[kind]) || cancellation.length > 0;
   return <Screen>
     <PageLink href="/profile" />
@@ -90,6 +106,7 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
       ? <NotAllowedState message={en.errors.unauthenticated} href="/phone" label={en.signIn.start} />
       : <RequestState error={state.error} loading={state.loading} label={t.loading} retry={editor.retry}
         fallback={me ? t.saveFailed : t.loadFailed} empty={allowed && !settings ? t.empty : undefined} />}
+    {googleRemoved && <div ref={google} role="status" tabIndex={-1}><Body>{t.google.removed}</Body></div>}
     {me && !allowed && <NotAllowedState message={me.suspended ? en.accountSuspended.body : en.screenState.notAllowed} />}
     {allowed && settings && <>
       {state.saving && <LoadingState label={t.saving} rows={1} />}
@@ -106,6 +123,12 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
         <Button quiet label={en.email.change} disabled={blocked} onClick={() => setView('emailChange')} />
         {(!me.email_verified || me.pendingEmail) && <Button quiet label={en.email.verify} disabled={blocked} onClick={() => setView('emailVerify')} />}
       </Section>
+      {me.social_providers && (hasGoogle || offered) && <Section label={t.google.title}>
+        <Body>{hasGoogle ? t.google.on : t.google.off}</Body>
+        {hasGoogle ? <div ref={google} style={{ display: 'grid' }}>
+          <Button quiet label={t.google.remove} disabled={blocked} onClick={() => setView('google')} />
+        </div> : <GoogleButton offered account={me.id} disabled={blocked} />}
+      </Section>}
       {isPermitted(me, 'roles.switch') && <Section label={t.roles}>
         <Body>{me.types.map((role) => role === 'client' ? en.roleClient : en.roleWorker).join(', ') || t.noRoles}</Body>
         <Button quiet label={t.changeRoles} disabled={blocked} onClick={() => setView('roles')} />

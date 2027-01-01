@@ -27,6 +27,8 @@ export interface AccountResponse {
   permissions: Partial<Record<Permission, Scope>>;
 }
 
+export type SocialProvider = 'google';
+
 /** Body of GET /v1/me. */
 export interface MeResponse extends AccountResponse {
   phone: string | null;
@@ -34,6 +36,8 @@ export interface MeResponse extends AccountResponse {
   email: string | null;
   email_verified: boolean;
   photo_url: string | null;
+  /** Ways to sign in besides a code. Only for an account that may change them. */
+  social_providers?: SocialProvider[];
   policy_urls?: Partial<Record<'terms' | 'privacy' | 'cancellation', string>>;
 }
 

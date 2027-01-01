@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
-import { socialProviders } from '@jeeker/api-client';
+import { getMe, setOfflineSession, socialProviders } from '@jeeker/api-client';
 import { en, errorText } from '@jeeker/i18n';
 import { act, StrictMode, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { apiBaseUrl } from '../config';
 import { SessionProvider, useSession } from '../session';
-import { SESSION_TOKEN_KEY, writeToken } from '../token-storage';
+import { offlineStorage, SESSION_TOKEN_KEY, writeToken } from '../token-storage';
 import OAuthReturn from './OAuthReturn';
 import Pin from './Pin';
 import Welcome from './Welcome';
@@ -381,7 +382,256 @@ test('somebody who is signed in goes to / and sees no failure', async () => {
   writeToken('fixture-old');
   await comeBack('ticket=fixture-ticket');
   expect(router.replace).toHaveBeenCalledWith('/');
-  expect(posts(sessionPath)).toEqual([]);
+  expect(sent).toEqual([]);
   expect(container.querySelector('[role=alert]')).toBeNull();
   expectCleared();
+});
+
+// From Settings
+
+const accountKey = 'jeeker:oauth-account';
+const mine = {
+  id: 'me-1', types: ['worker'], permissions: { 'account.manage': 'own' },
+  phone: '+27820000000', email: 'me@example.net', email_verified: true, pendingEmail: null,
+};
+const codePath = '/v1/auth/pin';
+const codeSessionPath = '/v1/auth/session';
+const addPath = '/v1/me/social';
+const title = () => container.querySelector('h1')?.textContent;
+const settingsReplies = (account: object): Record<string, Reply[]> => ({
+  '/v1/me': [{ body: account }], ...signedInReply, [addPath]: [{ status: 204 }],
+});
+
+async function backToSettings(account: object, { fragment = 'ticket=fixture-ticket', more = {} as Record<string, Reply[]>, strict = false } = {}) {
+  writeToken('fixture-old');
+  sessionStorage.setItem(accountKey, 'me-1');
+  replies = { ...settingsReplies(account), ...more };
+  await comeBack(fragment, proof.verifier, strict);
+}
+
+/** The code arrives, is typed and is right. */
+async function typeCode() {
+  const input = container.querySelector('input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, '123456');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click(en.signIn.verify);
+  await settle();
+}
+
+/** Up to the question "Add Google?". */
+async function toTheQuestion() {
+  await click(en.signIn.sendSms);
+  await settle();
+  await typeCode();
+}
+
+const add = async () => { await click(en.signIn.socialAdd); await settle(); };
+
+test.each([false, true])('from Settings: a code to the own phone, the question, then Google is added and the open session stays (strict %s)', async (strict) => {
+  await backToSettings(mine, { strict });
+  expectCleared();
+  expect(sessionStorage.getItem(accountKey)).toBeNull();
+  expect(title()).toBe(en.signIn.confirmTitle);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', '+27820000000'));
+  expect(container.querySelector('input')).toBeNull();
+  expect(labels()).toEqual([en.signIn.sendSms, en.signIn.sendWhatsApp, en.signIn.confirmByEmail, en.push.back]);
+  await click(en.signIn.sendSms);
+  await settle();
+  expect(posts(codePath).map(({ body }) => body)).toEqual([{ phone: '+27820000000', channel: 'sms' }]);
+  await typeCode();
+  expect(title()).toBe(en.signIn.socialAddTitle);
+  expect(posts(addPath)).toEqual([]);
+  await add();
+  expect(posts(addPath).map(({ body, headers }) => [body, headers.Authorization])).toEqual([[proof, 'Bearer fixture-new']]);
+  expect(router.replace.mock.calls).toEqual([['/settings']]);
+  expect(session.token).toBe('fixture-old');
+  expect(posts(sessionPath)).toEqual([]);
+});
+
+test('from Settings: the code can go to the email address instead', async () => {
+  await backToSettings(mine);
+  await click(en.signIn.confirmByEmail);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', 'me@example.net'));
+  expect(labels()).toEqual([en.email.send, en.signIn.confirmByPhone, en.push.back]);
+  await click(en.email.send);
+  await settle();
+  expect(posts(codePath).map(({ body }) => body)).toEqual([{ email: 'me@example.net' }]);
+});
+
+test('from Settings: each step after the first takes the focus, and there is no way back while the code is checked', async () => {
+  const opened = late(200, { token: 'fixture-new' });
+  await backToSettings(mine, { more: { [codeSessionPath]: [opened.reply] } });
+  const focused = () => document.activeElement!.tagName === 'H1' && document.activeElement!.textContent;
+  expect(focused()).toBe(false);
+  await click(en.signIn.confirmByEmail);
+  expect(focused()).toBe(en.signIn.confirmTitle);
+  await click(en.email.send);
+  await settle();
+  expect(focused()).toBe(en.signIn.emailCodeTitle);
+  await click(en.push.back);
+  expect(focused()).toBe(en.signIn.confirmTitle);
+  await click(en.email.send);
+  await settle();
+  await typeCode();
+  expect(button(en.push.back).disabled).toBe(true);
+  await opened.answer();
+  expect(title()).toBe(en.signIn.socialAddTitle);
+});
+
+test.each([
+  ['the number is another one', false, { phone: '+27820000001' }, '+27820000001'],
+  ['the address is another one', true, { email: 'new@example.net' }, 'new@example.net'],
+  ['the address is not confirmed', true, { email_verified: false }, '+27820000000'],
+])('from Settings: %s by the time the code is typed, so the code opens no other account', async (_case, byEmail, change, target) => {
+  await backToSettings(mine);
+  if (byEmail) await click(en.signIn.confirmByEmail);
+  await click(byEmail ? en.email.send : en.signIn.sendSms);
+  await settle();
+  replies['/v1/me'] = [{ body: { ...mine, ...change } }];
+  await typeCode();
+  expect(posts(codeSessionPath)).toEqual([]);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', target));
+});
+
+test.each([
+  ['suspended', { suspended: true }],
+  ['staff', { permissions: {} }],
+])('from Settings: an account that is %s by now gets no code', async (_case, change) => {
+  await backToSettings({ ...mine, ...change });
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
+  expect(labels()).toEqual([en.settings.back]);
+});
+
+test('from Settings: suspended by the time the code is typed, so the code stays unused', async () => {
+  await backToSettings(mine);
+  await click(en.signIn.sendSms);
+  await settle();
+  replies['/v1/me'] = [{ body: { ...mine, suspended: true } }];
+  await typeCode();
+  expect(posts(codeSessionPath)).toEqual([]);
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
+  expect(labels()).toEqual([en.settings.back]);
+});
+
+test('no way back while a new code is on its way: its answer would name the old number on the next page', async () => {
+  replies = { [codePath]: ['never'] };
+  await render(null);
+  await act(async () => session.startPin('fixture@example.net', 0, 'email'));
+  await render(<Pin onBack={() => {}} />);
+  expect(button(en.push.back).disabled).toBe(false);
+  await click(en.signIn.emailCodeResend);
+  expect(button(en.push.back).disabled).toBe(true);
+});
+
+test.each([
+  ['no phone number', { ...mine, phone: null }, 'me@example.net'],
+  ['an address that is not confirmed', { ...mine, email_verified: false }, '+27820000000'],
+])('from Settings: with %s there is one way and no switch', async (_case, account, target) => {
+  await backToSettings(account);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', target));
+  expect(labels()).not.toContain(en.signIn.confirmByEmail);
+  expect(labels()).not.toContain(en.signIn.confirmByPhone);
+});
+
+test('from Settings: the code opened another account, so nothing is added', async () => {
+  await backToSettings(mine);
+  await toTheQuestion();
+  replies['/v1/me'] = [{ body: { ...mine, id: 'me-2' } }];
+  await add();
+  expect(posts('/v1/me').at(-1)!.headers.Authorization).toBe('Bearer fixture-new');
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
+  expect(posts(addPath)).toEqual([]);
+  await click(en.signIn.verify);
+  expect(router.replace.mock.calls).toEqual([['/settings']]);
+  expect(session.token).toBe('fixture-old');
+});
+
+// 422: the code took longer than the 15 minutes that the ticket lives.
+test.each([409, 422])('from Settings: a refusal (%i) says so and leads back, still signed in', async (status) => {
+  await backToSettings(mine, { more: { [addPath]: [refusal(status, 'invalid_state')] } });
+  await toTheQuestion();
+  await add();
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
+  await click(en.signIn.verify);
+  expect(router.replace.mock.calls).toEqual([['/settings']]);
+  expect(session.token).toBe('fixture-old');
+});
+
+test('from Settings: Not now adds nothing and leads back', async () => {
+  await backToSettings(mine);
+  await toTheQuestion();
+  await click(en.signIn.socialAddSkip);
+  expect(posts(addPath)).toEqual([]);
+  expect(router.replace.mock.calls).toEqual([['/settings']]);
+  expect(session.token).toBe('fixture-old');
+});
+
+test('from Settings: a sign-in in another tab, not heard of yet, is not followed by a way back', async () => {
+  const added = late(204);
+  await backToSettings(mine, { more: { [addPath]: [added.reply] } });
+  await toTheQuestion();
+  await click(en.signIn.socialAdd);
+  writeToken('fixture-other-tab');
+  await added.answer();
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
+test('from Settings: an account that cannot be loaded can be tried again', async () => {
+  await backToSettings(mine, { more: { '/v1/me': [refusal(500, 'internal'), { body: mine }] } });
+  expect(labels()).toEqual([en.screenState.retry, en.settings.back]);
+  await click(en.screenState.retry);
+  await settle();
+  expect(title()).toBe(en.signIn.confirmTitle);
+});
+
+test('from Settings: without a connection a saved copy is not used', async () => {
+  // The account as the app saved it a moment ago. Its address may be old by now.
+  const stored = writeToken('fixture-old');
+  setOfflineSession(stored, offlineStorage);
+  replies = { '/v1/me': [{ body: mine }] };
+  await getMe({ baseUrl: apiBaseUrl, getToken: () => 'fixture-old' });
+  expect(offlineStorage.read()).toContain('me@example.net');
+  sessionStorage.setItem(accountKey, 'me-1');
+  replies = { '/v1/me': ['lost'] };
+  await comeBack('ticket=fixture-ticket');
+  expect(labels()).toEqual([en.screenState.retry, en.settings.back]);
+  expect(container.textContent).not.toContain('+27820000000');
+  expect(container.textContent).not.toContain('me@example.net');
+  await click(en.settings.back);
+  expect(router.replace.mock.calls).toEqual([['/settings']]);
+});
+
+test('from Settings: another person is signed in by now', async () => {
+  await backToSettings({ ...mine, id: 'me-2' });
+  expect(router.replace.mock.calls).toEqual([['/']]);
+  expect(container.textContent).not.toContain('+27820000000');
+});
+
+test('from Settings: signed out by now, sign-in does not start from the answer', async () => {
+  sessionStorage.setItem(accountKey, 'me-1');
+  await comeBack('ticket=fixture-ticket');
+  expect(router.replace.mock.calls).toEqual([['/']]);
+  expect(sent).toEqual([]);
+  expect(session.token).toBeNull();
+  expect(session.socialTicket).toBeUndefined();
+  expectCleared();
+});
+
+test.each(['cancelled', 'failed'])('from Settings: %s at Google', async (error) => {
+  await backToSettings(mine, { fragment: `error=${error}` });
+  expect(container.textContent).toContain(en.settings.google.notAdded);
+  expect(labels()).toEqual([en.settings.back]);
+  await click(en.settings.back);
+  expect(router.replace.mock.calls).toEqual([['/settings']]);
+});
+
+test('a start from Welcome forgets the account that Settings had left', async () => {
+  sessionStorage.setItem(accountKey, 'me-1');
+  replies = { ...offered, '/v1/auth/social/google/start': [{ body: { url: '#google' } }] };
+  await render(<Welcome />);
+  await click(en.signIn.continueGoogle);
+  await settle();
+  expect(sessionStorage.getItem(accountKey)).toBeNull();
 });

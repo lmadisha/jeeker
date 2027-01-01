@@ -11,6 +11,8 @@ type Params = {
   account_deleted: object;
   account_suspended: object;
   account_restored: object;
+  google_added: object;
+  google_removed: object;
   hired: Job;
   booking_cancelled: Job;
   job_marked_done: Job;
