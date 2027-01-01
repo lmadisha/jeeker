@@ -6,6 +6,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { createDb, createSystemDb, sanitize } from '../db';
 import { hasTestDatabase, testDatabase } from '../testing/database';
 import { PostgresUserRepository } from './user.repository.postgres';
+import { AccountService } from './account.service';
+import { postgresSignInAttempts } from './sign-in-attempts';
 
 // Needs a migrated database and the jeeker_app login. Skipped when the variable is not set.
 const url = process.env.TEST_APP_DATABASE_URL;
@@ -48,6 +50,70 @@ test.skipIf(!url || !adminUrl || !systemUrl)('private account contact data is sc
     await db.end();
     await systemDb.end();
     await admin.query('delete from users where id in ($1, $2)', [ownerId, otherId]);
+    await admin.end();
+  }
+});
+
+test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one account, and a ticket to one request, on any instance', async () => {
+  const pools = [createSystemDb(systemUrl!), createSystemDb(systemUrl!)];
+  const dbs = pools.map((systemDb) => createDb(url!, systemDb));
+  const [first, second] = pools.map((systemDb, i) => new PostgresUserRepository(dbs[i]!, systemDb)) as [PostgresUserRepository, PostgresUserRepository];
+  const admin = new Client({ connectionString: adminUrl });
+  const hex = () => randomUUID().replaceAll('-', '').repeat(2);
+  const secret = randomUUID();
+  const ids: string[] = [];
+  await admin.connect();
+  try {
+    const subject = randomUUID();
+    const sessions = [hex(), hex()] as const;
+    for (const session of sessions) {
+      const { id } = await first.findOrCreateByPhone(`test:${randomUUID()}`);
+      ids.push(id);
+      expect(await first.createSession(id, session)).toBe(true);
+    }
+    const added = await Promise.all([
+      first.addSocial(sessions[0], 'google', subject),
+      second.addSocial(sessions[1], 'google', subject),
+    ]);
+    expect([...added].sort()).toEqual([false, true]);
+    expect(await second.findBySocial('google', subject)).toEqual({ id: ids[added.indexOf(true)] });
+    expect(await second.findBySocial('google', randomUUID())).toBeNull();
+
+    const [one, two] = [first, second].map((repo, i) => new AccountService(
+      repo, undefined, Date.now, undefined, postgresSignInAttempts(pools[i]!), secret,
+    )) as [AccountService, AccountService];
+    const ticket = { provider: 'google' as const, subject, id: randomUUID(), expiresAt: Date.now() + 60_000 };
+    expect(await one.signInBySocial(ticket, 'key')).toHaveProperty('token');
+    expect(await two.signInBySocial(ticket, 'key')).toHaveProperty('token');
+    expect(await two.signInBySocial(ticket, 'another')).toBe('ticket_used');
+    expect(await two.signInBySocial(ticket)).toBe('ticket_used');
+    const twice = { ...ticket, id: randomUUID() };
+    const answers = await Promise.all([one.signInBySocial(twice, 'one'), two.signInBySocial(twice, 'two')]);
+    expect(answers.filter((answer) => answer === 'ticket_used')).toHaveLength(1);
+
+    // The account becomes staff during a sign-in. set_admin_level() locks the row in the same way.
+    const owner = ids[added.indexOf(true)]!;
+    await admin.query('begin');
+    await admin.query('select 1 from public.users where id = $1 for update', [owner]);
+    await admin.query(`update public.users set admin_level = 'support' where id = $1`, [owner]);
+    const late = one.signInBySocial({ ...ticket, id: randomUUID() }, 'late');
+    await vi.waitFor(async () => {
+      const { rows } = await admin.query('select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))');
+      expect(rows).not.toHaveLength(0);
+    });
+    await admin.query('commit');
+    expect(await late).toBe('ticket_used');
+
+    // The other account gets this Google account. A repeat of the first request does not lead into it.
+    expect(await first.addSocial(sessions[added.indexOf(false)]!, 'google', subject)).toBe(true);
+    expect(await two.signInBySocial(ticket, 'key')).toBe('ticket_used');
+    expect(await two.signInBySocial({ ...ticket, id: randomUUID() }, 'key')).toHaveProperty('token');
+  } finally {
+    await admin.query('rollback');
+    for (const db of dbs) await db.end();
+    for (const systemDb of pools) await systemDb.end();
+    await admin.query('delete from public.auth_identities where user_id = any($1)', [ids]);
+    await admin.query('delete from public.users where id = any($1)', [ids]);
     await admin.end();
   }
 });
@@ -211,6 +277,8 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
     const calls: [string, unknown[]][] = [
       ['select public.sign_in_by_phone($1)', [phone()]],
       ['select public.sign_in_by_email($1)', [`${id}@example.net`]],
+      ['select public.sign_in_by_provider($1, $2)', ['google', 'subject']],
+      ['select public.add_sign_in_provider($1, $2, $3)', ['digest', 'google', 'subject']],
       ['select public.create_account_session($1, $2)', [id, 'digest']],
       ['select * from public.begin_account_erasure($1, $2, true)', ['session', 'request']],
       ['select * from public.pending_account_erasures()', []],

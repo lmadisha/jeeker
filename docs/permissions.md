@@ -45,7 +45,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 
 | Permission          | What it allows                               | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
 | ------------------- | -------------------------------------------- | --------- | --------- | --------- | --------- | --------- |
-| `account.manage`    | Edit own profile, profile photo, email and settings, request account deletion, and manage own devices | Own       | Own       | Own       | Own       | Own       |
+| `account.manage`    | Edit own profile, profile photo, email and settings, request account deletion, manage own devices, and add Google sign-in (#165) | Own       | Own       | Own       | Own       | Own       |
 | `account.phone` | Request a PIN and verify a phone on the account | Own | Own | Own | Own | Own |
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |

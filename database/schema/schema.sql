@@ -280,6 +280,33 @@ $$;
 
 
 --
+-- Name: add_sign_in_provider(text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.add_sign_in_provider(p_session text, p_provider text, p_subject text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+declare
+  account uuid;
+begin
+  -- Only right after a sign-in: a session that somebody left open must not become a lasting way in.
+  select user_id into account from public.account_sessions
+  where digest = p_session and expires_at > now() and created_at > now() - interval '15 minutes';
+  -- The lock that account deletion takes, so that a deleted account gets no identity.
+  perform pg_advisory_xact_lock_shared(hashtextextended(account::text, 160));
+  perform 1 from public.users
+  where id = account and erased_at is null and suspended_at is null and admin_level is null for share;
+  if not found then return false; end if;
+  insert into public.auth_identities (provider, subject, user_id) values (p_provider, p_subject, account)
+  on conflict do nothing;
+  return exists (select 1 from public.auth_identities
+    where provider = p_provider and subject = p_subject and user_id = account);
+end
+$$;
+
+
+--
 -- Name: admin_find_users(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2271,6 +2298,22 @@ $$;
 
 
 --
+-- Name: remove_auth_identities(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.remove_auth_identities() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+begin
+  delete from public.auth_identities where user_id = new.id;
+  if found then delete from public.account_sessions where user_id = new.id; end if;
+  return null;
+end
+$$;
+
+
+--
 -- Name: renew_api_actor_key(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2877,6 +2920,20 @@ $$;
 
 
 --
+-- Name: sign_in_by_provider(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.sign_in_by_provider(p_provider text, p_subject text) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select i.user_id from public.auth_identities i
+  join public.users u on u.id = i.user_id
+  where i.provider = p_provider and i.subject = p_subject and u.erased_at is null and u.admin_level is null
+$$;
+
+
+--
 -- Name: reviews; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3021,6 +3078,7 @@ CREATE TABLE public.account_sessions (
     digest text NOT NULL,
     user_id uuid NOT NULL,
     expires_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT account_sessions_digest_check CHECK ((digest ~ '^[a-f0-9]{64}$'::text))
 );
 
@@ -3071,6 +3129,20 @@ CREATE TABLE public.audit_log (
     created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
     CONSTRAINT audit_log_check CHECK (((action ~ '^[a-z_]+\.[a-z_]+$'::text) AND (target_type ~ '^[a-z_]+$'::text))),
     CONSTRAINT audit_log_details_check CHECK (((jsonb_typeof(details) = 'object'::text) AND (pg_column_size(details) < 2048)))
+);
+
+
+--
+-- Name: auth_identities; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_identities (
+    provider text NOT NULL,
+    subject text NOT NULL,
+    user_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT auth_identities_provider_check CHECK ((provider = ANY (ARRAY['google'::text, 'apple'::text]))),
+    CONSTRAINT auth_identities_subject_check CHECK (((length(subject) >= 1) AND (length(subject) <= 255)))
 );
 
 
@@ -3751,6 +3823,22 @@ ALTER TABLE ONLY public.applications
 
 ALTER TABLE ONLY public.audit_log
     ADD CONSTRAINT audit_log_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: auth_identities auth_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_identities
+    ADD CONSTRAINT auth_identities_pkey PRIMARY KEY (provider, subject);
+
+
+--
+-- Name: auth_identities auth_identities_user_id_provider_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_identities
+    ADD CONSTRAINT auth_identities_user_id_provider_key UNIQUE (user_id, provider);
 
 
 --
@@ -4716,6 +4804,13 @@ CREATE TRIGGER offerings_guard_update BEFORE UPDATE ON public.offerings FOR EACH
 
 
 --
+-- Name: users remove_auth_identities; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER remove_auth_identities AFTER UPDATE OF erased_at, admin_level ON public.users FOR EACH ROW WHEN ((((old.erased_at IS NULL) AND (new.erased_at IS NOT NULL)) OR ((old.admin_level IS NULL) AND (new.admin_level IS NOT NULL)))) EXECUTE FUNCTION public.remove_auth_identities();
+
+
+--
 -- Name: unmatched_charges unmatched_charges_keep; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4782,6 +4877,14 @@ ALTER TABLE ONLY public.applications
 
 ALTER TABLE ONLY public.audit_log
     ADD CONSTRAINT audit_log_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id);
+
+
+--
+-- Name: auth_identities auth_identities_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_identities
+    ADD CONSTRAINT auth_identities_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
 
 
 --
@@ -5257,6 +5360,12 @@ CREATE POLICY audit_log_staff_insert ON public.audit_log FOR INSERT TO jeeker_ap
 CREATE POLICY audit_log_super_admin_select ON public.audit_log FOR SELECT TO jeeker_app USING (( SELECT (current_api_actor.is_active AND (current_api_actor.admin_level = 'super_admin'::public.admin_level))
    FROM public.current_api_actor() current_api_actor(actor_id, is_client, is_worker, admin_level, is_active, is_system)));
 
+
+--
+-- Name: auth_identities; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.auth_identities ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: blocks; Type: ROW SECURITY; Schema: public; Owner: -
@@ -6239,4 +6348,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228222500'),
     ('20261229082434'),
     ('20261229085312'),
-    ('20261231011600');
+    ('20261231011600'),
+    ('20261231191500');

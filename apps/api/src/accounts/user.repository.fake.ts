@@ -11,6 +11,7 @@ export class InMemoryUserRepository implements UserRepository {
   private readonly settings = new Map<string, SettingsPatch>();
   private readonly usersByPhone = new Map<string, UserAccount>();
   private readonly sessions = new Map<string, string>();
+  private readonly identities = new Map<string, string>();
   private readonly erasures = new Map<string, { request: string; task: ErasureTask; finished: boolean }>();
 
   constructor(readonly users: UserAccount[]) {}
@@ -112,6 +113,23 @@ export class InMemoryUserRepository implements UserRepository {
     return user;
   }
 
+  async findBySocial(provider: 'google', subject: string) {
+    const id = this.identities.get(`${provider}:${subject}`);
+    const user = this.users.find((user) => user.id === id);
+    return user && !user.adminLevel ? { id: user.id } : null;
+  }
+
+  async addSocial(session: string, provider: 'google', subject: string) {
+    const user = await this.findBySession(session);
+    if (!user || user.adminLevel || user.suspended) return false;
+    const key = `${provider}:${subject}`;
+    const owner = this.identities.get(key);
+    if (owner) return owner === user.id;
+    for (const [other, id] of this.identities) if (id === user.id && other.startsWith(`${provider}:`)) return false;
+    this.identities.set(key, user.id);
+    return true;
+  }
+
   async confirmPhone(id: string, phone: string) {
     const user = await this.findById(id);
     if (!user || user.suspended || (user.phone != null && user.phone !== phone)) return 'stale' as const;
@@ -142,6 +160,7 @@ export class InMemoryUserRepository implements UserRepository {
     const [user] = this.users.splice(index, 1);
     for (const [phone, account] of this.usersByPhone) if (account.id === id) this.usersByPhone.delete(phone);
     for (const [key, userId] of this.sessions) if (userId === id) this.sessions.delete(key);
+    for (const [key, userId] of this.identities) if (userId === id) this.identities.delete(key);
     this.settings.delete(id);
     this.details.delete(id);
     const task = { id, paths: user?.photoPath ? [user.photoPath] : [] };

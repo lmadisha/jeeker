@@ -329,6 +329,9 @@ const accountsAndDevices: EndpointCase[] = [
     scoped: async (request) => {
       await assertStatus(await request('POST', '/v1/me/phone', 'visitor', { phone }), 202, 'request phone PIN');
     } },
+  { endpoint: 'POST /v1/me/social', actor: 'visitor', denied: 'support', status: 503,
+    payload: { ticket: 'fixture', verifier: 'fixture', user_id: actorIds.otherClient },
+    foreign: 'n/a: Google is added to the session account' },
   { endpoint: 'POST /v1/me/delete', actor: 'visitor', denied: 'support', status: 422, payload: { confirm: false },
     scoped: async (request) => {
       await assertStatus(await request('POST', '/v1/auth/pin', undefined, { phone }), 202, 'request phone PIN');
@@ -704,6 +707,14 @@ const publicEndpoints = [
     foreign: 'n/a: public sign-in initiation uses the supplied phone' },
   { endpoint: 'POST /v1/auth/session', status: 200, payload: { phone, pin },
     foreign: 'n/a: public session exchange uses the supplied PIN' },
+  { endpoint: 'GET /v1/auth/social', status: 200,
+    foreign: 'n/a: only says which providers are offered' },
+  { endpoint: 'POST /v1/auth/social/google/start', status: 503,
+    foreign: 'n/a: starts a sign-in without reading an account' },
+  { endpoint: 'GET /v1/auth/social/google/callback', status: 503,
+    foreign: 'n/a: checks the state and Google’s code' },
+  { endpoint: 'POST /v1/auth/social/session', status: 503,
+    foreign: 'n/a: the account comes from the encrypted ticket' },
 ] satisfies { endpoint: string; status: number; payload?: object; foreign: ScopeExemption }[];
 const serviceEndpoints = [
   { endpoint: 'POST /v1/tasks/email-outbox', rejected: 401,

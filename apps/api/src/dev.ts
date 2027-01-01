@@ -6,6 +6,8 @@ import type { ProviderEvent } from '@jeeker/payments';
 import { FakePaymentProvider } from '@jeeker/payments/testing';
 
 import { createEmailAdapter } from './adapters/email';
+import { createGoogleAdapter } from './adapters/google';
+import { fakeGoogle } from './adapters/google.fake';
 import { FakeEmailAdapter } from './adapters/email.fake';
 import { createEmailCodes } from './email/codes';
 import { createEmailOutbox } from './email/outbox';
@@ -149,6 +151,7 @@ const fakeReports = new InMemoryReportRepository(fakeUsers, fakeJobs);
 const fakeAdminReports = new InMemoryAdminReportRepository(fakeReports, fakeUsers, fakeJobs);
 
 const api = createApiHandler({
+  google: createGoogleAdapter(process.env) ?? fakeGoogle(devOrigin),
   emailCodes,
   emailOutbox,
   signInAttemptSecret: phoneSecret,

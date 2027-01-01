@@ -360,6 +360,26 @@ call them (#206). `confirm_account_phone(uuid, text)` updates only the
 active account owner's phone when it is null or already that number, and reports a uniqueness conflict. `user_has_phone(uuid)`
 lets an active actor check their own phone or that of anyone who applied to one of their jobs, even after that person stops being a worker.
 
+### Sign in with Google
+
+`auth_identities` (#163, #165) holds which account a Google account opens: the
+provider, the number that the provider has for the person (`subject`) and the
+user. No name, address or picture is stored. One account has at most one Google
+account, and one Google account opens one Jeeker account. The table has no
+policy and no grant: only the functions below reach it, and only
+`jeeker_system` can call them.
+
+- `sign_in_by_provider(text, text)` returns the account, never a deleted or a
+  staff account. A suspended account is still found, as with codes.
+- `add_sign_in_provider(text, text, text)` takes the digest of a session and
+  adds the identity to that session's account. The session must be younger than
+  15 minutes (`account_sessions.created_at`), and the account not deleted,
+  suspended or staff. It answers `true` when the account now has this identity.
+  A session from before the migration has `-infinity`, so it counts as old.
+
+A trigger removes the identity when the account is deleted. It also removes it
+when the account becomes staff, and then ends that account's sessions too.
+
 ### Sign-in attempts
 
 `sign_in_attempts` stores HMAC keys, the next send time, wrong-code count and
