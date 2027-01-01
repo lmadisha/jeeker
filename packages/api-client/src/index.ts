@@ -108,6 +108,7 @@ import type {
   RaiseDisputeResponse,
   RecommendedJob,
   RecommendedJobCard,
+  SocialProvider,
   UserType,
   WorkerProfile,
 } from '@jeeker/shared';
@@ -264,6 +265,11 @@ export const me = {
       await call<null>(options, 'POST', '/v1/me/social', {
         ...(await staffHeaders(options)), 'Idempotency-Key': key,
       }, ticket);
+    },
+    remove: async (options: ClientOptions, provider: SocialProvider, key = newIdempotencyKey()) => {
+      await call<null>(options, 'DELETE', `/v1/me/social/${provider}`, {
+        ...(await staffHeaders(options)), 'Idempotency-Key': key,
+      });
     },
   },
 };

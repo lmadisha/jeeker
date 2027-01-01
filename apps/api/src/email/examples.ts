@@ -9,6 +9,8 @@ export function emailExamples(publicUrl: string) {
     account_deleted: renderEmail('account_deleted', { publicUrl }),
     account_suspended: renderEmail('account_suspended', { publicUrl }),
     account_restored: renderEmail('account_restored', { publicUrl }),
+    google_added: renderEmail('google_added', { publicUrl }),
+    google_removed: renderEmail('google_removed', { publicUrl }),
     hired: renderEmail('hired', job),
     booking_cancelled: renderEmail('booking_cancelled', job),
     job_marked_done: renderEmail('job_marked_done', job),

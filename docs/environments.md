@@ -103,8 +103,7 @@ create one of the type "Web application". Its callback (authorised redirect URI)
 is `<OAUTH_API_ORIGIN>/v1/auth/social/google/callback`. Use one client for each
 environment.
 
-Do not set them for production before the phone apps have Google sign-in (#163)
-and Settings can show and remove it (#165).
+Do not set them for production before the phone apps have Google sign-in (#163).
 
 ## Android release build
 

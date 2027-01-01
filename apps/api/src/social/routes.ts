@@ -25,13 +25,17 @@ export interface SocialDeps {
   secret?: string;
   clientIpHeader?: string;
   now?: () => number;
+  /** Sends the email about a changed way to sign in at once. */
+  kickEmailOutbox?: () => void;
 }
 
 type Body = Record<string, unknown> | null | undefined;
 type SessionResult = Awaited<ReturnType<AccountService['signInBySocial']>>;
 
 /** Sign in with Google (#163), and adding Google to the signed-in account (#165). */
-export function createSocialRoutes({ service, google, webOrigin, secret, clientIpHeader, now = Date.now }: SocialDeps) {
+export function createSocialRoutes({
+  service, google, webOrigin, secret, clientIpHeader, now = Date.now, kickEmailOutbox,
+}: SocialDeps) {
   const origin = bareOrigin(webOrigin);
   const returnUrl = origin && new URL('/oauth-return', origin);
   const config = google && returnUrl && secret && Buffer.byteLength(secret) >= 32 && service.socialAvailable
@@ -62,9 +66,9 @@ export function createSocialRoutes({ service, google, webOrigin, secret, clientI
   async function proven(input: Body): Promise<SocialTicket | undefined> {
     const ticket = await open(input?.ticket, 'ticket');
     const verifier = input?.verifier;
-    if (!ticket?.jti || !ticket.exp || ticket.provider !== 'google' || !ticket.sub ||
+    if (!ticket?.jti || !ticket.exp || typeof ticket.at !== 'number' || ticket.provider !== 'google' || !ticket.sub ||
         typeof verifier !== 'string' || !verifierShape.test(verifier) || sha256url(verifier) !== ticket.challenge) return;
-    return { provider: 'google', subject: ticket.sub, id: ticket.jti, expiresAt: ticket.exp * 1000 };
+    return { provider: 'google', subject: ticket.sub, id: ticket.jti, issuedAt: ticket.at, expiresAt: ticket.exp * 1000 };
   }
 
   const fingerprint = (input: Body) => createHmac('sha256', replaySecret)
@@ -108,7 +112,8 @@ export function createSocialRoutes({ service, google, webOrigin, secret, clientI
         console.warn('Google sign-in failed:', typeof reason === 'string' ? reason : name);
         return back({ error: 'failed' });
       }
-      return back({ ticket: await seal({ provider: 'google', sub: subject, challenge }, 'ticket', TICKET_TTL_MS) });
+      // `at` in milliseconds: `iat` has whole seconds only, too coarse to compare with a removal.
+      return back({ ticket: await seal({ provider: 'google', sub: subject, challenge, at: now() }, 'ticket', TICKET_TTL_MS) });
     } catch {
       return back({ error: 'failed' });
     }
@@ -148,7 +153,8 @@ export function createSocialRoutes({ service, google, webOrigin, secret, clientI
     }, { body: fingerprint(input) });
   }
 
-  async function add(request: IncomingMessage, response: ServerResponse) {
+  /** The signed-in person who may change how their own account is opened. Otherwise the answer has been sent. */
+  async function owner(request: IncomingMessage, response: ServerResponse) {
     const user = await signedIn(request, response, { service });
     if (!user) return;
     if (!can(user, 'account.manage', { ownerId: user.id })) {
@@ -157,17 +163,39 @@ export function createSocialRoutes({ service, google, webOrigin, secret, clientI
       });
     }
     if (!mutationKey(request)) return invalid(response, 'idempotency_key');
+    return user;
+  }
+
+  async function add(request: IncomingMessage, response: ServerResponse) {
+    const user = await owner(request, response);
+    if (!user) return;
     const input = await readBody(request);
     if (!config) return unavailable(response);
     const ticket = await proven(input);
     if (!ticket) return invalid(response, 'ticket');
     const token = bearerToken(request.headers.authorization);
     return addOnce(request, response, user.id, 'me.social', () => ({
-      run: () => service.addSocial(token, ticket),
+      run: async () => {
+        const added = await service.addSocial(token, ticket);
+        if (added) kickEmailOutbox?.();
+        return added;
+      },
     }), (added) => {
       if (!added) return sendError(response, 409, 'invalid_state', 'Google could not be added to this account.');
       response.writeHead(204).end();
     }, { body: fingerprint(input) });
+  }
+
+  /**
+   * Works also where Google is switched off. No stored answer: removing twice is safe, and a stored one could say
+   * "removed" while Google is on the account again.
+   */
+  async function remove(request: IncomingMessage, response: ServerResponse) {
+    const user = await owner(request, response);
+    if (!user) return;
+    await service.removeSocial(user.id, bearerToken(request.headers.authorization), 'google');
+    kickEmailOutbox?.();
+    response.writeHead(204).end();
   }
 
   return async (request: IncomingMessage, response: ServerResponse, path: string) => {
@@ -178,18 +206,20 @@ export function createSocialRoutes({ service, google, webOrigin, secret, clientI
         : path === '/v1/auth/social/google/callback' ? { method: 'GET', run: callback }
           : path === '/v1/auth/social/session' ? { method: 'POST', run: session }
             : path === '/v1/me/social' ? { method: 'POST', run: add }
-              : undefined;
+              : path === '/v1/me/social/google' ? { method: 'DELETE', run: remove }
+                : undefined;
     if (!route) return sendError(response, 404, 'not_found', 'Sign-in route not found.');
     if (request.method !== route.method) {
       response.setHeader('Allow', route.method);
       return sendError(response, 405, 'method_not_allowed', `Use ${route.method} for ${path}.`);
     }
-    // Adding Google checks the signed-in account itself.
-    if (route.run !== add && !can({ service: 'visitor' }, 'auth.sign_in')) {
+    // Adding and removing Google check the signed-in account themselves.
+    const own = route.run === add || route.run === remove;
+    if (!own && !can({ service: 'visitor' }, 'auth.sign_in')) {
       return sendError(response, 403, 'permission_denied', 'You cannot sign in.');
     }
     if (!route.run) return sendJson(response, 200, { providers: config ? ['google'] : [] });
-    if (!config && route.run !== add) return unavailable(response);
+    if (!config && !own) return unavailable(response);
     return route.run(request, response);
   };
 }

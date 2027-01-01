@@ -120,6 +120,20 @@
       "body": "Your access to Jeeker has been restored.",
       "cta": "Open Jeeker"
     },
+    "google_added": {
+      "subject": "Google was added to your Jeeker account",
+      "preheader": "You can now sign in to Jeeker with Google.",
+      "heading": "Google was added",
+      "body": "You can now sign in to Jeeker with Google. If this was not you, open Settings in Jeeker and remove Google, then reply to this email.",
+      "cta": "Open Jeeker"
+    },
+    "google_removed": {
+      "subject": "Google was removed from your Jeeker account",
+      "preheader": "You can no longer sign in to Jeeker with Google.",
+      "heading": "Google was removed",
+      "body": "You can no longer sign in to Jeeker with Google. You can still sign in with a code. If this was not you, reply to this email.",
+      "cta": "Open Jeeker"
+    },
     "hired": {
       "subject": "You were hired for {jobTitle}",
       "preheader": "Your booking is ready to view.",

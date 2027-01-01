@@ -19,6 +19,8 @@ const routeByKind: Record<EmailKind, 'auth' | 'payments' | 'updates'> = {
   account_deleted: 'auth',
   account_suspended: 'auth',
   account_restored: 'auth',
+  google_added: 'auth',
+  google_removed: 'auth',
   payment_received: 'payments',
   payout_released: 'payments',
   refund_issued: 'payments',

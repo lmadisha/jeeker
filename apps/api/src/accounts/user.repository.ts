@@ -1,4 +1,4 @@
-import type { AdminLevel, SettingsPatch, UserType } from '@jeeker/shared';
+import type { AdminLevel, SettingsPatch, SocialProvider, UserType } from '@jeeker/shared';
 
 /**
  * The account fields GET /v1/me needs. Booleans stand in for the payout token,
@@ -44,7 +44,10 @@ export type ErasureResult = { state: 'pending'; task: ErasureTask } |
 export type ConfirmEmailResult = 'verified' | 'taken' | 'stale';
 
 export interface UserRepository {
-  readEmail(id: string): Promise<{ email: string | null; emailVerified: boolean; pendingEmail: string | null }>;
+  /** How the person signs in: the addresses for codes, and the providers that they added. */
+  readEmail(id: string): Promise<{
+    email: string | null; emailVerified: boolean; pendingEmail: string | null; socialProviders: SocialProvider[];
+  }>;
   saveEmail(id: string, email: string, send: () => Promise<void>): Promise<boolean>;
   confirmEmail(id: string, email: string): Promise<ConfirmEmailResult>;
   findById(id: string): Promise<UserAccount | null>;
@@ -67,9 +70,16 @@ export interface UserRepository {
   confirmPhone(id: string, phone: string): Promise<ConfirmEmailResult>;
   /** The account that a Google account opens. Never a deleted or a staff account. */
   findBySocial(provider: 'google', subject: string): Promise<{ id: string } | null>;
-  /** Adds Google to the account of a fresh session (its digest). True when that account now has it. */
-  addSocial(session: string, provider: 'google', subject: string): Promise<boolean>;
+  /**
+   * Adds Google to the account of a fresh session (its digest) that is not older than Google's answer at
+   * `issuedAt`. True when that account now has it.
+   */
+  addSocial(session: string, provider: SocialProvider, subject: string, issuedAt: number): Promise<boolean>;
+  /** Ends the account's way in through this provider, and every session that it opened except `session` (a digest). */
+  removeSocial(id: string, session: string, provider: SocialProvider): Promise<void>;
   createSession(id: string, digest: string): Promise<boolean>;
+  /** A session that the provider opens. False when its answer at `issuedAt` does not open this account any more. */
+  createSocialSession(id: string, digest: string, provider: SocialProvider, subject: string, issuedAt: number): Promise<boolean>;
   findBySession(digest: string): Promise<UserAccount | null>;
   beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult>;
   listErasures(): Promise<ErasureTask[]>;

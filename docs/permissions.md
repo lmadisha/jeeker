@@ -45,7 +45,7 @@ Level 2 gates actions that involve another person or money. Reporting a user or 
 
 | Permission          | What it allows                               | Client L1 | Client L2 | Worker L1 | Worker L2 | Worker L3 |
 | ------------------- | -------------------------------------------- | --------- | --------- | --------- | --------- | --------- |
-| `account.manage`    | Edit own profile, profile photo, email and settings, request account deletion, manage own devices, and add Google sign-in (#165) | Own       | Own       | Own       | Own       | Own       |
+| `account.manage`    | Edit own profile, profile photo, email and settings, request account deletion, manage own devices, and add or remove Google sign-in (#165) | Own       | Own       | Own       | Own       | Own       |
 | `account.phone` | Request a PIN and verify a phone on the account | Own | Own | Own | Own | Own |
 | `account.verify_id` | Submit an ID document                        | Yes       | Yes       | Yes       | Yes       | Yes       |
 | `roles.switch`      | Add or drop the client or worker type        | Yes       | Yes       | Yes       | Yes       | Yes       |
@@ -88,8 +88,8 @@ the notification list and for marking notifications read. A suspended user is
 refused both. No new permission was added.
 
 S-16 settings reads and writes (#159) reuse `account.manage` on the caller’s
-own account. `GET /v1/me` includes preferences only when the caller can manage
-them. Role changes continue to use `roles.switch`. During delivery, the system
+own account. `GET /v1/me` includes preferences and `social_providers` (#165)
+only when the caller can manage them. Role changes continue to use `roles.switch`. During delivery, the system
 can check one notification decision and has no access to settings rows.
 
 An eligible worker needs a verified email and a phone before applying. Hiring

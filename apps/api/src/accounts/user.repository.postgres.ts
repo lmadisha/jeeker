@@ -1,4 +1,4 @@
-import type { SettingsPatch, UserType } from '@jeeker/shared';
+import type { SettingsPatch, SocialProvider, UserType } from '@jeeker/shared';
 
 import { DbError, type Db, type SystemDb, type Tx } from '../db';
 import type { ConfirmEmailResult, ErasureResult, ErasureTask, UserAccount, UserDetails, UserRepository } from './user.repository';
@@ -79,11 +79,17 @@ export class PostgresUserRepository implements UserRepository {
 
   readEmail(id: string) {
     return this.db.asUser(id, async (tx) => {
-      const { rows: [row] } = await tx.query<{ email: string | null; email_verified: boolean; pending_email: string | null }>(
-        'select *, public.current_user_pending_email() as pending_email from public.current_user_email()',
+      const { rows: [row] } = await tx.query<{
+        email: string | null; email_verified: boolean; pending_email: string | null; providers: SocialProvider[];
+      }>(
+        `select *, public.current_user_pending_email() as pending_email, public.current_user_sign_in_providers() as providers
+         from public.current_user_email()`,
       );
-      return { email: row?.email ?? null, emailVerified: row?.email_verified ?? false, pendingEmail: row?.pending_email ?? null };
-    }).catch(erased({ email: null, emailVerified: false, pendingEmail: null }));
+      return {
+        email: row?.email ?? null, emailVerified: row?.email_verified ?? false, pendingEmail: row?.pending_email ?? null,
+        socialProviders: row?.providers ?? [],
+      };
+    }).catch(erased({ email: null, emailVerified: false, pendingEmail: null, socialProviders: [] }));
   }
 
   async saveEmail(id: string, email: string, send: () => Promise<void>) {
@@ -138,12 +144,18 @@ export class PostgresUserRepository implements UserRepository {
     });
   }
 
-  addSocial(session: string, provider: 'google', subject: string) {
+  addSocial(session: string, provider: SocialProvider, subject: string, issuedAt: number) {
     return this.systemDb.transaction(async (tx) => {
       const { rows: [row] } = await tx.query<{ added: boolean }>(
-        'select public.add_sign_in_provider($1, $2, $3) as added', [session, provider, subject],
+        'select public.add_sign_in_provider($1, $2, $3, $4) as added', [session, provider, subject, new Date(issuedAt)],
       );
       return row?.added ?? false;
+    });
+  }
+
+  removeSocial(id: string, session: string, provider: SocialProvider) {
+    return this.systemDb.transaction(async (tx) => {
+      await tx.query('select public.remove_sign_in_provider($1, $2, $3)', [id, session, provider]);
     });
   }
 
@@ -171,6 +183,16 @@ export class PostgresUserRepository implements UserRepository {
     return this.systemDb.transaction(async (tx) => {
       const { rows: [row] } = await tx.query<{ created: boolean }>(
         'select public.create_account_session($1, $2) as created', [id, digest],
+      );
+      return row?.created ?? false;
+    });
+  }
+
+  createSocialSession(id: string, digest: string, provider: SocialProvider, subject: string, issuedAt: number) {
+    return this.systemDb.transaction(async (tx) => {
+      const { rows: [row] } = await tx.query<{ created: boolean }>(
+        'select public.create_provider_session($1, $2, $3, $4, $5) as created',
+        [id, digest, provider, subject, new Date(issuedAt)],
       );
       return row?.created ?? false;
     });

@@ -9,7 +9,7 @@ const publicUrl = 'https://jeeker.example.net/?a=1&b=2';
 test('each translated kind renders HTML and plain text', () => {
   const examples = emailExamples(publicUrl);
   expect(Object.keys(examples)).toEqual(Object.keys(en.emails).filter((key) => key !== 'outcomes'));
-  expect(Object.keys(examples)).toHaveLength(15);
+  expect(Object.keys(examples)).toHaveLength(17);
   for (const { subject, html, text } of Object.values(examples)) {
     expect(subject).toBeTruthy();
     expect(html).toContain('<table');

@@ -44,6 +44,8 @@ const routes: Record<EmailKind, 'resend' | 'payments' | 'updates'> = {
   account_deleted: 'resend',
   account_suspended: 'resend',
   account_restored: 'resend',
+  google_added: 'resend',
+  google_removed: 'resend',
   payment_received: 'payments',
   payout_released: 'payments',
   refund_issued: 'payments',

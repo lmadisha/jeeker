@@ -66,14 +66,16 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
   try {
     const subject = randomUUID();
     const sessions = [hex(), hex()] as const;
+    // When Google answered: before the code sign-ins that follow.
+    const answered = Date.now();
     for (const session of sessions) {
       const { id } = await first.findOrCreateByPhone(`test:${randomUUID()}`);
       ids.push(id);
       expect(await first.createSession(id, session)).toBe(true);
     }
     const added = await Promise.all([
-      first.addSocial(sessions[0], 'google', subject),
-      second.addSocial(sessions[1], 'google', subject),
+      first.addSocial(sessions[0], 'google', subject, answered),
+      second.addSocial(sessions[1], 'google', subject, answered),
     ]);
     expect([...added].sort()).toEqual([false, true]);
     expect(await second.findBySocial('google', subject)).toEqual({ id: ids[added.indexOf(true)] });
@@ -82,7 +84,8 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
     const [one, two] = [first, second].map((repo, i) => new AccountService(
       repo, undefined, Date.now, undefined, postgresSignInAttempts(pools[i]!), secret,
     )) as [AccountService, AccountService];
-    const ticket = { provider: 'google' as const, subject, id: randomUUID(), expiresAt: Date.now() + 60_000 };
+    // One millisecond ahead: the time has no microseconds, and the addition can be in the same millisecond.
+    const ticket = { provider: 'google' as const, subject, id: randomUUID(), issuedAt: Date.now() + 1, expiresAt: Date.now() + 60_000 };
     expect(await one.signInBySocial(ticket, 'key')).toHaveProperty('token');
     expect(await two.signInBySocial(ticket, 'key')).toHaveProperty('token');
     expect(await two.signInBySocial(ticket, 'another')).toBe('ticket_used');
@@ -103,11 +106,12 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
     });
     await admin.query('commit');
     expect(await late).toBe('ticket_used');
+    expect((await admin.query('select 1 from public.account_sessions where user_id = $1', [owner])).rows).toEqual([]);
 
     // The other account gets this Google account. A repeat of the first request does not lead into it.
-    expect(await first.addSocial(sessions[added.indexOf(false)]!, 'google', subject)).toBe(true);
+    expect(await first.addSocial(sessions[added.indexOf(false)]!, 'google', subject, answered)).toBe(true);
     expect(await two.signInBySocial(ticket, 'key')).toBe('ticket_used');
-    expect(await two.signInBySocial({ ...ticket, id: randomUUID() }, 'key')).toHaveProperty('token');
+    expect(await two.signInBySocial({ ...ticket, id: randomUUID(), issuedAt: Date.now() + 1 }, 'key')).toHaveProperty('token');
   } finally {
     await admin.query('rollback');
     for (const db of dbs) await db.end();
@@ -127,6 +131,57 @@ const someoneWaitsForAccount = (admin: Client, id: string) => vi.waitFor(async (
     [id],
   );
   expect(result?.waiting).toBe(true);
+});
+
+test.skipIf(!url || !adminUrl || !systemUrl)('nothing of Google is left when it is removed during a Google sign-in, in either order', async () => {
+  const systemDb = createSystemDb(systemUrl!);
+  const db = createDb(url!, systemDb);
+  const admin = new Client({ connectionString: adminUrl });
+  const repo = new PostgresUserRepository(db, systemDb);
+  const hex = () => randomUUID().replaceAll('-', '').repeat(2);
+  const subject = randomUUID();
+  const ids: string[] = [];
+  await admin.connect();
+  try {
+    const { id } = await repo.findOrCreateByPhone(`test:${randomUUID()}`);
+    ids.push(id);
+    const add = async () => {
+      const answered = Date.now();
+      const code = hex();
+      expect(await repo.createSession(id, code)).toBe(true);
+      expect(await repo.addSocial(code, 'google', subject, answered)).toBe(true);
+      return code;
+    };
+    const left = async () => (await admin.query(
+      `select (select count(*)::int from public.auth_identities where user_id = $1) as identities,
+         (select count(*)::int from public.account_sessions where user_id = $1 and provider = 'google') as google`,
+      [id],
+    )).rows[0];
+
+    const code = await add();
+    await admin.query('begin');
+    await admin.query(`select public.remove_sign_in_provider($1, $2, 'google')`, [id, code]);
+    const late = repo.createSocialSession(id, hex(), 'google', subject, Date.now() + 1);
+    await someoneWaitsForAccount(admin, id);
+    await admin.query('commit');
+    expect(await late).toBe(false);
+    expect(await left()).toEqual({ identities: 0, google: 0 });
+
+    const again = await add();
+    await admin.query('begin');
+    await admin.query(`select public.create_provider_session($1, $2, 'google', $3, $4)`, [id, hex(), subject, new Date(Date.now() + 1)]);
+    const removal = repo.removeSocial(id, again, 'google');
+    await someoneWaitsForAccount(admin, id);
+    await admin.query('commit');
+    await removal;
+    expect(await left()).toEqual({ identities: 0, google: 0 });
+  } finally {
+    await admin.query('rollback');
+    await db.end();
+    await systemDb.end();
+    await admin.query('delete from public.users where id = any($1)', [ids]);
+    await admin.end();
+  }
 });
 
 test.skipIf(!url || !adminUrl || !systemUrl)('an account that is erased during sign-in gets no session', async () => {
@@ -278,7 +333,9 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
       ['select public.sign_in_by_phone($1)', [phone()]],
       ['select public.sign_in_by_email($1)', [`${id}@example.net`]],
       ['select public.sign_in_by_provider($1, $2)', ['google', 'subject']],
-      ['select public.add_sign_in_provider($1, $2, $3)', ['digest', 'google', 'subject']],
+      ['select public.add_sign_in_provider($1, $2, $3, $4)', ['digest', 'google', 'subject', new Date()]],
+      ['select public.create_provider_session($1, $2, $3, $4, $5)', [id, 'digest', 'google', 'subject', new Date()]],
+      ['select public.remove_sign_in_provider($1, $2, $3)', [id, 'digest', 'google']],
       ['select public.create_account_session($1, $2)', [id, 'digest']],
       ['select * from public.begin_account_erasure($1, $2, true)', ['session', 'request']],
       ['select * from public.pending_account_erasures()', []],
