@@ -15,6 +15,28 @@ export function sendError(
   response.end(JSON.stringify({ error: { code, message, ...(details && { details }) } }));
 }
 
+/** The name of an error, and its code when that is one of PostgreSQL, Node or HTTP, such as `DbError 57P01`. */
+function errorKind(error: unknown) {
+  if (!(error instanceof Error)) return typeof error;
+  const code = String((error as NodeJS.ErrnoException).code);
+  return /^([A-Z_]+|[0-9A-Z]{5}|\d{3})$/.test(code) ? `${error.name} ${code}` : error.name;
+}
+
+/**
+ * The one place an unexpected error becomes a 500, with one line in the log about it. Never log the error
+ * or its message: they can quote a row, bank details or a signed link.
+ */
+export function sendFailure(request: IncomingMessage, response: ServerResponse, error: unknown, message: string) {
+  // The request's own error means that the caller left halfway through sending. Nothing failed here.
+  if (error !== request.errored) {
+    // The words of a route are in small letters. An id or a push token never is.
+    const route = request.url!.split('?', 1)[0]!.split('/')
+      .map((part) => /^(v1|[a-z-]*)$/.test(part) ? part : '{id}').join('/');
+    console.error(`Request failed: ${request.method} ${route} (${errorKind(error)})`);
+  }
+  if (!response.destroyed) sendError(response, 500, 'internal_error', message);
+}
+
 export function sendRateLimited(
   response: ServerResponse,
   seconds: number,

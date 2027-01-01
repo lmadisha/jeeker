@@ -58,10 +58,11 @@ async function runCheck(
     status = differences.length ? 'differences' : 'ok';
   } catch {
     // Provider errors can carry credentials or transaction data.
-    console.error('Could not read records for payment reconciliation');
   }
   const finishedAt = new Date(Math.max(Date.now(), Date.parse(startedAt))).toISOString();
   await reconciliation.replace({ period, startedAt, finishedAt, status, checked, differences });
+  // After saving: when that fails too, the line about the failed request is the only one.
+  if (status === 'failed') console.error('Could not read records for payment reconciliation');
   return { status, checked, differences: differences.length };
 }
 

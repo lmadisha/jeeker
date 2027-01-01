@@ -143,7 +143,7 @@ test('allows resubmission after rejection and refuses a replacement after approv
 test('failed storage is private and the same image and key can be retried', async () => {
   const { call, storage } = await fixture();
   const submit = { method: 'PUT', key: 'submit' };
-  await expectPrivateUploadFailure(storage, 'certificates/', marker, async () => {
+  await expectPrivateUploadFailure(storage, 'certificates/worker/', marker, async () => {
     const failure = await call(submit);
     expect(failure.status).toBe(500);
     expect((await call()).body.requirements?.[0]?.certificate).toBeNull();
