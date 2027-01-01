@@ -340,7 +340,11 @@ test.each([false, true])('after removing Google the saved copy of the account na
   setOfflineSession({ token: 'jk_session', scope: `google-removal-${answerLost}` }, storage);
   let lost = false;
   const fetch: FetchLike = async (_url, init) => {
-    if (init.method === 'DELETE') lost = answerLost;
+    if (init.method === 'DELETE') {
+      // The phone comes back to the front and reads the account, just before Google is gone.
+      await getMe(options);
+      lost = answerLost;
+    }
     if (lost) throw new TypeError('lost');
     return init.method === 'DELETE' ? { ok: true, status: 204, json: async () => { throw new SyntaxError(); } }
       : { ok: true, status: 200, json: async () => ({ ...me, social_providers: ['google'] }) };
