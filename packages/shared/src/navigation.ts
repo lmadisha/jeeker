@@ -77,6 +77,7 @@ const noMenu = [
   '/phone',
   '/pin',
   '/sign-in-email',
+  '/oauth-return',
   '/choose-role',
   '/basic-details',
   '/email',

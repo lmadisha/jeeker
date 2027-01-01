@@ -7,7 +7,7 @@ questions in `docs/decisions.md`. Web and mobile ship the same features together
 Priorities: **Must** means the core loop cannot run without it. **Should** is
 wanted for launch but can slip. **Could** is only built if time allows.
 
-Totals: 27 features. 21 Must, 5 Should, 1 Could.
+Totals: 28 features. 21 Must, 6 Should, 1 Could.
 
 ## The core loop
 
@@ -45,6 +45,7 @@ the money is held, the job is done, and the worker is paid.
 | FR-25 | AI matching | AI drafts the optional note for an application, and the worker reviews and sends it | Should |
 | FR-26 | AI matching | A client sees applicants ranked by fit, each with a short reason | Must |
 | FR-27 | AI matching | AI only suggests. A person confirms every application, hire and rejection | Must |
+| FR-28 | Accounts | Sign in with Google, added to the one account the person has. On the web first | Should |
 
 ## What makes Jeeker different
 

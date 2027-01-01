@@ -63,6 +63,10 @@ export const light = {
   errorFill: '#C92222', // destructive button
   clear: 'transparent',
   scrim: 'rgba(8, 9, 13, 0.5)',
+  // Continue with Google only. The values are Google's.
+  googleFill: '#FFFFFF',
+  googleStroke: '#747775',
+  googleText: '#1F1F1F',
 };
 
 export type Theme = typeof light;
@@ -94,6 +98,9 @@ export const dark: Theme = {
   errorFill: '#D42A2A',
   clear: 'transparent',
   scrim: 'rgba(0, 0, 0, 0.6)',
+  googleFill: '#131314',
+  googleStroke: '#8E918F',
+  googleText: '#E3E3E3',
 };
 
 export const themes = { light, dark } as const;

@@ -1,6 +1,6 @@
 'use client';
 
-import { createSession, keyPerRequest, me, requestPin } from '@jeeker/api-client';
+import { createSession, keyPerRequest, me, requestPin, type SocialProof } from '@jeeker/api-client';
 import { codeLimitText, en, errorText, resendWaitText } from '@jeeker/i18n';
 import { PIN_LENGTH, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
@@ -9,12 +9,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { LoadingState } from '../components/ScreenState';
 import { apiBaseUrl } from '../config';
 import { useSession } from '../session';
+import AddGoogle from './AddGoogle';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 
 /** S-03 */
 export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () => void; onBack?: () => void } = {}) {
   const router = useRouter();
-  const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, token: sessionToken } = useSession();
+  const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, socialTicket, token: sessionToken } = useSession();
   const email = !onPhoneVerified && pinMethod === 'email';
   const identity = email ? { email: phone } : phone;
   const client = { baseUrl: apiBaseUrl, getToken: () => sessionToken ?? null };
@@ -24,6 +25,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState(resendWait);
+  const [askGoogle, setAskGoogle] = useState<{ token: string; ticket: SocialProof }>();
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -38,6 +40,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
     if (!phone) router.replace('/phone');
   }, [phone, router]);
   if (!phone) return null;
+  if (askGoogle) return <AddGoogle {...askGoogle} />;
 
   async function verify(event: FormEvent) {
     event.preventDefault();
@@ -51,6 +54,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
         return;
       }
       const { token } = await createSession(client, identity, pin, keyFor(identity, pin));
+      if (socialTicket) return setAskGoogle({ token, ticket: socialTicket });
       signIn(token);
       router.replace('/');
     } catch (e) {

@@ -258,6 +258,14 @@ export const me = {
         ...(await staffHeaders(options)), 'Idempotency-Key': key,
       }, { phone, pin }),
   },
+  social: {
+    /** Adds Google to the signed-in account. Only right after a sign-in. */
+    add: async (options: ClientOptions, ticket: SocialProof, key = newIdempotencyKey()) => {
+      await call<null>(options, 'POST', '/v1/me/social', {
+        ...(await staffHeaders(options)), 'Idempotency-Key': key,
+      }, ticket);
+    },
+  },
 };
 
 export function createEmailEditor(options: ClientOptions, mode: EmailMode, initial?: EmailAccount) {
@@ -606,6 +614,28 @@ export function createSession(
     '/v1/auth/session',
     { 'Idempotency-Key': idempotencyKey },
     { ...(typeof identity === 'string' ? { phone: identity } : identity), pin },
+  );
+}
+
+/** GET /v1/auth/social: the providers that the button may offer. */
+export function socialProviders(options: PublicClientOptions) {
+  return call<{ providers: 'google'[] }>(options, 'GET', '/v1/auth/social', {});
+}
+
+/** POST /v1/auth/social/google/start. `challenge` is the base64url SHA-256 of a verifier that the browser keeps. */
+export function startSocialSignIn(options: PublicClientOptions, challenge: string, idempotencyKey = newIdempotencyKey()) {
+  return call<{ url: string }>(
+    options, 'POST', '/v1/auth/social/google/start', { 'Idempotency-Key': idempotencyKey }, { challenge },
+  );
+}
+
+/** What the browser holds after Google: the ticket, and the verifier whose challenge is inside it. */
+export type SocialProof = { ticket: string; verifier: string };
+
+/** POST /v1/auth/social/session. Keep the key when retrying the same ticket. */
+export function finishSocialSignIn(options: PublicClientOptions, ticket: SocialProof, idempotencyKey = newIdempotencyKey()) {
+  return call<{ token: string; code_required?: never } | { code_required: true; token?: never }>(
+    options, 'POST', '/v1/auth/social/session', { 'Idempotency-Key': idempotencyKey }, ticket,
   );
 }
 

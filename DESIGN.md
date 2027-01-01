@@ -26,6 +26,9 @@ colors:
   light-error: "#C92222"
   light-error-surface: "#FDECEC"
   light-error-fill: "#C92222"
+  light-google-fill: "#FFFFFF"
+  light-google-stroke: "#747775"
+  light-google-text: "#1F1F1F"
   dark-canvas: "#000000"
   dark-surface: "#111319"
   dark-elevated: "#1E212C"
@@ -50,6 +53,9 @@ colors:
   dark-error: "#FF7A70"
   dark-error-surface: "#330D0D"
   dark-error-fill: "#D42A2A"
+  dark-google-fill: "#131314"
+  dark-google-stroke: "#8E918F"
+  dark-google-text: "#E3E3E3"
 typography:
   hero:
     fontFamily: "Bricolage Grotesque, system-ui, sans-serif"

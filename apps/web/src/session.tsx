@@ -1,6 +1,6 @@
 'use client';
 
-import { apiUnreachable, createAccountDeletion, createApiOfflineQueue, decodeOfflineSession, getMe, isAccountDeletionSession, setOfflineSession, subscribeToApiReachability, suspendOfflineSession, type AccountDeletionState, type OfflineQueue, type OfflineSession } from '@jeeker/api-client';
+import { apiUnreachable, createAccountDeletion, createApiOfflineQueue, decodeOfflineSession, getMe, isAccountDeletionSession, setOfflineSession, subscribeToApiReachability, suspendOfflineSession, type AccountDeletionState, type OfflineQueue, type OfflineSession, type SocialProof } from '@jeeker/api-client';
 import { type PhoneChannel, PIN_RESEND_WAIT_SECONDS } from '@jeeker/shared';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
@@ -19,6 +19,9 @@ interface Session {
   startPin(phone: string, resendWait?: number, pinMethod?: 'phone' | 'email', phoneChannel?: PhoneChannel): void;
   signIn(token: string): void;
   signOut(): void;
+  /** Google's answer while the account that it belongs to is not known yet. Kept in memory only. */
+  socialTicket?: SocialProof;
+  setSocialTicket(ticket?: SocialProof): void;
   deletionState: AccountDeletionState | null;
   confirmDeletion(): void;
   retryDeletion(): Promise<void>;
@@ -36,6 +39,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     : undefined, [session]);
   const token = session === undefined ? undefined : session?.token ?? null;
   const [flow, setFlow] = useState<{ phone: string; resendWait: number; pinMethod: 'phone' | 'email'; phoneChannel: PhoneChannel }>({ phone: '', pinMethod: 'phone', phoneChannel: 'sms', resendWait: PIN_RESEND_WAIT_SECONDS });
+
+  const [socialTicket, setSocialTicket] = useState<SocialProof>();
 
   useEffect(() => { activeQueue.current = queue; }, [queue]);
 
@@ -56,6 +61,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     previousSession.current = next;
     setOfflineSession(next, offlineStorage);
     setSession(next);
+    // Every sign-in and sign-out, so that the next person on this computer gets no one else's ticket.
+    setSocialTicket(undefined);
   }, [clearQueue]);
 
   const [deletion] = useState(() => createAccountDeletion({ baseUrl: apiBaseUrl }, {
@@ -156,9 +163,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       token: deletionState ? null : token, offlineQueue: deletionState ? undefined : queue, ...flow, startPin, signIn, signOut,
-      deletionState, confirmDeletion, retryDeletion: deletion.retry, dismissDeletion,
+      deletionState, confirmDeletion, retryDeletion: deletion.retry, dismissDeletion, socialTicket, setSocialTicket,
     }),
-    [token, queue, flow, startPin, signIn, signOut, deletion, deletionState, confirmDeletion, dismissDeletion],
+    [token, queue, flow, startPin, signIn, signOut, deletion, deletionState, confirmDeletion, dismissDeletion, socialTicket],
   );
   return <Ctx.Provider value={value}><Fragment key={session?.scope}>{children}</Fragment></Ctx.Provider>;
 }

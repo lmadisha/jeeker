@@ -65,6 +65,10 @@ export interface UserRepository {
   findOrCreateByPhone(phone: string): Promise<{ id: string }>;
   findOrCreateByEmail(email: string): Promise<{ id: string }>;
   confirmPhone(id: string, phone: string): Promise<ConfirmEmailResult>;
+  /** The account that a Google account opens. Never a deleted or a staff account. */
+  findBySocial(provider: 'google', subject: string): Promise<{ id: string } | null>;
+  /** Adds Google to the account of a fresh session (its digest). True when that account now has it. */
+  addSocial(session: string, provider: 'google', subject: string): Promise<boolean>;
   createSession(id: string, digest: string): Promise<boolean>;
   findBySession(digest: string): Promise<UserAccount | null>;
   beginErasure(session: string, request: string, allowStart: boolean): Promise<ErasureResult>;
