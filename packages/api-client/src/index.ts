@@ -270,6 +270,10 @@ export const me = {
       await call<null>(options, 'DELETE', `/v1/me/social/${provider}`, {
         ...(await staffHeaders(options)), 'Idempotency-Key': key,
       });
+      // The saved copy of the account too: a connection lost right now must not bring the provider back.
+      const token = await options.getToken();
+      offlineSnapshot<MeResponse | undefined>(options.baseUrl, token ?? undefined, '/v1/me')?.update((saved) =>
+        saved && { ...saved, social_providers: saved.social_providers?.filter((name) => name !== provider) });
     },
   },
 };

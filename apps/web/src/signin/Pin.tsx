@@ -13,7 +13,12 @@ import AddGoogle from './AddGoogle';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 
 /** S-03 */
-export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () => void; onBack?: () => void } = {}) {
+export default function Pin({ onPhoneVerified, onToken, onBack }: {
+  onPhoneVerified?: () => void;
+  /** Gets the new session in place of signing in with it. */
+  onToken?: (token: string) => void;
+  onBack?: () => void;
+} = {}) {
   const router = useRouter();
   const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, socialTicket, token: sessionToken } = useSession();
   const email = !onPhoneVerified && pinMethod === 'email';
@@ -54,6 +59,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
         return;
       }
       const { token } = await createSession(client, identity, pin, keyFor(identity, pin));
+      if (onToken) return onToken(token);
       if (socialTicket) return setAskGoogle({ token, ticket: socialTicket });
       signIn(token);
       router.replace('/');

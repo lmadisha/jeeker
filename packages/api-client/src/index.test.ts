@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile, socialProviders, startSocialSignIn, finishSocialSignIn, me as ownAccount } from '.';
+import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile, socialProviders, startSocialSignIn, finishSocialSignIn, me as ownAccount, setOfflineSession } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -333,4 +333,21 @@ test('the Google sign-in calls send what the API reads', async () => {
     ['POST', 'http://api/v1/auth/social/session', JSON.stringify(ticket), 'k2', undefined],
     ['POST', 'http://api/v1/me/social', JSON.stringify(ticket), 'k3', 'Bearer jk_session'],
   ]);
+});
+
+test('removing Google takes it out of the saved copy of the account', async () => {
+  const storage = { read: () => null, write: () => {}, clear: () => {} };
+  setOfflineSession({ token: 'jk_session', scope: 'google-removal' }, storage);
+  let lost = false;
+  const fetch: FetchLike = async (_url, init) => {
+    if (lost) throw new TypeError('lost');
+    return init.method === 'DELETE' ? { ok: true, status: 204, json: async () => { throw new SyntaxError(); } }
+      : { ok: true, status: 200, json: async () => ({ ...me, social_providers: ['google'] }) };
+  };
+  const options = { baseUrl: 'http://api', getToken: () => 'jk_session', fetch };
+  await getMe(options);
+  await ownAccount.social.remove(options, 'google');
+  lost = true;
+  expect(await getMe(options)).toMatchObject({ id: 'u1', social_providers: [] });
+  setOfflineSession(null, storage);
 });
