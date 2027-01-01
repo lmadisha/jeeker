@@ -295,7 +295,7 @@ begin
   perform pg_advisory_xact_lock_shared(hashtextextended(account::text, 160));
   -- Only right after a sign-in: a session that somebody left open must not become a lasting way in.
   perform 1 from public.users u join public.account_sessions s on s.user_id = u.id
-  where s.digest = p_session and s.expires_at > now()
+  where s.digest = p_session and s.expires_at > now() and s.provider is null
     and s.created_at > now() - interval '15 minutes' and s.created_at >= p_issued_at
     and u.erased_at is null and u.suspended_at is null and u.admin_level is null for share of u;
   if not found then return false; end if;

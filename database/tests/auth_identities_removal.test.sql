@@ -1,5 +1,5 @@
 begin;
-select plan(44);
+select plan(45);
 set local role jeeker_system;
 select public.sign_in_by_email('owner@example.net') as owner_id, public.sign_in_by_phone('test:phone-only') as phone_id,
   public.sign_in_by_phone('test:bystander') as other_id \gset
@@ -10,6 +10,7 @@ select ok(public.add_sign_in_provider(repeat('1', 64), 'google', 'g', now()), 'G
 select ok(not public.create_provider_session(:'owner_id'::uuid, repeat('4', 64), 'google', 'g', now() - interval '1 second'), 'an answer from before that opens nothing');
 select ok(public.create_provider_session(:'owner_id'::uuid, repeat('2', 64), 'google', 'g', now()), 'first Google session');
 select ok(public.create_provider_session(:'owner_id'::uuid, repeat('3', 64), 'google', 'g', now()), 'second Google session');
+select ok(not public.add_sign_in_provider(repeat('3', 64), 'google', 'g', now()), 'a session that Google opened adds nothing: only one of a code does');
 select ok(not public.create_provider_session(:'owner_id'::uuid, repeat('4', 64), 'google', 'other', now()), 'not with another Google account');
 select ok(not public.create_provider_session(:'phone_id'::uuid, repeat('4', 64), 'google', 'g', now()), 'not for another account');
 select ok(public.create_account_session(:'phone_id'::uuid, repeat('5', 64)), 'somebody else signs in');

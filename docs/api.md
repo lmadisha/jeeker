@@ -99,12 +99,13 @@ email address of the account. `POST /v1/auth/session` does not change.
   account. `code_required` does not use the ticket up. Once Google is added, it
   opens no session.
 - `POST /v1/me/social` adds Google to the account of the session, only within 15
-  minutes after that sign-in, and never to a suspended or staff account or to
-  one that has another Google account.
+  minutes after a sign-in with a code, and never to a suspended or staff account
+  or to one that has another Google account.
 - The ticket says when Google answered. Adding needs a session that is newer than
   that answer, so the code comes after Google and an open session alone adds
-  nothing. Signing in needs an answer that is newer than the moment when Google
-  was added, so a ticket from before a removal stays dead.
+  nothing. A repeated sign-in with the same code and key counts as a new one.
+  Signing in needs an answer that is newer than the moment when Google was added,
+  so a ticket from before a removal stays dead.
 - `DELETE /v1/me/social/google` removes Google from the account of the session.
   It needs no code. Other sessions that Google opened end; the one that asks and
   those from a code stay, and count as old, so adding Google again takes a new

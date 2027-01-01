@@ -127,9 +127,9 @@ export class InMemoryUserRepository implements UserRepository {
 
   async addSocial(session: string, provider: 'google', subject: string, issuedAt: number) {
     const user = await this.findBySession(session);
-    const openedAt = this.sessions.get(session)?.openedAt ?? -Infinity;
-    // As in the database: a session of the last 15 minutes that is not older than Google's answer.
-    if (!user || user.adminLevel || user.suspended || openedAt <= this.now() - 15 * 60_000 || openedAt < issuedAt) return false;
+    const open = this.sessions.get(session);
+    // As in the database: a code opened the session in the last 15 minutes, and not before Google's answer.
+    if (!user || user.adminLevel || user.suspended || !open || open.provider || open.openedAt <= this.now() - 15 * 60_000 || open.openedAt < issuedAt) return false;
     const key = `${provider}:${subject}`;
     const owner = this.identities.get(key);
     if (owner) return owner.id === user.id;

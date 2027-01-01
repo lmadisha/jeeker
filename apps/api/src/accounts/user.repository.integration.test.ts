@@ -133,53 +133,62 @@ const someoneWaitsForAccount = (admin: Client, id: string) => vi.waitFor(async (
   expect(result?.waiting).toBe(true);
 });
 
-test.skipIf(!url || !adminUrl || !systemUrl)('nothing of Google is left when it is removed during a Google sign-in, in either order', async () => {
+test.skipIf(!url || !adminUrl || !systemUrl)('nothing of Google is left when it is removed while somebody signs in with it, adds it or becomes staff', async () => {
   const systemDb = createSystemDb(systemUrl!);
   const db = createDb(url!, systemDb);
   const admin = new Client({ connectionString: adminUrl });
   const repo = new PostgresUserRepository(db, systemDb);
   const hex = () => randomUUID().replaceAll('-', '').repeat(2);
   const subject = randomUUID();
-  const ids: string[] = [];
+  const { id } = await repo.findOrCreateByEmail(`${randomUUID()}@example.net`);
   await admin.connect();
-  try {
-    const { id } = await repo.findOrCreateByPhone(`test:${randomUUID()}`);
-    ids.push(id);
-    const add = async () => {
-      const answered = Date.now();
-      const code = hex();
-      expect(await repo.createSession(id, code)).toBe(true);
-      expect(await repo.addSocial(code, 'google', subject, answered)).toBe(true);
-      return code;
-    };
-    const left = async () => (await admin.query(
+  /** A new code session with Google added. */
+  const add = async () => {
+    const answered = Date.now();
+    const code = hex();
+    expect(await repo.createSession(id, code)).toBe(true);
+    expect(await repo.addSocial(code, 'google', subject, answered)).toBe(true);
+    return code;
+  };
+  /** The answer of `late`, which comes before the transaction with `first` and `then` has ended. */
+  const during = async <T>(first: [string, unknown[]], late: () => Promise<T>, then = 'select 1') => {
+    await admin.query('begin');
+    expect(Object.values((await admin.query(...first)).rows[0]!)).not.toContain(false);
+    const answer = late();
+    await vi.waitFor(async () => {
+      const { rows } = await admin.query('select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))');
+      expect(rows).not.toEqual([]);
+    });
+    await admin.query(then);
+    await admin.query('commit');
+    const result = await answer;
+    expect((await admin.query(
       `select (select count(*)::int from public.auth_identities where user_id = $1) as identities,
-         (select count(*)::int from public.account_sessions where user_id = $1 and provider = 'google') as google`,
+         (select count(*)::int from public.account_sessions where user_id = $1 and provider = 'google') as sessions`,
       [id],
-    )).rows[0];
-
-    const code = await add();
-    await admin.query('begin');
-    await admin.query(`select public.remove_sign_in_provider($1, $2, 'google')`, [id, code]);
-    const late = repo.createSocialSession(id, hex(), 'google', subject, Date.now() + 1);
-    await someoneWaitsForAccount(admin, id);
-    await admin.query('commit');
-    expect(await late).toBe(false);
-    expect(await left()).toEqual({ identities: 0, google: 0 });
-
-    const again = await add();
-    await admin.query('begin');
-    await admin.query(`select public.create_provider_session($1, $2, 'google', $3, $4)`, [id, hex(), subject, new Date(Date.now() + 1)]);
-    const removal = repo.removeSocial(id, again, 'google');
-    await someoneWaitsForAccount(admin, id);
-    await admin.query('commit');
-    await removal;
-    expect(await left()).toEqual({ identities: 0, google: 0 });
+    )).rows).toEqual([{ identities: 0, sessions: 0 }]);
+    return result;
+  };
+  const removal = (session: string): [string, unknown[]] => [`select public.remove_sign_in_provider($1, $2, 'google')`, [id, session]];
+  try {
+    let code = await add();
+    expect(await during(removal(code), () => repo.createSocialSession(id, hex(), 'google', subject, Date.now() + 1))).toBe(false);
+    code = await add();
+    expect(await during(removal(code), () => repo.addSocial(code, 'google', subject, 0))).toBe(false);
+    code = await add();
+    await during([`select public.create_provider_session($1, $2, 'google', $3, $4)`, [id, hex(), subject, new Date(Date.now() + 1)]],
+      () => repo.removeSocial(id, code, 'google'));
+    code = await add();
+    await during(['select 1 from public.users where id = $1 for update', [id]], () => repo.removeSocial(id, code, 'google'),
+      `update public.users set admin_level = 'support' where id = '${id}'`);
+    expect((await admin.query('select kind, count(*)::int from public.email_outbox where user_id = $1 group by kind order by kind', [id])).rows)
+      .toEqual([{ kind: 'google_added', count: 4 }, { kind: 'google_removed', count: 4 }]);
   } finally {
     await admin.query('rollback');
     await db.end();
     await systemDb.end();
-    await admin.query('delete from public.users where id = any($1)', [ids]);
+    await admin.query('delete from public.auth_identities where user_id = $1', [id]);
+    await admin.query('delete from public.users where id = $1', [id]);
     await admin.end();
   }
 });
@@ -325,6 +334,25 @@ describe.skipIf(!hasTestDatabase)('PostgresUserRepository (jeeker_app, row-level
     await client.query("update public.account_sessions set expires_at = now() - interval '1 day' where digest = $1", [digest]);
     expect(await repo.findBySession(digest)).toBeNull();
     expect(await repo.createSession(randomUUID(), randomUUID().replaceAll('-', '').repeat(2))).toBe(false);
+  });
+
+  test('Google is added after its answer, signs in with a later one, and only the session that removes it stays', async () => {
+    const { id } = await repo.findOrCreateByPhone(phone());
+    const [code, here, elsewhere] = [1, 2, 3].map(() => randomUUID().replaceAll('-', '').repeat(2)) as [string, string, string];
+    const subject = randomUUID();
+    const [before, after] = [Date.now() - 60_000, Date.now() + 60_000];
+    await repo.createSession(id, code);
+    expect(await repo.addSocial(code, 'google', subject, after)).toBe(false);
+    expect(await repo.addSocial(code, 'google', subject, before)).toBe(true);
+    expect(await repo.createSocialSession(id, here, 'google', subject, before)).toBe(false);
+    expect(await repo.createSocialSession(id, here, 'google', subject, after)).toBe(true);
+    expect(await repo.createSocialSession(id, elsewhere, 'google', subject, after)).toBe(true);
+    expect(await repo.readEmail(id)).toMatchObject({ socialProviders: ['google'] });
+    await repo.removeSocial(id, here, 'google');
+    expect(await repo.readEmail(id)).toMatchObject({ socialProviders: [] });
+    const owners = [];
+    for (const digest of [code, here, elsewhere]) owners.push((await repo.findBySession(digest))?.id);
+    expect(owners).toEqual([id, id, undefined]);
   });
 
   test('a request cannot call the sign-in functions', async () => {

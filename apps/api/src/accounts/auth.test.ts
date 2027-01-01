@@ -1315,12 +1315,16 @@ test('a refused answer from Google logs one line, with no code, ticket or number
 test('removing Google ends the other Google sessions and every ticket, and a new code adds it again', async () => {
   const kick = vi.fn();
   const { flow, session, add, remove, read, byPhone, users } = await startWithGoogle({ kickEmailOutbox: kick });
+  const first = await flow();
   const code = await byPhone();
-  expect((await add(await flow(), code)).status).toBe(204);
-  const mine = (await session(await flow())).body.token as string;
+  expect((await add(first, code)).status).toBe(204);
+  const used = await flow();
+  const mine = (await session(used)).body.token as string;
   const elsewhere = (await session(await flow())).body.token as string;
   const waiting = await flow();
   expect(await read(mine)).toEqual([200, ['google']]);
+  // Only a session that a code opened adds Google.
+  expect((await add(await flow(), elsewhere)).status).toBe(409);
   expect(await remove(mine, '')).toMatchObject({ status: 422, body: { error: { details: { field: 'idempotency_key' } } } });
   expect((await remove(mine, 'remove')).status).toBe(204);
   // No stored answer: it could say "removed" while Google is on the account again.
@@ -1330,11 +1334,14 @@ test('removing Google ends the other Google sessions and every ticket, and a new
   expect(await read(code)).toEqual([200, []]);
   expect((await read(elsewhere))[0]).toBe(401);
   expect(await session(waiting)).toMatchObject({ status: 200, body: { code_required: true } });
+  expect(await session(used)).toMatchObject(sessionExpired);
   for (const token of [mine, code]) expect((await add(waiting, token)).status).toBe(409);
 
   clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  const second = await flow();
+  clock += 1000;
   const fresh = await byPhone();
-  expect((await add(await flow(), fresh)).status).toBe(204);
+  expect((await add(second, fresh)).status).toBe(204);
   expect(await session(waiting)).toMatchObject(sessionExpired);
   expect(users.count()).toBe(1);
   // Once for each request that worked: two additions and two removals.
@@ -1372,11 +1379,13 @@ test('a suspended account and staff see no Google and cannot remove it', async (
   expect(await remove(token)).toMatchObject({ status: 403, body: { error: { code: 'permission_denied' } } });
 });
 
-test('Google can be removed where sign-in with Google is switched off', async () => {
+test('Google can be removed where sign-in with Google is switched off, and only from the own account', async () => {
   const { remove, read, byPhone, users } = await startWithGoogle({ google: undefined });
-  const token = await byPhone();
-  expect(await users.addSocial(createHash('sha256').update(token).digest('hex'), 'google', googleSubject, clock)).toBe(true);
-  expect(await read(token)).toEqual([200, ['google']]);
-  expect((await remove(token)).status).toBe(204);
-  expect(await read(token)).toEqual([200, []]);
+  const [mine, other] = [await byPhone(), await byPhone('+27821230002')];
+  for (const token of [mine, other]) {
+    expect(await users.addSocial(createHash('sha256').update(token).digest('hex'), 'google', token, clock)).toBe(true);
+  }
+  expect((await remove(mine)).status).toBe(204);
+  expect(await read(mine)).toEqual([200, []]);
+  expect(await read(other)).toEqual([200, ['google']]);
 });
