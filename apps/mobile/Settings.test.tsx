@@ -268,6 +268,12 @@ test('Google was removed and is added again elsewhere: the next look at the acco
   await page.click(en.settings.back);
   expect(page.container.textContent).toContain(t.on);
   expect(page.container.textContent).not.toContain(t.removed);
+  // And it stays away while the account is read the next time.
+  await page.click(en.email.change);
+  page.state.me = new Promise(() => {});
+  await page.click(en.settings.back);
+  expect(page.button(t.remove)).toBeUndefined();
+  expect(page.container.textContent).not.toContain(t.removed);
   await page.close();
 });
 

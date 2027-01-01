@@ -95,7 +95,9 @@ export function SettingsForm({ client, confirmDeletion }: { client: ClientOption
     onBack={() => { returnFocus.current = google; closeForm(); }} />;
   const urls = me?.policy_urls;
   const hasGoogle = me?.social_providers?.includes('google');
-  const googleRemoved = !hasGoogle && (removal === 'removed' || (removal === 'unsure' && !!me?.social_providers));
+  // On the account again: the message must not come back while the account is read the next time.
+  if (hasGoogle && removal) setRemoval(undefined);
+  const googleRemoved = removal === 'removed' || (removal === 'unsure' && !!me?.social_providers);
   const showPolicies = policyKinds.some((kind) => urls?.[kind]) || cancellation.length > 0;
   return <Screen>
     <PageLink href="/profile" />

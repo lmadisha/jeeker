@@ -69,7 +69,9 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
     onDone={(result) => { setRemoval(result); finishForm(); }} onBack={closeForm} />;
   const urls = me?.policy_urls;
   const hasGoogle = me?.social_providers?.includes('google');
-  const googleRemoved = !hasGoogle && (removal === 'removed' || (removal === 'unsure' && !!me?.social_providers));
+  // On the account again: the message must not come back while the account is read the next time.
+  if (hasGoogle && removal) setRemoval(undefined);
+  const googleRemoved = removal === 'removed' || (removal === 'unsure' && !!me?.social_providers);
   const showPolicies = policyKinds.some((kind) => urls?.[kind]) || cancellation.length > 0;
   const row = { minHeight: size.touchMin, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: space[3] } as const;
   return <Screen scroll>
