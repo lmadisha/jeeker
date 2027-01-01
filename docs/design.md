@@ -135,6 +135,9 @@ values and nothing else.
 | `errorFill` | `#C92222` | `#D42A2A` | Destructive button |
 | `clear` | `transparent` | `transparent` | Unfilled controls and invisible placeholders |
 | `scrim` | `rgba(8, 9, 13, 0.5)` | `rgba(0, 0, 0, 0.6)` | Behind a sheet or dialog |
+| `googleFill` | `#FFFFFF` | `#131314` | Continue with Google only. The values are Google's |
+| `googleStroke` | `#747775` | `#8E918F` | Continue with Google only. The values are Google's |
+| `googleText` | `#1F1F1F` | `#E3E3E3` | Continue with Google only. The values are Google's |
 
 The role names come from the earlier `DESIGN.md`; the values come from this
 guide. The old dotted names (`bg.canvas`, `brand.fill`, `danger.text`) are

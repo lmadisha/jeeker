@@ -1,6 +1,7 @@
 import { createPhoneCodes } from './accounts/phone-codes';
 import { createPhoneAdapters } from './adapters/phone';
 import { createEmailAdapter } from './adapters/email';
+import { createGoogleAdapter } from './adapters/google';
 import { createEmailCodes } from './email/codes';
 import { createEmailOutbox } from './email/outbox';
 import { createDb, createSystemDb } from './db';
@@ -60,6 +61,7 @@ const kickEmailOutbox = emailOutbox && (() => {
 });
 const onNotice = createNoticePush(devices, push, kickEmailOutbox);
 export default createApiHandler({
+  google: createGoogleAdapter(process.env),
   phoneCodes: createPhoneCodes(createPhoneAdapters(process.env), process.env.EMAIL_CODE_SECRET),
   emailCodes: createEmailCodes(emailAdapter, process.env.EMAIL_CODE_SECRET, {
     publicUrl: process.env.APP_PUBLIC_URL,

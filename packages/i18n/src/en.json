@@ -1030,7 +1030,19 @@
     "signedInTitle": "You are signed in",
     "signOut": "Sign out",
     "loadingSession": "Checking your sign-in",
-    "postJob": "Post a job"
+    "postJob": "Post a job",
+    "continueGoogle": "Continue with Google",
+    "socialLinkTitle": "One more step",
+    "socialLinkBody": "Continue with the phone number or email address you use to sign in to Jeeker. We’ll send a code, and then you can add Google to that account. New to Jeeker? This creates your account.",
+    "socialLinkSkip": "Continue without Google",
+    "socialAddTitle": "Add Google to your account?",
+    "socialAddBody": "You just chose a Google account. Add it only if it is yours: whoever uses that Google account can then open your Jeeker account.",
+    "socialAdd": "Add Google",
+    "socialAddSkip": "Not now",
+    "socialAddFailed": "We could not add Google to this account. You can still sign in with a code.",
+    "socialFinishing": "Finishing sign-in…",
+    "socialCancelled": "Sign-in with Google was cancelled.",
+    "socialFailed": "Could not sign in with Google. Try again, or use your phone number or email address."
   },
   "nav": {
     "label": "Main menu",

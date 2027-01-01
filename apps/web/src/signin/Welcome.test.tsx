@@ -6,6 +6,7 @@ import { expect, test, vi } from 'vitest';
 import Welcome from './Welcome';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, replace() {} }) }));
+vi.mock('../session', () => ({ useSession: () => ({}) }));
 
 test('welcome screen renders the pitch and both sign-in choices, with tokens only', () => {
   const html = renderToStaticMarkup(<Welcome />);

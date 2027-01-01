@@ -90,6 +90,7 @@ test('the sign-in, sign-up, ID check and payment waiting pages have no menu', ()
     '/phone',
     '/pin',
     '/sign-in-email',
+    '/oauth-return',
     '/choose-role',
     '/basic-details',
     '/email',

@@ -72,6 +72,48 @@ The routes check `auth.sign_in` for the public visitor. Jeeker issues the code a
 - **Unavailable delivery.** An unconfigured delivery channel returns `503 sign_in_unavailable` and leaves the resend wait unchanged. A delivery failure also returns `503 sign_in_unavailable` and keeps the wait.
 - Use `Authorization: Bearer <token>` and call `GET /v1/me` to read the signed-in account.
 
+### Sign in with Google
+
+A person signs in with Google on the website (FR-28, #163, #165) and keeps one
+account. The API talks to Google (authorization code with PKCE and nonce), asks
+only for `openid` and stores only Google's number for the account. The browser
+gets an encrypted ticket. A known Google account turns it into a session. For an
+unknown one, the person signs in with a code as [above](#sign-in) and then adds
+Google. It stays one account as long as they use the phone number or the verified
+email address of the account. `POST /v1/auth/session` does not change.
+
+| Endpoint | Request | Answer |
+| --- | --- | --- |
+| `GET /v1/auth/social` | none | `{ "providers": ["google"] }` or `{ "providers": [] }` |
+| `POST /v1/auth/social/google/start` | `{ "challenge" }`, `Idempotency-Key` | `200 { "url" }`, Google's page |
+| `GET /v1/auth/social/google/callback` | From Google | `303` to `<WEB_ORIGIN>/oauth-return#ticket=…`, `#error=cancelled` or `#error=failed` |
+| `POST /v1/auth/social/session` | `{ "ticket", "verifier" }`, `Idempotency-Key` | `200 { "token" }` or `200 { "code_required": true }` |
+| `POST /v1/me/social` | Signed in, `{ "ticket", "verifier" }`, `Idempotency-Key` | `204` |
+
+- `challenge` is the base64url SHA-256 of a `verifier` (43 to 128 characters of
+  that alphabet) that only this browser keeps. The ticket counts only with it.
+- A sign-in may stay on Google's page for 10 minutes. The ticket lives 15 minutes.
+- A ticket opens one session. The same request with the same key gets one again,
+  also from another instance, while the same account still has this Google
+  account. `code_required` does not use the ticket up. Once Google is added, it
+  opens no session.
+- `POST /v1/me/social` adds Google to the account of the session, only within 15
+  minutes after that sign-in, and never to a suspended or staff account or to
+  one that has another Google account.
+- Start, callback and session share one limit: 60 requests a minute for each
+  connection. Over it the callback goes back with `failed`.
+- All answers are `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | `session`: the ticket is expired, forged, used or from another browser. `me/social`: not signed in |
+| 403 | `permission_denied`, `account_suspended` | `me/social`: an admin-only or suspended account |
+| 409 | `invalid_state` | `me/social`: not possible for this account or this Google account |
+| 409 | `idempotency_conflict` | The key was used with a different request |
+| 422 | `validation_failed` | `details.field` is `challenge`, `idempotency_key` or `ticket` (expired, forged or from another browser) |
+| 429 | `rate_limited` | Too many requests |
+| 503 | `sign_in_unavailable` | Google sign-in is not set up ([environments](environments.md#google-sign-in)). The callback answers it too |
+
 ## Jobs and applying
 
 These endpoints cover job discovery, posting and applications.
@@ -1375,6 +1417,11 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `GET /health` | Public | None | None |
 | `POST /v1/auth/pin` | Public | None | `auth.sign_in` for the visitor |
 | `POST /v1/auth/session` | Public | None | `auth.sign_in` for the visitor |
+| `GET /v1/auth/social` | Public | None | `auth.sign_in` for the visitor |
+| `POST /v1/auth/social/google/start` | Public | None | `auth.sign_in` for the visitor |
+| `GET /v1/auth/social/google/callback` | Public | None | `auth.sign_in` for the visitor |
+| `POST /v1/auth/social/session` | Public | None | `auth.sign_in` for the visitor |
+| `POST /v1/me/social` | Active signed-in app account | 1 Registered | `account.manage` on the caller's own account |
 | `PUT /v1/me/devices` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
 | `DELETE /v1/me/devices/{token}` | Signed-in user, including a suspended user | 1 Registered | `account.manage` with own-device removal access |
 | `POST /v1/me/devices/test` | Active signed-in user | 1 Registered | `account.manage` on the caller's account |
