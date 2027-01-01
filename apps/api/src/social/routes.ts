@@ -187,8 +187,8 @@ export function createSocialRoutes({
   }
 
   /**
-   * Works also where Google is switched off. No stored answer: removing twice is safe, and a stored one could say
-   * "removed" while Google is on the account again.
+   * Works also where Google is switched off. No stored answer: a repeat removes again, also what was added in between.
+   * A stored one could say "removed" while Google is on the account.
    */
   async function remove(request: IncomingMessage, response: ServerResponse) {
     const user = await owner(request, response);

@@ -390,8 +390,12 @@ test('somebody who is signed in goes to / and sees no failure', async () => {
 // From Settings
 
 const accountKey = 'jeeker:oauth-account';
-const mine = { id: 'me-1', types: ['worker'], permissions: {}, phone: '+27820000000', email: 'me@example.net', email_verified: true, pendingEmail: null };
+const mine = {
+  id: 'me-1', types: ['worker'], permissions: { 'account.manage': 'own' },
+  phone: '+27820000000', email: 'me@example.net', email_verified: true, pendingEmail: null,
+};
 const codePath = '/v1/auth/pin';
+const codeSessionPath = '/v1/auth/session';
 const addPath = '/v1/me/social';
 const title = () => container.querySelector('h1')?.textContent;
 const settingsReplies = (account: object): Record<string, Reply[]> => ({
@@ -456,6 +460,50 @@ test('from Settings: the code can go to the email address instead', async () => 
   expect(posts(codePath).map(({ body }) => body)).toEqual([{ email: 'me@example.net' }]);
 });
 
+test('from Settings: each step after the first takes the focus, and there is no way back while the code is checked', async () => {
+  const opened = late(200, { token: 'fixture-new' });
+  await backToSettings(mine, { more: { [codeSessionPath]: [opened.reply] } });
+  const focused = () => document.activeElement!.tagName === 'H1' && document.activeElement!.textContent;
+  expect(focused()).toBe(false);
+  await click(en.signIn.confirmByEmail);
+  expect(focused()).toBe(en.signIn.confirmTitle);
+  await click(en.email.send);
+  await settle();
+  expect(focused()).toBe(en.signIn.emailCodeTitle);
+  await click(en.push.back);
+  expect(focused()).toBe(en.signIn.confirmTitle);
+  await click(en.email.send);
+  await settle();
+  await typeCode();
+  expect(button(en.push.back).disabled).toBe(true);
+  await opened.answer();
+  expect(title()).toBe(en.signIn.socialAddTitle);
+});
+
+test.each([
+  ['the number is another one', false, { phone: '+27820000001' }, '+27820000001'],
+  ['the address is another one', true, { email: 'new@example.net' }, 'new@example.net'],
+  ['the address is not confirmed', true, { email_verified: false }, '+27820000000'],
+])('from Settings: %s by the time the code is typed, so the code opens no other account', async (_case, byEmail, change, target) => {
+  await backToSettings(mine);
+  if (byEmail) await click(en.signIn.confirmByEmail);
+  await click(byEmail ? en.email.send : en.signIn.sendSms);
+  await settle();
+  replies['/v1/me'] = [{ body: { ...mine, ...change } }];
+  await typeCode();
+  expect(posts(codeSessionPath)).toEqual([]);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', target));
+});
+
+test.each([
+  ['suspended', { suspended: true }],
+  ['staff', { permissions: {} }],
+])('from Settings: an account that is %s by now gets no code', async (_case, change) => {
+  await backToSettings({ ...mine, ...change });
+  expect(container.textContent).toContain(en.settings.google.notAdded);
+  expect(labels()).toEqual([en.settings.back]);
+});
+
 test.each([
   ['no phone number', { ...mine, phone: null }, 'me@example.net'],
   ['an address that is not confirmed', { ...mine, email_verified: false }, '+27820000000'],
@@ -471,6 +519,7 @@ test('from Settings: the code opened another account, so nothing is added', asyn
   await toTheQuestion();
   replies['/v1/me'] = [{ body: { ...mine, id: 'me-2' } }];
   await add();
+  expect(posts('/v1/me').at(-1)!.headers.Authorization).toBe('Bearer fixture-new');
   expect(container.textContent).toContain(en.signIn.socialAddFailed);
   expect(posts(addPath)).toEqual([]);
   await click(en.signIn.verify);

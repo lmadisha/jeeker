@@ -335,19 +335,23 @@ test('the Google sign-in calls send what the API reads', async () => {
   ]);
 });
 
-test('removing Google takes it out of the saved copy of the account', async () => {
+test.each([false, true])('after removing Google the saved copy of the account names no way to sign in (answer lost: %s)', async (answerLost) => {
   const storage = { read: () => null, write: () => {}, clear: () => {} };
-  setOfflineSession({ token: 'jk_session', scope: 'google-removal' }, storage);
+  setOfflineSession({ token: 'jk_session', scope: `google-removal-${answerLost}` }, storage);
   let lost = false;
   const fetch: FetchLike = async (_url, init) => {
+    if (init.method === 'DELETE') lost = answerLost;
     if (lost) throw new TypeError('lost');
     return init.method === 'DELETE' ? { ok: true, status: 204, json: async () => { throw new SyntaxError(); } }
       : { ok: true, status: 200, json: async () => ({ ...me, social_providers: ['google'] }) };
   };
   const options = { baseUrl: 'http://api', getToken: () => 'jk_session', fetch };
   await getMe(options);
-  await ownAccount.social.remove(options, 'google');
+  const removal = ownAccount.social.remove(options, 'google');
+  await (answerLost ? expect(removal).rejects.toMatchObject({ status: 0 }) : removal);
   lost = true;
-  expect(await getMe(options)).toMatchObject({ id: 'u1', social_providers: [] });
+  const saved = await getMe(options);
+  expect(saved.id).toBe('u1');
+  expect(saved.social_providers).toBeUndefined();
   setOfflineSession(null, storage);
 });

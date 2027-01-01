@@ -230,20 +230,37 @@ test('Google: removed after a question, with the same key after a lost answer, a
   await page.click(t.keep);
   expect(document.activeElement).toBe(page.button(t.remove));
   await page.click(t.remove);
+  // The API removes Google, only its answer gets lost.
   page.answers['/v1/me/social/google'] = ['lost'];
+  page.state.me = { ...full, social_providers: [] };
   await page.click(t.remove);
   expect(page.container.textContent).toContain(en.errors.network_error);
   expect(page.button(t.keep)).toBeDefined();
   // The button waits until the API answers again, like every write.
   expect(page.button(t.remove)!.disabled).toBe(true);
   await act(async () => { await socialProviders({ baseUrl: 'http://api' }); });
-  page.state.me = { ...full, social_providers: [] };
   await page.click(t.remove);
   expect(page.deletes()).toHaveLength(2);
   expect(page.deletes()[0]!.key).toBe(page.deletes()[1]!.key);
   expect(document.activeElement!.textContent).toBe(t.removed);
   expect(document.activeElement!.getAttribute('role')).toBe('status');
   expect(page.container.textContent).not.toContain(t.on);
+  await page.close();
+});
+
+test.each<[string, string[] | undefined, string | undefined, string | undefined]>([
+  ['gone all the same', [], t.removed, t.removed],
+  ['still there', ['google'], t.on, t.remove],
+  ['not known', undefined, undefined, undefined],
+])('Keep Google after a lost answer reads the account again: %s', async (_case, social_providers, shown, focused) => {
+  const page = await open({ ...full, social_providers: ['google'] });
+  await page.click(t.remove);
+  page.answers['/v1/me/social/google'] = ['lost'];
+  page.state.me = { ...full, social_providers };
+  await page.click(t.remove);
+  await page.click(t.keep);
+  expect([t.on, t.removed].filter((line) => page.container.textContent!.includes(line))).toEqual(shown ? [shown] : []);
+  if (focused) expect(document.activeElement!.textContent).toBe(focused);
   await page.close();
 });
 

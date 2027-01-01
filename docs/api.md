@@ -102,14 +102,16 @@ email address of the account. `POST /v1/auth/session` does not change.
   minutes after a sign-in with a code, and never to a suspended or staff account
   or to one that has another Google account.
 - The ticket says when Google answered. Adding needs a session that is newer than
-  that answer, so the code comes after Google and an open session alone adds
-  nothing. A repeated sign-in with the same code and key counts as a new one.
+  that answer, so a code is entered after Google and an open session alone adds
+  nothing. The code may have been sent before: any code that still works proves
+  the same. A repeated sign-in with the same code and key counts as a new one.
   Signing in needs an answer that is newer than the moment when Google was added,
   so a ticket from before a removal stays dead.
 - `DELETE /v1/me/social/google` removes Google from the account of the session.
   It needs no code. Other sessions that Google opened end; the one that asks and
   those from a code stay, and count as old, so adding Google again takes a new
-  code. No stored answer is replayed: repeating it is safe.
+  code. No stored answer is replayed: a repeat removes again, also a Google
+  account that was added in between.
 - Adding and removing send one email to the confirmed address of the account
   (`google_added`, `google_removed`), also at a first sign-in with Google.
 - Start, callback and session share one limit: 60 requests a minute for each

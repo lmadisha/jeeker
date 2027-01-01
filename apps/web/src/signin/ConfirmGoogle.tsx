@@ -2,7 +2,7 @@
 
 import { ApiError, getMe, type RequestError, type SocialProof } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
-import type { MeResponse } from '@jeeker/shared';
+import { isPermitted, type MeResponse } from '@jeeker/shared';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -20,28 +20,42 @@ import { Body, Button, Screen, Title } from './ui';
  */
 export default function ConfirmGoogle({ account, proof }: { account: string; proof?: SocialProof }) {
   const router = useRouter();
-  const { token } = useSession();
+  const { token, phone: sentTo } = useSession();
   const [me, setMe] = useState<MeResponse>();
   const [error, setError] = useState<RequestError>();
-  const [byEmail, setByEmail] = useState(false);
-  const [codeSent, setCodeSent] = useState(false);
+  /** Not set on arrival. */
+  const [step, setStep] = useState<{ email: boolean; codeSent?: boolean }>();
   const [fresh, setFresh] = useState<string>();
   const toSettings = () => router.replace('/settings');
 
   // Never a saved copy: a code to an address that the account no longer has would open a new account.
+  const read = useCallback(() => getMe({ baseUrl: apiBaseUrl, getToken: () => token ?? null, liveOnly: true }), [token]);
   const load = useCallback(() => {
     setError(undefined);
-    getMe({ baseUrl: apiBaseUrl, getToken: () => token ?? null, liveOnly: true })
-      .then(setMe)
-      .catch((e: unknown) => setError(e instanceof ApiError ? e : { code: 'unknown' }));
-  }, [token]);
+    read().then(setMe).catch((e: unknown) => setError(e instanceof ApiError ? e : { code: 'unknown' }));
+  }, [read]);
   useEffect(load, [load]);
 
   // Somebody else signed in while Google's page was open.
   const stranger = !!me && me.id !== account;
   useEffect(() => { if (stranger) router.replace('/'); }, [router, stranger]);
 
-  if (!proof) return <Screen>
+  // Every account has one of the two (users_sign_in_identity).
+  const address = me?.email_verified ? me.email : null;
+  const email = !me?.phone || (!!step?.email && !!address);
+
+  /** Once more just before the code counts: the account may have changed in another tab. */
+  async function stillMine() {
+    const now = await read();
+    setMe(now);
+    const mine = [now.phone, now.email_verified && now.email].includes(sentTo);
+    if (!mine) setStep({ email });
+    return mine;
+  }
+
+  // Suspended or staff by now: the API would refuse, but only after the code.
+  const refused = !!me && (me.suspended || !isPermitted(me, 'account.manage'));
+  if (!proof || refused) return <Screen>
     <Title>{en.settings.google.title}</Title>
     <Body>{en.settings.google.notAdded}</Body>
     <Button label={en.settings.back} onClick={toSettings} />
@@ -51,14 +65,11 @@ export default function ConfirmGoogle({ account, proof }: { account: string; pro
     {error && <Button quiet label={en.settings.back} onClick={toSettings} />}
   </Screen>;
   if (fresh) return <AddGoogle token={fresh} ticket={proof} settings={{ account, onDone: toSettings }} />;
-  if (codeSent) return <Pin onToken={setFresh} onBack={() => setCodeSent(false)} />;
-
-  // Every account has one of the two (users_sign_in_identity).
-  const address = me.email_verified ? me.email : null;
-  const email = !me.phone || (byEmail && !!address);
+  if (step?.codeSent) return <Pin confirm={{ stillMine, onToken: setFresh }} onBack={() => setStep({ email })} />;
   return <Phone key={String(email)} email={email} onBack={toSettings} confirm={{
     target: (email ? address : me.phone)!,
-    onSent: () => setCodeSent(true),
-    useOther: me.phone && address ? () => setByEmail(!email) : undefined,
+    focus: !!step,
+    onSent: () => setStep({ email, codeSent: true }),
+    useOther: me.phone && address ? () => setStep({ email: !email }) : undefined,
   }} />;
 }

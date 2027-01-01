@@ -1125,7 +1125,7 @@
     "noRoles": "No roles selected",
     "google": {
       "title": "Google",
-      "on": "You can sign in with Google.",
+      "on": "Google is linked to your account.",
       "off": "Add Google to sign in without a code next time. We’ll first check that it’s you.",
       "remove": "Remove Google",
       "confirmTitle": "Remove Google?",

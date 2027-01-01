@@ -26,7 +26,7 @@ export default function Phone({ email = false, onPhoneCode, confirm, onBack }: {
   email?: boolean;
   onPhoneCode?: () => void;
   /** The signed-in person proves again who they are. The code goes to what the account has, so there is no field. */
-  confirm?: { target: string; onSent: () => void; useOther?: () => void };
+  confirm?: { target: string; focus: boolean; onSent: () => void; useOther?: () => void };
   /** Not given during sign-in. */
   onBack?: () => void;
 } = {}) {
@@ -86,7 +86,7 @@ export default function Phone({ email = false, onPhoneCode, confirm, onBack }: {
   return (
     <Screen>
       <form onSubmit={(event: FormEvent) => { event.preventDefault(); void submit('sms'); }} style={{ display: 'contents' }}>
-        <Title>{confirm ? t.confirmTitle : email ? t.emailTitle : onPhoneCode ? t.addPhoneTitle : t.phoneTitle}</Title>
+        <Title focus={confirm?.focus}>{confirm ? t.confirmTitle : email ? t.emailTitle : onPhoneCode ? t.addPhoneTitle : t.phoneTitle}</Title>
         <Body>{confirm ? t.confirmBody.replace('{target}', () => confirm.target)
           : email ? t.emailBody : onPhoneCode ? t.addPhoneBody : t.phoneBody}</Body>
         {!confirm && <Field

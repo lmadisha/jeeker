@@ -267,13 +267,13 @@ export const me = {
       }, ticket);
     },
     remove: async (options: ClientOptions, provider: SocialProvider, key = newIdempotencyKey()) => {
+      // Even without an answer the provider may be gone. So the saved copy of the account names none until the next read.
+      const token = await options.getToken();
+      offlineSnapshot<MeResponse | undefined>(options.baseUrl, token ?? undefined, '/v1/me')?.update((saved) =>
+        saved && { ...saved, social_providers: undefined });
       await call<null>(options, 'DELETE', `/v1/me/social/${provider}`, {
         ...(await staffHeaders(options)), 'Idempotency-Key': key,
       });
-      // The saved copy of the account too: a connection lost right now must not bring the provider back.
-      const token = await options.getToken();
-      offlineSnapshot<MeResponse | undefined>(options.baseUrl, token ?? undefined, '/v1/me')?.update((saved) =>
-        saved && { ...saved, social_providers: saved.social_providers?.filter((name) => name !== provider) });
     },
   },
 };

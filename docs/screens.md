@@ -71,12 +71,13 @@ and explains that the current address stays active until confirmation. Verify
 email also opens the code step for a saved unverified address.
 
 S-16 has a Google part (FR-28, #165) when Google is on the account. **Remove
-Google** asks first and names where sign-in codes go from then on. Adding is on the
-web only: where Google sign-in is set up, the part also shows without Google, with
-**Continue with Google**. That comes back from Google to a code for the account's
-own number or confirmed address, then to “Add Google to your account?”. The open
-session stays signed in. Cancelled or failed at Google, the page says that Google
-was not added and leads back to Settings.
+Google** asks first and names where sign-in codes go from then on. After a failed
+try, **Keep Google** reads the account again and says so if Google is gone all the
+same. Adding is on the web only: where Google sign-in is set up, the part also shows
+without Google, with **Continue with Google**. That comes back from Google to a code
+for the account's own number or confirmed address, then to “Add Google to your
+account?”. The open session stays signed in. Cancelled or failed at Google, the page
+says that Google was not added and leads back to Settings.
 
 S-03a (FR-01, FR-08, FR-14) opens when applying, hiring or checking out requires
 the caller to add a verified mobile number. The user enters a phone number and

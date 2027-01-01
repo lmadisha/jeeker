@@ -238,16 +238,32 @@ test.each([
   await page.close();
 });
 
-test('Google is removed with one request, also after a lost answer with the same key', async () => {
+test.each<[string, string[] | undefined, string | undefined]>([
+  ['gone all the same', [], t.removed],
+  ['still there', ['google'], t.on],
+  ['not known', undefined, undefined],
+])('Keep Google after a lost answer reads the account again: %s', async (_case, social_providers, shown) => {
   const page = await open({ ...full, social_providers: ['google'] });
   await page.click(t.remove);
   page.answers.push('lost');
+  page.state.me = { ...full, social_providers };
+  await page.click(t.remove);
+  await page.click(t.keep);
+  expect([t.on, t.removed].filter((line) => page.container.textContent!.includes(line))).toEqual(shown ? [shown] : []);
+  await page.close();
+});
+
+test('Google is removed with one request, also after a lost answer with the same key', async () => {
+  const page = await open({ ...full, social_providers: ['google'] });
+  await page.click(t.remove);
+  // The API removes Google, only its answer gets lost.
+  page.answers.push('lost');
+  page.state.me = { ...full, social_providers: [] };
   await page.click(t.remove);
   expect(page.container.textContent).toContain(en.errors.network_error);
   // Without a connection the button waits until the API answers again.
   expect(page.button(t.remove)!.disabled).toBe(true);
   await act(async () => { await socialProviders({ baseUrl: 'https://api.example.test' }); });
-  page.state.me = { ...full, social_providers: [] };
   await page.click(t.remove);
   expect(page.deletes().map(({ path }) => path)).toEqual(['/v1/me/social/google', '/v1/me/social/google']);
   expect(page.deletes()[0]!.key).toBe(page.deletes()[1]!.key);
