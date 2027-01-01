@@ -339,9 +339,14 @@ test.each([false, true])('after removing Google the saved copy of the account na
   const storage = { read: () => null, write: () => {}, clear: () => {} };
   setOfflineSession({ token: 'jk_session', scope: `google-removal-${answerLost}` }, storage);
   let lost = false;
+  const copies: Awaited<ReturnType<typeof getMe>>[] = [];
   const fetch: FetchLike = async (_url, init) => {
     if (init.method === 'DELETE') {
+      // What the app would show if it is closed now and opened again without a connection.
+      lost = true;
+      copies.push(await getMe(options));
       // The phone comes back to the front and reads the account, just before Google is gone.
+      lost = false;
       await getMe(options);
       lost = answerLost;
     }
@@ -354,8 +359,7 @@ test.each([false, true])('after removing Google the saved copy of the account na
   const removal = ownAccount.social.remove(options, 'google');
   await (answerLost ? expect(removal).rejects.toMatchObject({ status: 0 }) : removal);
   lost = true;
-  const saved = await getMe(options);
-  expect(saved.id).toBe('u1');
-  expect(saved.social_providers).toBeUndefined();
+  copies.push(await getMe(options));
+  expect(copies.map(({ id, social_providers }) => [id, social_providers])).toEqual([['u1', undefined], ['u1', undefined]]);
   setOfflineSession(null, storage);
 });

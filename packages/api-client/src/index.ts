@@ -268,15 +268,17 @@ export const me = {
     },
     remove: async (options: ClientOptions, provider: SocialProvider, key = newIdempotencyKey()) => {
       const token = await options.getToken();
+      const forget = () => offlineSnapshot<MeResponse | undefined>(options.baseUrl, token ?? undefined, '/v1/me')?.update((saved) =>
+        saved && { ...saved, social_providers: undefined });
+      // Without an answer the provider may be gone too. So the saved copy of the account names none until the next read.
+      forget();
       try {
         await call<null>(options, 'DELETE', `/v1/me/social/${provider}`, {
           ...(await staffHeaders(options)), 'Idempotency-Key': key,
         });
       } finally {
-        // Even without an answer the provider may be gone. So the saved copy of the account names none until the next
-        // read. Only now: a read while the request was on its way has saved the provider again.
-        offlineSnapshot<MeResponse | undefined>(options.baseUrl, token ?? undefined, '/v1/me')?.update((saved) =>
-          saved && { ...saved, social_providers: undefined });
+        // A read while the request was on its way has saved it again.
+        forget();
       }
     },
   },
