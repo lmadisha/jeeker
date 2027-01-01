@@ -382,7 +382,7 @@ test('somebody who is signed in goes to / and sees no failure', async () => {
   writeToken('fixture-old');
   await comeBack('ticket=fixture-ticket');
   expect(router.replace).toHaveBeenCalledWith('/');
-  expect(posts(sessionPath)).toEqual([]);
+  expect(sent).toEqual([]);
   expect(container.querySelector('[role=alert]')).toBeNull();
   expectCleared();
 });

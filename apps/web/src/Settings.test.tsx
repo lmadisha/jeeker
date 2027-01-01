@@ -201,6 +201,7 @@ async function open(me: object, offered = false) {
     requests.push({ path, method: init.method, key: init.headers['Idempotency-Key'] });
     if (path === '/v1/auth/social') return new Response(JSON.stringify({ providers: offered ? ['google'] : [] }));
     if (path === '/v1/me') return new Response(JSON.stringify(state.me));
+    if (path === '/v1/auth/social/google/start') return new Response(JSON.stringify({ url: '#google' }));
     if (answers[path]?.shift() === 'lost') throw new TypeError('lost');
     return new Response(null, { status: 204 });
   });
@@ -286,4 +287,20 @@ test.each<[string, string[] | undefined, boolean, string | undefined]>([
   expect(section?.querySelector('p')?.textContent ?? section?.textContent).toBe(shown);
   expect(!!page.button(en.signIn.continueGoogle)).toBe(shown === t.off);
   await page.close();
+});
+
+test('Continue with Google in Settings waits for a connection and remembers which account asked', async () => {
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  const page = await open({ ...full, social_providers: [] }, true);
+  online.mockReturnValue(false);
+  await act(async () => { window.dispatchEvent(new Event('offline')); });
+  expect(page.button(en.signIn.continueGoogle)!.disabled).toBe(true);
+  online.mockReturnValue(true);
+  await act(async () => { window.dispatchEvent(new Event('online')); });
+  await page.click(en.signIn.continueGoogle);
+  expect(window.location.hash).toBe('#google');
+  expect(sessionStorage.getItem('jeeker:oauth-account')).toBe(full.id);
+  await page.close();
+  sessionStorage.clear();
+  online.mockRestore();
 });
