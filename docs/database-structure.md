@@ -82,6 +82,7 @@ database/
 │   ├── rls_coverage.test.sql    Public RLS and policy test inventory
 │   ├── users_email_access.test.sql  Owner and system access to account email
 │   ├── auth_identities_access.test.sql  Sign in with Google
+│   ├── auth_identities_removal.test.sql  Removing Google and the sessions that it opened
 │   ├── system_role_access.test.sql
 │   ├── perf/current_api_actor.sql  Manual actor-query plan check
 │   └── core_access_fixture.sql  Shared synthetic policy fixtures
@@ -156,7 +157,14 @@ counterparty data. See [Account erasure](database.md#account-erasure).
 `20261231191500_add_social_sign_in.sql` adds `auth_identities`, its two system
 functions, the trigger that removes an identity and `account_sessions.created_at`.
 `database/tests/auth_identities_access.test.sql` covers role access, who can
-add an identity, staff and account deletion. See [Sign in with Google](database.md#sign-in-with-google).
+add an identity, staff and account deletion.
+
+`20270101150420_remove_sign_in_provider.sql` adds `account_sessions.provider`,
+the functions that list and remove a provider and open its session, and the
+emails about a change. `add_sign_in_provider` gets the time of the provider's
+answer. `database/tests/auth_identities_removal.test.sql` covers removal, the
+sessions that stay, the time rule, the emails and role access.
+See [Sign in with Google](database.md#sign-in-with-google).
 
 ## Seeding a local database
 
