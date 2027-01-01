@@ -11,6 +11,7 @@ import BasicDetails from '../src/BasicDetails';
 import { LoadingState, NotAllowedState, RequestState } from '../src/components/ScreenState';
 import { apiBaseUrl } from '../src/config';
 import { useOffline } from '../src/connectivity';
+import RemoveGoogle from '../src/RemoveGoogle';
 import RoleChoice from '../src/RoleChoice';
 import { useMe } from '../src/me';
 import { useSession } from '../src/session';
@@ -36,7 +37,8 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token }), [token]);
   const editor = useMemo(() => createSettingsEditor(client), [client]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
-  const [view, setView] = useState<'details' | 'roles' | 'delete' | 'emailChange' | 'emailVerify'>();
+  const [view, setView] = useState<'details' | 'roles' | 'delete' | 'emailChange' | 'emailVerify' | 'google'>();
+  const [googleRemoved, setGoogleRemoved] = useState(false);
   const [language, setLanguage] = useState<string>();
   const [cancellationOpen, setCancellationOpen] = useState(false);
   const [linkFailed, setLinkFailed] = useState(false);
@@ -63,6 +65,8 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
       onPress={() => { if (!offline) confirmDeletion(); }} />
     <Button quiet label={t.deletion.cancel} onPress={closeForm} />
   </Screen>;
+  if (allowed && view === 'google') return <RemoveGoogle client={client} me={me}
+    onDone={() => { setGoogleRemoved(true); finishForm(); }} onBack={closeForm} />;
   const urls = me?.policy_urls;
   const showPolicies = policyKinds.some((kind) => urls?.[kind]) || cancellation.length > 0;
   const row = { minHeight: size.touchMin, alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: space[3] } as const;
@@ -72,6 +76,7 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
       ? <NotAllowedState message={en.errors.unauthenticated} href="/phone" label={en.signIn.start} />
       : <RequestState error={state.error} loading={state.loading} label={t.loading} retry={editor.retry}
         fallback={me ? t.saveFailed : t.loadFailed} empty={allowed && !settings ? t.empty : undefined} />}
+    {googleRemoved && <Body live>{t.google.removed}</Body>}
     {me && !allowed && <NotAllowedState message={me.suspended ? en.accountSuspended.body : en.screenState.notAllowed} />}
     {allowed && settings && <>
       {state.saving && <LoadingState label={t.saving} rows={1} />}
@@ -88,6 +93,10 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
         <Button quiet label={en.email.change} disabled={blocked} onPress={() => setView('emailChange')} />
         {(!me.email_verified || me.pendingEmail) && <Button quiet label={en.email.verify} disabled={blocked} onPress={() => setView('emailVerify')} />}
       </Section>
+      {me.social_providers?.includes('google') && <Section label={t.google.title}>
+        <Body>{t.google.on}</Body>
+        <Button quiet label={t.google.remove} disabled={blocked} onPress={() => setView('google')} />
+      </Section>}
       {isPermitted(me, 'roles.switch') && <Section label={t.roles}>
         <Body>{me.types.map((role) => role === 'client' ? en.roleClient : en.roleWorker).join(', ') || t.noRoles}</Body>
         <Button quiet label={t.changeRoles} disabled={blocked} onPress={() => setView('roles')} />

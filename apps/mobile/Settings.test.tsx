@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-import type { FetchLike } from '@jeeker/api-client';
+import { socialProviders, type FetchLike } from '@jeeker/api-client';
 import { en } from '@jeeker/i18n';
 import { act, type ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
@@ -68,7 +68,7 @@ vi.mock('./src/components/ScreenState', () => ({
 vi.mock('./src/BasicDetails', () => ({ default: () => null }));
 vi.mock('./src/RoleChoice', () => ({ default: () => null }));
 vi.mock('./src/signin/ui', () => ({
-  Body: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  Body: ({ children, live }: { children: ReactNode; live?: boolean }) => <p aria-live={live ? 'polite' : undefined}>{children}</p>,
   Button: ({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) =>
     <button disabled={disabled} onClick={onPress}>{label}</button>,
   ErrorText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
@@ -172,4 +172,87 @@ test('Sign out is there once while the settings load, when they cannot be loaded
       await act(() => root.unmount());
     }
   }
+});
+
+const t = en.settings.google;
+const full = {
+  first_name: 'Demo', types: ['client'], permissions: { 'account.manage': 'own' }, settings: { language: 'en', notifications: {} },
+  phone: '+27820000000', email: 'me@example.net', email_verified: true,
+};
+
+async function open(me: object) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  mocks.storage.set('session_token', JSON.stringify({ token: 'session', scope: 'scope' }));
+  mocks.files.clear();
+  const requests: { path: string; method: string; key?: string }[] = [];
+  const answers: 'lost'[] = [];
+  const state = { me };
+  vi.stubGlobal('fetch', async (url: string, init: { method: string; headers: Record<string, string> }) => {
+    const path = url.slice(url.indexOf('/v1/'));
+    requests.push({ path, method: init.method, key: init.headers['Idempotency-Key'] });
+    if (init.method === 'DELETE') {
+      if (answers.shift()) throw new TypeError('lost');
+      return { ok: true, status: 204, json: async () => { throw new SyntaxError(); } };
+    }
+    return { ok: true, status: 200, json: async () => state.me };
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  await act(() => root.render(<SessionProvider><Settings /></SessionProvider>));
+  const button = (label: string) => [...container.querySelectorAll('button')].find((item) => item.textContent === label);
+  return {
+    container, requests, answers, state, button,
+    click: (label: string) => act(async () => { button(label)!.click(); }),
+    deletes: () => requests.filter(({ method }) => method === 'DELETE'),
+    close: async () => { await act(() => root.unmount()); vi.unstubAllGlobals(); },
+  };
+}
+
+test.each<[string, string[] | undefined, boolean]>([
+  ['Google on the account', ['google'], true],
+  ['no way added', [], false],
+  ['no list of ways', undefined, false],
+])('the Google section with %s', async (_case, social_providers, shown) => {
+  const page = await open({ ...full, social_providers });
+  expect(page.container.textContent!.includes(t.on)).toBe(shown);
+  expect(!!page.button(t.remove)).toBe(shown);
+  expect(page.container.textContent!.includes('Google')).toBe(shown);
+  // The app has no way to add Google, so it never asks whether Google is offered.
+  expect(page.requests.map(({ path }) => path)).toEqual(['/v1/me']);
+  await page.close();
+});
+
+test.each([
+  ['the phone number alone', { email: null, email_verified: false }, t.codeTo.replace('{target}', '+27820000000')],
+  ['the address alone', { phone: null }, t.codeTo.replace('{target}', 'me@example.net')],
+  ['no address that is not confirmed', { email_verified: false }, t.codeTo.replace('{target}', '+27820000000')],
+  ['both', {}, t.codeToBoth.replace('{phone}', '+27820000000').replace('{email}', 'me@example.net')],
+])('the question about Google names %s, and Keep Google sends nothing', async (_case, change, sentence) => {
+  const page = await open({ ...full, ...change, social_providers: ['google'] });
+  await page.click(t.remove);
+  expect(page.container.querySelector('h1')!.textContent).toBe(t.confirmTitle);
+  expect([...page.container.querySelectorAll('p')].map((item) => item.textContent).filter(Boolean)).toEqual([sentence, t.devices]);
+  await page.click(t.keep);
+  expect(page.deletes()).toEqual([]);
+  expect(page.container.textContent).toContain(t.on);
+  await page.close();
+});
+
+test('Google is removed with one request, also after a lost answer with the same key', async () => {
+  const page = await open({ ...full, social_providers: ['google'] });
+  await page.click(t.remove);
+  page.answers.push('lost');
+  await page.click(t.remove);
+  expect(page.container.textContent).toContain(en.errors.network_error);
+  // Without a connection the button waits until the API answers again.
+  expect(page.button(t.remove)!.disabled).toBe(true);
+  await act(async () => { await socialProviders({ baseUrl: 'https://api.example.test' }); });
+  page.state.me = { ...full, social_providers: [] };
+  await page.click(t.remove);
+  expect(page.deletes().map(({ path }) => path)).toEqual(['/v1/me/social/google', '/v1/me/social/google']);
+  expect(page.deletes()[0]!.key).toBe(page.deletes()[1]!.key);
+  expect(page.container.querySelector('[aria-live=polite]')!.textContent).toBe(t.removed);
+  expect(page.container.textContent).not.toContain(t.on);
+  expect(page.button(t.remove)).toBeUndefined();
+  await page.close();
 });

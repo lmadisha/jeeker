@@ -45,7 +45,7 @@ the money is held, the job is done, and the worker is paid.
 | FR-25 | AI matching | AI drafts the optional note for an application, and the worker reviews and sends it | Should |
 | FR-26 | AI matching | A client sees applicants ranked by fit, each with a short reason | Must |
 | FR-27 | AI matching | AI only suggests. A person confirms every application, hire and rejection | Must |
-| FR-28 | Accounts | Sign in with Google, added to the one account the person has, and seen and removed in Settings. On the web first | Should |
+| FR-28 | Accounts | Sign in with Google, added to the one account the person has, and seen and removed in Settings. Signing in and adding are on the web first | Should |
 
 ## What makes Jeeker different
 

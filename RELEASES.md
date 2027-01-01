@@ -9,7 +9,7 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 - On the website you can sign in with Google as soon as we switch it on. The first time, Jeeker also asks for your usual code, so that you keep one account (#163, #165).
 
-- As soon as we switch on sign-in with Google, Settings on the website shows whether Google is on your account, and you can add or remove it there. Each time, Jeeker sends an email to your confirmed address (#165).
+- As soon as we switch on sign-in with Google, Settings shows whether Google is on your account, and you can remove it there. On the website you can also add it. Each time, Jeeker sends an email to your confirmed address (#165).
 
 - When you post or edit a job, you can now set how many people may apply. When the limit is reached, the job takes no more applications and leaves the job lists (#81).
 
