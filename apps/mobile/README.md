@@ -4,6 +4,9 @@ Placeholder. Created in the sprint listed in docs/roadmap.md. Layout: docs/repo-
 
 [Android release build runbook](../../docs/environments.md#android-release-build)
 
+Google's sign-in does not run in Expo Go: there is no button there. Use the
+[Android test app](../../docs/environments.md#android-test-app), which GitHub builds.
+
 ## Verify push on Android (FR-22)
 
 1. Create the project in the Expo dashboard or run `eas init` from

@@ -15,7 +15,7 @@ This file is read by every coding agent. Claude Code reads it through
 Do not introduce another language, framework or service without a new entry in
 `docs/decisions.md`. Web and mobile launch together.
 
-- Mobile: React Native with Expo, TypeScript
+- Mobile: React Native with Expo, TypeScript. Kotlin only in `apps/mobile/modules/`
 - Web: React with Next.js, TypeScript (ASSUMED)
 - Admin console: React web app
 - API: TypeScript service in a container. The only program that talks to the database
@@ -50,7 +50,7 @@ workspace symlinks at runtime.
 - Install: `pnpm install`
 - Start the local database: `docker compose up -d db`
 - Run mobile: `pnpm --filter mobile start`
-- Build Android: see the [Android release build runbook](docs/environments.md#android-release-build)
+- Build Android: see the [Android release build runbook](docs/environments.md#android-release-build). To try Google's sign-in: the [Android test app](docs/environments.md#android-test-app)
 - Run web: `pnpm --filter web dev`
 - Run API: `pnpm --filter api dev`
 - Preview transactional emails: `pnpm --filter api email:preview`

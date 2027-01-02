@@ -86,7 +86,7 @@ responses. Run `pnpm --filter api email:preview` to inspect synthetic examples.
 
 ## Google sign-in
 
-The website offers "Continue with Google" when the API has all three of:
+The website and the Android app offer "Continue with Google" when the API has all three of:
 
 | Where | Name | Used for |
 | --- | --- | --- |
@@ -103,7 +103,23 @@ create one of the type "Web application". Its callback (authorised redirect URI)
 is `<OAUTH_API_ORIGIN>/v1/auth/social/google/callback`. Use one client for each
 environment.
 
-Do not set them for production before the phone apps have Google sign-in (#163).
+The Android app needs a second client, of the type "Android", in the **same**
+Google project as the web client of that API. It has the package name of the app
+and the SHA-1 of the key that signs it, so each key needs a client of its own:
+
+| The app comes from | Key |
+| --- | --- |
+| The [Android test app](#android-test-app) | React Native's public test key. Only in the test project, never in production |
+| EAS, for beta testers | The key at EAS (`eas credentials -p android`) |
+| Google Play | The app signing key that Play Console shows |
+
+The API needs no setting for these clients, and the app gets the ID of the web
+client from the API. If the package name or the SHA-1 is wrong, Google's dialog
+closes at once and the app says that sign-in was cancelled. The cause is then in
+`adb logcat` under `GoogleSignIn`.
+
+Do not set the three names for production before the app from Google Play has
+signed in with Google once (#163).
 
 ## Android release build
 
@@ -132,6 +148,28 @@ run `eas submit -p android --profile production` and select the intended AAB.
 The bundle goes to Google Play's **internal testing** track first. Confirm the
 release and tester access in Play Console before promoting it for store review.
 [Expo Submit for Android](https://docs.expo.dev/submit/android/)
+
+## Android test app
+
+Google's sign-in does not run in Expo Go. So GitHub builds the app as it is
+released when a branch changes the sign-in, the Settings page or the native
+parts ([`android-test-app.yml`](../.github/workflows/android-test-app.yml)). The
+build is free, and its result stays for 5 days.
+
+The app calls an API at `http://localhost:3001`, so it works only with an API on
+the same computer. It holds no secrets. React Native's public test key signs it:
+never give it to users.
+
+1. Find the run of your commit: `gh run list --workflow android-test-app.yml`.
+   Then `gh run download <run ID> -n android-test-app`.
+2. Start an emulator with Google Play. Run `adb install app-release.apk`, then
+   `adb reverse tcp:3001 tcp:3001`.
+3. Start the API on port 3001: `pnpm --filter api dev`. Without Google's three
+   settings it uses a fake Google, and the button then ends in "Could not sign in
+   with Google".
+
+Only this app may use plain `http`. `apps/mobile/app.config.ts` allows it when
+`EXPO_PUBLIC_API_URL` starts with `http://localhost:`.
 
 ## Scheduled booking release
 

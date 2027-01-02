@@ -7,6 +7,8 @@ on:
     paths:
       - apps/mobile/modules/**
       - apps/mobile/src/signin/**
+      - apps/mobile/src/session.tsx
+      - apps/mobile/app/settings.tsx
       - apps/mobile/app.config.ts
       - apps/mobile/package.json
       - .github/workflows/android-test-app.yml
