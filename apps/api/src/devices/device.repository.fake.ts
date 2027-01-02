@@ -5,7 +5,9 @@ import type { DeviceRepository } from './device.repository';
 export class InMemoryDeviceRepository implements DeviceRepository {
   private readonly devices = new Map<string, { userId: string; platform: DeviceRegistration['platform']; updatedAt: number }>();
 
-  async register(userId: string, { token, platform }: DeviceRegistration) {
+  // It holds no sessions, so it ignores the third value and lists every phone. PostgreSQL checks the session.
+  async register(userId: string, { token, platform }: DeviceRegistration, session: string | null) {
+    void session;
     this.devices.set(token, { userId, platform, updatedAt: Date.now() });
   }
 

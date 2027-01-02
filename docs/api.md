@@ -74,19 +74,24 @@ The routes check `auth.sign_in` for the public visitor. Jeeker issues the code a
 
 ### Sign in with Google
 
-A person signs in with Google on the website (FR-28, #163, #165) and keeps one
-account. The API talks to Google (authorization code with PKCE and nonce), asks
-only for `openid` and stores only Google's number for the account. The browser
-gets an encrypted ticket. A known Google account turns it into a session. For an
-unknown one, the person signs in with a code as [above](#sign-in) and then adds
-Google. It stays one account as long as they use the phone number or the verified
-email address of the account. `POST /v1/auth/session` does not change.
+A person signs in with Google on the website or on a phone (FR-28, #163, #165)
+and keeps one account. No app calls the phone's endpoints yet. For the website
+the API talks to Google (authorization code with PKCE and nonce) and asks only
+for `openid`. On a phone Google's own dialog gives the app an ID token, which the
+API checks. Either way the API stores only Google's number for the account, and
+the browser or app gets an encrypted ticket. A known Google account turns it into
+a session. For an unknown one, the person signs in with a code as
+[above](#sign-in) and then adds Google. It stays one account as long as they use
+the phone number or the verified email address of the account.
+`POST /v1/auth/session` does not change.
 
 | Endpoint | Request | Answer |
 | --- | --- | --- |
 | `GET /v1/auth/social` | none | `{ "providers": ["google"] }` or `{ "providers": [] }` |
 | `POST /v1/auth/social/google/start` | `{ "challenge" }`, `Idempotency-Key` | `200 { "url" }`, Google's page |
 | `GET /v1/auth/social/google/callback` | From Google | `303` to `<WEB_ORIGIN>/oauth-return#ticket=…`, `#error=cancelled` or `#error=failed` |
+| `GET /v1/auth/social/google/nonce` | none | `200 { "client_id", "nonce", "state", "verifier" }`, new on every call |
+| `POST /v1/auth/social/google/token` | `{ "id_token", "state" }`, `Idempotency-Key` | `200 { "ticket" }` |
 | `POST /v1/auth/social/session` | `{ "ticket", "verifier" }`, `Idempotency-Key` | `200 { "token" }` or `200 { "code_required": true }` |
 | `POST /v1/me/social` | Signed in, `{ "ticket", "verifier" }`, `Idempotency-Key` | `204` |
 | `DELETE /v1/me/social/google` | Signed in, `Idempotency-Key` | `204`, also when Google is not on the account or is switched off |
@@ -115,13 +120,34 @@ email address of the account. `POST /v1/auth/session` does not change.
   account that was added in between.
 - Adding and removing send one email to the confirmed address of the account
   (`google_added`, `google_removed`), also at a first sign-in with Google.
-- Start, callback and session share one limit: 60 requests a minute for each
-  connection. Over it the callback goes back with `failed`.
+- Start, callback, nonce, token and session share one limit: 60 requests a
+  minute for each connection. Over it the callback goes back with `failed`.
 - All answers are `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+On a phone:
+
+- The app asks for `nonce`, gives `client_id` (the website's client, as Google
+  asks) and `nonce` to Google's dialog, and sends the ID token back with `state`.
+  It keeps the `verifier` in memory only: the ticket counts only with it.
+- The `state` lives 10 minutes. The website's callback does not take it, and
+  `token` does not take the website's.
+- Google's answer also holds the email address, name and picture. The API reads
+  only the number.
+- The ID token must be for our client alone. `azp` is not compared, because
+  Google puts the Android client there.
+- Google's clock may be off, so its time only shows that the answer is fresh. The
+  rules above count our own times. Signing in counts the start of the attempt,
+  when the app asked for the `nonce`: Google cannot have answered before. Adding
+  counts the moment when the API took the answer: Google cannot have answered
+  later.
+- The ticket ends 15 minutes after the start of the attempt. The same answer with
+  the same key gets the same ticket again. With another key, or from another
+  instance, it gets a new one that counts as the same and ends with it. So one
+  answer of Google opens one session.
 
 | Status | Code | When |
 | --- | --- | --- |
-| 401 | `unauthenticated` | `session`: the ticket is expired, forged, used or from another browser. `me/social`: not signed in |
+| 401 | `unauthenticated` | `token`: the ID token or the `state` is missing, wrong or expired. `session`: the ticket is expired, forged, used or from another browser. `me/social`: not signed in |
 | 403 | `permission_denied`, `account_suspended` | `me/social`, also the `DELETE`: an admin-only or suspended account |
 | 409 | `invalid_state` | `me/social`: not possible for this account or this Google account |
 | 409 | `idempotency_conflict` | The key was used with a different request |
@@ -1410,7 +1436,7 @@ Both methods require a bearer session and return `Cache-Control: no-store`.
 
 All three mutations require a bearer session and an `Idempotency-Key`. A retry with the same key and request replays the result in the same API instance. Reusing the key with different input returns `409 idempotency_conflict`.
 
-- `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction.
+- `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction. The phone gets notices only while the session that registered it lasts (a test sign-in has none and does not end).
 - `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
 - `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds, counted for all API processes, returns `429 rate_limited` with `Retry-After` and `details.retry_after_seconds`.
 
@@ -1437,6 +1463,8 @@ User endpoints check the permission shown below. The Permissions tab says which 
 | `GET /v1/auth/social` | Public | None | `auth.sign_in` for the visitor |
 | `POST /v1/auth/social/google/start` | Public | None | `auth.sign_in` for the visitor |
 | `GET /v1/auth/social/google/callback` | Public | None | `auth.sign_in` for the visitor |
+| `GET /v1/auth/social/google/nonce` | Public | None | `auth.sign_in` for the visitor |
+| `POST /v1/auth/social/google/token` | Public | None | `auth.sign_in` for the visitor |
 | `POST /v1/auth/social/session` | Public | None | `auth.sign_in` for the visitor |
 | `POST /v1/me/social` | Active signed-in app account | 1 Registered | `account.manage` on the caller's own account |
 | `DELETE /v1/me/social/google` | Active signed-in app account | 1 Registered | `account.manage` on the caller's own account |

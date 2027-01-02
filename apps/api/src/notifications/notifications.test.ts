@@ -33,8 +33,8 @@ async function setup() {
   const users = fixtureUsers();
   const push = new FakePushAdapter();
   const devices = new InMemoryDeviceRepository();
-  await devices.register('client', { token: 'ExponentPushToken[client]', platform: 'android' });
-  await devices.register('worker', { token: 'ExponentPushToken[worker]', platform: 'ios' });
+  await devices.register('client', { token: 'ExponentPushToken[client]', platform: 'android' }, null);
+  await devices.register('worker', { token: 'ExponentPushToken[worker]', platform: 'ios' }, null);
   const notifications = new InMemoryNotificationRepository(createNoticePush(devices, push));
   const jobs = new InMemoryJobRepository([{ id: CATEGORY, name: 'Setup', needs_review: false }], undefined, users, [], notifications);
   const job = await jobs.create('client', {

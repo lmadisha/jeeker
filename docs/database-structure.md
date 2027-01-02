@@ -166,6 +166,10 @@ answer. `database/tests/auth_identities_removal.test.sql` covers removal, the
 sessions that stay, the time rule, the emails and role access.
 See [Sign in with Google](database.md#sign-in-with-google).
 
+`20270102004759_add_device_session.sql` adds `device_tokens.session_digest` and
+`device_tokens_to_notify()`, so that a phone gets notices only while it is signed in (#468).
+`database/tests/device_tokens_access.test.sql` covers both.
+
 ## Seeding a local database
 
 Run `dbmate up`, then `pnpm db:seed` with `psql` on the path. The seed command
