@@ -15,8 +15,13 @@ export interface CodeWait {
   reason?: 'new_pin_required' | 'too_many_codes' | 'sms_paused';
 }
 
-/** A checked Google answer that the browser holds until it is signed in. `issuedAt` is when Google answered. */
-export type SocialTicket = { provider: 'google'; subject: string; id: string; issuedAt: number; expiresAt: number };
+/**
+ * A checked Google answer that the browser or the app holds until it is signed in. Google answered between
+ * `startedAt` and `issuedAt`: signing in counts the first, adding Google the second. The website knows only one time.
+ */
+export type SocialTicket = {
+  provider: 'google'; subject: string; id: string; issuedAt: number; startedAt: number; expiresAt: number;
+};
 
 /**
  * Account business rules, with no HTTP in it: sign-in with its resend wait and wrong-PIN cap, then
@@ -186,7 +191,7 @@ export class AccountService {
    * A known Google account turns the ticket into one session, which only the same request can repeat.
    * An unknown one leaves the ticket unused: the person signs in with a code and then adds Google.
    */
-  async signInBySocial({ provider, subject, id, issuedAt, expiresAt }: SocialTicket, replayKey?: string) {
+  async signInBySocial({ provider, subject, id, startedAt, expiresAt }: SocialTicket, replayKey?: string) {
     const user = await this.users!.findBySocial(provider, subject);
     const redeemed = user && replayKey && this.key(`social-ticket:${id}`, `redeemed:${user.id}:${replayKey}`);
     const row = { nextSendAt: expiresAt, wrongCount: 1, expiresAt };
@@ -200,7 +205,7 @@ export class AccountService {
     if (used) return 'ticket_used' as const;
     if (!user) return 'code_required' as const;
     // The account may have lost Google since the first look: then there is no session.
-    const session = await this.issueSession(user, { provider, subject, issuedAt });
+    const session = await this.issueSession(user, { provider, subject, issuedAt: startedAt });
     return typeof session === 'string' ? 'ticket_used' as const : session;
   }
 

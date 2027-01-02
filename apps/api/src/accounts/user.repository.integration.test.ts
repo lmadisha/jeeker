@@ -85,7 +85,8 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
       repo, undefined, Date.now, undefined, postgresSignInAttempts(pools[i]!), secret,
     )) as [AccountService, AccountService];
     // One millisecond ahead: the time has no microseconds, and the addition can be in the same millisecond.
-    const ticket = { provider: 'google' as const, subject, id: randomUUID(), issuedAt: Date.now() + 1, expiresAt: Date.now() + 60_000 };
+    const at = Date.now() + 1;
+    const ticket = { provider: 'google' as const, subject, id: randomUUID(), issuedAt: at, startedAt: at, expiresAt: Date.now() + 60_000 };
     expect(await one.signInBySocial(ticket, 'key')).toHaveProperty('token');
     expect(await two.signInBySocial(ticket, 'key')).toHaveProperty('token');
     expect(await two.signInBySocial(ticket, 'another')).toBe('ticket_used');
@@ -111,7 +112,7 @@ test.skipIf(!url || !adminUrl || !systemUrl)('one Google account goes to one acc
     // The other account gets this Google account. A repeat of the first request does not lead into it.
     expect(await first.addSocial(sessions[added.indexOf(false)]!, 'google', subject, answered)).toBe(true);
     expect(await two.signInBySocial(ticket, 'key')).toBe('ticket_used');
-    expect(await two.signInBySocial({ ...ticket, id: randomUUID(), issuedAt: Date.now() + 1 }, 'key')).toHaveProperty('token');
+    expect(await two.signInBySocial({ ...ticket, id: randomUUID(), startedAt: Date.now() + 1 }, 'key')).toHaveProperty('token');
   } finally {
     await admin.query('rollback');
     for (const db of dbs) await db.end();

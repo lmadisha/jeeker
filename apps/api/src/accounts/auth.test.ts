@@ -3,14 +3,14 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
 import { CODE_LIMIT_WINDOW_SECONDS, CODES_PER_VISITOR, MAX_PIN_ATTEMPTS, PIN_RESEND_WAIT_SECONDS, SMS_CODES_TOTAL } from '@jeeker/shared';
-import { EncryptJWT } from 'jose';
+import { EncryptJWT, jwtDecrypt } from 'jose';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { FakePhoneMessageAdapter, fakePhoneAdapters } from '../adapters/phone.fake';
 import { PhoneCodes } from './phone-codes';
 import { FakeEmailAdapter } from '../adapters/email.fake';
 import type { GoogleAdapter } from '../adapters/google';
-import { fakeGoogle } from '../adapters/google.fake';
+import { fakeGoogle, fakeIdToken } from '../adapters/google.fake';
 import { createSystemDb } from '../db';
 import { EMAIL_CODE_WINDOW_MS, EmailCodes } from '../email/codes';
 import { FakeStorageAdapter } from '../adapters/storage.fake';
@@ -1000,8 +1000,10 @@ async function startWithGoogle(options?: Partial<ApiServerOptions>) {
   const fake = () => fakes.get(google.subject)
     ?? fakes.set(google.subject, fakeGoogle('http://localhost:1', google.subject)).get(google.subject)!;
   const adapter: GoogleAdapter = {
+    clientId: 'fixture-web-client',
     authorize: (...args) => fake().authorize(...args),
     verify: (...args) => fake().verify(...args),
+    verifyIdToken: (...args) => fake().verifyIdToken(...args),
   };
   const env = await startWithEmail({
     google: adapter, allowedOrigin: webOrigin, signInAttemptSecret: socialSecret, ...options,
@@ -1034,6 +1036,21 @@ async function startWithGoogle(options?: Partial<ApiServerOptions>) {
     return { ticket, verifier };
   }
 
+  /** What the app asks for before it opens Google's dialog. */
+  async function nonce() {
+    const response = await fetch(`${env.base}/v1/auth/social/google/nonce`);
+    expect(response.status).toBe(200);
+    return await response.json() as { client_id: string; nonce: string; state: string; verifier: string };
+  }
+  const exchange = (body: unknown, replayKey = key()) => env.post('/v1/auth/social/google/token', body, replayKey);
+  /** The phone's way to a ticket, as `flow` is the website's. */
+  async function onPhone() {
+    const started = await nonce();
+    const answered = await exchange({ id_token: fakeIdToken(started.nonce), state: started.state });
+    expect(answered.status).toBe(200);
+    return { ticket: answered.body.ticket as string, verifier: started.verifier };
+  }
+
   const session = (body: unknown, replayKey = key()) => env.post('/v1/auth/social/session', body, replayKey);
   const add = (body: unknown, token?: string, replayKey = key()) => env.post('/v1/me/social', body, replayKey, token);
 
@@ -1058,7 +1075,7 @@ async function startWithGoogle(options?: Partial<ApiServerOptions>) {
     expect((await env.requestPin(number)).status).toBe(202);
     return (await env.verify(number, PIN, key())).body.token as string;
   }
-  return { ...env, google, callback, begin, flow, session, add, remove, read, byEmail, byPhone };
+  return { ...env, google, adapter, callback, begin, flow, nonce, exchange, onPhone, session, add, remove, read, byEmail, byPhone };
 }
 
 test('an account opened by email gets Google after the code, and stays one account', async () => {
@@ -1254,6 +1271,8 @@ test('one connection gets 60 social sign-in requests a minute', async () => {
   const start = await post('/v1/auth/social/google/start', { challenge: 'a'.repeat(43) }, 'late');
   expect(start).toMatchObject({ status: 429, body: { error: { code: 'rate_limited' } } });
   expect((await post('/v1/auth/social/session', {}, 'late')).status).toBe(429);
+  expect((await fetch(`${base}/v1/auth/social/google/nonce`)).status).toBe(429);
+  expect((await post('/v1/auth/social/google/token', {}, 'late')).status).toBe(429);
   clock += 60_000;
   expect((await callback(back.toString())).get('ticket')).toBeTruthy();
 });
@@ -1281,6 +1300,8 @@ test.each<[string, Partial<ApiServerOptions>]>([
   expect(await post('/v1/auth/social/google/start', { challenge: 'a'.repeat(43) }, 'k')).toMatchObject(unavailable);
   expect(await post('/v1/auth/social/session', {}, 'k')).toMatchObject(unavailable);
   expect((await fetch(`${base}/v1/auth/social/google/callback?state=a&code=b`, { redirect: 'manual' })).status).toBe(503);
+  expect((await fetch(`${base}/v1/auth/social/google/nonce`)).status).toBe(503);
+  expect(await post('/v1/auth/social/google/token', {}, 'k')).toMatchObject(unavailable);
   // Without a counter nobody can sign in by code either.
   if (!missing.requireDurableSignInAttempts) {
     expect(await post('/v1/me/social', {}, 'k', await byPhone())).toMatchObject(unavailable);
@@ -1366,6 +1387,157 @@ test('a ticket that does not say when Google answered counts as forged', async (
     .setExpirationTime(new Date(clock + 60_000)).encrypt(createHmac('sha256', socialSecret).update('social-sign-in').digest());
   expect(await session({ ticket: await ticket({}), verifier })).toMatchObject(sessionExpired);
   expect(await session({ ticket: await ticket({ at: clock }), verifier })).toMatchObject({ body: { code_required: true } });
+});
+
+test('a phone signs in: a code the first time, then Google is added, then Google alone', async () => {
+  const { nonce, onPhone, session, add, byPhone, me, users } = await startWithGoogle();
+  const [one, two] = [await nonce(), await nonce()];
+  expect(one.client_id).toBe('fixture-web-client');
+  expect(one.verifier).toMatch(/^[\w-]{43}$/);
+  for (const field of ['nonce', 'state', 'verifier'] as const) expect(one[field]).not.toBe(two[field]);
+
+  const first = await onPhone();
+  expect((await session(first)).body).toEqual({ code_required: true });
+  const token = await byPhone();
+  expect((await add(first, token)).status).toBe(204);
+  const signedIn = await session(await onPhone());
+  expect(signedIn.status).toBe(200);
+  expect(await me(signedIn.body.token)).toMatchObject({ id: (await me(token)).id });
+  expect(users.count()).toBe(1);
+});
+
+test('a wrong answer or state from a phone gets no ticket', async () => {
+  const { begin, nonce, exchange, adapter } = await startWithGoogle();
+  const { back } = await begin();
+  const started = await nonce();
+  const good = { id_token: fakeIdToken(started.nonce), state: started.state };
+  const ticket = (await exchange(good)).body.ticket as string;
+  expect(ticket).toBeTruthy();
+  const checked = vi.spyOn(adapter, 'verifyIdToken');
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const refused = { status: 401, body: { error: { code: 'unauthenticated', message: 'Sign-in expired. Start again.' } } };
+  try {
+    for (const body of [
+      { ...good, state: back.get('state') },
+      { ...good, state: ticket },
+      { id_token: good.id_token },
+      { state: good.state },
+      { ...good, id_token: 'a'.repeat(4097) },
+      { ...good, id_token: 1 },
+      null,
+    ]) expect(await exchange(body)).toMatchObject(refused);
+    expect(checked).not.toHaveBeenCalled();
+    expect(warned).not.toHaveBeenCalled();
+
+    expect(await exchange({ ...good, id_token: fakeIdToken('another-nonce') })).toMatchObject(refused);
+    expect(warned.mock.calls).toEqual([['Google sign-in failed:', 'Error']]);
+    clock += 11 * 60_000;
+    expect(await exchange(good)).toMatchObject(refused);
+    expect(checked).toHaveBeenCalledTimes(1);
+  } finally {
+    warned.mockRestore();
+  }
+});
+
+test('the state of the website, the state of a phone and a ticket each count only for their own step', async () => {
+  const { begin, callback, exchange, session } = await startWithGoogle();
+  const { back, verifier } = await begin();
+  const key = createHmac('sha256', socialSecret).update('social-sign-in').digest();
+  const { payload } = await jwtDecrypt(back.get('state')!, key, { currentDate: new Date(clock) });
+  // The code of the website works once, so its own state comes last.
+  for (const kind of ['app', 'ticket', 'state']) {
+    // Everything that any of the three holds, so that only the kind tells them apart.
+    const value = await new EncryptJWT({ ...payload, provider: 'google', sub: googleSubject, at: clock, aud: kind })
+      .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' }).encrypt(key);
+    back.set('state', value);
+    expect([
+      (await callback(back.toString())).has('ticket'),
+      (await exchange({ id_token: fakeIdToken(payload.nonce as string), state: value })).status === 200,
+      (await session({ ticket: value, verifier })).status === 200,
+    ]).toEqual([kind === 'state', kind === 'app', kind === 'ticket']);
+  }
+});
+
+test('the same answer sent twice opens one session', async () => {
+  const shared = { users: new InMemoryUserRepository([]), signInAttempts: memorySignInAttempts() };
+  const first = await startWithGoogle(shared);
+  const second = await startWithGoogle(shared);
+  expect((await first.add(await first.onPhone(), await first.byPhone())).status).toBe(204);
+  const { nonce, state, verifier } = await first.nonce();
+  const body = { id_token: fakeIdToken(nonce), state };
+
+  const one = await first.exchange(body, 'token');
+  const repeated = await first.exchange(body, 'token');
+  expect([repeated.body, repeated.headers.get('idempotency-replayed')]).toEqual([one.body, 'true']);
+  expect(await first.exchange({ ...body, id_token: 'other' }, 'token')).toMatchObject({ status: 409, body: { error: { code: 'idempotency_conflict' } } });
+  expect(await first.exchange({ ...body, state: 'other' }, 'token')).toMatchObject({ status: 401 });
+  const two = await first.exchange(body, 'token-2');
+  const three = await second.exchange(body, 'token-3');
+  expect(new Set([one.body.ticket, two.body.ticket, three.body.ticket]).size).toBe(3);
+
+  expect((await first.session({ ticket: one.body.ticket, verifier }, 'session')).status).toBe(200);
+  expect(await first.session({ ticket: two.body.ticket, verifier }, 'session-2')).toMatchObject(sessionExpired);
+  expect(await second.session({ ticket: three.body.ticket, verifier }, 'session-3')).toMatchObject(sessionExpired);
+});
+
+test('an answer from before Google was added opens nothing, also when it is exchanged afterwards', async () => {
+  const { nonce, exchange, onPhone, session, add, byPhone } = await startWithGoogle();
+  const early = await nonce();
+  clock += 1000;
+  const later = await onPhone();
+  expect((await add(later, await byPhone())).status).toBe(204);
+  clock += 1000;
+  const answered = await exchange({ id_token: fakeIdToken(early.nonce), state: early.state });
+  expect(answered.status).toBe(200);
+  expect(await session({ ticket: answered.body.ticket, verifier: early.verifier })).toMatchObject(sessionExpired);
+});
+
+test('a ticket counts only with the verifier that came with its nonce', async () => {
+  const { nonce, onPhone, session } = await startWithGoogle();
+  const ticket = await onPhone();
+  expect(await session({ ticket: ticket.ticket, verifier: (await nonce()).verifier })).toMatchObject(sessionExpired);
+  expect((await session(ticket)).body).toEqual({ code_required: true });
+});
+
+test('adding needs a code from after the exchange', async () => {
+  const { nonce, exchange, add, byPhone } = await startWithGoogle();
+  const started = await nonce();
+  clock += 1000;
+  const between = await byPhone();
+  clock += 1000;
+  const { body } = await exchange({ id_token: fakeIdToken(started.nonce), state: started.state });
+  const proof = { ticket: body.ticket, verifier: started.verifier };
+  expect(await add(proof, between)).toMatchObject({ status: 409, body: { error: { code: 'invalid_state' } } });
+  clock += PIN_RESEND_WAIT_SECONDS * 1000;
+  expect((await add(proof, await byPhone())).status).toBe(204);
+});
+
+test('a ticket of a phone ends 15 minutes after its sign-in began', async () => {
+  const { nonce, exchange, session, add, onPhone, byPhone } = await startWithGoogle();
+  expect((await add(await onPhone(), await byPhone())).status).toBe(204);
+  async function late() {
+    const started = await nonce();
+    clock += 9 * 60_000;
+    const { body } = await exchange({ id_token: fakeIdToken(started.nonce), state: started.state });
+    return { ticket: body.ticket, verifier: started.verifier };
+  }
+  const inTime = await late();
+  clock += 5 * 60_000;
+  expect((await session(inTime)).status).toBe(200);
+  const tooLate = await late();
+  clock += 6 * 60_000;
+  expect(await session(tooLate)).toMatchObject(sessionExpired);
+});
+
+test('the two calls of a phone take one method each, and their answers are not kept', async () => {
+  const { base } = await startWithGoogle();
+  for (const [path, method, allowed] of [['nonce', 'POST', 'GET'], ['token', 'GET', 'POST']] as const) {
+    const response = await fetch(`${base}/v1/auth/social/google/${path}`, { method });
+    expect([response.status, response.headers.get('allow'), response.headers.get('cache-control')]).toEqual([405, allowed, 'no-store']);
+  }
+  const response = await fetch(`${base}/v1/auth/social/google/nonce`);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(response.headers.get('referrer-policy')).toBe('no-referrer');
 });
 
 test('a suspended account and staff see no Google and cannot remove it', async () => {

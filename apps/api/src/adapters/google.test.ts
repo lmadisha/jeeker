@@ -2,7 +2,7 @@ import { exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { createGoogleAdapter } from './google';
-import { fakeGoogle } from './google.fake';
+import { fakeGoogle, fakeIdToken } from './google.fake';
 
 const env = {
   OAUTH_API_ORIGIN: 'https://api.example.test',
@@ -18,6 +18,8 @@ beforeAll(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 const now = Math.floor(Date.now() / 1000);
+/** The ID token of the last `answer`, as a phone gets it from Google. */
+let sent: string;
 
 async function answer(claims: JWTPayload = {}, key = google.privateKey, status = 200) {
   const idToken = await new SignJWT({
@@ -28,10 +30,12 @@ async function answer(claims: JWTPayload = {}, key = google.privateKey, status =
   const mock = vi.fn<typeof fetch>(async (url) => String(url).includes('/certs')
     ? Response.json(keys) : Response.json({ id_token: idToken }, { status }));
   vi.stubGlobal('fetch', mock);
+  sent = idToken;
   return mock;
 }
 
 const verify = () => createGoogleAdapter(env)!.verify('fixture-code', 'fixture-nonce', 'fixture-verifier');
+const onPhone = () => createGoogleAdapter(env)!.verifyIdToken(sent, 'fixture-nonce');
 
 test('a good answer returns the number that Google has for the account', async () => {
   const mock = await answer();
@@ -48,8 +52,8 @@ test('a good answer returns the number that Google has for the account', async (
 test.each<[string, JWTPayload]>([
   ['for another app', { aud: 'another-client' }],
   ['for another app as well', { aud: ['fixture-client', 'another-client'] }],
-  ['handed to another app', { azp: 'another-client' }],
   ['from another issuer', { iss: 'https://accounts.example.test' }],
+  ['from the future', { iat: now + 60 }],
   ['that is expired', { iat: now - 300, exp: now - 60 }],
   ['for another sign-in', { nonce: 'another-nonce' }],
   ['without a nonce', { nonce: undefined }],
@@ -62,11 +66,34 @@ test.each<[string, JWTPayload]>([
 ])('refuses a token %s', async (_name, claims) => {
   await answer(claims);
   await expect(verify()).rejects.toThrow();
+  await expect(onPhone()).rejects.toThrow();
 });
 
 test('refuses a token signed with another key', async () => {
   await answer({}, other.privateKey);
   await expect(verify()).rejects.toThrow();
+  await expect(onPhone()).rejects.toThrow();
+});
+
+test('a good answer on a phone returns the number too, and only Google’s keys are fetched', async () => {
+  const mock = await answer({ aud: [env.GOOGLE_CLIENT_ID] });
+  expect(createGoogleAdapter(env)!.clientId).toBe('fixture-client');
+  await expect(onPhone()).resolves.toBe('fixture-subject');
+  expect(mock.mock.calls.map(([url]) => String(url))).toEqual(['https://www.googleapis.com/oauth2/v3/certs']);
+});
+
+test('a token handed to another app is good on a phone, where Google names the Android client, and refused on the website', async () => {
+  await answer({ azp: 'fixture-android-client' });
+  await expect(verify()).rejects.toThrow();
+  await expect(onPhone()).resolves.toBe('fixture-subject');
+});
+
+test('the fake takes a phone’s token only in its own form and for the same nonce', async () => {
+  const fake = fakeGoogle('http://localhost:3001');
+  expect(fake.clientId).toBe('fixture-web-client');
+  await expect(fake.verifyIdToken(fakeIdToken('n'), 'n')).resolves.toBe('fixture-google-account');
+  await expect(fake.verifyIdToken(fakeIdToken('n'), 'other')).rejects.toThrow();
+  await expect(fake.verifyIdToken('n', 'n')).rejects.toThrow();
 });
 
 test('refuses when Google says no', async () => {

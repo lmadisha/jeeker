@@ -3,9 +3,13 @@ import { createHash } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 export interface GoogleAdapter {
+  /** The website's client. A phone asks Google for a token for it too. */
+  readonly clientId: string;
   authorize(state: string, nonce: string, verifier: string): URL;
   /** Google's `sub`. Throws when anything about the answer is wrong. */
   verify(code: string, nonce: string, verifier: string): Promise<string>;
+  /** The same for the ID token that Google gave to a phone. */
+  verifyIdToken(idToken: string, nonce: string): Promise<string>;
 }
 
 export const sha256url = (value: string) => createHash('sha256').update(value).digest('base64url');
@@ -26,7 +30,22 @@ export function createGoogleAdapter(env: NodeJS.ProcessEnv): GoogleAdapter | und
   if (!origin || !clientId || !clientSecret) return;
   const redirectUri = new URL(GOOGLE_CALLBACK_PATH, origin).href;
   const keys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'), { timeoutDuration: 5_000 });
+
+  /** What holds for every ID token, from the website and from a phone. */
+  async function checked(idToken: string, nonce: string) {
+    const { payload } = await jwtVerify(idToken, keys, {
+      issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: clientId, algorithms: ['RS256'],
+      requiredClaims: ['sub', 'exp', 'iat', 'nonce'], maxTokenAge: '10m', clockTolerance: 10,
+    });
+    const { sub } = payload;
+    if (payload.nonce !== nonce || typeof sub !== 'string' || !sub || sub.length > 255) {
+      throw new Error('Google identity could not be verified');
+    }
+    return payload as typeof payload & { sub: string };
+  }
+
   return {
+    clientId,
     authorize(state, nonce, verifier) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       url.search = new URLSearchParams({
@@ -48,16 +67,17 @@ export function createGoogleAdapter(env: NodeJS.ProcessEnv): GoogleAdapter | und
       if (!response.ok) throw new Error('Google rejected the authorization code');
       const { id_token: idToken } = await response.json() as { id_token?: unknown };
       if (typeof idToken !== 'string') throw new Error('Google omitted the ID token');
-      const { payload } = await jwtVerify(idToken, keys, {
-        issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: clientId, algorithms: ['RS256'],
-        requiredClaims: ['sub', 'exp', 'iat', 'nonce'], maxTokenAge: '10m', clockTolerance: 10,
-      });
-      if (payload.nonce !== nonce || (payload.azp !== undefined && payload.azp !== clientId) ||
-          (Array.isArray(payload.aud) && payload.aud.length !== 1 && payload.azp !== clientId) ||
-          typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 255) {
+      const { aud, azp, sub } = await checked(idToken, nonce);
+      if ((azp !== undefined && azp !== clientId) || (Array.isArray(aud) && aud.length !== 1 && azp !== clientId)) {
         throw new Error('Google identity could not be verified');
       }
-      return payload.sub;
+      return sub;
+    },
+    // `azp` is not compared: on a phone Google puts the Android client there.
+    async verifyIdToken(idToken, nonce) {
+      const { aud, sub } = await checked(idToken, nonce);
+      if (Array.isArray(aud) && aud.length !== 1) throw new Error('Google identity could not be verified');
+      return sub;
     },
   };
 }

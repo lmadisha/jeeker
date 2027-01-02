@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 
-import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile, socialProviders, startSocialSignIn, finishSocialSignIn, me as ownAccount, setOfflineSession } from '.';
+import { ApiError, canSendAgain, createEmailEditor, getMe, hireApplication, listCategories, postJob, markDone, resumeCheckout, uploadProofPhoto, setRoles, updateDetails, type FetchLike, createSession, keyPerRequest, requestPin, getWorkerProfile, socialProviders, startSocialSignIn, finishSocialSignIn, googleNonce, exchangeGoogleToken, me as ownAccount, setOfflineSession } from '.';
 
 const me = { id: 'u1', types: ['client'], level: 1, admin_level: null, suspended: false, details_complete: true, permissions: {} };
 type SeenRequest = { url: string } & Parameters<FetchLike>[1];
@@ -327,11 +327,15 @@ test('the Google sign-in calls send what the API reads', async () => {
   await startSocialSignIn(options, 'c', 'k1');
   await finishSocialSignIn(options, ticket, 'k2');
   await ownAccount.social.add({ ...options, getToken: () => 'jk_session' }, ticket, 'k3');
+  await googleNonce(options);
+  await exchangeGoogleToken(options, { id_token: 'i', state: 's' }, 'k4');
   expect(seen.map(({ method, url, body, headers }) => [method, url, body, headers['Idempotency-Key'], headers.Authorization])).toEqual([
     ['GET', 'http://api/v1/auth/social', undefined, undefined, undefined],
     ['POST', 'http://api/v1/auth/social/google/start', '{"challenge":"c"}', 'k1', undefined],
     ['POST', 'http://api/v1/auth/social/session', JSON.stringify(ticket), 'k2', undefined],
     ['POST', 'http://api/v1/me/social', JSON.stringify(ticket), 'k3', 'Bearer jk_session'],
+    ['GET', 'http://api/v1/auth/social/google/nonce', undefined, undefined, undefined],
+    ['POST', 'http://api/v1/auth/social/google/token', '{"id_token":"i","state":"s"}', 'k4', undefined],
   ]);
 });
 
