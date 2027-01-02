@@ -140,9 +140,10 @@ On a phone:
   when the app asked for the `nonce`: Google cannot have answered before. Adding
   counts the moment when the API took the answer: Google cannot have answered
   later.
-- The ticket ends 15 minutes after the start of the attempt. Sending the same
-  answer again gives another ticket that counts as the same one, so they open one
-  session between them.
+- The ticket ends 15 minutes after the start of the attempt. The same answer with
+  the same key gets the same ticket again. With another key, or from another
+  instance, it gets a new one that counts as the same and ends with it. So one
+  answer of Google opens one session.
 
 | Status | Code | When |
 | --- | --- | --- |

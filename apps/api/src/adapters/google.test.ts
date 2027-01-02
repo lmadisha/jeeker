@@ -88,6 +88,12 @@ test('a token handed to another app is good on a phone, where Google names the A
   await expect(onPhone()).resolves.toBe('fixture-subject');
 });
 
+test('a token for two apps is good on the website if it was handed to ours, and never on a phone', async () => {
+  await answer({ aud: ['fixture-client', 'another-client'], azp: 'fixture-client' });
+  await expect(verify()).resolves.toBe('fixture-subject');
+  await expect(onPhone()).rejects.toThrow();
+});
+
 test('the fake takes a phone’s token only in its own form and for the same nonce', async () => {
   const fake = fakeGoogle('http://localhost:3001');
   expect(fake.clientId).toBe('fixture-web-client');

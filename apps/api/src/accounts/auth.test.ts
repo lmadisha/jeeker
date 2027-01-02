@@ -1431,9 +1431,15 @@ test('a wrong answer or state from a phone gets no ticket', async () => {
 
     expect(await exchange({ ...good, id_token: fakeIdToken('another-nonce') })).toMatchObject(refused);
     expect(warned.mock.calls).toEqual([['Google sign-in failed:', 'Error']]);
+    // A refusal is not kept: when Google could not be reached, the same request works a moment later.
+    checked.mockRejectedValueOnce(new Error('timed out'));
+    expect(await exchange(good, 'again')).toMatchObject(refused);
+    expect((await exchange(good, 'again')).status).toBe(200);
+
+    checked.mockClear();
     clock += 11 * 60_000;
     expect(await exchange(good)).toMatchObject(refused);
-    expect(checked).toHaveBeenCalledTimes(1);
+    expect(checked).not.toHaveBeenCalled();
   } finally {
     warned.mockRestore();
   }
@@ -1469,8 +1475,9 @@ test('the same answer sent twice opens one session', async () => {
   const one = await first.exchange(body, 'token');
   const repeated = await first.exchange(body, 'token');
   expect([repeated.body, repeated.headers.get('idempotency-replayed')]).toEqual([one.body, 'true']);
-  expect(await first.exchange({ ...body, id_token: 'other' }, 'token')).toMatchObject({ status: 409, body: { error: { code: 'idempotency_conflict' } } });
-  expect(await first.exchange({ ...body, state: 'other' }, 'token')).toMatchObject({ status: 401 });
+  for (const other of [{ id_token: 'other' }, { state: (await first.nonce()).state }]) {
+    expect(await first.exchange({ ...body, ...other }, 'token')).toMatchObject({ status: 409, body: { error: { code: 'idempotency_conflict' } } });
+  }
   const two = await first.exchange(body, 'token-2');
   const three = await second.exchange(body, 'token-3');
   expect(new Set([one.body.ticket, two.body.ticket, three.body.ticket]).size).toBe(3);
