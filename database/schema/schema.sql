@@ -1243,9 +1243,8 @@ CREATE FUNCTION public.device_tokens_to_notify(p_user_id uuid) RETURNS SETOF tex
     SET search_path TO 'pg_catalog', 'pg_temp'
     AS $$
   select d.token from public.device_tokens d
-  where d.user_id = p_user_id and (d.session_digest is null or exists (
-    select 1 from public.account_sessions s
-    where s.digest = d.session_digest and s.user_id = d.user_id and s.expires_at > now()))
+  where d.user_id = p_user_id
+    and (d.session_digest is null or public.account_session_user(d.session_digest) = d.user_id)
 $$;
 
 

@@ -9,9 +9,8 @@ grant update (session_digest) on public.device_tokens to jeeker_app;
 create function public.device_tokens_to_notify(p_user_id uuid) returns setof text
 language sql stable security definer rows 5 set search_path = pg_catalog, pg_temp as $$
   select d.token from public.device_tokens d
-  where d.user_id = p_user_id and (d.session_digest is null or exists (
-    select 1 from public.account_sessions s
-    where s.digest = d.session_digest and s.user_id = d.user_id and s.expires_at > now()))
+  where d.user_id = p_user_id
+    and (d.session_digest is null or public.account_session_user(d.session_digest) = d.user_id)
 $$;
 revoke all on function public.device_tokens_to_notify(uuid) from public;
 grant execute on function public.device_tokens_to_notify(uuid) to jeeker_system;
