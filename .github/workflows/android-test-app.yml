@@ -1,0 +1,54 @@
+name: Android test app
+# Google's sign-in does not run in Expo Go. So this builds the app as it is released, for an API on the same computer.
+# It holds no secrets and is signed with React Native's public test key: never for users.
+on:
+  push:
+    branches-ignore: [main, master, staging, develop]
+    paths:
+      - apps/mobile/modules/**
+      - apps/mobile/src/signin/**
+      - apps/mobile/src/session.tsx
+      - apps/mobile/app/settings.tsx
+      - apps/mobile/app.config.ts
+      - apps/mobile/package.json
+      - .github/workflows/android-test-app.yml
+concurrency:
+  group: android-test-app-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build the Android test app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_ANDROID_PACKAGE: com.example.jeeker
+      EXPO_PUBLIC_API_URL: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Make the Android project
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-app
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 5

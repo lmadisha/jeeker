@@ -180,7 +180,7 @@ W-15 Job alerts and C-11 Rehire are a later release and not built. Built without
 
 | Screen | The app keeps | Rule |
 | --- | --- | --- |
-| S-01 | "Seek. Job. Work.", and "Continue with phone" or "Continue with email". On the web also "Continue with Google", and "One more step" after a first Google sign-in | `docs/decisions.md`, `docs/screens.md` |
+| S-01 | "Seek. Job. Work.", and "Continue with phone" or "Continue with email". On the web and in the Android app also "Continue with Google", and "One more step" after a first Google sign-in | `docs/decisions.md`, `docs/screens.md` |
 | S-02 | A choice of country code, and of SMS or WhatsApp | `docs/screens.md` |
 | S-02 to S-05 | No way back in the steps of sign-in and sign-up | `docs/screens.md`, Menu |
 | S-05 | Does not say that others see the first letter of the surname | `docs/decisions.md` (#70): they do not see it |
@@ -193,7 +193,7 @@ W-15 Job alerts and C-11 Rehire are a later release and not built. Built without
 | S-13 | The reason is a text of 10 to 1,000 characters. That the payout is frozen stands on the second step. Does not say that the other person is told, because a dispute sends no notice | `docs/decisions.md` (#105, #115), `docs/screens.md` |
 | S-14, S-15 | A counter at the text field | `docs/design.md`, 8.4 |
 | S-15 | Six other reasons, and the switch blocks at once | `docs/decisions.md` (#109), `docs/screens.md` |
-| S-16 | Account details and email, roles on a page of their own, one switch per notice, a Google part. No choice of light or dark | `docs/screens.md`, `docs/decisions.md` (#51, #154) |
+| S-16 | Account details and email, roles on a page of their own, one switch per notice, a Google part that on the web and in the Android app can also add Google. No choice of light or dark | `docs/screens.md`, `docs/decisions.md` (#51, #154) |
 | S-16, S-17 | No links to the terms and the privacy policy | `docs/decisions.md`, Open: they have no web address yet (#159) |
 | S-17 | Its own questions, and the form on the page | `docs/screens.md` |
 | W-01 | No spark before a reason that comes from a rule | `docs/design.md`: the spark is for AI |

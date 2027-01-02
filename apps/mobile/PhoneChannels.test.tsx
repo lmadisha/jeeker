@@ -16,7 +16,8 @@ const session = vi.hoisted(() => ({
   token: 'fixture-session', startPin: vi.fn(), phone: '', phoneChannel: 'sms', pinMethod: 'phone', resendWait: 0,
 }));
 vi.mock('@jeeker/api-client', async (load) => ({ ...await load<typeof import('@jeeker/api-client')>(), createSession: vi.fn(), requestPin: vi.fn() }));
-vi.mock('expo-router', () => ({ useRouter: () => ({ push() {} }), Redirect: () => null }));
+vi.mock('expo-router', () => ({ useRouter: () => ({ push() {} }), Redirect: () => null, useFocusEffect() {} }));
+vi.mock('react-native', () => ({ BackHandler: { addEventListener: () => ({ remove() {} }) } }));
 vi.mock('./src/session', () => ({ useSession: () => session }));
 vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
 vi.mock('./src/components/Select', () => ({ Select: () => null }));
