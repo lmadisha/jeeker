@@ -180,7 +180,7 @@ W-15 Job alerts and C-11 Rehire are a later release and not built. Built without
 
 | Screen | The app keeps | Rule |
 | --- | --- | --- |
-| S-01 | "Seek. Job. Work.", and "Continue with phone" or "Continue with email". On the web also "Continue with Google", and "One more step" after a first Google sign-in | `docs/decisions.md`, `docs/screens.md` |
+| S-01 | "Seek. Job. Work.", and "Continue with phone" or "Continue with email". On the web and in the Android app also "Continue with Google", and "One more step" after a first Google sign-in | `docs/decisions.md`, `docs/screens.md` |
 | S-02 | A choice of country code, and of SMS or WhatsApp | `docs/screens.md` |
 | S-02 to S-05 | No way back in the steps of sign-in and sign-up | `docs/screens.md`, Menu |
 | S-05 | Does not say that others see the first letter of the surname | `docs/decisions.md` (#70): they do not see it |

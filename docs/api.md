@@ -74,9 +74,9 @@ The routes check `auth.sign_in` for the public visitor. Jeeker issues the code a
 
 ### Sign in with Google
 
-A person signs in with Google on the website or on a phone (FR-28, #163, #165)
-and keeps one account. No app calls the phone's endpoints yet. For the website
-the API talks to Google (authorization code with PKCE and nonce) and asks only
+A person signs in with Google on the website or in the Android app (FR-28, #163,
+#165) and keeps one account. For the website the API talks to Google
+(authorization code with PKCE and nonce) and asks only
 for `openid`. On a phone Google's own dialog gives the app an ID token, which the
 API checks. Either way the API stores only Google's number for the account, and
 the browser or app gets an encrypted ticket. A known Google account turns it into
