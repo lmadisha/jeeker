@@ -166,8 +166,8 @@ never give it to users.
 2. Start an emulator with an ARM64 image and Google Play, on a Mac with Apple
    silicon. Run `adb install app-release.apk`, then `adb reverse tcp:3001 tcp:3001`.
 3. Start the API on port 3001: `pnpm --filter api dev`. Without Google's three
-   settings it uses a fake Google, and the button then ends in "Could not sign in
-   with Google".
+   settings it uses a fake Google. The button then opens Google's own dialog, but
+   nobody can sign in with it.
 
 Only this app may use plain `http`. `apps/mobile/app.config.ts` allows it when
 `EXPO_PUBLIC_API_URL` starts with `http://localhost:`.
