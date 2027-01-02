@@ -73,12 +73,13 @@ email also opens the code step for a saved unverified address.
 S-16 has a Google part (FR-28, #165) when Google is on the account. **Remove
 Google** asks first and names where sign-in codes go from then on. After a failed
 try, **Keep Google** reads the account again and says so if Google is gone all the
-same. Adding is on the web only: where Google sign-in is set up, the part also shows
-without Google, with **Continue with Google**. That comes back from Google to a code
-for the account's own number or confirmed address, then to “Add Google to your
-account?”. The open session stays signed in. Cancelled or failed at Google, the page
-says that Google was not added and leads back to Settings. A suspended account reads
-there that Google cannot be added, and no code is used.
+same. Adding is on the web and in the Android app: where Google sign-in is set up,
+the part also shows without Google, with **Continue with Google**. After Google
+comes a code for the account's own number or confirmed address, then “Add Google
+to your account?”. The open session stays signed in. Cancelled or failed at Google,
+Jeeker says that Google was not added: on the web on a page that leads back to
+Settings, in the app under the button. If the account is suspended, the page after
+Google says that Google cannot be added, and no code is used.
 
 S-03a (FR-01, FR-08, FR-14) opens when applying, hiring or checking out requires
 the caller to add a verified mobile number. The user enters a phone number and

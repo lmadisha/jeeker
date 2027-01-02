@@ -20,7 +20,10 @@ const mocks = vi.hoisted(() => ({
   files: new Map<string, string>(),
 }));
 
-vi.mock('expo-router', () => ({ useRouter: () => mocks.router }));
+vi.mock('expo-router', () => ({ useRouter: () => mocks.router, useFocusEffect() {} }));
+// Without the native piece, as on an iPhone.
+vi.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
+vi.mock('./src/components/Select', () => ({ Select: () => null }));
 vi.mock('expo-file-system', () => {
   class Directory {
     readonly path: string;
@@ -54,6 +57,8 @@ vi.mock('./src/config', () => ({ apiBaseUrl: 'https://api.example.test' }));
 vi.mock('./src/pushDevices', () => ({ usePushDevices: () => ({ removePushDevices: mocks.removePushDevices, pushPending: false }) }));
 vi.mock('react-native', () => ({
   AppState: { currentState: 'background', addEventListener: () => ({ remove() {} }) },
+  BackHandler: { addEventListener: () => ({ remove() {} }) },
+  Image: () => null,
   Linking: {},
   Pressable: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Switch: () => null,
@@ -220,7 +225,7 @@ test.each<[string, string[] | undefined, boolean]>([
   expect(page.container.textContent!.includes(t.on)).toBe(shown);
   expect(!!page.button(t.remove)).toBe(shown);
   expect(page.container.textContent!.includes('Google')).toBe(shown);
-  // The app has no way to add Google, so it never asks whether Google is offered.
+  // Without the native piece the app cannot add Google, so it never asks whether Google is offered.
   expect(page.requests.map(({ path }) => path)).toEqual(['/v1/me']);
   await page.close();
 });

@@ -11,7 +11,12 @@ import AddGoogle from './AddGoogle';
 import { Body, Button, ErrorText, Field, Screen, Title } from './ui';
 
 /** S-03 */
-export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () => void; onBack?: () => void } = {}) {
+export default function Pin({ onPhoneVerified, confirm, onBack }: {
+  onPhoneVerified?: () => void;
+  /** The signed-in person proves again who they are. `onToken` gets the new session in place of signing in with it. */
+  confirm?: { stillMine: () => Promise<boolean>; onToken: (token: string) => void };
+  onBack?: () => void;
+} = {}) {
   const router = useRouter();
   const { phone, pinMethod, phoneChannel, resendWait, signIn, startPin, socialTicket, token: sessionToken } = useSession();
   const email = !onPhoneVerified && pinMethod === 'email';
@@ -47,7 +52,10 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
         onPhoneVerified();
         return;
       }
+      // For a number or address that the account has lost since, the code would open a new account.
+      if (confirm && !await confirm.stillMine()) return;
       const { token } = await createSession(client, identity, pin, keyFor(identity, pin));
+      if (confirm) return confirm.onToken(token);
       if (socialTicket) return setAskGoogle({ token, ticket: socialTicket });
       await signIn(token);
       // Returns to `/`, so that no sign-in page stays below it.
@@ -113,7 +121,7 @@ export default function Pin({ onPhoneVerified, onBack }: { onPhoneVerified?: () 
         onPress={resend}
         disabled={wait > 0 || busy || sending}
       />
-      {onBack && <Button quiet label={en.push.back} onPress={onBack} />}
+      {onBack && <Button quiet label={en.push.back} onPress={onBack} disabled={busy || sending} />}
     </Screen>
   );
 }

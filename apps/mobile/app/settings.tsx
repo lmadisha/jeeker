@@ -1,4 +1,4 @@
-import { createSettingsEditor } from '@jeeker/api-client';
+import { createSettingsEditor, type SocialProof } from '@jeeker/api-client';
 import { radius, size, space, type } from '@jeeker/design-tokens';
 import { en, SUPPORTED_LANGUAGES, supportFaq } from '@jeeker/i18n';
 import { CANCELLATION, isPermitted, isRequiredNotice, NOTIFICATION_KINDS } from '@jeeker/shared';
@@ -15,6 +15,8 @@ import RemoveGoogle from '../src/RemoveGoogle';
 import RoleChoice from '../src/RoleChoice';
 import { useMe } from '../src/me';
 import { useSession } from '../src/session';
+import ConfirmGoogle from '../src/signin/ConfirmGoogle';
+import GoogleButton, { useGoogleOffered } from '../src/signin/GoogleButton';
 import SignOutButton from '../src/signin/SignOutButton';
 import { Body, Button, Screen, Title, useTheme } from '../src/signin/ui';
 
@@ -37,7 +39,10 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
   const client = useMemo(() => ({ baseUrl: apiBaseUrl, getToken: () => token }), [token]);
   const editor = useMemo(() => createSettingsEditor(client), [client]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
-  const [view, setView] = useState<'details' | 'roles' | 'delete' | 'emailChange' | 'emailVerify' | 'google'>();
+  const [view, setView] = useState<'details' | 'roles' | 'delete' | 'emailChange' | 'emailVerify' | 'google' | 'googleAdd'>();
+  /** Google's answer, while the person proves again who they are. */
+  const [proof, setProof] = useState<SocialProof>();
+  const offered = useGoogleOffered();
   const [removal, setRemoval] = useState<'removed' | 'unsure'>();
   const [language, setLanguage] = useState<string>();
   const [cancellationOpen, setCancellationOpen] = useState(false);
@@ -53,6 +58,7 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
 
   if (me && view === 'details') return <BasicDetails client={client} me={me} onDone={finishForm} onBack={closeForm} />;
   if (me && view === 'roles') return <RoleChoice client={client} initialTypes={me.types} onDone={finishForm} onBack={closeForm} />;
+  if (view === 'googleAdd') return <ConfirmGoogle client={client} proof={proof!} onDone={finishForm} />;
 
   const allowed = me && !me.suspended && isPermitted(me, 'account.manage');
   if (allowed && (view === 'emailChange' || view === 'emailVerify')) return <EmailForm client={client} initial={me}
@@ -97,9 +103,10 @@ function SettingsForm({ token, confirmDeletion }: { token: string; confirmDeleti
         <Button quiet label={en.email.change} disabled={blocked} onPress={() => setView('emailChange')} />
         {(!me.email_verified || me.pendingEmail) && <Button quiet label={en.email.verify} disabled={blocked} onPress={() => setView('emailVerify')} />}
       </Section>
-      {hasGoogle && <Section label={t.google.title}>
-        <Body>{t.google.on}</Body>
-        <Button quiet label={t.google.remove} disabled={blocked} onPress={() => setView('google')} />
+      {me.social_providers && (hasGoogle || offered) && <Section label={t.google.title}>
+        <Body>{hasGoogle ? t.google.on : t.google.off}</Body>
+        {hasGoogle ? <Button quiet label={t.google.remove} disabled={blocked} onPress={() => setView('google')} />
+          : <GoogleButton offered adding disabled={blocked} onProof={(next) => { setProof(next); setView('googleAdd'); }} />}
       </Section>}
       {isPermitted(me, 'roles.switch') && <Section label={t.roles}>
         <Body>{me.types.map((role) => role === 'client' ? en.roleClient : en.roleWorker).join(', ') || t.noRoles}</Body>

@@ -8,6 +8,7 @@ import { en, errorText } from '@jeeker/i18n';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import Settings from './app/settings';
 import { SessionProvider, useSession } from './src/session';
 import AddGoogle from './src/signin/AddGoogle';
 import Pin from './src/signin/Pin';
@@ -18,8 +19,9 @@ const { createRoot } = createRequire(resolve('apps/web/package.json'))('react-do
 const mocks = vi.hoisted(() => ({
   installed: true,
   dialog: vi.fn<(clientId: string, nonce: string) => Promise<string | null>>(),
-  router: { push: vi.fn(), dismissTo: vi.fn() },
+  router: { push: vi.fn(), dismissTo: vi.fn(), replace: vi.fn(), back: vi.fn(), canGoBack: () => true },
   storage: new Map<string, string>(),
+  files: new Map<string, string>(),
   storageBroken: false,
   focus: { on: true, listeners: new Set<() => void>() },
   back: [] as (() => boolean | null | undefined)[],
@@ -42,11 +44,25 @@ vi.mock('expo-router', async () => {
     },
   };
 });
+// Files are kept, so that a saved copy of the account exists where the app would save one.
 vi.mock('expo-file-system', () => ({
   Directory: class { exists = false; list() { return []; } create() {} delete() {} },
-  File: class { exists = false; create() {} delete() {} textSync() { return ''; } writeSync() {} },
+  File: class {
+    readonly path: string;
+    constructor(...parts: unknown[]) { this.path = parts.join('/'); }
+    get exists() { return mocks.files.has(this.path); }
+    create() { mocks.files.set(this.path, ''); }
+    delete() { mocks.files.delete(this.path); }
+    textSync() { return mocks.files.get(this.path) ?? ''; }
+    writeSync(value: string) { mocks.files.set(this.path, value); }
+  },
   Paths: { cache: 'cache', document: 'document' },
 }));
+vi.mock('./src/me', () => ({ useMe: () => ({ reload: async () => {} }) }));
+vi.mock('./src/components/Select', () => ({ Select: () => null }));
+vi.mock('./src/BasicDetails', () => ({ default: () => null }));
+vi.mock('./src/RoleChoice', () => ({ default: () => null }));
+vi.mock('./src/EmailForm', () => ({ EmailForm: () => null }));
 vi.mock('expo-secure-store', () => ({
   getItemAsync: async (key: string) => mocks.storage.get(key) ?? null,
   setItemAsync: async (key: string, value: string) => {
@@ -73,6 +89,7 @@ vi.mock('react-native', () => {
       },
     },
     Image: () => <img alt="" />,
+    Linking: {},
     Platform: { OS: 'android' },
     Pressable: ({ children, disabled, onPress, accessibilityLabel, importantForAccessibility, style }: Props) => {
       const look = (typeof style === 'function' ? style({ pressed: false }) : style) as { opacity?: number };
@@ -178,6 +195,7 @@ beforeEach(() => {
   sent = [];
   mocks.installed = true;
   mocks.storage.clear();
+  mocks.files.clear();
   mocks.storageBroken = false;
   mocks.focus.on = true;
   mocks.back.length = 0;
@@ -313,6 +331,7 @@ test.each<[string, () => void, string]>([
   expect(googleButton().disabled).toBe(false);
   await click(en.signIn.continueGoogle);
   expect(posts(noncePath)).toHaveLength(2);
+  expect(alerts()).toEqual([]);
   expect(session.token).toBe('fixture-new');
 });
 
@@ -478,4 +497,218 @@ test('from Settings: a code that opened another account adds nothing, and Back s
   expect(await pressBack()).toBe(true);
   expect(onDone).toHaveBeenCalledOnce();
   expect(session.token).toBeNull();
+});
+
+// From Settings
+
+const mine = {
+  id: 'me-1', first_name: 'Demo', types: ['worker'], permissions: { 'account.manage': 'own' },
+  settings: { language: 'en', notifications: {} },
+  phone: '+27820000000', email: 'me@example.net', email_verified: true, social_providers: [] as string[] | undefined,
+};
+const codePath = '/v1/auth/pin';
+const codeSessionPath = '/v1/auth/session';
+const account = (change: object = {}) => { replies['/v1/me'] = [{ body: { ...mine, ...change } }]; };
+const stored = JSON.stringify({ token: 'fixture-old', scope: 'fixture-scope' });
+
+async function openSettings(change: object = {}) {
+  mocks.storage.set('session_token', stored);
+  account(change);
+  replies[codePath] = [{ status: 204 }];
+  signedInReply();
+  replies[addPath] = [{ status: 204 }];
+  await render(<Settings />);
+}
+
+async function toConfirm(change: object = {}) {
+  await openSettings(change);
+  await click(en.signIn.continueGoogle);
+}
+
+async function typeCode() {
+  const input = container.querySelector('input')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, '123456');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click(en.signIn.verify);
+}
+
+/** Up to the question "Add Google to your account?". */
+async function toTheQuestion() {
+  await toConfirm();
+  await click(en.signIn.sendSms);
+  await typeCode();
+}
+
+const inSettings = () => {
+  expect(title()).toBe(en.settings.title);
+  expect(session.token).toBe('fixture-old');
+  expect(mocks.storage.get('session_token')).toBe(stored);
+  expect(mocks.router.dismissTo).not.toHaveBeenCalled();
+};
+
+test.each<[string, string[] | undefined, string[], string | undefined]>([
+  ['no list of providers, offered', undefined, ['google'], undefined],
+  ['not on the account, not offered', [], [], undefined],
+  ['not on the account, offered', [], ['google'], en.settings.google.off],
+  ['on the account, not offered', ['google'], [], en.settings.google.on],
+  ['on the account, offered', ['google'], ['google'], en.settings.google.on],
+])('the Google section with %s', async (_case, social_providers, providers, shown) => {
+  replies['/v1/auth/social'] = [{ body: { providers } }];
+  await openSettings({ social_providers });
+  const text = container.textContent!;
+  expect([en.settings.google.off, en.settings.google.on].filter((line) => text.includes(line))).toEqual(shown ? [shown] : []);
+  expect(!!button(en.signIn.continueGoogle)).toBe(shown === en.settings.google.off);
+  expect(!!button(en.settings.google.remove)).toBe(shown === en.settings.google.on);
+});
+
+test.each<[string, boolean, string, object]>([
+  ['phone number', false, en.signIn.sendSms, { phone: mine.phone, channel: 'sms' }],
+  ['email address', true, en.email.send, { email: mine.email }],
+])('from Settings: a code to the own %s, the question, then Google is added and the open session stays', async (_case, byEmail, send, body) => {
+  await toConfirm();
+  expect(title()).toBe(en.signIn.confirmTitle);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', mine.phone));
+  expect(container.querySelector('input')).toBeNull();
+  expect(posts(sessionPath)).toEqual([]);
+  if (byEmail) await click(en.signIn.confirmByEmail);
+  await click(send);
+  expect(posts(codePath).map((request) => request.body)).toEqual([body]);
+  await typeCode();
+  expect(title()).toBe(en.signIn.socialAddTitle);
+  expect(posts(addPath)).toEqual([]);
+  account({ social_providers: ['google'] });
+  await click(en.signIn.socialAdd);
+  expect(posts(addPath).map((request) => [request.body, request.headers.Authorization])).toEqual([[proof, 'Bearer fixture-new']]);
+  expect(container.textContent).toContain(en.settings.google.on);
+  inSettings();
+});
+
+test.each<[string, () => Promise<unknown>]>([
+  ['Not now', () => click(en.signIn.socialAddSkip)],
+  ['Android’s Back', () => pressBack()],
+])('from Settings: %s adds nothing and leads back', async (_case, leave) => {
+  await toTheQuestion();
+  await leave();
+  expect(posts(addPath)).toEqual([]);
+  inSettings();
+});
+
+test('from Settings: the code opened another account, so nothing is added', async () => {
+  await toTheQuestion();
+  account({ id: 'me-2' });
+  await click(en.signIn.socialAdd);
+  expect(posts('/v1/me').at(-1)!.headers.Authorization).toBe('Bearer fixture-new');
+  expect(alerts()).toEqual([en.signIn.socialAddFailed]);
+  expect(posts(addPath)).toEqual([]);
+  account();
+  await click(en.signIn.verify);
+  inSettings();
+});
+
+test.each<[string, boolean, object, string]>([
+  ['the number is another one', false, { phone: '+27820000001' }, '+27820000001'],
+  ['the address is another one', true, { email: 'new@example.net' }, 'new@example.net'],
+  ['the address is not confirmed', true, { email_verified: false }, mine.phone],
+])('from Settings: %s by the time the code is typed, so the code stays unused', async (_case, byEmail, change, target) => {
+  await toConfirm();
+  if (byEmail) await click(en.signIn.confirmByEmail);
+  await click(byEmail ? en.email.send : en.signIn.sendSms);
+  account(change);
+  await typeCode();
+  expect(posts(codeSessionPath)).toEqual([]);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', target));
+});
+
+const barred: [string, object][] = [['suspended', { suspended: true }], ['staff', { permissions: {} }]];
+
+test.each(barred)('from Settings: an account that is %s by now gets no code', async (_case, change) => {
+  await openSettings();
+  account(change);
+  await click(en.signIn.continueGoogle);
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
+  expect(labels()).toEqual([en.settings.back]);
+  expect(posts(codePath)).toEqual([]);
+});
+
+test.each(barred)('from Settings: %s by the time the code is typed, so the code stays unused', async (_case, change) => {
+  await toConfirm();
+  await click(en.signIn.sendSms);
+  account(change);
+  await typeCode();
+  expect(posts(codeSessionPath)).toEqual([]);
+  expect(container.textContent).toContain(en.signIn.socialAddFailed);
+  expect(labels()).toEqual([en.settings.back]);
+});
+
+test.each<[string, object, string]>([
+  ['no phone number', { phone: null }, mine.email],
+  ['an address that is not confirmed', { email_verified: false }, mine.phone],
+])('from Settings: with %s there is one way and no switch', async (_case, change, target) => {
+  await toConfirm(change);
+  expect(container.textContent).toContain(en.signIn.confirmBody.replace('{target}', target));
+  expect(labels()).not.toContain(en.signIn.confirmByEmail);
+  expect(labels()).not.toContain(en.signIn.confirmByPhone);
+});
+
+test('from Settings: without a connection a saved copy is not used, and the read can be tried again', async () => {
+  await openSettings();
+  expect([...mocks.files.values()].join()).toContain(mine.phone);
+  replies['/v1/me'] = ['lost'];
+  await click(en.signIn.continueGoogle);
+  expect(labels()).toEqual([en.screenState.retry, en.settings.back]);
+  expect(container.textContent).not.toContain(mine.phone);
+  expect(container.textContent).not.toContain(mine.email);
+  account();
+  await click(en.screenState.retry);
+  expect(title()).toBe(en.signIn.confirmTitle);
+});
+
+test('in Settings the Google button waits without a connection, as the other buttons do', async () => {
+  await openSettings();
+  replies['/v1/me'] = ['lost'];
+  await click(en.signIn.continueGoogle);
+  await click(en.settings.back);
+  expect(container.textContent).toContain(en.screenState.offlineWrite);
+  expect(googleButton().disabled).toBe(true);
+});
+
+test('from Settings: an account that cannot be read has a way back', async () => {
+  await openSettings();
+  replies['/v1/me'] = [refusal(500, 'internal')];
+  await click(en.signIn.continueGoogle);
+  expect(labels()).toEqual([en.screenState.retry, en.settings.back]);
+  account();
+  await click(en.settings.back);
+  inSettings();
+});
+
+test('from Settings: no way back from the code while it is checked', async () => {
+  await toConfirm();
+  await click(en.signIn.sendSms);
+  expect(button(en.push.back).disabled).toBe(false);
+  replies[codeSessionPath] = ['never'];
+  await typeCode();
+  expect(button(en.push.back).disabled).toBe(true);
+});
+
+test('from Settings: Back on the code page returns to the choice of where to send it', async () => {
+  await toConfirm();
+  await click(en.signIn.sendSms);
+  await click(en.push.back);
+  expect(title()).toBe(en.signIn.confirmTitle);
+  await click(en.push.back);
+  inSettings();
+});
+
+test.each<[string, () => void]>([
+  ['cancelled', () => { mocks.dialog.mockResolvedValue(null); }],
+  ['failed', () => { mocks.dialog.mockRejectedValue(new Error('no Google Play')); }],
+  ['refused by the API', () => { replies[tokenPath] = [refusal(401, 'unauthenticated')]; }],
+])('from Settings: %s at Google says that Google was not added', async (_case, fail) => {
+  fail();
+  await toConfirm();
+  expect(alerts()).toEqual([en.settings.google.notAdded]);
+  inSettings();
 });
