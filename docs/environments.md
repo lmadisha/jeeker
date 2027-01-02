@@ -100,8 +100,9 @@ is hidden. The local `dev.ts` uses a fake Google when the three are unset.
 
 To make the client, open Google's console, Google Auth Platform, Clients, and
 create one of the type "Web application". Its callback (authorised redirect URI)
-is `<OAUTH_API_ORIGIN>/v1/auth/social/google/callback`. Use one client for each
-environment.
+is `<OAUTH_API_ORIGIN>/v1/auth/social/google/callback`. Give it no other redirect
+address and no JavaScript origin, because a Google token for this client signs a
+person in. Use one client for each environment.
 
 The Android app needs a second client, of the type "Android", in the **same**
 Google project as the web client of that API. It has the package name of the app
