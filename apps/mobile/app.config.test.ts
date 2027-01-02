@@ -37,6 +37,20 @@ test('allows preview configuration without production identifiers', async () => 
   await expect(import('./app.config')).resolves.toHaveProperty('default.version', version);
 });
 
+test('only an API on this computer may use plain http', async () => {
+  const manifestChange = async (url?: string) => {
+    vi.stubEnv('EXPO_PUBLIC_API_URL', url);
+    vi.resetModules();
+    const { default: loaded } = await import('./app.config');
+    return (loaded as { mods?: { android?: { manifest?: unknown } } }).mods?.android?.manifest;
+  };
+
+  expect(await manifestChange('http://localhost:3001')).toBeTypeOf('function');
+  for (const url of ['https://api.example.test', 'http://api.example.test', undefined]) {
+    expect(await manifestChange(url)).toBeUndefined();
+  }
+});
+
 test('configures native splash marks and token canvas colours for both appearances', () => {
   const plugin = config.plugins?.find(
     (entry) => Array.isArray(entry) && entry[0] === 'expo-splash-screen',

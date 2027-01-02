@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { withAndroidManifest } from 'expo/config-plugins';
 
 import { version } from '../../package.json';
 import messages from '../../packages/i18n/src/en.json';
@@ -49,4 +50,12 @@ const config: ExpoConfig = {
   ],
 };
 
-export default config;
+// A built app refuses plain http. Only the test app from GitHub needs it, for an API on the same computer.
+const localApi = process.env.EXPO_PUBLIC_API_URL?.startsWith('http://localhost:');
+
+export default localApi ? withAndroidManifest(config, (android) => {
+  const [application] = android.modResults.manifest.application ?? [];
+  if (!application) throw new Error('The Android manifest has no application.');
+  application.$['android:usesCleartextTraffic'] = 'true';
+  return android;
+}) : config;
