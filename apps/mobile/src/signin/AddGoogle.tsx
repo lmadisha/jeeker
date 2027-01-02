@@ -50,13 +50,17 @@ export default function AddGoogle({ token, ticket, settings }: {
     setError(undefined);
     try {
       const client = { baseUrl: apiBaseUrl, getToken: () => token, liveOnly: true };
+      // On a dead connection Android waits for ever, and this page takes its Back while a request runs.
+      const noAnswer = new Promise<never>((_, fail) => {
+        setTimeout(() => fail(new ApiError(0, 'network_error', 'No answer in time.')), 20_000);
+      });
       // The number or address may have moved to another account since the code was sent.
-      if (settings && (await getMe(client)).id !== settings.account) {
+      if (settings && (await Promise.race([getMe(client), noAnswer])).id !== settings.account) {
         setRefused(true);
         setBusy(false);
         return;
       }
-      await me.social.add(client, ticket, keyFor(ticket));
+      await Promise.race([me.social.add(client, ticket, keyFor(ticket)), noAnswer]);
     } catch (e) {
       const { status, code } = e instanceof ApiError ? e : { status: 0, code: 'unknown' };
       if ([403, 409, 422].includes(status)) setRefused(true);

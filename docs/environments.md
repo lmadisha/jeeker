@@ -163,8 +163,8 @@ never give it to users.
 
 1. Find the run of your commit: `gh run list --workflow android-test-app.yml`.
    Then `gh run download <run ID> -n android-test-app`.
-2. Start an emulator with Google Play. Run `adb install app-release.apk`, then
-   `adb reverse tcp:3001 tcp:3001`.
+2. Start an emulator with an ARM64 image and Google Play, on a Mac with Apple
+   silicon. Run `adb install app-release.apk`, then `adb reverse tcp:3001 tcp:3001`.
 3. Start the API on port 3001: `pnpm --filter api dev`. Without Google's three
    settings it uses a fake Google, and the button then ends in "Could not sign in
    with Google".

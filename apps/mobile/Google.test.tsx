@@ -206,6 +206,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await reconnect();
   await act(async () => root.unmount());
   container.remove();
@@ -468,6 +469,21 @@ test('while Google is being added both buttons are disabled and Back does nothin
   expect(mocks.router.dismissTo).not.toHaveBeenCalled();
 });
 
+test.each<[string, string, { account: string; onDone: () => void } | undefined]>([
+  ['adding Google', addPath, undefined],
+  ['reading the account, from Settings', '/v1/me', { account: 'me-1', onDone() {} }],
+])('without any answer (%s) the buttons come back after 20 seconds', async (_case, path, settings) => {
+  replies[path] = ['never'];
+  await render(<AddGoogle token="fixture-new" ticket={proof} settings={settings} />);
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  await act(async () => button(en.signIn.socialAdd).click());
+  await act(() => vi.advanceTimersByTimeAsync(19_900));
+  expect(buttons().map((entry) => entry.disabled)).toEqual([true, true]);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(buttons().map((entry) => entry.disabled)).toEqual([false, false]);
+  expect(alerts()).toEqual([errorText('network_error')]);
+});
+
 test('Back belongs to the page above when one lies over the question', async () => {
   await enterCode(true);
   await focus(false);
@@ -684,7 +700,7 @@ test('from Settings: an account that cannot be read has a way back', async () =>
   inSettings();
 });
 
-test('from Settings: no way back from the code while it is checked', async () => {
+test('from Settings: the Back button waits while the code is checked', async () => {
   await toConfirm();
   await click(en.signIn.sendSms);
   expect(button(en.push.back).disabled).toBe(false);
