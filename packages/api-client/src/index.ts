@@ -645,7 +645,23 @@ export function startSocialSignIn(options: PublicClientOptions, challenge: strin
   );
 }
 
-/** What the browser holds after Google: the ticket, and the verifier whose challenge is inside it. */
+/** GET /v1/auth/social/google/nonce: what Google's dialog on a phone needs. New on every call. */
+export function googleNonce(options: PublicClientOptions) {
+  return call<{ client_id: string; nonce: string; state: string; verifier: string }>(
+    options, 'GET', '/v1/auth/social/google/nonce', {},
+  );
+}
+
+/** POST /v1/auth/social/google/token. Keep the key when retrying the same answer of Google. */
+export function exchangeGoogleToken(
+  options: PublicClientOptions, body: { id_token: string; state: string }, idempotencyKey = newIdempotencyKey(),
+) {
+  return call<{ ticket: string }>(
+    options, 'POST', '/v1/auth/social/google/token', { 'Idempotency-Key': idempotencyKey }, body,
+  );
+}
+
+/** What the browser or app holds after Google: the ticket, and the verifier whose challenge is inside it. */
 export type SocialProof = { ticket: string; verifier: string };
 
 /** POST /v1/auth/social/session. Keep the key when retrying the same ticket. */

@@ -717,6 +717,10 @@ const publicEndpoints = [
     foreign: 'n/a: checks the state and Google’s code' },
   { endpoint: 'POST /v1/auth/social/session', status: 503,
     foreign: 'n/a: the account comes from the encrypted ticket' },
+  { endpoint: 'GET /v1/auth/social/google/nonce', status: 503,
+    foreign: 'n/a: starts a sign-in without reading an account' },
+  { endpoint: 'POST /v1/auth/social/google/token', status: 503,
+    foreign: 'n/a: checks Google’s answer without reading an account' },
 ] satisfies { endpoint: string; status: number; payload?: object; foreign: ScopeExemption }[];
 const serviceEndpoints = [
   { endpoint: 'POST /v1/tasks/email-outbox', rejected: 401,
