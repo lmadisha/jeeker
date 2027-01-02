@@ -1410,7 +1410,7 @@ Both methods require a bearer session and return `Cache-Control: no-store`.
 
 All three mutations require a bearer session and an `Idempotency-Key`. A retry with the same key and request replays the result in the same API instance. Reusing the key with different input returns `409 idempotency_conflict`.
 
-- `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction.
+- `PUT /v1/me/devices` accepts `{"token":"ExpoPushToken[…]","platform":"android"}` and returns `204`. The token prefix can also be `ExponentPushToken`, the total length is at most 200 characters, and the platform is `android` or `ios`. Registering again refreshes the row. A token claimed by a new account moves to that account in the same transaction. The phone gets notices only while the session that registered it lasts (a test sign-in has none and does not end).
 - `DELETE /v1/me/devices/{token}` takes a URL-encoded token and returns `204` even if the caller has no matching row. A suspended caller can remove their own device.
 - `POST /v1/me/devices/test` sends **Jeeker test notification** and returns `200 {"sent": n}`, where `n` counts the caller's devices accepted by the adapter. A count of zero can mean no registered devices or no accepted sends. Physical delivery is checked on the phone. A new attempt within 60 seconds, counted for all API processes, returns `429 rate_limited` with `Retry-After` and `details.retry_after_seconds`.
 

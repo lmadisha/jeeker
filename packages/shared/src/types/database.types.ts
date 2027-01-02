@@ -155,6 +155,7 @@ export interface Database {
           "token": string;
           "platform": string;
           "updated_at": string;
+          "session_digest": string | null;
         };
       };
       "disputes": {

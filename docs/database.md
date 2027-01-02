@@ -503,6 +503,7 @@ create table device_tokens (                       -- where push notifications g
   token       text not null check (length(token) between 1 and 200),
   platform    text not null check (platform in ('android', 'ios')),
   updated_at  timestamptz not null default now(),
+  session_digest text,                             -- the session that registered it
   primary key (user_id, token)
 );
 ```
@@ -541,6 +542,12 @@ their own rows. Signed-in owners can select and delete their own rows, including
 while suspended. `jeeker_system` can read the account and the token, and
 delete, for sending and pruning. See [database structure](database-structure.md) for the migration and
 policy tests.
+
+`session_digest` is the SHA-256 of the session that registered the phone (#468). It is null
+for a phone registered before this column or with a test sign-in. A notice goes only to the
+phones of `device_tokens_to_notify(user)`: those without a digest, and those whose session
+still exists, belongs to the same account and has not run out. Only `jeeker_system` may run it.
+The row of any other phone stays until somebody signs in on it or the account is deleted.
 
 ```sql
 create table blocks (
