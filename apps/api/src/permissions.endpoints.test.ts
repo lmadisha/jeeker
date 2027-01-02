@@ -144,7 +144,7 @@ async function fixture(bookingStatus?: BookingStatus) {
     return 'fixture-media';
   });
   if (typeof media !== 'object') throw new Error(String(media));
-  await devices.register(client, { token: deviceToken, platform: 'ios' });
+  await devices.register(client, { token: deviceToken, platform: 'ios' }, null);
   await notifications.add({ userId: client, kind: 'application', path: '/jobs', params: { job_title: 'Fixture' } });
   const noticeId = notifications.rows[0]!.id;
   await documents.submit(worker, 'fixture-document', async () => {});

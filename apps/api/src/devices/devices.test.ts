@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
@@ -44,8 +45,29 @@ function setup(push = new FakePushAdapter()) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   }
-  return { call, devices, push, advance: () => { now += 60_000; } };
+  return { call, users, devices, push, advance: () => { now += 60_000; } };
 }
+
+test('a registration carries the digest of its session, and nothing of it shows', async () => {
+  const { call, users, devices } = setup();
+  const session = 'jk_synthetic-session';
+  const digest = createHash('sha256').update(session).digest('hex');
+  await users.createSession('alice', digest);
+  const register = vi.spyOn(devices, 'register');
+  const logs = (['log', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
+  try {
+    const reply = await call('PUT', path, session, device);
+    expect(reply.status).toBe(204);
+    expect(register).toHaveBeenLastCalledWith('alice', device, digest);
+    const shown = JSON.stringify([[...reply.headers], await reply.text(), ...logs.map((log) => log.mock.calls)]);
+    for (const secret of [session, digest]) expect(shown).not.toContain(secret);
+
+    expect((await call('PUT', path, 'bob', device)).status).toBe(204);
+    expect(register).toHaveBeenLastCalledWith('bob', device, null);
+  } finally {
+    for (const log of logs) log.mockRestore();
+  }
+});
 
 test('validates session, permissions, input and the replay key', async () => {
   const { call } = setup();
@@ -73,7 +95,7 @@ test('moves a token between accounts and only lets its owner delete it', async (
   expect(await devices.list('bob')).toEqual([token]);
   expect((await call('DELETE', url, 'bob')).status).toBe(204);
   expect((await call('DELETE', url, 'bob')).status).toBe(204);
-  await devices.register('suspended', { token, platform: 'ios' });
+  await devices.register('suspended', { token, platform: 'ios' }, null);
   expect((await call('DELETE', url, 'suspended')).status).toBe(204);
   expect(await devices.list('suspended')).toEqual([]);
 });

@@ -295,6 +295,11 @@ function digest(value: string) {
   return createHash('sha256').update(value).digest('hex');
 }
 
+/** What a session is stored as. Null: a test sign-in, which has no stored session. */
+export function sessionDigest(token: string | null) {
+  return token?.startsWith('jk_') ? digest(token) : null;
+}
+
 function waitSeconds(nextSendAt: number | undefined, now: number) {
   return Math.max(0, Math.ceil(((nextSendAt ?? now) - now) / 1000));
 }

@@ -5,8 +5,9 @@ import {
 } from '@jeeker/shared';
 
 import messages from '../../../../packages/i18n/src/en.json';
-import type { AccountService } from '../accounts/account.service';
+import { sessionDigest, type AccountService } from '../accounts/account.service';
 import { signedIn } from '../accounts/routes';
+import { bearerToken } from '../adapters/auth';
 import type { PushAdapter } from '../adapters/push';
 import { sendError, sendJson, sendRateLimited } from '../http';
 import { createMutationReplay, invalid, mutationKey } from '../mutate';
@@ -69,7 +70,7 @@ export function createDeviceRoutes(
         if (!validToken(token)) return { field: 'token' };
         if (platform !== 'ios' && platform !== 'android') return { field: 'platform' };
         return { run: async () => {
-          await devices.register(user.id, { token, platform });
+          await devices.register(user.id, { token, platform }, sessionDigest(bearerToken(request.headers.authorization)));
           return { status: 204 };
         } };
       }

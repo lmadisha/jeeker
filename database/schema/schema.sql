@@ -1235,6 +1235,21 @@ $$;
 
 
 --
+-- Name: device_tokens_to_notify(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.device_tokens_to_notify(p_user_id uuid) RETURNS SETOF text
+    LANGUAGE sql STABLE SECURITY DEFINER ROWS 5
+    SET search_path TO 'pg_catalog', 'pg_temp'
+    AS $$
+  select d.token from public.device_tokens d
+  where d.user_id = p_user_id and (d.session_digest is null or exists (
+    select 1 from public.account_sessions s
+    where s.digest = d.session_digest and s.user_id = d.user_id and s.expires_at > now()))
+$$;
+
+
+--
 -- Name: email_for_account(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3378,6 +3393,7 @@ CREATE TABLE public.device_tokens (
     token text NOT NULL,
     platform text NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    session_digest text,
     CONSTRAINT device_tokens_platform_check CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text]))),
     CONSTRAINT device_tokens_token_check CHECK (((length(token) >= 1) AND (length(token) <= 200)))
 );
@@ -6437,4 +6453,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261229085312'),
     ('20261231011600'),
     ('20261231191500'),
-    ('20270101150420');
+    ('20270101150420'),
+    ('20270102004759');

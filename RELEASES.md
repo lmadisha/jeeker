@@ -7,6 +7,8 @@ Each entry has two parts: **What's new** for users and non-technical readers, in
 
 ### What's new
 
+- A phone that is no longer signed in to your account gets no more notices from it (#468).
+
 - On the website you can sign in with Google as soon as we switch it on. The first time, Jeeker also asks for your usual code, so that you keep one account (#163, #165).
 
 - As soon as we switch on sign-in with Google, Settings shows whether Google is on your account, and you can remove it there. On the website you can also add it. Each time, Jeeker sends an email to your confirmed address (#165).
